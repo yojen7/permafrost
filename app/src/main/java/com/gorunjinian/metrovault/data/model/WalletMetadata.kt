@@ -36,15 +36,8 @@ data class WalletMetadata(
     val accounts: List<Int> = listOf(0),      // Account numbers under this wallet
     val activeAccountNumber: Int = 0,          // Currently active account number
     val accountNames: Map<Int, String> = emptyMap(),  // Custom display names (empty = use default)
-    val keyIds: List<String> = emptyList(),     // Reference to the wallet's WalletKey entry
-    // Display preference for the Addresses screen: the index each chain's list opens at, keyed by
-    // "<account>/<chain>" (chain 0 = receive, 1 = change) via [addressStartKey]. An absent key
-    // means "start from 0". Stored as the user's normalised input; the screen snaps it to a batch.
-    val addressStartIndices: Map<String, Int> = emptyMap()
+    val keyIds: List<String> = emptyList()     // Reference to the wallet's WalletKey entry
 ) {
-    /** The configured start index for [accountNumber]'s receive or change list, 0 when unset. */
-    fun getAddressStartIndex(accountNumber: Int, isChange: Boolean): Int =
-        addressStartIndices[addressStartKey(accountNumber, isChange)] ?: 0
 
     /**
      * Get the display name for an account.
@@ -86,20 +79,10 @@ data class WalletMetadata(
             if (keyIds.isNotEmpty()) {
                 put("keyIds", org.json.JSONArray(keyIds))
             }
-            // Serialize address-list start indices (only when any chain is configured)
-            if (addressStartIndices.isNotEmpty()) {
-                put("addressStartIndices", org.json.JSONObject().apply {
-                    addressStartIndices.forEach { (k, v) -> put(k, v) }
-                })
-            }
         }.toString()
     }
 
     companion object {
-        /** Map key for [addressStartIndices]: `"<account>/<chain>"`, chain 0 = receive, 1 = change. */
-        fun addressStartKey(accountNumber: Int, isChange: Boolean): String =
-            "$accountNumber/${if (isChange) 1 else 0}"
-
         /**
          * Deserializes WalletMetadata from JSON with automatic migration.
          * 
@@ -120,6 +103,9 @@ data class WalletMetadata(
             require(!obj.optBoolean("isMultisig", false) && !obj.has("multisigConfig")) {
                 "Permafrost has no multisig wallets"
             }
+            // Permafrost has only BIP-84 accounts: a record with any other path (BIP-44, BIP-49,
+            // BIP-86 and the like) is refused the same way, never read as a native segwit wallet
+            DerivationPaths.getAccountNumber(obj.getString("derivationPath"))
             
             // Detect format by checking for savePassphraseLocally field
             val hasPassphrase = if (obj.has("savePassphraseLocally")) {
@@ -159,14 +145,6 @@ data class WalletMetadata(
                 emptyList()
             }
 
-            // MIGRATION: Parse addressStartIndices map, default to empty for existing wallets
-            val addressStartIndices = if (obj.has("addressStartIndices")) {
-                val startObj = obj.getJSONObject("addressStartIndices")
-                startObj.keys().asSequence().associateWith { key -> startObj.getInt(key) }
-            } else {
-                emptyMap()
-            }
-
             return WalletMetadata(
                 id = obj.getString("id"),
                 name = obj.getString("name"),
@@ -177,8 +155,7 @@ data class WalletMetadata(
                 accounts = accounts,
                 activeAccountNumber = activeAccountNumber,
                 accountNames = accountNames,
-                keyIds = keyIds,
-                addressStartIndices = addressStartIndices
+                keyIds = keyIds
             )
         }
     }

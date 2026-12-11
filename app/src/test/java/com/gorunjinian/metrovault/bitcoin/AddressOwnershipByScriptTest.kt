@@ -3,6 +3,8 @@ package com.gorunjinian.metrovault.bitcoin
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
+import com.gorunjinian.vaultovich.Bitcoin
+import com.gorunjinian.vaultovich.Block
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.MnemonicCode
@@ -10,6 +12,7 @@ import com.gorunjinian.vaultovich.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,26 +53,30 @@ class AddressOwnershipByScriptTest {
     }
 
     @Test
-    fun aBase58CaseVariantOfASingleSigAddressIsNotTheWallets() {
-        for ((path, scriptType) in listOf("m/44'/0'/0'" to ScriptType.P2PKH, "m/49'/0'/0'" to ScriptType.P2SH_P2WPKH)) {
-            for (isChange in listOf(false, true)) {
-                val ours = address(path, scriptType, isChange)
-                val variant = base58CaseVariant(ours)
-                assertNotEquals(ours, variant)
-                assertTrue("$path: $ours", belongs(ours, path, scriptType))
-                assertFalse("$path: $variant, a case variant of $ours", belongs(variant, path, scriptType))
-            }
+    fun theWalletMakesOnlyNativeSegwitAddresses() {
+        // Permafrost has no BIP-44, BIP-49 or Taproot wallets: no other script type yields an address
+        for (scriptType in listOf(ScriptType.P2PKH, ScriptType.P2SH_P2WPKH, ScriptType.P2TR)) {
+            assertNull("$scriptType", addressService.generateAddress(accountKey("m/84'/0'/0'"), 0, false, scriptType))
         }
     }
 
     @Test
-    fun theReviewDoesNotCallACaseVariantOfTheChangeAddressChange() {
-        val path = "m/49'/0'/0'"
-        val variant = base58CaseVariant(address(path, ScriptType.P2SH_P2WPKH, isChange = true))
-        val ownership = PsbtOutputClassifier.classify(listOf(variant), null) {
-            addressService.checkAddressBelongsToWallet(it, accountKey(path), ScriptType.P2SH_P2WPKH, scanRange = range)
+    fun aBase58AddressOfTheWalletsOwnKeyIsNotTheWallets() {
+        // The wallet's change key paid in a script the wallet doesn't make, or a case variant of it
+        val path = "m/84'/0'/0'"
+        val key = accountKey(path).derivePublicKey(1L).derivePublicKey(0L).publicKey
+        val chain = Block.LivenetGenesisBlock.hash
+        for (address in listOf(Bitcoin.computeP2PkhAddress(key, chain), Bitcoin.computeP2ShOfP2WpkhAddress(key, chain))) {
+            val variant = base58CaseVariant(address)
+            assertNotEquals(address, variant)
+            for (candidate in listOf(address, variant)) {
+                assertFalse(candidate, belongs(candidate, path, ScriptType.P2WPKH))
+                val ownership = PsbtOutputClassifier.classify(listOf(candidate), null) {
+                    addressService.checkAddressBelongsToWallet(it, accountKey(path), ScriptType.P2WPKH, scanRange = range)
+                }
+                assertEquals(candidate, listOf(PsbtOutputOwnership.External), ownership)
+            }
         }
-        assertEquals(listOf(PsbtOutputOwnership.External), ownership)
     }
 
     @Test

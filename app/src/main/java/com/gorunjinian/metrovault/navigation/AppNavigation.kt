@@ -40,7 +40,6 @@ import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
-import com.gorunjinian.metrovault.feature.wallet.details.AddressTypeScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
 import com.gorunjinian.metrovault.feature.settings.AppearanceSettingsScreen
@@ -99,7 +98,6 @@ sealed class Screen(val route: String) {
     object SettingsSecurity : Screen("settings_security")
     object SettingsAdvanced : Screen("settings_advanced")
     object DifferentAccounts : Screen("different_accounts")
-    object AddressType : Screen("address_type")
     object Descriptors : Screen("descriptors")
     object LibUsed : Screen("lib_used")
     object WhitePaper : Screen("white_paper")
@@ -304,13 +302,6 @@ fun AppNavigation(
             DifferentAccountsScreen(
                 wallet = wallet,
                 secureStorage = secureStorage,
-                onBack = { navController.navigateBackOr(Screen.Home) }
-            )
-        }
-
-        composable(Screen.AddressType.route) {
-            AddressTypeScreen(
-                wallet = wallet,
                 onBack = { navController.navigateBackOr(Screen.Home) }
             )
         }

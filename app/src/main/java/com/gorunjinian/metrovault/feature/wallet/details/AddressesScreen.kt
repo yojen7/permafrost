@@ -4,39 +4,31 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
-import com.gorunjinian.metrovault.core.ui.components.SegmentedToggle
 import com.gorunjinian.metrovault.core.ui.util.AddressFormatter
-import com.gorunjinian.metrovault.data.model.AddressStartIndex
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.psbt.AddressIndexBound
 import kotlinx.coroutines.launch
 
+/** Addresses loaded per "Show More" step. */
+private const val BATCH_SIZE = 20
+
 /**
- * The loaded slice of one chain's address list. [addresses] always covers the contiguous index
- * range `[loadedStart, loadedStart + addresses.size)`; the screen grows it in either direction
- * one [AddressStartIndex.BATCH_SIZE] batch at a time.
+ * The loaded part of one chain's address list: indices `0 until addresses.size`. The screen grows
+ * it one [BATCH_SIZE] batch at a time.
  */
-private data class AddressWindow(
-    val loadedStart: Int = 0,
-    val addresses: List<BitcoinAddress> = emptyList()
-) {
-    val loadedEnd: Int get() = loadedStart + addresses.size
-    val canLoadEarlier: Boolean get() = loadedStart > 0
+private data class AddressWindow(val addresses: List<BitcoinAddress> = emptyList()) {
+    val loadedEnd: Int get() = addresses.size
     val isLoaded: Boolean get() = addresses.isNotEmpty()
 
     /**
@@ -45,8 +37,8 @@ private data class AddressWindow(
      */
     val canLoadMore: Boolean get() = isLoaded && loadedEnd < AddressIndexBound.ADDRESS_INDEX_LIMIT
 
-    /** Tab-label suffix: the inclusive index range currently loaded, e.g. "40-79". */
-    val rangeLabel: String get() = if (isLoaded) "$loadedStart-${loadedEnd - 1}" else "…"
+    /** Tab-label suffix: the inclusive index range currently loaded, e.g. "0-39". */
+    val rangeLabel: String get() = if (isLoaded) "0-${loadedEnd - 1}" else "…"
 }
 
 
@@ -64,16 +56,9 @@ fun AddressesScreen(
         selectedTabIndex = initialTabIndex
     }
 
-    // Configured start index per chain, seeded from wallet metadata.
-    val initialStarts = remember { wallet.getAddressStartIndices() }
-    var receiveStartIndex by remember { mutableIntStateOf(initialStarts.first) }
-    var changeStartIndex by remember { mutableIntStateOf(initialStarts.second) }
-
     // Separate windows for receive and change addresses
     var receiveWindow by remember { mutableStateOf(AddressWindow()) }
     var changeWindow by remember { mutableStateOf(AddressWindow()) }
-
-    var showStartIndexDialog by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -83,65 +68,27 @@ fun AddressesScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 5 }
     }
 
-    fun loadWindow(startIndex: Int, isChange: Boolean): AddressWindow {
-        val batchStart = AddressStartIndex.batchStart(startIndex)
-        val addresses = wallet.generateAddresses(
-            count = AddressStartIndex.BATCH_SIZE,
-            offset = batchStart,
-            isChange = isChange
-        ) ?: emptyList()
-        return AddressWindow(loadedStart = batchStart, addresses = addresses)
-    }
-
-    // (Re)load each chain's window whenever its configured start changes. This also performs the
-    // initial load, and drops any batches the user had walked to before changing the setting.
-    // The scroll reset is *requested* rather than performed: a plain scrollToItem would act on the
-    // layout that exists now, before the new items are composed, and the keyed items would then
-    // re-anchor the viewport to wherever the previously visible key moved. requestScrollToItem
-    // applies on the next measure pass, i.e. against the new window.
-    LaunchedEffect(receiveStartIndex) {
-        receiveWindow = loadWindow(receiveStartIndex, isChange = false)
-        if (selectedTabIndex == 0) listState.requestScrollToItem(0)
-    }
-    LaunchedEffect(changeStartIndex) {
-        changeWindow = loadWindow(changeStartIndex, isChange = true)
-        if (selectedTabIndex == 1) listState.requestScrollToItem(0)
-    }
-
     fun AddressWindow.withMore(isChange: Boolean): AddressWindow {
-        if (!canLoadMore) return this
+        if (isLoaded && !canLoadMore) return this
         val result = wallet.generateAddresses(
-            count = minOf(AddressStartIndex.BATCH_SIZE.toLong(), AddressIndexBound.ADDRESS_INDEX_LIMIT - loadedEnd).toInt(),
+            count = minOf(BATCH_SIZE.toLong(), AddressIndexBound.ADDRESS_INDEX_LIMIT - loadedEnd).toInt(),
             offset = loadedEnd,
             isChange = isChange
         ) ?: return this
         return copy(addresses = addresses + result)
     }
 
-    fun AddressWindow.withEarlier(isChange: Boolean): AddressWindow {
-        if (!canLoadEarlier) return this
-        val newStart = (loadedStart - AddressStartIndex.BATCH_SIZE).coerceAtLeast(0)
-        val result = wallet.generateAddresses(
-            count = loadedStart - newStart,
-            offset = newStart,
-            isChange = isChange
-        ) ?: return this
-        return copy(loadedStart = newStart, addresses = result + addresses)
+    // The first batch of each chain
+    LaunchedEffect(Unit) {
+        receiveWindow = receiveWindow.withMore(isChange = false)
+        changeWindow = changeWindow.withMore(isChange = true)
     }
 
     Scaffold(
         topBar = {
             MetroTopBar(
                 title = "Addresses",
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = { showStartIndexDialog = true }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_settings),
-                            contentDescription = "Address list settings"
-                        )
-                    }
-                }
+                onBack = onBack
             )
         },
         floatingActionButton = {
@@ -185,10 +132,6 @@ fun AddressesScreen(
                 if (isChangeTab) changeWindow = changeWindow.withMore(true)
                 else receiveWindow = receiveWindow.withMore(false)
             }
-            val loadEarlier: () -> Unit = {
-                if (isChangeTab) changeWindow = changeWindow.withEarlier(true)
-                else receiveWindow = receiveWindow.withEarlier(false)
-            }
 
             LazyColumn(
                 state = listState,
@@ -196,21 +139,6 @@ fun AddressesScreen(
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Only present when the window starts past index 0; lets the user walk
-                // back toward the first batch without touching the configured start.
-                if (window.canLoadEarlier) {
-                    item(key = "show_earlier") {
-                        OutlinedButton(
-                            onClick = loadEarlier,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Text("Show Earlier")
-                        }
-                    }
-                }
-
                 items(window.addresses, key = { it.index }) { addressInfo ->
                     ElevatedCard(
                         onClick = {
@@ -267,100 +195,4 @@ fun AddressesScreen(
             }
         }
     }
-
-    if (showStartIndexDialog) {
-        AddressStartIndexDialog(
-            initialReceive = receiveStartIndex,
-            initialChange = changeStartIndex,
-            initialTab = if (selectedTabIndex == 1) 1 else 0,
-            onDismiss = { showStartIndexDialog = false },
-            onApply = { receive, change ->
-                showStartIndexDialog = false
-                receiveStartIndex = receive
-                changeStartIndex = change
-                // Returns false when the values can't be saved; they then stay session-only.
-                coroutineScope.launch { wallet.setAddressStartIndices(receive, change) }
-            }
-        )
-    }
-}
-
-/**
- * Number-input dialog for the per-chain start index. A Receive/Change toggle picks which chain the
- * single field edits; both values are kept until Apply commits them together. Input is normalised
- * via [AddressStartIndex.normalize] so anything under one batch means "start from the beginning".
- */
-@Composable
-private fun AddressStartIndexDialog(
-    initialReceive: Int,
-    initialChange: Int,
-    initialTab: Int,
-    onDismiss: () -> Unit,
-    onApply: (receive: Int, change: Int) -> Unit
-) {
-    var tab by remember { mutableIntStateOf(initialTab) }
-    var receiveInput by remember { mutableStateOf(initialReceive.takeIf { it > 0 }?.toString() ?: "") }
-    var changeInput by remember { mutableStateOf(initialChange.takeIf { it > 0 }?.toString() ?: "") }
-
-    val maxDigits = AddressStartIndex.MAX.toString().length
-    val focusRequester = remember { FocusRequester() }
-
-    // Auto-focus the field when the dialog opens. Focus then stays there while the user switches
-    // chain: the toggle segments are clickables, which cannot take focus under touch input, so the
-    // keyboard never drops and re-animates on a switch.
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Start Index") },
-        text = {
-            Column {
-                SegmentedToggle(
-                    options = listOf("Receive", "Change"),
-                    selectedIndex = tab,
-                    onSelect = { tab = it },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    "Open the ${if (tab == 1) "change" else "receive"} list at the batch of " +
-                        "${AddressStartIndex.BATCH_SIZE} addresses containing this index. " +
-                        "Leave empty or enter less than ${AddressStartIndex.BATCH_SIZE} to start from 0."
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = if (tab == 1) changeInput else receiveInput,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { c -> c.isDigit() }.take(maxDigits)
-                        if (tab == 1) changeInput = digits else receiveInput = digits
-                    },
-                    label = { Text("Address Index") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onApply(
-                        AddressStartIndex.normalize(receiveInput.toIntOrNull() ?: 0),
-                        AddressStartIndex.normalize(changeInput.toIntOrNull() ?: 0)
-                    )
-                }
-            ) {
-                Text("Apply")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }

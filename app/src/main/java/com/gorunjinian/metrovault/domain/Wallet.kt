@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.Stable
 import com.gorunjinian.metrovault.core.logging.AppLog
-import com.gorunjinian.metrovault.data.model.AddressFormat
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.vaultovich.ScriptType
@@ -36,11 +35,9 @@ import com.gorunjinian.vaultovich.OutputOwnership
 import com.gorunjinian.vaultovich.Psbt
 import com.gorunjinian.vaultovich.SingleSigAccount
 import com.gorunjinian.vaultovich.verifyOutput
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -247,41 +244,6 @@ class   Wallet(context: Context) : WalletPassphrases {
     suspend fun removeAccountFromWallet(walletId: String, accountNumber: Int): Boolean =
         accountManager.removeAccount(walletId, accountNumber, isDecoyMode)
 
-    /**
-     * Move a persisted single-seed wallet to [format] (any of the single-sig BIP purposes) on the
-     * given network, without re-importing the seed. Pass the current format to change only the
-     * network, or the current network to change only the format. The master key, fingerprint,
-     * seed, accounts list and custom account names are all preserved; only `derivationPath`
-     * (rewritten under the new purpose and coin type at the current active account) changes. The
-     * wallet is then unloaded and reloaded so `WalletState` rebuilds against the new path.
-     *
-     * Rejects missing-metadata calls. A call that changes nothing returns `true` without touching
-     * storage.
-     */
-    suspend fun changeDerivation(walletId: String, format: AddressFormat, testnet: Boolean): Boolean =
-        withContext(Dispatchers.IO) {
-            val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode)
-                ?: return@withContext false
-            val newPath = DerivationPaths.withAccountNumber(
-                DerivationPaths.baseForFormat(format, testnet),
-                metadata.activeAccountNumber
-            )
-            if (newPath == metadata.getActiveDerivationPath()) return@withContext true
-            persistAndReload(metadata.copy(derivationPath = newPath))
-        }
-
-    /**
-     * Persist [updated] metadata (whose `derivationPath` has been rewritten), publish the new list,
-     * and reload the wallet so its `WalletState` is rebuilt against the new path. Returns the
-     * reload result; `false` if the metadata write failed.
-     */
-    private suspend fun persistAndReload(updated: WalletMetadata): Boolean {
-        if (!secureStorage.updateWalletMetadata(updated, isDecoyMode)) return false
-        walletList.replace(updated)
-        unloadWallet(updated.id)
-        return openWallet(updated.id)
-    }
-
     /** Switch active account. Reloads wallet with new derivation path. */
     suspend fun switchActiveAccount(walletId: String, accountNumber: Int): Boolean =
         accountManager.switchAccount(
@@ -299,21 +261,6 @@ class   Wallet(context: Context) : WalletPassphrases {
      */
     suspend fun renameAccount(walletId: String, accountNumber: Int, newName: String): Boolean =
         accountManager.renameAccount(walletId, accountNumber, newName, isDecoyMode)
-
-    /** Addresses-screen start indices (receive, change) for the active wallet's active account. */
-    fun getAddressStartIndices(): Pair<Int, Int> = accountManager.getAddressStartIndices(activeWalletId)
-
-    /**
-     * Persist Addresses-screen start indices for the active wallet's active account.
-     * Returns false when no wallet is open or the metadata can't be saved; the screen then keeps
-     * the values for the current visit only.
-     */
-    suspend fun setAddressStartIndices(receiveStart: Int, changeStart: Int): Boolean {
-        val walletId = activeWalletId ?: return false
-        return accountManager.setAddressStartIndices(
-            walletId, getActiveAccountNumber(), receiveStart, changeStart, isDecoyMode
-        )
-    }
 
     // ==================== Memory Management ====================
 

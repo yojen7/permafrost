@@ -1,113 +1,60 @@
 package com.gorunjinian.metrovault.data.model
 
-import com.gorunjinian.metrovault.core.util.NetworkUtils
 import com.gorunjinian.vaultovich.ScriptType
 
 /**
- * Derivation path constants following BIP43/44/49/84
- * Supports both mainnet (coin_type = 0') and testnet (coin_type = 1')
+ * Permafrost's one account type: BIP-84 native segwit, `m/84'/coin'/account'`, with coin type 0'
+ * on mainnet and 1' on testnet.
+ *
+ * Every helper here refuses any other path (BIP-44, BIP-49, BIP-86 Taproot, BIP-352 silent
+ * payments, or a malformed one) with an [IllegalArgumentException], rather than reading it as
+ * something it is not.
  */
 object DerivationPaths {
-    // Coin type constants per BIP-44
-    private const val COIN_TYPE_MAINNET = "0'"
-    private const val COIN_TYPE_TESTNET = "1'"
+    private const val PURPOSE = 84
+    private const val COIN_TYPE_MAINNET = 0
+    private const val COIN_TYPE_TESTNET = 1
 
-    // === Mainnet paths (coin_type = 0') ===
-    
-    // BIP84 - Native SegWit (bc1q...)
-    const val NATIVE_SEGWIT = "m/84'/$COIN_TYPE_MAINNET/0'"
+    // BIP84 - Native SegWit (bc1q...), account 0
+    const val NATIVE_SEGWIT = "m/84'/0'/0'"
 
-    // BIP49 - Nested SegWit (3...)
-    const val NESTED_SEGWIT = "m/49'/$COIN_TYPE_MAINNET/0'"
+    // BIP84 - Native SegWit (tb1q...), account 0
+    const val NATIVE_SEGWIT_TESTNET = "m/84'/1'/0'"
 
-    // BIP44 - Legacy (1...)
-    const val LEGACY = "m/44'/$COIN_TYPE_MAINNET/0'"
-
-    // === Testnet paths (coin_type = 1') ===
-    
-    // BIP84 - Native SegWit (tb1q...)
-    const val NATIVE_SEGWIT_TESTNET = "m/84'/$COIN_TYPE_TESTNET/0'"
-
-    // BIP49 - Nested SegWit (2...)
-    const val NESTED_SEGWIT_TESTNET = "m/49'/$COIN_TYPE_TESTNET/0'"
-
-    // BIP44 - Legacy (m/n...)
-    const val LEGACY_TESTNET = "m/44'/$COIN_TYPE_TESTNET/0'"
-
-    // === Dynamic account number builders ===
-    
-    /** Build Native SegWit path with custom account number and optional testnet */
+    /** Build the Native SegWit path of [account], on testnet or mainnet. */
     fun nativeSegwit(account: Int = 0, testnet: Boolean = false): String {
+        require(account >= 0) { "Account number must not be negative" }
         val coinType = if (testnet) COIN_TYPE_TESTNET else COIN_TYPE_MAINNET
-        return "m/84'/$coinType/$account'"
-    }
-    
-    /** Build Nested SegWit path with custom account number and optional testnet */
-    fun nestedSegwit(account: Int = 0, testnet: Boolean = false): String {
-        val coinType = if (testnet) COIN_TYPE_TESTNET else COIN_TYPE_MAINNET
-        return "m/49'/$coinType/$account'"
-    }
-    
-    /** Build Legacy path with custom account number and optional testnet */
-    fun legacy(account: Int = 0, testnet: Boolean = false): String {
-        val coinType = if (testnet) COIN_TYPE_TESTNET else COIN_TYPE_MAINNET
-        return "m/44'/$coinType/$account'"
+        return "m/$PURPOSE'/$coinType'/$account'"
     }
 
-    // === Path parsing utilities ===
+    /** The coin type and account of a BIP-84 account path, refusing anything else. */
+    private fun parse(path: String): Pair<Int, Int> {
+        val match = requireNotNull(ACCOUNT_PATH.matchEntire(path)) {
+            "Permafrost has only BIP-84 native segwit accounts (m/84'/0'/n' or m/84'/1'/n')"
+        }
+        val account = requireNotNull(match.groupValues[2].toIntOrNull()) { "Account number out of range" }
+        return match.groupValues[1].toInt() to account
+    }
 
     /** Extract account number from path, e.g. "m/84'/0'/5'" → 5 */
-    fun getAccountNumber(path: String): Int {
-        val regex = """m/\d+'/\d+'/(\d+)'""".toRegex()
-        return regex.find(path)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-    }
-
-    /** Get purpose number from path, e.g. "m/84'/0'/5'" → 84 */
-    fun getPurpose(path: String): Int {
-        val regex = """m/(\d+)'""".toRegex()
-        return regex.find(path)?.groupValues?.get(1)?.toIntOrNull() ?: 84
-    }
+    fun getAccountNumber(path: String): Int = parse(path).second
 
     /** Check if a derivation path is for testnet (coin_type = 1') */
-    fun isTestnet(path: String): Boolean = NetworkUtils.isTestnetPath(path)
+    fun isTestnet(path: String): Boolean = parse(path).first == COIN_TYPE_TESTNET
 
     /** Build path with specific account number, preserving the coin type from base path */
-    fun withAccountNumber(basePath: String, account: Int): String {
-        val testnet = isTestnet(basePath)
-        return when (getPurpose(basePath)) {
-            84 -> nativeSegwit(account, testnet)
-            49 -> nestedSegwit(account, testnet)
-            44 -> legacy(account, testnet)
-            else -> nativeSegwit(account, testnet)
-        }
-    }
+    fun withAccountNumber(basePath: String, account: Int): String = nativeSegwit(account, isTestnet(basePath))
 
-    /**
-     * Switch a base path between mainnet and testnet while preserving its purpose (address type).
-     * Used by the create/import wizards' testnet toggle; account selection is applied separately
-     * via [withAccountNumber].
-     */
-    fun forNetwork(basePath: String, testnet: Boolean): String =
-        baseForFormat(AddressFormat.fromPath(basePath), testnet)
+    /** The account-0 path on [testnet] or mainnet, for the import wizard's testnet toggle. */
+    fun forNetwork(testnet: Boolean): String = nativeSegwit(0, testnet)
 
-    /**
-     * Get the matching base path constant for a given [AddressFormat] / network. Used by
-     * `Wallet.changeDerivation` to rewrite a wallet's derivation path under a new BIP purpose
-     * and coin type while preserving the active account.
-     */
-    fun baseForFormat(format: AddressFormat, testnet: Boolean): String = when (format) {
-        AddressFormat.NATIVE_SEGWIT -> if (testnet) NATIVE_SEGWIT_TESTNET else NATIVE_SEGWIT
-        AddressFormat.NESTED_SEGWIT -> if (testnet) NESTED_SEGWIT_TESTNET else NESTED_SEGWIT
-        AddressFormat.LEGACY -> if (testnet) LEGACY_TESTNET else LEGACY
-    }
-
-    /** Get the script type for a derivation path based on its purpose number */
+    /** The script type of a derivation path: P2WPKH, the only one Permafrost makes. */
     fun getScriptType(path: String): ScriptType {
-        return when (getPurpose(path)) {
-            84 -> ScriptType.P2WPKH
-            49 -> ScriptType.P2SH_P2WPKH
-            44 -> ScriptType.P2PKH
-            else -> ScriptType.P2WPKH  // Default to native segwit
-        }
+        parse(path)
+        return ScriptType.P2WPKH
     }
+
+    /** `m/84'/<0 or 1>'/<account>'`. */
+    private val ACCOUNT_PATH = Regex("""m/$PURPOSE'/([01])'/(\d{1,10})'""")
 }

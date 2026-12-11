@@ -59,9 +59,19 @@ class NonStandardOutputScriptTest {
     private fun key(path: String, branch: Long, index: Long): PublicKey =
         accountKey(path).derivePublicKey(listOf(branch, index)).publicKey
 
-    /** The wallet's own output script at `branch/index` of the account at [path]. */
-    private fun walletScript(path: String, scriptType: ScriptType, branch: Long = 1, index: Long = 0): ByteArray =
-        addressService.createScriptPubKey(key(path, branch, index), scriptType)!!.toByteArray()
+    /**
+     * The [scriptType] output script of the key at `branch/index` of the account at [path]. Only
+     * P2WPKH is a Permafrost wallet's own; a transaction may pay the others.
+     */
+    private fun walletScript(path: String, scriptType: ScriptType, branch: Long = 1, index: Long = 0): ByteArray {
+        val key = key(path, branch, index)
+        return when (scriptType) {
+            ScriptType.P2WPKH -> addressService.createScriptPubKey(key, scriptType)!!.toByteArray()
+            ScriptType.P2PKH -> Script.write(Script.pay2pkh(key))
+            ScriptType.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
+            ScriptType.P2TR -> error("use bip86Script")
+        }
+    }
 
     /** The BIP-86 output script of [key]: Permafrost pays these, but makes none of its own. */
     private fun bip86Script(key: PublicKey): ByteArray =
@@ -111,7 +121,12 @@ class NonStandardOutputScriptTest {
             "m/44'/0'/0'" to ScriptType.P2PKH,
             "m/49'/0'/0'" to ScriptType.P2SH_P2WPKH,
         )) {
-            val expected = addressService.generateAddress(accountKey(path), 0, true, scriptType)!!.address
+            val key = key(path, 1, 0)
+            val expected = when (scriptType) {
+                ScriptType.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
+                ScriptType.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
+                else -> addressService.generateAddress(accountKey(path), 0, true, scriptType)!!.address
+            }
             assertEquals(path, expected, shown(walletScript(path, scriptType)))
         }
         // A Taproot output, which a transaction may pay

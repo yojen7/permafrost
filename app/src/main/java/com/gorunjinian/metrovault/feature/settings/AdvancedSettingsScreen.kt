@@ -17,7 +17,6 @@ import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.SettingsInfoCard
 import com.gorunjinian.metrovault.core.ui.components.SettingsItem
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordGatedWarningDialog
-import com.gorunjinian.metrovault.core.ui.dialogs.WarningDialog
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
 
@@ -35,16 +34,8 @@ fun AdvancedSettingsScreen(
     val autoOpenSingleWalletMain by userPreferencesRepository.autoOpenSingleWalletMain.collectAsState()
     val autoOpenSingleWalletDecoy by userPreferencesRepository.autoOpenSingleWalletDecoy.collectAsState()
     val autoExpandEnabled by userPreferencesRepository.autoExpandSingleWallet.collectAsState()
-    val differentAccountsEnabled by userPreferencesRepository.differentAccountsEnabled.collectAsState()
 
     var showDeleteAllWalletsDialog by remember { mutableStateOf(false) }
-    var showDisableAccountsWarningDialog by remember { mutableStateOf(false) }
-
-    // Check if any wallet has multiple accounts
-    val walletsList by wallet.wallets.collectAsState()
-    val hasMultiAccountWallets = remember(walletsList) {
-        walletsList.any { it.accounts.size > 1 }
-    }
 
     Scaffold(
         topBar = {
@@ -146,49 +137,6 @@ fun AdvancedSettingsScreen(
                 )
             }
 
-            // Different Accounts toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_accounts),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Different Accounts",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Enable BIP44 account number management",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Switch(
-                    checked = differentAccountsEnabled,
-                    onCheckedChange = { enabled ->
-                        if (!enabled && hasMultiAccountWallets) {
-                            showDisableAccountsWarningDialog = true
-                        } else {
-                            userPreferencesRepository.setDifferentAccountsEnabled(enabled)
-                        }
-                    }
-                )
-            }
-
             // Delete All Wallets
             SettingsItem(
                 icon = R.drawable.ic_delete,
@@ -249,22 +197,6 @@ fun AdvancedSettingsScreen(
             // Only this session's wallets: the other password's wallets aren't touched, and saying so would reveal them
             Text("This permanently removes every wallet in your wallet list from this device, along with their keys.")
             Text("You'll need your backups to access them again: each wallet's seed phrase, plus its passphrase if it has one.")
-        }
-    }
-
-    // Warning dialog for disabling Different Accounts with multi-account wallets
-    if (showDisableAccountsWarningDialog) {
-        WarningDialog(
-            title = "Hide Different Accounts?",
-            confirmLabel = "Hide Anyway",
-            onConfirm = {
-                userPreferencesRepository.setDifferentAccountsEnabled(false)
-                showDisableAccountsWarningDialog = false
-            },
-            onDismiss = { showDisableAccountsWarningDialog = false }
-        ) {
-            Text("One or more wallets have multiple account numbers. Hiding this option doesn't delete those accounts, but you won't be able to open or switch between them in the app.")
-            Text("You can turn this setting back on at any time to regain access.")
         }
     }
 }

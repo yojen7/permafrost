@@ -23,7 +23,6 @@ import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.dialogs.DeleteWalletDialogs
-import com.gorunjinian.metrovault.data.model.AddressFormat
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletFeature
 import com.gorunjinian.metrovault.data.model.WalletMetadata
@@ -45,8 +44,6 @@ fun WalletDetailsScreen(
     val activeWalletId = wallet.getActiveWalletId()
     val activeWalletMetadata = wallets.find { it.id == activeWalletId }
     
-    // Settings
-    val differentAccountsEnabled by userPreferencesRepository.differentAccountsEnabled.collectAsState()
     val activeAccountNumber = wallet.getActiveAccountNumber()
     
     // Delete wallet dialog state
@@ -116,12 +113,7 @@ fun WalletDetailsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Wallet Info Card
-            val walletType = when (DerivationPaths.getPurpose(derivationPath)) {
-                84 -> if (isTestnet) "Native SegWit (tb1q...)" else "Native SegWit (bc1...)"
-                49 -> if (isTestnet) "Nested SegWit (2...)" else "Nested SegWit (3...)"
-                44 -> if (isTestnet) "Legacy (m/n...)" else "Legacy (1...)"
-                else -> "Unknown"
-            }
+            val walletType = if (isTestnet) "Native SegWit (tb1q...)" else "Native SegWit (bc1...)"
             val fingerprint = wallet.getMasterFingerprint()
             
             // Check for fingerprint mismatch (different passphrase entered)
@@ -220,7 +212,6 @@ fun WalletDetailsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            // The Different Accounts card follows a user preference.
             ActionCard(
                 icon = R.drawable.ic_qr_code_scanner,
                 title = "Sign PSBT",
@@ -249,23 +240,11 @@ fun WalletDetailsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            if (differentAccountsEnabled) {
-                ActionCard(
-                    icon = R.drawable.ic_accounts,
-                    title = "Different Accounts",
-                    description = "Manage BIP44 account numbers (current: $activeAccountNumber)",
-                    onClick = { onOpenFeature(WalletFeature.DIFFERENT_ACCOUNTS) }
-                )
-            }
-
-            // Any stored single-seed wallet can move between the address formats and between
-            // mainnet and testnet. The same seed backs every
-            // choice — only the address tree changes.
             ActionCard(
-                icon = R.drawable.ic_tune,
-                title = "Address Type & Network",
-                description = "Currently: ${AddressFormat.fromPath(derivationPath).label(isTestnet)}",
-                onClick = { onOpenFeature(WalletFeature.CHANGE_ADDRESS_TYPE) }
+                icon = R.drawable.ic_accounts,
+                title = "Different Accounts",
+                description = "Manage BIP-84 account numbers (current: $activeAccountNumber)",
+                onClick = { onOpenFeature(WalletFeature.DIFFERENT_ACCOUNTS) }
             )
 
             ActionCard(

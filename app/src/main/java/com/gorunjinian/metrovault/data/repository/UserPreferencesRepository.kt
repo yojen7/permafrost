@@ -79,9 +79,6 @@ class UserPreferencesRepository(context: Context) {
     }
     val quickShortcuts: StateFlow<List<QuickShortcut>> = _quickShortcuts.asStateFlow()
 
-    private val _differentAccountsEnabled = preference { getBoolean(KEY_DIFFERENT_ACCOUNTS_ENABLED, true) }
-    val differentAccountsEnabled: StateFlow<Boolean> = _differentAccountsEnabled.asStateFlow()
-
     private val _customUnlockTitle = preference { getBoolean(KEY_CUSTOM_UNLOCK_TITLE, false) }
     val customUnlockTitle: StateFlow<Boolean> = _customUnlockTitle.asStateFlow()
 
@@ -168,11 +165,6 @@ class UserPreferencesRepository(context: Context) {
         _autoExpandSingleWallet.value = enabled
     }
 
-    fun setDifferentAccountsEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_DIFFERENT_ACCOUNTS_ENABLED, enabled) }
-        _differentAccountsEnabled.value = enabled
-    }
-
     /**
      * Sets the quick shortcuts for the expanded wallet card.
      * Must be exactly 3 shortcuts.
@@ -211,7 +203,6 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_WIPE_ON_FAILED_ATTEMPTS = "wipe_on_failed_attempts"
         private const val KEY_AUTO_EXPAND_SINGLE_WALLET = "auto_expand_single_wallet"
         private const val KEY_QUICK_SHORTCUTS = "quick_shortcuts"
-        private const val KEY_DIFFERENT_ACCOUNTS_ENABLED = "different_accounts_enabled"
         private const val KEY_CUSTOM_UNLOCK_TITLE = "custom_unlock_title"
         private const val KEY_BLACK_THEME_ENABLED = "black_theme_enabled"
         private const val KEY_TAP_TO_COPY_ENABLED = "tap_to_copy_enabled"

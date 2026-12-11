@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.feature.wallet.create
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +28,6 @@ import com.gorunjinian.metrovault.core.ui.components.MnemonicInputField
 import com.gorunjinian.metrovault.core.ui.components.SecureMnemonicKeyboard
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
 import com.gorunjinian.metrovault.core.ui.components.SegmentedToggle
-import com.gorunjinian.metrovault.data.model.DerivationPaths
 
 /**
  * Steps of the Import wallet wizard. The Create and Stateless wizards that also used them are
@@ -43,20 +41,17 @@ import com.gorunjinian.metrovault.data.model.DerivationPaths
 // ========== Configuration step ==========
 
 /**
- * Wallet configuration step: optional 12/24-word picker, address type, and
- * account number, with a testnet toggle in the title row.
+ * Wallet configuration step: optional 12/24-word picker and account number, with a testnet
+ * toggle in the title row. The account is always BIP-84 native segwit.
  *
- * @param wordCount when null the word-count picker (and the separate
- *   "Address Type" section title) is omitted.
+ * @param wordCount when null the word-count picker is omitted.
  * @param topContent optional content rendered above the title row.
  */
 @Composable
 internal fun WalletConfigurationStep(
     title: String,
-    selectedDerivationPath: String,
     accountNumber: Int,
     isTestnet: Boolean,
-    onDerivationPathChange: (String) -> Unit,
     onAccountNumberChange: (Int) -> Unit,
     onTestnetChange: (Boolean) -> Unit,
     onNext: () -> Unit,
@@ -112,20 +107,7 @@ internal fun WalletConfigurationStep(
                     onSelectSecond = { onWordCountChange(24) },
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                Text(
-                    text = "Address Type",
-                    style = MaterialTheme.typography.titleMedium
-                )
             }
-
-            AddressTypeCard(
-                selectedDerivationPath = selectedDerivationPath,
-                isTestnet = isTestnet,
-                onDerivationPathChange = onDerivationPathChange
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = "Account Number (Advanced)",
@@ -149,119 +131,6 @@ internal fun WalletConfigurationStep(
     }
 }
 
-private fun addressTypeOptions(isTestnet: Boolean): List<Triple<String, String, String>> =
-    if (isTestnet) {
-        listOf(
-            Triple("Native SegWit", "tb1q...", DerivationPaths.NATIVE_SEGWIT_TESTNET),
-            Triple("Nested SegWit", "2...", DerivationPaths.NESTED_SEGWIT_TESTNET),
-            Triple("Legacy", "m/n...", DerivationPaths.LEGACY_TESTNET)
-        )
-    } else {
-        listOf(
-            Triple("Native SegWit", "bc1q...", DerivationPaths.NATIVE_SEGWIT),
-            Triple("Nested SegWit", "3...", DerivationPaths.NESTED_SEGWIT),
-            Triple("Legacy", "1...", DerivationPaths.LEGACY)
-        )
-    }
-
-
-@Composable
-private fun AddressTypeCard(
-    selectedDerivationPath: String,
-    isTestnet: Boolean,
-    onDerivationPathChange: (String) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Select the Bitcoin address type for this wallet.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            var addressTypeExpanded by remember { mutableStateOf(false) }
-
-            val options = addressTypeOptions(isTestnet)
-            val currentPurpose = DerivationPaths.getPurpose(selectedDerivationPath)
-            val selectedOption = options.find { DerivationPaths.getPurpose(it.third) == currentPurpose } ?: options[1]
-            val isDefaultAddressType = currentPurpose == 84 // Native SegWit is the default
-
-            ExposedDropdownMenuBox(
-                expanded = addressTypeExpanded,
-                onExpandedChange = { addressTypeExpanded = it }
-            ) {
-                OutlinedTextField(
-                    value = selectedOption.first,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Address Type") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = addressTypeExpanded) },
-                    suffix = if (isDefaultAddressType) {
-                        {
-                            Surface(
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = "Default",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    } else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                )
-                ExposedDropdownMenu(
-                    expanded = addressTypeExpanded,
-                    onDismissRequest = { addressTypeExpanded = false }
-                ) {
-                    options.forEachIndexed { index, (label, example, path) ->
-                        DropdownMenuItem(
-                            text = {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    Text(
-                                        text = "Example: $example",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            },
-                            onClick = {
-                                onDerivationPathChange(path)
-                                addressTypeExpanded = false
-                            },
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                        )
-                        if (index != options.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun AccountNumberCard(
     accountNumber: Int,
@@ -275,7 +144,7 @@ private fun AccountNumberCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "BIP44 account index in derivation path. Default is 0.",
+                text = "BIP-84 account index in the derivation path (m/84'/coin'/account'). Default is 0.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -21,7 +21,6 @@ internal fun WalletFeature.route(): String? = when (this) {
     WalletFeature.SIGN_PSBT -> Screen.ScanPSBT.route
     WalletFeature.EXPORT -> Screen.Descriptors.route
     WalletFeature.DIFFERENT_ACCOUNTS -> Screen.DifferentAccounts.route
-    WalletFeature.CHANGE_ADDRESS_TYPE -> Screen.AddressType.route
     // Acted on in place, never opened from Wallet Details or a shortcut
     WalletFeature.DELETE -> null
     // The shortcut opens the passphrase dialog on the wallet card, then Wallet Details

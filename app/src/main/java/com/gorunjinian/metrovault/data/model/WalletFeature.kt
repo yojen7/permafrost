@@ -6,7 +6,6 @@ enum class WalletFeature {
     SIGN_PSBT,
     EXPORT,
     DIFFERENT_ACCOUNTS,
-    CHANGE_ADDRESS_TYPE,
     DELETE,
     PASSPHRASE,
 }

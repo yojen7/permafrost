@@ -50,10 +50,8 @@ fun ImportWalletScreen(
             when (uiState.currentStep) {
                 1 -> WalletConfigurationStep(
                     title = "Seed Phrase Length",
-                    selectedDerivationPath = uiState.selectedDerivationPath,
                     accountNumber = uiState.accountNumber,
                     isTestnet = uiState.isTestnet,
-                    onDerivationPathChange = { viewModel.setDerivationPath(it) },
                     onAccountNumberChange = { viewModel.setAccountNumber(it) },
                     onTestnetChange = { viewModel.setTestnetMode(it) },
                     onNext = { viewModel.goToNextStep() },

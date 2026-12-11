@@ -111,31 +111,20 @@ class AddressService {
         return found
     }
 
-    private fun encodeAddress(publicKey: PublicKey, scriptType: ScriptType, chainHash: BlockHash): String =
-        when (scriptType) {
-            ScriptType.P2PKH -> Bitcoin.computeP2PkhAddress(publicKey, chainHash)
-            ScriptType.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(publicKey, chainHash)
-            ScriptType.P2WPKH -> Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
-            // Permafrost has no Taproot wallets
-            ScriptType.P2TR -> throw IllegalArgumentException("Permafrost has no Taproot addresses")
-        }
+    /** Permafrost's wallets are BIP-84 only: any other script type is refused. */
+    private fun encodeAddress(publicKey: PublicKey, scriptType: ScriptType, chainHash: BlockHash): String {
+        require(scriptType == ScriptType.P2WPKH) { "Permafrost makes only native segwit (P2WPKH) addresses" }
+        return Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
+    }
 
     /**
-     * Creates a scriptPubKey for a given public key and script type.
-     * Used internally for address lookup during PSBT signing.
+     * The scriptPubKey the wallet makes for [publicKey]: P2WPKH. Null for any other script type,
+     * which no Permafrost wallet makes, so nothing compares equal to it.
      */
     fun createScriptPubKey(publicKey: PublicKey, scriptType: ScriptType): ByteVector? {
+        if (scriptType != ScriptType.P2WPKH) return null
         return try {
-            when (scriptType) {
-                ScriptType.P2PKH -> Script.write(Script.pay2pkh(publicKey)).byteVector()
-                ScriptType.P2SH_P2WPKH -> {
-                    val p2wpkh = Script.pay2wpkh(publicKey)
-                    Script.write(Script.pay2sh(p2wpkh)).byteVector()
-                }
-                ScriptType.P2WPKH -> Script.write(Script.pay2wpkh(publicKey)).byteVector()
-                // Permafrost has no Taproot wallets
-                ScriptType.P2TR -> null
-            }
+            Script.write(Script.pay2wpkh(publicKey)).byteVector()
         } catch (_: Exception) {
             null
         }

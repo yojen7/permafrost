@@ -10,7 +10,7 @@ import org.junit.Test
  * Round-trip tests for the hand-rolled [WalletMetadata] JSON codec.
  *
  * The codec is written by hand in two halves that must be kept in sync ([WalletMetadata.toJson]
- * and [WalletMetadata.Companion.fromJson]), and three fields are written only conditionally. These
+ * and [WalletMetadata.Companion.fromJson]), and two fields are written only conditionally. These
  * tests pin both halves plus every conditional rule, so a field added to the data class without a
  * matching pair of codec edits fails here instead of silently dropping user data on the next save.
  */
@@ -24,15 +24,14 @@ class WalletMetadataJsonTest {
     private fun fullyPopulated() = WalletMetadata(
         id = "wallet-1",
         name = "Main Wallet",
-        derivationPath = "m/84h/0h/5h",
+        derivationPath = "m/84'/0'/5'",
         masterFingerprint = "1a2b3c4d",
         hasPassphrase = true,
         createdAt = 1_700_000_000_000L,
         accounts = listOf(0, 1, 5),
         activeAccountNumber = 5,
         accountNames = mapOf(0 to "Primary", 5 to "Savings"),
-        keyIds = listOf("key-a"),
-        addressStartIndices = mapOf("0/0" to 40, "5/1" to 120)
+        keyIds = listOf("key-a")
     )
 
     private fun roundTrip(m: WalletMetadata) = WalletMetadata.fromJson(m.toJson())
@@ -51,7 +50,7 @@ class WalletMetadataJsonTest {
         val original = WalletMetadata(
             id = "wallet-min",
             name = "Minimal",
-            derivationPath = "m/84h/0h/0h",
+            derivationPath = "m/84'/0'/0'",
             masterFingerprint = "deadbeef",
             hasPassphrase = false,
             createdAt = 42L
@@ -85,25 +84,6 @@ class WalletMetadataJsonTest {
     }
 
     @Test
-    fun `empty addressStartIndices is omitted from the JSON and reads back empty`() {
-        val m = fullyPopulated().copy(addressStartIndices = emptyMap())
-        assertFalse(JSONObject(m.toJson()).has("addressStartIndices"))
-        assertEquals(emptyMap<String, Int>(), roundTrip(m).addressStartIndices)
-    }
-
-    @Test
-    fun `address start index lookup is keyed by account and chain`() {
-        val m = fullyPopulated()
-        assertEquals("0/0", WalletMetadata.addressStartKey(0, isChange = false))
-        assertEquals("5/1", WalletMetadata.addressStartKey(5, isChange = true))
-        assertEquals(40, m.getAddressStartIndex(0, isChange = false))
-        assertEquals(0, m.getAddressStartIndex(0, isChange = true))
-        assertEquals(120, m.getAddressStartIndex(5, isChange = true))
-        // An account with nothing configured starts from the beginning.
-        assertEquals(0, m.getAddressStartIndex(1, isChange = false))
-    }
-
-    @Test
     fun `a multisig record is refused, never read as a single-seed wallet`() {
         // Permafrost has no multisig wallets; storage skips a record that fails to read
         val base = JSONObject(fullyPopulated().toJson())
@@ -115,6 +95,15 @@ class WalletMetadataJsonTest {
         }
         // A record that says it isn't one still reads
         assertEquals(fullyPopulated(), WalletMetadata.fromJson(JSONObject(base.toString()).put("isMultisig", false).toString()))
+    }
+
+    @Test
+    fun `a record of another account type is refused, never read as native segwit`() {
+        // Permafrost has only BIP-84 accounts; storage skips a record that fails to read
+        for (path in listOf("m/44'/0'/0'", "m/49'/1'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "multisig/2of3")) {
+            val json = JSONObject(fullyPopulated().toJson()).put("derivationPath", path).toString()
+            assertTrue(path, runCatching { WalletMetadata.fromJson(json) }.isFailure)
+        }
     }
 
     // ==================== Normalization ====================
@@ -132,7 +121,7 @@ class WalletMetadataJsonTest {
     @Test
     fun `metadata written before the accounts field defaults to account zero`() {
         val legacy = """
-            {"id":"w1","name":"Old","derivationPath":"m/84h/0h/0h",
+            {"id":"w1","name":"Old","derivationPath":"m/84'/0'/0'",
              "masterFingerprint":"1a2b3c4d","hasPassphrase":false,"createdAt":1}
         """.trimIndent()
         val parsed = WalletMetadata.fromJson(legacy)
@@ -140,14 +129,13 @@ class WalletMetadataJsonTest {
         assertEquals(0, parsed.activeAccountNumber)
         assertEquals(emptyMap<Int, String>(), parsed.accountNames)
         assertEquals(emptyList<String>(), parsed.keyIds)
-        assertEquals(emptyMap<String, Int>(), parsed.addressStartIndices)
     }
 
     @Test
     fun `absent createdAt falls back to the current time rather than zero`() {
         val before = System.currentTimeMillis()
         val parsed = WalletMetadata.fromJson(
-            """{"id":"w1","name":"n","derivationPath":"m/84h/0h/0h","hasPassphrase":false}"""
+            """{"id":"w1","name":"n","derivationPath":"m/84'/0'/0'","hasPassphrase":false}"""
         )
         assertTrue(
             "createdAt should fall back to now, was ${parsed.createdAt}",
@@ -172,7 +160,7 @@ class WalletMetadataJsonTest {
     // The three rows below are the migration table in the WalletMetadata KDoc.
 
     private fun legacyJson(hasPassphrase: Boolean, saveLocally: Boolean) = """
-        {"id":"w1","name":"Legacy","derivationPath":"m/84h/0h/0h",
+        {"id":"w1","name":"Legacy","derivationPath":"m/84'/0'/0'",
          "masterFingerprint":"1a2b3c4d","createdAt":1,
          "hasPassphrase":$hasPassphrase,"savePassphraseLocally":$saveLocally}
     """.trimIndent()
@@ -197,7 +185,7 @@ class WalletMetadataJsonTest {
         // optBoolean("savePassphraseLocally", true) — a null value present in the record reads as
         // the safe default (treated as saved locally, i.e. no prompt).
         val json = """
-            {"id":"w1","name":"Legacy","derivationPath":"m/84h/0h/0h",
+            {"id":"w1","name":"Legacy","derivationPath":"m/84'/0'/0'",
              "masterFingerprint":"1a2b3c4d","createdAt":1,
              "hasPassphrase":true,"savePassphraseLocally":null}
         """.trimIndent()

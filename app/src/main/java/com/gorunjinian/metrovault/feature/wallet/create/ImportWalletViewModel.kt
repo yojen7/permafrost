@@ -38,7 +38,6 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
 
         // Step 1: Configuration
         val expectedWordCount: Int = 12,
-        val selectedDerivationPath: String = DerivationPaths.NATIVE_SEGWIT,
         val accountNumber: Int = 0,
         val isTestnet: Boolean = false,
 
@@ -111,25 +110,13 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
         _uiState.update { it.copy(expectedWordCount = count) }
     }
 
-    fun setDerivationPath(path: String) {
-        _uiState.update { it.copy(selectedDerivationPath = path) }
-    }
-
     fun setAccountNumber(accountNumber: Int) {
         _uiState.update { it.copy(accountNumber = accountNumber) }
     }
 
-    /**
-     * Toggles testnet mode and updates the derivation path accordingly.
-     * Preserves the current address type (purpose) when switching.
-     */
+    /** Toggles testnet mode: the wallet is BIP-84 on testnet (coin type 1') or mainnet. */
     fun setTestnetMode(enabled: Boolean) {
-        _uiState.update { state ->
-            state.copy(
-                isTestnet = enabled,
-                selectedDerivationPath = DerivationPaths.forNetwork(state.selectedDerivationPath, enabled)
-            )
-        }
+        _uiState.update { it.copy(isTestnet = enabled) }
     }
 
     // ========== Step 2: Mnemonic Input ==========
@@ -222,7 +209,7 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
             val result = wallet.createWallet(
                 name = "Imported Wallet",
                 mnemonic = state.mnemonicWords,
-                derivationPath = state.selectedDerivationPath,
+                derivationPath = DerivationPaths.forNetwork(state.isTestnet),
                 passphrase = finalPassphrase,
                 savePassphraseLocally = state.savePassphraseLocally,
                 accountNumber = state.accountNumber

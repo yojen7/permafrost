@@ -43,8 +43,6 @@ class KeyEncodingServiceDescriptorTest {
     @Test
     fun singleSigDescriptorsCarryTheAccountPublicKey() {
         val accountPaths = mapOf(
-            ScriptType.P2PKH to "m/44'/1'/0'",
-            ScriptType.P2SH_P2WPKH to "m/49'/1'/0'",
             ScriptType.P2WPKH to "m/84'/1'/0'",
         )
         for ((scriptType, path) in accountPaths) {
