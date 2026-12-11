@@ -350,7 +350,6 @@ fun HomeScreen(
                         "fab" -> {
                             HomeActionPill(
                                 onAdd = { showCreateDialog = true },
-                                onScan = { navController.navigate(Screen.Scan.createRoute(inWallet = false)) },
                                 modifier = Modifier.padding(bottom = 12.dp)
                             )
                         }

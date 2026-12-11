@@ -20,7 +20,6 @@ import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
 import com.gorunjinian.metrovault.core.ui.components.SegmentedToggle
 import com.gorunjinian.metrovault.core.util.SecurityUtils
-import com.gorunjinian.metrovault.domain.service.scan.CompletedScan
 import com.gorunjinian.metrovault.feature.scan.components.ScannerView
 import com.gorunjinian.metrovault.feature.transaction.components.QrDensityButton
 import com.gorunjinian.metrovault.feature.transaction.components.SignedPSBTDisplay
@@ -36,7 +35,6 @@ import com.gorunjinian.vaultovich.MessageSigning
  * [SignMessageViewModel]; this file is UI only.
  *
  * @param verifyOnly Opened with no wallet (a signature scanned on Home), so it only verifies
- * @param takeScan Returns, once, the scan another screen opened this one with; null when there is none
  */
 
 @Composable
@@ -44,8 +42,7 @@ fun SignMessageScreen(
     viewModel: SignMessageViewModel = viewModel(),
     onBack: () -> Unit,
     prefilledAddress: String? = null,
-    verifyOnly: Boolean = false,
-    takeScan: (() -> CompletedScan?)? = null
+    verifyOnly: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -54,7 +51,6 @@ fun SignMessageScreen(
     LaunchedEffect(Unit) {
         viewModel.setVerifyOnly(verifyOnly)
         viewModel.applyPrefilledAddress(prefilledAddress)
-        takeScan?.invoke()?.let { viewModel.onScanHandedOver(it) }
     }
 
     // Back gesture: close the scanner or the signed-PSBT display before leaving the screen

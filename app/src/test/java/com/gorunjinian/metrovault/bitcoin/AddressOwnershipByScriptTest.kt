@@ -95,22 +95,6 @@ class AddressOwnershipByScriptTest {
         assertFalse(belongs(testnetEncoding, path, ScriptType.P2WPKH))
     }
 
-    @Test
-    fun theBatchLookupAgreesWithTheSingleCheck() {
-        // A scanned transaction's outputs are looked up all at once: same answers as one at a time
-        for ((path, scriptType) in listOf(
-            "m/44'/0'/0'" to ScriptType.P2PKH,
-            "m/49'/0'/0'" to ScriptType.P2SH_P2WPKH,
-            "m/84'/0'/0'" to ScriptType.P2WPKH,
-        )) {
-            val ours = address(path, scriptType, isChange = false)
-            val candidates = setOf(ours, ours.uppercase(), mixedCase(ours), base58CaseVariant(ours))
-            val found = addressService.findAddresses(candidates, accountKey(path), scriptType, scanRange = range)
-            assertEquals(path, candidates.filterTo(HashSet()) { belongs(it, path, scriptType) }, found.keys)
-            assertTrue(path, ours in found.keys)
-        }
-    }
-
     // ========== Multisig ==========
 
     private fun multisigConfig(scriptType: MultisigScriptType): MultisigConfig {

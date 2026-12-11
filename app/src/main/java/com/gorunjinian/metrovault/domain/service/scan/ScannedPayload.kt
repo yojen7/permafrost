@@ -10,7 +10,7 @@ enum class ScanNetwork { MAINNET, TESTNET, REGTEST }
 
 /**
  * What a scanned QR turned out to be, decided by [ScanPayloadClassifier] from the content alone:
- * no wallet is consulted. [ScanRouter] then picks the action and the wallet.
+ * no wallet is consulted.
  */
 sealed interface ScannedPayload {
 

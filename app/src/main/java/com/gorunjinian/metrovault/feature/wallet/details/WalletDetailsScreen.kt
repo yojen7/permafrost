@@ -19,8 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.ActionCard
-import com.gorunjinian.metrovault.core.ui.components.CollapsibleFab
-import com.gorunjinian.metrovault.core.ui.components.rememberFabExpanded
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.core.storage.SecureStorage
@@ -42,7 +40,6 @@ fun WalletDetailsScreen(
     userPreferencesRepository: UserPreferencesRepository,
     onOpenFeature: (WalletFeature) -> Unit,
     onVerifyMultisig: (walletId: String) -> Unit,
-    onScan: () -> Unit,
     onLock: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -105,17 +102,8 @@ fun WalletDetailsScreen(
     }
 
     val scrollState = rememberScrollState()
-    val scanExpanded by rememberFabExpanded(scrollState)
 
     Scaffold(
-        floatingActionButton = {
-            CollapsibleFab(
-                icon = painterResource(R.drawable.ic_qr_code_scanner),
-                text = "Scan a QR",
-                expanded = scanExpanded,
-                onClick = onScan
-            )
-        },
         topBar = {
             MetroTopBar(
                 title = wallet.getActiveWalletName(),
@@ -185,9 +173,7 @@ fun WalletDetailsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(scrollState)
-                // The bottom clears the scan button: its 56dp, the 16dp Scaffold keeps under it,
-                // and a 16dp gap, so the last card scrolls fully above it
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 88.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Multisig "not yet verified" prompt sits above the info card (call to action).

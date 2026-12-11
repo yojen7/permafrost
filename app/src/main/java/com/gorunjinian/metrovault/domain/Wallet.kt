@@ -36,14 +36,6 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
-import com.gorunjinian.metrovault.domain.service.scan.ExtendedKeyChecker
-import com.gorunjinian.metrovault.domain.service.scan.KeyCheck
-import com.gorunjinian.metrovault.domain.service.scan.KeyCheckWallet
-import com.gorunjinian.metrovault.domain.service.scan.ScanHandoff
-import com.gorunjinian.metrovault.domain.service.scan.ScanWallet
-import com.gorunjinian.metrovault.domain.service.scan.ScannedExtendedKey
-import com.gorunjinian.metrovault.domain.service.bitcoin.TransactionDecoder
-import com.gorunjinian.metrovault.domain.service.bitcoin.TransactionDetails
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.data.repository.WalletRepository
@@ -117,9 +109,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         walletRepository, walletList
     )
 
-    /** A scan on its way to the screen that will use it; dropped on lock and on returning Home. */
-    val scanHandoff = ScanHandoff()
-
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -162,12 +151,8 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         sessionManager.clearSession { unloadAllWallets() }
     }
 
-    /**
-     * Emergency wipe - clears all sensitive data immediately.
-     * Also wipes any scan not yet handed over.
-     */
+    /** Emergency wipe - clears all sensitive data immediately. */
     fun emergencyWipe() {
-        scanHandoff.clear()
         sessionManager.emergencyWipe { clearSession() }
     }
 
@@ -423,7 +408,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      * Delegates to WalletRepository.
      */
     fun unloadAllWalletKeys() {
-        scanHandoff.clear()
         walletRepository.unloadAllWalletKeys()
         activeWalletId = null
     }
@@ -434,7 +418,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      * Delegates to WalletRepository.
      */
     fun unloadAllWallets() {
-        scanHandoff.clear()
         walletRepository.unloadAllWallets()
         activeWalletId = null
     }
@@ -753,86 +736,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
             )
         }.getOrNull() ?: return null
         return { index -> psbt.verifyOutput(index, account) }
-    }
-
-    // ==================== Scanned Keys and Transactions ====================
-
-    /**
-     * The open wallet as the scan router sees it (the router's `ScanContext.activeWallet`), or null
-     * when none is open. Its fingerprints are the loaded ones, not the stored ones: a session passphrase gives the wallet, or a multisig's local key, another seed,
-     * and a PSBT made for the passphrase wallet names that seed's fingerprint.
-     */
-    suspend fun getActiveScanWallet(): ScanWallet? = withContext(Dispatchers.Default) {
-        val profile = getActiveWalletProfile() ?: return@withContext null
-        // The stored record fills in whatever isn't loaded
-        val stored = activeWalletId
-            ?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) }
-            ?.let { ScanWallet.of(it) }
-        val loadedFingerprints = when (profile.kind) {
-            // Saved keys as loaded, and the cosigners whose seed is scanned to sign
-            WalletKind.MULTISIG -> stored?.id
-                ?.let { id ->
-                    getCalculatedKeyFingerprints(id).map { it.calculatedFingerprint } +
-                        getCosignersToScan().map { it.fingerprint }
-                }
-                .orEmpty()
-            else -> listOfNotNull(getActiveWalletState()?.fingerprint)
-        }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
-        ScanWallet(
-            id = stored?.id,
-            profile = profile,
-            isTestnet = isActiveWalletTestnet(),
-            fingerprints = loadedFingerprints.ifEmpty { stored?.fingerprints.orEmpty() }
-        )
-    }
-
-    /**
-     * Checks scanned extended public keys against the open wallet's seed; see [ExtendedKeyChecker].
-     * Null unless a single-sig wallet is open with its master key, the only kind the scan router
-     * sends keys to.
-     */
-    fun checkExtendedKeys(keys: List<ScannedExtendedKey>): List<KeyCheck>? {
-        if (getActiveWalletProfile()?.kind != WalletKind.SINGLE_SIG) return null
-        val state = getActiveWalletState() ?: return null
-        val master = state.getMasterPrivateKey() ?: return null
-        return runCatching {
-            val wallet = KeyCheckWallet(
-                master = master,
-                accountPath = KeyPath(state.derivationPath),
-                scriptType = getScriptType(state.derivationPath),
-                isTestnet = DerivationPaths.isTestnet(state.derivationPath)
-            )
-            ExtendedKeyChecker.check(keys, wallet)
-        }.getOrNull()
-    }
-
-    /**
-     * Decodes a scanned raw transaction on the open wallet's network, marking the outputs that pay
-     * it; see [TransactionDecoder]. Finding them derives up to the gap limit, so call this off the
-     * main thread. For a scan from Home, with no wallet open, call [TransactionDecoder.decode] with
-     * the network the user picks instead.
-     */
-    fun getTransactionDetails(hex: String): TransactionDetails? =
-        TransactionDecoder.decode(hex, BitcoinUtils.getChainHash(isActiveWalletTestnet()), ::findWalletAddresses)
-
-    /**
-     * Which of [addresses] the open wallet owns, resolved in the same order as
-     * [checkAddressBelongsToWallet]. A single-sig wallet scans its branches once for all of them.
-     */
-    private fun findWalletAddresses(addresses: Set<String>): Map<String, AddressCheckResult> {
-        if (isActiveMultisig()) {
-            return addresses.mapNotNull { address ->
-                checkAddressBelongsToWallet(address)?.takeIf { it.belongs }?.let { address to it }
-            }.toMap()
-        }
-        val state = getActiveWalletState() ?: return emptyMap()
-        val accountPublicKey = state.getAccountPublicKey() ?: return emptyMap()
-        return bitcoinService.findAddresses(
-            addresses,
-            accountPublicKey,
-            getScriptType(state.derivationPath),
-            DerivationPaths.isTestnet(state.derivationPath)
-        )
     }
 
     // ==================== Wallet Info ====================

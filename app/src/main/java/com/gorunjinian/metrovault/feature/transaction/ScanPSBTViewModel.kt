@@ -74,9 +74,6 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     private val wallet: Wallet by lazy { Wallet.getInstance(context) }
 
     sealed interface Stage {
-        /** Until the screen says whether it was handed a scan, so the camera isn't started for nothing. */
-        data object Starting : Stage
-
         /** The camera is up; [error] says why the last scan wasn't taken. */
         data class Scanning(val error: String = "") : Stage
 
@@ -136,7 +133,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
 
     /** [outputFormat] starts as the scanned PSBT's format, so the reply goes back the same way. */
     data class UiState(
-        val stage: Stage = Stage.Starting,
+        val stage: Stage = Stage.Scanning(),
         val outputFormat: OutputFormat = OutputFormat.UR_LEGACY,
         val density: QRDensity = QRDensity.HIGH
     )
@@ -146,12 +143,6 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
 
     /** Parsing, signing or drawing in progress; replaced by the next one, cancelled on scanning again. */
     private var work: Job? = null
-
-    /** Starts the flow, with the [scan] another screen opened this one with, if any. Only the first call counts. */
-    fun begin(scan: CompletedScan?) {
-        if (_uiState.value.stage != Stage.Starting) return
-        if (scan == null) setStage(Stage.Scanning()) else onScan(scan)
-    }
 
     /** Whether [scan] is a PSBT to review; otherwise says why not, and the camera keeps scanning. */
     fun onScan(scan: CompletedScan): Boolean {

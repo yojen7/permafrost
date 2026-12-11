@@ -1,10 +1,7 @@
 package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
-import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
-import com.gorunjinian.metrovault.domain.service.bitcoin.OutputDestination
-import com.gorunjinian.metrovault.domain.service.bitcoin.TransactionDecoder
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
@@ -38,7 +35,6 @@ import com.gorunjinian.vaultovich.utils.Either
 import com.gorunjinian.vaultovich.verifyOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -224,31 +220,5 @@ class NonStandardOutputScriptTest {
         val details = PsbtAnalyzer.getPsbtDetails(psbt(standard, claim = false, input = spent), isTestnet = false)!!
 
         assertNotEquals(shown(standard), details.inputs.single().address)
-    }
-
-    // ========== A scanned transaction ==========
-
-    @Test
-    fun aScannedTransactionShowsTheWidenedOutputAsAScriptNotTheWallets() {
-        val walletOwned: (Set<String>) -> Map<String, AddressCheckResult> = {
-            addressService.findAddresses(it, account.accountKey, ScriptType.P2WPKH, scanRange = 20)
-        }
-        val standard = walletScript("m/84'/0'/0'", ScriptType.P2WPKH)
-        val widened = widenPush(standard, 1)
-        val tx = Transaction(
-            2,
-            listOf(TxIn(OutPoint(TxId(ByteVector32.One), 0L), ByteVector.empty, 0xfffffffdL)),
-            listOf(TxOut(Satoshi(89_000), widened), TxOut(Satoshi(10_000), standard)),
-            0
-        )
-        val hex = Transaction.write(tx).hex()
-
-        val outputs = TransactionDecoder.decode(hex, mainnet, walletOwned)!!.outputs
-
-        assertEquals(OutputDestination.Script(widened.hex()), outputs[0].destination)
-        assertNull(outputs[0].walletAddress)
-        // Control: the standard script in the same transaction is the wallet's change
-        assertEquals(OutputDestination.Address(shown(standard)), outputs[1].destination)
-        assertEquals(true, outputs[1].walletAddress?.isChange)
     }
 }

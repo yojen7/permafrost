@@ -24,18 +24,13 @@ class ScanPSBTViewModelTest {
     private val text = CompletedScan(ScannedPayload.Text("hello"), "hello")
 
     @Test
-    fun withoutAHandedScanItOpensTheCamera() {
-        val viewModel = viewModel()
-        assertEquals(Stage.Starting, viewModel.uiState.value.stage)
-
-        viewModel.begin(null)
-        assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
+    fun itStartsWithTheCamera() {
+        assertEquals(Stage.Scanning(), viewModel().uiState.value.stage)
     }
 
     @Test
     fun aScanThatIsntAPsbtKeepsTheCameraAndSaysWhy() {
         val viewModel = viewModel()
-        viewModel.begin(null)
 
         assertFalse(viewModel.onScan(text))
         assertEquals(
@@ -52,7 +47,6 @@ class ScanPSBTViewModelTest {
         // The review has no place for the message, so signing here would sign it unseen
         val messagePsbt = ScannedPayload.MessagePsbt("cHNidP8BAAoCAAAAAAAAAAAAAA==", OutputFormat.UR_LEGACY, emptySet())
         val viewModel = viewModel()
-        viewModel.begin(null)
 
         assertFalse(viewModel.onScan(CompletedScan(messagePsbt, null)))
         assertEquals(
@@ -60,25 +54,6 @@ class ScanPSBTViewModelTest {
                 "This QR code holds a message-signing request, not a transaction to sign. " +
                     "Sign it from Sign/Verify Message, which shows you the message first."
             ),
-            viewModel.uiState.value.stage
-        )
-    }
-
-    @Test
-    fun onlyTheFirstStartCounts() {
-        val viewModel = viewModel()
-        viewModel.begin(null)
-        // The screen starting again (it was recomposed) must not replay a scan
-        viewModel.begin(text)
-        assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
-    }
-
-    @Test
-    fun aHandedScanThatIsntAPsbtOpensTheCameraWithTheReason() {
-        val viewModel = viewModel()
-        viewModel.begin(text)
-        assertEquals(
-            Stage.Scanning("This QR code holds plain text, not a transaction to sign."),
             viewModel.uiState.value.stage
         )
     }

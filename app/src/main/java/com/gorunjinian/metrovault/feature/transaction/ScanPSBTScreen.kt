@@ -20,7 +20,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -44,21 +43,14 @@ import com.gorunjinian.metrovault.feature.transaction.components.TransactionConf
  * PSBT scanning and signing: scan a PSBT in any supported QR format, review it, sign it, and show
  * the result as a QR again. [ScannerView] does the scanning and [ScanPSBTViewModel] the rest; this
  * file shows the stage it is at.
- *
- * @param takeScan Returns, once, the scan another screen opened this one with; null when there is none
  */
 @Composable
 fun ScanPSBTScreen(
     onBack: () -> Unit,
-    takeScan: (() -> CompletedScan?)? = null,
     viewModel: ScanPSBTViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val stage = uiState.stage
-
-    LaunchedEffect(Unit) {
-        viewModel.begin(takeScan?.invoke())
-    }
 
     Scaffold(
         topBar = {
@@ -85,9 +77,6 @@ fun ScanPSBTScreen(
             verticalArrangement = Arrangement.Center
         ) {
             when (stage) {
-                // Blank for the moment until the screen knows whether a scan was handed over
-                Stage.Starting -> {}
-
                 is Stage.Scanning -> ScannerView(
                     onScan = viewModel::onScan,
                     errorMessage = stage.error,

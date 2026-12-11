@@ -79,27 +79,6 @@ class AddressService {
     }
 
     /**
-     * Finds each of [addresses] among the wallet's first [scanRange] receive and change addresses,
-     * in one pass however many there are, stopping once all are found. Each branch key is derived
-     * once, where [checkAddressBelongsToWallet] would scan both branches again for every address.
-     * Compared as output scripts, as [checkAddressBelongsToWallet] does.
-     *
-     * @return the addresses found, each with where it sits; the others are absent
-     */
-    fun findAddresses(
-        addresses: Set<String>,
-        accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-        scriptType: ScriptType,
-        isTestnet: Boolean = false,
-        scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP
-    ): Map<String, AddressCheckResult> {
-        val chainHash = BitcoinUtils.getChainHash(isTestnet)
-        val scripts = addresses.mapNotNull { address -> OutputScripts.scriptOf(address, chainHash)?.let { address to it } }
-        val found = findScripts(scripts.mapTo(HashSet()) { it.second }, accountPublicKey, scriptType, scanRange)
-        return scripts.mapNotNull { (address, script) -> found[script]?.let { address to it } }.toMap()
-    }
-
-    /**
      * Finds each of [scripts] among the output scripts of the wallet's first [scanRange] receive
      * and change addresses, comparing bytes, in one pass that stops once all are found.
      */

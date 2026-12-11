@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,7 +16,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,15 +27,10 @@ import com.gorunjinian.metrovault.R
 /** Height of [HomeActionPill] at the default font size. */
 internal val HomeActionPillHeight = 64.dp
 
-/**
- * Home's two actions in one floating pill: add a wallet, and scan a QR code. Each half is its own
- * button with a label under its icon, so the scanner icon isn't mistaken for "show a QR code".
- * A null [onScan] shows Scan disabled.
- */
+/** Home's action in a floating pill: add a wallet. The label sits under its icon. */
 @Composable
 internal fun HomeActionPill(
     onAdd: () -> Unit,
-    onScan: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -47,25 +40,17 @@ internal fun HomeActionPill(
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shadowElevation = 6.dp
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PillAction(icon = R.drawable.ic_add, label = "Add", onClick = onAdd)
-            VerticalDivider(
-                modifier = Modifier.height(32.dp),
-                color = LocalContentColor.current.copy(alpha = 0.2f)
-            )
-            PillAction(icon = R.drawable.ic_qr_code_scanner, label = "Scan", onClick = onScan)
-        }
+        PillAction(icon = R.drawable.ic_add, label = "Add", onClick = onAdd)
     }
 }
 
-/** One half of the pill. The label names the button, so the icon has no description of its own. */
+/** The pill's button. The label names it, so the icon has no description of its own. */
 @Composable
-private fun PillAction(@DrawableRes icon: Int, label: String, onClick: (() -> Unit)?) {
-    val enabled = onClick != null
-    val color = LocalContentColor.current.let { if (enabled) it else it.copy(alpha = 0.38f) }
+private fun PillAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    val color = LocalContentColor.current
     Column(
         modifier = Modifier
-            .clickable(enabled = enabled, role = Role.Button) { onClick?.invoke() }
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = HomeActionPillHeight)
             .widthIn(min = 88.dp)
             .padding(horizontal = 20.dp, vertical = 10.dp),

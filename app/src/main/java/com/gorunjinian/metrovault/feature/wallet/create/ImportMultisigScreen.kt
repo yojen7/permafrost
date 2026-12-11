@@ -34,23 +34,15 @@ import com.gorunjinian.metrovault.feature.scan.components.ScannerView
  * 3. Show confirmation with cosigner details; a cosigner whose seed the user keeps off the phone
  *    can be proven by scanning that seed, which is not saved
  * 4. Import as multisig wallet
- *
- * @param takeScan Returns, once, the scan another screen opened this one with, which starts the
- *   flow at step 2; null when there is none
  */
 
 @Composable
 fun ImportMultisigScreen(
     viewModel: ImportMultisigViewModel = viewModel(),
     onBack: () -> Unit,
-    onWalletImported: (walletId: String) -> Unit,
-    takeScan: (() -> CompletedScan?)? = null
+    onWalletImported: (walletId: String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-
-    LaunchedEffect(Unit) {
-        takeScan?.invoke()?.let { viewModel.onScan(it) }
-    }
 
     // Handle events
     LaunchedEffect(Unit) {

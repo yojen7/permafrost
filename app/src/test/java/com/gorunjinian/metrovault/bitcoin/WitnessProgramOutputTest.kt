@@ -2,11 +2,8 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
-import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
-import com.gorunjinian.metrovault.domain.service.bitcoin.OutputDestination
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
-import com.gorunjinian.metrovault.domain.service.bitcoin.TransactionDecoder
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
@@ -279,28 +276,5 @@ class WitnessProgramOutputTest {
             val address = OutputScripts.addressOf(ByteVector(script), mainnet) ?: continue
             assertNotEquals(label, true, addressService.checkAddressBelongsToWallet(address, account.accountKey, ScriptType.P2WPKH, scanRange = 20)?.belongs)
         }
-    }
-
-    @Test
-    fun aScannedTransactionShowsUndefinedWitnessProgramsAsTheirAddressAndNotTheWallets() {
-        val walletOwned: (Set<String>) -> Map<String, AddressCheckResult> = {
-            addressService.findAddresses(it, account.accountKey, ScriptType.P2WPKH, scanRange = 20)
-        }
-        val v0Of25 = byteArrayOf(0x00, 25) + ByteArray(25) { 5 }
-        val tx = Transaction(
-            2,
-            listOf(TxIn(OutPoint(TxId(ByteVector32.One), 0L), ByteVector.empty, 0xfffffffdL)),
-            listOf(TxOut(Satoshi(1_000), v1Of40), TxOut(Satoshi(1_000), v16Of2), TxOut(Satoshi(1_000), v0Of25), TxOut(Satoshi(1_000), change)),
-            0
-        )
-
-        val outputs = TransactionDecoder.decode(Transaction.write(tx).hex(), mainnet, walletOwned)!!.outputs
-
-        assertEquals(OutputDestination.Address(undefined[0].first), outputs[0].destination)
-        assertEquals(OutputDestination.Address(undefined[1].first), outputs[1].destination)
-        assertEquals(OutputDestination.Script(v0Of25.hex()), outputs[2].destination)
-        assertEquals(listOf(null, null, null), outputs.take(3).map { it.walletAddress })
-        // Control: the wallet's change in the same transaction is the wallet's
-        assertEquals(true, outputs[3].walletAddress?.isChange)
     }
 }

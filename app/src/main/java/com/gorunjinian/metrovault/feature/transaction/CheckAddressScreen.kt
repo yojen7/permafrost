@@ -14,7 +14,6 @@ import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
-import com.gorunjinian.metrovault.domain.service.scan.CompletedScan
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.feature.scan.addressText
 import com.gorunjinian.metrovault.feature.scan.components.InlineScanner
@@ -36,13 +35,10 @@ import kotlinx.coroutines.withContext
 private const val ADDRESSES_TO_SCAN = 500  // Per type (receive/change) = 1000 total
 private const val BATCH_SIZE = 100
 
-/** @param takeScan Returns, once, the scan another screen opened this one with; null when there is none */
-
 @Composable
 fun CheckAddressScreen(
     wallet: Wallet,
-    onBack: () -> Unit,
-    takeScan: (() -> CompletedScan?)? = null
+    onBack: () -> Unit
 ) {
     var addressInput by remember { mutableStateOf("") }
     var isChecking by remember { mutableStateOf(false) }
@@ -63,10 +59,6 @@ fun CheckAddressScreen(
         errorMessage = ""
         isScanning = false
         return true
-    }
-
-    LaunchedEffect(Unit) {
-        takeScan?.invoke()?.let { handlePayload(it.payload) }
     }
 
     Scaffold(

@@ -42,7 +42,7 @@ import java.util.Base64
 /**
  * Decides what an assembled scan is, from its content alone: a PSBT, an address, a signature, a
  * seed, a multisig setup, keys, a transaction, or plain text. No wallet is consulted and nothing
- * is signed or stored; [ScanRouter] turns the result into an action.
+ * is signed or stored; the scanning screen decides whether it takes the result.
  *
  * Every path is defensive: malformed input becomes [ScannedPayload.Invalid] (when it clearly
  * meant to be a known kind) or [ScannedPayload.Text], never an exception.
