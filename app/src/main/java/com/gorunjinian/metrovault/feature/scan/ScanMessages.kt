@@ -22,14 +22,3 @@ val ScannedPayload.label: String
  */
 fun ScannedPayload.mismatchMessage(expected: String): String =
     if (this is ScannedPayload.Invalid) reason else "This QR code holds $label, not $expected."
-
-/**
- * What an address field takes from the payload, or null if it can't be an address. Plain text is
- * kept, so an address the classifier doesn't know still reaches the field for the user to see.
- */
-val ScannedPayload.addressText: String?
-    get() = when (this) {
-        is ScannedPayload.Address -> address
-        is ScannedPayload.Text -> text.trim()
-        else -> null
-    }

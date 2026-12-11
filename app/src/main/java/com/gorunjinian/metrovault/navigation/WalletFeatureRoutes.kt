@@ -22,7 +22,6 @@ internal fun WalletFeature.routeFor(profile: WalletProfile): String? {
     return when (this) {
         WalletFeature.VIEW_ADDRESSES -> Screen.Addresses.createRoute()
         WalletFeature.SIGN_PSBT -> Screen.ScanPSBT.route
-        WalletFeature.CHECK_ADDRESS -> Screen.CheckAddress.route
         WalletFeature.EXPORT ->
             if (profile.kind == WalletKind.MULTISIG) Screen.ExportMultiSig.route else Screen.ExportOptions.route
         WalletFeature.DIFFERENT_ACCOUNTS -> Screen.DifferentAccounts.route

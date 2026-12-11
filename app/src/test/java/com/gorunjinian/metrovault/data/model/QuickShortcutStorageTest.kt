@@ -11,7 +11,7 @@ import org.junit.Test
  */
 class QuickShortcutStorageTest {
 
-    private val custom = listOf(QuickShortcut.EXPORT, QuickShortcut.PASSPHRASE, QuickShortcut.CHECK_ADDRESS)
+    private val custom = listOf(QuickShortcut.EXPORT, QuickShortcut.PASSPHRASE, QuickShortcut.VIEW_ADDRESSES)
 
     @Test
     fun `a custom selection survives a round-trip unchanged`() {
@@ -53,7 +53,7 @@ class QuickShortcutStorageTest {
         assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString("EXPORT,PASSPHRASE"))
         assertEquals(
             QuickShortcut.DEFAULT,
-            QuickShortcut.fromStorageString("EXPORT,PASSPHRASE,CHECK_ADDRESS,VIEW_ADDRESSES")
+            QuickShortcut.fromStorageString("EXPORT,PASSPHRASE,SIGN_PSBT,VIEW_ADDRESSES")
         )
     }
 
@@ -74,7 +74,7 @@ class QuickShortcutStorageTest {
 
     @Test
     fun `surrounding whitespace is trimmed`() {
-        assertEquals(custom, QuickShortcut.fromStorageString(" EXPORT , PASSPHRASE , CHECK_ADDRESS "))
+        assertEquals(custom, QuickShortcut.fromStorageString(" EXPORT , PASSPHRASE , VIEW_ADDRESSES "))
     }
 
     @Test

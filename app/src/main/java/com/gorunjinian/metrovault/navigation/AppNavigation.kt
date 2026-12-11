@@ -38,7 +38,6 @@ import com.gorunjinian.metrovault.feature.auth.SetupPasswordScreen
 import com.gorunjinian.metrovault.feature.auth.UnlockScreen
 import com.gorunjinian.metrovault.feature.home.HomeScreen
 import com.gorunjinian.metrovault.feature.settings.AboutScreen
-import com.gorunjinian.metrovault.feature.transaction.CheckAddressScreen
 import com.gorunjinian.metrovault.feature.transaction.ScanPSBTScreen
 import com.gorunjinian.metrovault.feature.wallet.create.CompleteMnemonicScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
@@ -115,7 +114,6 @@ sealed class Screen(val route: String) {
         fun createRoute(walletId: String): String =
             "verify_multisig?walletId=${encodeNavArg(walletId)}"
     }
-    object CheckAddress : Screen("check_address")
     object CompleteMnemonic : Screen("complete_mnemonic")
     object About : Screen("about")
     object SettingsAppearance : Screen("settings_appearance")
@@ -454,13 +452,6 @@ fun AppNavigation(
 
         composable(Screen.AddressType.route) {
             AddressTypeScreen(
-                wallet = wallet,
-                onBack = { navController.navigateBackOr(Screen.Home) }
-            )
-        }
-
-        composable(Screen.CheckAddress.route) {
-            CheckAddressScreen(
                 wallet = wallet,
                 onBack = { navController.navigateBackOr(Screen.Home) }
             )

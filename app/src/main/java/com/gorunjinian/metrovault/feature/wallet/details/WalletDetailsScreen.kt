@@ -407,15 +407,6 @@ fun WalletDetailsScreen(
                 )
             }
 
-            if (supports(WalletFeature.CHECK_ADDRESS)) {
-                ActionCard(
-                    icon = R.drawable.ic_search,
-                    title = "Check Address",
-                    description = "Verify if an address belongs to this wallet",
-                    onClick = { onOpenFeature(WalletFeature.CHECK_ADDRESS) }
-                )
-            }
-
             if (supports(WalletFeature.EXPORT)) {
                 ActionCard(
                     icon = R.drawable.ic_upload,
