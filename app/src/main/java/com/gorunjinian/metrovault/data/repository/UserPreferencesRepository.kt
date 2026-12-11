@@ -82,9 +82,6 @@ class UserPreferencesRepository(context: Context) {
     private val _differentAccountsEnabled = preference { getBoolean(KEY_DIFFERENT_ACCOUNTS_ENABLED, true) }
     val differentAccountsEnabled: StateFlow<Boolean> = _differentAccountsEnabled.asStateFlow()
 
-    private val _bip85Enabled = preference { getBoolean(KEY_BIP85_ENABLED, true) }
-    val bip85Enabled: StateFlow<Boolean> = _bip85Enabled.asStateFlow()
-
     private val _customUnlockTitle = preference { getBoolean(KEY_CUSTOM_UNLOCK_TITLE, false) }
     val customUnlockTitle: StateFlow<Boolean> = _customUnlockTitle.asStateFlow()
 
@@ -194,32 +191,6 @@ class UserPreferencesRepository(context: Context) {
         _quickShortcuts.value = shortcuts
     }
 
-    /**
-     * Enable or disable BIP-85 derivation feature.
-     * When disabled, auto-replaces BIP85 quick shortcut if assigned.
-     */
-    fun setBip85Enabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_BIP85_ENABLED, enabled) }
-        _bip85Enabled.value = enabled
-        
-        if (!enabled) {
-            // Auto-replace BIP85 shortcut if assigned
-            val current = _quickShortcuts.value
-            if (QuickShortcut.BIP85 in current) {
-                val available = QuickShortcut.entries.filter { 
-                    it != QuickShortcut.BIP85 && it !in current 
-                }
-                if (available.isNotEmpty()) {
-                    val replacement = available.first()
-                    val newList = current.map { 
-                        if (it == QuickShortcut.BIP85) replacement else it 
-                    }
-                    setQuickShortcuts(newList)
-                }
-            }
-        }
-    }
-
     fun setCustomUnlockTitle(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_CUSTOM_UNLOCK_TITLE, enabled) }
         _customUnlockTitle.value = enabled
@@ -254,7 +225,6 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_AUTO_EXPAND_SINGLE_WALLET = "auto_expand_single_wallet"
         private const val KEY_QUICK_SHORTCUTS = "quick_shortcuts"
         private const val KEY_DIFFERENT_ACCOUNTS_ENABLED = "different_accounts_enabled"
-        private const val KEY_BIP85_ENABLED = "bip85_enabled"
         private const val KEY_CUSTOM_UNLOCK_TITLE = "custom_unlock_title"
         private const val KEY_BLACK_THEME_ENABLED = "black_theme_enabled"
         private const val KEY_TAP_TO_COPY_ENABLED = "tap_to_copy_enabled"

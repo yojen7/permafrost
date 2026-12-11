@@ -191,9 +191,12 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
 
     // ==================== Wallet Creation (delegated to WalletCreationManager) ====================
 
-    fun generateMnemonic(wordCount: Int, userEntropy: ByteArray? = null): List<String> {
-        return bitcoinService.generateMnemonicWithUserEntropy(wordCount, userEntropy)
-    }
+    /**
+     * A new mnemonic from system randomness, for the throwaway wallet a duress unlock creates
+     * (`AuthViewModel`) and nothing else: Permafrost makes no wallet seed for the user, who brings
+     * one made elsewhere.
+     */
+    fun generateMnemonic(wordCount: Int): List<String> = bitcoinService.generateMnemonic(wordCount)
 
     /**
      * Creates a wallet from mnemonic in the current vault. See [WalletCreationManager.createWallet]

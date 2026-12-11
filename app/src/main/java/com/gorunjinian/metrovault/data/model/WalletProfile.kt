@@ -10,7 +10,6 @@ enum class WalletFeature {
     CHECK_ADDRESS,
     EXPORT,
     SIGN_MESSAGE,
-    BIP85,
     DIFFERENT_ACCOUNTS,
     CHANGE_ADDRESS_TYPE,
     DELETE,
@@ -33,7 +32,6 @@ data class WalletProfile(val kind: WalletKind, val isStateless: Boolean) {
         WalletFeature.VIEW_ADDRESSES, WalletFeature.SIGN_PSBT, WalletFeature.EXPORT,
         WalletFeature.CHECK_ADDRESS -> true
         WalletFeature.SIGN_MESSAGE -> kind != WalletKind.MULTISIG
-        WalletFeature.BIP85 -> kind != WalletKind.MULTISIG && !isStateless
         // These rewrite or remove the stored wallet record, which a stateless wallet doesn't have
         WalletFeature.DIFFERENT_ACCOUNTS, WalletFeature.CHANGE_ADDRESS_TYPE ->
             kind != WalletKind.MULTISIG && !isStateless

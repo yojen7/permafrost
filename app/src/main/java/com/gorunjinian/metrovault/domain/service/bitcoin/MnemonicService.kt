@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
 import com.gorunjinian.metrovault.core.logging.AppLog
-import com.gorunjinian.vaultovich.Crypto
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.MnemonicCode
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
@@ -9,7 +8,7 @@ import java.security.SecureRandom
 
 /**
  * Service responsible for BIP39 mnemonic operations.
- * Handles mnemonic generation, validation, and fingerprint calculation.
+ * Handles mnemonic validation and fingerprint calculation, and the duress wallet's mnemonic.
  */
 class MnemonicService {
 
@@ -18,55 +17,25 @@ class MnemonicService {
     }
 
     /**
-     * Generates a BIP39 mnemonic using system entropy only.
-     */
-    @Suppress("unused") // Public API for future use/testing
-    fun generateMnemonic(wordCount: Int = 24): List<String> {
-        return generateMnemonicWithUserEntropy(wordCount, null)
-    }
-
-    /**
-     * Generates a BIP39 mnemonic, optionally mixing user-provided entropy with system entropy.
+     * Generates a BIP39 mnemonic from system randomness alone.
+     *
+     * Permafrost makes no wallet seed for the user: seeds are made elsewhere and imported. The one
+     * caller is the duress unlock, whose throwaway wallet needs a seed nobody knows
+     * (`AuthViewModel`, through `Wallet.generateMnemonic`).
      *
      * @param wordCount Number of words (12, 15, 18, 21, or 24)
-     * @param userEntropy Optional user-provided entropy (from coin flips, dice rolls, etc.)
-     * @return List of mnemonic words
-     *
-     * Security: User entropy supplements but never replaces system entropy.
-     * Even if userEntropy is predictable, the result is cryptographically secure
-     * because system entropy from SecureRandom is always mixed in.
      */
-    fun generateMnemonicWithUserEntropy(wordCount: Int = 24, userEntropy: ByteArray?): List<String> {
+    fun generateMnemonic(wordCount: Int): List<String> {
         // Refuse rather than quietly hand back a phrase of a length the caller did not ask for
         require(wordCount in MnemonicCode.VALID_WORD_COUNTS) { "Unsupported mnemonic word count: $wordCount" }
         // 32 bits of entropy per 3 words: 12 → 16 bytes (128 bits) … 24 → 32 bytes (256 bits)
-        val entropySize = wordCount * 4 / 3
-
-        val systemEntropy = ByteArray(entropySize)
-        var combinedEntropy: ByteArray? = null
-        var finalEntropy: ByteArray? = null
-
+        val entropy = ByteArray(wordCount * 4 / 3)
         return try {
-            // Always generate full system entropy
-            SecureRandom().nextBytes(systemEntropy)
-
-            finalEntropy = if (userEntropy != null && userEntropy.isNotEmpty()) {
-                // Mix user entropy with system entropy using SHA-256
-                combinedEntropy = userEntropy + systemEntropy
-                val hash = Crypto.sha256(combinedEntropy)
-                // Take the required number of bytes
-                hash.copyOfRange(0, entropySize)
-            } else {
-                // No user entropy, use system entropy directly
-                systemEntropy.copyOf()
-            }
-
-            MnemonicCode.toMnemonics(finalEntropy)
+            SecureRandom().nextBytes(entropy)
+            MnemonicCode.toMnemonics(entropy)
         } finally {
-            // Securely wipe all entropy from memory
-            systemEntropy.fill(0)
-            combinedEntropy?.fill(0)
-            finalEntropy?.fill(0)
+            // Securely wipe the entropy from memory
+            entropy.fill(0)
         }
     }
 

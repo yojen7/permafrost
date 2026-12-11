@@ -19,7 +19,7 @@ class SessionGateTest {
 
     private val secretScreens = listOf(
         Screen.SeedPhrase, Screen.SeedQR, Screen.RootKey, Screen.AddressDetail,
-        Screen.CreateWallet, Screen.ImportWallet
+        Screen.ImportWallet
     )
 
     @Test

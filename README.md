@@ -27,6 +27,10 @@ same.
   type, `tr(` descriptors or exports, and no Taproot input or message is
   signed (no Schnorr signatures). Transactions that pay to `bc1p` and other
   segwit v1+ outputs are still read, shown and signed.
+- Seed generation: no Create Wallet flow, no coin or dice entropy screens and
+  no BIP-85 child seeds. Seeds are made elsewhere and imported; BIP-39
+  checksum validation and Calculate Last Word stay. The one mnemonic the app
+  still makes is the throwaway wallet of a duress unlock.
 
 ## Building
 

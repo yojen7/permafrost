@@ -15,7 +15,6 @@ enum class QuickShortcut(
     SIGN_PSBT("Sign PSBT", R.drawable.ic_qr_code_scanner, WalletFeature.SIGN_PSBT),
     CHECK_ADDRESS("Check", R.drawable.ic_search, WalletFeature.CHECK_ADDRESS),
     EXPORT("Export", R.drawable.ic_upload, WalletFeature.EXPORT),
-    BIP85("BIP-85", R.drawable.ic_account_tree, WalletFeature.BIP85),
     SIGN_MESSAGE("Message", R.drawable.ic_signature, WalletFeature.SIGN_MESSAGE),
     /** Opens the passphrase dialog instead of a screen; see [WalletFeature.PASSPHRASE]. */
     PASSPHRASE("Passphrase", R.drawable.ic_key, WalletFeature.PASSPHRASE);

@@ -49,13 +49,11 @@ import com.gorunjinian.metrovault.feature.transaction.TransactionQrScreen
 import com.gorunjinian.metrovault.feature.transaction.TransactionViewModel
 import com.gorunjinian.metrovault.feature.transaction.TransactionViewScreen
 import com.gorunjinian.metrovault.feature.wallet.create.CompleteMnemonicScreen
-import com.gorunjinian.metrovault.feature.wallet.create.CreateWalletScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportMultisigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AccountKeysScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
-import com.gorunjinian.metrovault.feature.wallet.details.BIP85DeriveScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.ExportMultiSigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.VerifyMultisigScreen
@@ -107,7 +105,6 @@ sealed class Screen(val route: String) {
     object SetupPassword : Screen("setup_password")
     object Unlock : Screen("unlock")
     object Home : Screen("home")
-    object CreateWallet : Screen("create_wallet")
     object ImportWallet : Screen("import_wallet")
     object ImportMultisig : Screen("import_multisig")
     object WalletDetails : Screen("wallet_details")
@@ -133,7 +130,6 @@ sealed class Screen(val route: String) {
         fun createRoute(walletId: String): String =
             "verify_multisig?walletId=${encodeNavArg(walletId)}"
     }
-    object BIP85Derive : Screen("bip85_derive")
     object SignMessage : Screen("sign_message?address={address}&verifyOnly={verifyOnly}") {
         /** @param verifyOnly Open with no wallet, to verify signatures only */
         fun createRoute(address: String? = null, verifyOnly: Boolean = false): String {
@@ -291,20 +287,6 @@ fun AppNavigation(
                 onAdvancedSettings = { navController.navigate(Screen.SettingsAdvanced.route) },
                 onAbout = { navController.navigate(Screen.About.route) },
                 onWhitePaper = { navController.navigate(Screen.WhitePaper.route) }
-            )
-        }
-
-        composable(Screen.CreateWallet.route) {
-            CreateWalletScreen(
-                onBack = { navController.navigateUp() },
-                onWalletCreated = {
-                    scope.launch {
-                        wallet.refreshWallets()
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo(Screen.Home.route) { inclusive = true }
-                        }
-                    }
-                }
             )
         }
 
@@ -645,13 +627,6 @@ fun AppNavigation(
                 onBackToExportOptions = {
                     navController.popBackStack(Screen.ExportOptions.route, inclusive = false)
                 }
-            )
-        }
-
-        composable(Screen.BIP85Derive.route) {
-            BIP85DeriveScreen(
-                wallet = wallet,
-                onBack = { navController.navigateBackOr(Screen.Home) }
             )
         }
 

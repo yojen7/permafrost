@@ -55,7 +55,6 @@ fun WalletDetailsScreen(
     
     // Settings
     val differentAccountsEnabled by userPreferencesRepository.differentAccountsEnabled.collectAsState()
-    val bip85Enabled by userPreferencesRepository.bip85Enabled.collectAsState()
     val activeAccountNumber = wallet.getActiveAccountNumber()
     
     // Delete wallet dialog state
@@ -475,15 +474,6 @@ fun WalletDetailsScreen(
                     title = "Sign/Verify Message",
                     description = "Sign messages or verify signatures",
                     onClick = { onOpenFeature(WalletFeature.SIGN_MESSAGE) }
-                )
-            }
-
-            if (bip85Enabled && supports(WalletFeature.BIP85)) {
-                ActionCard(
-                    icon = R.drawable.ic_account_tree,
-                    title = "BIP-85 Derivation",
-                    description = "Derive child seed phrases or passwords",
-                    onClick = { onOpenFeature(WalletFeature.BIP85) }
                 )
             }
 

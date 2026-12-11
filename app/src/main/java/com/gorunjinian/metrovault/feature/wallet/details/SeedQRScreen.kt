@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
  * Supports Standard SeedQR, CompactSeedQR, and Generic (plain text) formats.
  * Standard SeedQR is the default format.
  *
- * Thin wrapper over [SeedQRContent]; see [DerivedSeedQRScreen] for the BIP85 variant.
+ * Thin wrapper over [SeedQRContent].
  */
 @Composable
 fun SeedQRScreen(

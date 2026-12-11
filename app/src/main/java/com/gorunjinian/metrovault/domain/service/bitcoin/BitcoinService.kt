@@ -41,11 +41,9 @@ class BitcoinService {
     // ==================== Mnemonic Operations (delegated to MnemonicService) ====================
 
     @Suppress("unused") // Public API for future use/testing
-    fun generateMnemonic(wordCount: Int = 24): List<String> =
+    /** For the duress throwaway wallet only; see [MnemonicService.generateMnemonic]. */
+    fun generateMnemonic(wordCount: Int): List<String> =
         mnemonicService.generateMnemonic(wordCount)
-
-    fun generateMnemonicWithUserEntropy(wordCount: Int = 24, userEntropy: ByteArray?): List<String> =
-        mnemonicService.generateMnemonicWithUserEntropy(wordCount, userEntropy)
 
     fun validateMnemonic(words: List<String>): Boolean =
         mnemonicService.validateMnemonic(words)

@@ -26,7 +26,6 @@ internal fun WalletFeature.routeFor(profile: WalletProfile): String? {
         WalletFeature.EXPORT ->
             if (profile.kind == WalletKind.MULTISIG) Screen.ExportMultiSig.route else Screen.ExportOptions.route
         WalletFeature.SIGN_MESSAGE -> Screen.SignMessage.createRoute()
-        WalletFeature.BIP85 -> Screen.BIP85Derive.route
         WalletFeature.DIFFERENT_ACCOUNTS -> Screen.DifferentAccounts.route
         WalletFeature.CHANGE_ADDRESS_TYPE -> Screen.AddressType.route
         // Reached from Export Options or acted on in place, never from Wallet Details or a shortcut

@@ -261,11 +261,8 @@ fun HomeScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (page) {
                         0 -> {
-                            // Filter out BIP85 from shortcuts if disabled
-                            val bip85Enabled = userPreferencesRepository.bip85Enabled.collectAsState().value
                             val filteredShortcuts = userPreferencesRepository.quickShortcuts.collectAsState().value
-                                .filter { bip85Enabled || it != QuickShortcut.BIP85 }
-                            
+
                             WalletsListContent(
                                 wallet = wallet,
                                 secureStorage = secureStorage,
@@ -542,50 +539,6 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Create New Wallet - Card option
-                    Surface(
-                        onClick = {
-                            showCreateDialog = false
-                            navController.navigate(Screen.CreateWallet.route)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        tonalElevation = 0.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Surface(
-                                shape = androidx.compose.foundation.shape.CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_add),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .padding(10.dp)
-                                        .size(20.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Create New Wallet",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = "Generate a new wallet",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    
                     // Import Existing Wallet - Card option
                     Surface(
                         onClick = {

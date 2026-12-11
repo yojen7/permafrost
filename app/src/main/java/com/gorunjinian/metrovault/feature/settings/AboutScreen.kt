@@ -201,8 +201,8 @@ fun AboutScreen(
                     ) {
                         FeatureItem(
                             icon = R.drawable.ic_key,
-                            title = "Secure Key Management",
-                            description = "BIP39 mnemonic generation with multiple entropy sources"
+                            title = "Seed Import",
+                            description = "BIP39 seeds made elsewhere, checked on import; no seed is generated here"
                         )
                         FeatureItem(
                             icon = R.drawable.ic_qr_code_2,
@@ -223,11 +223,6 @@ fun AboutScreen(
                             icon = R.drawable.ic_decoy,
                             title = "Plausible Deniability",
                             description = "Decoy password reveals separate wallet set"
-                        )
-                        FeatureItem(
-                            icon = R.drawable.ic_account_tree,
-                            title = "BIP85 Derivation",
-                            description = "Derive child mnemonics from a master seed"
                         )
                         FeatureItem(
                             icon = R.drawable.ic_qr_code_scanner,

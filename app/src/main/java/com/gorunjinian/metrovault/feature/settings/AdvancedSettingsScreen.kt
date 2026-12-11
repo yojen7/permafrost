@@ -38,7 +38,6 @@ fun AdvancedSettingsScreen(
     val autoOpenSingleWalletDecoy by userPreferencesRepository.autoOpenSingleWalletDecoy.collectAsState()
     val autoExpandEnabled by userPreferencesRepository.autoExpandSingleWallet.collectAsState()
     val differentAccountsEnabled by userPreferencesRepository.differentAccountsEnabled.collectAsState()
-    val bip85Enabled by userPreferencesRepository.bip85Enabled.collectAsState()
 
     var showDeleteAllWalletsDialog by remember { mutableStateOf(false) }
     var showDisableAccountsWarningDialog by remember { mutableStateOf(false) }
@@ -146,45 +145,6 @@ fun AdvancedSettingsScreen(
                     checked = autoExpandEnabled,
                     onCheckedChange = { enabled ->
                         userPreferencesRepository.setAutoExpandSingleWallet(enabled)
-                    }
-                )
-            }
-
-            // BIP-85 Derivation toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_account_tree),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "BIP-85 Derivation",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Enable child seed phrase derivation",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Switch(
-                    checked = bip85Enabled,
-                    onCheckedChange = { enabled ->
-                        userPreferencesRepository.setBip85Enabled(enabled)
                     }
                 )
             }

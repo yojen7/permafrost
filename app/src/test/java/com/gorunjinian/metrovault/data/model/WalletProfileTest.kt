@@ -47,7 +47,6 @@ class WalletProfileTest {
             WalletFeature.EXPORT to allProfiles,
             WalletFeature.CHECK_ADDRESS to allProfiles,
             WalletFeature.SIGN_MESSAGE to listOf(singleSig, statelessSingleSig),
-            WalletFeature.BIP85 to listOf(singleSig),
             WalletFeature.DIFFERENT_ACCOUNTS to listOf(singleSig),
             WalletFeature.CHANGE_ADDRESS_TYPE to listOf(singleSig),
             WalletFeature.DELETE to listOf(singleSig, multisig),
@@ -87,7 +86,7 @@ class WalletProfileTest {
 
     @Test
     fun `multisig cards always show the default shortcuts, all of which multisig supports`() {
-        val chosen = listOf(QuickShortcut.EXPORT, QuickShortcut.BIP85, QuickShortcut.SIGN_MESSAGE)
+        val chosen = listOf(QuickShortcut.EXPORT, QuickShortcut.PASSPHRASE, QuickShortcut.SIGN_MESSAGE)
 
         assertEquals(QuickShortcut.DEFAULT, QuickShortcut.forProfile(chosen, multisig))
         for (shortcut in QuickShortcut.DEFAULT) {
