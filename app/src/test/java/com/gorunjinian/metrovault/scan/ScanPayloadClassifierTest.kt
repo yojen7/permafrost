@@ -21,6 +21,7 @@ import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.core.qr.SeedQRUtils
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
 import com.gorunjinian.metrovault.domain.service.multisig.MultisigSetupFormat
 import com.gorunjinian.metrovault.domain.service.scan.ScanNetwork
@@ -478,6 +479,15 @@ class ScanPayloadClassifierTest {
         val seed = scan(UREncoder.encode(CryptoBip39(words, "en").toUR())).expect<ScannedPayload.Seed>()
         assertEquals(words, seed.words)
         assertEquals(SeedFormat.UR_BIP39, seed.format)
+    }
+
+    @Test
+    fun aUrSeedInAnotherLanguageIsRefused() {
+        // crypto-bip39 carries its language; Permafrost takes the English wordlist only
+        val spanish = listOf("ábaco") + words.drop(1)
+        val invalid = scan(UREncoder.encode(CryptoBip39(spanish, "es").toUR())).expect<ScannedPayload.Invalid>()
+        assertEquals(InvalidKind.SEED, invalid.kind)
+        assertEquals(SeedTextRules.NOT_ENGLISH, invalid.reason)
     }
 
     // ==================== Multisig setups ====================

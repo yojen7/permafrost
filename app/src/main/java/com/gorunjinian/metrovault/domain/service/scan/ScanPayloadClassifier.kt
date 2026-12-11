@@ -21,13 +21,13 @@ import com.gorunjinian.metrovault.core.qr.URDescriptors
 import com.gorunjinian.metrovault.domain.service.bitcoin.SignMessageRequest
 import com.gorunjinian.metrovault.domain.service.multisig.MultisigDescriptorParser
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.vaultovich.BIP39Wordlist
 import com.gorunjinian.vaultovich.Bip322
 import com.gorunjinian.vaultovich.Bitcoin
 import com.gorunjinian.vaultovich.Block
 import com.gorunjinian.vaultovich.Descriptor
 import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.MnemonicCode
 import com.gorunjinian.vaultovich.Psbt
 import com.gorunjinian.vaultovich.ScriptType
 import com.gorunjinian.vaultovich.ScriptWitness
@@ -348,11 +348,12 @@ object ScanPayloadClassifier {
 
     private fun seedFromWords(words: List<String>, format: SeedFormat): ScannedPayload {
         val normalized = words.map { it.trim().lowercase() }
-        return try {
-            MnemonicCode.validate(normalized)
-            ScannedPayload.Seed(normalized, format)
-        } catch (_: Exception) {
-            ScannedSecrets.unusableWords(normalized)
+        // English wordlist only (SeedTextRules): a UR seed may carry another language's words
+        return when {
+            !SeedTextRules.areEnglishWords(normalized) ->
+                ScannedPayload.Invalid(InvalidKind.SEED, SeedTextRules.NOT_ENGLISH)
+            SeedTextRules.isValidEnglishMnemonic(normalized) -> ScannedPayload.Seed(normalized, format)
+            else -> ScannedSecrets.unusableWords(normalized)
         }
     }
 

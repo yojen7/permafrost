@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.InfoCard
 import com.gorunjinian.metrovault.core.ui.components.InfoTone
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.ui.components.MnemonicInputField
 import com.gorunjinian.metrovault.core.ui.components.SecureMnemonicKeyboard
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
@@ -408,6 +409,15 @@ internal fun Bip39PassphraseStep(
                         onNext = { confirmPassphraseFocusRequester.requestFocus() }
                     )
                 )
+
+                // Printable ASCII only, no space at either end (SeedTextRules)
+                SeedTextRules.passphraseProblem(bip39Passphrase)?.let { problem ->
+                    Text(
+                        text = problem,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
 
                 SecureOutlinedTextField(
                     value = confirmBip39Passphrase,

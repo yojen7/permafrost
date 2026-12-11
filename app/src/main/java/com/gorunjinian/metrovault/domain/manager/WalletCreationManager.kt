@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.domain.manager
 
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
@@ -12,7 +13,6 @@ import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
-import com.gorunjinian.vaultovich.MnemonicCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -297,7 +297,7 @@ class WalletCreationManager(
         passphrase: String,
         isDecoyMode: Boolean
     ): Boolean {
-        val seedBytes = MnemonicCode.toSeed(mnemonic, passphrase)
+        val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
         try {
             return secureStorage.saveWalletKey(key.copy(bip39Seed = seedBytes.toHexString()), isDecoyMode)
         } finally {
@@ -307,7 +307,7 @@ class WalletCreationManager(
 
     /** The hex BIP39 seed of [mnemonic] + [passphrase]; the seed bytes are wiped before returning. */
     private fun fullSeedHex(mnemonic: List<String>, passphrase: String): String {
-        val seedBytes = MnemonicCode.toSeed(mnemonic, passphrase)
+        val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
         try {
             return seedBytes.toHexString()
         } finally {
@@ -325,7 +325,7 @@ class WalletCreationManager(
         fingerprint: String,
         isDecoyMode: Boolean
     ): String? {
-        val seedBytes = MnemonicCode.toSeed(mnemonic, seedPassphrase)
+        val seedBytes = SeedTextRules.toSeed(mnemonic, seedPassphrase)
         try {
             val walletKeys = WalletKeys(
                 keyId = UUID.randomUUID().toString(),

@@ -43,6 +43,15 @@ same.
   refusal says how to get them from Sparrow (import the keystore through its
   Krux pane).
 
+## Seed text
+
+Seeds are typed or scanned in, so Permafrost accepts only text that every
+wallet reads the same way:
+
+- Mnemonic words come from the English BIP-39 wordlist only.
+- A BIP-39 passphrase is printable ASCII only (space to `~`). It can't start
+  or end with a space; spaces inside it are fine.
+
 ## Building
 
 Build it yourself and sign it with your own key.

@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -19,7 +20,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * single-seed wallet via the Passphrase shortcut.
  *
  * Shows a live-updating master fingerprint as user types.
- * Fingerprint is red if it doesn't match the original.
+ * Fingerprint is red if it doesn't match the original. A passphrase that breaks
+ * [SeedTextRules] (printable ASCII, no space at either end) says why and can't be confirmed.
  *
  * @param label Display name (wallet name for single-sig, key label for multi-sig)
  * @param originalFingerprint Expected fingerprint for visual comparison
@@ -42,6 +44,7 @@ fun PassphraseEntryDialog(
     var passphrase by remember { mutableStateOf("") }
     var currentFingerprint by remember { mutableStateOf("") }
     var isCalculating by remember { mutableStateOf(true) }  // Start as true to show initial calculation
+    val passphraseProblem = SeedTextRules.passphraseProblem(passphrase)
 
     // Calculate fingerprint in real-time as user types (with debounce)
     LaunchedEffect(passphrase) {
@@ -82,6 +85,14 @@ fun PassphraseEntryDialog(
                     singleLine = true,
                     isPasswordField = true
                 )
+
+                if (passphraseProblem != null) {
+                    Text(
+                        text = passphraseProblem,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 
                 // Live fingerprint display
                 Card(
@@ -122,7 +133,7 @@ fun PassphraseEntryDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(passphrase, currentFingerprint) },
-                enabled = currentFingerprint.isNotEmpty()
+                enabled = currentFingerprint.isNotEmpty() && passphraseProblem == null
             ) {
                 Text("Confirm")
             }

@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.multisig
 
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.data.model.CosignerInfo
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
@@ -10,7 +11,6 @@ import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.Base58Check
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.MnemonicCode
 import com.gorunjinian.vaultovich.Psbt
 import com.gorunjinian.vaultovich.ScriptType
 import com.gorunjinian.vaultovich.utils.Either
@@ -85,7 +85,7 @@ object CosignerSeedMatcher {
 
     /** Matches the seed of [words] and [passphrase]; the seed bytes are wiped before returning. */
     fun match(words: List<String>, passphrase: String, candidates: List<CosignerInfo>): CosignerSeedMatch {
-        val seed = MnemonicCode.toSeed(words, passphrase)
+        val seed = SeedTextRules.toSeed(words, passphrase)
         // The ByteArray overload hashes the seed in place, so zeroing it leaves no copy behind
         val master = try {
             DeterministicWallet.generate(seed)

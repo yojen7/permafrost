@@ -1,12 +1,12 @@
 package com.gorunjinian.metrovault.domain.manager
 
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.crypto.SecureSeedCache
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
-import com.gorunjinian.vaultovich.MnemonicCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -107,7 +107,7 @@ class PassphraseManager(
             val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return@withContext
             val mnemonic = walletKey.mnemonic.split(" ")
 
-            val seedBytes = MnemonicCode.toSeed(mnemonic, passphrase)
+            val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
             try {
                 val seedHex = seedBytes.toHexString()
                 storeSessionSeed(keyId, seedHex, since)
@@ -174,7 +174,7 @@ class PassphraseManager(
         // than deriving the base seed
         if (!storedSeedMatches(walletKey, walletKey.fingerprint)) return
 
-        val baseSeed = MnemonicCode.toSeed(walletKey.mnemonic.split(" "), "")
+        val baseSeed = SeedTextRules.toSeed(walletKey.mnemonic.split(" "), "")
         try {
             val baseSeedHex = baseSeed.toHexString()
             if (baseSeedHex.equals(walletKey.bip39Seed, ignoreCase = true)) return  // No passphrase
@@ -243,7 +243,7 @@ class PassphraseManager(
             val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return@withContext
             val mnemonic = walletKey.mnemonic.split(" ")
 
-            val seedBytes = MnemonicCode.toSeed(mnemonic, passphrase)
+            val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
             try {
                 val seedHex = seedBytes.toHexString()
                 storeSessionSeed(keyId, seedHex, since)

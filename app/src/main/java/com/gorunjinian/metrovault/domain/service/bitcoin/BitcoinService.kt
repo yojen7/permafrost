@@ -81,7 +81,7 @@ class BitcoinService {
         derivationPath: String
     ): DerivedWalletKeys? {
         return try {
-            val seed = MnemonicCode.toSeed(mnemonicWords, passphrase)
+            val seed = SeedTextRules.toSeed(mnemonicWords, passphrase)
             // The ByteArray overload hashes the seed in place without copying it, so zeroing
             // it afterwards leaves no seed bytes behind once the master key exists.
             val masterPrivateKey = try {

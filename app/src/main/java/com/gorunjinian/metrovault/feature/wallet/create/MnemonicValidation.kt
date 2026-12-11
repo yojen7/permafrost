@@ -1,17 +1,13 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.vaultovich.MnemonicCode
 
 /**
  * BIP39 mnemonic validation (wordlist membership + checksum) shared by the
  * import wizards' ViewModels and the seed phrase entry step.
  */
-fun isValidBip39Mnemonic(words: List<String>): Boolean = try {
-    MnemonicCode.validate(words)
-    true
-} catch (_: Exception) {
-    false
-}
+fun isValidBip39Mnemonic(words: List<String>): Boolean = SeedTextRules.isValidEnglishMnemonic(words)
 
 /**
  * All English wordlist words that complete [incompleteWords] into a mnemonic with a

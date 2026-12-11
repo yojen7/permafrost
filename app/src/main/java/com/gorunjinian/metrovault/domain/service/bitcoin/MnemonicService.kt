@@ -43,13 +43,9 @@ class MnemonicService {
      * Validates a BIP39 mnemonic phrase.
      */
     fun validateMnemonic(words: List<String>): Boolean {
-        return try {
-            MnemonicCode.validate(words)
-            true
-        } catch (_: Exception) {
-            // Don't log exception details - might contain partial mnemonic info
-            AppLog.w(TAG) { "Mnemonic validation failed" }
-            false
+        // English wordlist only (SeedTextRules); no detail is logged, as it might hold a word
+        return SeedTextRules.isValidEnglishMnemonic(words).also { valid ->
+            if (!valid) AppLog.w(TAG) { "Mnemonic validation failed" }
         }
     }
 
@@ -62,7 +58,7 @@ class MnemonicService {
     fun calculateFingerprint(mnemonicWords: List<String>, passphrase: String): String? {
         var seed: ByteArray? = null
         return try {
-            seed = MnemonicCode.toSeed(mnemonicWords, passphrase)
+            seed = SeedTextRules.toSeed(mnemonicWords, passphrase)
             // ByteArray overload: the ByteVector one would leave an unzeroed copy of the seed
             val masterPrivateKey = DeterministicWallet.generate(seed)
             BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
