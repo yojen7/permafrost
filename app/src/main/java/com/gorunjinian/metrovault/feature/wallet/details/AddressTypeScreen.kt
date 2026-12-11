@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 /**
  * "Address Type & Network" screen — lets the user move a persisted single-seed wallet between the
- * address formats (Taproot / Native SegWit / Nested SegWit / Legacy) and, via the switch in the
+ * address formats (Native SegWit / Nested SegWit / Legacy) and, via the switch in the
  * top bar, between mainnet and testnet, without re-importing the seed. The same seed backs every
  * choice; only the derivation path changes.
  *
@@ -162,7 +162,6 @@ private val FORMAT_ORDER = listOf(
     AddressFormat.NATIVE_SEGWIT,
     AddressFormat.LEGACY,
     AddressFormat.NESTED_SEGWIT,
-    AddressFormat.TAPROOT,
 )
 
 /**

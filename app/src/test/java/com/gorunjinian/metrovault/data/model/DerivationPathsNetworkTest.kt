@@ -12,7 +12,7 @@ import org.junit.Test
  */
 class DerivationPathsNetworkTest {
 
-    private val purposes = listOf(84, 86, 49, 44)
+    private val purposes = listOf(84, 49, 44)
 
     private fun rewrite(path: String, testnet: Boolean, account: Int): String =
         DerivationPaths.withAccountNumber(DerivationPaths.forNetwork(path, testnet), account)

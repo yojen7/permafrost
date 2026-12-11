@@ -457,7 +457,7 @@ class KeyEncodingService {
         val key = "${keyExpression(fingerprint, accountPath, xpriv)}/<0;1>/*"
         val desc = when (scriptType) {
             ScriptType.P2WPKH -> "wpkh($key)"
-            ScriptType.P2TR -> "tr($key)"
+            ScriptType.P2TR -> throw IllegalArgumentException("Permafrost has no Taproot descriptors")
             ScriptType.P2SH_P2WPKH -> "sh(wpkh($key))"
             ScriptType.P2PKH -> "pkh($key)"
         }

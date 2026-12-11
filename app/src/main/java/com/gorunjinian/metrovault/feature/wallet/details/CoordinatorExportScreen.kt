@@ -245,7 +245,7 @@ fun CoordinatorExportScreen(
                         "In Nunchuk, choose Add Signer via QR and scan this code. It contains only " +
                             "public key and cannot sign."
                     combinedActive ->
-                        "One JSON with every address type (BIP44/49/84/86) plus both BIP48 " +
+                        "One JSON with every address type (BIP44/49/84) plus both BIP48 " +
                             "multisig keys. The importing software picks what it needs."
                     else ->
                         "In Sparrow, choose Airgapped Hardware Wallet, then scan this QR using " +

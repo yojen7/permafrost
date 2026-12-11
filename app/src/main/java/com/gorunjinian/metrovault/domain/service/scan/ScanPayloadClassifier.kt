@@ -390,8 +390,9 @@ object ScanPayloadClassifier {
 
     /**
      * A bare key expression, or single-key descriptors one per line. A descriptor with anything
-     * besides its one key (a taproot script tree, a second key) is refused whole: those can spend
-     * too, so no key in it says what a watch-only wallet built from it would hold.
+     * besides its one key (a second key) is refused whole: those can spend too, so no key in it
+     * says what a watch-only wallet built from it would hold. A Taproot (`tr(`) descriptor is
+     * refused too: Permafrost has no Taproot wallets.
      */
     private fun classifyExtendedKeys(trimmed: String): ScannedPayload? {
         // Text was checked already; a UR account's descriptors come straight here
@@ -399,7 +400,7 @@ object ScanPayloadClassifier {
         KEY_EXPRESSION.matchEntire(trimmed)?.let { return extendedKeys(listOf(it to null), descriptor = null) }
 
         val body = descriptorBody(trimmed)
-        if (SINGLE_SIG_SCRIPTS.keys.none { body.startsWith(it) } || !KEY_EXPRESSION.containsMatchIn(trimmed)) return null
+        if (DESCRIPTOR_WRAPPERS.none { body.startsWith(it) } || !KEY_EXPRESSION.containsMatchIn(trimmed)) return null
         if (!descriptorChecksumsMatch(trimmed)) {
             return ScannedPayload.Invalid(
                 InvalidKind.EXTENDED_KEY,
@@ -496,7 +497,7 @@ object ScanPayloadClassifier {
 
     /**
      * [line] as exactly one single-sig wrapper around one key expression: its script and the key.
-     * `tr(` with a script tree after its key, or a second key anywhere, isn't one.
+     * A second key anywhere, or a `tr(` wrapper, isn't one.
      */
     private fun singleKeyDescriptor(line: String): Pair<MatchResult, ScriptType>? =
         SINGLE_SIG_SCRIPTS.firstNotNullOfOrNull { (wrapper, script) ->
@@ -511,9 +512,8 @@ object ScanPayloadClassifier {
 
     private fun notSingleKey(line: String) = ScannedPayload.Invalid(
         InvalidKind.EXTENDED_KEY,
-        if (line.startsWith("tr(", ignoreCase = true) && ',' in line) {
-            "This taproot descriptor adds other keys or scripts to its own key, and they can spend too. " +
-                "Permafrost checks only single-key descriptors, so it can't check this one."
+        if (line.startsWith("tr(", ignoreCase = true)) {
+            "This is a Taproot descriptor. Permafrost has no Taproot wallets, so it doesn't check it."
         } else {
             "This isn't a single-key descriptor. Permafrost checks only single-key descriptors, one per " +
                 "line, so it can't check this one."
@@ -662,9 +662,11 @@ object ScanPayloadClassifier {
     private val SINGLE_SIG_SCRIPTS = mapOf(
         "pkh(" to ScriptType.P2PKH,
         "wpkh(" to ScriptType.P2WPKH,
-        "sh(wpkh(" to ScriptType.P2SH_P2WPKH,
-        "tr(" to ScriptType.P2TR
+        "sh(wpkh(" to ScriptType.P2SH_P2WPKH
     )
+
+    /** What reads as a descriptor: the single-sig wrappers, and `tr(`, which is then refused. */
+    private val DESCRIPTOR_WRAPPERS = SINGLE_SIG_SCRIPTS.keys + "tr("
 
     private val WHITESPACE = Regex("\\s+")
     private val HEX = Regex("^[0-9a-fA-F]+$")

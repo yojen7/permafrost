@@ -14,6 +14,7 @@ import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
 import com.gorunjinian.vaultovich.Bitcoin
 import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.ByteVector32
+import com.gorunjinian.vaultovich.Crypto
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.Global
 import com.gorunjinian.vaultovich.Input
@@ -32,6 +33,7 @@ import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.TxId
 import com.gorunjinian.vaultovich.TxIn
 import com.gorunjinian.vaultovich.TxOut
+import com.gorunjinian.vaultovich.XonlyPublicKey
 import com.gorunjinian.vaultovich.utils.Either
 import com.gorunjinian.vaultovich.verifyOutput
 import org.junit.Assert.assertEquals
@@ -65,6 +67,10 @@ class NonStandardOutputScriptTest {
     private fun walletScript(path: String, scriptType: ScriptType, branch: Long = 1, index: Long = 0): ByteArray =
         addressService.createScriptPubKey(key(path, branch, index), scriptType)!!.toByteArray()
 
+    /** The BIP-86 output script of [key]: Permafrost pays these, but makes none of its own. */
+    private fun bip86Script(key: PublicKey): ByteArray =
+        Script.write(Script.pay2tr(XonlyPublicKey(key).outputKey(Crypto.TaprootTweak.NoScriptTweak).first))
+
     /**
      * [script] with its direct push at [at] (a length byte below 0x4c) rewritten with [opcode]:
      * OP_PUSHDATA1 (`4c n`), OP_PUSHDATA2 (`4d n 00`) or OP_PUSHDATA4 (`4e n 00 00 00`).
@@ -88,7 +94,7 @@ class NonStandardOutputScriptTest {
     private val cases: List<Triple<String, ByteArray, ByteArray>> by lazy {
         val p2wpkh = walletScript("m/84'/0'/0'", ScriptType.P2WPKH)
         val p2wsh = Script.write(Script.pay2wsh(ByteArray(10) { 7 }))
-        val p2tr = walletScript("m/86'/0'/0'", ScriptType.P2TR)
+        val p2tr = bip86Script(key("m/86'/0'/0'", 1, 0))
         val p2pkh = walletScript("m/44'/0'/0'", ScriptType.P2PKH)
         val p2sh = walletScript("m/49'/0'/0'", ScriptType.P2SH_P2WPKH)
         listOf(
@@ -106,13 +112,15 @@ class NonStandardOutputScriptTest {
     fun standardScriptsAreShownWithTheirAddress() {
         for ((path, scriptType) in listOf(
             "m/84'/0'/0'" to ScriptType.P2WPKH,
-            "m/86'/0'/0'" to ScriptType.P2TR,
             "m/44'/0'/0'" to ScriptType.P2PKH,
             "m/49'/0'/0'" to ScriptType.P2SH_P2WPKH,
         )) {
             val expected = addressService.generateAddress(accountKey(path), 0, true, scriptType)!!.address
             assertEquals(path, expected, shown(walletScript(path, scriptType)))
         }
+        // A Taproot output, which a transaction may pay
+        val taprootKey = key("m/86'/0'/0'", 1, 0)
+        assertEquals(Bitcoin.computeBIP86Address(XonlyPublicKey(taprootKey), mainnet), shown(bip86Script(taprootKey)))
     }
 
     @Test

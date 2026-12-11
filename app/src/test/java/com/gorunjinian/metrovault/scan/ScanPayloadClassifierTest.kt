@@ -567,11 +567,11 @@ class ScanPayloadClassifierTest {
             "# Single-sig descriptors",
             "pkh([$fingerprintHex/44'/0'/0']$accountXpub/0/*)",
             "sh(wpkh([$fingerprintHex/49'/0'/0']$accountXpub/0/*))",
-            withChecksum("tr([$fingerprintHex/86'/0'/0']$accountXpub/1/*)")
+            withChecksum("wpkh([$fingerprintHex/84'/0'/0']$accountXpub/1/*)")
         ).joinToString("\n")
         val keys = text(export).expect<ScannedPayload.ExtendedKeys>().keys
 
-        assertEquals(listOf(ScriptType.P2PKH, ScriptType.P2SH_P2WPKH, ScriptType.P2TR), keys.map { it.descriptorScript })
+        assertEquals(listOf(ScriptType.P2PKH, ScriptType.P2SH_P2WPKH, ScriptType.P2WPKH), keys.map { it.descriptorScript })
         assertEquals(listOf("0/*", "0/*", "1/*"), keys.map { it.childPath })
     }
 
@@ -598,11 +598,11 @@ class ScanPayloadClassifierTest {
 
     /**
      * Issue #46: every key of a `tr(` line was checked on its own, so the open wallet's key read
-     * "Matches this wallet" even where another key or a script path can spend too. Only a line
-     * that is exactly one single-key descriptor is checked now.
+     * "Matches this wallet" even where another key or a script path can spend too. Permafrost has
+     * no Taproot wallets, so it checks no `tr(` line at all, with or without a script tree.
      */
     @Test
-    fun aTaprootDescriptorWithMoreThanItsKeyIsRefused() {
+    fun aTaprootDescriptorIsRefused() {
         val ours = "[$fingerprintHex/86h/0h/0h]${DeterministicWallet.publicKey(key("m/86'/0'/0'")).encode(DeterministicWallet.xpub)}"
         val other = DeterministicWallet.publicKey(key("m/86'/0'/1'")).encode(DeterministicWallet.xpub)
         val descriptors = listOf(
@@ -619,8 +619,13 @@ class ScanPayloadClassifierTest {
             // A good line in the same export doesn't save it
             text("${withChecksum("tr($ours/<0;1>/*)")}\n${withChecksum(descriptor)}").expectInvalid(InvalidKind.EXTENDED_KEY)
         }
-        // The key alone is still a key check
-        assertEquals(ScriptType.P2TR, text(withChecksum("tr($ours/<0;1>/*)")).expect<ScannedPayload.ExtendedKeys>().keys.single().descriptorScript)
+        // The key alone too
+        text(withChecksum("tr($ours/<0;1>/*)")).expectInvalid(InvalidKind.EXTENDED_KEY)
+        // and the scan says why
+        assertEquals(
+            "This is a Taproot descriptor. Permafrost has no Taproot wallets, so it doesn't check it.",
+            text("tr($ours/<0;1>/*)").expect<ScannedPayload.Invalid>().reason
+        )
     }
 
     @Test

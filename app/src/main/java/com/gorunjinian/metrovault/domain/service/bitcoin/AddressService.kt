@@ -182,7 +182,8 @@ class AddressService {
             ScriptType.P2PKH -> Bitcoin.computeP2PkhAddress(publicKey, chainHash)
             ScriptType.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(publicKey, chainHash)
             ScriptType.P2WPKH -> Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
-            ScriptType.P2TR -> Bitcoin.computeBIP86Address(XonlyPublicKey(publicKey), chainHash)
+            // Permafrost has no Taproot wallets
+            ScriptType.P2TR -> throw IllegalArgumentException("Permafrost has no Taproot addresses")
         }
 
     /**
@@ -198,13 +199,8 @@ class AddressService {
                     Script.write(Script.pay2sh(p2wpkh)).byteVector()
                 }
                 ScriptType.P2WPKH -> Script.write(Script.pay2wpkh(publicKey)).byteVector()
-                ScriptType.P2TR -> {
-                    // BIP-86: the scriptPubKey commits to the tweaked *output* key, not to the
-                    // internal key, so the key must go through the no-script TapTweak first.
-                    val internalKey = XonlyPublicKey(publicKey)
-                    val (outputKey, _) = internalKey.outputKey(Crypto.TaprootTweak.NoScriptTweak)
-                    Script.write(Script.pay2tr(outputKey)).byteVector()
-                }
+                // Permafrost has no Taproot wallets
+                ScriptType.P2TR -> null
             }
         } catch (_: Exception) {
             null

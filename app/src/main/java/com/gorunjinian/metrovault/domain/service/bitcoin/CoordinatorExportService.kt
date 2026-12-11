@@ -41,7 +41,6 @@ class CoordinatorExportService(
         val bip44: DeterministicWallet.ExtendedPublicKey,
         val bip49: DeterministicWallet.ExtendedPublicKey,
         val bip84: DeterministicWallet.ExtendedPublicKey,
-        val bip86: DeterministicWallet.ExtendedPublicKey,
         val bip48P2shP2wsh: DeterministicWallet.ExtendedPublicKey,
         val bip48P2wsh: DeterministicWallet.ExtendedPublicKey
     )
@@ -106,7 +105,7 @@ class CoordinatorExportService(
 
     /**
      * Builds the combined Coldcard "Generic JSON" export: every supported single-signature
-     * section (bip44/49/84/86) plus both BIP48 multisig sections in one payload, so the
+     * section (bip44/49/84) plus both BIP48 multisig sections in one payload, so the
      * importing coordinator never has to ask which wallet type the user wants.
      *
      * Divergences from a real Coldcard export, all deliberate: the legacy `bip45` section is
@@ -127,8 +126,7 @@ class CoordinatorExportService(
         listOf(
             Triple(44, ScriptType.P2PKH, keys.bip44),
             Triple(49, ScriptType.P2SH_P2WPKH, keys.bip49),
-            Triple(84, ScriptType.P2WPKH, keys.bip84),
-            Triple(86, ScriptType.P2TR, keys.bip86)
+            Triple(84, ScriptType.P2WPKH, keys.bip84)
         ).forEach { (purpose, scriptType, key) ->
             val path = parseAccountPath("m/${purpose}h/${coin}h/${accountNumber}h")
             val standardXpub = keyEncodingService.getStandardAccountXpub(key, isTestnet)
@@ -201,7 +199,7 @@ class CoordinatorExportService(
     companion object {
         // Groups: 1 = purpose, 2 = coin type, 3 = account. The hardened markers are matched but
         // not captured — any of ' h H is accepted and normalized to h on the way out.
-        private val ACCOUNT_PATH = Regex("^m/(44|49|84|86)['hH]/([01])['hH]/(0|[1-9][0-9]*)['hH]$")
+        private val ACCOUNT_PATH = Regex("^m/(44|49|84)['hH]/([01])['hH]/(0|[1-9][0-9]*)['hH]$")
         private val FINGERPRINT = Regex("^[0-9a-fA-F]{8}$")
         private const val MAX_ACCOUNT = 0x7fffffffL
 
@@ -243,7 +241,7 @@ class CoordinatorExportService(
         @JvmStatic
         fun parseAccountPath(path: String): AccountPath {
             val match = ACCOUNT_PATH.matchEntire(path)
-                ?: throw IllegalArgumentException("Expected a supported BIP44/49/84/86 account path")
+                ?: throw IllegalArgumentException("Expected a supported BIP44/49/84 account path")
             val purpose = match.groupValues[1].toInt()
             val coinType = match.groupValues[2].toInt()
             val accountLong = match.groupValues[3].toLongOrNull()
@@ -254,7 +252,6 @@ class CoordinatorExportService(
                 44 -> ScriptType.P2PKH
                 49 -> ScriptType.P2SH_P2WPKH
                 84 -> ScriptType.P2WPKH
-                86 -> ScriptType.P2TR
                 else -> error("Path regex admitted an unsupported purpose")
             }
             return AccountPath(purpose, coinType, account, "m/${purpose}h/${coinType}h/${account}h", scriptType)
@@ -382,14 +379,14 @@ class CoordinatorExportService(
             ScriptType.P2PKH -> "p2pkh"
             ScriptType.P2SH_P2WPKH -> "p2sh-p2wpkh"
             ScriptType.P2WPKH -> "p2wpkh"
-            ScriptType.P2TR -> "p2tr"
+            ScriptType.P2TR -> error("Permafrost exports no Taproot section")
         }
 
         private fun addressTypeName(scriptType: ScriptType): String = when (scriptType) {
             ScriptType.P2PKH -> "Legacy (BIP44)"
             ScriptType.P2SH_P2WPKH -> "Nested SegWit (BIP49)"
             ScriptType.P2WPKH -> "Native SegWit (BIP84)"
-            ScriptType.P2TR -> "Taproot (BIP86)"
+            ScriptType.P2TR -> error("Permafrost exports no Taproot section")
         }
 
         /**

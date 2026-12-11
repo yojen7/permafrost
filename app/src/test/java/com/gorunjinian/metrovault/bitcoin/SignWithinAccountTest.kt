@@ -17,8 +17,6 @@ import com.gorunjinian.vaultovich.Input
 import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.KeyPathWithMaster
 import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OP_CHECKSIG
-import com.gorunjinian.vaultovich.OP_PUSHDATA
 import com.gorunjinian.vaultovich.OutPoint
 import com.gorunjinian.vaultovich.Output
 import com.gorunjinian.vaultovich.Psbt
@@ -26,7 +24,6 @@ import com.gorunjinian.vaultovich.PublicKey
 import com.gorunjinian.vaultovich.Satoshi
 import com.gorunjinian.vaultovich.Script
 import com.gorunjinian.vaultovich.ScriptElt
-import com.gorunjinian.vaultovich.ScriptTree
 import com.gorunjinian.vaultovich.TaprootBip32DerivationPath
 import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.TxId
@@ -113,9 +110,14 @@ class SignWithinAccountTest {
         return prevTx to witnessInput(prevTx, declared?.let { claim(it, key(path)) } ?: emptyMap())
     }
 
-    private fun p2trSpend(path: String): Pair<Transaction, Input> {
+    /**
+     * A spend of the BIP-86 output of the key at [path], declared by its Taproot derivation (as a
+     * Taproot wallet would), or as an ordinary key when [asBip32].
+     */
+    private fun p2trSpend(path: String, asBip32: Boolean = false): Pair<Transaction, Input> {
         val internalKey = XonlyPublicKey(key(path))
         val prevTx = prevTx(Script.pay2tr(internalKey.outputKey(Crypto.TaprootTweak.NoScriptTweak).first))
+        if (asBip32) return prevTx to witnessInput(prevTx, claim(path))
         return prevTx to witnessInput(prevTx, emptyMap(), taprootClaim = internalKey to TaprootBip32DerivationPath(emptyList(), fingerprint, KeyPath(path)))
     }
 
@@ -161,7 +163,6 @@ class SignWithinAccountTest {
 
     @Test
     fun anotherAddressTypesCoinIsRefused() {
-        assertRefused("BIP-86", sign(psbt(p2trSpend("m/86'/0'/0'/0/0"))), "m/86'/0'/0'/0/0")
         assertRefused("BIP-44", sign(psbt(p2pkhSpend("m/44'/0'/0'/0/0"))), "m/44'/0'/0'/0/0")
     }
 
@@ -214,8 +215,6 @@ class SignWithinAccountTest {
         val prevTx = prevTx(Script.pay2wsh(witnessScript))
         assertRefused("P2WSH", sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript))), path)
 
-        assertRefused("BIP-86 output of the BIP-84 key", sign(psbt(p2trSpend(path))), path)
-
         // The script a BIP-49 wallet would make for the same key
         val redeemScript = Script.pay2wpkh(key(path))
         val nestedPrevTx = prevTx(Script.pay2sh(redeemScript))
@@ -225,15 +224,20 @@ class SignWithinAccountTest {
     }
 
     @Test
-    fun aTaprootWalletsKeyInAnOutputWithAScriptTreeIsRefused() {
-        val path = "m/86'/0'/0'/0/0"
-        val internalKey = XonlyPublicKey(key(path))
-        val tree = ScriptTree.Leaf(listOf(OP_PUSHDATA(XonlyPublicKey(payee)), OP_CHECKSIG))
-        val prevTx = prevTx(Script.pay2tr(internalKey, tree))
-        val input = witnessInput(prevTx, emptyMap(), taprootClaim = internalKey to TaprootBip32DerivationPath(emptyList(), fingerprint, KeyPath(path)))
-        val result = sign(psbt(prevTx to input), "m/86'/0'/0'")
-        assertRefused("script tree", result, path)
-        assertTrue(refusals(result).single() is InputSigningRefusal.NotWalletScript)
+    fun aTaprootInputIsNeverSigned() {
+        // Its Taproot (BIP-371) derivation is not read, so the input is none of the wallet's
+        val asTaproot = sign(psbt(p2trSpend("m/86'/0'/0'/0/0")))
+        assertEquals(emptyList<Int>(), signedInputs(asTaproot))
+        assertEquals(emptyList<InputSigningRefusal>(), refusals(asTaproot))
+
+        // Declared as one of the wallet's ordinary keys, the BIP-86 output of that key is refused as
+        // Taproot, in Sign PSBT and in Sign Message (no scope) alike
+        val asBip32 = psbt(p2trSpend("m/84'/0'/0'/0/0", asBip32 = true))
+        for (messageSigning in listOf(false, true)) {
+            val result = sign(asBip32, messageSigning = messageSigning)
+            assertEquals("$messageSigning", emptyList<Int>(), signedInputs(result))
+            assertTrue("$messageSigning: ${refusals(result)}", refusals(result).single() is InputSigningRefusal.TaprootInput)
+        }
     }
 
     @Test
@@ -300,7 +304,6 @@ class SignWithinAccountTest {
     fun eachAddressTypeStillSignsItsOwnCoins() {
         assertEquals(listOf(0), signedInputs(sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/0")))))
         assertEquals(listOf(0), signedInputs(sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/7")))))
-        assertEquals(listOf(0), signedInputs(sign(psbt(p2trSpend("m/86'/0'/0'/0/0")), "m/86'/0'/0'")))
         assertEquals(listOf(0), signedInputs(sign(psbt(p2pkhSpend("m/44'/0'/0'/0/0")), "m/44'/0'/0'")))
 
         val path = "m/49'/0'/0'/0/0"

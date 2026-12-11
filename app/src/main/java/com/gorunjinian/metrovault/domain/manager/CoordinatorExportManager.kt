@@ -53,7 +53,7 @@ class CoordinatorExportManager(
     }
 
     /**
-     * Combined Coldcard Generic JSON for [accountNumber]: all four single-sig sections plus both
+     * Combined Coldcard Generic JSON for [accountNumber]: the three single-sig sections plus both
      * BIP48 multisig sections in one payload. Five of the six sections are outside the wallet's
      * own account path, hence the master key. Null if the export can't be built.
      */
@@ -72,7 +72,6 @@ class CoordinatorExportManager(
                     bip44 = master.derivePrivateKey(DerivationPaths.legacy(accountNumber, isTestnet)).extendedPublicKey,
                     bip49 = master.derivePrivateKey(DerivationPaths.nestedSegwit(accountNumber, isTestnet)).extendedPublicKey,
                     bip84 = master.derivePrivateKey(DerivationPaths.nativeSegwit(accountNumber, isTestnet)).extendedPublicKey,
-                    bip86 = master.derivePrivateKey(DerivationPaths.taproot(accountNumber, isTestnet)).extendedPublicKey,
                     bip48P2shP2wsh = master.derivePrivateKey(
                         DerivationPaths.bip48(accountNumber, DerivationPaths.Bip48ScriptType.P2SH_P2WSH, isTestnet)
                     ).extendedPublicKey,

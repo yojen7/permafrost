@@ -19,6 +19,9 @@ import org.json.JSONObject
  *
  * This class is pure (no wallet, no Android state) so the parsing and derivation are unit-tested
  * directly; [WalletMessageSigner] supplies the active wallet's master key.
+ *
+ * Permafrost signs no message with a Taproot key: a request for a Taproot address (`addr_fmt`
+ * p2tr, or a BIP-86 path) is not read as a request.
  */
 data class SignMessageRequest(
     val keyPath: KeyPath,
@@ -54,7 +57,7 @@ data class SignMessageRequest(
             MessageSigning.AddressType.P2PKH -> publicKey.p2pkhAddress(chainHash)
             MessageSigning.AddressType.P2SH_P2WPKH -> publicKey.p2shOfP2wpkhAddress(chainHash)
             MessageSigning.AddressType.P2WPKH -> publicKey.p2wpkhAddress(chainHash)
-            MessageSigning.AddressType.P2TR -> publicKey.xOnly().p2trAddress(chainHash)
+            MessageSigning.AddressType.P2TR -> throw IllegalArgumentException("Permafrost signs no Taproot message")
         }
         return ResolvedKey(address, derived.privateKey)
     }
@@ -97,7 +100,7 @@ data class SignMessageRequest(
                 payload.startsWith("hex:", ignoreCase = true) -> decodeHexText(payload.substring(4).trim()) ?: return null
                 else -> payload
             }
-            if (message.isEmpty()) return null
+            if (message.isEmpty() || isTaprootPath(keyPath)) return null
             return SignMessageRequest(keyPath, message, addressTypeForPurpose(keyPath) ?: MessageSigning.AddressType.P2WPKH)
         }
 
@@ -107,12 +110,12 @@ data class SignMessageRequest(
             if (message.isEmpty()) return null
             // Coldcard defaults: the master key and a classic (P2PKH) address.
             val keyPath = parsePath(json.optString("subpath", "m")) ?: return null
+            if (isTaprootPath(keyPath)) return null
             val addressType = if (json.has("addr_fmt")) {
                 when (json.optString("addr_fmt").trim().lowercase()) {
                     "p2pkh" -> MessageSigning.AddressType.P2PKH
                     "p2wpkh" -> MessageSigning.AddressType.P2WPKH
                     "p2sh-p2wpkh", "p2wpkh-p2sh" -> MessageSigning.AddressType.P2SH_P2WPKH
-                    "p2tr" -> MessageSigning.AddressType.P2TR
                     else -> return null // e.g. multisig formats: no single key can honour them
                 }
             } else {
@@ -141,9 +144,12 @@ data class SignMessageRequest(
                 DeterministicWallet.hardened(44) -> MessageSigning.AddressType.P2PKH
                 DeterministicWallet.hardened(49) -> MessageSigning.AddressType.P2SH_P2WPKH
                 DeterministicWallet.hardened(84) -> MessageSigning.AddressType.P2WPKH
-                DeterministicWallet.hardened(86) -> MessageSigning.AddressType.P2TR
                 else -> null
             }
+
+        /** A BIP-86 (Taproot) path, whose key Permafrost never signs with. */
+        private fun isTaprootPath(keyPath: KeyPath): Boolean =
+            keyPath.path.firstOrNull() == DeterministicWallet.hardened(86)
 
         /** Hex payloads carry text; anything that is not valid UTF-8 cannot be shown or signed as a string. */
         private fun decodeHexText(hex: String): String? {

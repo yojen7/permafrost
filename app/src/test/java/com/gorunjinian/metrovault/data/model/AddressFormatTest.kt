@@ -24,7 +24,8 @@ class AddressFormatTest {
 
     @Test
     fun `account-level paths resolve by purpose regardless of account or coin type`() {
-        assertEquals(AddressFormat.TAPROOT, AddressFormat.fromPath("m/86'/0'/0'"))
+        // Permafrost has no Taproot format: a BIP-86 path falls back like any unknown purpose
+        assertEquals(AddressFormat.NATIVE_SEGWIT, AddressFormat.fromPath("m/86'/0'/0'"))
         assertEquals(AddressFormat.NATIVE_SEGWIT, AddressFormat.fromPath("m/84'/1'/9'"))
         assertEquals(AddressFormat.NESTED_SEGWIT, AddressFormat.fromPath("m/49'/0'/2'"))
         assertEquals(AddressFormat.LEGACY, AddressFormat.fromPath("m/44'/1'/0'"))
@@ -47,7 +48,6 @@ class AddressFormatTest {
     fun `labels carry the network-specific prefix`() {
         assertEquals("Native SegWit (bc1q…)", AddressFormat.NATIVE_SEGWIT.label(testnet = false))
         assertEquals("Native SegWit (tb1q…)", AddressFormat.NATIVE_SEGWIT.label(testnet = true))
-        assertEquals("Taproot (bc1p…)", AddressFormat.TAPROOT.label(testnet = false))
         assertEquals("Nested SegWit (2…)", AddressFormat.NESTED_SEGWIT.label(testnet = true))
         assertEquals("Legacy (1…)", AddressFormat.LEGACY.label(testnet = false))
     }

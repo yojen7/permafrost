@@ -230,7 +230,6 @@ fun WalletDetailsScreen(
                     null -> "Multisig"
                 }
             } else when (DerivationPaths.getPurpose(derivationPath)) {
-                86 -> if (isTestnet) "Taproot (tb1p...)" else "Taproot (bc1p...)"
                 84 -> if (isTestnet) "Native SegWit (tb1q...)" else "Native SegWit (bc1...)"
                 49 -> if (isTestnet) "Nested SegWit (2...)" else "Nested SegWit (3...)"
                 44 -> if (isTestnet) "Legacy (m/n...)" else "Legacy (1...)"

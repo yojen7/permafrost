@@ -95,7 +95,6 @@ class CoordinatorExportManagerTest {
                 "bip44" to "m/44'/$coin'/2'",
                 "bip49" to "m/49'/$coin'/2'",
                 "bip84" to "m/84'/$coin'/2'",
-                "bip86" to "m/86'/$coin'/2'",
                 "bip48_1" to "m/48'/$coin'/2'/1'",
                 "bip48_2" to "m/48'/$coin'/2'/2'"
             ).forEach { (section, path) ->

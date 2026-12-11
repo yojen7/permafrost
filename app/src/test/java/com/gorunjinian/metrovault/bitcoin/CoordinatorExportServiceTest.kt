@@ -55,8 +55,7 @@ class CoordinatorExportServiceTest {
         val vectors = listOf(
             Triple("m/44'/0'/0'", "bip44", "p2pkh"),
             Triple("m/49'/0'/0'", "bip49", "p2sh-p2wpkh"),
-            Triple("m/84'/0'/0'", "bip84", "p2wpkh"),
-            Triple("m/86'/0'/0'", "bip86", "p2tr")
+            Triple("m/84'/0'/0'", "bip84", "p2wpkh")
         )
         vectors.forEach { (path, section, name) ->
             val exported = export(path)
@@ -169,8 +168,7 @@ class CoordinatorExportServiceTest {
         listOf(
             Triple("bip44", "p2pkh", "m/44'/0'/0'"),
             Triple("bip49", "p2sh-p2wpkh", "m/49'/0'/0'"),
-            Triple("bip84", "p2wpkh", "m/84'/0'/0'"),
-            Triple("bip86", "p2tr", "m/86'/0'/0'")
+            Triple("bip84", "p2wpkh", "m/84'/0'/0'")
         ).forEach { (sectionKey, name, deriv) ->
             val section = parsed.getJSONObject(sectionKey)
             assertEquals(name, section.getString("name"))
@@ -190,7 +188,8 @@ class CoordinatorExportServiceTest {
         }
         // SLIP-132 alias only where it differs from the standard encoding.
         assertTrue(!parsed.getJSONObject("bip44").has("_pub"))
-        assertTrue(!parsed.getJSONObject("bip86").has("_pub"))
+        // Permafrost has no Taproot: no bip86 section
+        assertTrue(!parsed.has("bip86"))
         assertTrue(parsed.getJSONObject("bip49").getString("_pub").startsWith("ypub"))
         assertTrue(parsed.getJSONObject("bip84").getString("_pub").startsWith("zpub"))
 
@@ -300,7 +299,6 @@ class CoordinatorExportServiceTest {
                 bip44 = key("m/44'/$coin'/$accountNumber'"),
                 bip49 = key("m/49'/$coin'/$accountNumber'"),
                 bip84 = key("m/84'/$coin'/$accountNumber'"),
-                bip86 = key("m/86'/$coin'/$accountNumber'"),
                 bip48P2shP2wsh = key("m/48'/$coin'/$accountNumber'/1'"),
                 bip48P2wsh = key("m/48'/$coin'/$accountNumber'/2'")
             )

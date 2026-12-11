@@ -153,14 +153,12 @@ internal fun WalletConfigurationStep(
 private fun addressTypeOptions(isTestnet: Boolean): List<Triple<String, String, String>> =
     if (isTestnet) {
         listOf(
-            Triple("Taproot", "tb1p...", DerivationPaths.TAPROOT_TESTNET),
             Triple("Native SegWit", "tb1q...", DerivationPaths.NATIVE_SEGWIT_TESTNET),
             Triple("Nested SegWit", "2...", DerivationPaths.NESTED_SEGWIT_TESTNET),
             Triple("Legacy", "m/n...", DerivationPaths.LEGACY_TESTNET)
         )
     } else {
         listOf(
-            Triple("Taproot", "bc1p...", DerivationPaths.TAPROOT),
             Triple("Native SegWit", "bc1q...", DerivationPaths.NATIVE_SEGWIT),
             Triple("Nested SegWit", "3...", DerivationPaths.NESTED_SEGWIT),
             Triple("Legacy", "1...", DerivationPaths.LEGACY)

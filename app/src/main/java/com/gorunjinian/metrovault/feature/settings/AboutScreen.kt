@@ -268,11 +268,6 @@ fun AboutScreen(
                             bip = "BIP84"
                         )
                         AddressTypeItem(
-                            prefix = "bc1p",
-                            name = "Taproot",
-                            bip = "BIP86"
-                        )
-                        AddressTypeItem(
                             prefix = "3...",
                             name = "Nested SegWit",
                             bip = "BIP49"

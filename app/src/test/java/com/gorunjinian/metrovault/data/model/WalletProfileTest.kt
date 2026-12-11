@@ -29,7 +29,7 @@ class WalletProfileTest {
 
     @Test
     fun `stored wallet kind comes from its metadata flags`() {
-        assertEquals(singleSig, WalletProfile.of(metadata(DerivationPaths.TAPROOT)))
+        assertEquals(singleSig, WalletProfile.of(metadata(DerivationPaths.NATIVE_SEGWIT)))
         assertEquals(multisig, WalletProfile.of(metadata("multisig/2of3", isMultisig = true)))
     }
 

@@ -4,7 +4,7 @@ import com.gorunjinian.metrovault.core.util.NetworkUtils
 import com.gorunjinian.vaultovich.ScriptType
 
 /**
- * Derivation path constants following BIP43/44/49/84/86
+ * Derivation path constants following BIP43/44/49/84
  * Supports both mainnet (coin_type = 0') and testnet (coin_type = 1')
  */
 object DerivationPaths {
@@ -14,9 +14,6 @@ object DerivationPaths {
 
     // === Mainnet paths (coin_type = 0') ===
     
-    // BIP86 - Taproot (bc1p...)
-    const val TAPROOT = "m/86'/$COIN_TYPE_MAINNET/0'"
-
     // BIP84 - Native SegWit (bc1q...)
     const val NATIVE_SEGWIT = "m/84'/$COIN_TYPE_MAINNET/0'"
 
@@ -28,9 +25,6 @@ object DerivationPaths {
 
     // === Testnet paths (coin_type = 1') ===
     
-    // BIP86 - Taproot (tb1p...)
-    const val TAPROOT_TESTNET = "m/86'/$COIN_TYPE_TESTNET/0'"
-
     // BIP84 - Native SegWit (tb1q...)
     const val NATIVE_SEGWIT_TESTNET = "m/84'/$COIN_TYPE_TESTNET/0'"
 
@@ -41,12 +35,6 @@ object DerivationPaths {
     const val LEGACY_TESTNET = "m/44'/$COIN_TYPE_TESTNET/0'"
 
     // === Dynamic account number builders ===
-    
-    /** Build Taproot path with custom account number and optional testnet */
-    fun taproot(account: Int = 0, testnet: Boolean = false): String {
-        val coinType = if (testnet) COIN_TYPE_TESTNET else COIN_TYPE_MAINNET
-        return "m/86'/$coinType/$account'"
-    }
     
     /** Build Native SegWit path with custom account number and optional testnet */
     fun nativeSegwit(account: Int = 0, testnet: Boolean = false): String {
@@ -122,7 +110,6 @@ object DerivationPaths {
     fun withAccountNumber(basePath: String, account: Int): String {
         val testnet = isTestnet(basePath)
         return when (getPurpose(basePath)) {
-            86 -> taproot(account, testnet)
             84 -> nativeSegwit(account, testnet)
             49 -> nestedSegwit(account, testnet)
             44 -> legacy(account, testnet)
@@ -144,7 +131,6 @@ object DerivationPaths {
      * and coin type while preserving the active account.
      */
     fun baseForFormat(format: AddressFormat, testnet: Boolean): String = when (format) {
-        AddressFormat.TAPROOT -> if (testnet) TAPROOT_TESTNET else TAPROOT
         AddressFormat.NATIVE_SEGWIT -> if (testnet) NATIVE_SEGWIT_TESTNET else NATIVE_SEGWIT
         AddressFormat.NESTED_SEGWIT -> if (testnet) NESTED_SEGWIT_TESTNET else NESTED_SEGWIT
         AddressFormat.LEGACY -> if (testnet) LEGACY_TESTNET else LEGACY
@@ -153,7 +139,6 @@ object DerivationPaths {
     /** Get the script type for a derivation path based on its purpose number */
     fun getScriptType(path: String): ScriptType {
         return when (getPurpose(path)) {
-            86 -> ScriptType.P2TR
             84 -> ScriptType.P2WPKH
             49 -> ScriptType.P2SH_P2WPKH
             44 -> ScriptType.P2PKH

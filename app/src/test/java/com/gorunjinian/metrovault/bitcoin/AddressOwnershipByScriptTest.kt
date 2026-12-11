@@ -81,7 +81,7 @@ class AddressOwnershipByScriptTest {
 
     @Test
     fun bech32IsReadInEitherCaseButNotInMixedCase() {
-        for ((path, scriptType) in listOf("m/84'/0'/0'" to ScriptType.P2WPKH, "m/86'/0'/0'" to ScriptType.P2TR)) {
+        for ((path, scriptType) in listOf("m/84'/0'/0'" to ScriptType.P2WPKH)) {
             val ours = address(path, scriptType, isChange = true)
             assertTrue("$path: ${ours.uppercase()}", belongs(ours.uppercase(), path, scriptType))
             assertFalse("$path: ${mixedCase(ours)} is not valid bech32", belongs(mixedCase(ours), path, scriptType))

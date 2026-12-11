@@ -96,6 +96,10 @@ object WalletMessageSigner {
         privateKey: PrivateKey,
         format: MessageSigning.SignatureFormat,
     ): Result<String> {
+        // Permafrost signs no message with a Taproot key (a BIP-322 Schnorr signature)
+        if (addressTypeOf(address) == MessageSigning.AddressType.P2TR) {
+            return Result.failure(Exception("Permafrost doesn't sign messages for Taproot addresses."))
+        }
         return try {
             val signature = if (format == MessageSigning.SignatureFormat.BIP322) {
                 Bip322.signSimple(address, message, privateKey, chainHashForAddress(address))

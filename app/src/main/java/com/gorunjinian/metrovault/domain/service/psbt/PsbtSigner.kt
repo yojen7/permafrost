@@ -152,7 +152,7 @@ internal object PsbtSigner {
                 AppLog.d(TAG) { "Input $index already finalized, skipping" }
                 return@forEachIndexed
             }
-            AppLog.d(TAG) { "Processing input $index, derivationPaths: ${input.derivationPaths.size}, taprootPaths: ${input.taprootDerivationPaths.size}" }
+            AppLog.d(TAG) { "Processing input $index, derivationPaths: ${input.derivationPaths.size}" }
             // Try BIP-174 derivation path first (with path-agnostic fallback)
             val signResult = trySignWithDerivationPath(
                 signedPsbt, index, input, masterPrivateKey, walletFingerprint, isTestnet, policy, scope
@@ -279,6 +279,7 @@ internal object PsbtSigner {
         if (resolved.alternativePath != null) {
             AppLog.d(TAG) { "  Input $inputIndex resolved via alternative path" }
         }
+        if (spendsTaproot(input)) return SignAttempt.Refused(InputSigningRefusal.TaprootInput(inputIndex))
         if (scope != null) {
             val keyPath = checkNotNull(resolved.keyPath) { "resolveFromDerivationPaths sets the key path" }
             scope.refusal(inputIndex, input, keyPath, resolved.publicKey)?.let { return SignAttempt.Refused(it) }
@@ -288,6 +289,13 @@ internal object PsbtSigner {
             is Either.Left -> SignAttempt.Refused(InputSigningRefusal.from(inputIndex, signed.value))
         }
     }
+
+    /**
+     * Whether [input] spends a Taproot output (segwit v1 with a 32-byte program). Permafrost never
+     * signs one, so no key it resolves reaches `Psbt.sign` for it, which would sign with Schnorr.
+     */
+    private fun spendsTaproot(input: Input): Boolean =
+        PsbtUtils.getInputScriptPubKey(input)?.let { runCatching { Script.isPay2tr(it) }.getOrDefault(false) } == true
 
     /** Outcome of trying to sign one input. */
     private sealed class SignAttempt {
@@ -336,6 +344,7 @@ internal object PsbtSigner {
                 input, accountPrivateKey, addressLookup
             ) ?: return SignAttempt.NotOurs
             val signingPrivateKey = resolved.privateKey
+            if (spendsTaproot(input)) return SignAttempt.Refused(InputSigningRefusal.TaprootInput(inputIndex))
 
             // Build the full derivation path for the signed key so we can
             // write it back into PSBT_IN_BIP32_DERIVATION. The account path
@@ -369,12 +378,8 @@ internal object PsbtSigner {
     }
 
     /**
-     * Splices a derivation entry into an input so the signed PSBT carries provenance.
-     *
-     * P2TR inputs get a BIP-371 `PSBT_IN_TAP_BIP32_DERIVATION` entry keyed by the x-only
-     * internal key; everything else gets the BIP-174 `PSBT_IN_BIP32_DERIVATION` entry keyed by
-     * the compressed pubkey. Writing the plain BIP32 entry on a taproot input would be misleading
-     * — coordinators key taproot provenance off the x-only field.
+     * Splices a BIP-174 `PSBT_IN_BIP32_DERIVATION` entry, keyed by the compressed pubkey, into an
+     * input so the signed PSBT carries provenance. Taproot inputs never get here ([spendsTaproot]).
      *
      * Because [Input] is a sealed hierarchy with three un-finalized subtypes
      * (each of which stores its own derivation maps), we need a `when` over
@@ -389,34 +394,6 @@ internal object PsbtSigner {
         walletFingerprint: Long,
         fullPath: KeyPath,
     ): Input {
-        val isTaproot = PsbtUtils.getInputScriptPubKey(input)?.let { Script.isPay2tr(it) } == true
-
-        if (isTaproot) {
-            val taprootDerivation = TaprootBip32DerivationPath(
-                leaves = emptyList(),  // key-path spend: no tapleaf commits to this key
-                masterKeyFingerprint = walletFingerprint,
-                keyPath = fullPath,
-            )
-            val internalKey = XonlyPublicKey(publicKey)
-            val mergedTaprootPaths =
-                input.taprootDerivationPaths + (internalKey to taprootDerivation)
-            // Taproot is segwit v1, so a P2TR scriptPubKey always arrives as a witness input; the
-            // other un-finalized subtypes don't even carry a taprootDerivationPaths field.
-            return when (input) {
-                is Input.WitnessInput.PartiallySignedWitnessInput ->
-                    input.copy(
-                        taprootDerivationPaths = mergedTaprootPaths,
-                        // We no longer *require* PSBT_IN_TAP_INTERNAL_KEY to sign, but the signed
-                        // PSBT should still carry it so downstream tools have full provenance.
-                        taprootInternalKey = input.taprootInternalKey ?: internalKey,
-                    )
-                else -> {
-                    AppLog.w(TAG) { "addDerivationToInput: cannot add taproot derivation to ${input::class.simpleName}" }
-                    input
-                }
-            }
-        }
-
         val mergedPaths = input.derivationPaths + (publicKey to KeyPathWithMaster(walletFingerprint, fullPath))
         return when (input) {
             is Input.WitnessInput.PartiallySignedWitnessInput ->

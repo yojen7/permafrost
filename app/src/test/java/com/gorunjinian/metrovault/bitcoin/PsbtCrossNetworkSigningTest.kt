@@ -18,12 +18,10 @@ import com.gorunjinian.vaultovich.Satoshi
 import com.gorunjinian.vaultovich.Script
 import com.gorunjinian.vaultovich.ScriptElt
 import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.TaprootBip32DerivationPath
 import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.TxId
 import com.gorunjinian.vaultovich.TxIn
 import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.XonlyPublicKey
 import com.gorunjinian.vaultovich.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -76,20 +74,6 @@ class PsbtCrossNetworkSigningTest {
         return psbtSpending(prevTx, input)
     }
 
-    /** A one-input BIP-86 key-path spend of the key at [keyPath], declared truthfully. */
-    private fun p2trSpend(keyPath: String): Psbt {
-        val internalKey = XonlyPublicKey(master.derivePrivateKey(KeyPath(keyPath)).publicKey)
-        val outputKey = internalKey.outputKey(Crypto.TaprootTweak.NoScriptTweak).first
-        val prevTx = prevTx(Script.pay2tr(outputKey))
-        val input = Input.WitnessInput.PartiallySignedWitnessInput(
-            prevTx.txOut[0], prevTx, null, emptyMap(), emptyMap(),
-            null, null, emptySet(), emptySet(), emptySet(), emptySet(), null,
-            mapOf(internalKey to TaprootBip32DerivationPath(emptyList(), fingerprint, KeyPath(keyPath))),
-            internalKey, emptyList()
-        )
-        return psbtSpending(prevTx, input)
-    }
-
     private fun signatureCount(psbt: Psbt, accountPath: String, scriptType: ScriptType, isTestnet: Boolean): Int {
         val path = KeyPath(accountPath)
         val result = PsbtSigner.signParsedPsbt(
@@ -118,16 +102,9 @@ class PsbtCrossNetworkSigningTest {
     }
 
     @Test
-    fun testnetTaprootWalletDoesNotSignForTheSameSeedsMainnetKey() {
-        val psbt = p2trSpend("m/86'/0'/0'/0/0")
-        assertEquals(0, signatureCount(psbt, "m/86'/1'/0'", ScriptType.P2TR, isTestnet = true))
-    }
-
-    @Test
     fun eachWalletStillSignsForItsOwnNetwork() {
         assertEquals(1, signatureCount(p2wpkhSpend("m/84'/0'/0'/0/0"), "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
         assertEquals(1, signatureCount(p2wpkhSpend("m/84'/1'/0'/0/0"), "m/84'/1'/0'", ScriptType.P2WPKH, isTestnet = true))
-        assertEquals(1, signatureCount(p2trSpend("m/86'/1'/0'/0/0"), "m/86'/1'/0'", ScriptType.P2TR, isTestnet = true))
     }
 
     @Test

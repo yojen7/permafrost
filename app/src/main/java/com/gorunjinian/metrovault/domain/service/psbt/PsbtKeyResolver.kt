@@ -10,15 +10,13 @@ import com.gorunjinian.vaultovich.Input
 import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.PrivateKey
 import com.gorunjinian.vaultovich.PublicKey
-import com.gorunjinian.vaultovich.XonlyPublicKey
 
 /**
  * Resolves the signing private key for a PSBT input, independent of the act of signing.
  *
- * This is the per-input key-derivation logic extracted from [PsbtSigner] so it can be shared by
- * the silent-payment services (the sender must sum the spent input private keys; the receive-side
- * signer derives `b_spend + tweak`). [PsbtSigner] still owns the orchestration, logging, and the
- * actual `Psbt.sign` calls — this object only answers "which private key signs this input?".
+ * This is the per-input key-derivation logic extracted from [PsbtSigner]. [PsbtSigner] still owns
+ * the orchestration, logging, and the actual `Psbt.sign` calls — this object only answers "which
+ * private key signs this input?".
  *
  * Resolution mirrors PsbtSigner's two stages:
  *  - [resolveFromDerivationPaths]: BIP-174 `PSBT_IN_BIP32_DERIVATION` metadata, with the same
@@ -29,7 +27,7 @@ internal object PsbtKeyResolver {
     private const val TAG = "PsbtKeyResolver"
 
     // Standard derivation path purposes to try when the fingerprint matches but the pubkey doesn't.
-    private val STANDARD_SINGLE_SIG_PURPOSES = listOf(84, 44, 49, 86) // P2WPKH, P2PKH, P2SH-P2WPKH, P2TR
+    private val STANDARD_SINGLE_SIG_PURPOSES = listOf(84, 44, 49) // P2WPKH, P2PKH, P2SH-P2WPKH
     private val BIP48_SCRIPT_TYPES = listOf(2, 1)  // P2WSH (2'), P2SH-P2WSH (1')
 
     private val addressService = AddressService()
@@ -48,9 +46,10 @@ internal object PsbtKeyResolver {
     )
 
     /**
-     * Resolve a signing key from the input's BIP-174 derivation metadata (regular and taproot),
-     * with the path-agnostic fallback. Returns null if no key whose fingerprint and derived public
-     * key match the input could be found.
+     * Resolve a signing key from the input's BIP-174 derivation metadata, with the path-agnostic
+     * fallback. Taproot derivations (BIP-371) are not read: Permafrost signs no Taproot input.
+     * Returns null if no key whose fingerprint and derived public key match the input could be
+     * found.
      */
     fun resolveFromDerivationPaths(
         input: Input,
@@ -74,28 +73,6 @@ internal object PsbtKeyResolver {
                     if (altResult != null) {
                         val (altSigningKey, altPath) = altResult
                         return ResolvedKey(altSigningKey, publicKey, altPath.toString(), altPath)
-                    }
-                }
-            }
-
-            for ((xOnlyPublicKey, taprootPath) in input.taprootDerivationPaths) {
-                if (taprootPath.masterKeyFingerprint == walletFingerprint) {
-                    val signingPrivateKey = masterPrivateKey
-                        .derivePrivateKey(taprootPath.keyPath)
-                        .privateKey
-
-                    if (XonlyPublicKey(signingPrivateKey.publicKey()) == xOnlyPublicKey && isOnWalletNetwork(taprootPath.keyPath, isTestnet)) {
-                        return ResolvedKey(signingPrivateKey, signingPrivateKey.publicKey(), null, taprootPath.keyPath)
-                    }
-
-                    // Match on the x-only key: a taproot input only tells us the x coordinate, so
-                    // there is no full public key to sweep for.
-                    val altResult = tryAlternativePathsMatching(masterPrivateKey, taprootPath.keyPath, isTestnet) {
-                        XonlyPublicKey(it) == xOnlyPublicKey
-                    }
-                    if (altResult != null) {
-                        val (altSigningKey, altPath) = altResult
-                        return ResolvedKey(altSigningKey, altSigningKey.publicKey(), altPath.toString(), altPath)
                     }
                 }
             }
@@ -185,19 +162,8 @@ internal object PsbtKeyResolver {
         expectedPublicKey: PublicKey,
         originalPath: KeyPath,
         isTestnet: Boolean,
-    ): Pair<PrivateKey, KeyPath>? =
-        tryAlternativePathsMatching(masterPrivateKey, originalPath, isTestnet) { it == expectedPublicKey }
-
-    /**
-     * As [tryAlternativePaths], but matching with a caller-supplied predicate on the derived public
-     * key. Taproot inputs only declare an x-only key, so they cannot compare full public keys.
-     */
-    private fun tryAlternativePathsMatching(
-        masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        originalPath: KeyPath,
-        isTestnet: Boolean,
-        matches: (PublicKey) -> Boolean,
     ): Pair<PrivateKey, KeyPath>? {
+        val matches: (PublicKey) -> Boolean = { it == expectedPublicKey }
         val pathList = originalPath.path
         if (pathList.size < 3) return null  // Need at least purpose/coin/account
 

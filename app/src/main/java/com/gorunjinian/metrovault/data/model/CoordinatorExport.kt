@@ -31,7 +31,7 @@ sealed class CoordinatorExportResult {
 /** Enumeration of coordinator export failures with user-friendly messages. */
 enum class CoordinatorExportError(val message: String) {
     MULTISIG_WALLET("Coordinator export currently supports single-signature wallets only. Use the existing multisig export instead."),
-    UNSUPPORTED_DERIVATION_PATH("This wallet type or derivation path is not supported. Supported single-signature paths are BIP44, BIP49, BIP84, and BIP86."),
+    UNSUPPORTED_DERIVATION_PATH("This wallet type or derivation path is not supported. Supported single-signature paths are BIP44, BIP49 and BIP84."),
     WALLET_NOT_LOADED("The active wallet is not loaded."),
     ACCOUNT_KEY_UNAVAILABLE("The active account public key is unavailable."),
     BUILD_FAILED("Could not build a safe public coordinator export.")

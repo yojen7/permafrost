@@ -26,7 +26,6 @@ class AddressLookupTest {
     fun everyAddressFoundSitsWhereTheSingleScanFindsIt() {
         for ((path, scriptType) in listOf(
             "m/84'/0'/0'" to ScriptType.P2WPKH,
-            "m/86'/0'/0'" to ScriptType.P2TR,
             "m/49'/0'/0'" to ScriptType.P2SH_P2WPKH,
             "m/44'/0'/0'" to ScriptType.P2PKH
         )) {

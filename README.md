@@ -23,6 +23,10 @@ same.
 - Silent payments (BIP-352): no silent-payment wallets, addresses, sending or
   spending. A PSBT that carries any BIP-375 or BIP-376 field is refused at the
   review and again at signing.
+- Taproot wallets and Taproot signing: no Taproot (BIP-86) wallets, address
+  type, `tr(` descriptors or exports, and no Taproot input or message is
+  signed (no Schnorr signatures). Transactions that pay to `bc1p` and other
+  segwit v1+ outputs are still read, shown and signed.
 
 ## Building
 

@@ -126,31 +126,14 @@ sealed class InputSigningRefusal {
     /** The paragraph for [count] inputs that share this [groupKey], with this one as the example. */
     internal open fun groupDetail(count: Int): String = detail
 
-    /** The output commits to a taproot script tree, which a BIP-86 key-path signature cannot satisfy. */
-    data class TaprootScriptTree(
-        override val inputIndex: Int,
-        val merkleRootProven: Boolean,
-    ) : InputSigningRefusal() {
+    /** The input spends a Taproot output. Permafrost has no Taproot wallets and signs no Taproot input. */
+    data class TaprootInput(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
-            get() = if (merkleRootProven) {
-                "This Taproot output commits to a script tree. This wallet's BIP-86 addresses never " +
-                    "carry one, so the output was built by other software and Permafrost refused to " +
-                    "sign it."
-            } else {
-                "The key of this Taproot output is not this wallet's BIP-86 key — it likely commits " +
-                    "to a script tree. Permafrost refused rather than produce a signature that would " +
-                    "not be valid."
-            }
+            get() = "This input spends a Taproot output, and Permafrost doesn't sign Taproot inputs. " +
+                "Spend it with another wallet."
     }
 
-    /** The PSBT declares our key for taproot script paths only, not the key path. */
-    data class TaprootScriptPathKey(override val inputIndex: Int) : InputSigningRefusal() {
-        override val detail: String
-            get() = "The PSBT declares this wallet's key for a Taproot script path rather than the " +
-                "key path. Permafrost does not support script-path signing."
-    }
-
-    /** BIP-341 does not allow this sighash type for taproot. */
+    /** The sighash type is not one the signature scheme defines. */
     data class UnsupportedSighash(
         override val inputIndex: Int,
         val sighashType: Int,
@@ -167,9 +150,9 @@ sealed class InputSigningRefusal {
      * the amounts of the other inputs, and so the fee shown on screen, cannot be verified (the
      * BIP-143 fee attack, CVE-2020-14199), so vaultovich's default signing policy refuses it.
      *
-     * In a multi-input transaction where MetroVault would sign a non-taproot input, every other
-     * input lacking its previous transaction is refused this way too, ours or not: an input of
-     * ours can be passed off as someone else's (see `FeeVerification`).
+     * In a multi-input transaction, every other input lacking its previous transaction is refused
+     * this way too, ours or not: an input of ours can be passed off as someone else's (see
+     * `FeeVerification`).
      */
     data class MissingPreviousTransaction(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
@@ -184,8 +167,8 @@ sealed class InputSigningRefusal {
     ) : InputSigningRefusal() {
         override val detail: String
             get() = "Sighash type 0x${sighashType.toUInt().toString(16)} was requested. Permafrost " +
-                "only signs with SIGHASH_ALL (SIGHASH_DEFAULT for Taproot), because any other type " +
-                "lets the transaction be changed after it is signed."
+                "only signs with SIGHASH_ALL, because any other type lets the transaction be changed " +
+                "after it is signed."
     }
 
     /** SIGHASH_SINGLE with no output at the input's index: the legacy digest degenerates to the constant 1. */
@@ -280,9 +263,6 @@ sealed class InputSigningRefusal {
 
         /** Map a library-level [UpdateFailure] onto a user-facing refusal. */
         fun from(inputIndex: Int, failure: UpdateFailure): InputSigningRefusal = when (failure) {
-            is UpdateFailure.CannotSignTaprootScriptTree ->
-                TaprootScriptTree(inputIndex, merkleRootProven = failure.merkleRoot != null)
-            is UpdateFailure.CannotSignTaprootScriptPathKey -> TaprootScriptPathKey(inputIndex)
             is UpdateFailure.UnsupportedSighashType -> UnsupportedSighash(inputIndex, failure.sighashType)
             is UpdateFailure.MissingNonWitnessUtxo -> MissingPreviousTransaction(inputIndex)
             is UpdateFailure.SighashTypeNotAllowed -> SighashNotAllowed(inputIndex, failure.sighashType)

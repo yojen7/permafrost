@@ -94,15 +94,4 @@ class Bip322Test {
             )
         )
     }
-
-    @Test
-    fun signsAndVerifiesBip86Taproot() {
-        // A BIP-86 wallet key: the address program is the taptweaked key, signSimple applies the
-        // same tweak when signing (matching drongo's getOutputKey path).
-        val key = PrivateKey.fromHex("0303030303030303030303030303030303030303030303030303030303030304")
-        val address = key.xOnlyPublicKey().p2trAddress(mainnet)
-        val signature = Bip322.signSimple(address, "MetroVault", key, mainnet)
-        assertTrue(Bip322.verifySimple(address, "MetroVault", signature, mainnet))
-        assertFalse(Bip322.verifySimple(address, "metrovault", signature, mainnet))
-    }
 }

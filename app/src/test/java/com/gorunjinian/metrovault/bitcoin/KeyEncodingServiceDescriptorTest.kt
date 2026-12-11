@@ -59,7 +59,6 @@ class KeyEncodingServiceDescriptorTest {
             ScriptType.P2PKH to "m/44'/1'/0'",
             ScriptType.P2SH_P2WPKH to "m/49'/1'/0'",
             ScriptType.P2WPKH to "m/84'/1'/0'",
-            ScriptType.P2TR to "m/86'/1'/0'",
         )
         for ((scriptType, path) in accountPaths) {
             val account = master.derivePrivateKey(KeyPath(path))

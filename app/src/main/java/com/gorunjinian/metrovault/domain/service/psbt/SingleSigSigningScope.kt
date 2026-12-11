@@ -39,7 +39,6 @@ class SingleSigSigningScope(
         }
         // Without its UTXO the input cannot be signed at all, and vaultovich says so
         val scriptPubKey = PsbtUtils.getInputScriptPubKey(input) ?: return null
-        // For taproot that is the BIP-86 output: one that commits to a script tree is not the wallet's
         if (scriptPubKey == addressService.createScriptPubKey(publicKey, scriptType)) return null
         return foreignScriptRefusal(inputIndex, input, scriptPubKey, keyPath, publicKey)
     }
@@ -63,8 +62,8 @@ class SingleSigSigningScope(
      * it could not.
      *
      * vaultovich signs only a script that pushes the key or its HASH160 (the scriptPubKey, the
-     * redeem script or the witness script, whichever it signs), or a taproot output whose key it
-     * derives from the key. Either is the wallet's key used outside the wallet. An input none of
+     * redeem script or the witness script, whichever it signs): the wallet's key used outside the
+     * wallet. (A Taproot input is refused before this, by the signer.) An input none of
      * whose scripts references the key is one the signer refuses anyway, as
      * [InputSigningRefusal.KeyMismatch], which says more precisely what is wrong.
      */
@@ -75,12 +74,11 @@ class SingleSigSigningScope(
         keyPath: KeyPath,
         publicKey: PublicKey,
     ): InputSigningRefusal? {
-        val isTaproot = runCatching { Script.isPay2tr(scriptPubKey) }.getOrDefault(false)
         val hash = ByteVector(publicKey.hash160())
         val scripts = listOfNotNull(runCatching { Script.parse(scriptPubKey) }.getOrNull(), input.redeemScript, input.witnessScript)
         val referencesKey = scripts.any { script ->
             script.any { it is OP_PUSHDATA && (it.data == publicKey.value || it.data == hash) }
         }
-        return if (isTaproot || referencesKey) InputSigningRefusal.NotWalletScript(inputIndex, keyPath.toString()) else null
+        return if (referencesKey) InputSigningRefusal.NotWalletScript(inputIndex, keyPath.toString()) else null
     }
 }

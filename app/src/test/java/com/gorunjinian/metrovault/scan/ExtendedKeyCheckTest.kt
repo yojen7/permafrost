@@ -70,7 +70,6 @@ class ExtendedKeyCheckTest {
     @Test
     fun aWrongAddressTypeIsFlagged() {
         assertEquals(account(KeyIssue.ADDRESS_TYPE), check(withChecksum("sh(wpkh([$fingerprint/84'/0'/0']$accountXpub/<0;1>/*))")))
-        assertEquals(account(KeyIssue.ADDRESS_TYPE), check(withChecksum("tr($accountXpub/<0;1>/*)")))
         assertEquals(account(KeyIssue.ADDRESS_TYPE), check(encoded("m/84'/0'/0'", DeterministicWallet.ypub)))
         assertEquals(account(KeyIssue.ADDRESS_TYPE), check(encoded("m/84'/0'/0'", DeterministicWallet.Zpub)))
     }
@@ -125,7 +124,6 @@ class ExtendedKeyCheckTest {
     @Test
     fun anotherAccountIsFoundWithoutAnOrigin() {
         assertEquals(sameSeed("m/84'/0'/1'"), check(encoded("m/84'/0'/1'", DeterministicWallet.zpub)))
-        assertEquals(sameSeed("m/86'/0'/0'"), check(withChecksum("tr(${encoded("m/86'/0'/0'", DeterministicWallet.xpub)}/<0;1>/*)")))
         assertEquals(sameSeed("m/44'/1'/5'"), check(encoded("m/44'/1'/5'", DeterministicWallet.tpub)))
     }
 

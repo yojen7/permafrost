@@ -10,34 +10,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * BIP-341's taproot sighash allow-list, and the mapping from library failures to the messages a
- * cold-storage user actually reads.
+ * The ECDSA sighash allow-list, and the mapping from library failures to the messages a
+ * cold-storage user actually reads. Permafrost signs no Taproot input, so BIP-341's list is not
+ * pinned here.
  */
 class TaprootSighashPolicyTest {
 
-    @Test
-    fun acceptsExactlyTheBip341SighashTypes() {
-        val allowed = listOf(0x00, 0x01, 0x02, 0x03, 0x81, 0x82, 0x83)
-        allowed.forEach {
-            assertTrue("0x${it.toString(16)} is a valid taproot sighash type", SigHash.isValidTaproot(it))
-        }
-    }
-
-    @Test
-    fun rejectsEverythingElse() {
-        // 0x80 is bare ANYONECANPAY with no output type — not a valid standalone sighash.
-        // -1 is the dangerous one: PSBT_IN_SIGHASH_TYPE is parsed as a signed Int, so a declared
-        // 0xFFFFFFFF arrives here and would otherwise mask into SIGHASH_SINGLE | ANYONECANPAY.
-        val rejected = listOf(0x04, 0x41, 0x80, 0x84, 0xFF, -1, Int.MIN_VALUE, Int.MAX_VALUE)
-        rejected.forEach {
-            assertFalse("0x${it.toString(16)} is not a valid taproot sighash type", SigHash.isValidTaproot(it))
-        }
-    }
-
     /**
      * Bitcoin Core's `IsDefinedHashtypeSignature`: strip ANYONECANPAY, the remainder must be in
-     * SIGHASH_ALL..SIGHASH_SINGLE. Note 0x00 is valid for taproot but *not* for ECDSA — the two
-     * allow-lists genuinely differ, which is why they are separate predicates.
+     * SIGHASH_ALL..SIGHASH_SINGLE. 0x00 is valid for taproot but *not* for ECDSA.
      */
     @Test
     fun ecdsaAcceptsOnlyTheDefinedHashtypes() {
@@ -57,47 +38,16 @@ class TaprootSighashPolicyTest {
     }
 
     @Test
-    fun theTwoAllowListsDisagreeOnlyWhereTheSpecsDo() {
-        // SIGHASH_DEFAULT is the sole difference between the taproot and ECDSA sets.
-        assertTrue(SigHash.isValidTaproot(SigHash.SIGHASH_DEFAULT))
-        assertFalse(SigHash.isValidEcdsa(SigHash.SIGHASH_DEFAULT))
-        listOf(0x01, 0x02, 0x03, 0x81, 0x82, 0x83).forEach {
-            assertEquals(
-                "0x${it.toString(16)} should be accepted by both",
-                SigHash.isValidTaproot(it),
-                SigHash.isValidEcdsa(it),
-            )
-        }
-    }
-
-    @Test
-    fun mapsTaprootScriptTreeFailureToAProvenMessage() {
+    fun aTaprootFailureIsNoKindOfItsOwn() {
+        // Permafrost signs no Taproot input, so vaultovich's Taproot failures have no message of their
+        // own: one that came through anyway reads as its raw reason
         val refusal = InputSigningRefusal.from(
             2,
             UpdateFailure.CannotSignTaprootScriptTree(2, ByteVector32(ByteArray(32) { 1 })),
         )
 
         assertEquals(2, refusal.inputIndex)
-        assertTrue(refusal is InputSigningRefusal.TaprootScriptTree)
-        assertTrue((refusal as InputSigningRefusal.TaprootScriptTree).merkleRootProven)
-        assertTrue("message should name the input", refusal.message.contains("#2"))
-        assertTrue("message should mention the script tree", refusal.message.contains("script tree"))
-    }
-
-    @Test
-    fun mapsUnprovenScriptTreeFailureToAHedgedMessage() {
-        val refusal = InputSigningRefusal.from(0, UpdateFailure.CannotSignTaprootScriptTree(0, null))
-
-        assertFalse((refusal as InputSigningRefusal.TaprootScriptTree).merkleRootProven)
-        assertTrue("message should hedge", refusal.message.contains("likely"))
-    }
-
-    @Test
-    fun mapsScriptPathKeyFailure() {
-        val refusal = InputSigningRefusal.from(1, UpdateFailure.CannotSignTaprootScriptPathKey(1))
-
-        assertTrue(refusal is InputSigningRefusal.TaprootScriptPathKey)
-        assertTrue(refusal.message.contains("script path"))
+        assertTrue(refusal is InputSigningRefusal.Other)
     }
 
     @Test

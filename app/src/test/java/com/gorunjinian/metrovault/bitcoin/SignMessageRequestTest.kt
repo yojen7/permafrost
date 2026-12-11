@@ -60,7 +60,15 @@ class SignMessageRequestTest {
     fun signMessageInfersAddressTypeFromPurpose() {
         assertEquals(MessageSigning.AddressType.P2PKH, parsed("signmessage m/44h/0h/0h/0/0 ascii:x").addressType)
         assertEquals(MessageSigning.AddressType.P2SH_P2WPKH, parsed("signmessage m/49h/0h/0h/0/0 ascii:x").addressType)
-        assertEquals(MessageSigning.AddressType.P2TR, parsed("signmessage m/86h/0h/0h/0/0 ascii:x").addressType)
+    }
+
+    @Test
+    fun aTaprootRequestIsNotARequest() {
+        // Permafrost signs no message with a Taproot key: by BIP-86 path or by addr_fmt
+        assertNull(SignMessageRequest.parse("signmessage m/86h/0h/0h/0/0 ascii:x"))
+        assertNull(SignMessageRequest.parse("""{"msg":"x","subpath":"m/86h/0h/0h/0/0","addr_fmt":"p2tr"}"""))
+        assertNull(SignMessageRequest.parse("""{"msg":"x","subpath":"m/84h/0h/0h/0/0","addr_fmt":"p2tr"}"""))
+        assertNull(SignMessageRequest.parse("""{"msg":"x","subpath":"m/86h/0h/0h/0/0"}"""))
     }
 
     // ---- Coinkite JSON ----
@@ -78,7 +86,6 @@ class SignMessageRequestTest {
     fun coinkiteAddrFmtOverridesThePurpose() {
         val request = parsed("""{"msg":"x","subpath":"m/84h/0h/0h/0/0","addr_fmt":"p2sh-p2wpkh"}""")
         assertEquals(MessageSigning.AddressType.P2SH_P2WPKH, request.addressType)
-        assertEquals(MessageSigning.AddressType.P2TR, parsed("""{"msg":"x","subpath":"m/86h/0h/0h/0/0","addr_fmt":"p2tr"}""").addressType)
     }
 
     @Test
@@ -129,7 +136,6 @@ class SignMessageRequestTest {
         assertEquals("1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA", address("signmessage m/44h/0h/0h/0/0 ascii:x"))
         assertEquals("37VucYSaXLCAsxYyAPfbSi9eh4iEcbShgf", address("signmessage m/49h/0h/0h/0/0 ascii:x"))
         assertEquals("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", address("signmessage m/84h/0h/0h/0/0 ascii:x"))
-        assertEquals("bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr", address("signmessage m/86h/0h/0h/0/0 ascii:x"))
     }
 
     @Test
