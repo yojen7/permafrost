@@ -46,7 +46,7 @@ class WalletKeysJsonTest {
 
     @Test
     fun `fingerprint is normalized to lowercase on read`() {
-        // Fingerprints are matched against cosigner fingerprints, which are normalized the same
+        // Fingerprints are compared with the wallets' fingerprints, which are normalized the same
         // way. A round-trip is deliberately NOT the identity for an uppercase fingerprint.
         assertEquals("73c5da0a", roundTrip(fullyPopulated.copy(fingerprint = "73C5DA0A")).fingerprint)
     }

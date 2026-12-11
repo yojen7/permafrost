@@ -54,15 +54,13 @@ class PassphrasePromptState(
 
     /**
      * Calls [onReady] once the wallet can be opened: right away when nothing is missing, otherwise
-     * after the user enters the passphrase (for a multisig, the passphrase of each local key that
-     * needs one).
+     * after the user enters the passphrase.
      *
      * @param onCancel Called instead when the wallet won't open: the user backed out, or the
      *   wallet's key couldn't be read. Not called when a newer request replaces this one.
      */
     fun open(metadata: WalletMetadata, onCancel: () -> Unit = {}, onReady: () -> Unit) = start {
         val prompts = when {
-            metadata.isMultisig -> multisigPrompts(metadata.id)
             wallet.needsPassphraseInput(metadata.id) -> {
                 val note = if (metadata.hasPassphrase) null else OLDER_VERSION_NOTE
                 listOf(walletPrompt(metadata, note) ?: return@start onCancel())
@@ -87,7 +85,7 @@ class PassphrasePromptState(
         current?.answer?.complete(passphrase)
     }
 
-    /** The user backed out; passphrases already entered for other keys stay for the session. */
+    /** The user backed out. */
     fun cancel() {
         current?.answer?.complete(null)
     }
@@ -123,13 +121,6 @@ class PassphrasePromptState(
             wallet.setSessionPassphrase(metadata.id, passphrase)
         }
     }
-
-    private suspend fun multisigPrompts(walletId: String): List<Prompt> =
-        wallet.getKeysNeedingPassphrase(walletId).map { key ->
-            Prompt(key.label, key.fingerprint, note = null, key.mnemonic) { passphrase ->
-                wallet.setSessionKeyPassphrase(key.keyId, passphrase)
-            }
-        }
 }
 
 @Composable
@@ -142,7 +133,7 @@ fun rememberPassphrasePromptState(wallet: WalletPassphrases): PassphrasePromptSt
 @Composable
 fun PassphrasePrompt(state: PassphrasePromptState) {
     val prompt = state.current ?: return
-    // Each prompt is its own dialog, so nothing typed for one key carries over to the next
+    // Each prompt is its own dialog, so nothing typed for one carries over to the next
     key(prompt) {
         PassphraseEntryDialog(
             label = prompt.label,

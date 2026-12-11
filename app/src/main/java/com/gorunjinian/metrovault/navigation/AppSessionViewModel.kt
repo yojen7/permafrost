@@ -111,12 +111,8 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /** Whether [metadata]'s wallet needs a passphrase entered before it opens. */
-    private suspend fun needsPassphrase(metadata: WalletMetadata): Boolean =
-        if (metadata.isMultisig) {
-            wallet.getKeysNeedingPassphrase(metadata.id).isNotEmpty()
-        } else {
-            wallet.needsPassphraseInput(metadata.id)
-        }
+    private fun needsPassphrase(metadata: WalletMetadata): Boolean =
+        wallet.needsPassphraseInput(metadata.id)
 
     /** Wipe loaded wallet keys from memory when returning to Home (security). */
     fun onHomeOpened() {

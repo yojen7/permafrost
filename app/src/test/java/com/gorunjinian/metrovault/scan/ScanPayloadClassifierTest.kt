@@ -13,7 +13,6 @@ import com.gorunjinian.bcur.registry.CryptoKeypath
 import com.gorunjinian.bcur.registry.CryptoOutput
 import com.gorunjinian.bcur.registry.MultiKey
 import com.gorunjinian.bcur.registry.ScriptExpression
-import com.gorunjinian.bcur.registry.UROutputDescriptor
 import com.gorunjinian.bcur.registry.pathcomponent.IndexPathComponent
 import com.gorunjinian.bcur.registry.pathcomponent.PairPathComponent
 import com.gorunjinian.bcur.registry.pathcomponent.WildcardPathComponent
@@ -23,7 +22,6 @@ import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.core.qr.SeedQRUtils
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
-import com.gorunjinian.metrovault.domain.service.multisig.MultisigSetupFormat
 import com.gorunjinian.metrovault.domain.service.scan.ScanNetwork
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
@@ -420,50 +418,19 @@ class ScanPayloadClassifierTest {
 
     // ==================== Multisig setups ====================
 
-    private val multisigDescriptor =
-        "wsh(sortedmulti(2,[aaaaaaaa/48'/0'/0'/2']xpubPlaceholderKey1/<0;1>/*,[bbbbbbbb/48'/0'/0'/2']xpubPlaceholderKey2/<0;1>/*))#abcdefgh"
-
     @Test
-    fun multisigSetupsAreRecognizedInEachFormat() {
-        assertEquals(MultisigSetupFormat.DESCRIPTOR, text(multisigDescriptor).expect<ScannedPayload.MultisigSetup>().format)
-
-        val bsms = "BSMS 1.0\n$multisigDescriptor\n/0/*,/1/*\nbc1qexampleaddress"
-        assertEquals(MultisigSetupFormat.BSMS, text(bsms).expect<ScannedPayload.MultisigSetup>().format)
-
-        val setupFile = "Name: Vault\nPolicy: 2 of 2\nFormat: P2WSH\nDerivation: m/48'/0'/0'/2'\naaaaaaaa: xpubKey1\nbbbbbbbb: xpubKey2"
-        val viaUr = scan(ur("bytes", setupFile.toByteArray())).expect<ScannedPayload.MultisigSetup>()
-        assertEquals(MultisigSetupFormat.SETUP_FILE, viaUr.format)
-        assertEquals(setupFile, viaUr.content)
-
-        val viaBBQr = bbqr(FileType.UnicodeText, multisigDescriptor.toByteArray()).expect<ScannedPayload.MultisigSetup>()
-        assertEquals(multisigDescriptor, viaBBQr.content)
-    }
-
-    @Test
-    fun urOutputDescriptorKeepsItsWalletName() {
-        val record = UROutputDescriptor(source = multisigDescriptor, name = "Family Vault")
-        val setup = scan(UREncoder.encode(record.toUR())).expect<ScannedPayload.MultisigSetup>()
-
-        assertEquals("Family Vault", setup.walletName)
-        assertEquals(multisigDescriptor, setup.content)
-    }
-
-    @Test
-    fun cryptoOutputMultisigBecomesADescriptor() {
+    fun aMultisigSetupIsNotTaken() {
+        // Permafrost has no multisig wallets: a crypto-output multisig is refused, and descriptor
+        // text is plain text, which no screen takes
         val output = CryptoOutput(
             listOf(ScriptExpression.WITNESS_SCRIPT_HASH, ScriptExpression.SORTED_MULTISIG),
             MultiKey(2, emptyList(), listOf(hdKey(), hdKey()))
         )
-        val setup = scan(UREncoder.encode(output.toUR())).expect<ScannedPayload.MultisigSetup>()
+        scan(UREncoder.encode(output.toUR())).expectInvalid(InvalidKind.UNSUPPORTED)
 
-        assertEquals(MultisigSetupFormat.DESCRIPTOR, setup.format)
-        assertTrue(setup.content.startsWith("wsh(sortedmulti(2,[$fingerprintHex/84'/0'/0']xpub"))
-    }
-
-    @Test
-    fun taprootMultisigIsASetupEvenThoughImportRefusesIt() {
-        val descriptor = "tr($accountXpub,multi_a(2,$accountXpub/0/*,$accountXpub/1/*))"
-        assertEquals(MultisigSetupFormat.DESCRIPTOR, text(descriptor).expect<ScannedPayload.MultisigSetup>().format)
+        val descriptor =
+            "wsh(sortedmulti(2,[aaaaaaaa/48'/0'/0'/2']xpubPlaceholderKey1/<0;1>/*,[bbbbbbbb/48'/0'/0'/2']xpubPlaceholderKey2/<0;1>/*))#abcdefgh"
+        assertEquals(ScannedPayload.Text(descriptor), text(descriptor))
     }
 
     // ==================== Extended keys ====================

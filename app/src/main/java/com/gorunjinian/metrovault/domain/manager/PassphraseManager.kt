@@ -12,12 +12,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * Manages passphrase input and session seed caching.
- * Handles both single-sig wallet passphrases and multi-sig key passphrases.
- * 
+ *
  * Session seeds are cached by keyId (not walletId) because:
  * - The seed is fundamentally tied to a key (mnemonic + passphrase), not a wallet
  * - Multiple wallets can share the same key
- * - Multi-sig signing needs to access seeds by keyId
  * 
  * Security model:
  * - Passphrases are never stored on disk
@@ -39,17 +37,15 @@ class PassphraseManager(
         private const val TAG = "PassphraseManager"
 
         /**
-         * Whether any of [wallets] that use [keyId] opens or signs from its stored seed without
-         * asking: a single-sig wallet that doesn't ask for its passphrase, or any multisig
-         * wallet. While one does, a passphrase saved in that seed stays. A multisig would ask
-         * for the passphrase once it is dropped, but the user may rely on the saved one and no
-         * longer remember it.
+         * Whether any of [wallets] that use [keyId] opens from its stored seed without asking: a
+         * wallet that doesn't ask for its passphrase. While one does, a passphrase saved in that
+         * seed stays.
          */
         internal fun storedSeedInUse(keyId: String, wallets: List<WalletMetadata>): Boolean =
-            wallets.any { keyId in it.keyIds && (it.isMultisig || !it.hasPassphrase) }
+            wallets.any { keyId in it.keyIds && !it.hasPassphrase }
     }
 
-    /** Session seeds, keyed by keyId (works for both single-sig and multi-sig) */
+    /** Session seeds, keyed by keyId */
     private val sessionSeeds = SecureSeedCache()
 
     /**
@@ -67,7 +63,6 @@ class PassphraseManager(
      */
     fun needsPassphraseInput(walletId: String, isDecoyMode: Boolean): Boolean {
         val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return false
-        if (metadata.isMultisig) return false
         val keyId = metadata.keyIds.firstOrNull() ?: return false
         if (sessionSeeds.containsKey(keyId)) return false
         if (metadata.hasPassphrase) return true
@@ -183,129 +178,6 @@ class PassphraseManager(
             }
         } finally {
             baseSeed.fill(0)
-        }
-    }
-
-    // ==================== Multi-sig Key Passphrase Support ====================
-
-    /**
-     * Data class representing a key that needs passphrase input.
-     */
-    data class KeyPassphraseInfo(
-        val keyId: String,
-        val label: String,
-        val fingerprint: String,
-        val mnemonic: List<String>
-    ) {
-        /** Without the words, so no log or message that prints it prints a seed. */
-        override fun toString(): String = "KeyPassphraseInfo(keyId=$keyId, label=$label, fingerprint=$fingerprint)"
-    }
-
-    /**
-     * Checks if a WalletKey needs passphrase input before a multisig wallet signs with it: there
-     * is no session seed for it, and its stored seed is only the base seed.
-     */
-    private fun keyNeedsPassphraseInput(key: WalletKeys): Boolean =
-        !sessionSeeds.containsKey(key.keyId) && !storedSeedMatches(key, key.fingerprint)
-
-    /**
-     * Gets keys needing passphrase input for a multi-sig wallet.
-     * Returns empty list if no keys need passphrase.
-     */
-    suspend fun getKeysNeedingPassphrase(
-        walletId: String,
-        isDecoyMode: Boolean
-    ): List<KeyPassphraseInfo> = withContext(Dispatchers.IO) {
-        val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode)
-            ?: return@withContext emptyList()
-
-        if (!metadata.isMultisig) return@withContext emptyList()
-
-        metadata.keyIds.mapNotNull { keyId ->
-            val walletKey = loadKeyOrNull(keyId, isDecoyMode)
-            if (walletKey == null || !keyNeedsPassphraseInput(walletKey)) return@mapNotNull null
-            KeyPassphraseInfo(
-                keyId = keyId,
-                label = walletKey.label.ifEmpty { "Key ${walletKey.fingerprint.take(8)}" },
-                fingerprint = walletKey.fingerprint,
-                mnemonic = walletKey.mnemonic.split(" ")
-            )
-        }
-    }
-
-    /**
-     * Sets the session seed for a WalletKey by computing it from the entered passphrase.
-     * Used when user enters passphrase for a multi-sig key.
-     */
-    suspend fun setKeyPassphrase(keyId: String, passphrase: String, isDecoyMode: Boolean) {
-        val since = sessionSeeds.clearCount()
-        withContext(Dispatchers.IO) {
-            val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return@withContext
-            val mnemonic = walletKey.mnemonic.split(" ")
-
-            val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
-            try {
-                val seedHex = seedBytes.toHexString()
-                storeSessionSeed(keyId, seedHex, since)
-            } finally {
-                seedBytes.fill(0)
-            }
-        }
-    }
-
-    /**
-     * Gets the session seed for a WalletKey (if passphrase was entered this session).
-     */
-    fun getSessionKeySeed(keyId: String): String? = sessionSeeds.get(keyId)
-
-    /** Drops the session seed of a WalletKey, as when the setup it was entered for is refused. */
-    fun clearKeyPassphrase(keyId: String) {
-        sessionSeeds.remove(keyId)
-    }
-
-    /**
-     * Data class representing a calculated fingerprint for a multi-sig local key.
-     */
-    data class CalculatedKeyFingerprint(
-        val keyId: String,
-        val originalFingerprint: String,
-        val calculatedFingerprint: String,
-        val isMismatch: Boolean
-    )
-
-    /**
-     * Gets calculated fingerprints for all local keys in a multi-sig wallet.
-     * If a session key seed exists (passphrase was entered), calculates fingerprint from that.
-     * Otherwise, uses the stored fingerprint.
-     */
-    suspend fun getCalculatedKeyFingerprints(
-        walletId: String,
-        isDecoyMode: Boolean
-    ): List<CalculatedKeyFingerprint> = withContext(Dispatchers.IO) {
-        val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) 
-            ?: return@withContext emptyList()
-
-        if (!metadata.isMultisig) return@withContext emptyList()
-
-        metadata.keyIds.mapNotNull { keyId ->
-            val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return@mapNotNull null
-            val originalFingerprint = walletKey.fingerprint.lowercase()
-
-            val sessionSeed = sessionSeeds.get(keyId)
-
-            val calculatedFingerprint = if (sessionSeed != null) {
-                bitcoinService.calculateFingerprintFromSeed(sessionSeed)?.lowercase() 
-                    ?: originalFingerprint
-            } else {
-                originalFingerprint
-            }
-
-            CalculatedKeyFingerprint(
-                keyId = keyId,
-                originalFingerprint = originalFingerprint,
-                calculatedFingerprint = calculatedFingerprint,
-                isMismatch = calculatedFingerprint != originalFingerprint
-            )
         }
     }
 

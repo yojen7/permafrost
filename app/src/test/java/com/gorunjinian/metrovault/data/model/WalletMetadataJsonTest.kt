@@ -3,7 +3,6 @@ package com.gorunjinian.metrovault.data.model
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,35 +10,11 @@ import org.junit.Test
  * Round-trip tests for the hand-rolled [WalletMetadata] JSON codec.
  *
  * The codec is written by hand in two halves that must be kept in sync ([WalletMetadata.toJson]
- * and [WalletMetadata.Companion.fromJson]), and four fields are written only conditionally. These
+ * and [WalletMetadata.Companion.fromJson]), and three fields are written only conditionally. These
  * tests pin both halves plus every conditional rule, so a field added to the data class without a
  * matching pair of codec edits fails here instead of silently dropping user data on the next save.
  */
 class WalletMetadataJsonTest {
-
-    private fun multisigConfig() = MultisigConfig(
-        m = 2,
-        n = 3,
-        cosigners = listOf(
-            CosignerInfo(
-                xpub = "Zpub6xLocalCosigner",
-                fingerprint = "1a2b3c4d",
-                derivationPath = "48h/0h/0h/2h",
-                isLocal = true,
-                keyId = "key-a"
-            ),
-            CosignerInfo(
-                xpub = "Zpub6xRemoteCosigner",
-                fingerprint = "aabbccdd",
-                derivationPath = "48h/0h/0h/2h",
-                isLocal = false,
-                keyId = null
-            )
-        ),
-        localKeyFingerprints = listOf("1a2b3c4d"),
-        scriptType = MultisigScriptType.P2SH_P2WSH,
-        rawDescriptor = "sh(wsh(sortedmulti(2,[1a2b3c4d/48h/0h/0h/2h]Zpub6xLocalCosigner/0/*)))"
-    )
 
     /**
      * Every field set to a non-default value. This is the field-drift canary: because no field
@@ -49,18 +24,14 @@ class WalletMetadataJsonTest {
     private fun fullyPopulated() = WalletMetadata(
         id = "wallet-1",
         name = "Main Wallet",
-        derivationPath = "m/48h/0h/0h/2h",
+        derivationPath = "m/84h/0h/5h",
         masterFingerprint = "1a2b3c4d",
         hasPassphrase = true,
         createdAt = 1_700_000_000_000L,
         accounts = listOf(0, 1, 5),
         activeAccountNumber = 5,
         accountNames = mapOf(0 to "Primary", 5 to "Savings"),
-        isMultisig = true,
-        multisigConfig = multisigConfig(),
-        keyIds = listOf("key-a", "key-b"),
-        multisigVerified = true,
-        multisigVerifiedDescriptorChecksum = "abcd1234",
+        keyIds = listOf("key-a"),
         addressStartIndices = mapOf("0/0" to 40, "5/1" to 120)
     )
 
@@ -86,18 +57,6 @@ class WalletMetadataJsonTest {
             createdAt = 42L
         )
         assertEquals(original, roundTrip(original))
-    }
-
-    @Test
-    fun `nested multisig config survives a round-trip unchanged`() {
-        val original = fullyPopulated()
-        val parsed = roundTrip(original)
-        assertEquals(original.multisigConfig, parsed.multisigConfig)
-        // Spot-check through the nesting: the optional cosigner keyId is the field most likely to
-        // be dropped, since CosignerInfo writes it conditionally.
-        val cosigners = parsed.multisigConfig!!.cosigners
-        assertEquals("key-a", cosigners[0].keyId)
-        assertNull(cosigners[1].keyId)
     }
 
     @Test
@@ -145,34 +104,17 @@ class WalletMetadataJsonTest {
     }
 
     @Test
-    fun `null multisigConfig is omitted from the JSON and reads back null`() {
-        val m = fullyPopulated().copy(multisigConfig = null)
-        assertFalse(JSONObject(m.toJson()).has("multisigConfig"))
-        assertNull(roundTrip(m).multisigConfig)
-    }
-
-    @Test
-    fun `multisig registration is dropped when the wallet is not multisig`() {
-        // toJson gates the registration pair on `isMultisig && multisigVerified`. A single-sig
-        // wallet therefore cannot carry a stale verified flag across a save.
-        val m = fullyPopulated().copy(isMultisig = false, multisigVerified = true)
-        val json = JSONObject(m.toJson())
-        assertFalse(json.has("multisigVerified"))
-        assertFalse(json.has("multisigVerifiedDescriptorChecksum"))
-
-        val parsed = roundTrip(m)
-        assertFalse(parsed.multisigVerified)
-        assertEquals("", parsed.multisigVerifiedDescriptorChecksum)
-    }
-
-    @Test
-    fun `multisig registration is dropped when the wallet is unverified`() {
-        // The checksum is only meaningful alongside the verified flag, so an unverified wallet
-        // loses any checksum it was holding. Pinned because it makes verification non-resumable:
-        // re-verification must recompute the checksum rather than compare against a stored one.
-        val m = fullyPopulated().copy(multisigVerified = false)
-        assertFalse(JSONObject(m.toJson()).has("multisigVerifiedDescriptorChecksum"))
-        assertEquals("", roundTrip(m).multisigVerifiedDescriptorChecksum)
+    fun `a multisig record is refused, never read as a single-seed wallet`() {
+        // Permafrost has no multisig wallets; storage skips a record that fails to read
+        val base = JSONObject(fullyPopulated().toJson())
+        for (json in listOf(
+            JSONObject(base.toString()).put("isMultisig", true),
+            JSONObject(base.toString()).put("multisigConfig", JSONObject().put("m", 2)),
+        )) {
+            assertTrue(json.toString(), runCatching { WalletMetadata.fromJson(json.toString()) }.isFailure)
+        }
+        // A record that says it isn't one still reads
+        assertEquals(fullyPopulated(), WalletMetadata.fromJson(JSONObject(base.toString()).put("isMultisig", false).toString()))
     }
 
     // ==================== Normalization ====================
@@ -180,7 +122,7 @@ class WalletMetadataJsonTest {
     @Test
     fun `master fingerprint is normalized to lowercase on read`() {
         // Normalization happens on read only, so a round-trip is deliberately NOT the identity for
-        // an uppercase fingerprint. Cosigner matching compares these, so the case must not leak.
+        // an uppercase fingerprint. Fingerprint checks compare these, so the case must not leak.
         val m = fullyPopulated().copy(masterFingerprint = "1A2B3C4D")
         assertEquals("1a2b3c4d", roundTrip(m).masterFingerprint)
     }
@@ -198,8 +140,6 @@ class WalletMetadataJsonTest {
         assertEquals(0, parsed.activeAccountNumber)
         assertEquals(emptyMap<Int, String>(), parsed.accountNames)
         assertEquals(emptyList<String>(), parsed.keyIds)
-        assertFalse(parsed.isMultisig)
-        assertNull(parsed.multisigConfig)
         assertEquals(emptyMap<String, Int>(), parsed.addressStartIndices)
     }
 

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A reusable segmented toggle component with Material 3 styling.
- * Used for binary or multi-option selection like Single-sig/Multisig, Public/Private, etc.
+ * Used for binary or multi-option selection, such as Receive/Change.
  *
  * @param options List of option labels to display
  * @param selectedIndex Currently selected option index

@@ -9,12 +9,11 @@ import org.json.JSONObject
      * ARCHITECTURE:
      * - Keys are stored separately from wallets
      * - Multiple wallets can reference the same key (via keyId)
-     * - Single-sig wallets have exactly 1 keyId reference
-     * - Multisig wallets have 0-N keyId references (for local signing keys)
+     * - A wallet has exactly 1 keyId reference
      *
      * SECURITY:
      * - Stored as encrypted JSON (session key + EncryptedSharedPreferences)
-     * - Fingerprint stored for fast cosigner matching (avoids re-derivation)
+     * - Fingerprint stored to check the seed without deriving it again
      * - Label is user-facing only (not sensitive)
      *
      * @property keyId Unique identifier (UUID)

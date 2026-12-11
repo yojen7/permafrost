@@ -92,9 +92,8 @@ internal object PsbtSigner {
      * @param scope Which inputs this session may sign, and with which keys. Every key resolved for
      *   an input is checked against it before that input is signed; an input it declines is
      *   refused with its reason, and the others are still signed. A single-sig wallet passes its
-     *   own (`WalletSigningService.signSingleSig`). Null signs with any key the resolution finds:
-     *   a multisig wallet's inputs are checked by `MultisigChangeValidator` before and after
-     *   signing, and Sign Message signs with the key a message request names.
+     *   own (`WalletSigningService.signSingleSig`). Null signs with any key the resolution finds;
+     *   only tests pass it.
      * @return the signed psbt and diagnostics, or the refusals recorded for inputs that matched
      *   this wallet — when no input was signed, or when a previous transaction is missing, in
      *   which case any signatures already produced are withheld as well.

@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.scan
 
 import com.gorunjinian.metrovault.core.qr.OutputFormat
-import com.gorunjinian.metrovault.domain.service.multisig.MultisigSetupFormat
 import com.gorunjinian.vaultovich.ScriptType
 
 /** The chain an address or key is encoded for. Signet shares testnet's encodings. */
@@ -42,13 +41,6 @@ sealed interface ScannedPayload {
     data class Seed(val words: List<String>, val format: SeedFormat) : ScannedPayload {
         override fun toString(): String = "Seed(format=$format, words=${words.size})"
     }
-
-    /** A multisig wallet setup for Import Multisig, which parses it against the vault's keys. */
-    data class MultisigSetup(
-        val content: String,
-        val format: MultisigSetupFormat,
-        val walletName: String? = null
-    ) : ScannedPayload
 
     /**
      * Extended public keys from a coordinator or another signer: a bare xpub, a key expression,

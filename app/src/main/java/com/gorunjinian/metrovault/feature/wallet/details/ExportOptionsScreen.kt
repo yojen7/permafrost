@@ -13,7 +13,6 @@ import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordGatedWarningDialog
-import com.gorunjinian.metrovault.data.model.WalletFeature
 
 /**
  * Recovery-material view requiring the warning + password gate before navigating.
@@ -44,11 +43,6 @@ fun ExportOptionsScreen(
     onViewDescriptors: () -> Unit,
     onViewSeedPhrase: () -> Unit
 ) {
-    // Cards the wallet doesn't support are hidden rather than leading to an "Unsupported wallet"
-    // screen. Multisig wallets export from their own screen and never reach this one.
-    val profile = remember { wallet.getActiveWalletProfile() }
-    fun supports(feature: WalletFeature) = profile?.supports(feature) == true
-
     // Sensitive-view gate: pick a target, acknowledge the warning, then confirm the password.
     var pendingTarget by remember { mutableStateOf<SensitiveViewTarget?>(null) }
 
@@ -86,16 +80,14 @@ fun ExportOptionsScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             // View Seed Phrase
-            if (supports(WalletFeature.SEED_PHRASE)) {
-                ActionCard(
-                    icon = R.drawable.ic_privacy_tip,
-                    title = "View Seed Phrase",
-                    description = "Show your recovery seed phrase or SeedQR",
-                    onClick = { pendingTarget = SensitiveViewTarget.SEED_PHRASE },
-                    iconTint = MaterialTheme.colorScheme.error,
-                    descriptionColor = MaterialTheme.colorScheme.error
-                )
-            }
+            ActionCard(
+                icon = R.drawable.ic_privacy_tip,
+                title = "View Seed Phrase",
+                description = "Show your recovery seed phrase or SeedQR",
+                onClick = { pendingTarget = SensitiveViewTarget.SEED_PHRASE },
+                iconTint = MaterialTheme.colorScheme.error,
+                descriptionColor = MaterialTheme.colorScheme.error
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
         }

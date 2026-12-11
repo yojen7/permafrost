@@ -1,8 +1,6 @@
 package com.gorunjinian.metrovault.navigation
 
 import com.gorunjinian.metrovault.data.model.WalletFeature
-import com.gorunjinian.metrovault.data.model.WalletKind
-import com.gorunjinian.metrovault.data.model.WalletProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -10,12 +8,9 @@ import org.junit.Test
 
 /**
  * Pins where each wallet feature leads. Wallet Details and the wallet-card shortcuts both go
- * through [routeFor], so these are the destinations either entry point reaches.
+ * through [route], so these are the destinations either entry point reaches.
  */
 class WalletFeatureRoutesTest {
-
-    private val singleSig = WalletProfile(WalletKind.SINGLE_SIG)
-    private val multisig = WalletProfile(WalletKind.MULTISIG)
 
     /** Features acted on inside a screen rather than opened from Wallet Details or a shortcut. */
     private val notDestinations = setOf(
@@ -26,32 +21,18 @@ class WalletFeatureRoutesTest {
     )
 
     @Test
-    fun `every wallet views its address list`() {
-        assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(singleSig))
-        assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(multisig))
+    fun `the wallet views its address list and exports from Export Options`() {
+        assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.route())
+        assertEquals(Screen.ExportOptions.route, WalletFeature.EXPORT.route())
     }
 
     @Test
-    fun `multisig wallets export from their own screen`() {
-        assertEquals(Screen.ExportMultiSig.route, WalletFeature.EXPORT.routeFor(multisig))
-        assertEquals(Screen.ExportOptions.route, WalletFeature.EXPORT.routeFor(singleSig))
-    }
-
-    @Test
-    fun `an unsupported feature has no route`() {
-        assertNull(WalletFeature.DIFFERENT_ACCOUNTS.routeFor(multisig))
-    }
-
-    @Test
-    fun `every supported destination resolves to a route`() {
-        for (profile in listOf(singleSig, multisig)) {
-            for (feature in WalletFeature.entries) {
-                val route = feature.routeFor(profile)
-                if (feature in notDestinations || !profile.supports(feature)) {
-                    assertNull("$feature on $profile", route)
-                } else {
-                    assertNotNull("$feature on $profile", route)
-                }
+    fun `every destination resolves to a route`() {
+        for (feature in WalletFeature.entries) {
+            if (feature in notDestinations) {
+                assertNull("$feature", feature.route())
+            } else {
+                assertNotNull("$feature", feature.route())
             }
         }
     }

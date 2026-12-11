@@ -13,10 +13,4 @@ object WalletConstants {
      * Higher value = slower but covers wallets with more transaction history.
      */
     const val SINGLE_SIG_ADDRESS_GAP = 2000
-
-    /**
-     * Number of addresses to scan for multisig wallets.
-     * Lower than single-sig because multisig derivation is computationally heavier.
-     */
-    const val MULTISIG_ADDRESS_GAP = 500
 }

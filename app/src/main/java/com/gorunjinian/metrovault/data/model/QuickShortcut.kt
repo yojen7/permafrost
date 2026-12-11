@@ -21,14 +21,6 @@ enum class QuickShortcut(
         val DEFAULT = listOf(VIEW_ADDRESSES, SIGN_PSBT, EXPORT)
 
         /**
-         * The shortcuts a card shows for a wallet with [profile]. Multisig cards always show
-         * [DEFAULT]; every other card shows the [chosen] shortcuts the wallet supports.
-         */
-        fun forProfile(chosen: List<QuickShortcut>, profile: WalletProfile): List<QuickShortcut> =
-            if (profile.kind == WalletKind.MULTISIG) DEFAULT
-            else chosen.filter { profile.supports(it.feature) }
-
-        /**
          * Parse a comma-separated string of shortcut names.
          * Returns DEFAULT if the string is invalid or has wrong count.
          */

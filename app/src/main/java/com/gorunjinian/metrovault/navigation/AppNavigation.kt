@@ -6,11 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -21,9 +19,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.createGraph
 import androidx.navigation.NavType
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,12 +37,9 @@ import com.gorunjinian.metrovault.feature.settings.AboutScreen
 import com.gorunjinian.metrovault.feature.transaction.ScanPSBTScreen
 import com.gorunjinian.metrovault.feature.wallet.create.CompleteMnemonicScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
-import com.gorunjinian.metrovault.feature.wallet.create.ImportMultisigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
-import com.gorunjinian.metrovault.feature.wallet.details.ExportMultiSigScreen
-import com.gorunjinian.metrovault.feature.wallet.details.VerifyMultisigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.ExportOptionsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressTypeScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedPhraseScreen
@@ -56,7 +49,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
 import com.gorunjinian.metrovault.feature.settings.AppearanceSettingsScreen
 import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
 import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
-import com.gorunjinian.metrovault.feature.settings.WalletKeysScreen
 import com.gorunjinian.metrovault.feature.settings.LibUsedScreen
 import com.gorunjinian.metrovault.feature.settings.WhitePaperScreen
 import java.net.URLDecoder
@@ -92,7 +84,6 @@ sealed class Screen(val route: String) {
     object Unlock : Screen("unlock")
     object Home : Screen("home")
     object ImportWallet : Screen("import_wallet")
-    object ImportMultisig : Screen("import_multisig")
     object WalletDetails : Screen("wallet_details")
     object Addresses : Screen("addresses?startTab={startTab}") {
         fun createRoute(startTab: Int = 0): String {
@@ -106,11 +97,6 @@ sealed class Screen(val route: String) {
     }
     object ScanPSBT : Screen("scan_psbt")
     object ExportOptions : Screen("export_options")
-    object ExportMultiSig : Screen("export_multisig")
-    object VerifyMultisig : Screen("verify_multisig?walletId={walletId}") {
-        fun createRoute(walletId: String): String =
-            "verify_multisig?walletId=${encodeNavArg(walletId)}"
-    }
     object CompleteMnemonic : Screen("complete_mnemonic")
     object About : Screen("about")
     object SettingsAppearance : Screen("settings_appearance")
@@ -121,7 +107,6 @@ sealed class Screen(val route: String) {
     object Descriptors : Screen("descriptors")
     object SeedPhrase : Screen("seed_phrase")
     object SeedQR : Screen("seed_qr")
-    object WalletKeys : Screen("wallet_keys")
     object LibUsed : Screen("lib_used")
     object WhitePaper : Screen("white_paper")
 }
@@ -241,47 +226,12 @@ fun AppNavigation(
             )
         }
 
-        composable(Screen.ImportMultisig.route) {
-            ImportMultisigScreen(
-                onBack = { navController.navigateUp() },
-                onWalletImported = { walletId ->
-                    // Wallet is created unverified — go straight into the verify/register ceremony.
-                    scope.launch { wallet.refreshWallets() }
-                    navController.navigate(Screen.VerifyMultisig.createRoute(walletId)) {
-                        // Clear the import screens; keep Home so cancel/done returns there.
-                        popUpTo(Screen.Home.route)
-                    }
-                }
-            )
-        }
-
-        composable(
-            route = Screen.VerifyMultisig.route,
-            arguments = listOf(
-                navArgument("walletId") {
-                    type = NavType.StringType
-                    defaultValue = ""
-                }
-            )
-        ) { backStackEntry ->
-            val walletId = backStackEntry.decodedStringArg("walletId") ?: ""
-            VerifyMultisigScreen(
-                walletId = walletId,
-                onDone = {
-                    scope.launch { wallet.refreshWallets() }
-                    navController.navigateUp()
-                },
-                onCancel = { navController.navigateUp() }
-            )
-        }
-
         composable(Screen.WalletDetails.route) {
             WalletDetailsScreen(
                 wallet = wallet,
                 secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onOpenFeature = { feature -> navController.openWalletFeature(wallet, feature) },
-                onVerifyMultisig = { walletId -> navController.navigate(Screen.VerifyMultisig.createRoute(walletId)) },
                 onLock = { navController.navigateToUnlockAfterManualLock() },
                 onBack = {
                     if (navController.previousBackStackEntry != null) {
@@ -356,35 +306,6 @@ fun AppNavigation(
                 onViewDescriptors = { navController.navigate(Screen.Descriptors.route) },
                 onViewSeedPhrase = { navController.navigate(Screen.SeedPhrase.route) }
             )
-        }
-
-        composable(Screen.ExportMultiSig.route) {
-            // Metadata load + address derivation are disk/crypto work - run once, off Main
-            val exportData by produceState<Pair<String, String>?>(initialValue = null) {
-                value = withContext(Dispatchers.IO) {
-                    val metadata = wallet.getActiveWalletId()?.let { id ->
-                        secureStorage.loadWalletMetadata(id, wallet.isDecoyMode)
-                    }
-                    val descriptor = metadata?.multisigConfig?.rawDescriptor ?: ""
-                    // First receive address for BSMS format
-                    val firstAddress = wallet.generateAddresses(1, 0, isChange = false)
-                        ?.firstOrNull()?.address ?: ""
-                    descriptor to firstAddress
-                }
-            }
-
-            val data = exportData
-            if (data == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                ExportMultiSigScreen(
-                    descriptor = data.first,
-                    firstAddress = data.second,
-                    onBack = { navController.navigateBackOr(Screen.Home) }
-                )
-            }
         }
 
         composable(Screen.Descriptors.route) {
@@ -478,18 +399,7 @@ fun AppNavigation(
                 wallet = wallet,
                 secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.Home) },
-                onViewSavedKeys = {
-                    navController.navigate(Screen.WalletKeys.route)
-                }
-            )
-        }
-
-        composable(Screen.WalletKeys.route) {
-            WalletKeysScreen(
-                wallet = wallet,
-                secureStorage = secureStorage,
-                onBack = { navController.navigateBackOr(Screen.SettingsAdvanced) }
+                onBack = { navController.navigateBackOr(Screen.Home) }
             )
         }
 

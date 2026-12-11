@@ -18,10 +18,10 @@ import com.gorunjinian.vaultovich.ScriptType
  *
  * [PsbtSigner] finds keys anywhere under the master key: at the path a PSBT declares, by the sweep
  * of other standard paths, or by the address lookup. One seed can hold several wallets (accounts,
- * address types, multisig setups), and a transaction names none of them, so a key being the seed's
- * does not make an input the open wallet's. The signer checks every key it resolves here before it
- * signs. An input outside the wallet is refused with the reason, and the wallet's own inputs are
- * still signed. A multisig wallet is checked by `MultisigChangeValidator` instead.
+ * address types) and be a key of a multisig setup elsewhere, and a transaction names none of them,
+ * so a key being the seed's does not make an input the open wallet's. The signer checks every key
+ * it resolves here before it signs. An input outside the wallet, a multisig input among them, is
+ * refused with the reason, and the wallet's own inputs are still signed.
  */
 class SingleSigSigningScope(
     private val accountPath: KeyPath,

@@ -15,7 +15,7 @@ internal object AddressIndexBound {
 
     /**
      * From this address index up, an output that provably pays the wallet is flagged UNTRACKED on
-     * the review screen and counted as sent, and the multisig change gate refuses to sign it.
+     * the review screen and counted as sent.
      * Trezor's path validation caps the address index at 1,000,000. The Addresses screen lets the
      * user jump to at most 999,999 (`AddressStartIndex.MAX`) and its "Show More" stops here, so no
      * address the user can see is affected.

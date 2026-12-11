@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.core.ui.dialogs
 
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
-import com.gorunjinian.metrovault.domain.manager.PassphraseManager.KeyPassphraseInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,33 +20,19 @@ class PassphrasePromptStateTest {
     /** Records what was entered, in order. */
     private class FakeWallet : WalletPassphrases {
         val needing = mutableSetOf<String>()
-        val keysNeeding = mutableMapOf<String, List<KeyPassphraseInfo>>()
         val mnemonics = mutableMapOf<String, List<String>>()
         val entered = mutableListOf<Pair<String, String>>()
-
-        /** While set, looking up a multisig's keys waits for it. */
-        var keyLookupGate: CompletableDeferred<Unit>? = null
 
         /** While set, applying a passphrase waits for it, like the key derivation does. */
         var enterGate: CompletableDeferred<Unit>? = null
 
         override fun needsPassphraseInput(walletId: String) = walletId in needing
 
-        override suspend fun getKeysNeedingPassphrase(walletId: String): List<KeyPassphraseInfo> {
-            keyLookupGate?.await()
-            return keysNeeding[walletId].orEmpty()
-        }
-
         override suspend fun getMnemonicForWallet(walletId: String) = mnemonics[walletId]
 
         override suspend fun setSessionPassphrase(walletId: String, passphrase: String) {
             enterGate?.await()
             entered += walletId to passphrase
-        }
-
-        override suspend fun setSessionKeyPassphrase(keyId: String, passphrase: String) {
-            enterGate?.await()
-            entered += keyId to passphrase
         }
 
         override fun calculateFingerprint(mnemonic: List<String>, passphrase: String) =
@@ -74,17 +59,14 @@ class PassphrasePromptStateTest {
     /** The wallets that won't open, in order. */
     private val cancelled = mutableListOf<String>()
 
-    private fun metadata(id: String, hasPassphrase: Boolean = false, isMultisig: Boolean = false) = WalletMetadata(
+    private fun metadata(id: String, hasPassphrase: Boolean = false) = WalletMetadata(
         id = id,
         name = "Wallet $id",
         derivationPath = "m/84'/0'/0'",
         masterFingerprint = "fp-$id",
         hasPassphrase = hasPassphrase,
-        createdAt = 0L,
-        isMultisig = isMultisig
+        createdAt = 0L
     )
-
-    private fun key(id: String) = KeyPassphraseInfo(id, "Key $id", "fp-$id", listOf("seed-$id"))
 
     private fun open(metadata: WalletMetadata) =
         state.open(metadata, onCancel = { cancelled += metadata.id }) { ready += metadata.id }
@@ -95,19 +77,13 @@ class PassphrasePromptStateTest {
         return metadata(id, hasPassphrase)
     }
 
-    private fun multisig(id: String, vararg keys: String): WalletMetadata {
-        wallet.keysNeeding[id] = keys.map { key(it) }
-        return metadata(id, isMultisig = true)
-    }
-
     // ==================== Nothing to ask ====================
 
     @Test
     fun aWalletThatNeedsNothingOpensWithoutAPrompt() {
         open(metadata("plain"))
-        open(multisig("multi"))
 
-        assertEquals(listOf("plain", "multi"), ready)
+        assertEquals(listOf("plain"), ready)
         assertNull(state.current)
         assertTrue(wallet.entered.isEmpty())
         assertTrue(cancelled.isEmpty())
@@ -226,56 +202,6 @@ class PassphrasePromptStateTest {
         assertNull(state.current!!.note)
     }
 
-    // ==================== Multisig ====================
-
-    @Test
-    fun aMultisigAsksForEachKeyInTurn() {
-        open(multisig("multi", "k1", "k2"))
-
-        val first = state.current!!
-        assertEquals("Key k1", first.label)
-        state.confirm("one")
-
-        val second = state.current!!
-        assertEquals("Key k2", second.label)
-        assertEquals("fp-k2", second.fingerprint)
-        // Each prompt previews its own key
-        assertEquals("seed-k2+x", state.fingerprint(second, "x"))
-        assertTrue(ready.isEmpty())
-        state.confirm("two")
-
-        assertEquals(listOf("k1" to "one", "k2" to "two"), wallet.entered)
-        assertEquals(listOf("multi"), ready)
-        assertNull(state.current)
-    }
-
-    @Test
-    fun aSecondTapOnConfirmDoesNotSkipAKey() {
-        val gate = CompletableDeferred<Unit>().also { wallet.enterGate = it }
-        open(multisig("multi", "k1", "k2"))
-
-        state.confirm("one")
-        state.confirm("one")
-        gate.complete(Unit)
-
-        assertEquals("Key k2", state.current!!.label)
-        assertEquals(listOf("k1" to "one"), wallet.entered)
-        assertTrue(ready.isEmpty())
-    }
-
-    @Test
-    fun backingOutOfALaterKeyOpensNothing() {
-        open(multisig("multi", "k1", "k2"))
-
-        state.confirm("one")
-        state.cancel()
-
-        assertNull(state.current)
-        assertEquals(listOf("k1" to "one"), wallet.entered)
-        assertTrue(ready.isEmpty())
-        assertEquals(listOf("multi"), cancelled)
-    }
-
     // ==================== One wallet at a time ====================
 
     @Test
@@ -304,17 +230,6 @@ class PassphrasePromptStateTest {
         dispatcher.runAll()
 
         assertEquals("Wallet b", state.current?.label)
-    }
-
-    @Test
-    fun aRequestDroppedWhileLookingUpItsKeysNeverOpens() {
-        val gate = CompletableDeferred<Unit>().also { wallet.keyLookupGate = it }
-        open(multisig("multi"))
-        open(metadata("plain"))
-
-        gate.complete(Unit)
-
-        assertEquals(listOf("plain"), ready)
     }
 
     @Test

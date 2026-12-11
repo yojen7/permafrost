@@ -5,22 +5,20 @@ import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.data.model.DerivationPaths
-import com.gorunjinian.metrovault.data.model.MultisigConfig
 import com.gorunjinian.metrovault.data.model.WalletCreationError
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.WalletListStore
-import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Creates single-sig and multisig wallets: validates the request against the session, stores or
- * reuses the [WalletKeys], writes the metadata and display order, and publishes the new wallet to
- * the in-memory list. There is no per-vault wallet limit.
+ * Creates wallets: validates the request against the session, stores or reuses the [WalletKeys],
+ * writes the metadata and display order, and publishes the new wallet to the in-memory list. There
+ * is no per-vault wallet limit.
  *
  * Extracted from Wallet.kt to follow single responsibility principle. The vault (main or decoy)
  * is passed in per call, like the other managers.
@@ -30,10 +28,7 @@ class WalletCreationManager(
     private val bitcoinService: BitcoinService,
     private val passphraseManager: PassphraseManager,
     private val sessionKeyManager: SessionKeyManager,
-    private val walletRepository: WalletRepository,
-    private val walletList: WalletListStore,
-    /** The vault's saved keys; replaced in tests, where keys can't be stored. */
-    private val savedKeys: (isDecoy: Boolean) -> List<WalletKeys> = secureStorage::loadAllWalletKeys
+    private val walletList: WalletListStore
 ) {
     companion object {
         private const val TAG = "WalletCreationManager"
@@ -114,118 +109,10 @@ class WalletCreationManager(
                 return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
             }
 
-            // Refresh multisig key bindings in case this new key is a cosigner. A cosigner takes a
-            // key only once the key's seed gives the xpub its setup lists; this key's full seed is
-            // at hand here, even when only its base seed is stored
-            val newKeySeed by lazy { fullSeedHex(mnemonic, passphrase) }
-            val updatedMultisigs = secureStorage.refreshMultisigKeyBindings(isDecoyMode, savedKeys(isDecoyMode)) { key, cosigner ->
-                val seed = if (key.keyId == keyId) newKeySeed else passphraseManager.getSessionKeySeed(key.keyId)
-                LocalCosigners.proves(key, cosigner, seed)
-            }
-            if (updatedMultisigs > 0) {
-                // Reload wallet list to reflect updated multisig bindings
-                walletRepository.loadWalletList()
-            }
-
             WalletCreationResult.Success(metadata)
         } catch (e: Exception) {
             AppLog.e(TAG, e) { "Create wallet failed: ${e.message}" }
             WalletCreationResult.Error(WalletCreationError.UNKNOWN_ERROR)
-        }
-    }
-
-    /**
-     * Which of [config]'s cosigners are keys saved in this vault, proven from their seeds
-     * ([LocalCosigners.check]). A key whose wallets ask for the passphrase is checked with the
-     * passphrase entered for it this session, and is [LocalCosignerCheck.NeedsPassphrase] until then.
-     */
-    fun checkLocalCosigners(config: MultisigConfig, isDecoyMode: Boolean): LocalCosignerCheck =
-        LocalCosigners.check(config, savedKeys(isDecoyMode), passphraseManager::getSessionKeySeed)
-
-    /**
-     * Creates a multisig wallet from a parsed configuration.
-     *
-     * Multisig wallets reference existing WalletKeys. At least one cosigner must be able to sign:
-     * a saved key proves to be it ([checkLocalCosigners]), or it is external
-     * ([com.gorunjinian.metrovault.data.model.CosignerInfo.isExternal], proven by a scanned seed
-     * before this is called). Refused when a saved key's fingerprint is listed with a key that
-     * key doesn't give, or with a key not checked yet for want of its passphrase.
-     *
-     * @param name Display name for the wallet
-     * @param config Parsed multisig configuration from descriptor, external cosigners marked
-     * @return the new wallet id on success, or null on failure
-     */
-    suspend fun createMultisigWallet(
-        name: String,
-        config: MultisigConfig,
-        isDecoyMode: Boolean
-    ): String? = withContext(Dispatchers.IO) {
-        try {
-            if (!sessionKeyManager.isSessionActive.value) {
-                AppLog.e(TAG) { "Cannot create multisig wallet: not authenticated" }
-                return@withContext null
-            }
-
-            // Bind each cosigner to the saved key that proves to be it, whatever the caller marked
-            val checked = when (val check = checkLocalCosigners(config, isDecoyMode)) {
-                is LocalCosignerCheck.Proven -> check.config
-                is LocalCosignerCheck.WrongKey -> {
-                    AppLog.e(TAG) { "Cannot create multisig wallet: a saved key's fingerprint is listed with another key" }
-                    return@withContext null
-                }
-                is LocalCosignerCheck.NeedsPassphrase -> {
-                    AppLog.e(TAG) { "Cannot create multisig wallet: a saved key needs its passphrase to be checked" }
-                    return@withContext null
-                }
-            }
-            val updatedCosigners = checked.cosigners
-            val keyIds = updatedCosigners.mapNotNull { it.keyId }
-
-            // A signing device needs something to sign with: a saved key, or a cosigner seed the
-            // user scans each time
-            val signer = updatedCosigners.firstOrNull { it.isLocal }
-                ?: updatedCosigners.firstOrNull { it.isExternal }
-            if (signer == null) {
-                AppLog.e(TAG) { "Cannot create multisig wallet: no cosigner can sign on this device" }
-                return@withContext null
-            }
-            // The wallet's fingerprint is its first local key's, or else its first external cosigner's
-            val primaryFingerprint = signer.fingerprint.lowercase()
-
-            // Create updated config with keyId references, normalizing all fingerprints
-            val updatedConfig = config.copy(
-                cosigners = updatedCosigners.map { it.copy(fingerprint = it.fingerprint.lowercase()) },
-                localKeyFingerprints = checked.localKeyFingerprints
-            )
-
-            val metadata = WalletMetadata(
-                id = UUID.randomUUID().toString(),
-                name = name,
-                derivationPath = "multisig/${config.m}of${config.n}",  // Display only
-                masterFingerprint = primaryFingerprint,
-                hasPassphrase = false,  // Multisig wallets don't have their own passphrase
-                createdAt = System.currentTimeMillis(),
-                accounts = listOf(0),
-                activeAccountNumber = 0,
-                isMultisig = true,
-                multisigConfig = updatedConfig,
-                keyIds = keyIds  // Direct references to WalletKeys
-            )
-
-            // Metadata only - no secrets stored for multisig wallets
-            if (!persistNewWallet(metadata, isDecoyMode)) {
-                AppLog.e(TAG) { "Failed to save multisig wallet metadata" }
-                return@withContext null
-            }
-
-            AppLog.d(TAG) {
-                "Multisig wallet created (${config.m}-of-${config.n}) with ${keyIds.size} local key(s), " +
-                    "${updatedConfig.externalCosigners.size} external"
-            }
-            metadata.id
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Create multisig wallet failed: ${e.message}" }
-            null
         }
     }
 
@@ -300,16 +187,6 @@ class WalletCreationManager(
         val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
         try {
             return secureStorage.saveWalletKey(key.copy(bip39Seed = seedBytes.toHexString()), isDecoyMode)
-        } finally {
-            seedBytes.fill(0)
-        }
-    }
-
-    /** The hex BIP39 seed of [mnemonic] + [passphrase]; the seed bytes are wiped before returning. */
-    private fun fullSeedHex(mnemonic: List<String>, passphrase: String): String {
-        val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
-        try {
-            return seedBytes.toHexString()
         } finally {
             seedBytes.fill(0)
         }

@@ -31,16 +31,14 @@ class PassphraseManagerStoredSeedTest {
 
     private fun wallet(
         keyId: String,
-        hasPassphrase: Boolean = false,
-        isMultisig: Boolean = false
+        hasPassphrase: Boolean = false
     ) = WalletMetadata(
-        id = "wallet-$keyId-$hasPassphrase-$isMultisig",
+        id = "wallet-$keyId-$hasPassphrase",
         name = "Wallet",
-        derivationPath = if (isMultisig) "multisig/2of3" else "m/84'/0'/0'",
+        derivationPath = "m/84'/0'/0'",
         masterFingerprint = "73c5da0a",
         hasPassphrase = hasPassphrase,
         createdAt = 0L,
-        isMultisig = isMultisig,
         keyIds = listOf(keyId)
     )
 
@@ -77,18 +75,10 @@ class PassphraseManagerStoredSeedTest {
     }
 
     @Test
-    fun aMultisigWalletKeepsWhateverTheKeyHolds() {
-        val wallets = listOf(wallet("k", hasPassphrase = true), wallet("k", isMultisig = true))
-
-        assertTrue(PassphraseManager.storedSeedInUse("k", wallets))
-    }
-
-    @Test
     fun walletsOnOtherKeysAreIgnored() {
         val wallets = listOf(
             wallet("k", hasPassphrase = true),
-            wallet("other", hasPassphrase = false),
-            wallet("other", isMultisig = true)
+            wallet("other", hasPassphrase = false)
         )
 
         assertFalse(PassphraseManager.storedSeedInUse("k", wallets))

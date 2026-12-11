@@ -36,14 +36,7 @@ data class WalletMetadata(
     val accounts: List<Int> = listOf(0),      // Account numbers under this wallet
     val activeAccountNumber: Int = 0,          // Currently active account number
     val accountNames: Map<Int, String> = emptyMap(),  // Custom display names (empty = use default)
-    val isMultisig: Boolean = false,           // true = this is a multisig wallet
-    val multisigConfig: MultisigConfig? = null, // Multisig configuration (null for single-sig)
-    val keyIds: List<String> = emptyList(),     // References to WalletKey entries (1 for single-sig, 0-N for multisig)
-    // Multisig registration: the user must explicitly verify & register the descriptor before signing
-    // is allowed. The flag is bound to a checksum of the descriptor that was verified — if the
-    // descriptor ever changes, the binding breaks and the wallet is treated as unverified again.
-    val multisigVerified: Boolean = false,
-    val multisigVerifiedDescriptorChecksum: String = "",
+    val keyIds: List<String> = emptyList(),     // Reference to the wallet's WalletKey entry
     // Display preference for the Addresses screen: the index each chain's list opens at, keyed by
     // "<account>/<chain>" (chain 0 = receive, 1 = change) via [addressStartKey]. An absent key
     // means "start from 0". Stored as the user's normalised input; the screen snaps it to a batch.
@@ -73,22 +66,6 @@ data class WalletMetadata(
         }
     }
 
-    /**
-     * Whether this multisig wallet is currently registered/verified for signing.
-     *
-     * The verified flag is bound to the descriptor that was verified: the caller passes the
-     * checksum of the wallet's *current* descriptor, and registration only holds if it matches
-     * the checksum stored at verification time. A changed descriptor therefore auto-resets to
-     * unverified. Always false for single-sig wallets.
-     *
-     * @param currentChecksum checksum of the current `multisigConfig.rawDescriptor`
-     */
-    fun isMultisigRegistered(currentChecksum: String): Boolean =
-        isMultisig &&
-            multisigVerified &&
-            multisigVerifiedDescriptorChecksum.isNotEmpty() &&
-            multisigVerifiedDescriptorChecksum == currentChecksum
-
     fun toJson(): String {
         return org.json.JSONObject().apply {
             put("id", id)
@@ -105,19 +82,9 @@ data class WalletMetadata(
                     accountNames.forEach { (k, v) -> put(k.toString(), v) }
                 })
             }
-            // Serialize multisig fields
-            put("isMultisig", isMultisig)
-            if (multisigConfig != null) {
-                put("multisigConfig", multisigConfig.toJson())
-            }
             // Serialize keyIds
             if (keyIds.isNotEmpty()) {
                 put("keyIds", org.json.JSONArray(keyIds))
-            }
-            // Serialize multisig registration state (only when actually verified)
-            if (isMultisig && multisigVerified) {
-                put("multisigVerified", true)
-                put("multisigVerifiedDescriptorChecksum", multisigVerifiedDescriptorChecksum)
             }
             // Serialize address-list start indices (only when any chain is configured)
             if (addressStartIndices.isNotEmpty()) {
@@ -148,6 +115,11 @@ data class WalletMetadata(
          */
         fun fromJson(json: String): WalletMetadata {
             val obj = org.json.JSONObject(json)
+            // Permafrost has no multisig wallets. A record of one is refused, never read as a
+            // single-seed wallet; storage skips a record that fails to read
+            require(!obj.optBoolean("isMultisig", false) && !obj.has("multisigConfig")) {
+                "Permafrost has no multisig wallets"
+            }
             
             // Detect format by checking for savePassphraseLocally field
             val hasPassphrase = if (obj.has("savePassphraseLocally")) {
@@ -179,14 +151,6 @@ data class WalletMetadata(
                 emptyMap()
             }
             
-            // MIGRATION: Parse multisig fields, default to false/null for existing wallets
-            val isMultisig = obj.optBoolean("isMultisig", false)
-            val multisigConfig = if (obj.has("multisigConfig")) {
-                MultisigConfig.fromJson(obj.getJSONObject("multisigConfig"))
-            } else {
-                null
-            }
-            
             // MIGRATION: Parse keyIds, default to empty for existing wallets (will be populated during migration)
             val keyIds = if (obj.has("keyIds")) {
                 val arr = obj.getJSONArray("keyIds")
@@ -213,12 +177,7 @@ data class WalletMetadata(
                 accounts = accounts,
                 activeAccountNumber = activeAccountNumber,
                 accountNames = accountNames,
-                isMultisig = isMultisig,
-                multisigConfig = multisigConfig,
                 keyIds = keyIds,
-                // MIGRATION: existing multisig wallets have no registration fields → unverified
-                multisigVerified = obj.optBoolean("multisigVerified", false),
-                multisigVerifiedDescriptorChecksum = obj.optString("multisigVerifiedDescriptorChecksum", ""),
                 addressStartIndices = addressStartIndices
             )
         }

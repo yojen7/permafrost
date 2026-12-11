@@ -8,7 +8,6 @@ val ScannedPayload.label: String
         is ScannedPayload.Psbt -> "a transaction to sign"
         is ScannedPayload.Address -> "a Bitcoin address"
         is ScannedPayload.Seed -> "a wallet seed"
-        is ScannedPayload.MultisigSetup -> "a multisig setup"
         is ScannedPayload.ExtendedKeys -> "an extended public key"
         is ScannedPayload.RawTransaction -> "a finished transaction"
         is ScannedPayload.Text -> "plain text"

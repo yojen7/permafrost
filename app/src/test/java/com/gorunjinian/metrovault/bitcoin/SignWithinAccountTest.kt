@@ -38,11 +38,11 @@ import org.junit.Test
  * A single-sig wallet signs only its own coins: keys on its own receive and change branches, in
  * the script its address type makes for them.
  *
- * One seed can hold many wallets (accounts, address types, multisig setups), and a PSBT that
- * declares a path under the seed's fingerprint used to be signed with whatever key that path gave:
- * another account, a BIP-86 or BIP-44 key from a BIP-84 wallet, the master key, or a multisig
- * cosigner key, with none of the multisig checks. Each is now refused with the key's path, and the
- * wallet's own inputs in the same PSBT are still signed.
+ * One seed can hold many wallets (accounts, address types) and be a multisig cosigner elsewhere,
+ * and a PSBT that declares a path under the seed's fingerprint used to be signed with whatever key
+ * that path gave: another account, a BIP-86 or BIP-44 key from a BIP-84 wallet, the master key, or
+ * a multisig cosigner key. Each is now refused with the key's path, and the wallet's own inputs in
+ * the same PSBT are still signed.
  *
  * Every case signs within the scope `WalletSigningService.signSingleSig` passes to the signer
  * ([WalletSigningService.singleSigScope]); the call itself takes base64, which these JVM tests
@@ -182,7 +182,7 @@ class SignWithinAccountTest {
 
     @Test
     fun aMultisigCoinOfTheSameSeedIsRefused() {
-        // No multisig wallet is open, so none of its checks (registration, change, global xpubs) ran
+        // Permafrost has no multisig wallets: a PSBT that needs a multisig input signed is refused
         val others = listOf(
             "legal winner thank year wave sausage worth useful legal winner thank yellow",
             "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
@@ -192,8 +192,8 @@ class SignWithinAccountTest {
         val prevTx = prevTx(Script.pay2wsh(witnessScript))
         val result = sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript)))
         assertRefused("multisig", result, path)
-        // The message says where such a coin can be signed
-        assertTrue(refusals(result).single().message, refusals(result).single().message.contains("open the multisig wallet the key is a cosigner of"))
+        // The message no longer sends the user to a multisig wallet
+        assertFalse(refusals(result).single().message, refusals(result).single().message.contains("multisig"))
     }
 
     @Test

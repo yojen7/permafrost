@@ -25,7 +25,6 @@ import kotlinx.coroutines.launch
  * Tapping a row or flipping the switch produces one [PendingChange] — a target format on a target
  * network — which is confirmed in a single dialog and applied by [Wallet.changeDerivation]. While
  * it runs, the row for the target format shows an inline spinner and every control is disabled.
- * Multisig wallets never reach this screen.
  */
 
 @Composable

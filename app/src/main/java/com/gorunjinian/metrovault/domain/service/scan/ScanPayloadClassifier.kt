@@ -9,7 +9,6 @@ import com.gorunjinian.bcur.registry.CryptoCoinInfo
 import com.gorunjinian.bcur.registry.CryptoECKey
 import com.gorunjinian.bcur.registry.CryptoHDKey
 import com.gorunjinian.bcur.registry.CryptoOutput
-import com.gorunjinian.bcur.registry.MultiKey
 import com.gorunjinian.bcur.registry.URAccountDescriptor
 import com.gorunjinian.bcur.registry.URHDKey
 import com.gorunjinian.bcur.registry.UROutputDescriptor
@@ -18,7 +17,6 @@ import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.core.qr.SeedQRUtils
 import com.gorunjinian.metrovault.core.qr.URDescriptors
-import com.gorunjinian.metrovault.domain.service.multisig.MultisigDescriptorParser
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.vaultovich.BIP39Wordlist
@@ -38,8 +36,8 @@ import java.nio.charset.CodingErrorAction
 import java.util.Base64
 
 /**
- * Decides what an assembled scan is, from its content alone: a PSBT, an address, a seed, a
- * multisig setup, keys, a transaction, or plain text. No wallet is consulted and nothing
+ * Decides what an assembled scan is, from its content alone: a PSBT, an address, a seed, keys, a
+ * transaction, or plain text. No wallet is consulted and nothing
  * is signed or stored; the scanning screen decides whether it takes the result.
  *
  * Every path is defensive: malformed input becomes [ScannedPayload.Invalid] (when it clearly
@@ -82,7 +80,6 @@ object ScanPayloadClassifier {
             classifyAddress(trimmed)?.let { return it }
         }
 
-        classifyMultisig(trimmed, walletName = null)?.let { return it }
         classifyExtendedKeys(trimmed)?.let { return it }
         transactionFromHex(trimmed)?.let { return it }
 
@@ -104,20 +101,16 @@ object ScanPayloadClassifier {
                     val keys = listOfNotNull(output.hdKey, output.ecKey) +
                         output.multiKey?.let { it.hdKeys + it.ecKeys }.orEmpty()
                     privateKeyRecord(keys)?.let { return it }
-                    incompleteMultisigKeys(item, output)?.let { return it }
+                    if (output.multiKey != null) return unsupported(MULTISIG_UNSUPPORTED)
                     val descriptor = URDescriptors.fromCryptoOutput(output)
                         ?: return unsupported("This output descriptor has no usable keys.")
-                    classifyDescriptor(descriptor, walletName = null)
+                    classifyDescriptor(descriptor)
                 }
                 "output-descriptor" -> {
                     val record = UROutputDescriptor.fromCbor(cbor(ur))
                     privateKeyRecord(record.keys.orEmpty())?.let { return it }
-                    // The name becomes the wallet's suggested name, so it is no place for a secret either
                     record.name?.let { ScannedSecrets.privateKey(it) }?.let { return it }
-                    classifyDescriptor(
-                        URDescriptors.fromOutputDescriptor(record),
-                        walletName = record.name?.trim()?.takeIf { it.isNotEmpty() }
-                    )
+                    classifyDescriptor(URDescriptors.fromOutputDescriptor(record))
                 }
                 "crypto-hdkey" -> hdKeysPayload(listOf(CryptoHDKey.fromCbor(cbor(ur))), fallbackFingerprint = null)
                 "hdkey" -> hdKeysPayload(listOf(URHDKey.fromCbor(cbor(ur))), fallbackFingerprint = null)
@@ -145,38 +138,6 @@ object ScanPayloadClassifier {
         FileType.Json, FileType.UnicodeText -> decodeUtf8(data)?.let { classifyText(it, null, OutputFormat.BBQR) }
             ?: unsupported("The text in this BBQr isn't valid UTF-8.")
         FileType.Cbor -> unsupported("BBQr CBOR payloads aren't supported.")
-    }
-
-    /**
-     * A `crypto-output` multisig that the library would read short, or null. bcur-kotlin keeps
-     * only key items tagged as an HD key (303) or an EC key (306), in two separate lists, and
-     * doesn't compare the threshold with the number of keys; the descriptor is built from the HD
-     * keys. A key under any other tag, untagged, or an EC key would leave the wallet without
-     * saying so. So the raw key list of [item] is read too: every item an HD key, all of them
-     * read, and the threshold between 1 and their number. A key that is read but can't be written
-     * as a key expression (no origin, not a 33-byte point) is refused by the multisig import.
-     */
-    private fun incompleteMultisigKeys(item: CborItem, output: CryptoOutput): ScannedPayload.Invalid? {
-        val multiKey = output.multiKey ?: return null
-        val keys = ((item as? CborItem.Map)?.get(MultiKey.KEYS_KEY) as? CborItem.Array)?.items.orEmpty()
-        val allRead = keys.isNotEmpty() &&
-            keys.all { it.tags == listOf(HD_KEY_TAG) } &&
-            multiKey.hdKeys.size == keys.size &&
-            multiKey.ecKeys.isEmpty()
-        if (!allRead) {
-            AppLog.w(TAG) { "crypto-output multisig: ${keys.size} key item(s), ${multiKey.hdKeys.size} read as HD keys" }
-            return unsupported(
-                "This multisig QR code lists keys Permafrost can't read in full, so a cosigner could " +
-                    "drop out of the wallet. Export the setup again as a descriptor or a BSMS record."
-            )
-        }
-        if (multiKey.threshold !in 1..keys.size) {
-            return unsupported(
-                "This multisig QR code's threshold, ${multiKey.threshold}, isn't between 1 and its " +
-                    "number of keys, ${keys.size}."
-            )
-        }
-        return null
     }
 
     /** `ur:bytes` is generic: sniff for a PSBT, then a transaction, then text. */
@@ -337,17 +298,15 @@ object ScanPayloadClassifier {
         }
     }
 
-    // ==================== Multisig setups and keys ====================
+    // ==================== Keys ====================
 
     /**
-     * UR descriptors: a multisig goes to Import Multisig, a single-key one is a key check. A
-     * private key anywhere in the text is refused first, as [classifyText] refuses it in a text
-     * QR: a UR descriptor doesn't pass through that check, and a multisig setup is stored with
-     * the wallet as it was scanned.
+     * UR descriptors: a single-key one is read as keys. A private key anywhere in the text is
+     * refused first, as [classifyText] refuses it in a text QR: a UR descriptor doesn't pass
+     * through that check.
      */
-    private fun classifyDescriptor(descriptor: String, walletName: String?): ScannedPayload =
+    private fun classifyDescriptor(descriptor: String): ScannedPayload =
         ScannedSecrets.privateKey(descriptor)
-            ?: classifyMultisig(descriptor, walletName)
             ?: classifyExtendedKeys(descriptor)
             ?: unsupported("This output descriptor isn't supported.")
 
@@ -364,10 +323,6 @@ object ScanPayloadClassifier {
         )
         else -> null
     }
-
-    private fun classifyMultisig(trimmed: String, walletName: String?): ScannedPayload.MultisigSetup? =
-        MultisigDescriptorParser.detectFormat(trimmed)
-            ?.let { ScannedPayload.MultisigSetup(trimmed, it, walletName) }
 
     /**
      * A bare key expression, or single-key descriptors one per line. A descriptor with anything
@@ -580,8 +535,6 @@ object ScanPayloadClassifier {
     /** A secp256k1 private key's length in bytes. */
     private const val PRIVATE_KEY_SIZE = 32
 
-    /** The CBOR tag of an HD key (BCR-2020-007 crypto-hdkey) inside a crypto-output. */
-    private const val HD_KEY_TAG = 303UL
     private const val BIP21_SCHEME = "bitcoin:"
 
     /**
@@ -607,6 +560,9 @@ object ScanPayloadClassifier {
     /** Permafrost signs no messages (BIP-137, BIP-322), so a message-signing PSBT is named and refused. */
     const val MESSAGE_SIGNING_UNSUPPORTED =
         "This PSBT is a message-signing request (BIP-322). Permafrost doesn't sign messages."
+
+    /** Permafrost has no multisig wallets. */
+    private const val MULTISIG_UNSUPPORTED = "This is a multisig setup. Permafrost has no multisig wallets."
 
     /** Permafrost has no silent payments (BIP-352), so their addresses are named and refused. */
     const val SILENT_PAYMENT_UNSUPPORTED =

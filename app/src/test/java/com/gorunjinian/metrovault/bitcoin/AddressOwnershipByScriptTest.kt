@@ -1,12 +1,7 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.data.model.CosignerInfo
-import com.gorunjinian.metrovault.data.model.MultisigConfig
-import com.gorunjinian.metrovault.data.model.MultisigScriptType
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
-import com.gorunjinian.metrovault.data.model.Result
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
-import com.gorunjinian.metrovault.domain.service.multisig.MultisigAddressService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.KeyPath
@@ -27,10 +22,8 @@ import org.junit.Test
 class AddressOwnershipByScriptTest {
 
     private val abandon = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-    private val legal = "legal winner thank year wave sausage worth useful legal winner thank yellow"
     private fun master(words: String) = DeterministicWallet.generate(MnemonicCode.toSeed(words.split(" "), ""))
     private val addressService = AddressService()
-    private val multisigService = MultisigAddressService()
     private val range = 20
 
     private fun accountKey(path: String) = master(abandon).derivePrivateKey(KeyPath(path)).extendedPublicKey
@@ -93,57 +86,5 @@ class AddressOwnershipByScriptTest {
         val path = "m/84'/0'/0'"
         val testnetEncoding = address(path, ScriptType.P2WPKH, isChange = false, isTestnet = true)
         assertFalse(belongs(testnetEncoding, path, ScriptType.P2WPKH))
-    }
-
-    // ========== Multisig ==========
-
-    private fun multisigConfig(scriptType: MultisigScriptType): MultisigConfig {
-        val cosigners = listOf(abandon, legal).mapIndexed { i, words ->
-            val xpub = DeterministicWallet.encode(
-                DeterministicWallet.publicKey(master(words).derivePrivateKey(KeyPath("m/48'/0'/0'/1'"))),
-                DeterministicWallet.xpub
-            )
-            CosignerInfo(xpub, "0000000${i + 1}", "48'/0'/0'/1'", isLocal = false)
-        }
-        return MultisigConfig(
-            m = 2,
-            n = 2,
-            cosigners = cosigners,
-            localKeyFingerprints = emptyList(),
-            scriptType = scriptType,
-            rawDescriptor = ""
-        )
-    }
-
-    private fun multisigAddress(config: MultisigConfig, isChange: Boolean): String =
-        when (val r = multisigService.generateMultisigAddress(config, 0, isChange, isTestnet = false)) {
-            is Result.Success -> r.value.address
-            is Result.Error -> throw AssertionError(r.error)
-        }
-
-    private fun multisigBelongs(address: String, config: MultisigConfig) =
-        multisigService.checkAddressBelongsToMultisig(address, config, isTestnet = false, scanRange = range).belongs
-
-    @Test
-    fun aBase58CaseVariantOfAMultisigAddressIsNotTheWallets() {
-        for (scriptType in listOf(MultisigScriptType.P2SH_P2WSH, MultisigScriptType.P2SH)) {
-            val config = multisigConfig(scriptType)
-            for (isChange in listOf(false, true)) {
-                val ours = multisigAddress(config, isChange)
-                val variant = base58CaseVariant(ours)
-                assertTrue("$scriptType: $ours", multisigBelongs(ours, config))
-                assertFalse("$scriptType: $variant, a case variant of $ours", multisigBelongs(variant, config))
-            }
-        }
-    }
-
-    @Test
-    fun aMultisigBech32AddressIsReadInEitherCaseButNotInMixedCase() {
-        val config = multisigConfig(MultisigScriptType.P2WSH)
-        val ours = multisigAddress(config, isChange = true)
-        val found = multisigService.checkAddressBelongsToMultisig(ours.uppercase(), config, isTestnet = false, scanRange = range)
-        assertTrue(found.belongs)
-        assertEquals(true, found.isChange)
-        assertFalse(multisigBelongs(mixedCase(ours), config))
     }
 }

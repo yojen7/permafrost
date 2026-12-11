@@ -140,13 +140,7 @@ fun DeleteWalletDialogs(
             errorMessage = passwordError
         ) {
             Text("This permanently removes the wallet from this device, along with any of its keys that no other wallet uses.")
-            Text(
-                if (walletToDelete.isMultisig) {
-                    "To restore this wallet you'll need its descriptor or setup file, plus the seed phrases of the keys this device holds for it."
-                } else {
-                    "You'll need this wallet's seed phrase (and passphrase, if it has one) to access it again."
-                }
-            )
+            Text("You'll need this wallet's seed phrase (and passphrase, if it has one) to access it again.")
         }
     }
 }

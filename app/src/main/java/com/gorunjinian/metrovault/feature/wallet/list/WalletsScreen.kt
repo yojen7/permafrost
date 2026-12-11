@@ -40,7 +40,6 @@ import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.QuickShortcut
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import com.gorunjinian.metrovault.data.model.WalletProfile
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import sh.calvin.reorderable.ReorderableItem
@@ -167,11 +166,10 @@ fun WalletsListContent(
                             name = walletItem.name,
                             masterFingerprint = walletItem.masterFingerprint.uppercase(),
                             isTestnet = isWalletTestnet,
-                            isMultisig = walletItem.isMultisig,
                             elevation = shadow,
                             isEditMode = isEditMode,
                             isExpanded = !isEditMode && expandedWalletId == walletItem.id,
-                            quickShortcuts = QuickShortcut.forProfile(quickShortcuts, WalletProfile.of(walletItem)),
+                            quickShortcuts = quickShortcuts,
                             onClick = {
                                 if (!isDragging) {
                                     if (isEditMode) {
@@ -285,7 +283,6 @@ fun WalletCard(
     name: String,
     masterFingerprint: String = "",
     isTestnet: Boolean = false,
-    isMultisig: Boolean = false,
     elevation: androidx.compose.ui.unit.Dp = 2.dp,
     isEditMode: Boolean = false,
     isExpanded: Boolean = false,
@@ -363,9 +360,9 @@ fun WalletCard(
                                 // In edit mode, use primary color to hint it's editable
                                 color = if (isEditMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
-                            WalletBadges(isTestnet = isTestnet, isMultisig = isMultisig)
+                            WalletBadges(isTestnet = isTestnet)
                         }
-                        if (masterFingerprint.isNotEmpty() && !isEditMode && !isMultisig) {
+                        if (masterFingerprint.isNotEmpty() && !isEditMode) {
                             Text(
                                 text = masterFingerprint,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -426,12 +423,9 @@ fun WalletCard(
 
 /** The badges after a wallet's name, each emitted into the caller's row. */
 @Composable
-fun WalletBadges(isTestnet: Boolean, isMultisig: Boolean) {
+fun WalletBadges(isTestnet: Boolean) {
     if (isTestnet) {
         WalletBadge("Testnet", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-    if (isMultisig) {
-        WalletBadge("Multi-Sig", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
     }
 }
 

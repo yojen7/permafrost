@@ -17,7 +17,6 @@ object NetworkUtils {
         "uprv",  // BIP49 testnet private
         "vpub",  // BIP84 testnet public (native segwit)
         "vprv"   // BIP84 testnet private
-        // Uppercase Vpub/Upub (BIP48 multisig) match too: the comparison is case-insensitive
     )
 
     // ==================== Derivation Path Detection ====================

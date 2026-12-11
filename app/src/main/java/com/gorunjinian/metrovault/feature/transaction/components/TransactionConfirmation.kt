@@ -44,7 +44,7 @@ fun TransactionConfirmation(
     errorMessage: String,
     onSign: () -> Unit,
     onCancel: () -> Unit,
-    /** When non-null, signing is blocked and this message is shown (unverified multisig wallet). */
+    /** When non-null, signing is blocked and this message is shown (a message-signing request). */
     signBlockedReason: String? = null
 ) {
     // Unit toggle state: true = sats, false = BTC
@@ -66,7 +66,7 @@ fun TransactionConfirmation(
             val noticeMaxHeight = maxHeight * 0.45f
             val noticeModifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
             when {
-                // Unverified multisig wallet or forged change output (Wallet.signPsbt checks again)
+                // A request Permafrost never signs (Wallet.signPsbt checks again)
                 blocked != null -> SigningNoticeCard(text = blocked, maxHeight = noticeMaxHeight, modifier = noticeModifier)
                 error != null -> SigningNoticeCard(text = error, maxHeight = noticeMaxHeight, modifier = noticeModifier)
             }

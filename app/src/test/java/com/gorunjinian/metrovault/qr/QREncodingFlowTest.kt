@@ -16,8 +16,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Round trips from the encodings MetroVault's own encoders produce (PSBTQREncoder,
- * DescriptorQREncoder) back through [QRFrameAssembler], the joiner every scanning screen uses.
+ * Round trips from the encodings MetroVault's own PSBT encoder produces (PSBTQREncoder) back
+ * through [QRFrameAssembler], the joiner every scanning screen uses.
  *
  * The encoders draw bitmaps and can't run here, so each test repeats their encoding step.
  */
@@ -35,8 +35,6 @@ class QREncodingFlowTest {
          * algorithm is specified, so the bytes are identical on every JVM.
          */
         private val largePsbtBytes = PSBT_MAGIC + ByteArray(3000).also { java.util.Random(20260811L).nextBytes(it) }
-        private const val DESCRIPTOR =
-            "wsh(sortedmulti(2,[abcdef01/48h/0h/0h/2h]xpub6ExampleKey1/0/*,[12345678/48h/0h/0h/2h]xpub6ExampleKey2/0/*))"
 
         // Mirrors DensitySettings from QRCodeModels.kt
         private const val UR_MAX_FRAG_MEDIUM = 250
@@ -97,23 +95,5 @@ class QREncodingFlowTest {
         assertEquals(FileType.Psbt, bbqr.fileType)
         assertEquals(frames.size, bbqr.numParts)
         assertArrayEquals(largePsbtBytes, bbqr.data)
-    }
-
-    // ==================== Descriptors ====================
-
-    @Test
-    fun testDescriptorBBQrFlow() {
-        val frames = bbqrFrames(DESCRIPTOR.toByteArray(Charsets.UTF_8), FileType.UnicodeText, Version.V12)
-
-        val bbqr = assemble(frames) as AssembledQR.BBQr
-        assertEquals(FileType.UnicodeText, bbqr.fileType)
-        assertEquals(DESCRIPTOR, String(bbqr.data, Charsets.UTF_8))
-    }
-
-    @Test
-    fun testDescriptorBCURv1Flow() {
-        val ur = assemble(urFrames(UR.fromBytes(DESCRIPTOR.toByteArray(Charsets.UTF_8)))) as AssembledQR.Ur
-        assertEquals("bytes", ur.ur.type)
-        assertEquals(DESCRIPTOR, String(ur.ur.toBytes(), Charsets.UTF_8))
     }
 }

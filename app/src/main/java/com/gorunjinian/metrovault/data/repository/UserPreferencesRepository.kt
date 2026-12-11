@@ -100,14 +100,6 @@ class UserPreferencesRepository(context: Context) {
     val biometricAutoPrompt: StateFlow<Boolean> = _biometricAutoPrompt.asStateFlow()
 
     /**
-     * Whether the one-time "multisig now requires verification" explainer has been shown. Used to
-     * surface a single dialog to users whose previously-imported multisig wallets became unverified
-     * after the registration feature shipped.
-     */
-    private val _multisigVerificationExplainerShown = preference { getBoolean(KEY_MULTISIG_VERIFICATION_EXPLAINER_SHOWN, false) }
-    val multisigVerificationExplainerShown: StateFlow<Boolean> = _multisigVerificationExplainerShown.asStateFlow()
-
-    /**
      * Re-reads every preference from storage, discarding in-memory state.
      *
      * Called after a security wipe: the backing file has been cleared through
@@ -211,11 +203,6 @@ class UserPreferencesRepository(context: Context) {
         _biometricAutoPrompt.value = enabled
     }
 
-    fun setMultisigVerificationExplainerShown(shown: Boolean) {
-        prefs.edit { putBoolean(KEY_MULTISIG_VERIFICATION_EXPLAINER_SHOWN, shown) }
-        _multisigVerificationExplainerShown.value = shown
-    }
-
     companion object {
         /** EncryptedSharedPreferences file name; the security wipe clears it by name. */
         internal const val PREFS_NAME = "metrovault_settings"
@@ -229,7 +216,6 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_BLACK_THEME_ENABLED = "black_theme_enabled"
         private const val KEY_TAP_TO_COPY_ENABLED = "tap_to_copy_enabled"
         private const val KEY_BIOMETRIC_AUTO_PROMPT = "biometric_auto_prompt"
-        private const val KEY_MULTISIG_VERIFICATION_EXPLAINER_SHOWN = "multisig_verification_explainer_shown"
         const val THEME_LIGHT = "light"
         const val THEME_DARK = "dark"
         const val THEME_SYSTEM = "system"

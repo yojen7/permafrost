@@ -17,7 +17,6 @@ import com.gorunjinian.metrovault.core.crypto.KeyDerivation
 import com.gorunjinian.metrovault.core.crypto.LoginAttemptManager
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.core.logging.AppLog
-import com.gorunjinian.metrovault.data.model.CosignerInfo
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.model.WalletSecrets
@@ -1018,77 +1017,6 @@ class SecureStorage(private val context: Context) {
         return "Key $nextNumber"
     }
 
-    /**
-     * Refreshes key bindings for all multisig wallets based on current local keys.
-     *
-     * Call this after importing a new wallet/key to ensure multisig wallets
-     * discover any newly available signing keys.
-     *
-     * For each multisig wallet:
-     * 1. Scans all local keys for fingerprint matches with cosigners: a cosigner keeps the key it
-     *    is bound to, and takes another only if [proves] says the key is that cosigner
-     * 2. Updates keyIds list with matching key IDs
-     * 3. Updates cosigner.isLocal and cosigner.keyId flags
-     * 4. Persists changes only if bindings actually changed
-     *
-     * @param isDecoy Whether to refresh in decoy mode
-     * @param allKeys The vault's saved keys
-     * @param proves Whether a key with a cosigner's fingerprint gives the xpub the setup lists for it
-     * @return Number of multisig wallets that were updated
-     */
-    fun refreshMultisigKeyBindings(
-        isDecoy: Boolean,
-        allKeys: List<WalletKeys>,
-        proves: (WalletKeys, CosignerInfo) -> Boolean
-    ): Int {
-        val allMetadata = loadAllWalletMetadata(isDecoy)
-        var updatedCount = 0
-
-        for (metadata in allMetadata) {
-            if (!metadata.isMultisig || metadata.multisigConfig == null) continue
-
-            val config = metadata.multisigConfig
-            val newKeyIds = mutableListOf<String>()
-
-            // Map each cosigner to check for local key matches
-            val updatedCosigners = config.cosigners.map { cosigner ->
-                val sameFingerprint = allKeys.filter {
-                    it.fingerprint.equals(cosigner.fingerprint, ignoreCase = true)
-                }
-                val matchingKey = sameFingerprint.find { it.keyId == cosigner.keyId }
-                    ?: sameFingerprint.find { proves(it, cosigner) }
-                if (matchingKey != null) {
-                    newKeyIds.add(matchingKey.keyId)
-                    cosigner.copy(isLocal = true, keyId = matchingKey.keyId)
-                } else {
-                    cosigner.copy(isLocal = false, keyId = null)
-                }
-            }
-
-            // Only update if bindings changed
-            if (newKeyIds.toSet() != metadata.keyIds.toSet()) {
-                val updatedConfig = config.copy(
-                    cosigners = updatedCosigners,
-                    localKeyFingerprints = allKeys
-                        .filter { key -> newKeyIds.contains(key.keyId) }
-                        .map { it.fingerprint.lowercase() }
-                )
-                val updatedMetadata = metadata.copy(
-                    keyIds = newKeyIds,
-                    multisigConfig = updatedConfig
-                )
-                saveWalletMetadata(updatedMetadata, isDecoy)
-                updatedCount++
-                AppLog.d(TAG) { "Refreshed multisig wallet: ${metadata.keyIds.size} -> ${newKeyIds.size} local key(s)" }
-            }
-        }
-
-        if (updatedCount > 0) {
-            AppLog.d(TAG) { "Refreshed $updatedCount multisig wallet(s) with updated key bindings" }
-        }
-        return updatedCount
-    }
-
     // ============================================================================
     // WALLET INDEX & ORDER
     // ============================================================================
@@ -1227,12 +1155,6 @@ class SecureStorage(private val context: Context) {
         for (walletId in walletIds) {
             try {
                 val metadata = loadWalletMetadata(walletId, isDecoy) ?: continue
-
-                // Skip multisig wallets (they don't have WalletSecrets)
-                if (metadata.isMultisig) {
-                    AppLog.d(TAG) { "Wallet is multisig, skipping secrets migration" }
-                    continue
-                }
 
                 // Check if already migrated (has keyIds)
                 if (metadata.keyIds.isNotEmpty()) {

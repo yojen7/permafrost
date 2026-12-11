@@ -14,55 +14,35 @@ import com.gorunjinian.vaultovich.byteVector32
 
 /**
  * Rebuilds descriptor text from the BC-UR registry types that carry one: `crypto-output`,
- * `output-descriptor` and the HD keys inside them. Shared by the multisig import scanner and the
- * scan-anything classifier so the same QR always yields the same descriptor (its xpubs feed the
- * stored descriptor and checksum).
+ * `output-descriptor` and the HD keys inside them. Permafrost has no multisig wallets, so only
+ * single-key outputs are rebuilt.
  */
 object URDescriptors {
 
     private const val TAG = "URDescriptors"
 
     /**
-     * Descriptor for a `crypto-output`: a multisig (`multi` / `sortedmulti`) or a single HD key,
-     * wrapped in its script expressions. Null for an EC-key output or one with no expressions.
+     * Descriptor for a `crypto-output` of a single HD key, wrapped in its script expressions. Null
+     * for a multisig, an EC-key output or one with no expressions.
      */
     fun fromCryptoOutput(output: CryptoOutput): String? {
         val expressions = output.scriptExpressions
-        if (expressions.isEmpty()) return null
-
-        val multiKey = output.multiKey
-        val hdKey = output.hdKey
-        val inner = when {
-            multiKey != null -> {
-                val hdKeys = multiKey.hdKeys
-                if (hdKeys.isEmpty()) return null
-                val isSorted = expressions.any { it == ScriptExpression.SORTED_MULTISIG }
-                val multiFunc = if (isSorted) "sortedmulti" else "multi"
-                "$multiFunc(${multiKey.threshold},${hdKeys.joinToString(",") { formatMultisigKey(it) }})"
-            }
-            hdKey != null -> formatHDKey(hdKey)
-            else -> return null
-        }
-        return wrapInScriptExpressions(inner, expressions)
+        if (expressions.isEmpty() || output.multiKey != null) return null
+        val hdKey = output.hdKey ?: return null
+        return wrapInScriptExpressions(formatHDKey(hdKey), expressions)
     }
 
     /**
      * Descriptor text of an `output-descriptor` (BCR-2023-010). Its source may name keys by
      * position (`wpkh(@0)`); each `@n` is replaced with key n from the record's key list.
-     * Placeholders without a matching key are left as they are. In a multisig source, an HD key
-     * is a cosigner's key, read as in a `crypto-output` (see [formatMultisigKey]).
+     * Placeholders without a matching key are left as they are.
      */
     fun fromOutputDescriptor(descriptor: UROutputDescriptor): String {
         val keys = descriptor.keys.orEmpty()
         if (keys.isEmpty()) return descriptor.source
-        val isMultisig = descriptor.source.contains("multi(")
         return KEY_PLACEHOLDER.replace(descriptor.source) { match ->
             when (val key = keys.getOrNull(match.groupValues[1].toInt())) {
-                is CryptoHDKey -> if (isMultisig) {
-                    formatMultisigKey(key, childrenInSource = descriptor.source.getOrNull(match.range.last + 1) == '/')
-                } else {
-                    formatHDKey(key)
-                }
+                is CryptoHDKey -> formatHDKey(key)
                 is CryptoECKey -> key.data.toHex()
                 else -> match.value
             }
@@ -70,27 +50,9 @@ object URDescriptors {
     }
 
     /**
-     * A multisig cosigner's key expression. A key record without a children path stands for the
-     * cosigner's receive and change chains: Sparrow writes its multisig keys that way and reads
-     * absent children as the standard chains. Such a key is written with the step `<0;1>` and a
-     * wildcard after it, so the descriptor names the chains the wallet derives rather than one
-     * fixed key, unless [childrenInSource]: an output descriptor's source that writes the
-     * children after the key's placeholder. A key record without a chain code is one nothing is
-     * to be derived from (BCR-2020-007), so it can't stand for a cosigner's chains: it is written
-     * as nothing, which the descriptor reader refuses, rather than with a chain code of zeros.
-     */
-    private fun formatMultisigKey(hdKey: CryptoHDKey, childrenInSource: Boolean = false): String {
-        if (hdKey.chainCode == null) return ""
-        val key = formatHDKey(hdKey)
-        val defaultChildren = !childrenInSource && hdKey.children?.path.isNullOrEmpty()
-        return if (key.isNotEmpty() && defaultChildren) "$key/<0;1>/*" else key
-    }
-
-    /**
      * A descriptor key expression for an HD key: `[fingerprint/origin]xpub/children`. The xpub's
      * depth, child number and parent field are rebuilt from the origin path and source
-     * fingerprint, as the multisig import has always done; descriptor consumers read only the
-     * key and chain code.
+     * fingerprint; descriptor consumers read only the key and chain code.
      */
     fun formatHDKey(hdKey: CryptoHDKey): String {
         val sb = StringBuilder()

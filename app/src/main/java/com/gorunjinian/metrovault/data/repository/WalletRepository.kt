@@ -54,18 +54,11 @@ class WalletRepository(
     }
 
     /**
-     * Loads a wallet fully into memory.
-     * Handles both single-sig and multisig wallets.
-     *
-     * For single-sig:
+     * Loads a wallet fully into memory:
      * - Loads WalletKey material
      * - Determines which BIP39 seed to use (from passphrase or stored)
      * - Creates wallet from seed
      * - Stores WalletState in memory
-     *
-     * For multisig:
-     * - Only validates metadata exists
-     * - Signing handled separately via WalletKeys
      *
      * @param walletId Wallet to load
      * @return Pair of (success, loadedState or null)
@@ -76,13 +69,7 @@ class WalletRepository(
                 val metadata = secureStorage.loadWalletMetadata(walletId, getIsDecoyMode())
                     ?: return@withContext Pair(false, null)
 
-                // Special handling for multisig wallets - they don't have secrets
-                if (metadata.isMultisig) {
-                    AppLog.d(TAG) { "Multisig wallet activated" }
-                    return@withContext Pair(true, null)
-                }
-
-                // Load key material from WalletKey (single-sig wallets have exactly one keyId)
+                // Load key material from WalletKey (a wallet has exactly one keyId)
                 val keyId = metadata.keyIds.firstOrNull()
                 if (keyId == null) {
                     AppLog.e(TAG) { "No keyId found for wallet" }
@@ -143,7 +130,7 @@ class WalletRepository(
 
     /**
      * Gets the current active wallet state.
-     * Returns null if no wallet is active or wallet is multisig.
+     * Returns null if no wallet is active.
      */
     fun getActiveWalletState(activeWalletId: String?): WalletState? =
         activeWalletId?.let { walletStates[it] }

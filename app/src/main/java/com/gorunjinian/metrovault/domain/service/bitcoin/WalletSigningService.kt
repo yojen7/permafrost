@@ -1,41 +1,21 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.metrovault.core.logging.AppLog
-import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.data.model.CosignerInfo
 import com.gorunjinian.metrovault.data.model.DerivationPaths
-import com.gorunjinian.metrovault.data.model.MultisigConfig
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
-import com.gorunjinian.metrovault.data.model.WalletKeys
-import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.model.WalletState
-import com.gorunjinian.metrovault.domain.service.multisig.CosignerSeed
-import com.gorunjinian.metrovault.domain.service.multisig.CosignerSeedMatch
-import com.gorunjinian.metrovault.domain.service.multisig.CosignerSeedMatcher
-import com.gorunjinian.metrovault.domain.service.multisig.MultisigChangeValidator
-import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.utils.Either
 
 /**
- * Orchestrates PSBT signing for both single-sig and multi-sig wallets.
+ * Orchestrates PSBT signing for the open wallet, with its loaded keys.
  *
  * Extracted from Wallet.kt to follow single responsibility principle.
- *
- * Signing strategy:
- * 1. For single-sig: Use loaded wallet state directly
- * 2. For multi-sig: Iterate through all local keys and sign with each, derived from its own seed at
- *    the cosigner path the registered setup lists for it
  */
 class WalletSigningService(
-    private val secureStorage: SecureStorage,
-    private val bitcoinService: BitcoinService,
-    private val multisigChangeValidator: MultisigChangeValidator
+    private val bitcoinService: BitcoinService
 ) {
     companion object {
-        private const val TAG = "WalletSigningService"
-
         /**
          * What [signSingleSig] lets the signer sign for the wallet at [derivationPath]: the keys of
          * its own account, in its own address type.
@@ -92,41 +72,14 @@ class WalletSigningService(
         NO_ACTIVE_WALLET,
         /** Wallet state is not loaded (keys not in memory) */
         WALLET_NOT_LOADED,
-        /** Multisig wallet has no local keys configured */
-        NO_LOCAL_KEYS,
-        /** Failed to load key material from storage */
-        KEY_LOAD_FAILED,
-        /** Multisig config is missing or invalid */
-        INVALID_MULTISIG_CONFIG,
         /** PSBT signing operation failed (no inputs could be signed) */
         SIGNING_FAILED,
         /** Key derivation failed */
         KEY_DERIVATION_FAILED,
         /** The PSBT carries silent-payment fields, which Permafrost never signs (`SilentPaymentFieldGate`) */
         SILENT_PAYMENT_REJECTED,
-        /** Multisig wallet has not been verified/registered yet — signing is blocked until it is */
-        WALLET_NOT_VERIFIED,
-        /** A PSBT output claims to be our change but does not derive from the registered descriptor */
-        CHANGE_OUTPUT_MISMATCH,
-        /**
-         * A multisig PSBT output derives from the registered descriptor, but at an address index
-         * past `AddressIndexBound.ADDRESS_INDEX_LIMIT`, where no wallet would find the coins
-         */
-        OUTPUT_AT_UNTRACKED_INDEX,
         /** The PSBT is shaped like a BIP-322 message-signing request; Permafrost signs no messages */
-        MESSAGE_SIGNING_REQUEST,
-        /**
-         * The scanned cosigner seed's fingerprint is none of the external cosigners'. With an
-         * empty passphrase, the seed may still need one.
-         */
-        SEED_NOT_A_COSIGNER,
-        /** The scanned seed has an external cosigner's fingerprint but not the key the setup lists */
-        SEED_KEY_MISMATCH,
-        /**
-         * A multisig PSBT input names, or would be signed by, a key this phone signs with but
-         * doesn't spend from the registered wallet
-         */
-        INPUT_NOT_IN_WALLET
+        MESSAGE_SIGNING_REQUEST
     }
 
     /**
@@ -193,243 +146,5 @@ class WalletSigningService(
         refusals.isEmpty() ->
             "Failed to sign PSBT. The transaction may not contain inputs for this wallet."
         else -> InputSigningRefusal.describe(refusals)
-    }
-
-    /**
-     * Signs a PSBT for a multi-sig wallet.
-     * Iterates through all local keys and signs with each, then with [cosignerSeed] if given.
-     * The signatures are returned only when every input they sign spends from this wallet
-     * ([MultisigChangeValidator.signedForeignInput]).
-     *
-     * Each saved key signs as the cosigner the setup lists for it: derived at that cosigner's path,
-     * on that path's network. Never with a single-sig wallet of the same seed that happens to be
-     * loaded: that wallet's account and network are its own, and with a network other than this
-     * wallet's the key would not find this wallet's own inputs.
-     *
-     * @param psbtString The PSBT to sign
-     * @param metadata The wallet metadata
-     * @param isDecoyMode Whether we're in decoy mode
-     * @param getSessionKeySeed Function to get session seed for a key (for passphrase wallets)
-     * @param cosignerSeed The seed of one of the wallet's external cosigners, scanned for this
-     *   signing. Nothing is signed unless it proves to be one ([CosignerSeedMatcher]).
-     */
-    fun signMultiSig(
-        psbtString: String,
-        metadata: WalletMetadata,
-        isDecoyMode: Boolean,
-        getSessionKeySeed: (String) -> String?,
-        cosignerSeed: CosignerSeed? = null,
-    ): SigningResult {
-        val keyIds = metadata.keyIds
-        AppLog.d(TAG) { "Multisig signing: ${keyIds.size} local key(s), external seed: ${cosignerSeed != null}" }
-
-        val config = metadata.multisigConfig
-        if (config == null) {
-            AppLog.e(TAG) { "No multisigConfig found" }
-            return SigningResult.Failure(
-                SigningError.INVALID_MULTISIG_CONFIG,
-                "Multisig configuration is missing. Re-import the wallet descriptor."
-            )
-        }
-
-        // Checked before any saved key signs, so a wrong seed never yields a partial signature
-        val externalKey = cosignerSeed?.let { seed ->
-            when (val match = CosignerSeedMatcher.match(seed.words, seed.passphrase, config.externalCosigners)) {
-                is CosignerSeedMatch.Found -> match.key
-                is CosignerSeedMatch.WrongKey -> return SigningResult.Failure(
-                    SigningError.SEED_KEY_MISMATCH,
-                    "That seed is key ${match.cosigner.fingerprint.uppercase()}, but it doesn't give the " +
-                        "public key this wallet's setup lists for it at m/${match.cosigner.derivationPath.removePrefix("m/")}. " +
-                        "Check the setup with your coordinator."
-                )
-                is CosignerSeedMatch.NotACosigner -> return SigningResult.Failure(
-                    SigningError.SEED_NOT_A_COSIGNER,
-                    "That seed's fingerprint is ${match.fingerprint.uppercase()}. " +
-                        expectedCosigners(config.externalCosigners)
-                )
-            }
-        }
-
-        if (keyIds.isEmpty() && externalKey == null) {
-            AppLog.e(TAG) { "No keyIds found for multisig wallet" }
-            return SigningResult.Failure(
-                SigningError.NO_LOCAL_KEYS,
-                "This multisig wallet has no local signing keys. Import a key that matches one of the cosigner fingerprints."
-            )
-        }
-
-        var signedPsbt = psbtString
-        var signedCount = 0
-        val allAlternativePathsUsed = mutableListOf<String>()
-        var anyUsedAddressLookupFallback = false
-        val allAddressLookupInputIndices = sortedSetOf<Int>()
-        val failedKeys = mutableListOf<String>()
-        // Deduplicated across keys: each local key runs over the whole PSBT, so an input this
-        // wallet refuses would otherwise be reported once per key.
-        val allRefusals = LinkedHashMap<String, InputSigningRefusal>()
-
-        fun record(refusal: InputSigningRefusal) {
-            allRefusals["${refusal.inputIndex}:${refusal::class.simpleName}"] = refusal
-        }
-
-        /** Takes one key's signatures into the PSBT the next key signs. */
-        fun take(result: Either<List<InputSigningRefusal>, PerKeySignResult>) {
-            when (result) {
-                is Either.Right -> {
-                    val signed = result.value
-                    signedPsbt = signed.signedPsbt
-                    allAlternativePathsUsed.addAll(signed.alternativePathsUsed)
-                    if (signed.usedAddressLookupFallback) {
-                        anyUsedAddressLookupFallback = true
-                        allAddressLookupInputIndices.addAll(signed.addressLookupInputIndices)
-                    }
-                    signed.refusals.forEach(::record)
-                    signedCount++
-                    AppLog.d(TAG) { "Successfully signed portion of PSBT" }
-                }
-                // This key signed nothing. Keep its refusals: if no key signs anything, they are
-                // the only way the failure message can say *why* rather than "not your inputs".
-                is Either.Left -> result.value.forEach(::record)
-            }
-        }
-
-        for (keyId in keyIds) {
-            AppLog.d(TAG) { "Processing local key" }
-            val key = secureStorage.loadWalletKey(keyId, isDecoyMode)
-            if (key == null) {
-                AppLog.e(TAG) { "Failed to load WalletKey" }
-                failedKeys.add(keyId)
-                continue
-            }
-
-            take(signWithDirectDerivation(signedPsbt, key, config, getSessionKeySeed(keyId)))
-        }
-
-        if (externalKey != null) {
-            AppLog.d(TAG) { "Processing external cosigner key" }
-            take(externalKey.sign(bitcoinService, signedPsbt).map { it.toPerKeyResult() })
-        }
-
-        val signerCount = keyIds.size + (if (externalKey != null) 1 else 0)
-        if (signedCount > 0) {
-            // Each key signed every input it found a key for, at any declared path and by address
-            // lookup; keep the signatures only if all of them are on this wallet's own inputs
-            val unsigned = PsbtUtils.parsePsbt(psbtString)
-            val signed = PsbtUtils.parsePsbt(signedPsbt)
-            if (unsigned == null || signed == null) {
-                return SigningResult.Failure(
-                    SigningError.SIGNING_FAILED,
-                    "The signed transaction couldn't be checked. Signing refused."
-                )
-            }
-            multisigChangeValidator.signedForeignInput(unsigned, signed, config)?.let { index ->
-                return SigningResult.Failure(
-                    SigningError.INPUT_NOT_IN_WALLET,
-                    "Input #$index doesn't spend from this multisig wallet, but one of your keys " +
-                        "would sign it. Signing refused."
-                )
-            }
-        }
-        return if (signedCount > 0) {
-            AppLog.d(TAG) { "Multisig signing complete: $signedCount/$signerCount keys signed" }
-            SigningResult.Success(
-                signedPsbt = signedPsbt,
-                alternativePathsUsed = allAlternativePathsUsed,
-                usedAddressLookupFallback = anyUsedAddressLookupFallback,
-                addressLookupInputIndices = allAddressLookupInputIndices.toList(),
-                refusals = allRefusals.values.toList(),
-            )
-        } else {
-            val refusals = allRefusals.values.toList()
-            val errorMsg = when {
-                failedKeys.isNotEmpty() ->
-                    "Failed to load ${failedKeys.size} key(s). Ensure the wallet is properly loaded."
-                refusals.isNotEmpty() -> describeSigningFailure(refusals)
-                else -> "No inputs could be signed. The PSBT may not contain inputs for your keys."
-            }
-            SigningResult.Failure(SigningError.SIGNING_FAILED, errorMsg, refusals = refusals)
-        }
-    }
-
-    /** Which fingerprints a cosigner seed should have, for a seed that has none of them. */
-    private fun expectedCosigners(cosigners: List<CosignerInfo>): String {
-        val fingerprints = cosigners.map { it.fingerprint.uppercase() }
-        return when (fingerprints.size) {
-            0 -> "This wallet signs with no key scanned at signing time."
-            1 -> "This wallet expects ${fingerprints.first()}."
-            else -> "This wallet expects one of ${fingerprints.joinToString(", ")}."
-        }
-    }
-
-    /**
-     * Intermediate per-key sign result used by the multisig aggregation loop.
-     * Carries the same fields the inner [com.gorunjinian.metrovault.data.model.SigningResult]
-     * does, so the outer multisig `SigningResult.Success` can be built without
-     * losing fallback-tracking information.
-     */
-    private data class PerKeySignResult(
-        val signedPsbt: String,
-        val alternativePathsUsed: List<String>,
-        val usedAddressLookupFallback: Boolean,
-        val addressLookupInputIndices: List<Int>,
-        val refusals: List<InputSigningRefusal> = emptyList(),
-    )
-
-    private fun com.gorunjinian.metrovault.data.model.SigningResult.toPerKeyResult() = PerKeySignResult(
-        signedPsbt = signedPsbt,
-        alternativePathsUsed = alternativePathsUsed,
-        usedAddressLookupFallback = usedAddressLookupFallback,
-        addressLookupInputIndices = addressLookupInputIndices,
-        refusals = refusals,
-    )
-
-    /**
-     * Sign by deriving keys directly from stored seed.
-     * Uses session seed if available (for passphrase wallets), otherwise stored seed. Session
-     * seeds are kept per key, so this is the seed a loaded wallet of the same key holds too.
-     */
-    private fun signWithDirectDerivation(
-        psbt: String,
-        key: WalletKeys,
-        config: MultisigConfig,
-        sessionSeed: String?,
-    ): Either<List<InputSigningRefusal>, PerKeySignResult> {
-        AppLog.d(TAG) { "Direct derivation signing for local key" }
-
-        val cosigner = config.cosigners.find {
-            it.fingerprint.equals(key.fingerprint, ignoreCase = true)
-        }
-        if (cosigner == null) {
-            AppLog.e(TAG) { "No cosigner found matching local key fingerprint" }
-            AppLog.d(TAG) { "Available cosigners: ${config.cosigners.size}" }
-            return Either.Left(emptyList())
-        }
-
-        // Ensure m/ prefix on derivation path
-        val rawPath = cosigner.derivationPath
-        val derivationPath = if (rawPath.startsWith("m/")) rawPath else "m/$rawPath"
-        AppLog.d(TAG) { "Resolved derivation path for signing" }
-
-        // Use session seed if available, otherwise use stored seed
-        val seedToUse = sessionSeed ?: key.bip39Seed
-
-        val walletResult = bitcoinService.createWalletFromSeed(seedToUse, derivationPath)
-        if (walletResult == null) {
-            AppLog.e(TAG) { "Failed to derive wallet from local key" }
-            return Either.Left(emptyList())
-        }
-
-        val scriptType = DerivationPaths.getScriptType(derivationPath)
-        val isTestnet = DerivationPaths.isTestnet(derivationPath)
-        val accountPath = KeyPath(derivationPath)
-
-        return bitcoinService.signPsbt(
-            psbt,
-            walletResult.masterPrivateKey,
-            walletResult.accountPrivateKey,
-            scriptType,
-            isTestnet,
-            accountPath,
-        ).map { it.toPerKeyResult() }
     }
 }

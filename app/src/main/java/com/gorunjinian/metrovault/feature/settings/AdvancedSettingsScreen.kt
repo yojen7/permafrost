@@ -17,7 +17,6 @@ import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.SettingsInfoCard
 import com.gorunjinian.metrovault.core.ui.components.SettingsItem
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordGatedWarningDialog
-import com.gorunjinian.metrovault.core.ui.dialogs.VerifyPasswordDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.WarningDialog
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
@@ -28,8 +27,7 @@ fun AdvancedSettingsScreen(
     wallet: Wallet,
     secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
-    onBack: () -> Unit,
-    onViewSavedKeys: () -> Unit = {}
+    onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -41,7 +39,6 @@ fun AdvancedSettingsScreen(
 
     var showDeleteAllWalletsDialog by remember { mutableStateOf(false) }
     var showDisableAccountsWarningDialog by remember { mutableStateOf(false) }
-    var showKeysPasswordDialog by remember { mutableStateOf(false) }
 
     // Check if any wallet has multiple accounts
     val walletsList by wallet.wallets.collectAsState()
@@ -192,16 +189,6 @@ fun AdvancedSettingsScreen(
                 )
             }
 
-            // View All Saved Keys
-            SettingsItem(
-                icon = R.drawable.ic_key,
-                title = "View All Saved Keys",
-                description = "Manage your saved keys",
-                onClick = {
-                    showKeysPasswordDialog = true
-                }
-            )
-
             // Delete All Wallets
             SettingsItem(
                 icon = R.drawable.ic_delete,
@@ -261,7 +248,7 @@ fun AdvancedSettingsScreen(
         ) {
             // Only this session's wallets: the other password's wallets aren't touched, and saying so would reveal them
             Text("This permanently removes every wallet in your wallet list from this device, along with their keys.")
-            Text("You'll need your backups to access them again: each wallet's seed phrase (plus its passphrase, if it has one), and the descriptor of each multisig wallet.")
+            Text("You'll need your backups to access them again: each wallet's seed phrase, plus its passphrase if it has one.")
         }
     }
 
@@ -279,18 +266,5 @@ fun AdvancedSettingsScreen(
             Text("One or more wallets have multiple account numbers. Hiding this option doesn't delete those accounts, but you won't be able to open or switch between them in the app.")
             Text("You can turn this setting back on at any time to regain access.")
         }
-    }
-
-    // Password confirmation dialog for View All Saved Keys
-    if (showKeysPasswordDialog) {
-        VerifyPasswordDialog(
-            secureStorage = secureStorage,
-            isDecoyMode = wallet.isDecoyMode,
-            onDismiss = { showKeysPasswordDialog = false },
-            onVerified = {
-                showKeysPasswordDialog = false
-                onViewSavedKeys()
-            }
-        )
     }
 }
