@@ -433,17 +433,6 @@ fun WalletDetailsScreen(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            // SP wallets use the BIP-322 protocol: verification works on-device, and signing
-            // goes through message-signing PSBT QR.
-            if (supports(WalletFeature.SIGN_MESSAGE)) {
-                ActionCard(
-                    icon = R.drawable.ic_signature,
-                    title = "Sign/Verify Message",
-                    description = "Sign messages or verify signatures",
-                    onClick = { onOpenFeature(WalletFeature.SIGN_MESSAGE) }
-                )
-            }
-
             if (differentAccountsEnabled && supports(WalletFeature.DIFFERENT_ACCOUNTS)) {
                 ActionCard(
                     icon = R.drawable.ic_accounts,

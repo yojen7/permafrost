@@ -501,25 +501,24 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      * [InputSigningRefusal.MissingPreviousTransaction], and every signature is withheld. There is
      * no override. Single-input transactions don't need them; see `PsbtSigner.signParsedPsbt`.
      *
+     * A PSBT shaped like a BIP-322 message-signing request is refused ([MessageSigningShape]),
+     * labeled as one or not: Permafrost signs no messages. A single-sig wallet signs only with the
+     * keys of its own account ([WalletSigningService.signSingleSig]).
+     *
      * @param cosignerSeed For a multisig wallet with [getCosignersToScan], the seed the user just
      *   scanned for one of them. Nothing is signed unless it proves to be one; the failure is then
      *   [WalletSigningService.SigningError.SEED_NOT_A_COSIGNER] or `SEED_KEY_MISMATCH`.
-     * @param messageSigning True only from Sign Message, which has checked the PSBT against the
-     *   address and message it shows. Otherwise a PSBT shaped like a BIP-322 message-signing request
-     *   is refused ([MessageSigningShape]), labeled as one or not. Outside Sign Message a single-sig
-     *   wallet signs only with the keys of its own account ([WalletSigningService.signSingleSig]).
      */
     fun signPsbt(
         psbtString: String,
         cosignerSeed: CosignerSeed? = null,
-        messageSigning: Boolean = false,
     ): PsbtSigningResult {
         val parsed = PsbtUtils.parsePsbt(psbtString)
         // Permafrost has no silent payments: a PSBT carrying any of their fields is never signed
         parsed?.let(SilentPaymentFieldGate::refusal)?.let {
             return PsbtSigningResult.Failure(WalletSigningService.SigningError.SILENT_PAYMENT_REJECTED, it)
         }
-        if (!messageSigning && parsed?.let(MessageSigningShape::matches) == true) {
+        if (parsed?.let(MessageSigningShape::matches) == true) {
             return PsbtSigningResult.Failure(WalletSigningService.SigningError.MESSAGE_SIGNING_REQUEST, MessageSigningShape.REFUSAL)
         }
 
@@ -548,7 +547,7 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
                     WalletSigningService.SigningError.WALLET_NOT_LOADED,
                     "Wallet is not loaded. Please open the wallet first."
                 )
-            signingService.signSingleSig(psbtString, state, isActiveWalletTestnet(), messageSigning)
+            signingService.signSingleSig(psbtString, state, isActiveWalletTestnet())
         }
 
         // Map signing service result to public API result

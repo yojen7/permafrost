@@ -28,7 +28,6 @@ import com.gorunjinian.metrovault.domain.service.scan.ScanNetwork
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.domain.service.scan.SeedFormat
-import com.gorunjinian.metrovault.domain.service.scan.SignatureEncoding
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.Base58Check
 import com.gorunjinian.vaultovich.Bip322
@@ -42,7 +41,6 @@ import com.gorunjinian.vaultovich.Global
 import com.gorunjinian.vaultovich.Input
 import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MessageSigning
 import com.gorunjinian.vaultovich.MnemonicCode
 import com.gorunjinian.vaultovich.OutPoint
 import com.gorunjinian.vaultovich.Output
@@ -278,11 +276,12 @@ class ScanPayloadClassifierTest {
     }
 
     @Test
-    fun bip322MessagePsbtIsSeparatedFromSpends() {
-        val message = scan(ur("crypto-psbt", messagePsbt())).expect<ScannedPayload.MessagePsbt>()
-
-        assertEquals(setOf(fingerprintHex), message.inputFingerprints)
-        assertEquals(OutputFormat.UR_LEGACY, message.replyFormat)
+    fun bip322MessagePsbtIsRefused() {
+        // Permafrost signs no messages
+        assertEquals(
+            ScannedPayload.Invalid(InvalidKind.PSBT, ScanPayloadClassifier.MESSAGE_SIGNING_UNSUPPORTED),
+            scan(ur("crypto-psbt", messagePsbt()))
+        )
     }
 
     // ==================== Addresses ====================
@@ -373,77 +372,6 @@ class ScanPayloadClassifierTest {
             assertEquals(scanned, InvalidKind.UNSUPPORTED, invalid.kind)
             assertEquals(scanned, ScanPayloadClassifier.SILENT_PAYMENT_UNSUPPORTED, invalid.reason)
         }
-    }
-
-    // ==================== Message signing ====================
-
-    @Test
-    fun textSigningRequestsAreParsed() {
-        val request = text("signmessage m/84h/0h/0h/0/5 ascii:hello").expect<ScannedPayload.SignRequest>()
-        assertEquals("hello", request.request.message)
-
-        val json = bbqr(FileType.Json, """{"msg": "hi", "subpath": "m/84h/0h/0h/0/1", "addr_fmt": "p2wpkh"}""".toByteArray())
-        assertEquals("hi", json.expect<ScannedPayload.SignRequest>().request.message)
-    }
-
-    @Test
-    fun signingRequestKeepsEveryCharacterOfItsMessage() {
-        // The signature commits to the message, so trailing whitespace must not be trimmed away.
-        val request = text("signmessage m/84h/0h/0h/0/5 ascii:hello \n").expect<ScannedPayload.SignRequest>()
-        assertEquals("hello \n", request.request.message)
-    }
-
-    @Test
-    fun malformedSigningRequestIsReportedRatherThanShownAsText() {
-        text("signmessage m/84x/0 ascii:hello").expectInvalid(InvalidKind.SIGN_REQUEST)
-    }
-
-    @Test
-    fun armoredSignedMessagePartsVerify() {
-        val message = "First line\nSecond line\n"
-        val signature = MessageSigning.signMessage(message, receiveKey.privateKey)
-
-        for (marker in listOf("-----BEGIN SIGNATURE-----", "-----BEGIN BITCOIN SIGNATURE-----")) {
-            val armored = "-----BEGIN BITCOIN SIGNED MESSAGE-----\n$message\n$marker\n" +
-                "$mainnetAddress\n$signature\n-----END BITCOIN SIGNED MESSAGE-----"
-
-            val signed = text(armored).expect<ScannedPayload.SignedMessage>()
-            assertEquals("message must survive byte for byte ($marker)", message, signed.message)
-            assertEquals(mainnetAddress, signed.address)
-            assertEquals(signature, signed.signature)
-            assertTrue(MessageSigning.verifyMessage(signed.message, signed.signature, signed.address, mainnet).isValid)
-        }
-    }
-
-    @Test
-    fun crlfArmoredMessageParses() {
-        val armored = "-----BEGIN BITCOIN SIGNED MESSAGE-----\r\nHello\r\n-----BEGIN BITCOIN SIGNATURE-----\r\n" +
-            "$mainnetAddress\r\nSIG\r\n-----END BITCOIN SIGNATURE-----\r\n"
-
-        assertEquals(ScannedPayload.SignedMessage("Hello", mainnetAddress, "SIG"), text(armored))
-    }
-
-    @Test
-    fun armoredMessageMissingItsSignatureIsRejected() {
-        text("-----BEGIN BITCOIN SIGNED MESSAGE-----\nHello\n-----BEGIN SIGNATURE-----\n$mainnetAddress\n")
-            .expectInvalid(InvalidKind.SIGNED_MESSAGE)
-    }
-
-    @Test
-    fun bareSignaturesAreRecognizedByShape() {
-        val ecdsa = MessageSigning.signMessage("hello", receiveKey.privateKey)
-        assertEquals(SignatureEncoding.RECOVERABLE_ECDSA, text(ecdsa).expect<ScannedPayload.Signature>().encoding)
-
-        val bip322 = Bip322.signSimple(mainnetAddress, "hello", receiveKey.privateKey, mainnet)
-        assertEquals(SignatureEncoding.BIP322_SIMPLE, text(bip322).expect<ScannedPayload.Signature>().encoding)
-        val withoutPrefix = bip322.removePrefix(Bip322.SIMPLE_PREFIX)
-        assertEquals(SignatureEncoding.BIP322_SIMPLE, text(withoutPrefix).expect<ScannedPayload.Signature>().encoding)
-    }
-
-    @Test
-    fun arbitraryBase64IsNotASignature() {
-        val bytes = ByteArray(65).also { Random(7).nextBytes(it) }.apply { this[0] = 0 }
-        text(Base64.getEncoder().encodeToString(bytes)).expect<ScannedPayload.Text>()
     }
 
     // ==================== Seeds ====================
@@ -752,8 +680,8 @@ class ScanPayloadClassifierTest {
 
     @Test
     fun bbqrSplitTextReachesTheTextClassifier() {
-        val parts = SplitResult.fromData("signmessage m/84h/0h/0h/0/5 ascii:hello".toByteArray(), FileType.UnicodeText).parts
-        assertEquals("hello", scan(*parts.toTypedArray()).expect<ScannedPayload.SignRequest>().request.message)
+        val parts = SplitResult.fromData("hello".toByteArray(), FileType.UnicodeText).parts
+        assertEquals(ScannedPayload.Text("hello"), scan(*parts.toTypedArray()))
     }
 
 }

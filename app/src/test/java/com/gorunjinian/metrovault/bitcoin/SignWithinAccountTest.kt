@@ -5,8 +5,6 @@ import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.Bip322
-import com.gorunjinian.vaultovich.Block
 import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.ByteVector32
 import com.gorunjinian.vaultovich.Crypto
@@ -33,7 +31,6 @@ import com.gorunjinian.vaultovich.XonlyPublicKey
 import com.gorunjinian.vaultovich.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -128,13 +125,13 @@ class SignWithinAccountTest {
 
     /**
      * Signs as `WalletSigningService.signSingleSig` does for the wallet at [accountPath], within the
-     * scope it passes: the wallet's own, or none for a message request Sign Message has checked.
+     * scope it passes: the wallet's own.
      */
-    private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'", messageSigning: Boolean = false) =
+    private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'") =
         PsbtSigner.signParsedPsbt(
             psbt, master, master.derivePrivateKey(KeyPath(accountPath)), DerivationPaths.getScriptType(accountPath),
             isTestnet = DerivationPaths.isTestnet(accountPath), accountPath = KeyPath(accountPath),
-            scope = WalletSigningService.singleSigScope(accountPath, messageSigning),
+            scope = WalletSigningService.singleSigScope(accountPath),
         )
 
     private fun signedInputs(result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>): List<Int> =
@@ -230,14 +227,11 @@ class SignWithinAccountTest {
         assertEquals(emptyList<Int>(), signedInputs(asTaproot))
         assertEquals(emptyList<InputSigningRefusal>(), refusals(asTaproot))
 
-        // Declared as one of the wallet's ordinary keys, the BIP-86 output of that key is refused as
-        // Taproot, in Sign PSBT and in Sign Message (no scope) alike
+        // Declared as one of the wallet's ordinary keys, the BIP-86 output of that key is refused as Taproot
         val asBip32 = psbt(p2trSpend("m/84'/0'/0'/0/0", asBip32 = true))
-        for (messageSigning in listOf(false, true)) {
-            val result = sign(asBip32, messageSigning = messageSigning)
-            assertEquals("$messageSigning", emptyList<Int>(), signedInputs(result))
-            assertTrue("$messageSigning: ${refusals(result)}", refusals(result).single() is InputSigningRefusal.TaprootInput)
-        }
+        val result = sign(asBip32)
+        assertEquals(emptyList<Int>(), signedInputs(result))
+        assertTrue("${refusals(result)}", refusals(result).single() is InputSigningRefusal.TaprootInput)
     }
 
     @Test
@@ -331,35 +325,5 @@ class SignWithinAccountTest {
         val lookedUp = sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/2", declared = null)))
         assertEquals(listOf(0), signedInputs(lookedUp))
         assertEquals(listOf(0), (lookedUp as Either.Right).value.addressLookupInputIndices)
-    }
-
-    @Test
-    fun signMessageStillSignsAMessageRequestForAnotherAccountsAddress() {
-        // A BIP-322 request to prove the address at m/84'/0'/1'/0/0. Sign PSBT refuses it like any
-        // input of account 1; Sign Message, which has checked it, signs it, and that signature cannot
-        // spend: the input spends BIP-322's virtual to_spend
-        val path = "m/84'/0'/1'/0/0"
-        val message = "This address is mine."
-        val toSpend = Bip322.toSpend(ByteVector(Script.write(Script.pay2wpkh(key(path)))), message)
-        val request = Psbt(
-            Global(0, Bip322.toSign(toSpend), emptyList(), listOf(DataEntry(ByteVector(byteArrayOf(Bip322.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)), ByteVector(message.encodeToByteArray())))),
-            listOf(
-                Input.WitnessInput.PartiallySignedWitnessInput(
-                    toSpend.txOut[0], null, null, emptyMap(), claim(path), null, null,
-                    emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
-                )
-            ),
-            listOf(Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList()))
-        )
-        val chain = Block.LivenetGenesisBlock.hash
-        val shown = Bip322.parseMessagePsbt(request, chain)
-        assertNotNull("premise: a real BIP-322 message request", shown)
-
-        assertRefused("Sign PSBT", sign(request), path)
-
-        val signed = sign(request, messageSigning = true)
-        assertEquals("$signed", listOf(0), signedInputs(signed))
-        val signature = Bip322.signatureFromSignedMessagePsbt((signed as Either.Right).value.psbt)!!
-        assertTrue(Bip322.verifySimple(shown!!.address, shown.message, signature, chain))
     }
 }

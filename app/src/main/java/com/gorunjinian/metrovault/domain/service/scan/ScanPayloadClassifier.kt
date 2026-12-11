@@ -18,7 +18,6 @@ import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.core.qr.SeedQRUtils
 import com.gorunjinian.metrovault.core.qr.URDescriptors
-import com.gorunjinian.metrovault.domain.service.bitcoin.SignMessageRequest
 import com.gorunjinian.metrovault.domain.service.multisig.MultisigDescriptorParser
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
@@ -30,7 +29,6 @@ import com.gorunjinian.vaultovich.Descriptor
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.Psbt
 import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.ScriptWitness
 import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.utils.Either
 import java.math.BigDecimal
@@ -40,8 +38,8 @@ import java.nio.charset.CodingErrorAction
 import java.util.Base64
 
 /**
- * Decides what an assembled scan is, from its content alone: a PSBT, an address, a signature, a
- * seed, a multisig setup, keys, a transaction, or plain text. No wallet is consulted and nothing
+ * Decides what an assembled scan is, from its content alone: a PSBT, an address, a seed, a
+ * multisig setup, keys, a transaction, or plain text. No wallet is consulted and nothing
  * is signed or stored; the scanning screen decides whether it takes the result.
  *
  * Every path is defensive: malformed input becomes [ScannedPayload.Invalid] (when it clearly
@@ -78,22 +76,6 @@ object ScanPayloadClassifier {
         classifySeed(trimmed, text, byteSegment)?.let { return it }
         ScannedSecrets.find(trimmed)?.let { return it }
 
-        if (SignedMessageArmor.isArmored(text)) {
-            return SignedMessageArmor.parse(text) ?: ScannedPayload.Invalid(
-                InvalidKind.SIGNED_MESSAGE,
-                "This signed message is incomplete. It needs the message, the address and the signature."
-            )
-        }
-
-        // Not `trimmed`: the message runs to the end of the text, and every character is signed.
-        if (SignMessageRequest.looksLikeRequest(text)) {
-            return SignMessageRequest.parse(text)?.let { ScannedPayload.SignRequest(it) }
-                ?: ScannedPayload.Invalid(
-                    InvalidKind.SIGN_REQUEST,
-                    "This message-signing request couldn't be read. Check its derivation path and address format."
-                )
-        }
-
         if (trimmed.startsWith(BIP21_SCHEME, ignoreCase = true)) return classifyBip21(trimmed)
 
         if (trimmed.none { it.isWhitespace() }) {
@@ -103,7 +85,6 @@ object ScanPayloadClassifier {
         classifyMultisig(trimmed, walletName = null)?.let { return it }
         classifyExtendedKeys(trimmed)?.let { return it }
         transactionFromHex(trimmed)?.let { return it }
-        classifySignature(trimmed)?.let { return it }
 
         return ScannedPayload.Text(text)
     }
@@ -233,14 +214,13 @@ object ScanPayloadClassifier {
                 input.taprootDerivationPaths.values.map { it.masterKeyFingerprint }
         }.mapTo(mutableSetOf()) { Descriptor.formatFingerprint(it) }
 
+        // Permafrost signs no messages: a BIP-322 message-signing PSBT is refused here, and one
+        // without the field by MessageSigningShape before signing
         val isMessageRequest = psbt.global.unknown.any {
             it.key.size() == 1 && it.key[0] == Bip322.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE
         }
-        return if (isMessageRequest) {
-            ScannedPayload.MessagePsbt(base64, replyFormat, fingerprints)
-        } else {
-            ScannedPayload.Psbt(base64, replyFormat, fingerprints)
-        }
+        if (isMessageRequest) return ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_UNSUPPORTED)
+        return ScannedPayload.Psbt(base64, replyFormat, fingerprints)
     }
 
     /**
@@ -569,38 +549,6 @@ object ScanPayloadClassifier {
         null
     }
 
-    // ==================== Signatures ====================
-
-    private fun classifySignature(token: String): ScannedPayload.Signature? =
-        signatureEncoding(token)?.let { ScannedPayload.Signature(token, it) }
-
-    /**
-     * How [token] encodes a signature, or null if it isn't one: base64 of 65-byte recoverable ECDSA
-     * with an Electrum/BIP-137 header, or of a BIP-322 simple signature (a witness stack shaped
-     * like a key-path or P2WPKH spend).
-     */
-    fun signatureEncoding(token: String): SignatureEncoding? {
-        if (token.length !in 80..400 || token.any { it.isWhitespace() }) return null
-        val hasBip322Prefix = token.startsWith(Bip322.SIMPLE_PREFIX)
-        val bytes = runCatching { Base64.getDecoder().decode(token.removePrefix(Bip322.SIMPLE_PREFIX)) }.getOrNull()
-            ?: return null
-
-        if (!hasBip322Prefix && bytes.size == 65 && (bytes[0].toInt() and 0xFF) in 27..42) {
-            return SignatureEncoding.RECOVERABLE_ECDSA
-        }
-        val witness = runCatching { ScriptWitness.read(bytes) }.getOrNull() ?: return null
-        val isSignatureShaped = when (witness.stack.size) {
-            1 -> witness.stack[0].size() == 64 || witness.stack[0].size() == 65
-            2 -> witness.stack[0].size() in 9..73 && witness.stack[1].size() == 33
-            else -> false
-        }
-        return if (isSignatureShaped && ScriptWitness.write(witness).contentEquals(bytes)) {
-            SignatureEncoding.BIP322_SIMPLE
-        } else {
-            null
-        }
-    }
-
     // ==================== Helpers ====================
 
     private fun unsupported(reason: String) = ScannedPayload.Invalid(InvalidKind.UNSUPPORTED, reason)
@@ -655,6 +603,10 @@ object ScanPayloadClassifier {
         ScanNetwork.REGTEST to Block.RegtestGenesisBlock.hash
     )
     private val BECH32_PREFIXES = listOf("bc1", "tb1", "bcrt1", "sp1", "tsp1")
+
+    /** Permafrost signs no messages (BIP-137, BIP-322), so a message-signing PSBT is named and refused. */
+    const val MESSAGE_SIGNING_UNSUPPORTED =
+        "This PSBT is a message-signing request (BIP-322). Permafrost doesn't sign messages."
 
     /** Permafrost has no silent payments (BIP-352), so their addresses are named and refused. */
     const val SILENT_PAYMENT_UNSUPPORTED =

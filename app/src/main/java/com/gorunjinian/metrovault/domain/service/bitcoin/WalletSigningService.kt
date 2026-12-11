@@ -38,13 +38,10 @@ class WalletSigningService(
 
         /**
          * What [signSingleSig] lets the signer sign for the wallet at [derivationPath]: the keys of
-         * its own account, in its own address type. Null, so any key the request names, only for a
-         * BIP-322 message request that Sign Message has checked ([messageSigning]), whose signature
-         * cannot spend.
+         * its own account, in its own address type.
          */
-        internal fun singleSigScope(derivationPath: String, messageSigning: Boolean): SingleSigSigningScope? =
-            if (messageSigning) null
-            else SingleSigSigningScope(KeyPath(derivationPath), DerivationPaths.getScriptType(derivationPath))
+        internal fun singleSigScope(derivationPath: String): SingleSigSigningScope =
+            SingleSigSigningScope(KeyPath(derivationPath), DerivationPaths.getScriptType(derivationPath))
     }
 
     /**
@@ -116,7 +113,7 @@ class WalletSigningService(
          * past `AddressIndexBound.ADDRESS_INDEX_LIMIT`, where no wallet would find the coins
          */
         OUTPUT_AT_UNTRACKED_INDEX,
-        /** The PSBT is shaped like a BIP-322 message-signing request, which only Sign Message signs */
+        /** The PSBT is shaped like a BIP-322 message-signing request; Permafrost signs no messages */
         MESSAGE_SIGNING_REQUEST,
         /**
          * The scanned cosigner seed's fingerprint is none of the external cosigners'. With an
@@ -136,16 +133,11 @@ class WalletSigningService(
      * Signs a PSBT for a single-sig wallet: only inputs this wallet owns, with keys on its own
      * receive and change branches, in its own address type ([SingleSigSigningScope]). An input
      * that needs another key of the seed is refused with the key's path.
-     *
-     * @param messageSigning True only from Sign Message, for a BIP-322 message PSBT it has checked.
-     *   Its signature cannot spend, and it signs with the key the request names, as a text request
-     *   does, so it is not limited to this wallet's account.
      */
     fun signSingleSig(
         psbtString: String,
         walletState: WalletState,
         isTestnet: Boolean,
-        messageSigning: Boolean = false,
     ): SigningResult {
         val masterPrivateKey = walletState.getMasterPrivateKey()
         val accountPrivateKey = walletState.getAccountPrivateKey()
@@ -167,7 +159,7 @@ class WalletSigningService(
             scriptType,
             isTestnet,
             accountPath,
-            scope = singleSigScope(walletState.derivationPath, messageSigning),
+            scope = singleSigScope(walletState.derivationPath),
         )
 
         return when (signingResult) {

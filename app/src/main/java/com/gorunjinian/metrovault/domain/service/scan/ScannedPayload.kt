@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.scan
 
 import com.gorunjinian.metrovault.core.qr.OutputFormat
-import com.gorunjinian.metrovault.domain.service.bitcoin.SignMessageRequest
 import com.gorunjinian.metrovault.domain.service.multisig.MultisigSetupFormat
 import com.gorunjinian.vaultovich.ScriptType
 
@@ -28,17 +27,6 @@ sealed interface ScannedPayload {
         val inputFingerprints: Set<String>
     ) : ScannedPayload
 
-    /**
-     * A BIP-322 message-signing PSBT: it carries `PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE`. Its address
-     * and message are validated against the signing wallet's chain when it is staged, since the
-     * address encoding depends on that chain.
-     */
-    data class MessagePsbt(
-        val base64: String,
-        val replyFormat: OutputFormat,
-        val inputFingerprints: Set<String>
-    ) : ScannedPayload
-
     /** A Bitcoin address, bare or from a BIP-21 `bitcoin:` URI (whose optional fields are kept). */
     data class Address(
         val address: String,
@@ -47,19 +35,6 @@ sealed interface ScannedPayload {
         val label: String? = null,
         val message: String? = null
     ) : ScannedPayload
-
-    /** A text message-signing request: `signmessage …` or Coinkite JSON. */
-    data class SignRequest(val request: SignMessageRequest) : ScannedPayload
-
-    /** An armored signed message carrying all three parts: message, address and signature. */
-    data class SignedMessage(
-        val message: String,
-        val address: String,
-        val signature: String
-    ) : ScannedPayload
-
-    /** A signature on its own; the address and message must come from the user. */
-    data class Signature(val signature: String, val encoding: SignatureEncoding) : ScannedPayload
 
     /**
      * A BIP-39 mnemonic. [toString] never prints the words, so a stray log line can't leak them.
@@ -118,14 +93,6 @@ data class ScannedExtendedKey(
     val descriptorScript: ScriptType? = null
 )
 
-enum class SignatureEncoding {
-    /** 65-byte recoverable ECDSA (Electrum / BIP-137 headers). */
-    RECOVERABLE_ECDSA,
-
-    /** A BIP-322 "simple" signature: a serialized witness stack. */
-    BIP322_SIMPLE
-}
-
 enum class SeedFormat {
     /** Space-separated words. */
     WORDS,
@@ -143,8 +110,6 @@ enum class SeedFormat {
 enum class InvalidKind {
     PSBT,
     ADDRESS,
-    SIGN_REQUEST,
-    SIGNED_MESSAGE,
 
     /** Seed words or a SeedQR that aren't a seed MetroVault can use, wherever they appear in the text. */
     SEED,

@@ -41,7 +41,6 @@ class WalletFeatureRoutesTest {
 
     @Test
     fun `an unsupported feature has no route`() {
-        assertNull(WalletFeature.SIGN_MESSAGE.routeFor(multisig))
         assertNull(WalletFeature.DIFFERENT_ACCOUNTS.routeFor(multisig))
     }
 

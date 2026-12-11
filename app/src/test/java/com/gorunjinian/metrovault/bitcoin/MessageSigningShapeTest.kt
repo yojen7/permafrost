@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.domain.service.bitcoin.WalletMessageSigner
 import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
@@ -40,8 +39,7 @@ import org.junit.Test
 /**
  * Sign PSBT's refusal of a BIP-322 `to_sign`, by its shape rather than by the PSBT's message field,
  * which a coordinator can leave out. `Wallet.signPsbt` refuses whatever [MessageSigningShape]
- * matches unless Sign Message, which has checked the request against the address and message it
- * shows, calls it with `messageSigning = true`; below that, the signer signs either.
+ * matches: Permafrost signs no messages. Below that, the signer signs either.
  */
 class MessageSigningShapeTest {
 
@@ -144,50 +142,10 @@ class MessageSigningShapeTest {
     }
 
     @Test
-    fun signMessageSaysWhatAnUnlabeledRequestLacks() {
-        // Sign PSBT refuses it, so sending the user there would send them straight back
-        val unlabeled = WalletMessageSigner.messagePsbtRequest(messageRequest(labeled = false), chain)
-        assertEquals(MessageSigningShape.NO_MESSAGE, unlabeled.exceptionOrNull()?.message)
-
-        val funding = TxIn(OutPoint(TxId(ByteVector32.Zeroes), 1L), ByteVector.empty, 0xfffffffdL)
-        val payment = Transaction(2, listOf(funding), listOf(TxOut(Satoshi(30_000), Script.pay2wpkh(stranger))), 0)
-        val transaction = WalletMessageSigner.messagePsbtRequest(
-            psbt(payment, listOf(witnessInput(TxOut(Satoshi(50_000), Script.pay2wpkh(receiveKey.first)), receiveKey))), chain
-        )
-        assertEquals(
-            "The scanned PSBT is a transaction, not a message-signing request — use Sign PSBT instead.",
-            transaction.exceptionOrNull()?.message
-        )
-
-        assertEquals(
-            Bip322.MessagePsbtRequest(address, message),
-            WalletMessageSigner.messagePsbtRequest(messageRequest(labeled = true), chain).getOrNull()
-        )
-    }
-
-    @Test
-    fun signMessageRefusesARequestWhoseMessageHoldsASecret() {
-        // The scanner never looks inside a PSBT, so this is the only check its message gets (#36).
-        // Staging and signing both read the request through messagePsbtRequest.
-        val seed = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-        val text = "Proof of backup: $seed"
-        val request = messageRequest(labeled = true, text = text)
-        assertEquals("premise: a valid request", Bip322.MessagePsbtRequest(address, text), Bip322.parseMessagePsbt(request, chain))
-
-        val refused = WalletMessageSigner.messagePsbtRequest(request, chain).exceptionOrNull()?.message
-        assertTrue("expected the seed-words refusal, got $refused", refused?.startsWith("This message holds what look like seed words") == true)
-    }
-
-    @Test
-    fun signMessageStillSignsTheSameRequest() {
-        val request = messageRequest(labeled = true)
-        val shown = Bip322.parseMessagePsbt(request, chain)
-        assertEquals(Bip322.MessagePsbtRequest(address, message), shown)
-
-        val signed = sign(request)
-        assertTrue("signing failed: $signed", signed is Either.Right)
-        val signature = Bip322.signatureFromSignedMessagePsbt((signed as Either.Right).value.psbt)!!
-        assertTrue(Bip322.verifySimple(shown!!.address, shown.message, signature, chain))
+    fun theRefusalPointsNowhere() {
+        // There is no Sign Message screen to send the user to
+        assertFalse(MessageSigningShape.REFUSAL.contains("Sign/Verify Message"))
+        assertTrue(MessageSigningShape.REFUSAL.contains("doesn't sign messages"))
     }
 
     @Test

@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.core.util.SecurityUtils
-import com.gorunjinian.metrovault.data.model.WalletFeature
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 
 
@@ -34,16 +33,12 @@ fun AddressDetailScreen(
     address: String,
     addressIndex: Int,
     isChange: Boolean,
-    onBack: () -> Unit,
-    onSignMessage: (String) -> Unit
+    onBack: () -> Unit
 ) {
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val context = LocalContext.current
     val tapToCopyEnabled by userPreferencesRepository.tapToCopyEnabled.collectAsState()
-    val canSignMessage = remember {
-        wallet.getActiveWalletProfile()?.supports(WalletFeature.SIGN_MESSAGE) == true
-    }
 
 
     // Generate QR code on background thread to avoid blocking UI animation
@@ -132,17 +127,6 @@ fun AddressDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
             
-            if (canSignMessage) {
-                Button(
-                    onClick = { onSignMessage(address) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sign Message")
-                }
-                
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
             // Back to Addresses button
             OutlinedButton(
                 onClick = onBack,

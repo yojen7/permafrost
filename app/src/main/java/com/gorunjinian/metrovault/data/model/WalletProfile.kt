@@ -9,7 +9,6 @@ enum class WalletFeature {
     SIGN_PSBT,
     CHECK_ADDRESS,
     EXPORT,
-    SIGN_MESSAGE,
     DIFFERENT_ACCOUNTS,
     CHANGE_ADDRESS_TYPE,
     DELETE,
@@ -29,7 +28,6 @@ data class WalletProfile(val kind: WalletKind) {
     fun supports(feature: WalletFeature): Boolean = when (feature) {
         WalletFeature.VIEW_ADDRESSES, WalletFeature.SIGN_PSBT, WalletFeature.EXPORT,
         WalletFeature.CHECK_ADDRESS -> true
-        WalletFeature.SIGN_MESSAGE -> kind != WalletKind.MULTISIG
         // These rewrite the stored single-sig wallet record
         WalletFeature.DIFFERENT_ACCOUNTS, WalletFeature.CHANGE_ADDRESS_TYPE -> kind != WalletKind.MULTISIG
         WalletFeature.DELETE -> true

@@ -9,28 +9,14 @@ import com.gorunjinian.vaultovich.Script
  * The shape of a BIP-322 `to_sign` transaction, whose signature proves a message instead of
  * spending coins. The message is committed to only through the input's previous txid; the PSBT's
  * message field is a courtesy a coordinator can leave out, and Sign PSBT would then show a 0-sat
- * self-send and sign a message the user never saw. Only Sign Message, which recomputes `to_spend`
- * from the address and message it shows, may sign one.
+ * self-send and sign a message the user never saw. Permafrost signs no messages, so a PSBT of this
+ * shape is refused, with its message field or without.
  */
 internal object MessageSigningShape {
 
-    /**
-     * What both screens meet: Sign PSBT turns away a PSBT that carries its message field as soon
-     * as it is scanned, and Sign/Verify Message signs one, so a PSBT that [matches] reaches either
-     * screen's refusal only without the field. Sending the user to the other screen would send
-     * them back again.
-     */
-    private const val MESSAGE_LEFT_OUT = "This PSBT is shaped like a message-signing request " +
-        "(BIP-322), not a transaction, and it doesn't include the message it would sign, so the " +
-        "message can't be shown."
-
     /** Why Sign PSBT does not sign a PSBT that [matches], worded for the user. */
-    const val REFUSAL = "$MESSAGE_LEFT_OUT Signing refused. To sign a message, ask the wallet that " +
-        "made this request for one that includes the message, then scan it from Sign/Verify Message."
-
-    /** Why Sign/Verify Message can't take a PSBT that [matches] but carries no message field. */
-    const val NO_MESSAGE = "$MESSAGE_LEFT_OUT Ask the wallet that made this request for one that " +
-        "includes the message."
+    const val REFUSAL = "This PSBT is shaped like a message-signing request (BIP-322), not a " +
+        "transaction. Permafrost doesn't sign messages. Signing refused."
 
     /**
      * Whether [psbt] is shaped like a BIP-322 `to_sign`: its transaction has version 0, which no

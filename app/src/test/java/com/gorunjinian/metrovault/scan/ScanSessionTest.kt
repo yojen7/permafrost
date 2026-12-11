@@ -47,7 +47,7 @@ class ScanSessionTest {
 
     @Test
     fun anAnimatedQrReportsProgressThenItsPayload() {
-        val message = "signmessage m/84h/0h/0h/0/5 ascii:" + (1..400).joinToString(" ") { "line $it" }
+        val message = "a note: " + (1..400).joinToString(" ") { "line $it" }
         val parts = bbqrParts(message)
 
         val first = receive(parts[0])
@@ -57,7 +57,7 @@ class ScanSessionTest {
         parts.drop(1).dropLast(1).forEach { assertTrue(receive(it) is Update.Progress) }
 
         val scan = complete(parts.last())
-        assertTrue(scan.payload is ScannedPayload.SignRequest)
+        assertEquals(ScannedPayload.Text(message), scan.payload)
         assertNull("only a plain QR has its text", scan.text)
     }
 

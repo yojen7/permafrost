@@ -54,7 +54,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.CoordinatorExportScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressTypeScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedPhraseScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedQRScreen
-import com.gorunjinian.metrovault.feature.wallet.details.SignMessageScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
 import com.gorunjinian.metrovault.feature.settings.AppearanceSettingsScreen
@@ -115,16 +114,6 @@ sealed class Screen(val route: String) {
     object VerifyMultisig : Screen("verify_multisig?walletId={walletId}") {
         fun createRoute(walletId: String): String =
             "verify_multisig?walletId=${encodeNavArg(walletId)}"
-    }
-    object SignMessage : Screen("sign_message?address={address}&verifyOnly={verifyOnly}") {
-        /** @param verifyOnly Open with no wallet, to verify signatures only */
-        fun createRoute(address: String? = null, verifyOnly: Boolean = false): String {
-            val args = listOfNotNull(
-                address?.let { "address=${encodeNavArg(it)}" },
-                "verifyOnly=true".takeIf { verifyOnly }
-            )
-            return if (args.isEmpty()) "sign_message" else "sign_message?" + args.joinToString("&")
-        }
     }
     object CheckAddress : Screen("check_address")
     object CompleteMnemonic : Screen("complete_mnemonic")
@@ -355,10 +344,7 @@ fun AppNavigation(
                 address = address,
                 addressIndex = index,
                 isChange = isChange,
-                onBack = { navController.popBackStack() },
-                onSignMessage = { addr ->
-                    navController.navigate(Screen.SignMessage.createRoute(addr))
-                }
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -470,28 +456,6 @@ fun AppNavigation(
             AddressTypeScreen(
                 wallet = wallet,
                 onBack = { navController.navigateBackOr(Screen.Home) }
-            )
-        }
-
-        composable(
-            route = Screen.SignMessage.route,
-            arguments = listOf(
-                navArgument("address") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                },
-                navArgument("verifyOnly") {
-                    type = NavType.BoolType
-                    defaultValue = false
-                }
-            )
-        ) { backStackEntry ->
-            val address = backStackEntry.decodedStringArg("address")
-            SignMessageScreen(
-                onBack = { navController.navigateBackOr(Screen.Home) },
-                prefilledAddress = address,
-                verifyOnly = backStackEntry.arguments?.getBoolean("verifyOnly") ?: false
             )
         }
 

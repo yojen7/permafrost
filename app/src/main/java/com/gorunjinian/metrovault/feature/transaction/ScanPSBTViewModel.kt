@@ -47,12 +47,6 @@ private const val QR_FAILED = "Couldn't draw that QR code. The previous one is s
 /** What this screen takes, to follow "This QR code holds …, not". */
 private const val EXPECTED = "a transaction to sign"
 
-/**
- * Where a BIP-322 message-signing PSBT is signed instead. The review shows it as a transaction
- * that moves nothing, with no place for the message, so the user would sign a message unseen.
- */
-private const val SIGN_IN_SIGN_MESSAGE = "Sign it from Sign/Verify Message, which shows you the message first."
-
 /** Whether this refusal is for missing previous transactions. */
 internal val Wallet.PsbtSigningResult.Failure.missesPreviousTransactions: Boolean
     get() = refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }
@@ -148,10 +142,6 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     fun onScan(scan: CompletedScan): Boolean {
         when (val payload = scan.payload) {
             is ScannedPayload.Psbt -> open(payload.base64, payload.replyFormat)
-            is ScannedPayload.MessagePsbt -> {
-                setStage(Stage.Scanning("${payload.mismatchMessage(EXPECTED)} $SIGN_IN_SIGN_MESSAGE"))
-                return false
-            }
             else -> {
                 setStage(Stage.Scanning(payload.mismatchMessage(EXPECTED)))
                 return false

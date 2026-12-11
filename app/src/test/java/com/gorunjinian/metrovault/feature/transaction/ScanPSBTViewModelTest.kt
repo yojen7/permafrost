@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.feature.transaction
 
 import android.app.Application
-import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
@@ -40,22 +39,6 @@ class ScanPSBTViewModelTest {
 
         viewModel.scanAgain()
         assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
-    }
-
-    @Test
-    fun aMessageSigningPsbtPointsToSignMessage() {
-        // The review has no place for the message, so signing here would sign it unseen
-        val messagePsbt = ScannedPayload.MessagePsbt("cHNidP8BAAoCAAAAAAAAAAAAAA==", OutputFormat.UR_LEGACY, emptySet())
-        val viewModel = viewModel()
-
-        assertFalse(viewModel.onScan(CompletedScan(messagePsbt, null)))
-        assertEquals(
-            Stage.Scanning(
-                "This QR code holds a message-signing request, not a transaction to sign. " +
-                    "Sign it from Sign/Verify Message, which shows you the message first."
-            ),
-            viewModel.uiState.value.stage
-        )
     }
 
     private fun failure(vararg refusals: InputSigningRefusal) = Wallet.PsbtSigningResult.Failure(
