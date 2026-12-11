@@ -125,7 +125,7 @@ object BSMS {
      */
     fun recordError(record: ExtractedData): String? {
         if (record.version != VERSION) {
-            return "This BSMS record isn't version 1.0. MetroVault reads $VERSION records."
+            return "This BSMS record isn't version 1.0. Permafrost reads $VERSION records."
         }
         if (record.descriptor.isEmpty()) return "This BSMS record has no descriptor."
         if (record.extraLines > 0) {
@@ -148,7 +148,7 @@ object BSMS {
             }
         }
         if (restrictions.split(',').map { it.trim() } != STANDARD_PATHS) {
-            return "This BSMS record restricts the wallet to other paths than /0/*,/1/*. MetroVault " +
+            return "This BSMS record restricts the wallet to other paths than /0/*,/1/*. Permafrost " +
                 "derives receive addresses at /0/* and change at /1/* only, so its addresses " +
                 "wouldn't match the other signers'."
         }

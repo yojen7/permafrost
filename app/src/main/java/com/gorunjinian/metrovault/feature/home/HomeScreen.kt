@@ -182,7 +182,7 @@ fun HomeScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = "Metro Vault",
+                        text = "Permafrost",
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -202,7 +202,7 @@ fun HomeScreen(
                     
                     Icon(
                         painter = painterResource(R.drawable.ic_metrovault),
-                        contentDescription = "Metro Vault",
+                        contentDescription = "Permafrost",
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .size(28.dp)

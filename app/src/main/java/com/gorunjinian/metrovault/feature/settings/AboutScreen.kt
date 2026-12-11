@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -62,7 +61,7 @@ fun AboutScreen(
                     // App Logo
                     Image(
                         imageVector = AppLogo,
-                        contentDescription = "MetroVault Logo",
+                        contentDescription = "Permafrost logo",
                         modifier = Modifier
                             .size(80.dp)
                             .clip(RoundedCornerShape(16.dp))
@@ -74,7 +73,7 @@ fun AboutScreen(
 
                     // App Name
                     Text(
-                        text = "Metro Vault",
+                        text = "Permafrost",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -90,9 +89,9 @@ fun AboutScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Tagline
+                    // What it is
                     Text(
-                        text = "Air-Gapped Bitcoin Signing Device",
+                        text = "A bare Bitcoin cold signer",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Medium
@@ -124,7 +123,7 @@ fun AboutScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Offline Security",
+                            text = "Offline",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -132,7 +131,7 @@ fun AboutScreen(
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "This app is designed to be used completely offline. It signs Bitcoin transactions without ever connecting to the network, keeping your private keys secure and air-gapped from the internet.",
+                        text = "Permafrost asks for no network permission. It reads transactions to sign from QR codes and gives the signatures back as QR codes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         textAlign = TextAlign.Start
@@ -142,7 +141,7 @@ fun AboutScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Developer Card
+            // Origin and license (GPL-3.0-or-later, section 5(a) and the legal notices)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -150,47 +149,29 @@ fun AboutScreen(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 )
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(20.dp)
                 ) {
-                    // Profile Picture
-                    Image(
-                        imageVector = DeveloperAvatar,
-                        contentDescription = "Developer Profile",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    Text(
+                        text = "Based on MetroVault",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = "Developed with ❤️",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Gorun Jinian",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "For the Bitcoin community",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Permafrost is a modified version of MetroVault by Gorun Jinian. yojen7 changed it, starting on 2026-12-11.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "It is free software under the GNU General Public License, version 3 or any later version, and comes with no warranty, to the extent permitted by law.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
                 }
             }
 
@@ -336,7 +317,7 @@ fun AboutScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    TechInfoRow(label = "Min Android", value = "8.0 (API 26)")
+                    TechInfoRow(label = "Min Android", value = "15 (API 35)")
                     TechInfoRow(label = "Target Android", value = "17 (API 37)")
                     
                     HorizontalDivider(
@@ -371,7 +352,7 @@ fun AboutScreen(
 
             // Footer
             Text(
-                text = "100% Offline • Open Source • Bitcoin Only",
+                text = "GPL-3.0-or-later",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

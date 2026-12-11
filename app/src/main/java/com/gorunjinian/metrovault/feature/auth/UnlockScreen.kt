@@ -115,7 +115,7 @@ fun UnlockScreen(
                 biometricManager.authenticateWithCrypto(
                     activity = act,
                     cipher = cipher,
-                    title = "Unlock Metro Vault",
+                    title = "Unlock Permafrost",
                     subtitle = "Use your fingerprint to unlock",
                     onSuccess = { cryptoObject ->
                         scope.launch {
@@ -179,7 +179,7 @@ fun UnlockScreen(
             // App Logo
             Icon(
                 painter = painterResource(R.drawable.ic_metrovault),
-                contentDescription = "Metro Vault Logo",
+                contentDescription = "Permafrost Logo",
                 modifier = Modifier.size(100.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
@@ -188,7 +188,7 @@ fun UnlockScreen(
 
             // App Title with enhanced typography
             Text(
-                text = if (customUnlockTitle) "Don't Trust, Verify" else "Metro Vault",
+                text = if (customUnlockTitle) "Don't Trust, Verify" else "Permafrost",
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = if (customUnlockTitle) FontWeight.Bold else FontWeight.ExtraBold,
                     letterSpacing = (-1).sp

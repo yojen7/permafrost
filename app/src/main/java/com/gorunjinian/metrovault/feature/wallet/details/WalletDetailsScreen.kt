@@ -89,7 +89,7 @@ fun WalletDetailsScreen(
             buttonLabel = "Got it"
         ) {
             Text(
-                "MetroVault asks you to register multisig wallets before signing. Registering lets " +
+                "Permafrost asks you to register multisig wallets before signing. Registering lets " +
                     "the device verify that change outputs really belong to your wallet, protecting you from " +
                     "a tampered descriptor or a malicious coordinator. Review the cosigners and confirm once."
             )

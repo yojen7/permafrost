@@ -41,9 +41,9 @@ internal object ScannedSecrets {
     fun unusableWords(words: List<String>): ScannedPayload.Invalid = ScannedPayload.Invalid(
         InvalidKind.SEED,
         when {
-            isElectrumSeed(words) -> "These words look like an Electrum seed, which MetroVault can't use."
+            isElectrumSeed(words) -> "These words look like an Electrum seed, which Permafrost can't use."
             words.size == 12 || words.size == 24 -> "These look like seed words, but the checksum doesn't match."
-            else -> "These look like ${words.size} seed words, but MetroVault takes seeds of 12 or 24 words."
+            else -> "These look like ${words.size} seed words, but Permafrost takes seeds of 12 or 24 words."
         }
     )
 

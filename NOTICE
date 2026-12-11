@@ -1,0 +1,17 @@
+Permafrost
+
+Permafrost is a modified version of MetroVault, by Gorun Jinian
+(https://github.com/gorunjinian/MetroVault). yojen7 changed it, starting on
+2026-12-11, from MetroVault commit 44d806a32ab4ab450af1639ec4287aea1c94e692.
+The commits after that one in this repository's history are the changes.
+
+MetroVault and Permafrost are free software: you can redistribute them and/or
+modify them under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version (GPL-3.0-or-later). The full text is in LICENSE.txt.
+
+There is no warranty, to the extent permitted by applicable law. See sections
+15 and 16 of the license.
+
+The libraries Permafrost uses are separate works under their own licenses.
+The app lists them in About, Libraries Used.

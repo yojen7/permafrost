@@ -124,11 +124,11 @@ class ScannedSecretsTest {
         val eighteen = MnemonicCode.toMnemonics(ByteArray(24) { it.toByte() })
         MnemonicCode.validate(eighteen)
         assertEquals(
-            "These look like 18 seed words, but MetroVault takes seeds of 12 or 24 words.",
+            "These look like 18 seed words, but Permafrost takes seeds of 12 or 24 words.",
             refusal(eighteen.joinToString(" "), InvalidKind.SEED)
         )
         assertEquals(
-            "These look like 13 seed words, but MetroVault takes seeds of 12 or 24 words.",
+            "These look like 13 seed words, but Permafrost takes seeds of 12 or 24 words.",
             refusal((seed + "zoo").joinToString(" "), InvalidKind.SEED)
         )
     }
@@ -142,7 +142,7 @@ class ScannedSecretsTest {
             "mother bread melody walk able give apology light order police camera fish before"
         ).forEach {
             assertEquals(
-                "These words look like an Electrum seed, which MetroVault can't use.",
+                "These words look like an Electrum seed, which Permafrost can't use.",
                 refusal(it, InvalidKind.SEED)
             )
         }

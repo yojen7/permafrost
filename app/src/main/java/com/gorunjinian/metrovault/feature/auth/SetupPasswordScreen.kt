@@ -95,7 +95,7 @@ fun SetupPasswordScreen(
             // App Logo
             Icon(
                 painter = painterResource(R.drawable.ic_metrovault),
-                contentDescription = "Metro Vault Logo",
+                contentDescription = "Permafrost Logo",
                 modifier = Modifier.size(100.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
@@ -113,7 +113,7 @@ fun SetupPasswordScreen(
             )
 
             Text(
-                text = "Metro Vault",
+                text = "Permafrost",
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-1).sp

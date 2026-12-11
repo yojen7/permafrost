@@ -141,11 +141,11 @@ sealed class InputSigningRefusal {
         override val detail: String
             get() = if (merkleRootProven) {
                 "This Taproot output commits to a script tree. This wallet's BIP-86 addresses never " +
-                    "carry one, so the output was built by other software and MetroVault refused to " +
+                    "carry one, so the output was built by other software and Permafrost refused to " +
                     "sign it."
             } else {
                 "The key of this Taproot output is not this wallet's BIP-86 key — it likely commits " +
-                    "to a script tree. MetroVault refused rather than produce a signature that would " +
+                    "to a script tree. Permafrost refused rather than produce a signature that would " +
                     "not be valid."
             }
     }
@@ -154,7 +154,7 @@ sealed class InputSigningRefusal {
     data class TaprootScriptPathKey(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "The PSBT declares this wallet's key for a Taproot script path rather than the " +
-                "key path. MetroVault does not support script-path signing."
+                "key path. Permafrost does not support script-path signing."
     }
 
     /** BIP-341 does not allow this sighash type for taproot. */
@@ -190,7 +190,7 @@ sealed class InputSigningRefusal {
         val sighashType: Int,
     ) : InputSigningRefusal() {
         override val detail: String
-            get() = "Sighash type 0x${sighashType.toUInt().toString(16)} was requested. MetroVault " +
+            get() = "Sighash type 0x${sighashType.toUInt().toString(16)} was requested. Permafrost " +
                 "only signs with SIGHASH_ALL (SIGHASH_DEFAULT for Taproot), because any other type " +
                 "lets the transaction be changed after it is signed."
     }
@@ -199,13 +199,13 @@ sealed class InputSigningRefusal {
     data class SighashSingleWithoutOutput(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "SIGHASH_SINGLE is used but there is no output at this input's index. A signature " +
-                "could be replayed, so MetroVault refused."
+                "could be replayed, so Permafrost refused."
     }
 
     /** The script does not reference the key MetroVault resolved: a key-selection bug, not a user error. */
     data class KeyMismatch(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
-            get() = "The script does not reference the key MetroVault selected for it, so no " +
+            get() = "The script does not reference the key Permafrost selected for it, so no " +
                 "signature was produced."
     }
 
@@ -235,7 +235,7 @@ sealed class InputSigningRefusal {
 
         override val detail: String
             get() = "This input needs $key. That key comes from this wallet's seed but is not one of " +
-                "$ownKeys, so MetroVault refused to sign it. If the coin is yours, switch this wallet " +
+                "$ownKeys, so Permafrost refused to sign it. If the coin is yours, switch this wallet " +
                 "to the account or address type that holds this key, or open the multisig wallet the " +
                 "key is a cosigner of (import it first if needed), and sign there."
 
@@ -243,7 +243,7 @@ sealed class InputSigningRefusal {
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
             "These inputs need keys that come from this wallet's seed but are not $ownKeys, such as " +
-                "$key, so MetroVault refused to sign them. If the coins are yours, switch this wallet " +
+                "$key, so Permafrost refused to sign them. If the coins are yours, switch this wallet " +
                 "to the account or address type that holds those keys, or open the multisig wallet " +
                 "they are cosigners of (import it first if needed), and sign there."
     }
@@ -255,14 +255,14 @@ sealed class InputSigningRefusal {
     ) : InputSigningRefusal() {
         override val detail: String
             get() = "The key at $keyPath is this wallet's, but this input spends a script this wallet " +
-                "does not make for that key. MetroVault signs only this wallet's own addresses, so it " +
+                "does not make for that key. Permafrost signs only this wallet's own addresses, so it " +
                 "refused."
 
         override val groupKey: String get() = "not a wallet script"
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
             "These inputs spend scripts this wallet does not make, with keys of this wallet such as " +
-                "the key at $keyPath. MetroVault signs only this wallet's own addresses, so it refused."
+                "the key at $keyPath. Permafrost signs only this wallet's own addresses, so it refused."
     }
 
     data class Other(

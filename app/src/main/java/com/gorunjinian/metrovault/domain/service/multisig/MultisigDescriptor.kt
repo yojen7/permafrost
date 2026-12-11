@@ -121,13 +121,13 @@ internal class MultisigDescriptor private constructor(
             if (!reader.take(")") || !reader.take(closing)) {
                 return Result.Error(
                     "The descriptor doesn't close where its key list ends (at character ${reader.position + 1}). " +
-                        "MetroVault imports only a multi() or sortedmulti() of keys, with nothing beside it."
+                        "Permafrost imports only a multi() or sortedmulti() of keys, with nothing beside it."
                 )
             }
             if (!reader.atEnd) return Result.Error("The descriptor has text after its end. Export it again from your coordinator.")
             if (branches.size > 1) {
                 return Result.Error(
-                    "The keys of this descriptor derive from different branches. MetroVault takes a descriptor " +
+                    "The keys of this descriptor derive from different branches. Permafrost takes a descriptor " +
                         "whose keys all end in /<0;1>/*, all in /0/*, or all in /1/*."
                 )
             }
@@ -138,7 +138,7 @@ internal class MultisigDescriptor private constructor(
         private fun readKey(reader: DescriptorReader, number: Int, allowTemplate: Boolean): Result<Pair<Key, Branches>, String> {
             if (!reader.take("[")) {
                 return Result.Error(
-                    "Key $number has no origin. MetroVault needs every key as [fingerprint/path]xpub, " +
+                    "Key $number has no origin. Permafrost needs every key as [fingerprint/path]xpub, " +
                         "to know which key is whose."
                 )
             }
@@ -173,7 +173,7 @@ internal class MultisigDescriptor private constructor(
                 reader.take("/1/*") -> Branches.CHANGE
                 allowTemplate && reader.take(TEMPLATE_BRANCHES) -> Branches.RECEIVE_AND_CHANGE
                 else -> return Result.Error(
-                    "Key $number doesn't end in /<0;1>/*, /0/* or /1/*. MetroVault derives receive " +
+                    "Key $number doesn't end in /<0;1>/*, /0/* or /1/*. Permafrost derives receive " +
                         "addresses at /0/* and change at /1/* only."
                 )
             }
@@ -210,11 +210,11 @@ internal class MultisigDescriptor private constructor(
 
         /** Says "threshold" so the user sees what a multisig descriptor is made of. */
         const val NOT_A_MULTISIG =
-            "This isn't a multisig descriptor MetroVault can import. It reads wsh(), sh(wsh()) and sh() " +
+            "This isn't a multisig descriptor Permafrost can import. It reads wsh(), sh(wsh()) and sh() " +
                 "descriptors whose script is a multi() or sortedmulti() with a threshold and keys."
 
         private const val NOT_PLAIN_MULTISIG =
-            "MetroVault imports only multi() and sortedmulti() multisig. This descriptor's script is " +
+            "Permafrost imports only multi() and sortedmulti() multisig. This descriptor's script is " +
                 "something else, which may let other keys or conditions spend."
     }
 }

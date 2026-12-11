@@ -186,7 +186,7 @@ object ScanPayloadClassifier {
         if (!allRead) {
             AppLog.w(TAG) { "crypto-output multisig: ${keys.size} key item(s), ${multiKey.hdKeys.size} read as HD keys" }
             return unsupported(
-                "This multisig QR code lists keys MetroVault can't read in full, so a cosigner could " +
+                "This multisig QR code lists keys Permafrost can't read in full, so a cosigner could " +
                     "drop out of the wallet. Export the setup again as a descriptor or a BSMS record."
             )
         }
@@ -203,7 +203,7 @@ object ScanPayloadClassifier {
     private fun classifyBytes(bytes: ByteArray, replyFormat: OutputFormat): ScannedPayload {
         if (bytes.hasPsbtMagic()) return classifyPsbtBytes(bytes, replyFormat)
         transactionFromBytes(bytes)?.let { return it }
-        val text = decodeUtf8(bytes) ?: return unsupported("This QR code holds binary data MetroVault doesn't recognize.")
+        val text = decodeUtf8(bytes) ?: return unsupported("This QR code holds binary data Permafrost doesn't recognize.")
         return classifyText(text, null, replyFormat)
     }
 
@@ -538,9 +538,9 @@ object ScanPayloadClassifier {
         InvalidKind.EXTENDED_KEY,
         if (line.startsWith("tr(", ignoreCase = true) && ',' in line) {
             "This taproot descriptor adds other keys or scripts to its own key, and they can spend too. " +
-                "MetroVault checks only single-key descriptors, so it can't check this one."
+                "Permafrost checks only single-key descriptors, so it can't check this one."
         } else {
-            "This isn't a single-key descriptor. MetroVault checks only single-key descriptors, one per " +
+            "This isn't a single-key descriptor. Permafrost checks only single-key descriptors, one per " +
                 "line, so it can't check this one."
         }
     )

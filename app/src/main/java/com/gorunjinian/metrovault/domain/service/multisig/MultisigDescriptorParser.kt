@@ -60,7 +60,7 @@ class MultisigDescriptorParser {
         /** Shown for a setup with a private key in it; it never quotes the key. */
         private const val PRIVATE_KEY_IN_SETUP =
             "This setup contains a private key. A multisig setup lists only public keys, so " +
-                "MetroVault doesn't import it. Export the setup again from your coordinator."
+                "Permafrost doesn't import it. Export the setup again from your coordinator."
 
         /** Taproot multisig, which [parse] doesn't support but which is still a multisig setup. */
         private val TAPROOT_MULTI_PATTERN = Regex("""multi_a\(\d+,""")
@@ -108,7 +108,7 @@ class MultisigDescriptorParser {
             AppLog.e(TAG) { "Multisig input of ${input.length} characters refused" }
             return Result.Error(
                 "This text is too long for a multisig setup: ${input.length} characters, where " +
-                    "MetroVault reads up to $MAX_SETUP_LENGTH."
+                    "Permafrost reads up to $MAX_SETUP_LENGTH."
             )
         }
         return try {
@@ -263,7 +263,7 @@ class MultisigDescriptorParser {
         val trimmed = input.trim()
         if (trimmed.startsWith("{")) {
             val descriptor = jsonDescriptor(trimmed)
-                ?: return Result.Error("This JSON has no descriptor MetroVault can read.")
+                ?: return Result.Error("This JSON has no descriptor Permafrost can read.")
             return Result.Success(listOf(descriptor))
         }
         val lines = trimmed.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -327,7 +327,7 @@ class MultisigDescriptorParser {
             return Result.Error("A $scriptType multisig holds at most $maxKeys keys; this one has $n.")
         }
         if (n > MAX_SCRIPT_KEYS) {
-            return Result.Error("MetroVault takes multisig wallets of up to $MAX_SCRIPT_KEYS keys; this one has $n.")
+            return Result.Error("Permafrost takes multisig wallets of up to $MAX_SCRIPT_KEYS keys; this one has $n.")
         }
         networkError(cosigners)?.let { return Result.Error(it) }
 
@@ -348,7 +348,7 @@ class MultisigDescriptorParser {
         // show addresses, then refuse every spend with change and skip the global xpub check.
         if (MultisigAddressService().toMultisigAccount(config) == null) {
             return Result.Error(
-                "MetroVault couldn't build this wallet from its keys and their origin paths. Check " +
+                "Permafrost couldn't build this wallet from its keys and their origin paths. Check " +
                     "the setup with your coordinator."
             )
         }

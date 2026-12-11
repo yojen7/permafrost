@@ -31,5 +31,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MetroVault"
+rootProject.name = "Permafrost"
 include(":app")

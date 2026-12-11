@@ -7,7 +7,7 @@ plugins {
 }
 
 val targetSdkValue = 37
-val minSdkValue = 26
+val minSdkValue = 35
 
 android {
     namespace = "com.gorunjinian.metrovault"
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.gorunjinian.metrovault"
+        applicationId = "io.github.yojen7.permafrost"
         minSdk = minSdkValue
         targetSdk = targetSdkValue
         versionCode = 10
@@ -148,7 +148,7 @@ composeCompiler {
     reportsDestination = layout.buildDirectory.dir("compose_compiler")
 }
 
-base.archivesName.set("MetroVault-${android.defaultConfig.versionName}")
+base.archivesName.set("Permafrost-${android.defaultConfig.versionName}")
 
 dependencies {
     // Core Android
