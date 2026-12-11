@@ -36,7 +36,7 @@ import org.junit.Test
  * A segwit v0 or legacy signature commits to its own input's amount at most, so in a transaction
  * with several inputs the fee worked out from the declared amounts holds only if every input
  * proves its amount with its previous transaction. Otherwise the review shows the declared fee
- * marked unverified, because it is still the number that exposes an absurd fee before "Sign Anyway".
+ * marked unverified, because it is still the number that exposes an absurd fee.
  */
 class PsbtAnalyzerFeeTest {
 
@@ -107,8 +107,7 @@ class PsbtAnalyzerFeeTest {
     /**
      * Two inputs of ours with witness UTXOs only, as several coordinators send multi-input segwit
      * PSBTs over QR: 1 + 1 BTC in, 0.1 BTC out plus 0.4 BTC change, so 1.5 BTC of fee. Signing is
-     * refused with "Sign Anyway" offered. If the user signs both inputs in this one round, the
-     * declared fee is the real one, so it must still be reported, and marked unverified.
+     * refused. The declared fee is still reported, marked unverified.
      */
     @Test
     fun multiInputFeeWithoutPreviousTransactionsIsReportedButNotVerified() {

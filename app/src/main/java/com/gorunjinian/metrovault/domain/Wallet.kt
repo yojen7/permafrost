@@ -514,11 +514,10 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     /**
      * Signs [psbtString] with the active wallet.
      *
-     * @param trustWitnessUtxo The user's explicit "Sign Anyway" for a multi-input segwit v0 PSBT
-     *   that omits its previous transactions. The first attempt must always pass `false`; the
-     *   signer then refuses with [InputSigningRefusal.MissingPreviousTransaction] and withholds
-     *   every signature until the user waives the check knowingly. Single-input transactions never
-     *   need it. See `PsbtSigner.signParsedPsbt` for the reasoning.
+     * A multi-input segwit v0 PSBT that omits its previous transactions is refused with
+     * [InputSigningRefusal.MissingPreviousTransaction], and every signature is withheld. There is
+     * no override. Single-input transactions don't need them; see `PsbtSigner.signParsedPsbt`.
+     *
      * @param cosignerSeed For a multisig wallet with [getCosignersToScan], the seed the user just
      *   scanned for one of them. Nothing is signed unless it proves to be one; the failure is then
      *   [WalletSigningService.SigningError.SEED_NOT_A_COSIGNER] or `SEED_KEY_MISMATCH`.
@@ -529,7 +528,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      */
     fun signPsbt(
         psbtString: String,
-        trustWitnessUtxo: Boolean = false,
         cosignerSeed: CosignerSeed? = null,
         messageSigning: Boolean = false,
     ): PsbtSigningResult {
@@ -558,7 +556,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
                 activeMetadata,
                 isDecoyMode,
                 getSessionKeySeed = { keyId -> passphraseManager.getSessionKeySeed(keyId) },
-                trustWitnessUtxo = trustWitnessUtxo,
                 cosignerSeed = cosignerSeed,
             )
         } else {
@@ -568,7 +565,7 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
                     WalletSigningService.SigningError.WALLET_NOT_LOADED,
                     "Wallet is not loaded. Please open the wallet first."
                 )
-            signingService.signSingleSig(psbtString, state, isActiveWalletTestnet(), trustWitnessUtxo, messageSigning)
+            signingService.signSingleSig(psbtString, state, isActiveWalletTestnet(), messageSigning)
         }
 
         // Map signing service result to public API result

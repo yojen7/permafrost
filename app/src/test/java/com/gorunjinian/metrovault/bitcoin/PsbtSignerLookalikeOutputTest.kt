@@ -88,13 +88,13 @@ class PsbtSignerLookalikeOutputTest {
         return Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), outputs)
     }
 
-    private fun sign(psbt: Psbt, trustWitnessUtxo: Boolean = false) = PsbtSigner.signParsedPsbt(
+    private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
         psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = false, accountPath = accountPath, trustWitnessUtxo = trustWitnessUtxo,
+        isTestnet = false, accountPath = accountPath,
     )
 
-    private fun refusals(psbt: Psbt, trustWitnessUtxo: Boolean = false): List<InputSigningRefusal> {
-        val result = sign(psbt, trustWitnessUtxo)
+    private fun refusals(psbt: Psbt): List<InputSigningRefusal> {
+        val result = sign(psbt)
         assertTrue("a signature was released: $result", result is Either.Left)
         return (result as Either.Left).value
     }
@@ -161,12 +161,9 @@ class PsbtSignerLookalikeOutputTest {
     }
 
     @Test
-    fun signAnywayDoesNotWaiveTheRefusal() {
-        val psbt = psbt(payee, widenPush(change, 1), input = input(withPrevTx = false))
-        for (trustWitnessUtxo in listOf(false, true)) {
-            val refusals = refusals(psbt, trustWitnessUtxo)
-            assertTrue("$refusals", refusals.isNotEmpty() && refusals.all { it is InputSigningRefusal.Other })
-        }
+    fun theRefusalStandsWithoutThePreviousTransaction() {
+        val refusals = refusals(psbt(payee, widenPush(change, 1), input = input(withPrevTx = false)))
+        assertTrue("$refusals", refusals.isNotEmpty() && refusals.all { it is InputSigningRefusal.Other })
     }
 
     @Test

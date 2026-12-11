@@ -25,8 +25,6 @@ internal object PsbtSigner {
      * @param accountPrivateKey Account-level private key for fallback address scanning
      * @param scriptType Script type for address generation in fallback
      * @param isTestnet Whether this is a testnet wallet
-     * @param trustWitnessUtxo Sign segwit v0 inputs that carry only PSBT_IN_WITNESS_UTXO even when
-     *   the transaction has several inputs. Off by default; see [signParsedPsbt].
      * @param scope See [signParsedPsbt]
      * @return the signed PSBT and diagnostics, or the per-input refusals that prevented signing
      *   (empty when the PSBT could not be parsed or signing failed, and when nothing in it was ours)
@@ -38,7 +36,6 @@ internal object PsbtSigner {
         scriptType: ScriptType,
         isTestnet: Boolean = false,
         accountPath: KeyPath,
-        trustWitnessUtxo: Boolean = false,
         scope: SingleSigSigningScope? = null,
     ): Either<List<InputSigningRefusal>, SigningResult> {
         return try {
@@ -59,7 +56,7 @@ internal object PsbtSigner {
             }
 
             signParsedPsbt(
-                psbt, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, trustWitnessUtxo, scope
+                psbt, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, scope
             ).map { signed ->
                 val signedBytes = Psbt.write(signed.psbt).toByteArray()
                 SigningResult(
@@ -92,8 +89,6 @@ internal object PsbtSigner {
      * The per-input signing loop over an already-parsed PSBT. Kept separate from [signPsbt] so
      * it can be exercised directly: `android.util.Base64` is stubbed out under unit tests.
      *
-     * @param trustWitnessUtxo the user's explicit override for a multi-input transaction whose
-     *   segwit v0 inputs omit their previous transactions; see the policy note in the body.
      * @param scope Which inputs this session may sign, and with which keys. Every key resolved for
      *   an input is checked against it before that input is signed; an input it declines is
      *   refused with its reason, and the others are still signed. A single-sig wallet passes its
@@ -101,7 +96,7 @@ internal object PsbtSigner {
      *   a multisig wallet's inputs are checked by `MultisigChangeValidator` before and after
      *   signing, and Sign Message signs with the key a message request names.
      * @return the signed psbt and diagnostics, or the refusals recorded for inputs that matched
-     *   this wallet — when no input was signed, or when a refusal is one the user may override, in
+     *   this wallet — when no input was signed, or when a previous transaction is missing, in
      *   which case any signatures already produced are withheld as well.
      */
     internal fun signParsedPsbt(
@@ -111,7 +106,6 @@ internal object PsbtSigner {
         scriptType: ScriptType,
         isTestnet: Boolean,
         accountPath: KeyPath,
-        trustWitnessUtxo: Boolean = false,
         scope: SingleSigSigningScope? = null,
     ): Either<List<InputSigningRefusal>, ParsedSigningResult> {
         // Compute wallet fingerprint for BIP-174 matching
@@ -122,10 +116,9 @@ internal object PsbtSigner {
         // verified (the BIP-143 fee attack, CVE-2020-14199). That attack needs two or more inputs
         // and two signing rounds; with a single input the one signature commits to the only amount
         // there is. Sparrow omits previous transactions for segwit wallets over QR, so demanding
-        // them for single-input spends would refuse every ordinary transaction for no gain. Multi-
-        // input spends need the caller's explicit [trustWitnessUtxo], which the UI grants only
-        // after telling the user what it gives up.
-        val policy = SignPolicy(trustWitnessUtxo = trustWitnessUtxo || psbt.inputs.size == 1)
+        // them for single-input spends would refuse every ordinary transaction for no gain. A
+        // multi-input spend must carry them; Permafrost has no override.
+        val policy = SignPolicy(trustWitnessUtxo = psbt.inputs.size == 1)
 
         // Build address lookup for fallback (lazy - only used if BIP-174 fails)
         val addressToKeyInfo by lazy {
@@ -210,13 +203,11 @@ internal object PsbtSigner {
         // as someone else's is skipped as not ours while the fee shown trusts the amount it claims,
         // so a non-taproot signature in a multi-input transaction also needs every other input's
         // previous transaction (see FeeVerification). Such a refusal may name an input that is not
-        // ours, but only when one of ours is signed or refused. "Sign Anyway" waives it too.
-        if (!trustWitnessUtxo) {
-            refusals += FeeVerification.missingPreviousTransactions(psbt, signedInputs, refusals)
-            refusals.sortBy { it.inputIndex }
-        }
-        // No signature for a transaction that can never be valid (see TransactionValidity). "Sign
-        // Anyway" cannot change that, so a pending previous-transaction refusal is not offered.
+        // ours, but only when one of ours is signed or refused.
+        refusals += FeeVerification.missingPreviousTransactions(psbt, signedInputs, refusals)
+        refusals.sortBy { it.inputIndex }
+        // No signature for a transaction that can never be valid (see TransactionValidity). That
+        // is the reason to report, so a pending previous-transaction refusal is dropped.
         if (signedCount > 0) {
             TransactionValidity.invalidReason(psbt)?.let { reason ->
                 AppLog.w(TAG) { "Withholding $signedCount signature(s): $reason" }
@@ -227,10 +218,9 @@ internal object PsbtSigner {
                 )
             }
         }
-        // A missing previous transaction is the one refusal the user may override. Until they do,
-        // no signature may leave the device: a PSBT with some inputs signed is exactly the first
-        // half of the two-round fee attack, so the attempt is reported as refused rather than as a
-        // partial success. The override re-runs the whole attempt under the relaxed policy.
+        // A missing previous transaction refuses the whole attempt: no signature may leave the
+        // device, since a PSBT with some inputs signed is exactly the first half of the two-round
+        // fee attack. It is reported as refused rather than as a partial success.
         val heldBack = refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }
         if (signedCount == 0 || heldBack) {
             if (heldBack && signedCount > 0) {

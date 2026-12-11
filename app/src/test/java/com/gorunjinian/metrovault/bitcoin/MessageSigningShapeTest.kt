@@ -135,7 +135,7 @@ class MessageSigningShapeTest {
         val toSign = base.copy(version = 2, txIn = base.txIn + TxIn(OutPoint(coinTx.txid, 0L), ByteVector.empty, 0L))
         val request = psbt(toSign, listOf(witnessInput(toSpend.txOut[0], receiveKey, toSpend), witnessInput(coin, null, coinTx)))
 
-        // Every input carries its previous transaction, so the signer signs ours without "Sign Anyway"
+        // Every input carries its previous transaction, so the signer signs ours
         val signed = sign(request)
         assertTrue("premise: the signer signs it: $signed", signed is Either.Right)
         assertEquals(1, (signed as Either.Right).value.psbt.inputs[0].partialSigs.size)

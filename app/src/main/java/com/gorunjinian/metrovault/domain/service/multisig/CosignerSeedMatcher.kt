@@ -39,18 +39,16 @@ class ExternalCosignerKey internal constructor(
      */
     fun sign(
         bitcoinService: BitcoinService,
-        psbt: String,
-        trustWitnessUtxo: Boolean
+        psbt: String
     ): Either<List<InputSigningRefusal>, SigningResult> = bitcoinService.signPsbt(
-        psbt, master, master.derivePrivateKey(accountPath), scriptType, isTestnet, accountPath, trustWitnessUtxo
+        psbt, master, master.derivePrivateKey(accountPath), scriptType, isTestnet, accountPath
     )
 
     /** [sign] on a parsed PSBT, which is where it ends up; for tests, as `PsbtSigner` does. */
     internal fun signParsed(
-        psbt: Psbt,
-        trustWitnessUtxo: Boolean
+        psbt: Psbt
     ): Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult> = PsbtSigner.signParsedPsbt(
-        psbt, master, master.derivePrivateKey(accountPath), scriptType, isTestnet, accountPath, trustWitnessUtxo
+        psbt, master, master.derivePrivateKey(accountPath), scriptType, isTestnet, accountPath
     )
 
     /** The path as the signer's helpers read it, with its `m/`. */

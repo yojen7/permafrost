@@ -101,12 +101,7 @@ fun ScanPSBTScreen(
                     outputsWithType = stage.outputs,
                     isProcessing = stage.isSigning,
                     errorMessage = stage.error,
-                    onSign = { viewModel.sign(trustWitnessUtxo = false) },
-                    onSignAnyway = if (stage.signAnywayAvailable) {
-                        { viewModel.sign(trustWitnessUtxo = true) }
-                    } else {
-                        null
-                    },
+                    onSign = viewModel::sign,
                     onCancel = viewModel::scanAgain,
                     signBlockedReason = stage.signBlockedReason
                 )

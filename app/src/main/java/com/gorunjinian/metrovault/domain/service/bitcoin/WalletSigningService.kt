@@ -137,8 +137,6 @@ class WalletSigningService(
      * receive and change branches, in its own address type ([SingleSigSigningScope]). An input
      * that needs another key of the seed is refused with the key's path.
      *
-     * @param trustWitnessUtxo The user's explicit override for a multi-input segwit v0 PSBT that
-     *   omits its previous transactions; see [com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner].
      * @param messageSigning True only from Sign Message, for a BIP-322 message PSBT it has checked.
      *   Its signature cannot spend, and it signs with the key the request names, as a text request
      *   does, so it is not limited to this wallet's account.
@@ -147,7 +145,6 @@ class WalletSigningService(
         psbtString: String,
         walletState: WalletState,
         isTestnet: Boolean,
-        trustWitnessUtxo: Boolean = false,
         messageSigning: Boolean = false,
     ): SigningResult {
         val masterPrivateKey = walletState.getMasterPrivateKey()
@@ -170,7 +167,6 @@ class WalletSigningService(
             scriptType,
             isTestnet,
             accountPath,
-            trustWitnessUtxo = trustWitnessUtxo,
             scope = singleSigScope(walletState.derivationPath, messageSigning),
         )
 
@@ -222,8 +218,6 @@ class WalletSigningService(
      * @param metadata The wallet metadata
      * @param isDecoyMode Whether we're in decoy mode
      * @param getSessionKeySeed Function to get session seed for a key (for passphrase wallets)
-     * @param trustWitnessUtxo The user's explicit override for a multi-input segwit v0 PSBT that
-     *   omits its previous transactions; see [com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner]
      * @param cosignerSeed The seed of one of the wallet's external cosigners, scanned for this
      *   signing. Nothing is signed unless it proves to be one ([CosignerSeedMatcher]).
      */
@@ -232,7 +226,6 @@ class WalletSigningService(
         metadata: WalletMetadata,
         isDecoyMode: Boolean,
         getSessionKeySeed: (String) -> String?,
-        trustWitnessUtxo: Boolean = false,
         cosignerSeed: CosignerSeed? = null,
     ): SigningResult {
         val keyIds = metadata.keyIds
@@ -317,12 +310,12 @@ class WalletSigningService(
                 continue
             }
 
-            take(signWithDirectDerivation(signedPsbt, key, config, getSessionKeySeed(keyId), trustWitnessUtxo))
+            take(signWithDirectDerivation(signedPsbt, key, config, getSessionKeySeed(keyId)))
         }
 
         if (externalKey != null) {
             AppLog.d(TAG) { "Processing external cosigner key" }
-            take(externalKey.sign(bitcoinService, signedPsbt, trustWitnessUtxo).map { it.toPerKeyResult() })
+            take(externalKey.sign(bitcoinService, signedPsbt).map { it.toPerKeyResult() })
         }
 
         val signerCount = keyIds.size + (if (externalKey != null) 1 else 0)
@@ -408,7 +401,6 @@ class WalletSigningService(
         key: WalletKeys,
         config: MultisigConfig,
         sessionSeed: String?,
-        trustWitnessUtxo: Boolean,
     ): Either<List<InputSigningRefusal>, PerKeySignResult> {
         AppLog.d(TAG) { "Direct derivation signing for local key" }
 
@@ -446,7 +438,6 @@ class WalletSigningService(
             scriptType,
             isTestnet,
             accountPath,
-            trustWitnessUtxo,
         ).map { it.toPerKeyResult() }
     }
 }

@@ -197,10 +197,9 @@ class BitcoinService {
         scriptType: ScriptType,
         isTestnet: Boolean = false,
         accountPath: KeyPath,
-        trustWitnessUtxo: Boolean = false,
         scope: SingleSigSigningScope? = null,
     ): Either<List<InputSigningRefusal>, SigningResult> = psbtService.signPsbt(
-        psbtBase64, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, trustWitnessUtxo, scope
+        psbtBase64, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, scope
     )
 
     @Suppress("unused") // Public API for future use/testing

@@ -38,6 +38,10 @@ same.
 - Stateless wallets: no Import Stateless and no memory-only wallet. Every
   wallet is stored in the vault; a scanned seed is imported or opens the
   wallet already made from it.
+- Sign Anyway: a transaction with more than one segwit v0 input whose PSBT
+  leaves out the previous transactions is refused, with no override. The
+  refusal says how to get them from Sparrow (import the keystore through its
+  Krux pane).
 
 ## Building
 

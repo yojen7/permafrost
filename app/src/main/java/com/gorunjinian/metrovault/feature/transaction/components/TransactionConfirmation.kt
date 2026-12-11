@@ -34,7 +34,7 @@ private const val OUT_OF_RANGE = "Out of range"
  * - Total amount — excludes any output returning to this wallet (change AND receive self-spends)
  * - Sign and Cancel buttons
  * - Notices pinned above the scrolling content: a signing block, or the refusal from the last
- *   attempt, with a "Sign Anyway" action when that refusal is one the user may waive
+ *   attempt. No refusal can be waived from here
  */
 @Composable
 fun TransactionConfirmation(
@@ -45,12 +45,7 @@ fun TransactionConfirmation(
     onSign: () -> Unit,
     onCancel: () -> Unit,
     /** When non-null, signing is blocked and this message is shown (unverified multisig wallet). */
-    signBlockedReason: String? = null,
-    /**
-     * When non-null, [errorMessage] describes a refusal the user may waive, and this signs again
-     * with the check relaxed. Null for every other error, so no button is offered.
-     */
-    onSignAnyway: (() -> Unit)? = null
+    signBlockedReason: String? = null
 ) {
     // Unit toggle state: true = sats, false = BTC
     var showInSats by remember { mutableStateOf(true) }
@@ -73,14 +68,7 @@ fun TransactionConfirmation(
             when {
                 // Unverified multisig wallet or forged change output (Wallet.signPsbt checks again)
                 blocked != null -> SigningNoticeCard(text = blocked, maxHeight = noticeMaxHeight, modifier = noticeModifier)
-                error != null -> SigningNoticeCard(
-                    text = error,
-                    maxHeight = noticeMaxHeight,
-                    modifier = noticeModifier,
-                    action = onSignAnyway?.let { signAnyway ->
-                        { SignAnywayButton(enabled = !isProcessing, onClick = signAnyway) }
-                    }
-                )
+                error != null -> SigningNoticeCard(text = error, maxHeight = noticeMaxHeight, modifier = noticeModifier)
             }
         }
 
@@ -546,7 +534,7 @@ fun TransactionConfirmation(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Fee section. Always shown: a fee that is only declared, or unknown, says so and why
-            // rather than disappearing, since it is what exposes an absurd fee before "Sign Anyway".
+            // rather than disappearing, since it is what exposes an absurd fee.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -675,8 +663,7 @@ fun TransactionConfirmation(
 private fun SigningNoticeCard(
     text: String,
     maxHeight: Dp,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier
@@ -691,27 +678,7 @@ private fun SigningNoticeCard(
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
             )
-            if (action != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                action()
-            }
         }
-    }
-}
-
-/** The explicit override for a refusal the user may waive, styled to match the danger card it sits in. */
-@Composable
-private fun SignAnywayButton(enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError
-        )
-    ) {
-        Text("Sign Anyway")
     }
 }
 

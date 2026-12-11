@@ -244,7 +244,7 @@ class WitnessProgramOutputTest {
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
         psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = false, accountPath = accountPath, trustWitnessUtxo = false,
+        isTestnet = false, accountPath = accountPath,
     )
 
     private fun refusals(psbt: Psbt): List<InputSigningRefusal> {

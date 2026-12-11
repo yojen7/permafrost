@@ -68,9 +68,9 @@ class PsbtSignerTransactionValidityTest {
         return Psbt(Global(0, tx, emptyList(), emptyList()), inputs, outputs)
     }
 
-    private fun sign(psbt: Psbt, trustWitnessUtxo: Boolean = false) = PsbtSigner.signParsedPsbt(
+    private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
         psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = false, accountPath = accountPath, trustWitnessUtxo = trustWitnessUtxo,
+        isTestnet = false, accountPath = accountPath,
     )
 
     private fun refusalsWithNothingSigned(result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>): List<InputSigningRefusal> {
@@ -116,16 +116,14 @@ class PsbtSignerTransactionValidityTest {
     }
 
     @Test
-    fun signAnywayIsNotOfferedForATransactionThatCanNeverBeValid() {
-        // Input 1 lacks its previous transaction, which alone would hold the attempt back with
-        // "Sign Anyway" offered; waiving that could not make these outputs affordable.
+    fun aTransactionThatCanNeverBeValidIsReportedAsSuch() {
+        // Input 1 lacks its previous transaction, which alone would hold the attempt back; no
+        // previous transaction could make these outputs affordable, so that is the reason given.
         val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
         val psbt = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1, withPrevTx = false)), listOf(TxOut(Satoshi(250_000), payee)))
 
-        for (trustWitnessUtxo in listOf(false, true)) {
-            val refusals = refusalsWithNothingSigned(sign(psbt, trustWitnessUtxo))
-            assertTrue("$refusals", refusals.isNotEmpty() && refusals.all { it is InputSigningRefusal.Other })
-        }
+        val refusals = refusalsWithNothingSigned(sign(psbt))
+        assertTrue("$refusals", refusals.isNotEmpty() && refusals.all { it is InputSigningRefusal.Other })
     }
 
     @Test

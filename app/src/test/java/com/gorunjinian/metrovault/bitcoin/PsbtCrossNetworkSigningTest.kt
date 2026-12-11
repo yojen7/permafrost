@@ -78,7 +78,7 @@ class PsbtCrossNetworkSigningTest {
         val path = KeyPath(accountPath)
         val result = PsbtSigner.signParsedPsbt(
             psbt, master, master.derivePrivateKey(path), scriptType,
-            isTestnet = isTestnet, accountPath = path, trustWitnessUtxo = false,
+            isTestnet = isTestnet, accountPath = path,
         )
         return when (result) {
             is Either.Left -> 0

@@ -18,7 +18,6 @@ import com.gorunjinian.vaultovich.Satoshi
 import com.gorunjinian.vaultovich.Script
 import com.gorunjinian.vaultovich.ScriptFlags
 import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.SigHash
 import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.TxId
 import com.gorunjinian.vaultovich.TxIn
@@ -35,9 +34,8 @@ import org.junit.Test
  *
  * The BIP-143 fee attack needs two or more inputs and two signing rounds, so a single-input
  * transaction signs without `PSBT_IN_NON_WITNESS_UTXO`. A multi-input transaction that omits it
- * is refused with nothing signed — releasing the inputs that *could* be signed would hand out the
- * first round of the attack — until the user waives the check with "Sign Anyway", which relaxes
- * that one rule and nothing else.
+ * is refused with nothing signed: releasing the inputs that *could* be signed would hand out the
+ * first round of the attack. Permafrost has no override.
  */
 class PsbtSignerPolicyTest {
 
@@ -83,9 +81,9 @@ class PsbtSignerPolicyTest {
         return Psbt(Global(0, tx, emptyList(), emptyList()), inputs, listOf(output))
     }
 
-    private fun sign(psbt: Psbt, trustWitnessUtxo: Boolean = false) = PsbtSigner.signParsedPsbt(
+    private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
         psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = true, accountPath = accountPath, trustWitnessUtxo = trustWitnessUtxo,
+        isTestnet = true, accountPath = accountPath,
     )
 
     @Test
@@ -123,7 +121,7 @@ class PsbtSignerPolicyTest {
     }
 
     @Test
-    fun multiInputWithPreviousTransactionsSignsWithoutTheOverride() {
+    fun multiInputWithPreviousTransactionsSigns() {
         val (a, b) = listOf(coin(0), coin(1))
         val result = sign(psbtOf(listOf(a, b), listOf(input(a, 0, withPrevTx = true), input(b, 1, withPrevTx = true))))
 
@@ -134,34 +132,15 @@ class PsbtSignerPolicyTest {
     }
 
     @Test
-    fun signAnywaySignsEveryInputWithoutPreviousTransactions() {
-        val (a, b) = listOf(coin(0), coin(1))
-        val psbt = psbtOf(listOf(a, b), listOf(input(a, 0, withPrevTx = false), input(b, 1, withPrevTx = false)))
-
-        val result = sign(psbt, trustWitnessUtxo = true)
-
-        assertTrue("the override must sign: $result", result is Either.Right)
-        val signed = (result as Either.Right).value
-        assertTrue(signed.refusals.isEmpty())
-        assertTrue(signed.psbt.inputs.all { it.partialSigs.isNotEmpty() })
-    }
-
-    @Test
-    fun theOverrideWaivesNothingElse() {
-        // SIGHASH_NONE is well-defined but outside the policy: still refused, and only that input.
-        val (a, b) = listOf(coin(0), coin(1))
-        val psbt = psbtOf(
-            listOf(a, b),
-            listOf(input(a, 0, withPrevTx = false, sighash = SigHash.SIGHASH_NONE), input(b, 1, withPrevTx = false))
-        )
-
-        val result = sign(psbt, trustWitnessUtxo = true)
-
-        assertTrue("$result", result is Either.Right)
-        val signed = (result as Either.Right).value
-        assertTrue(signed.refusals.single() is InputSigningRefusal.SighashNotAllowed)
-        assertTrue(signed.psbt.inputs[0].partialSigs.isEmpty())
-        assertTrue(signed.psbt.inputs[1].partialSigs.isNotEmpty())
+    fun noSigningCallTakesAnOverride() {
+        // "Sign Anyway" is gone: isTestnet is the only flag the signing entry points take
+        // signParsedPsbt is internal, so its JVM name carries the module; lambdas are left out
+        val entryPoint = Regex("(signPsbt|signParsedPsbt)(\\\$app_\\w+)?")
+        val entryPoints = PsbtSigner::class.java.declaredMethods.filter { entryPoint.matches(it.name) }
+        assertTrue("signing entry points found", entryPoints.isNotEmpty())
+        for (method in entryPoints) {
+            assertEquals(method.toString(), 1, method.parameterTypes.count { it == java.lang.Boolean.TYPE })
+        }
     }
 
     // ========== Inputs passed off as someone else's ==========
@@ -223,7 +202,7 @@ class PsbtSignerPolicyTest {
                 }.isSuccess
                 assertFalse("[$disguise] the rounds' signatures make a valid transaction paying 1,005,000 sat in fees", spendsBoth)
             }
-            // Each round is held back, in the one way "Sign Anyway" can waive after its warning
+            // Each round is held back for its missing previous transaction
             assertTrue("[$disguise] round 1: $round1", round1 is Either.Left)
             assertTrue("[$disguise] round 2: $round2", round2 is Either.Left)
             assertEquals(listOf(InputSigningRefusal.MissingPreviousTransaction(1)), refusals(round1))

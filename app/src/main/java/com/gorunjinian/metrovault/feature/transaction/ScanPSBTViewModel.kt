@@ -20,7 +20,6 @@ import com.gorunjinian.metrovault.domain.service.scan.CompletedScan
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.feature.scan.mismatchMessage
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
-import com.gorunjinian.metrovault.feature.transaction.components.formatAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,12 +33,14 @@ import kotlinx.coroutines.withContext
 private const val TAG = "ScanPSBTViewModel"
 
 /**
- * Appended to a refusal the user may waive with "Sign Anyway": when the override is safe. Signing
- * the same inputs twice is the one habit that turns the missing data into an exploitable attack.
+ * Appended to a refusal for missing previous transactions. Permafrost has no override: the way on
+ * is a PSBT that carries them, which Sparrow exports for a keystore it knows as a Krux.
  */
-private const val SIGN_ANYWAY_NOTE =
-    "Sign anyway only if you have not signed any of these inputs before, in this or any other " +
-        "PSBT. Signing the same inputs twice enables a fee attack."
+private const val PREVIOUS_TRANSACTIONS_NOTE =
+    "Permafrost signs a transaction with more than one input only when the PSBT carries the " +
+        "previous transaction of every input. In Sparrow, import this wallet's keystore through the " +
+        "Krux pane (Airgapped Hardware Wallet, then Krux), so the PSBTs it exports include them, and " +
+        "export this PSBT again."
 
 private const val QR_FAILED = "Couldn't draw that QR code. The previous one is still shown."
 
@@ -52,13 +53,13 @@ private const val EXPECTED = "a transaction to sign"
  */
 private const val SIGN_IN_SIGN_MESSAGE = "Sign it from Sign/Verify Message, which shows you the message first."
 
-/** Whether "Sign Anyway" may waive this refusal: only previous transactions are missing. */
-internal val Wallet.PsbtSigningResult.Failure.canSignAnyway: Boolean
+/** Whether this refusal is for missing previous transactions. */
+internal val Wallet.PsbtSigningResult.Failure.missesPreviousTransactions: Boolean
     get() = refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }
 
-/** What the review shows for this refusal; one the user may waive says when waiving is safe. */
+/** What the review shows for this refusal; missing previous transactions say how to get them. */
 internal val Wallet.PsbtSigningResult.Failure.reviewMessage: String
-    get() = if (canSignAnyway) "$message\n\n$SIGN_ANYWAY_NOTE" else message
+    get() = if (missesPreviousTransactions) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
 
 /**
  * The Sign PSBT flow: a scanned PSBT is reviewed, signed, and shown as a QR again, as the signed
@@ -85,7 +86,6 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
          * @property signBlockedReason Why signing is blocked ([Wallet.signingBlockedReason]: an
          *   unverified multisig wallet, or an output posing as its change). Checked before any
          *   cosigner seed is asked for; [Wallet.signPsbt] checks again
-         * @property signAnywayAvailable The last attempt was refused for a check the user may waive
          * @property cosignersToScan The multisig cosigners whose seed the user keeps off the phone
          *   ([Wallet.getCosignersToScan]); signing asks for one of them first
          * @property hasSavedKeys The multisig wallet has saved keys, which can sign without a seed
@@ -97,7 +97,6 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
             val signBlockedReason: String?,
             val isSigning: Boolean = false,
             val error: String = "",
-            val signAnywayAvailable: Boolean = false,
             val cosignersToScan: List<CosignerInfo> = emptyList(),
             val hasSavedKeys: Boolean = false
         ) : Stage
@@ -107,13 +106,11 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
          * signing only. Scanned after the review, so the seed is in memory as briefly as possible.
          *
          * @property review The review signing started from, and returns to
-         * @property trustWitnessUtxo What the user chose for this attempt ("Sign Anyway")
          * @property seedAwaitingPassphrase A scanned seed that is no cosigner on its own and may
          *   need its passphrase
          */
         data class ScanningCosignerSeed(
             val review: Reviewing,
-            val trustWitnessUtxo: Boolean,
             val isSigning: Boolean = false,
             val error: String = "",
             val seedAwaitingPassphrase: ScannedPayload.Seed? = null
@@ -200,30 +197,28 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
-     * Signs the PSBT under review. The first attempt is always strict; [trustWitnessUtxo] is the
-     * user's explicit "Sign Anyway" for a multi-input segwit v0 PSBT that omits its previous
-     * transactions (see `PsbtSigner`). A multisig wallet with cosigners held off the phone asks
-     * for one's seed first, every attempt: nothing of a seed outlives its signing.
+     * Signs the PSBT under review. A multisig wallet with cosigners held off the phone asks for
+     * one's seed first, every attempt: nothing of a seed outlives its signing.
      */
-    fun sign(trustWitnessUtxo: Boolean) {
-        // What every outcome builds on: the previous attempt's error and "Sign Anyway" are gone
+    fun sign() {
+        // What every outcome builds on: the previous attempt's error is gone
         val review = (_uiState.value.stage as? Stage.Reviewing ?: return)
-            .copy(isSigning = false, error = "", signAnywayAvailable = false)
+            .copy(isSigning = false, error = "")
         // Blocked by the signing gates: no seed is asked for (the button is disabled too)
         if (review.signBlockedReason != null) return
         work?.cancel()
         if (review.cosignersToScan.isNotEmpty()) {
-            setStage(Stage.ScanningCosignerSeed(review, trustWitnessUtxo))
+            setStage(Stage.ScanningCosignerSeed(review))
             return
         }
-        signWith(review, trustWitnessUtxo)
+        signWith(review)
     }
 
-    private fun signWith(review: Stage.Reviewing, trustWitnessUtxo: Boolean) {
+    private fun signWith(review: Stage.Reviewing) {
         setStage(review.copy(isSigning = true))
         work?.cancel()
         work = viewModelScope.launch {
-            val signing = inBackground("Signing") { wallet.signPsbt(review.psbt, trustWitnessUtxo) }
+            val signing = inBackground("Signing") { wallet.signPsbt(review.psbt) }
             setStage(outcome(review, signing))
         }
     }
@@ -233,12 +228,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         val state = _uiState.value
         return when (signing) {
             null -> review.copy(error = "Something went wrong while signing. Try again.")
-            is Wallet.PsbtSigningResult.Failure -> review.copy(
-                // Before waiving, the fee is what to check, and its card may be scrolled out of view
-                error = signing.reviewMessage + (review.details.fee?.takeIf { signing.canSignAnyway }
-                    ?.let { "\n\nFee the PSBT declares (unverified): ${formatAmount(it, showInSats = true)}" } ?: ""),
-                signAnywayAvailable = signing.canSignAnyway
-            )
+            is Wallet.PsbtSigningResult.Failure -> review.copy(error = signing.reviewMessage)
             is Wallet.PsbtSigningResult.Success -> {
                 val shown = inBackground("Drawing the signed PSBT") {
                     val canFinalize = wallet.canFinalize(signing.signedPsbt)
@@ -288,7 +278,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     fun signWithoutCosignerSeed() {
         val waiting = _uiState.value.stage as? Stage.ScanningCosignerSeed ?: return
         if (!waiting.review.hasSavedKeys) return
-        signWith(waiting.review, waiting.trustWitnessUtxo)
+        signWith(waiting.review)
     }
 
     /** Back to the review, with no seed scanned. */
@@ -309,7 +299,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         work?.cancel()
         work = viewModelScope.launch {
             val signing = inBackground("Signing") {
-                wallet.signPsbt(waiting.review.psbt, waiting.trustWitnessUtxo, CosignerSeed(seed.words, passphrase))
+                wallet.signPsbt(waiting.review.psbt, CosignerSeed(seed.words, passphrase))
             }
             val seedError = (signing as? Wallet.PsbtSigningResult.Failure)?.takeIf {
                 it.error == SigningError.SEED_NOT_A_COSIGNER || it.error == SigningError.SEED_KEY_MISMATCH

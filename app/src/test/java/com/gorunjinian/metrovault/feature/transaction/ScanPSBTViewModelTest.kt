@@ -90,26 +90,16 @@ class ScanPSBTViewModelTest {
     )
 
     @Test
-    fun onlyMissingPreviousTransactionsCanBeSignedAnyway() {
+    fun missingPreviousTransactionsPointToSparrowsKruxImport() {
         val missing = failure(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.KeyMismatch(1))
-        assertTrue(missing.canSignAnyway)
+        assertTrue(missing.missesPreviousTransactions)
         assertTrue(missing.reviewMessage.startsWith("Refused.\n\n"))
-        assertTrue(
-            "says when waiving is safe",
-            "not signed any of these inputs before, in this or any other PSBT" in missing.reviewMessage
-        )
+        assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Krux pane" in missing.reviewMessage)
+        assertFalse("offers no override", "anyway" in missing.reviewMessage.lowercase())
 
         for (other in listOf(failure(InputSigningRefusal.KeyMismatch(0)), failure())) {
-            assertFalse(other.canSignAnyway)
+            assertFalse(other.missesPreviousTransactions)
             assertEquals("Refused.", other.reviewMessage)
         }
-    }
-
-    @Test
-    fun theSignAnywayNoteSaysWhatSigningTwiceRisks() {
-        // "Sign Anyway" is what a disguised input of the wallet's own (a two-round fee attack) is
-        // refused with, so the note is the last thing between the user and a second signature
-        val note = failure(InputSigningRefusal.MissingPreviousTransaction(0)).reviewMessage
-        assertTrue(note, "Signing the same inputs twice enables a fee attack." in note)
     }
 }
