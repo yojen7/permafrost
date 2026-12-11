@@ -28,8 +28,8 @@ class CoordinatorExportManager(
 
     /**
      * Single-account export for [accountNumber] under [state]'s own purpose. The active account
-     * reuses its cached public key, so xpub-only stateless wallets can still export it; other
-     * accounts are derived from the master key when one is loaded.
+     * reuses its cached public key; other accounts are derived from the master key when one is
+     * loaded.
      */
     fun buildExport(state: WalletState, accountNumber: Int): CoordinatorExportResult {
         val accountPublicKey = getAccountPublicKeyForAccount(state, accountNumber)

@@ -60,8 +60,6 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
      */
     suspend fun routeAfterSessionEnd(): String {
         AppLog.d(TAG) { "No session - choosing between unlock and setup" }
-        // Wipe stateless wallet on session lock
-        wallet.wipeStatelessWallet()
         val provisioned = withContext(Dispatchers.IO) {
             if (secureStorage.hasMainPassword()) {
                 true

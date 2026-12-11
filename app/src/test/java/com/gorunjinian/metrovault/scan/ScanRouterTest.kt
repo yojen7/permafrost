@@ -5,6 +5,7 @@ import com.gorunjinian.metrovault.data.model.CosignerInfo
 import com.gorunjinian.metrovault.data.model.MultisigConfig
 import com.gorunjinian.metrovault.data.model.MultisigScriptType
 import com.gorunjinian.metrovault.data.model.WalletMetadata
+import com.gorunjinian.metrovault.data.model.WalletKind
 import com.gorunjinian.metrovault.data.model.WalletProfile
 import com.gorunjinian.metrovault.domain.service.bitcoin.SignMessageRequest
 import com.gorunjinian.metrovault.domain.service.scan.ChooseReason
@@ -212,14 +213,14 @@ class ScanRouterTest {
     }
 
     @Test
-    fun statelessWalletIsTheActiveTarget() {
-        val stateless = ScanWallet(
+    fun anOpenWalletWithoutAStoredRecordIsStillTheActiveTarget() {
+        val unread = ScanWallet(
             id = null,
-            profile = WalletProfile.stateless("m/84'/0'/0'"),
+            profile = WalletProfile(WalletKind.SINGLE_SIG),
             isTestnet = false,
             fingerprints = setOf("44444444")
         )
-        val action = router.route(psbt("44444444"), ScanContext(vault, stateless)).expect<ScanAction.SignPsbt>()
+        val action = router.route(psbt("44444444"), ScanContext(vault, unread)).expect<ScanAction.SignPsbt>()
 
         assertEquals(WalletTarget.ActiveWallet, action.target)
         assertEquals(KeyMatch.MATCHED, action.keyMatch)

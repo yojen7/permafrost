@@ -50,7 +50,6 @@ import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.manager.CoordinatorExportManager
 import com.gorunjinian.metrovault.domain.manager.LocalCosignerCheck
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
-import com.gorunjinian.metrovault.domain.manager.StatelessWalletManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
 import com.gorunjinian.metrovault.domain.manager.WalletSessionManager
@@ -98,7 +97,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     private val passphraseManager = PassphraseManager(secureStorage, bitcoinService)
     private val sessionManager = WalletSessionManager(secureStorage, passphraseManager)
     private val accountManager = WalletAccountManager(secureStorage, walletList)
-    private val statelessWalletManager = StatelessWalletManager(bitcoinService)
     private val signingService = WalletSigningService(secureStorage, bitcoinService, multisigChangeValidator)
     private val keyEncodingService = KeyEncodingService()
     private val coordinatorExportManager =
@@ -166,10 +164,9 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
 
     /**
      * Emergency wipe - clears all sensitive data immediately.
-     * Also wipes any active stateless wallet and any scan not yet handed over.
+     * Also wipes any scan not yet handed over.
      */
     fun emergencyWipe() {
-        wipeStatelessWallet()
         scanHandoff.clear()
         sessionManager.emergencyWipe { clearSession() }
     }
@@ -280,10 +277,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      * Delegates to WalletRepository for loading logic.
      */
     suspend fun openWallet(walletId: String, showLoading: Boolean = true): Boolean {
-        // Exactly one wallet is ever active: opening a persisted wallet disposes any stateless one,
-        // so signing/address generation can never fall through to the wrong keys.
-        statelessWalletManager.wipe()
-
         // Already loaded and active
         if (walletStates.containsKey(walletId) && activeWalletId == walletId) {
             return true
@@ -310,8 +303,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
 
     fun setActiveWallet(walletId: String): Boolean {
         return if (walletStates.containsKey(walletId)) {
-            // Exactly one wallet is ever active: a persisted wallet displaces any stateless one
-            statelessWalletManager.wipe()
             activeWalletId = walletId
             AppLog.d(TAG) { "Active wallet set" }
             true
@@ -321,18 +312,8 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         }
     }
 
-    /**
-     * Gets the active wallet state.
-     * Falls back to stateless wallet if no persisted wallet is active.
-     */
-    fun getActiveWalletState(): WalletState? {
-        // First try persisted wallet
-        val persistedState = walletRepository.getActiveWalletState(activeWalletId)
-        if (persistedState != null) return persistedState
-        
-        // Fall back to stateless wallet if active
-        return statelessWalletManager.get()
-    }
+    /** Gets the active wallet state. */
+    fun getActiveWalletState(): WalletState? = walletRepository.getActiveWalletState(activeWalletId)
 
     // ==================== Wallet Operations ====================
 
@@ -403,14 +384,8 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
             onOpenWallet = { openWallet(it) }
         )
 
-    /**
-     * Get active account number for active wallet. A stateless wallet has no metadata, so its
-     * account comes from its derivation path.
-     */
-    fun getActiveAccountNumber(): Int {
-        statelessWalletManager.get()?.let { return DerivationPaths.getAccountNumber(it.derivationPath) }
-        return accountManager.getActiveAccountNumber(activeWalletId)
-    }
+    /** Get active account number for active wallet. */
+    fun getActiveAccountNumber(): Int = accountManager.getActiveAccountNumber(activeWalletId)
 
     /**
      * Rename an account's display name.
@@ -419,22 +394,15 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     suspend fun renameAccount(walletId: String, accountNumber: Int, newName: String): Boolean =
         accountManager.renameAccount(walletId, accountNumber, newName, isDecoyMode)
 
-    /**
-     * Addresses-screen start indices (receive, change) for the active wallet's active account.
-     * Stateless wallets have no metadata to read from and always start at 0.
-     */
-    fun getAddressStartIndices(): Pair<Int, Int> {
-        if (statelessWalletManager.get() != null) return 0 to 0
-        return accountManager.getAddressStartIndices(activeWalletId)
-    }
+    /** Addresses-screen start indices (receive, change) for the active wallet's active account. */
+    fun getAddressStartIndices(): Pair<Int, Int> = accountManager.getAddressStartIndices(activeWalletId)
 
     /**
      * Persist Addresses-screen start indices for the active wallet's active account.
-     * Returns false for stateless wallets, which have nowhere to store the preference;
-     * the screen then keeps the values for the current visit only.
+     * Returns false when no wallet is open or the metadata can't be saved; the screen then keeps
+     * the values for the current visit only.
      */
     suspend fun setAddressStartIndices(receiveStart: Int, changeStart: Int): Boolean {
-        if (statelessWalletManager.get() != null) return false
         val walletId = activeWalletId ?: return false
         return accountManager.setAddressStartIndices(
             walletId, getActiveAccountNumber(), receiveStart, changeStart, isDecoyMode
@@ -451,12 +419,10 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     /**
      * Wipe all wallet keys from memory but keep metadata list.
      * Use when navigating away from wallet screens (security).
-     * Resets RAM to same state as fresh app launch, which includes disposing
-     * the in-memory stateless wallet: returning Home is "done with the wallet".
+     * Resets RAM to same state as fresh app launch: returning Home is "done with the wallet".
      * Delegates to WalletRepository.
      */
     fun unloadAllWalletKeys() {
-        statelessWalletManager.wipe()
         scanHandoff.clear()
         walletRepository.unloadAllWalletKeys()
         activeWalletId = null
@@ -468,52 +434,29 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      * Delegates to WalletRepository.
      */
     fun unloadAllWallets() {
-        statelessWalletManager.wipe()
         scanHandoff.clear()
         walletRepository.unloadAllWallets()
         activeWalletId = null
     }
 
-    // ==================== Stateless Wallet (delegated to StatelessWalletManager) ====================
-    
-    /** Computes the master fingerprint for a mnemonic without modifying any state. */
-    fun computeFingerprintOnly(
-        mnemonic: List<String>,
-        passphrase: String = "",
-        derivationPath: String
-    ): String? = statelessWalletManager.computeFingerprintOnly(mnemonic, passphrase, derivationPath)
-    
-    /**
-     * Creates a stateless wallet from mnemonic and passphrase (memory-only).
-     * Any loaded persisted wallet is unloaded first so exactly one wallet is ever active.
-     */
-    fun createStatelessWallet(
-        mnemonic: List<String>,
-        passphrase: String = "",
-        derivationPath: String
-    ): WalletState? {
-        unloadAllWalletKeys()
-        return statelessWalletManager.create(mnemonic, passphrase, derivationPath)
-    }
-    
-    /** Wipes the stateless wallet from memory. */
-    fun wipeStatelessWallet() = statelessWalletManager.wipe()
-    
-    /** Gets unified wallet info for the currently active wallet. */
-    fun getActiveWalletInfo(metadata: WalletMetadata?): StatelessWalletManager.ActiveWalletInfo =
-        statelessWalletManager.getActiveWalletInfo(metadata)
+    /** The open wallet's account, path and account list, for the export screens. */
+    data class ActiveWalletInfo(
+        val accountNumber: Int,
+        val derivationPath: String,
+        val accounts: List<Int>
+    )
+
+    /** [ActiveWalletInfo] for the open wallet, read from its [metadata]. */
+    fun getActiveWalletInfo(metadata: WalletMetadata?): ActiveWalletInfo = ActiveWalletInfo(
+        accountNumber = metadata?.activeAccountNumber ?: 0,
+        derivationPath = metadata?.derivationPath ?: "",
+        accounts = metadata?.accounts?.sorted() ?: listOf(0)
+    )
 
     // ==================== Bitcoin Operations ====================
 
     /** Check if the active wallet is a testnet wallet */
     fun isActiveWalletTestnet(): Boolean {
-        // Check stateless wallet first
-        val statelessState = statelessWalletManager.get()
-        if (statelessState != null) {
-            return DerivationPaths.isTestnet(statelessState.derivationPath)
-        }
-        
-        // Fall back to persisted wallet
         val walletId = activeWalletId ?: return false
         val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return false
 
@@ -599,26 +542,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
             return PsbtSigningResult.Failure(WalletSigningService.SigningError.MESSAGE_SIGNING_REQUEST, MessageSigningShape.REFUSAL)
         }
 
-        // Check for stateless wallet first (no activeWalletId needed)
-        val statelessState = statelessWalletManager.get()
-        if (statelessState != null) {
-            val isTestnet = DerivationPaths.isTestnet(statelessState.derivationPath)
-            val result = signingService.signSingleSig(psbtString, statelessState, isTestnet, trustWitnessUtxo, messageSigning)
-            return when (result) {
-                is WalletSigningService.SigningResult.Success ->
-                    PsbtSigningResult.Success(
-                        signedPsbt = result.signedPsbt,
-                        alternativePathsUsed = result.alternativePathsUsed,
-                        usedAddressLookupFallback = result.usedAddressLookupFallback,
-                        addressLookupInputIndices = result.addressLookupInputIndices,
-                        refusals = result.refusals,
-                    )
-                is WalletSigningService.SigningResult.Failure ->
-                    PsbtSigningResult.Failure(result.error, result.message, result.refusals)
-            }
-        }
-        
-        // Fall back to persisted wallet
         val activeMetadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) }
             ?: return PsbtSigningResult.Failure(
                 WalletSigningService.SigningError.NO_ACTIVE_WALLET,
@@ -718,7 +641,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         val parsed = PsbtUtils.parsePsbt(psbtString)
         parsed?.let(SilentPaymentFieldGate::refusal)?.let { return it }
         if (parsed?.let(MessageSigningShape::matches) == true) return MessageSigningShape.REFUSAL
-        if (statelessWalletManager.get() != null) return null
         val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } ?: return null
         return multisigGateFailure(metadata, psbtString)?.message
     }
@@ -752,18 +674,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         offset: Int = 0,
         isChange: Boolean = false
     ): List<BitcoinAddress>? {
-        // Check for stateless wallet first (no activeWalletId needed)
-        val statelessState = statelessWalletManager.get()
-        if (statelessState != null) {
-            val isTestnet = DerivationPaths.isTestnet(statelessState.derivationPath)
-            val accountPublicKey = statelessState.getAccountPublicKey() ?: return null
-            val scriptType = getScriptType(statelessState.derivationPath)
-            return (0 until count).mapNotNull { i ->
-                bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, scriptType, isTestnet)
-            }
-        }
-        
-        // Fall back to persisted wallet
         val walletId = activeWalletId ?: return null
         val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return null
         val isTestnet = isActiveWalletTestnet()
@@ -793,16 +703,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     }
 
     fun checkAddressBelongsToWallet(address: String): AddressCheckResult? {
-        // Check for stateless wallet first
-        val statelessState = statelessWalletManager.get()
-        if (statelessState != null) {
-            val isTestnet = DerivationPaths.isTestnet(statelessState.derivationPath)
-            val accountPublicKey = statelessState.getAccountPublicKey() ?: return null
-            val scriptType = getScriptType(statelessState.derivationPath)
-            return bitcoinService.checkAddressBelongsToWallet(address, accountPublicKey, scriptType, isTestnet)
-        }
-        
-        // Fall back to persisted wallet
         val walletId = activeWalletId ?: return null
         val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return null
         val isTestnet = isActiveWalletTestnet()
@@ -837,17 +737,14 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      * order as [checkAddressBelongsToWallet]. Null when there is no account to verify against.
      */
     private fun outputOwnershipCheck(psbt: Psbt): ((Int) -> OutputOwnership)? {
-        val statelessState = statelessWalletManager.get()
-        if (statelessState == null) {
-            val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } ?: return null
-            if (metadata.isMultisig) {
-                val account = metadata.multisigConfig?.let { multisigAddressService.toMultisigAccount(it) }
-                    ?: return null
-                return { index -> psbt.verifyOutput(index, account) }
-            }
+        val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } ?: return null
+        if (metadata.isMultisig) {
+            val account = metadata.multisigConfig?.let { multisigAddressService.toMultisigAccount(it) }
+                ?: return null
+            return { index -> psbt.verifyOutput(index, account) }
         }
 
-        val state = statelessState ?: getActiveWalletState() ?: return null
+        val state = getActiveWalletState() ?: return null
         val master = state.getMasterPrivateKey() ?: return null
         val accountKey = state.getAccountPublicKey() ?: return null
         val account = runCatching {
@@ -870,8 +767,8 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      */
     suspend fun getActiveScanWallet(): ScanWallet? = withContext(Dispatchers.Default) {
         val profile = getActiveWalletProfile() ?: return@withContext null
-        // A stateless wallet has no stored record; a stored one's fills in whatever isn't loaded
-        val stored = if (profile.isStateless) null else activeWalletId
+        // The stored record fills in whatever isn't loaded
+        val stored = activeWalletId
             ?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) }
             ?.let { ScanWallet.of(it) }
         val loadedFingerprints = when (profile.kind) {
@@ -899,7 +796,7 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      */
     fun checkExtendedKeys(keys: List<ScannedExtendedKey>): List<KeyCheck>? {
         if (getActiveWalletProfile()?.kind != WalletKind.SINGLE_SIG) return null
-        val state = statelessWalletManager.get() ?: getActiveWalletState() ?: return null
+        val state = getActiveWalletState() ?: return null
         val master = state.getMasterPrivateKey() ?: return null
         return runCatching {
             val wallet = KeyCheckWallet(
@@ -931,7 +828,7 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
                 checkAddressBelongsToWallet(address)?.takeIf { it.belongs }?.let { address to it }
             }.toMap()
         }
-        val state = statelessWalletManager.get() ?: getActiveWalletState() ?: return emptyMap()
+        val state = getActiveWalletState() ?: return emptyMap()
         val accountPublicKey = state.getAccountPublicKey() ?: return emptyMap()
         return bitcoinService.findAddresses(
             addresses,
@@ -956,9 +853,8 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     /**
      * Builds a watch-only coordinator export for an arbitrary [accountNumber] under the active
      * wallet's purpose. No mnemonic, seed bytes, private descriptor, or extended private key is
-     * passed into the export service. The active account reuses its cached public key, so
-     * xpub-only stateless wallets can still export it; other accounts are derived from the
-     * master key when one is loaded.
+     * passed into the export service. The active account reuses its cached public key; other
+     * accounts are derived from the master key when one is loaded.
      */
     fun getCoordinatorExportForAccount(accountNumber: Int): CoordinatorExportResult {
         if (isActiveMultisig()) {
@@ -1076,7 +972,7 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
 
     /**
      * The active wallet's master key, or null when there is none to export from: no wallet open,
-     * a multisig wallet, or an xpub-only stateless wallet.
+     * or a multisig wallet.
      */
     private fun activeMasterKey(): ActiveMasterKey? {
         val state = getActiveWalletState() ?: return null
@@ -1106,12 +1002,8 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         return metadata?.derivationPath
     }
 
-    /**
-     * What the active wallet is and which features it offers, or null when no wallet is open.
-     * Stateless first, like [isActiveWalletTestnet]: a stateless wallet has no metadata.
-     */
+    /** What the active wallet is and which features it offers, or null when no wallet is open. */
     fun getActiveWalletProfile(): WalletProfile? {
-        statelessWalletManager.get()?.let { return WalletProfile.stateless(it.derivationPath) }
         val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } ?: return null
         return WalletProfile.of(metadata)
     }
@@ -1124,14 +1016,12 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
      * ([MultisigConfig.externalCosigners]); empty for any other wallet, or none open.
      */
     fun getCosignersToScan(): List<CosignerInfo> {
-        if (statelessWalletManager.get() != null) return emptyList()
         val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } ?: return emptyList()
         return metadata.multisigConfig?.takeIf { metadata.isMultisig }?.externalCosigners.orEmpty()
     }
 
     /** Whether the open multisig wallet has saved keys, which sign without scanning anything. */
     fun activeMultisigHasSavedKeys(): Boolean {
-        if (statelessWalletManager.get() != null) return false
         val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } ?: return false
         return metadata.isMultisig && metadata.keyIds.isNotEmpty()
     }

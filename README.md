@@ -35,6 +35,9 @@ same.
   key screen, no account or BIP48 xprv and no spending descriptor. Account
   keys and descriptors are exported public only. The seed phrase screen and
   its SeedQR stay, behind the warning and the password.
+- Stateless wallets: no Import Stateless and no memory-only wallet. Every
+  wallet is stored in the vault; a scanned seed is imported or opens the
+  wallet already made from it.
 
 ## Building
 

@@ -54,7 +54,7 @@ fun WalletPickerSheet(
 }
 
 /**
- * Asks whether a scanned seed becomes a wallet in the vault or opens for this session only.
+ * Offers to import a scanned seed as a wallet in the vault.
  *
  * @param duplicateMessage Set when the seed is already in the vault
  * @param onOpenExisting Opens the wallet already made from the seed; null when there is none
@@ -63,22 +63,18 @@ fun WalletPickerSheet(
 fun SeedImportSheet(
     duplicateMessage: String?,
     onImport: () -> Unit,
-    onOpenStateless: () -> Unit,
     onOpenExisting: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
     ScanChoiceSheet(title = "Wallet Seed", onDismiss = onDismiss) {
         if (duplicateMessage != null) SheetMessage(duplicateMessage, isWarning = true)
         Text(
-            text = "Import it as a new wallet, or open it for this session only without saving it.",
+            text = "Import it as a new wallet.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
             Text("Import Wallet")
-        }
-        OutlinedButton(onClick = onOpenStateless, modifier = Modifier.fillMaxWidth()) {
-            Text("Open Stateless")
         }
         if (onOpenExisting != null) {
             TextButton(onClick = onOpenExisting, modifier = Modifier.fillMaxWidth()) {

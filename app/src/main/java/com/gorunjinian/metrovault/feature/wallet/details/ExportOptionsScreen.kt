@@ -107,7 +107,7 @@ fun ExportOptionsScreen(
             // Separates the exports above from the recovery material below
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-            // View Seed Phrase (hidden for stateless wallets)
+            // View Seed Phrase
             if (supports(WalletFeature.SEED_PHRASE)) {
                 ActionCard(
                     icon = R.drawable.ic_privacy_tip,

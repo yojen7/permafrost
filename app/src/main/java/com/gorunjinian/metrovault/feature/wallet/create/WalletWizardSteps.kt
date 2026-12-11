@@ -34,7 +34,8 @@ import com.gorunjinian.metrovault.feature.scan.components.InlineScanner
 import com.gorunjinian.metrovault.feature.scan.mismatchMessage
 
 /**
- * Steps shared by the Create, Import, and Stateless wallet wizards.
+ * Steps of the Import wallet wizard. The Create and Stateless wizards that also used them are
+ * gone from Permafrost.
  *
  * Each wizard previously carried its own near-verbatim copy of the configuration
  * and passphrase steps; the differences that remain are expressed as parameters
@@ -304,7 +305,7 @@ private fun AccountNumberCard(
  * live fingerprint preview, and the submit button.
  *
  * @param savePassphraseLocally when null the "Don't save passphrase on device"
- *   toggle and its warning are omitted (stateless wallets never persist it).
+ *   toggle and its warning are omitted.
  * @param realtimeFingerprint the inline fingerprint card is hidden when empty.
  * @param showWriteDownReminder shows the "Write down your passphrase" card while
  *   a passphrase is entered (used when creating a brand-new passphrase).
@@ -538,7 +539,7 @@ internal fun Bip39PassphraseStep(
 
 /**
  * Seed phrase entry step: word chips fed by the secure on-screen keyboard, plus an
- * inline SeedQR scanner. Shared by the Import and Stateless wizards.
+ * inline SeedQR scanner, for the Import wizard.
  *
  * A scanned SeedQR of either supported length (12 or 24 words) is accepted regardless
  * of [expectedWordCount]; the caller receives the words via [onSeedQrScanned] and is

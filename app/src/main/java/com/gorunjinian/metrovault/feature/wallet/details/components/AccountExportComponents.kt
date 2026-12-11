@@ -53,7 +53,7 @@ class AccountExportState(
     val selectedAccountName: String get() = accountDisplayName(selectedAccountNumber)
 }
 
-/** Unified for both stateless and persistent wallets, initially selecting the active account. */
+/** The open wallet's accounts, initially selecting the active one. */
 @Composable
 fun rememberAccountExportState(wallet: Wallet): AccountExportState {
     val walletsList by wallet.wallets.collectAsState()
@@ -61,7 +61,6 @@ fun rememberAccountExportState(wallet: Wallet): AccountExportState {
     val activeWalletMetadata = remember(walletsList, walletId) {
         walletsList.find { it.id == walletId }
     }
-    // Get unified wallet info (handles stateless vs persistent internally)
     val walletInfo = wallet.getActiveWalletInfo(activeWalletMetadata)
     val selectedAccount = remember { mutableIntStateOf(walletInfo.accountNumber) }
     return AccountExportState(

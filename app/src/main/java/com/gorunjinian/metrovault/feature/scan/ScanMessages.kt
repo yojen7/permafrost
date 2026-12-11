@@ -39,7 +39,7 @@ fun ScanAction.unopenedMessage(payload: ScannedPayload, inWallet: Boolean): Stri
     is ScanAction.Rejected -> invalid.reason
 // Seeds are taken on Home only, by design, so this is no "yet"
     is ScanAction.ImportSeed if inWallet ->
-        "This QR code holds a wallet seed. Scan it from Home to import it or open it stateless."
+        "This QR code holds a wallet seed. Scan it from Home to import it."
 
     else -> "This QR code holds ${payload.label}, which the scanner can't open here yet."
 }

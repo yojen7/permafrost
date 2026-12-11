@@ -64,9 +64,8 @@ fun WalletDetailsScreen(
     val derivationPath = wallet.getActiveWalletDerivationPath()
     val isTestnet = DerivationPaths.isTestnet(derivationPath)
 
-    // What this wallet is and which features it offers. A stored wallet's profile follows the
-    // observed list, so an address-type switch re-renders this screen; a stateless one has no
-    // metadata and never changes kind while open. Null only if the wallet was closed underneath us.
+    // What this wallet is and which features it offers. The profile follows the observed list, so
+    // an address-type switch re-renders this screen. Null only if the wallet was closed underneath us.
     val profile = activeWalletMetadata?.let { WalletProfile.of(it) } ?: wallet.getActiveWalletProfile()
     fun supports(feature: WalletFeature) = profile?.supports(feature) == true
 
@@ -94,8 +93,6 @@ fun WalletDetailsScreen(
             )
         }
     }
-
-    val isStatelessWallet = profile?.isStateless == true
 
     // Calculated fingerprints for multi-sig local keys (reflects passphrase if entered)
     var calculatedKeyFingerprints by remember { mutableStateOf<List<com.gorunjinian.metrovault.domain.manager.PassphraseManager.CalculatedKeyFingerprint>>(emptyList()) }
@@ -149,22 +146,6 @@ fun WalletDetailsScreen(
                         ) {
                             Text(
                                 text = "Multi-Sig",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    // Stateless badge
-                    if (isStatelessWallet) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = "Stateless",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold

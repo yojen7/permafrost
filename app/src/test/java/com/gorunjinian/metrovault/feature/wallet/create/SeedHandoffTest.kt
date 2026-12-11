@@ -10,9 +10,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The import wizards opened with a seed that was already scanned. Both must behave alike: step 1
- * still asks for the address type, and going back to it doesn't lose words that can't be typed
- * again without scanning.
+ * The import wizard opened with a seed that was already scanned: step 1 still asks for the
+ * address type, and going back to it doesn't lose words that can't be typed again without
+ * scanning.
  */
 class SeedHandoffTest {
 
@@ -79,70 +79,6 @@ class SeedHandoffTest {
     @Test
     fun importIgnoresAScanThatIsNotASeed() {
         val viewModel = ImportWalletViewModel(Application())
-        val before = viewModel.uiState.value
-
-        viewModel.onScanHandedOver(CompletedScan(ScannedPayload.Text("hello"), "hello"))
-
-        assertEquals(before, viewModel.uiState.value)
-    }
-
-    // ==================== Stateless import ====================
-
-    @Test
-    fun statelessStartsAtStepOneWithTheWordsInPlace() {
-        for (words in listOf(words12, words24)) {
-            val viewModel = ImportStatelessViewModel(Application())
-            viewModel.onScanHandedOver(seed(words))
-
-            val state = viewModel.uiState.value
-            assertEquals(1, state.currentStep)
-            assertEquals(words, state.mnemonicWords)
-            assertEquals(words.size, state.expectedWordCount)
-            assertTrue(state.isMnemonicValid)
-            assertTrue(state.isSeedHandedOver)
-        }
-    }
-
-    @Test
-    fun statelessKeepsHandedOverWordsWhenGoingBackToStepOne() {
-        val viewModel = ImportStatelessViewModel(Application())
-        viewModel.onScanHandedOver(seed(words12))
-        viewModel.goToNextStep()
-
-        viewModel.goToPreviousStep()
-
-        assertEquals(1, viewModel.uiState.value.currentStep)
-        assertEquals(words12, viewModel.uiState.value.mnemonicWords)
-    }
-
-    @Test
-    fun statelessTreatsEditedWordsAsTyped() {
-        val viewModel = ImportStatelessViewModel(Application())
-        viewModel.onScanHandedOver(seed(words12))
-        viewModel.goToNextStep()
-
-        viewModel.clearMnemonic()
-        words12.drop(1).forEach { viewModel.addWord(it) }
-        assertFalse(viewModel.uiState.value.isSeedHandedOver)
-
-        viewModel.goToPreviousStep()
-        assertTrue(viewModel.uiState.value.mnemonicWords.isEmpty())
-    }
-
-    @Test
-    fun statelessStillClearsTypedWordsWhenGoingBackToStepOne() {
-        val viewModel = ImportStatelessViewModel(Application())
-        viewModel.goToNextStep()
-        words12.forEach { viewModel.addWord(it) }
-
-        viewModel.goToPreviousStep()
-
-        assertTrue(viewModel.uiState.value.mnemonicWords.isEmpty())
-    }
-
-    @Test
-    fun statelessIgnoresAScanThatIsNotASeed() {
-        val viewModel = ImportStatelessViewModel(Application())
         val before = viewModel.uiState.value
 
         viewModel.onScanHandedOver(CompletedScan(ScannedPayload.Text("hello"), "hello"))

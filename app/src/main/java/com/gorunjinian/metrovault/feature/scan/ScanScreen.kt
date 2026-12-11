@@ -42,7 +42,7 @@ private class WalletPicker(
     val onPick: (walletId: String) -> Unit
 )
 
-/** A scanned seed waiting for the user to import it or open it stateless. No toString: it holds the words. */
+/** A scanned seed waiting for the user to import it. No toString: it holds the words. */
 private class SeedChoice(val scan: CompletedScan, val existingWalletIds: List<String>)
 
 /**
@@ -51,15 +51,15 @@ private class SeedChoice(val scan: CompletedScan, val existingWalletIds: List<St
  *
  * - **In a wallet**, every action runs against the open wallet.
  * - **On Home**, a wallet action opens the wallet the scan names, or the one the user picks, once
- *   its passphrase is in ([HomeScanStep]). A seed asks whether to import it or open it stateless,
- *   and a raw transaction which network it's on. Backing out of any of these returns to Home.
+ *   its passphrase is in ([HomeScanStep]). A seed asks to be imported, and a raw transaction which
+ *   network it's on. Backing out of any of these returns to Home.
  *
  * Whatever no screen takes is explained under the camera, which keeps scanning.
  *
  * @param inWallet Opened inside a wallet, which every action then targets
  * @param onOpen Opens the screen that takes the action, handing it the scan: in the wallet open
  *   now, or with no wallet for an action that needs none. False when no screen takes it.
- * @param onImportSeed Opens the import wizard, or the stateless one, with the scanned seed
+ * @param onImportSeed Opens the import wizard with the scanned seed
  * @param onShowTransaction Opens the scanned transaction, with no wallet, on the network picked
  * @param onOpenWallet Opens Wallet Details for the wallet open now
  */
@@ -69,7 +69,7 @@ fun ScanScreen(
     inWallet: Boolean,
     onBack: () -> Unit,
     onOpen: (ScanAction, CompletedScan) -> Boolean,
-    onImportSeed: (stateless: Boolean, scan: CompletedScan) -> Unit,
+    onImportSeed: (scan: CompletedScan) -> Unit,
     onShowTransaction: (testnet: Boolean, scan: CompletedScan) -> Unit,
     onOpenWallet: () -> Unit
 ) {
@@ -191,11 +191,7 @@ fun ScanScreen(
             duplicateMessage = if (existing.isEmpty()) null else seedDuplicateMessage(existing.map { it.name }),
             onImport = {
                 seedChoice = null
-                onImportSeed(false, choice.scan)
-            },
-            onOpenStateless = {
-                seedChoice = null
-                onImportSeed(true, choice.scan)
+                onImportSeed(choice.scan)
             },
             onOpenExisting = if (existing.isEmpty()) null else {
                 {

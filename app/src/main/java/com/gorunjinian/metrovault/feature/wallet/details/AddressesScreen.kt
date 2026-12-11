@@ -64,8 +64,7 @@ fun AddressesScreen(
         selectedTabIndex = initialTabIndex
     }
 
-    // Configured start index per chain. Seeded from wallet metadata; for stateless wallets the
-    // persist call is a no-op and the values live only for this visit.
+    // Configured start index per chain, seeded from wallet metadata.
     val initialStarts = remember { wallet.getAddressStartIndices() }
     var receiveStartIndex by remember { mutableIntStateOf(initialStarts.first) }
     var changeStartIndex by remember { mutableIntStateOf(initialStarts.second) }
@@ -279,7 +278,7 @@ fun AddressesScreen(
                 showStartIndexDialog = false
                 receiveStartIndex = receive
                 changeStartIndex = change
-                // Returns false for stateless wallets, where the values above stay session-only.
+                // Returns false when the values can't be saved; they then stay session-only.
                 coroutineScope.launch { wallet.setAddressStartIndices(receive, change) }
             }
         )

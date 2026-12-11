@@ -28,10 +28,9 @@ import org.junit.Test
  */
 class ScanDestinationsTest {
 
-    private val singleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = false)
-    private val multisig = WalletProfile(WalletKind.MULTISIG, isStateless = false)
-    private val statelessSingleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = true)
-    private val profiles = listOf(singleSig, multisig, statelessSingleSig)
+    private val singleSig = WalletProfile(WalletKind.SINGLE_SIG)
+    private val multisig = WalletProfile(WalletKind.MULTISIG)
+    private val profiles = listOf(singleSig, multisig)
 
     private val here = WalletTarget.ActiveWallet
 
@@ -70,7 +69,6 @@ class ScanDestinationsTest {
         }
         assertEquals(Screen.CheckAddress.route, checkAddress.screenIn(singleSig))
         assertEquals(Screen.ImportMultisig.route, importMultisig.screenIn(singleSig))
-        assertEquals(Screen.ScanPSBT.route, signPsbt.screenIn(statelessSingleSig))
     }
 
     @Test
@@ -90,7 +88,6 @@ class ScanDestinationsTest {
     @Test
     fun `only a single-sig wallet checks a key, since the check derives from its seed`() {
         assertEquals(Screen.KeyCheck.createRoute(), checkKeys.screenIn(singleSig))
-        assertEquals(Screen.KeyCheck.createRoute(), checkKeys.screenIn(statelessSingleSig))
         assertNull(checkKeys.screenIn(multisig))
     }
 
@@ -207,7 +204,7 @@ class ScanDestinationsTest {
     fun `a seed scanned in a wallet is sent to Home, not promised for later`() {
         val seed = ScannedPayload.Seed(List(12) { "word$it" }, SeedFormat.WORDS)
         assertEquals(
-            "This QR code holds a wallet seed. Scan it from Home to import it or open it stateless.",
+            "This QR code holds a wallet seed. Scan it from Home to import it.",
             ScanAction.ImportSeed(seed, emptyList()).unopenedMessage(seed, inWallet = true)
         )
     }

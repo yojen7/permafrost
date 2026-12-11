@@ -65,7 +65,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.SeedQRScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SignMessageScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
-import com.gorunjinian.metrovault.feature.wallet.create.ImportStatelessScreen
 import com.gorunjinian.metrovault.feature.settings.AppearanceSettingsScreen
 import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
 import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
@@ -183,7 +182,6 @@ sealed class Screen(val route: String) {
     object SeedQR : Screen("seed_qr")
     object WalletKeys : Screen("wallet_keys")
     object LibUsed : Screen("lib_used")
-    object ImportStateless : Screen("import_stateless")
     object WhitePaper : Screen("white_paper")
 }
 
@@ -446,9 +444,8 @@ fun AppNavigation(
                     if (route != null) navController.navigateWithScan(route, scan, wallet.scanHandoff, replaceScanner)
                     route != null
                 },
-                onImportSeed = { stateless, scan ->
-                    val route = if (stateless) Screen.ImportStateless.route else Screen.ImportWallet.route
-                    navController.navigateWithScan(route, scan, wallet.scanHandoff, replaceScanner)
+                onImportSeed = { scan ->
+                    navController.navigateWithScan(Screen.ImportWallet.route, scan, wallet.scanHandoff, replaceScanner)
                 },
                 onShowTransaction = { testnet, scan ->
                     navController.navigateWithScan(
@@ -718,18 +715,6 @@ fun AppNavigation(
             )
         }
 
-        composable(Screen.ImportStateless.route) { backStackEntry ->
-            ImportStatelessScreen(
-                takeScan = backStackEntry.rememberScanTaker(wallet.scanHandoff),
-                onBack = { navController.navigateUp() },
-                onWalletCreated = {
-                    // Navigate to unified WalletDetailsScreen for stateless wallets
-                    navController.navigate(Screen.WalletDetails.route) {
-                        popUpTo(Screen.Home.route) { inclusive = false }
-                    }
-                }
-            )
-        }
 
         composable(Screen.WhitePaper.route) {
             WhitePaperScreen(

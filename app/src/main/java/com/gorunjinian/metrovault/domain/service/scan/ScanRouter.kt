@@ -11,7 +11,7 @@ import com.gorunjinian.vaultovich.DeterministicWallet
  * A wallet as the router sees it: only what deciding where a scan goes needs. Built from stored
  * metadata, so no wallet has to be opened (and no key loaded) to route a scan from Home.
  *
- * @property id Null for a stateless wallet, which has no stored record
+ * @property id Null when the open wallet's stored record can't be read
  * @property fingerprints Lowercase master fingerprints of the wallet's keys: its own, plus every
  *   local cosigner key for a multisig and every cosigner whose seed is scanned to sign
  */
@@ -131,7 +131,7 @@ sealed interface ScanAction {
     data class VerifySignature(val signature: ScannedPayload.Signature) : ScanAction
 
     /**
-     * Offer a permanent import or a stateless session.
+     * Offer to import the seed, or to open the wallet already made from it.
      *
      * @property existingWalletIds Stored wallets already made from this seed without a passphrase
      */

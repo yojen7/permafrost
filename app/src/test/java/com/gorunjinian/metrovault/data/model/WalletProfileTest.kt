@@ -10,11 +10,10 @@ import org.junit.Test
  */
 class WalletProfileTest {
 
-    private val singleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = false)
-    private val multisig = WalletProfile(WalletKind.MULTISIG, isStateless = false)
-    private val statelessSingleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = true)
+    private val singleSig = WalletProfile(WalletKind.SINGLE_SIG)
+    private val multisig = WalletProfile(WalletKind.MULTISIG)
 
-    private val allProfiles = listOf(singleSig, multisig, statelessSingleSig)
+    private val allProfiles = listOf(singleSig, multisig)
 
     private fun metadata(path: String, isMultisig: Boolean = false) =
         WalletMetadata(
@@ -34,24 +33,18 @@ class WalletProfileTest {
     }
 
     @Test
-    fun `a stateless wallet is single-sig`() {
-        assertEquals(statelessSingleSig, WalletProfile.stateless(DerivationPaths.NATIVE_SEGWIT))
-        assertEquals(statelessSingleSig, WalletProfile.stateless(DerivationPaths.legacy(2, testnet = true)))
-    }
-
-    @Test
     fun `each feature is offered to exactly the expected wallets`() {
         val expected = mapOf(
             WalletFeature.VIEW_ADDRESSES to allProfiles,
             WalletFeature.SIGN_PSBT to allProfiles,
             WalletFeature.EXPORT to allProfiles,
             WalletFeature.CHECK_ADDRESS to allProfiles,
-            WalletFeature.SIGN_MESSAGE to listOf(singleSig, statelessSingleSig),
+            WalletFeature.SIGN_MESSAGE to listOf(singleSig),
             WalletFeature.DIFFERENT_ACCOUNTS to listOf(singleSig),
             WalletFeature.CHANGE_ADDRESS_TYPE to listOf(singleSig),
             WalletFeature.DELETE to listOf(singleSig, multisig),
-            WalletFeature.COORDINATOR_EXPORT to listOf(singleSig, statelessSingleSig),
-            WalletFeature.ACCOUNT_KEYS_AND_DESCRIPTORS to listOf(singleSig, statelessSingleSig),
+            WalletFeature.COORDINATOR_EXPORT to listOf(singleSig),
+            WalletFeature.ACCOUNT_KEYS_AND_DESCRIPTORS to listOf(singleSig),
             WalletFeature.SEED_PHRASE to listOf(singleSig),
             WalletFeature.PASSPHRASE to listOf(singleSig),
         )
@@ -70,10 +63,6 @@ class WalletProfileTest {
         val chosen = listOf(QuickShortcut.VIEW_ADDRESSES, QuickShortcut.PASSPHRASE, QuickShortcut.EXPORT)
 
         assertEquals(chosen, QuickShortcut.forProfile(chosen, singleSig))
-        assertEquals(
-            listOf(QuickShortcut.VIEW_ADDRESSES, QuickShortcut.EXPORT),
-            QuickShortcut.forProfile(chosen, statelessSingleSig)
-        )
     }
 
     @Test

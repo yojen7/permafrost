@@ -14,9 +14,8 @@ import org.junit.Test
  */
 class WalletFeatureRoutesTest {
 
-    private val singleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = false)
-    private val multisig = WalletProfile(WalletKind.MULTISIG, isStateless = false)
-    private val statelessSingleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = true)
+    private val singleSig = WalletProfile(WalletKind.SINGLE_SIG)
+    private val multisig = WalletProfile(WalletKind.MULTISIG)
 
     /** Features acted on inside a screen rather than opened from Wallet Details or a shortcut. */
     private val notDestinations = setOf(
@@ -30,7 +29,6 @@ class WalletFeatureRoutesTest {
 
     @Test
     fun `every wallet views its address list`() {
-        assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(statelessSingleSig))
         assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(singleSig))
         assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(multisig))
     }
@@ -44,12 +42,12 @@ class WalletFeatureRoutesTest {
     @Test
     fun `an unsupported feature has no route`() {
         assertNull(WalletFeature.SIGN_MESSAGE.routeFor(multisig))
-        assertNull(WalletFeature.DIFFERENT_ACCOUNTS.routeFor(statelessSingleSig))
+        assertNull(WalletFeature.DIFFERENT_ACCOUNTS.routeFor(multisig))
     }
 
     @Test
     fun `every supported destination resolves to a route`() {
-        for (profile in listOf(singleSig, multisig, statelessSingleSig)) {
+        for (profile in listOf(singleSig, multisig)) {
             for (feature in WalletFeature.entries) {
                 val route = feature.routeFor(profile)
                 if (feature in notDestinations || !profile.supports(feature)) {
