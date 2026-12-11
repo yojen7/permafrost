@@ -283,11 +283,6 @@ fun AboutScreen(
                             bip = "BIP44"
                         )
                         AddressTypeItem(
-                            prefix = "sp1q",
-                            name = "Silent Payments",
-                            bip = "BIP352"
-                        )
-                        AddressTypeItem(
                             prefix = "Tnet",
                             name = "Testnet4 support",
                             bip = "BIP94"

@@ -30,8 +30,7 @@ import com.gorunjinian.vaultovich.MessageSigning
  * Sign/Verify Message Screen.
  *
  * Sign messages with the wallet's keys (Electrum / BIP-137 / BIP-322) or verify signatures.
- * Silent-payment wallets are BIP-322 only, and sign via the watching wallet's message-PSBT QR:
- * scanning it only fills in the request (address + message) — the user reviews and presses Sign —
+ * A watching wallet's message-PSBT QR is signed too: scanning it only fills in the request (address + message) — the user reviews and presses Sign —
  * and the signed PSBT is then presented with [SignedPSBTDisplay], the same animated multi-format
  * QR display used by the Sign PSBT flow. All flow state and protocol calls live in
  * [SignMessageViewModel]; this file is UI only.
@@ -154,9 +153,6 @@ fun SignMessageScreen(
                             text = if (verifyOnly) {
                                 "Verify a signature with the address, the message exactly as it was " +
                                 "signed, and the signature."
-                            } else if (uiState.isSilentPayment) {
-                                "Verify signatures, or sign messages for your silent payment addresses by " +
-                                "scanning the message-signing QR from the watching wallet."
                             } else {
                                 "Sign messages to prove ownership of an address, or verify signatures from others."
                             },
@@ -165,8 +161,7 @@ fun SignMessageScreen(
                         )
                     }
 
-                    // Signature Format Toggle. SP wallets can only use BIP-322 — the ECDSA formats
-                    // can't bind to their one-off taproot addresses.
+                    // Signature Format Toggle
                     val formats = MessageSigning.SignatureFormat.entries
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -181,10 +176,7 @@ fun SignMessageScreen(
                             options = formats.map { it.displayName },
                             selectedIndex = formats.indexOf(uiState.signatureFormat),
                             onSelect = { viewModel.setSignatureFormat(formats[it]) },
-                            compact = true,
-                            itemEnabled = { index ->
-                                !uiState.isSilentPayment || formats[index] == MessageSigning.SignatureFormat.BIP322
-                            }
+                            compact = true
                         )
                     }
 

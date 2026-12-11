@@ -1,9 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -31,7 +28,6 @@ class AddressFormatTest {
         assertEquals(AddressFormat.NATIVE_SEGWIT, AddressFormat.fromPath("m/84'/1'/9'"))
         assertEquals(AddressFormat.NESTED_SEGWIT, AddressFormat.fromPath("m/49'/0'/2'"))
         assertEquals(AddressFormat.LEGACY, AddressFormat.fromPath("m/44'/1'/0'"))
-        assertEquals(AddressFormat.SILENT_PAYMENTS, AddressFormat.fromPath("m/352'/0'/3'"))
     }
 
     @Test
@@ -41,15 +37,9 @@ class AddressFormatTest {
     }
 
     @Test
-    fun `only silent payments has no script type`() {
+    fun `every format has its path's script type`() {
         for (format in AddressFormat.entries) {
-            if (format == AddressFormat.SILENT_PAYMENTS) {
-                assertTrue(format.isSilentPayment)
-                assertNull(format.scriptType)
-            } else {
-                assertFalse(format.isSilentPayment)
-                assertEquals(DerivationPaths.getScriptType(DerivationPaths.baseForFormat(format, false)), format.scriptType)
-            }
+            assertEquals(DerivationPaths.getScriptType(DerivationPaths.baseForFormat(format, false)), format.scriptType)
         }
     }
 
@@ -60,7 +50,5 @@ class AddressFormatTest {
         assertEquals("Taproot (bc1p…)", AddressFormat.TAPROOT.label(testnet = false))
         assertEquals("Nested SegWit (2…)", AddressFormat.NESTED_SEGWIT.label(testnet = true))
         assertEquals("Legacy (1…)", AddressFormat.LEGACY.label(testnet = false))
-        assertEquals("Silent Payments (sp1q…)", AddressFormat.SILENT_PAYMENTS.label(testnet = false))
-        assertEquals("Silent Payments (tsp1q…)", AddressFormat.SILENT_PAYMENTS.label(testnet = true))
     }
 }

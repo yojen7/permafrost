@@ -11,9 +11,7 @@ import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.MultisigAccount
 import com.gorunjinian.vaultovich.OutputOwnership
 import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.silentpayments.Bip374Fields
 import com.gorunjinian.vaultovich.verifyOutput
-import com.gorunjinian.vaultovich.silentpayments.isSilentPaymentOutput
 
 /**
  * Validates that a multisig PSBT contains no deceptive "change" outputs before signing.
@@ -35,12 +33,8 @@ import com.gorunjinian.vaultovich.silentpayments.isSilentPaymentOutput
  * Outputs with no our-fingerprint hints are intentionally left alone: they correctly appear as
  * external recipients (money visibly leaving) and are not the concern here.
  *
- * An output that pays a silent-payment address is refused outright ([Result.SilentPaymentOutput]).
- * Its script comes from ECDH shares of the transaction's eligible inputs, and BIP-352 never counts a
- * CHECKMULTISIG input as eligible, so a multisig wallet has no share of its own to contribute.
- * BIP-375 lets a signer check the shares other signers added, through their DLEQ proofs, but the
- * app doesn't implement that. The review would otherwise show the `sp1q…` address the user expects
- * beside a script nothing on this device has checked.
+ * A PSBT carrying silent-payment fields never reaches this check: `SilentPaymentFieldGate` refuses
+ * it for every wallet first.
  *
  * Inputs are checked too ([Result.ForeignInput]). The signer derives whatever path an input
  * declares under a key's fingerprint, so a seed shared with other wallets would also sign their
@@ -57,12 +51,6 @@ class MultisigChangeValidator(
     sealed interface Result {
         /** No deceptive output found. */
         object Valid : Result
-        /**
-         * Output at [outputIndex] pays a silent-payment address. The app doesn't verify those outputs
-         * for multisig wallets (that takes checking other signers' ECDH shares and DLEQ proofs, as
-         * BIP-375 describes), so it can't vouch for the script the coordinator put there.
-         */
-        data class SilentPaymentOutput(val outputIndex: Int) : Result
         /** Output at [outputIndex] claims to be ours but does not derive from the registered descriptor. */
         data class Mismatch(val outputIndex: Int) : Result
         /**
@@ -70,12 +58,6 @@ class MultisigChangeValidator(
          * or past [AddressIndexBound.ADDRESS_INDEX_LIMIT], where no wallet would find the coins.
          */
         data class UntrackedIndex(val outputIndex: Int) : Result
-        /**
-         * Input at [inputIndex] carries `PSBT_IN_SP_TWEAK`, as a spend of a received silent payment
-         * does. Only a silent-payment wallet signs those, with its own spend key; vaultovich would
-         * sign it with whatever key matched plus the coordinator's tweak.
-         */
-        data class SilentPaymentTweak(val inputIndex: Int) : Result
         /**
          * Input at [inputIndex] names a key this phone signs with (a saved key or a cosigner seed
          * scanned to sign) but does not spend from the registered wallet, such as another wallet
@@ -104,11 +86,6 @@ class MultisigChangeValidator(
     }
 
     fun validate(psbt: Psbt, config: MultisigConfig): Result {
-        // Read without parsing the field, so a malformed one is refused too
-        psbt.outputs.indexOfFirst { it.isSilentPaymentOutput }.takeIf { it >= 0 }?.let { index ->
-            AppLog.e(TAG) { "Output $index pays a silent-payment address, which the app doesn't verify for a multisig wallet" }
-            return Result.SilentPaymentOutput(index)
-        }
         val account = multisigAddressService.toMultisigAccount(config)
         val ourFingerprints = config.cosigners.mapNotNull { it.fingerprint.toLongOrNull(16) }.toSet()
 
@@ -132,13 +109,6 @@ class MultisigChangeValidator(
                 AppLog.e(TAG) { "Change validation failed at output $i: ${ownership.reason}" }
                 return Result.Mismatch(i)
             }
-        }
-        // Read without parsing the field, so a malformed one is refused too
-        psbt.inputs.indexOfFirst { input ->
-            input.unknown.any { it.key.size() == 1 && it.key[0] == Bip374Fields.PSBT_IN_SP_TWEAK }
-        }.takeIf { it >= 0 }?.let { index ->
-            AppLog.e(TAG) { "Input $index carries a silent-payment tweak, which a multisig wallet never signs" }
-            return Result.SilentPaymentTweak(index)
         }
         val signing = signingFingerprints(config)
         psbt.inputs.indexOfFirst { input ->

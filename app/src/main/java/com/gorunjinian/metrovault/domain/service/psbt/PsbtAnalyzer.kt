@@ -4,13 +4,7 @@ import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtInput
 import com.gorunjinian.metrovault.data.model.PsbtOutput
-import com.gorunjinian.metrovault.data.model.SilentPaymentRecipient
-import com.gorunjinian.metrovault.data.model.SilentPaymentResolution
-import com.gorunjinian.metrovault.domain.service.silentpayments.SilentPaymentDisplayContext
-import com.gorunjinian.metrovault.domain.service.silentpayments.SilentPaymentSender
 import com.gorunjinian.vaultovich.*
-import com.gorunjinian.vaultovich.silentpayments.silentPaymentInfo
-import com.gorunjinian.vaultovich.utils.Either
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 
 /**
@@ -115,32 +109,18 @@ internal object PsbtAnalyzer {
 
     /**
      * Extracts details from a PSBT for display purposes.
-     *
-     * @param silentPaymentContext when provided and the PSBT pays to silent-payment recipients,
-     *   resolves the derived `bc1p…` outputs (Option A) so the confirmation screen can show the
-     *   nominal→derived mapping the user is committing to.
      */
-    fun getPsbtDetails(
-        psbtBase64: String,
-        isTestnet: Boolean = false,
-        silentPaymentContext: SilentPaymentDisplayContext? = null,
-    ): PsbtDetails? {
+    fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? {
         AppLog.d(TAG) { "getPsbtDetails called, base64 length: ${psbtBase64.length}" }
         val psbt = try { PsbtUtils.parsePsbt(psbtBase64) } catch (_: Exception) { null } ?: return null
-        return getPsbtDetails(psbt, isTestnet, silentPaymentContext)
+        return getPsbtDetails(psbt, isTestnet)
     }
 
     /** [getPsbtDetails] once decoded: what runs after `android.util.Base64`, which JVM tests lack. */
-    internal fun getPsbtDetails(
-        psbt: Psbt,
-        isTestnet: Boolean = false,
-        silentPaymentContext: SilentPaymentDisplayContext? = null,
-    ): PsbtDetails? {
+    internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {
             val chainHash = BitcoinUtils.getChainHash(isTestnet)
-
-            val sp = resolveSilentPaymentsForDisplay(psbt, isTestnet, chainHash, silentPaymentContext)
-            val tx = sp.effectiveTx
+            val tx = psbt.global.tx
 
             // Track multisig info across inputs
             var isMultisig = false
@@ -189,12 +169,10 @@ internal object PsbtAnalyzer {
             }
 
 
-            val outputs = tx.txOut.mapIndexed { index, txOut ->
-                val address = PsbtUtils.extractAddressFromOutput(txOut, chainHash)
+            val outputs = tx.txOut.map { txOut ->
                 PsbtOutput(
-                    address = address,
-                    value = txOut.amount.toLong(),
-                    silentPaymentNominal = sp.nominalByIndex[index]
+                    address = PsbtUtils.extractAddressFromOutput(txOut, chainHash),
+                    value = txOut.amount.toLong()
                 )
             }
 
@@ -227,67 +205,11 @@ internal object PsbtAnalyzer {
                 requiredSignatures = requiredSignatures,
                 totalSigners = totalSigners,
                 currentSignatures = minMultisigSignatures ?: 0,
-                isReadyToBroadcast = allInputsSigned,
-                silentPaymentResolutions = sp.resolutions
+                isReadyToBroadcast = allInputsSigned
             )
         } catch (_: Exception) {
             null
         }
-    }
-
-    internal data class SilentPaymentDisplayResult(
-        val effectiveTx: Transaction,
-        val nominalByIndex: Map<Int, String>,
-        val resolutions: List<SilentPaymentResolution>,
-    )
-
-    /**
-     * Resolves silent-payment recipient outputs for display. The nominal `sp1q…` address is
-     * derivable from the PSBT field alone; the derived `bc1p…` requires the wallet keys (Option A),
-     * so when [context] is present we run [SilentPaymentSender.resolve] and report the spliced tx.
-     * If resolution fails, we degrade gracefully to nominal-only (the signing path surfaces the
-     * actual error when the user attempts to sign).
-     *
-     * Without [context] (a multisig wallet, which can't send silent payments) nothing on this
-     * device derives the outputs' scripts, so no `sp1q…` address is shown: beside the PSBT's own
-     * script it would vouch for an output nothing checked. They show as ordinary payments, and the
-     * fields are not parsed, so a malformed one still lets the review open and show the signing
-     * gate's refusal.
-     */
-    internal fun resolveSilentPaymentsForDisplay(
-        psbt: Psbt,
-        isTestnet: Boolean,
-        chainHash: BlockHash,
-        context: SilentPaymentDisplayContext?,
-    ): SilentPaymentDisplayResult {
-        if (context == null) return SilentPaymentDisplayResult(psbt.global.tx, emptyMap(), emptyList())
-        val spOutputs = psbt.outputs.mapIndexedNotNull { idx, output ->
-            output.silentPaymentInfo?.let { idx to it }
-        }
-        if (spOutputs.isEmpty()) {
-            return SilentPaymentDisplayResult(psbt.global.tx, emptyMap(), emptyList())
-        }
-
-        val nominalByIndex = spOutputs.associate { (idx, info) -> idx to info.encode(isTestnet) }
-
-        val resolved = SilentPaymentSender.resolve(
-            psbt, context.masterPrivateKey, context.accountPrivateKey, context.scriptType, isTestnet,
-            context.spendPrivateKey
-        )
-        if (resolved is Either.Right) {
-            val resolvedTx = resolved.value.global.tx
-            val resolutions = spOutputs.mapIndexed { k, (idx, info) ->
-                SilentPaymentResolution(
-                    outputIndex = idx,
-                    recipient = SilentPaymentRecipient(info.scanPubKey, info.spendPubKey, nominalByIndex.getValue(idx), k),
-                    derivedOutputAddress = PsbtUtils.extractAddressFromOutput(resolvedTx.txOut[idx], chainHash),
-                )
-            }
-            return SilentPaymentDisplayResult(resolvedTx, nominalByIndex, resolutions)
-        }
-        AppLog.w(TAG) { "Silent payment display resolution failed; showing nominal address only" }
-
-        return SilentPaymentDisplayResult(psbt.global.tx, nominalByIndex, emptyList())
     }
 
     /**

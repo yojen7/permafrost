@@ -18,7 +18,7 @@ import org.junit.Test
 class SessionGateTest {
 
     private val secretScreens = listOf(
-        Screen.SeedPhrase, Screen.SeedQR, Screen.RootKey, Screen.AddressDetail, Screen.SPAddress,
+        Screen.SeedPhrase, Screen.SeedQR, Screen.RootKey, Screen.AddressDetail,
         Screen.CreateWallet, Screen.ImportWallet
     )
 

@@ -14,8 +14,6 @@ import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordGatedWarningDialog
 import com.gorunjinian.metrovault.data.model.WalletFeature
-import com.gorunjinian.metrovault.data.model.WalletKind
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 
 /**
  * Recovery-material view requiring the warning + password gate before navigating.
@@ -39,8 +37,8 @@ private enum class SensitiveViewTarget(val title: String, val confirmLabel: Stri
 /**
  * ExportOptionsScreen - Navigation hub for the wallet's exports.
  *
- * Watch-only exports on top: guided coordinator setup, raw account keys and descriptors, and
- * Silent Payments material — each gated to the wallet types it applies to. Below the divider,
+ * Watch-only exports on top: guided coordinator setup, raw account keys and descriptors, each
+ * gated to the wallet types it applies to. Below the divider,
  * the recovery material (BIP32 root key, seed phrase) sits behind a security warning plus
  * password confirmation.
  */
@@ -49,27 +47,17 @@ private enum class SensitiveViewTarget(val title: String, val confirmLabel: Stri
 fun ExportOptionsScreen(
     wallet: Wallet,
     secureStorage: SecureStorage,
-    userPreferencesRepository: UserPreferencesRepository,
     onBack: () -> Unit,
     onExportCoordinator: () -> Unit,
     onViewAccountKeys: () -> Unit,
     onViewDescriptors: () -> Unit,
     onViewRootKey: () -> Unit,
-    onViewSeedPhrase: () -> Unit,
-    onViewSilentPayments: () -> Unit = {}
+    onViewSeedPhrase: () -> Unit
 ) {
     // Cards the wallet doesn't support are hidden rather than leading to an "Unsupported wallet"
     // screen. Multisig wallets export from their own screen and never reach this one.
     val profile = remember { wallet.getActiveWalletProfile() }
     fun supports(feature: WalletFeature) = profile?.supports(feature) == true
-
-    // BIP-352 silent-payment export visibility = (toggle ON OR SP wallet) AND seed loaded.
-    // SP wallets always show the export; regular wallets only show it when the user has
-    // opted in via Advanced Settings.
-    val silentPaymentsEnabled by userPreferencesRepository.silentPaymentsEnabled.collectAsState()
-    val isSilentPaymentWallet = profile?.kind == WalletKind.SILENT_PAYMENT
-    val canDeriveSilentPayments = remember { wallet.canExportSilentPaymentForActiveWallet() }
-    val canExportSilentPayments = canDeriveSilentPayments && (silentPaymentsEnabled || isSilentPaymentWallet)
 
     // Sensitive-view gate: pick a target, acknowledge the warning, then confirm the password.
     var pendingTarget by remember { mutableStateOf<SensitiveViewTarget?>(null) }
@@ -107,9 +95,6 @@ fun ExportOptionsScreen(
             }
 
             // Cards 1 & 2: View Account Extended Keys and View Output Descriptors.
-            // Hidden for SP wallets — BIP-352 wallets have no meaningful xpub or wpkh/tr
-            // descriptor; the SP-equivalent export is the spscan/descriptor inside the Silent
-            // Payments card. Root Key and Seed Phrase still expose the underlying master.
             if (supports(WalletFeature.ACCOUNT_KEYS_AND_DESCRIPTORS)) {
                 ActionCard(
                     icon = R.drawable.ic_key,
@@ -123,16 +108,6 @@ fun ExportOptionsScreen(
                     title = "View Output Descriptors",
                     description = "Public & spending descriptors",
                     onClick = onViewDescriptors
-                )
-            }
-
-            // Card: Silent Payments (sp1q… + gated spscan…) — single-sig seed-based wallets only
-            if (canExportSilentPayments) {
-                ActionCard(
-                    icon = R.drawable.ic_person_shield,
-                    title = "Silent Payments",
-                    description = "SP Scan key & descriptor for Silent Payments",
-                    onClick = onViewSilentPayments
                 )
             }
 

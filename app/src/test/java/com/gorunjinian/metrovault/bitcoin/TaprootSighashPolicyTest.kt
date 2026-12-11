@@ -135,17 +135,6 @@ class TaprootSighashPolicyTest {
     }
 
     @Test
-    fun mapsSilentPaymentRuleViolationWithItsReason() {
-        val refusal = InputSigningRefusal.from(
-            7,
-            UpdateFailure.SilentPaymentRuleViolation(7, "silent payment fields require PSBT v2"),
-        )
-
-        assertTrue(refusal is InputSigningRefusal.SilentPaymentRule)
-        assertTrue(refusal.message.contains("PSBT v2"))
-    }
-
-    @Test
     fun mapsSighashSingleWithoutOutputAndKeyMismatch() {
         assertTrue(
             InputSigningRefusal.from(0, UpdateFailure.SighashSingleWithoutMatchingOutput(0))

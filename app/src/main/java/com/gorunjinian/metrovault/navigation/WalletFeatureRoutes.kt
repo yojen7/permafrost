@@ -20,8 +20,7 @@ fun NavHostController.openWalletFeature(wallet: Wallet, feature: WalletFeature) 
 internal fun WalletFeature.routeFor(profile: WalletProfile): String? {
     if (!profile.supports(this)) return null
     return when (this) {
-        WalletFeature.VIEW_ADDRESSES ->
-            if (profile.kind == WalletKind.SILENT_PAYMENT) Screen.SPAddress.route else Screen.Addresses.createRoute()
+        WalletFeature.VIEW_ADDRESSES -> Screen.Addresses.createRoute()
         WalletFeature.SIGN_PSBT -> Screen.ScanPSBT.route
         WalletFeature.CHECK_ADDRESS -> Screen.CheckAddress.route
         WalletFeature.EXPORT ->

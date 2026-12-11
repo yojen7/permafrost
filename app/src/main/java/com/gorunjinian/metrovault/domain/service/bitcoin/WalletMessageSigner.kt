@@ -20,8 +20,7 @@ import com.gorunjinian.vaultovich.utils.Either
  * about wallets. This object owns everything that requires the active [Wallet]: locating an
  * address on the BIP-32 tree and resolving its private key, dispatching to the right protocol for
  * the selected format, and the BIP-322 *message PSBT* flow — how a watching wallet (Sparrow)
- * requests a message signature from an air-gapped signer, and the only signing path for
- * silent-payment addresses (their one-off key tweak never exists on this device).
+ * requests a message signature from an air-gapped signer.
  */
 object WalletMessageSigner {
 
@@ -41,29 +40,14 @@ object WalletMessageSigner {
 
     /**
      * Sign [message] with the key behind [address], using the selected [format].
-     *
-     * Silent-payment wallets cannot sign from an address alone: the per-payment key is
-     * `d = b_spend + t_k`, and the tweak `t_k` exists only in the watching wallet — the user is
-     * pointed to message-PSBT QR (handled by [signMessagePsbt]) instead.
      */
     fun signWithAddress(
         wallet: Wallet,
         address: String,
         message: String,
         format: MessageSigning.SignatureFormat,
-        isSilentPayment: Boolean,
     ): Result<String> {
         refuseSecret(message)?.let { return it }
-        if (isSilentPayment) {
-            return Result.failure(
-                Exception(
-                    "Silent payment addresses can't be signed from the address alone — the per-payment " +
-                    "key tweak only exists in the watching wallet. Open Sign/Verify Message " +
-                    "and choose Show QR, then scan that QR here."
-                )
-            )
-        }
-
         val trimmedAddress = address.trim()
         val addressKey = resolveAddressKey(wallet, trimmedAddress).getOrElse { return Result.failure(it) }
         return sign(trimmedAddress, message, addressKey, format)

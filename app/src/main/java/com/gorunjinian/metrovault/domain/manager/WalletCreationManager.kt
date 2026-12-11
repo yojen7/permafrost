@@ -12,7 +12,6 @@ import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
-import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.MnemonicCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +28,6 @@ import java.util.UUID
 class WalletCreationManager(
     private val secureStorage: SecureStorage,
     private val bitcoinService: BitcoinService,
-    private val silentPaymentManager: SilentPaymentManager,
     private val passphraseManager: PassphraseManager,
     private val sessionKeyManager: SessionKeyManager,
     private val walletRepository: WalletRepository,
@@ -87,11 +85,6 @@ class WalletCreationManager(
             // This triggers passphrase dialog on wallet open
             val requiresPassphraseEntry = passphrase.isNotEmpty() && !savePassphraseLocally
 
-            // Derived before anything is written, so a failure here leaves storage untouched
-            val isSp = DerivationPaths.getPurpose(fullPath) == 352
-            val (spScanPubKeyHex, spSpendPubKeyHex) =
-                if (isSp) deriveSilentPaymentPubKeys(mnemonic, passphrase, fullPath, accountNumber) else "" to ""
-
             val storedKey = storeWalletKey(mnemonic, passphrase, requiresPassphraseEntry, fingerprint, isDecoyMode)
                 ?: return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
             val keyId = storedKey.keyId
@@ -105,10 +98,7 @@ class WalletCreationManager(
                 createdAt = System.currentTimeMillis(),
                 accounts = listOf(accountNumber),
                 activeAccountNumber = accountNumber,
-                keyIds = listOf(keyId),  // Reference to WalletKey
-                isSilentPayment = isSp,
-                silentPaymentScanPubKey = spScanPubKeyHex,
-                silentPaymentSpendPubKey = spSpendPubKeyHex
+                keyIds = listOf(keyId)  // Reference to WalletKey
             )
 
             // Key material is already saved in the WalletKey above
@@ -348,29 +338,6 @@ class WalletCreationManager(
         } finally {
             // Securely wipe seed bytes from memory
             seedBytes.fill(0)
-        }
-    }
-
-    /**
-     * For BIP-352 silent-payment wallets, derive the scan/spend pubkeys (hex) eagerly from the
-     * WITH-passphrase seed (independent of savePassphraseLocally — those pubkeys must reflect the
-     * wallet's real identity, not the base seed). Cached on metadata so the sp1q… address can be
-     * shown while the wallet is locked.
-     */
-    private fun deriveSilentPaymentPubKeys(
-        mnemonic: List<String>,
-        passphrase: String,
-        fullPath: String,
-        accountNumber: Int
-    ): Pair<String, String> {
-        val realSeed = MnemonicCode.toSeed(mnemonic, passphrase)
-        try {
-            val master = DeterministicWallet.generate(realSeed)
-            val isTestnet = DerivationPaths.isTestnet(fullPath)
-            val keys = silentPaymentManager.deriveKeys(master, accountNumber, isTestnet)
-            return keys.scanPublicKey.toHex() to keys.spendPublicKey.toHex()
-        } finally {
-            realSeed.fill(0)
         }
     }
 

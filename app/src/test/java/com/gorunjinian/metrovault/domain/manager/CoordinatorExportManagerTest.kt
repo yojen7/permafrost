@@ -84,13 +84,6 @@ class CoordinatorExportManagerTest {
     }
 
     @Test
-    fun aPurposeTheExportDoesNotSupportIsReportedAsUnsupported() {
-        val result = manager.buildExport(seedWallet("m/352'/0'/0'"), 0)
-
-        assertEquals(CoordinatorExportResult.Unsupported(CoordinatorExportError.UNSUPPORTED_DERIVATION_PATH), result)
-    }
-
-    @Test
     fun combinedExportBuildsEachSectionFromItsOwnPath() {
         listOf(false, true).forEach { testnet ->
             val coin = if (testnet) 1 else 0

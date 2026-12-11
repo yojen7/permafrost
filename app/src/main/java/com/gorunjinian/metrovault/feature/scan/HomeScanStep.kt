@@ -47,7 +47,6 @@ fun ScanAction.homeStep(): HomeScanStep? = when (this) {
     is ScanAction.ImportSeed -> HomeScanStep.ChooseSeedImport(existingWalletIds)
     is ScanAction.ShowTransaction -> HomeScanStep.ChooseNetwork
     // No view for this yet
-    is ScanAction.SilentPaymentAddressOwnership -> null
     // Explained under the camera instead
     is ScanAction.Unsupported,
     is ScanAction.Rejected -> null

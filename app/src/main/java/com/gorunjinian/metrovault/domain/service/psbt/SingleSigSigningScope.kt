@@ -10,7 +10,6 @@ import com.gorunjinian.vaultovich.OP_PUSHDATA
 import com.gorunjinian.vaultovich.PublicKey
 import com.gorunjinian.vaultovich.Script
 import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.silentpayments.Bip374Fields
 
 /**
  * What a single-sig wallet signs: keys on its own receive and change branches, `account/0/i` and
@@ -22,8 +21,7 @@ import com.gorunjinian.vaultovich.silentpayments.Bip374Fields
  * address types, multisig setups), and a transaction names none of them, so a key being the seed's
  * does not make an input the open wallet's. The signer checks every key it resolves here before it
  * signs. An input outside the wallet is refused with the reason, and the wallet's own inputs are
- * still signed. A received silent payment is left to the receive pre-stage that signed it
- * ([isReceivedSilentPayment]). A multisig wallet is checked by `MultisigChangeValidator` instead.
+ * still signed. A multisig wallet is checked by `MultisigChangeValidator` instead.
  */
 class SingleSigSigningScope(
     private val accountPath: KeyPath,
@@ -45,16 +43,6 @@ class SingleSigSigningScope(
         if (scriptPubKey == addressService.createScriptPubKey(publicKey, scriptType)) return null
         return foreignScriptRefusal(inputIndex, input, scriptPubKey, keyPath, publicKey)
     }
-
-    /**
-     * Whether [input] spends a silent payment the wallet received: it carries PSBT_IN_SP_TWEAK. The
-     * signer leaves it alone. `signSingleSig`'s receive pre-stage has signed it already, with the
-     * spend key and the tweak once they gave the input's output key; the spend key is not on the
-     * receive or change branches, so checking it here would refuse the input and withhold that
-     * signature.
-     */
-    internal fun isReceivedSilentPayment(input: Input): Boolean =
-        input.unknown.any { it.key.size() == 1 && it.key[0] == Bip374Fields.PSBT_IN_SP_TWEAK }
 
     /**
      * Whether [keyPath] is `accountPath/branch/index` with branch 0 (receive) or 1 (change) and an

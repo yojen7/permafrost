@@ -277,7 +277,6 @@ class MessageScanInputTest {
 
     @Test
     fun onlyAddressesAndUnknownTextHaveAddressText() {
-        assertEquals("sp1q", ScannedPayload.SilentPaymentAddress("sp1q", ScanNetwork.MAINNET, "02", "03").addressText)
         assertEquals("maybe", ScannedPayload.Text(" maybe ").addressText)
         assertNull(ScannedPayload.Seed(emptyList(), SeedFormat.WORDS).addressText)
         assertNull(ScannedPayload.Invalid(InvalidKind.ADDRESS, "bad").addressText)

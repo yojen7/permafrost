@@ -228,22 +228,16 @@ class BitcoinService {
         isTestnet: Boolean = false,
         accountPath: KeyPath,
         trustWitnessUtxo: Boolean = false,
-        acceptNothingToSign: Boolean = false,
         scope: SingleSigSigningScope? = null,
     ): Either<List<InputSigningRefusal>, SigningResult> = psbtService.signPsbt(
-        psbtBase64, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, trustWitnessUtxo,
-        acceptNothingToSign, scope
+        psbtBase64, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, trustWitnessUtxo, scope
     )
 
     @Suppress("unused") // Public API for future use/testing
     fun isPsbtFullySigned(psbtBase64: String): Boolean = psbtService.isPsbtFullySigned(psbtBase64)
 
-    fun getPsbtDetails(
-        psbtBase64: String,
-        isTestnet: Boolean = false,
-        silentPaymentContext: com.gorunjinian.metrovault.domain.service.silentpayments.SilentPaymentDisplayContext? = null,
-    ): PsbtDetails? =
-        psbtService.getPsbtDetails(psbtBase64, isTestnet, silentPaymentContext)
+    fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? =
+        psbtService.getPsbtDetails(psbtBase64, isTestnet)
 
     fun canFinalize(psbtBase64: String): Boolean =
         psbtService.canFinalize(psbtBase64)

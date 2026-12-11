@@ -14,15 +14,12 @@ import com.gorunjinian.vaultovich.DeterministicWallet
  * @property id Null for a stateless wallet, which has no stored record
  * @property fingerprints Lowercase master fingerprints of the wallet's keys: its own, plus every
  *   local cosigner key for a multisig and every cosigner whose seed is scanned to sign
- * @property silentPaymentScanPubKey Compressed-point hex of B_scan; empty unless silent payment
  */
 data class ScanWallet(
     val id: String?,
     val profile: WalletProfile,
     val isTestnet: Boolean,
-    val fingerprints: Set<String>,
-    val silentPaymentScanPubKey: String = "",
-    val silentPaymentSpendPubKey: String = ""
+    val fingerprints: Set<String>
 ) {
     fun acceptsNetwork(network: ScanNetwork): Boolean =
         if (network == ScanNetwork.MAINNET) !isTestnet else isTestnet
@@ -43,9 +40,7 @@ data class ScanWallet(
                 id = metadata.id,
                 profile = WalletProfile.of(metadata),
                 isTestnet = isTestnet,
-                fingerprints = fingerprints,
-                silentPaymentScanPubKey = metadata.silentPaymentScanPubKey.lowercase(),
-                silentPaymentSpendPubKey = metadata.silentPaymentSpendPubKey.lowercase()
+                fingerprints = fingerprints
             )
         }
     }
@@ -118,19 +113,6 @@ sealed interface ScanAction {
 
     data class CheckAddress(val address: ScannedPayload.Address, val target: WalletTarget) : ScanAction
 
-    /**
-     * Answered from stored metadata alone: a silent payment address is one fixed pair of keys.
-     * Only a wallet's base (unlabeled) address for its stored keys counts.
-     *
-     * @property activeWalletOwns Whether the open wallet owns it; null when scanned from Home
-     * @property ownerWalletIds Every stored wallet that owns it
-     */
-    data class SilentPaymentAddressOwnership(
-        val address: ScannedPayload.SilentPaymentAddress,
-        val activeWalletOwns: Boolean?,
-        val ownerWalletIds: List<String>
-    ) : ScanAction
-
     data class CheckExtendedKeys(
         val keys: ScannedPayload.ExtendedKeys,
         val target: WalletTarget,
@@ -172,8 +154,7 @@ sealed interface ScanAction {
  * Turns a [ScannedPayload] into a [ScanAction] for the [ScanContext] the scanner was opened in.
  *
  * - **In a wallet**: every wallet action targets the open wallet, or is refused when that wallet
- *   can't do it (a multisig can't sign messages, a silent payment wallet has no address list, a
- *   testnet wallet can't check a mainnet address). A PSBT that doesn't name the wallet's key is
+ *   can't do it (a multisig can't sign messages, a testnet wallet can't check a mainnet address). A PSBT that doesn't name the wallet's key is
  *   still routed to it, flagged [KeyMatch.NOT_MATCHED], since signing can fall back to address
  *   lookup.
  * - **From Home**: PSBTs and keys go to the wallet whose stored fingerprint they name; the user
@@ -213,7 +194,6 @@ class ScanRouter(private val seedFingerprint: (List<String>) -> String?) {
         ) { target, match ->
             ScanAction.CheckExtendedKeys(payload, target, match)
         }
-        is ScannedPayload.SilentPaymentAddress -> routeSilentPaymentAddress(payload, context)
         is ScannedPayload.Seed -> routeSeed(payload, context)
         is ScannedPayload.SignedMessage -> ScanAction.VerifySignedMessage(payload)
         is ScannedPayload.Signature -> ScanAction.VerifySignature(payload)
@@ -278,22 +258,6 @@ class ScanRouter(private val seedFingerprint: (List<String>) -> String?) {
         }
     }
 
-    private fun routeSilentPaymentAddress(
-        payload: ScannedPayload.SilentPaymentAddress,
-        context: ScanContext
-    ): ScanAction {
-        fun owns(wallet: ScanWallet) = wallet.profile.kind == WalletKind.SILENT_PAYMENT &&
-            wallet.acceptsNetwork(payload.network) &&
-            wallet.silentPaymentScanPubKey == payload.scanPubKeyHex &&
-            wallet.silentPaymentSpendPubKey == payload.spendPubKeyHex
-
-        return ScanAction.SilentPaymentAddressOwnership(
-            address = payload,
-            activeWalletOwns = context.activeWallet?.let { owns(it) },
-            ownerWalletIds = context.wallets.filter { it.id != null && owns(it) }.ids()
-        )
-    }
-
     private fun routeSeed(payload: ScannedPayload.Seed, context: ScanContext): ScanAction {
         val fingerprint = seedFingerprint(payload.words)?.lowercase()
         val existing = if (fingerprint == null) {
@@ -339,8 +303,6 @@ class ScanRouter(private val seedFingerprint: (List<String>) -> String?) {
             ) { wallet ->
                 when {
                     !wallet.profile.supports(WalletFeature.SIGN_MESSAGE) -> "Multisig wallets can't sign messages."
-                    wallet.profile.kind == WalletKind.SILENT_PAYMENT ->
-                        "Silent payment wallets sign messages only from the watching wallet's message-signing PSBT QR."
                     network != null && !wallet.acceptsNetwork(network) -> networkMismatch("request", network)
                     else -> null
                 }
@@ -351,12 +313,7 @@ class ScanRouter(private val seedFingerprint: (List<String>) -> String?) {
             emptyReason = "This QR code holds a Bitcoin address. Add a wallet first to check whether it's yours.",
             noWalletReason = "None of your wallets can check a ${network.label} address."
         ) { wallet ->
-            when {
-                !wallet.profile.supports(WalletFeature.CHECK_ADDRESS) ->
-                    "Silent payment wallets don't have a fixed address list to check against."
-                !wallet.acceptsNetwork(network) -> networkMismatch("address", network)
-                else -> null
-            }
+            if (wallet.acceptsNetwork(network)) null else networkMismatch("address", network)
         }
 
         // Never shown from Home, where the keys' own details open instead; inside a wallet only

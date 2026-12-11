@@ -20,7 +20,9 @@ same.
 
 ## Removed from MetroVault
 
-Nothing yet.
+- Silent payments (BIP-352): no silent-payment wallets, addresses, sending or
+  spending. A PSBT that carries any BIP-375 or BIP-376 field is refused at the
+  review and again at signing.
 
 ## Building
 

@@ -48,14 +48,6 @@ sealed interface ScannedPayload {
         val message: String? = null
     ) : ScannedPayload
 
-    /** A BIP-352 silent payment address. Keys are compressed-point hex, lowercase. */
-    data class SilentPaymentAddress(
-        val address: String,
-        val network: ScanNetwork,
-        val scanPubKeyHex: String,
-        val spendPubKeyHex: String
-    ) : ScannedPayload
-
     /** A text message-signing request: `signmessage …` or Coinkite JSON. */
     data class SignRequest(val request: SignMessageRequest) : ScannedPayload
 

@@ -20,10 +20,7 @@ data class PsbtDetails(
     val requiredSignatures: Int = 1,  // m in m-of-n multisig (or 1 for single-sig)
     val totalSigners: Int = 1,        // n in m-of-n multisig (or 1 for single-sig)
     val currentSignatures: Int = 0,   // Current number of signatures across all inputs
-    val isReadyToBroadcast: Boolean = false,  // True if all inputs have sufficient signatures
-    // BIP-352 silent payments: the nominal sp1q… → derived bc1p… mapping for SP recipient
-    // outputs, populated when the active wallet's keys were available to resolve them.
-    val silentPaymentResolutions: List<SilentPaymentResolution> = emptyList()
+    val isReadyToBroadcast: Boolean = false  // True if all inputs have sufficient signatures
 )
 
 /**
@@ -41,15 +38,11 @@ data class PsbtInput(
 /**
  * PSBT output details.
  *
- * @property address the on-chain address shown to the user. For a silent-payment recipient this is
- *   the derived `bc1p…` taproot address (once resolved); the user is committing to this on-chain.
- * @property silentPaymentNominal the nominal `sp1q…` address the user intends to pay, when this
- *   output is a silent-payment recipient; `null` for ordinary outputs.
+ * @property address the on-chain address shown to the user
  */
 data class PsbtOutput(
     val address: String,
-    val value: Long,
-    val silentPaymentNominal: String? = null
+    val value: Long
 )
 
 /**
@@ -209,14 +202,6 @@ sealed class InputSigningRefusal {
                 "signature was produced."
     }
 
-    /** The transaction pays a silent-payment address but breaks a BIP-375 signing rule. */
-    data class SilentPaymentRule(
-        override val inputIndex: Int,
-        val reason: String,
-    ) : InputSigningRefusal() {
-        override val detail: String get() = "Cannot be signed for a silent payment: $reason"
-    }
-
     /**
      * The input needs a key of this wallet's seed that is not on the open wallet's own receive or
      * change branches: another account, another address type, another wallet of the same seed, or
@@ -303,7 +288,6 @@ sealed class InputSigningRefusal {
             is UpdateFailure.SighashTypeNotAllowed -> SighashNotAllowed(inputIndex, failure.sighashType)
             is UpdateFailure.SighashSingleWithoutMatchingOutput -> SighashSingleWithoutOutput(inputIndex)
             is UpdateFailure.KeyDoesNotMatchInput -> KeyMismatch(inputIndex)
-            is UpdateFailure.SilentPaymentRuleViolation -> SilentPaymentRule(inputIndex, failure.reason)
             is UpdateFailure.CannotSignInput -> Other(inputIndex, failure.reason)
             is UpdateFailure.InvalidWitnessUtxo -> Other(inputIndex, failure.reason)
             is UpdateFailure.InvalidNonWitnessUtxo -> Other(inputIndex, failure.reason)

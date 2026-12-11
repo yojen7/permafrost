@@ -37,11 +37,6 @@ class ScanRouterTest {
     private val single = metadata("single", "m/84'/0'/0'", "73c5da0a")
     private val singleTestnet = metadata("single-testnet", "m/84'/1'/0'", "11111111")
     private val otherSingle = metadata("other", "m/84'/0'/0'", "22222222")
-    private val silentPayment = metadata("sp", "m/352'/0'/0'", "73c5da0a").copy(
-        isSilentPayment = true,
-        silentPaymentScanPubKey = "02AA",
-        silentPaymentSpendPubKey = "03BB"
-    )
     private val multisig = metadata("multi", "multisig/2of2", "73c5da0a").copy(
         isMultisig = true,
         multisigConfig = MultisigConfig(
@@ -57,7 +52,7 @@ class ScanRouterTest {
         )
     )
 
-    private val vault = listOf(single, singleTestnet, otherSingle, silentPayment, multisig).map { ScanWallet.of(it) }
+    private val vault = listOf(single, singleTestnet, otherSingle, multisig).map { ScanWallet.of(it) }
     private fun home(wallets: List<ScanWallet> = vault) = ScanContext(wallets)
     private fun inWallet(metadata: WalletMetadata) = ScanContext(vault, activeWallet = ScanWallet.of(metadata))
 
@@ -97,7 +92,6 @@ class ScanRouterTest {
         )
         assertEquals(true, ScanWallet.of(testnetMultisig).isTestnet)
         assertEquals(true, ScanWallet.of(singleTestnet).isTestnet)
-        assertEquals("02aa", ScanWallet.of(silentPayment).silentPaymentScanPubKey)
     }
 
     @Test
@@ -130,7 +124,7 @@ class ScanRouterTest {
     fun psbtNamingASharedSeedOffersEveryWalletHoldingIt() {
         val action = router.route(psbt("73c5da0a"), home()).expect<ScanAction.SignPsbt>()
 
-        assertEquals(WalletTarget.Choose(listOf("single", "sp", "multi"), ChooseReason.SEVERAL_MATCH), action.target)
+        assertEquals(WalletTarget.Choose(listOf("single", "multi"), ChooseReason.SEVERAL_MATCH), action.target)
         assertEquals(KeyMatch.MATCHED, action.keyMatch)
     }
 
@@ -191,7 +185,7 @@ class ScanRouterTest {
         val message = ScannedPayload.MessagePsbt("cHNidP8=", OutputFormat.UR_LEGACY, setOf("73c5da0a"))
         val action = router.route(message, home()).expect<ScanAction.SignMessagePsbt>()
 
-        assertEquals(WalletTarget.Choose(listOf("single", "sp"), ChooseReason.SEVERAL_MATCH), action.target)
+        assertEquals(WalletTarget.Resolved("single"), action.target)
     }
 
     // ==================== In a wallet ====================
@@ -245,7 +239,7 @@ class ScanRouterTest {
     }
 
     @Test
-    fun addressInAWalletIsRefusedOnNetworkMismatchOrForSilentPayments() {
+    fun addressInAWalletIsRefusedOnNetworkMismatch() {
         assertEquals(
             WalletTarget.ActiveWallet,
             router.route(address(ScanNetwork.MAINNET), inWallet(single)).expect<ScanAction.CheckAddress>().target
@@ -253,25 +247,6 @@ class ScanRouterTest {
 
         val mismatch = router.route(address(ScanNetwork.TESTNET), inWallet(single)).expect<ScanAction.Unsupported>()
         assertEquals("This is a testnet address, but this wallet is on mainnet.", mismatch.reason)
-
-        router.route(address(ScanNetwork.MAINNET), inWallet(silentPayment)).expect<ScanAction.Unsupported>()
-    }
-
-    @Test
-    fun silentPaymentAddressIsAnsweredFromStoredKeys() {
-        val ours = ScannedPayload.SilentPaymentAddress("sp1ours", ScanNetwork.MAINNET, "02aa", "03bb")
-        val fromHome = router.route(ours, home()).expect<ScanAction.SilentPaymentAddressOwnership>()
-        assertEquals(listOf("sp"), fromHome.ownerWalletIds)
-        assertEquals(null, fromHome.activeWalletOwns)
-
-        assertEquals(true, router.route(ours, inWallet(silentPayment)).expect<ScanAction.SilentPaymentAddressOwnership>().activeWalletOwns)
-        assertEquals(false, router.route(ours, inWallet(single)).expect<ScanAction.SilentPaymentAddressOwnership>().activeWalletOwns)
-
-        val theirs = ours.copy(spendPubKeyHex = "03cc")
-        assertEquals(emptyList<String>(), router.route(theirs, home()).expect<ScanAction.SilentPaymentAddressOwnership>().ownerWalletIds)
-
-        val wrongNetwork = ours.copy(network = ScanNetwork.TESTNET)
-        assertEquals(emptyList<String>(), router.route(wrongNetwork, home()).expect<ScanAction.SilentPaymentAddressOwnership>().ownerWalletIds)
     }
 
     // ==================== Text signing requests ====================
@@ -280,7 +255,7 @@ class ScanRouterTest {
     fun textRequestFromHomeOffersSingleSigWalletsOnThePathsNetwork() {
         val mainnetRequest = ScannedPayload.SignRequest(SignMessageRequest.parse("signmessage m/84h/0h/0h/0/5 ascii:hi")!!)
         val action = router.route(mainnetRequest, home()).expect<ScanAction.SignTextRequest>()
-        // Multisig can't sign messages; silent payment wallets sign only BIP-322 message PSBTs.
+        // Multisig can't sign messages
         assertEquals(WalletTarget.Choose(listOf("single", "other"), ChooseReason.NOT_DETERMINABLE), action.target)
 
         val testnetRequest = ScannedPayload.SignRequest(SignMessageRequest.parse("signmessage m/84h/1h/0h/0/5 ascii:hi")!!)
@@ -288,12 +263,6 @@ class ScanRouterTest {
             WalletTarget.Choose(listOf("single-testnet"), ChooseReason.NOT_DETERMINABLE),
             router.route(testnetRequest, home()).expect<ScanAction.SignTextRequest>().target
         )
-    }
-
-    @Test
-    fun textRequestInASilentPaymentWalletIsRefused() {
-        val request = ScannedPayload.SignRequest(SignMessageRequest.parse("signmessage m/84h/0h/0h/0/5 ascii:hi")!!)
-        router.route(request, inWallet(silentPayment)).expect<ScanAction.Unsupported>()
     }
 
     // ==================== Extended keys ====================
@@ -305,7 +274,7 @@ class ScanRouterTest {
         )
         val action = router.route(keys, home()).expect<ScanAction.CheckExtendedKeys>()
 
-        // The silent payment and multisig wallets share the fingerprint but can't check xpubs.
+        // The multisig wallet shares the fingerprint but can't check xpubs.
         assertEquals(WalletTarget.Resolved("single"), action.target)
         assertEquals(KeyMatch.MATCHED, action.keyMatch)
 
@@ -319,8 +288,8 @@ class ScanRouterTest {
         )
         val noCheckers = listOf(
             emptyList(),
-            // Neither can check a key: a multisig and a silent payment wallet
-            listOf(ScanWallet.of(multisig), ScanWallet.of(silentPayment)),
+            // A multisig wallet can't check a key
+            listOf(ScanWallet.of(multisig)),
             // A single-sig wallet, but on the other network
             listOf(ScanWallet.of(singleTestnet))
         )
@@ -328,7 +297,7 @@ class ScanRouterTest {
             assertEquals("$wallets", ScanAction.ShowKeyDetails(keys, KeyDetailsReason.NO_WALLET_CAN_CHECK), router.route(keys, home(wallets)))
         }
         // Inside a wallet that can't check it, the wallet says why instead
-        router.route(keys, inWallet(silentPayment)).expect<ScanAction.Unsupported>()
+        router.route(keys, inWallet(multisig)).expect<ScanAction.Unsupported>()
     }
 
     @Test
@@ -362,7 +331,7 @@ class ScanRouterTest {
         val action = router.route(seed, home()).expect<ScanAction.ImportSeed>()
 
         // The multisig shares the fingerprint as a cosigner, but wasn't made from this seed.
-        assertEquals(listOf("single", "sp"), action.existingWalletIds)
+        assertEquals(listOf("single"), action.existingWalletIds)
 
         val unknown = ScannedPayload.Seed(List(12) { "other$it" }, SeedFormat.WORDS)
         assertEquals(emptyList<String>(), router.route(unknown, inWallet(single)).expect<ScanAction.ImportSeed>().existingWalletIds)

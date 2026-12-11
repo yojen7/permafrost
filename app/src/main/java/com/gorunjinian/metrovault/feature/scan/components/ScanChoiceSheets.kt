@@ -187,8 +187,7 @@ private fun WalletChoice(metadata: WalletMetadata, onClick: () -> Unit) {
                 )
                 WalletBadges(
                     isTestnet = isTestnet,
-                    isMultisig = metadata.isMultisig,
-                    isSilentPayment = metadata.isSilentPayment
+                    isMultisig = metadata.isMultisig
                 )
             }
             if (!metadata.isMultisig && metadata.masterFingerprint.isNotEmpty()) {

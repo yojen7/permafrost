@@ -22,7 +22,6 @@ import com.gorunjinian.metrovault.core.ui.components.SegmentedToggle
 import com.gorunjinian.metrovault.core.ui.util.AddressFormatter
 import com.gorunjinian.metrovault.data.model.AddressStartIndex
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.psbt.AddressIndexBound
 import kotlinx.coroutines.launch
@@ -54,33 +53,15 @@ private data class AddressWindow(
 @Composable
 fun AddressesScreen(
     wallet: Wallet,
-    userPreferencesRepository: UserPreferencesRepository,
     initialTabIndex: Int = 0,
     onBack: () -> Unit,
     onAddressSelected: (address: String, index: Int, isChange: Boolean) -> Unit,
-    onViewSilentPaymentExport: () -> Unit,
 ) {
-    // The SP tab is only exposed here when the user has opted in via Advanced Settings; SP-flagged
-    // wallets never reach this screen (they're routed to SPAddressScreen), so this gate is purely
-    // about the "derive an SP address from an existing regular wallet" discovery surface.
-    val silentPaymentsEnabled by userPreferencesRepository.silentPaymentsEnabled.collectAsState()
-
-    // Multisig wallets have no silent-payment address, so the SP tab is hidden entirely for them.
-    val isMultisig = remember { wallet.isActiveMultisig() }
-    val showSilentPaymentsTab = silentPaymentsEnabled && !isMultisig
-
     var selectedTabIndex by remember { mutableIntStateOf(initialTabIndex) }
 
     // Sync selectedTabIndex when initialTabIndex changes (e.g., returning from back stack)
     LaunchedEffect(initialTabIndex) {
         selectedTabIndex = initialTabIndex
-    }
-
-    // If the SP tab becomes unavailable (disabled, or multisig) while it's selected, snap back to Receive.
-    LaunchedEffect(showSilentPaymentsTab) {
-        if (!showSilentPaymentsTab && selectedTabIndex == 2) {
-            selectedTabIndex = 0
-        }
     }
 
     // Configured start index per chain. Seeded from wallet metadata; for stateless wallets the
@@ -98,9 +79,9 @@ fun AddressesScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    // Show FAB when scrolled down, but only on receive/change tabs (silent-payment tab is short)
+    // Show FAB when scrolled down
     val showScrollToTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 5 && selectedTabIndex != 2 }
+        derivedStateOf { listState.firstVisibleItemIndex > 5 }
     }
 
     fun loadWindow(startIndex: Int, isChange: Boolean): AddressWindow {
@@ -197,108 +178,90 @@ fun AddressesScreen(
                     onClick = { selectedTabIndex = 1 },
                     text = { Text("Change (${changeWindow.rangeLabel})") }
                 )
-                if (showSilentPaymentsTab) {
-                    Tab(
-                        selected = selectedTabIndex == 2,
-                        onClick = { selectedTabIndex = 2 },
-                        text = { Text("Silent Payments") }
-                    )
-                }
             }
 
-            when (selectedTabIndex) {
-                2 -> {
-                    SilentPaymentAddressContent(
-                        wallet = wallet,
-                        userPreferencesRepository = userPreferencesRepository,
-                        onExport = onViewSilentPaymentExport
-                    )
+            val isChangeTab = selectedTabIndex == 1
+            val window = if (isChangeTab) changeWindow else receiveWindow
+            val loadMore: () -> Unit = {
+                if (isChangeTab) changeWindow = changeWindow.withMore(true)
+                else receiveWindow = receiveWindow.withMore(false)
+            }
+            val loadEarlier: () -> Unit = {
+                if (isChangeTab) changeWindow = changeWindow.withEarlier(true)
+                else receiveWindow = receiveWindow.withEarlier(false)
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Only present when the window starts past index 0; lets the user walk
+                // back toward the first batch without touching the configured start.
+                if (window.canLoadEarlier) {
+                    item(key = "show_earlier") {
+                        OutlinedButton(
+                            onClick = loadEarlier,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text("Show Earlier")
+                        }
+                    }
                 }
-                else -> {
-                    val isChangeTab = selectedTabIndex == 1
-                    val window = if (isChangeTab) changeWindow else receiveWindow
-                    val loadMore: () -> Unit = {
-                        if (isChangeTab) changeWindow = changeWindow.withMore(true)
-                        else receiveWindow = receiveWindow.withMore(false)
-                    }
-                    val loadEarlier: () -> Unit = {
-                        if (isChangeTab) changeWindow = changeWindow.withEarlier(true)
-                        else receiveWindow = receiveWindow.withEarlier(false)
-                    }
 
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                items(window.addresses, key = { it.index }) { addressInfo ->
+                    ElevatedCard(
+                        onClick = {
+                            onAddressSelected(addressInfo.address, addressInfo.index, addressInfo.isChange)
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Only present when the window starts past index 0; lets the user walk
-                        // back toward the first batch without touching the configured start.
-                        if (window.canLoadEarlier) {
-                            item(key = "show_earlier") {
-                                OutlinedButton(
-                                    onClick = loadEarlier,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp)
-                                ) {
-                                    Text("Show Earlier")
-                                }
-                            }
-                        }
-
-                        items(window.addresses, key = { it.index }) { addressInfo ->
-                            ElevatedCard(
-                                onClick = {
-                                    onAddressSelected(addressInfo.address, addressInfo.index, addressInfo.isChange)
-                                },
-                                modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.small,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.align(Alignment.CenterVertically)
-                                    ) {
-                                        Text(
-                                            text = "${addressInfo.index}",
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
+                                Text(
+                                    text = "${addressInfo.index}",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
 
-                                    Column(
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = AddressFormatter.formatTruncatedAddress(addressInfo.address),
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                }
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = AddressFormatter.formatTruncatedAddress(addressInfo.address),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                             }
                         }
+                    }
+                }
 
-                        // Not shown until the window is loaded: otherwise it is the sole item on
-                        // first composition, and when the addresses arrive above it the keyed
-                        // list would keep it in view and open the screen scrolled to the bottom.
-                        if (window.canLoadMore) {
-                            item(key = "show_more") {
-                                Button(
-                                    onClick = loadMore,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp)
-                                ) {
-                                    Text("Show More")
-                                }
-                            }
+                // Not shown until the window is loaded: otherwise it is the sole item on
+                // first composition, and when the addresses arrive above it the keyed
+                // list would keep it in view and open the screen scrolled to the bottom.
+                if (window.canLoadMore) {
+                    item(key = "show_more") {
+                        Button(
+                            onClick = loadMore,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text("Show More")
                         }
                     }
                 }

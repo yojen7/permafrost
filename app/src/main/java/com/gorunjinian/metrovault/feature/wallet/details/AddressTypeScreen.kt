@@ -18,10 +18,9 @@ import kotlinx.coroutines.launch
 
 /**
  * "Address Type & Network" screen — lets the user move a persisted single-seed wallet between the
- * five address formats (Taproot / Native SegWit / Nested SegWit / Legacy / Silent Payments) and,
- * via the switch in the top bar, between mainnet and testnet, without re-importing the seed. The
- * same seed backs every choice; only the derivation path (and, for Silent Payments, the wallet's
- * SP flag and cached scan/spend pubkeys) changes.
+ * address formats (Taproot / Native SegWit / Nested SegWit / Legacy) and, via the switch in the
+ * top bar, between mainnet and testnet, without re-importing the seed. The same seed backs every
+ * choice; only the derivation path changes.
  *
  * Tapping a row or flipping the switch produces one [PendingChange] — a target format on a target
  * network — which is confirmed in a single dialog and applied by [Wallet.changeDerivation]. While
@@ -133,11 +132,6 @@ fun AddressTypeScreen(
                         append("${currentFormat.label(isTestnet)} to ")
                         append("${change.format.label(change.testnet)}. The same seed is used — ")
                         append("switching back restores the previous addresses.")
-                        // The scan key is re-derived for the new purpose/network either way.
-                        if (change.format.isSilentPayment) {
-                            append(" Export the scan key to your watching wallet afterwards so ")
-                            append("it can detect incoming payments.")
-                        }
                     }
                 )
             },
@@ -163,13 +157,12 @@ fun AddressTypeScreen(
 /** A requested move of the wallet to [format] on the network selected by [testnet]. */
 private data class PendingChange(val format: AddressFormat, val testnet: Boolean)
 
-/** Display order of the rows. The four script types come first, Silent Payments last. */
+/** Display order of the rows. */
 private val FORMAT_ORDER = listOf(
     AddressFormat.NATIVE_SEGWIT,
     AddressFormat.LEGACY,
     AddressFormat.NESTED_SEGWIT,
     AddressFormat.TAPROOT,
-    AddressFormat.SILENT_PAYMENTS,
 )
 
 /**

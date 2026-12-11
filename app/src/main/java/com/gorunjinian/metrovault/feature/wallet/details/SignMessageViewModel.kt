@@ -52,9 +52,6 @@ class SignMessageViewModel(application: Application) : AndroidViewModel(applicat
         val isScanning: Boolean = false,
         val scanTarget: MessageScanTarget = MessageScanTarget.ADDRESS,
 
-        // SP receive addresses are one-off taproot keys: only BIP-322 binds a signature to them,
-        // so the ECDSA formats are disabled for silent-payment wallets.
-        val isSilentPayment: Boolean = false,
         val signatureFormat: MessageSigning.SignatureFormat = MessageSigning.SignatureFormat.ELECTRUM,
 
         // Bare signature QR dialog
@@ -93,19 +90,6 @@ class SignMessageViewModel(application: Application) : AndroidViewModel(applicat
 
     // Opened with no wallet (a signature scanned on Home): only verifying is possible
     private var verifyOnly = false
-
-    /** The active wallet's kind comes from storage — resolve it off the main thread. */
-    private val walletKindLookup = viewModelScope.launch {
-        val isSilentPayment = withContext(Dispatchers.IO) { wallet.isActiveSilentPayment() }
-        if (isSilentPayment) {
-            _uiState.update {
-                it.copy(
-                    isSilentPayment = true,
-                    signatureFormat = MessageSigning.SignatureFormat.BIP322
-                )
-            }
-        }
-    }
 
     /** Applies the navigation-supplied address once; recompositions and rotations are no-ops. */
     fun applyPrefilledAddress(address: String?) {
@@ -157,8 +141,6 @@ class SignMessageViewModel(application: Application) : AndroidViewModel(applicat
                 signatureInput = "",
                 pendingMessagePsbt = null,
                 pendingSignRequest = null,
-                // Verifying a scanned ECDSA signature leaves a format this wallet can't sign in
-                signatureFormat = if (it.isSilentPayment) MessageSigning.SignatureFormat.BIP322 else it.signatureFormat,
                 errorMessage = "",
                 successMessage = ""
             )
@@ -184,11 +166,7 @@ class SignMessageViewModel(application: Application) : AndroidViewModel(applicat
 
     /** A scan another screen opened this one with. */
     fun onScanHandedOver(scan: CompletedScan) {
-        viewModelScope.launch {
-            // Arrives as the screen opens, and what a request may do depends on the wallet's kind
-            walletKindLookup.join()
-            fillIn(MessageScanInput.fromHandoff(scan.payload))
-        }
+        fillIn(MessageScanInput.fromHandoff(scan.payload))
     }
 
     private fun fillIn(input: MessageScanInput) {
@@ -280,16 +258,6 @@ class SignMessageViewModel(application: Application) : AndroidViewModel(applicat
      * Like the message-PSBT flow, nothing is signed until the user presses Sign.
      */
     private fun stageSignRequest(request: SignMessageRequest) {
-        if (_uiState.value.isSilentPayment) {
-            _uiState.update {
-                it.copy(
-                    errorMessage = "Silent payment wallets sign messages only from the watching " +
-                        "wallet's message-signing PSBT QR.",
-                    successMessage = ""
-                )
-            }
-            return
-        }
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true, errorMessage = "", successMessage = "") }
             try {
@@ -394,8 +362,7 @@ class SignMessageViewModel(application: Application) : AndroidViewModel(applicat
                     } else {
                         val result = withContext(Dispatchers.Default) {
                             WalletMessageSigner.signWithAddress(
-                                wallet, state.addressInput, state.messageInput,
-                                state.signatureFormat, state.isSilentPayment
+                                wallet, state.addressInput, state.messageInput, state.signatureFormat
                             )
                         }
                         result.fold(

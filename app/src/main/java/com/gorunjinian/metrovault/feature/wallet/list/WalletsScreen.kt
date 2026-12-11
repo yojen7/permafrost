@@ -168,7 +168,6 @@ fun WalletsListContent(
                             masterFingerprint = walletItem.masterFingerprint.uppercase(),
                             isTestnet = isWalletTestnet,
                             isMultisig = walletItem.isMultisig,
-                            isSilentPayment = walletItem.isSilentPayment,
                             elevation = shadow,
                             isEditMode = isEditMode,
                             isExpanded = !isEditMode && expandedWalletId == walletItem.id,
@@ -287,7 +286,6 @@ fun WalletCard(
     masterFingerprint: String = "",
     isTestnet: Boolean = false,
     isMultisig: Boolean = false,
-    isSilentPayment: Boolean = false,
     elevation: androidx.compose.ui.unit.Dp = 2.dp,
     isEditMode: Boolean = false,
     isExpanded: Boolean = false,
@@ -365,7 +363,7 @@ fun WalletCard(
                                 // In edit mode, use primary color to hint it's editable
                                 color = if (isEditMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
-                            WalletBadges(isTestnet = isTestnet, isMultisig = isMultisig, isSilentPayment = isSilentPayment)
+                            WalletBadges(isTestnet = isTestnet, isMultisig = isMultisig)
                         }
                         if (masterFingerprint.isNotEmpty() && !isEditMode && !isMultisig) {
                             Text(
@@ -415,12 +413,7 @@ fun WalletCard(
                         quickShortcuts.forEach { shortcut ->
                             QuickActionButton(
                                 icon = shortcut.iconRes,
-                                // SP wallets have a single receive address, so use singular label
-                                label = if (isSilentPayment && shortcut == QuickShortcut.VIEW_ADDRESSES) {
-                                    "Address"
-                                } else {
-                                    shortcut.label
-                                },
+                                label = shortcut.label,
                                 onClick = { onShortcutClick(shortcut) }
                             )
                         }
@@ -433,15 +426,12 @@ fun WalletCard(
 
 /** The badges after a wallet's name, each emitted into the caller's row. */
 @Composable
-fun WalletBadges(isTestnet: Boolean, isMultisig: Boolean, isSilentPayment: Boolean) {
+fun WalletBadges(isTestnet: Boolean, isMultisig: Boolean) {
     if (isTestnet) {
         WalletBadge("Testnet", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     }
     if (isMultisig) {
         WalletBadge("Multi-Sig", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-    }
-    if (isSilentPayment) {
-        WalletBadge("Silent Payments", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
     }
 }
 

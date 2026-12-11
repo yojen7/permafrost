@@ -1,34 +1,17 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.domain.service.silentpayments.SilentPaymentReceiveSigner
 import com.gorunjinian.vaultovich.Base58
 import com.gorunjinian.vaultovich.Bip322
-import com.gorunjinian.vaultovich.Bitcoin
 import com.gorunjinian.vaultovich.Block
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.DataEntry
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.Output
 import com.gorunjinian.vaultovich.PrivateKey
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptWitness
-import com.gorunjinian.vaultovich.SigHash
-import com.gorunjinian.vaultovich.byteVector
-import com.gorunjinian.vaultovich.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * BIP-322 simple-signature verification (P2TR key path), pinned to drongo's `Bip322.java` so
- * message signatures interoperate with Sparrow — including the silent-payments flow, where
- * Sparrow's Sign Message dialog exports a BIP-322 PSBT carrying `PSBT_IN_SP_TWEAK` for the
- * air-gapped signer.
+ * message signatures interoperate with Sparrow.
  */
 class Bip322Test {
     // drongo Bip322Test taproot vector: key L3VFeEujGtevx9w18HD1fhRbCH67Az2dpCymeRE1SoPK6XQtaN2k.
@@ -121,80 +104,5 @@ class Bip322Test {
         val signature = Bip322.signSimple(address, "MetroVault", key, mainnet)
         assertTrue(Bip322.verifySimple(address, "MetroVault", signature, mainnet))
         assertFalse(Bip322.verifySimple(address, "metrovault", signature, mainnet))
-    }
-
-    /**
-     * The full Sparrow silent-payments message-signing round trip: Sparrow builds a BIP-322 PSBT
-     * whose single input pays the SP receive address and carries `PSBT_IN_SP_TWEAK`
-     * (drongo `Bip322.getBip322PsbtSp`); the air-gapped signer signs it like any tweaked SP input;
-     * Sparrow extracts the witness as the signature. Our receive signer must produce a signature
-     * that BIP-322 verification accepts for that address.
-     */
-    @Test
-    fun signsSparrowSpMessagePsbtAndVerifies() {
-        val message = "Hello World"
-        val spendKey = PrivateKey.fromHex("0101010101010101010101010101010101010101010101010101010101010102")
-        val tweak = ByteVector32("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
-        val d = spendKey + PrivateKey(tweak)
-        // The SP output key is d·G *directly* — no BIP-86 taptweak — so the address must be
-        // encoded from the output script, not via p2trAddress() (which tweaks an internal key).
-        val outputScript = Script.write(Script.pay2tr(d.xOnlyPublicKey())).byteVector()
-        val spAddress = (Bitcoin.addressFromPublicKeyScript(mainnet, outputScript.toByteArray()) as Either.Right).value
-
-        // Build the PSBT as drongo's getBip322PsbtSp does (witnessUtxo, SIGHASH_ALL,
-        // PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE), as PSBT v2: since vaultovich 0.2.0 the silent-payment
-        // fields (here PSBT_IN_SP_TWEAK) are v2-only per BIP-375, and a v0 carrier is refused by
-        // both Psbt.write and Psbt.read.
-        val toSpend = Bip322.toSpend(outputScript, message)
-        val toSign = Bip322.toSign(toSpend)
-        val input = Input.WitnessInput.PartiallySignedWitnessInput(
-            toSpend.txOut[0], null, SigHash.SIGHASH_ALL, emptyMap(), emptyMap(),
-            null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null,
-            listOf(DataEntry(ByteVector("20"), ByteVector(tweak.toByteArray())))
-        )
-        val output = Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList())
-        val messageEntry = DataEntry(ByteVector(byteArrayOf(Bip322.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)), ByteVector(message.encodeToByteArray()))
-        val psbt = Psbt(Global(2, toSign, emptyList(), listOf(messageEntry), fallbackLocktime = 0L), listOf(input), listOf(output))
-
-        // Round-trip through serialization, as the QR boundary would.
-        val parsed = (Psbt.read(Psbt.write(psbt).toByteArray()) as Either.Right).value
-
-        // The message-PSBT recognizer must accept it and recover the declared address + message...
-        val request = Bip322.parseMessagePsbt(parsed, mainnet)
-        assertNotNull("message PSBT must be recognized", request)
-
-        // ...and reject a request whose input doesn't commit to the declared message.
-        val tamperedEntry = DataEntry(ByteVector(byteArrayOf(Bip322.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)), ByteVector("Pay me instead".encodeToByteArray()))
-        val tampered = parsed.copy(global = parsed.global.copy(unknown = listOf(tamperedEntry)))
-        var rejected = false
-        try {
-            Bip322.parseMessagePsbt(tampered, mainnet)
-        } catch (_: IllegalArgumentException) {
-            rejected = true
-        }
-        assertTrue("a message PSBT whose input doesn't commit to the message must be rejected", rejected)
-
-        // Sign with the receive signer (the same path the Sign PSBT flow uses).
-        val signed = (SilentPaymentReceiveSigner.signTweakedInputs(parsed, spendKey) as Either.Right).value
-        val signature = signed.inputs[0].taprootKeySignature
-        assertNotNull("tweaked input must carry a taproot key-path signature", signature)
-
-        // Sparrow extracts the signature into a single-element witness (getBip322SignatureFromPsbtSp);
-        // signatureFromSignedMessagePsbt must produce the identical encoding.
-        val encoded = Bip322.encodeSimpleSignature(ScriptWitness(listOf(signature!!)))
-        assertEquals(encoded, Bip322.signatureFromSignedMessagePsbt(signed))
-        assertEquals(spAddress, request!!.address)
-        assertEquals(message, request.message)
-        assertTrue(
-            "receive-signer signature must verify as a BIP-322 message signature for the SP address",
-            Bip322.verifySimple(spAddress, message, encoded, mainnet)
-        )
-
-        // The same signature must not verify for a different message or a different-tweak address.
-        assertFalse(Bip322.verifySimple(spAddress, "Hello World!", encoded, mainnet))
-        val otherTweak = ByteVector32("fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210")
-        val otherScript = Script.write(Script.pay2tr((spendKey + PrivateKey(otherTweak)).xOnlyPublicKey()))
-        val otherAddress = (Bitcoin.addressFromPublicKeyScript(mainnet, otherScript) as Either.Right).value
-        assertFalse(Bip322.verifySimple(otherAddress, message, encoded, mainnet))
     }
 }

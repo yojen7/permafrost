@@ -10,7 +10,6 @@ val ScannedPayload.label: String
         is ScannedPayload.Psbt -> "a transaction to sign"
         is ScannedPayload.MessagePsbt, is ScannedPayload.SignRequest -> "a message-signing request"
         is ScannedPayload.Address -> "a Bitcoin address"
-        is ScannedPayload.SilentPaymentAddress -> "a silent payment address"
         is ScannedPayload.SignedMessage -> "a signed message"
         is ScannedPayload.Signature -> "a signature"
         is ScannedPayload.Seed -> "a wallet seed"
@@ -103,7 +102,6 @@ fun seedDuplicateMessage(walletNames: List<String>): String {
 val ScannedPayload.addressText: String?
     get() = when (this) {
         is ScannedPayload.Address -> address
-        is ScannedPayload.SilentPaymentAddress -> address
         is ScannedPayload.Text -> text.trim()
         else -> null
     }

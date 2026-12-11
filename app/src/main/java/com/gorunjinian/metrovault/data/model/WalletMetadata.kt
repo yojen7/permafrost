@@ -44,12 +44,6 @@ data class WalletMetadata(
     // descriptor ever changes, the binding breaks and the wallet is treated as unverified again.
     val multisigVerified: Boolean = false,
     val multisigVerifiedDescriptorChecksum: String = "",
-    // BIP-352 silent payments. The flag mirrors isMultisig; the pubkey hexes are the
-    // PUBLIC scan/spend keys, stored so the sp1q… address can be shown without unlocking the wallet.
-    // The private scan/spend keys are never stored — they're derived from the seed at sign/export time.
-    val isSilentPayment: Boolean = false,
-    val silentPaymentScanPubKey: String = "",   // hex of B_scan (compressed)
-    val silentPaymentSpendPubKey: String = "",   // hex of B_spend (compressed)
     // Display preference for the Addresses screen: the index each chain's list opens at, keyed by
     // "<account>/<chain>" (chain 0 = receive, 1 = change) via [addressStartKey]. An absent key
     // means "start from 0". Stored as the user's normalised input; the screen snaps it to a batch.
@@ -124,12 +118,6 @@ data class WalletMetadata(
             if (isMultisig && multisigVerified) {
                 put("multisigVerified", true)
                 put("multisigVerifiedDescriptorChecksum", multisigVerifiedDescriptorChecksum)
-            }
-            // Serialize silent-payment fields
-            if (isSilentPayment) {
-                put("isSilentPayment", true)
-                put("silentPaymentScanPubKey", silentPaymentScanPubKey)
-                put("silentPaymentSpendPubKey", silentPaymentSpendPubKey)
             }
             // Serialize address-list start indices (only when any chain is configured)
             if (addressStartIndices.isNotEmpty()) {
@@ -231,9 +219,6 @@ data class WalletMetadata(
                 // MIGRATION: existing multisig wallets have no registration fields → unverified
                 multisigVerified = obj.optBoolean("multisigVerified", false),
                 multisigVerifiedDescriptorChecksum = obj.optString("multisigVerifiedDescriptorChecksum", ""),
-                isSilentPayment = obj.optBoolean("isSilentPayment", false),
-                silentPaymentScanPubKey = obj.optString("silentPaymentScanPubKey", ""),
-                silentPaymentSpendPubKey = obj.optString("silentPaymentSpendPubKey", ""),
                 addressStartIndices = addressStartIndices
             )
         }

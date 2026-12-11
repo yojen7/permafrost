@@ -105,7 +105,6 @@ class HomeScanStepTest {
             ScannedPayload.MessagePsbt("cHNidP8=", OutputFormat.UR_LEGACY, setOf("73c5da0a")) to null,
             request to null,
             address to null,
-            ScannedPayload.SilentPaymentAddress("sp1example", ScanNetwork.MAINNET, "02aa", "03bb") to null,
             ScannedPayload.Invalid(InvalidKind.PSBT, "Damaged.") to null
         )
         for ((payload, step) in expected) {
@@ -129,11 +128,6 @@ class HomeScanStepTest {
     @Test
     fun `actions with no view yet, refusals and the open wallet target open nothing`() {
         val nothing = listOf(
-            ScanAction.SilentPaymentAddressOwnership(
-                ScannedPayload.SilentPaymentAddress("sp1example", ScanNetwork.MAINNET, "02aa", "03bb"),
-                activeWalletOwns = null,
-                ownerWalletIds = listOf("w1")
-            ),
             ScanAction.Unsupported(ScannedPayload.Text("hello"), "Not here."),
             ScanAction.Rejected(ScannedPayload.Invalid(InvalidKind.PSBT, "Damaged.")),
             // Never produced on Home

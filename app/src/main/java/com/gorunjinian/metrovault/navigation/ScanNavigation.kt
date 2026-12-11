@@ -62,7 +62,6 @@ internal fun ScanAction.screenIn(profile: WalletProfile): String? = when (this) 
     is ScanAction.ShowKeyDetails -> Screen.KeyCheck.createRoute(details = reason)
     is ScanAction.ShowText -> Screen.ScannedText.route
     // No screen for this yet
-    is ScanAction.SilentPaymentAddressOwnership -> null
     // Taken on Home only
     is ScanAction.ImportSeed -> null
     // Explained under the camera instead
@@ -88,7 +87,6 @@ internal fun ScanAction.screenWithoutWallet(): String? = when (this) {
     is ScanAction.SignTextRequest,
     is ScanAction.CheckAddress,
     is ScanAction.CheckExtendedKeys,
-    is ScanAction.SilentPaymentAddressOwnership -> null
     // Asked first on Home (how to import a seed, which network a transaction is on)
     is ScanAction.ImportSeed,
     is ScanAction.ShowTransaction,

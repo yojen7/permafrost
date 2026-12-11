@@ -74,7 +74,7 @@ class MultisigKeyBindingTest {
         val walletList = WalletListStore()
         val repository = WalletRepository(storage, bitcoinService, passphraseManager, ConcurrentHashMap(), walletList) { false }
         manager = WalletCreationManager(
-            storage, bitcoinService, SilentPaymentManager(), passphraseManager, SessionKeyManager.getInstance(),
+            storage, bitcoinService, passphraseManager, SessionKeyManager.getInstance(),
             repository, walletList, savedKeys = { decoy -> if (decoy) decoyKeys else mainKeys }
         )
     }

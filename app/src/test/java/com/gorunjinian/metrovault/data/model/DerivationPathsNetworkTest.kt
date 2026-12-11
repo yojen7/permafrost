@@ -12,7 +12,7 @@ import org.junit.Test
  */
 class DerivationPathsNetworkTest {
 
-    private val purposes = listOf(84, 86, 49, 44, 352)
+    private val purposes = listOf(84, 86, 49, 44)
 
     private fun rewrite(path: String, testnet: Boolean, account: Int): String =
         DerivationPaths.withAccountNumber(DerivationPaths.forNetwork(path, testnet), account)
@@ -58,20 +58,8 @@ class DerivationPathsNetworkTest {
             val moved = rewrite(mainnet, testnet = true, account = 0)
             assertEquals(format, AddressFormat.fromPath(moved))
             assertEquals(DerivationPaths.baseForFormat(format, testnet = true), moved)
-            format.scriptType?.let { assertEquals(it, DerivationPaths.getScriptType(moved)) }
+            assertEquals(format.scriptType, DerivationPaths.getScriptType(moved))
         }
-    }
-
-    @Test
-    fun `silent payment path maps to the silent payment testnet constant`() {
-        assertEquals(
-            DerivationPaths.SILENT_PAYMENT_TESTNET,
-            rewrite(DerivationPaths.SILENT_PAYMENT, testnet = true, account = 0)
-        )
-        assertEquals(
-            DerivationPaths.SILENT_PAYMENT,
-            rewrite(DerivationPaths.SILENT_PAYMENT_TESTNET, testnet = false, account = 0)
-        )
     }
 
     @Test

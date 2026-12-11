@@ -4,7 +4,6 @@ import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
-import com.gorunjinian.metrovault.domain.service.silentpayments.SilentPaymentReceiveSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.Bip322
 import com.gorunjinian.vaultovich.Block
@@ -22,7 +21,6 @@ import com.gorunjinian.vaultovich.OP_CHECKSIG
 import com.gorunjinian.vaultovich.OP_PUSHDATA
 import com.gorunjinian.vaultovich.OutPoint
 import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.PrivateKey
 import com.gorunjinian.vaultovich.Psbt
 import com.gorunjinian.vaultovich.PublicKey
 import com.gorunjinian.vaultovich.Satoshi
@@ -130,11 +128,10 @@ class SignWithinAccountTest {
      * Signs as `WalletSigningService.signSingleSig` does for the wallet at [accountPath], within the
      * scope it passes: the wallet's own, or none for a message request Sign Message has checked.
      */
-    private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'", messageSigning: Boolean = false, acceptNothingToSign: Boolean = false) =
+    private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'", messageSigning: Boolean = false) =
         PsbtSigner.signParsedPsbt(
             psbt, master, master.derivePrivateKey(KeyPath(accountPath)), DerivationPaths.getScriptType(accountPath),
             isTestnet = DerivationPaths.isTestnet(accountPath), accountPath = KeyPath(accountPath),
-            acceptNothingToSign = acceptNothingToSign,
             scope = WalletSigningService.singleSigScope(accountPath, messageSigning),
         )
 
@@ -331,27 +328,6 @@ class SignWithinAccountTest {
         val lookedUp = sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/2", declared = null)))
         assertEquals(listOf(0), signedInputs(lookedUp))
         assertEquals(listOf(0), (lookedUp as Either.Right).value.addressLookupInputIndices)
-    }
-
-    @Test
-    fun aReceivedSilentPaymentIsStillSignedWhenThePsbtDeclaresTheSpendKey() {
-        // signSingleSig's receive pre-stage signs the input with the spend key and the tweak. The
-        // PSBT also declares the spend key under our fingerprint, at a path off the wallet's branches.
-        val accountPath = "m/352'/1'/0'"
-        val spendPath = "$accountPath/0'/0"
-        val spendKey = master.derivePrivateKey(KeyPath(spendPath)).privateKey
-        val tweak = ByteVector32("0303030303030303030303030303030303030303030303030303030303030303")
-        val prevTx = prevTx(Script.pay2tr((spendKey + PrivateKey(tweak)).xOnlyPublicKey()))
-        val input = witnessInput(
-            prevTx, emptyMap(),
-            taprootClaim = XonlyPublicKey(spendKey.publicKey()) to TaprootBip32DerivationPath(emptyList(), fingerprint, KeyPath(spendPath)),
-            unknown = listOf(DataEntry(ByteVector("20"), ByteVector(tweak.toByteArray()))),
-        )
-        val preSigned = (SilentPaymentReceiveSigner.signTweakedInputs(psbt(prevTx to input), spendKey) as Either.Right).value
-
-        val result = sign(preSigned, accountPath, acceptNothingToSign = true)
-        assertEquals("$result", listOf(0), signedInputs(result))
-        assertEquals(emptyList<InputSigningRefusal>(), refusals(result))
     }
 
     @Test

@@ -116,7 +116,6 @@ private fun TransactionDetailsView(stage: Stage.Showing, onShowQr: () -> Unit, o
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             SigningStatusCard(details.inputs)
-            stage.walletNote?.let { InfoCard(text = it, tone = InfoTone.Neutral) }
             TxidCard(details.txid)
             SegmentedToggle(
                 firstOption = "sats",

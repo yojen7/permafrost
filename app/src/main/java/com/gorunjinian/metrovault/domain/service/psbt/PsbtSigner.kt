@@ -27,11 +27,9 @@ internal object PsbtSigner {
      * @param isTestnet Whether this is a testnet wallet
      * @param trustWitnessUtxo Sign segwit v0 inputs that carry only PSBT_IN_WITNESS_UTXO even when
      *   the transaction has several inputs. Off by default; see [signParsedPsbt].
-     * @param acceptNothingToSign See [signParsedPsbt]
      * @param scope See [signParsedPsbt]
      * @return the signed PSBT and diagnostics, or the per-input refusals that prevented signing
-     *   (empty when the PSBT could not be parsed or signing failed, and when nothing in it was ours
-     *   unless [acceptNothingToSign])
+     *   (empty when the PSBT could not be parsed or signing failed, and when nothing in it was ours)
      */
     fun signPsbt(
         psbtBase64: String,
@@ -41,7 +39,6 @@ internal object PsbtSigner {
         isTestnet: Boolean = false,
         accountPath: KeyPath,
         trustWitnessUtxo: Boolean = false,
-        acceptNothingToSign: Boolean = false,
         scope: SingleSigSigningScope? = null,
     ): Either<List<InputSigningRefusal>, SigningResult> {
         return try {
@@ -62,8 +59,7 @@ internal object PsbtSigner {
             }
 
             signParsedPsbt(
-                psbt, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, trustWitnessUtxo,
-                acceptNothingToSign, scope
+                psbt, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, trustWitnessUtxo, scope
             ).map { signed ->
                 val signedBytes = Psbt.write(signed.psbt).toByteArray()
                 SigningResult(
@@ -98,14 +94,9 @@ internal object PsbtSigner {
      *
      * @param trustWitnessUtxo the user's explicit override for a multi-input transaction whose
      *   segwit v0 inputs omit their previous transactions; see the policy note in the body.
-     * @param acceptNothingToSign Return [psbt] unchanged, as a success, when none of its inputs is
-     *   this wallet's to sign or to refuse. For a caller that has signed inputs itself (the
-     *   silent-payment pre-stage): "nothing else to sign" is then a result, which an empty refusal
-     *   list, also what a parse failure or an exception gives, cannot tell apart.
      * @param scope Which inputs this session may sign, and with which keys. Every key resolved for
      *   an input is checked against it before that input is signed; an input it declines is
-     *   refused with its reason, and the others are still signed. An input that spends a received
-     *   silent payment is skipped, as the receive pre-stage signs it. A single-sig wallet passes its
+     *   refused with its reason, and the others are still signed. A single-sig wallet passes its
      *   own (`WalletSigningService.signSingleSig`). Null signs with any key the resolution finds:
      *   a multisig wallet's inputs are checked by `MultisigChangeValidator` before and after
      *   signing, and Sign Message signs with the key a message request names.
@@ -121,7 +112,6 @@ internal object PsbtSigner {
         isTestnet: Boolean,
         accountPath: KeyPath,
         trustWitnessUtxo: Boolean = false,
-        acceptNothingToSign: Boolean = false,
         scope: SingleSigSigningScope? = null,
     ): Either<List<InputSigningRefusal>, ParsedSigningResult> {
         // Compute wallet fingerprint for BIP-174 matching
@@ -160,10 +150,6 @@ internal object PsbtSigner {
             // as a partial signature on a transaction that is in fact complete.
             if (input.isFinalized) {
                 AppLog.d(TAG) { "Input $index already finalized, skipping" }
-                return@forEachIndexed
-            }
-            if (scope?.isReceivedSilentPayment(input) == true) {
-                AppLog.d(TAG) { "Input $index spends a received silent payment, signed before this stage" }
                 return@forEachIndexed
             }
             AppLog.d(TAG) { "Processing input $index, derivationPaths: ${input.derivationPaths.size}, taprootPaths: ${input.taprootDerivationPaths.size}" }
@@ -246,10 +232,6 @@ internal object PsbtSigner {
         // half of the two-round fee attack, so the attempt is reported as refused rather than as a
         // partial success. The override re-runs the whole attempt under the relaxed policy.
         val heldBack = refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }
-        if (signedCount == 0 && refusals.isEmpty() && acceptNothingToSign) {
-            AppLog.d(TAG) { "Nothing of this wallet's to sign" }
-            return Either.Right(ParsedSigningResult(psbt, emptyList(), emptyList(), emptyList()))
-        }
         if (signedCount == 0 || heldBack) {
             if (heldBack && signedCount > 0) {
                 AppLog.w(TAG) { "Withholding $signedCount signature(s): previous transactions missing" }

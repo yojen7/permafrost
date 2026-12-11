@@ -96,9 +96,6 @@ fun WalletDetailsScreen(
         }
     }
 
-    // Check if this is a BIP-352 silent-payment wallet
-    val isSilentPayment = profile?.kind == WalletKind.SILENT_PAYMENT
-
     val isStatelessWallet = profile?.isStateless == true
 
     // Calculated fingerprints for multi-sig local keys (reflects passphrase if entered)
@@ -153,22 +150,6 @@ fun WalletDetailsScreen(
                         ) {
                             Text(
                                 text = "Multi-Sig",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    // Silent-Payments badge
-                    if (isSilentPayment) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = "Silent Payments",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
@@ -253,7 +234,6 @@ fun WalletDetailsScreen(
                 84 -> if (isTestnet) "Native SegWit (tb1q...)" else "Native SegWit (bc1...)"
                 49 -> if (isTestnet) "Nested SegWit (2...)" else "Nested SegWit (3...)"
                 44 -> if (isTestnet) "Legacy (m/n...)" else "Legacy (1...)"
-                352 -> if (isTestnet) "Silent Payments (tsp1q...)" else "Silent Payments (sp1q...)"
                 else -> "Unknown"
             }
             val fingerprint = wallet.getMasterFingerprint()
@@ -456,9 +436,8 @@ fun WalletDetailsScreen(
             if (supports(WalletFeature.VIEW_ADDRESSES)) {
                 ActionCard(
                     icon = R.drawable.ic_addresses,
-                    title = if (isSilentPayment) "View SP Address" else "View Addresses",
-                    description = if (isSilentPayment) "Show your silent-payment address"
-                    else "Generate and view public addresses",
+                    title = "View Addresses",
+                    description = "Generate and view public addresses",
                     onClick = { onOpenFeature(WalletFeature.VIEW_ADDRESSES) }
                 )
             }
@@ -518,8 +497,8 @@ fun WalletDetailsScreen(
                 )
             }
 
-            // Any stored single-seed wallet can move between the five address formats (incl.
-            // Silent Payments) and between mainnet and testnet. The same seed backs every
+            // Any stored single-seed wallet can move between the address formats and between
+            // mainnet and testnet. The same seed backs every
             // choice — only the address tree changes.
             if (supports(WalletFeature.CHANGE_ADDRESS_TYPE)) {
                 ActionCard(

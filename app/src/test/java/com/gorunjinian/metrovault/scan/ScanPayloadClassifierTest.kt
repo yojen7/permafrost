@@ -359,20 +359,19 @@ class ScanPayloadClassifierTest {
     }
 
     @Test
-    fun silentPaymentAddressCarriesItsKeys() {
+    fun silentPaymentAddressIsRefusedAsUnsupported() {
+        // Permafrost has no silent payments: their addresses are named and refused, bare, in upper
+        // case (QR alphanumeric mode), as a bitcoin: link target or as its sp= parameter
         val scanKey = key("m/352'/0'/0'/1'/0").publicKey
         val spendKey = key("m/352'/0'/0'/0'/0").publicKey
-        val encoded = SilentPaymentAddress(scanKey, spendKey).encode(isTestnet = false)
+        val mainnet = SilentPaymentAddress(scanKey, spendKey).encode(isTestnet = false)
+        val testnet = SilentPaymentAddress(scanKey, spendKey).encode(isTestnet = true)
 
-        val sp = text(encoded).expect<ScannedPayload.SilentPaymentAddress>()
-        assertEquals(ScanNetwork.MAINNET, sp.network)
-        assertEquals(scanKey.value.toHex(), sp.scanPubKeyHex)
-        assertEquals(spendKey.value.toHex(), sp.spendPubKeyHex)
-
-        assertEquals(sp, text("bitcoin:?sp=$encoded"))
-
-        val testnetSp = SilentPaymentAddress(scanKey, spendKey).encode(isTestnet = true)
-        assertEquals(ScanNetwork.TESTNET, text(testnetSp).expect<ScannedPayload.SilentPaymentAddress>().network)
+        for (scanned in listOf(mainnet, testnet, mainnet.uppercase(), "bitcoin:$mainnet", "bitcoin:?sp=$mainnet")) {
+            val invalid = text(scanned).expect<ScannedPayload.Invalid>()
+            assertEquals(scanned, InvalidKind.UNSUPPORTED, invalid.kind)
+            assertEquals(scanned, ScanPayloadClassifier.SILENT_PAYMENT_UNSUPPORTED, invalid.reason)
+        }
     }
 
     // ==================== Message signing ====================

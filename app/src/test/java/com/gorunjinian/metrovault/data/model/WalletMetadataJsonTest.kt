@@ -45,9 +45,6 @@ class WalletMetadataJsonTest {
      * Every field set to a non-default value. This is the field-drift canary: because no field
      * holds its default, a field that the codec forgets round-trips back to its default and the
      * equality assert fails.
-     *
-     * The combination (multisig *and* silent-payment) is not a state the app produces; it is used
-     * deliberately here so that both conditional blocks are exercised in one round-trip.
      */
     private fun fullyPopulated() = WalletMetadata(
         id = "wallet-1",
@@ -64,9 +61,6 @@ class WalletMetadataJsonTest {
         keyIds = listOf("key-a", "key-b"),
         multisigVerified = true,
         multisigVerifiedDescriptorChecksum = "abcd1234",
-        isSilentPayment = true,
-        silentPaymentScanPubKey = "02" + "11".repeat(32),
-        silentPaymentSpendPubKey = "03" + "22".repeat(32),
         addressStartIndices = mapOf("0/0" to 40, "5/1" to 120)
     )
 
@@ -181,39 +175,6 @@ class WalletMetadataJsonTest {
         assertEquals("", roundTrip(m).multisigVerifiedDescriptorChecksum)
     }
 
-    @Test
-    fun `silent-payment pubkeys are dropped when the wallet is not a silent-payment wallet`() {
-        val m = fullyPopulated().copy(isSilentPayment = false)
-        val json = JSONObject(m.toJson())
-        assertFalse(json.has("isSilentPayment"))
-        assertFalse(json.has("silentPaymentScanPubKey"))
-        assertFalse(json.has("silentPaymentSpendPubKey"))
-
-        val parsed = roundTrip(m)
-        assertFalse(parsed.isSilentPayment)
-        assertEquals("", parsed.silentPaymentScanPubKey)
-        assertEquals("", parsed.silentPaymentSpendPubKey)
-    }
-
-    @Test
-    fun `silent-payment pubkeys survive when the wallet is a silent-payment wallet`() {
-        val m = WalletMetadata(
-            id = "sp-1",
-            name = "SP",
-            derivationPath = "m/352h/0h/0h",
-            masterFingerprint = "1a2b3c4d",
-            hasPassphrase = false,
-            createdAt = 1L,
-            isSilentPayment = true,
-            silentPaymentScanPubKey = "02" + "aa".repeat(32),
-            silentPaymentSpendPubKey = "03" + "bb".repeat(32)
-        )
-        val parsed = roundTrip(m)
-        assertTrue(parsed.isSilentPayment)
-        assertEquals("02" + "aa".repeat(32), parsed.silentPaymentScanPubKey)
-        assertEquals("03" + "bb".repeat(32), parsed.silentPaymentSpendPubKey)
-    }
-
     // ==================== Normalization ====================
 
     @Test
@@ -239,7 +200,6 @@ class WalletMetadataJsonTest {
         assertEquals(emptyList<String>(), parsed.keyIds)
         assertFalse(parsed.isMultisig)
         assertNull(parsed.multisigConfig)
-        assertFalse(parsed.isSilentPayment)
         assertEquals(emptyMap<String, Int>(), parsed.addressStartIndices)
     }
 

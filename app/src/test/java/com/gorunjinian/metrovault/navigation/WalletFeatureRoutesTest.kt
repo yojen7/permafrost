@@ -15,9 +15,8 @@ import org.junit.Test
 class WalletFeatureRoutesTest {
 
     private val singleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = false)
-    private val silentPayment = WalletProfile(WalletKind.SILENT_PAYMENT, isStateless = false)
     private val multisig = WalletProfile(WalletKind.MULTISIG, isStateless = false)
-    private val statelessSilentPayment = WalletProfile(WalletKind.SILENT_PAYMENT, isStateless = true)
+    private val statelessSingleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = true)
 
     /** Features acted on inside a screen rather than opened from Wallet Details or a shortcut. */
     private val notDestinations = setOf(
@@ -30,9 +29,8 @@ class WalletFeatureRoutesTest {
     )
 
     @Test
-    fun `silent-payment wallets view their SP address, stored or stateless`() {
-        assertEquals(Screen.SPAddress.route, WalletFeature.VIEW_ADDRESSES.routeFor(silentPayment))
-        assertEquals(Screen.SPAddress.route, WalletFeature.VIEW_ADDRESSES.routeFor(statelessSilentPayment))
+    fun `every wallet views its address list`() {
+        assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(statelessSingleSig))
         assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(singleSig))
         assertEquals(Screen.Addresses.createRoute(), WalletFeature.VIEW_ADDRESSES.routeFor(multisig))
     }
@@ -41,20 +39,17 @@ class WalletFeatureRoutesTest {
     fun `multisig wallets export from their own screen`() {
         assertEquals(Screen.ExportMultiSig.route, WalletFeature.EXPORT.routeFor(multisig))
         assertEquals(Screen.ExportOptions.route, WalletFeature.EXPORT.routeFor(singleSig))
-        assertEquals(Screen.ExportOptions.route, WalletFeature.EXPORT.routeFor(silentPayment))
     }
 
     @Test
     fun `an unsupported feature has no route`() {
-        assertNull(WalletFeature.CHECK_ADDRESS.routeFor(silentPayment))
-        assertNull(WalletFeature.CHECK_ADDRESS.routeFor(statelessSilentPayment))
         assertNull(WalletFeature.SIGN_MESSAGE.routeFor(multisig))
-        assertNull(WalletFeature.BIP85.routeFor(statelessSilentPayment))
+        assertNull(WalletFeature.BIP85.routeFor(statelessSingleSig))
     }
 
     @Test
     fun `every supported destination resolves to a route`() {
-        for (profile in listOf(singleSig, silentPayment, multisig, statelessSilentPayment)) {
+        for (profile in listOf(singleSig, multisig, statelessSingleSig)) {
             for (feature in WalletFeature.entries) {
                 val route = feature.routeFor(profile)
                 if (feature in notDestinations || !profile.supports(feature)) {

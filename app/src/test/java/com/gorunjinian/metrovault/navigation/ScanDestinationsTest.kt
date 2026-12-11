@@ -29,10 +29,9 @@ import org.junit.Test
 class ScanDestinationsTest {
 
     private val singleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = false)
-    private val silentPayment = WalletProfile(WalletKind.SILENT_PAYMENT, isStateless = false)
     private val multisig = WalletProfile(WalletKind.MULTISIG, isStateless = false)
     private val statelessSingleSig = WalletProfile(WalletKind.SINGLE_SIG, isStateless = true)
-    private val profiles = listOf(singleSig, silentPayment, multisig, statelessSingleSig)
+    private val profiles = listOf(singleSig, multisig, statelessSingleSig)
 
     private val here = WalletTarget.ActiveWallet
 
@@ -56,10 +55,8 @@ class ScanDestinationsTest {
     private val showKeyDetails =
         ScanAction.ShowKeyDetails(ScannedPayload.ExtendedKeys(emptyList()), KeyDetailsReason.NO_WALLET_HAS_FINGERPRINT)
     private val showText = ScanAction.ShowText(ScannedPayload.Text("hello"))
-    private val silentPaymentAddress = ScannedPayload.SilentPaymentAddress("sp1example", ScanNetwork.MAINNET, "02aa", "03bb")
 
     private val noScreenYet = listOf(
-        ScanAction.SilentPaymentAddressOwnership(silentPaymentAddress, activeWalletOwns = true, ownerWalletIds = emptyList()),
         ScanAction.ImportSeed(ScannedPayload.Seed(List(12) { "word$it" }, SeedFormat.WORDS), emptyList()),
         ScanAction.Unsupported(ScannedPayload.Text("hello"), "Not here."),
         ScanAction.Rejected(ScannedPayload.Invalid(InvalidKind.PSBT, "Damaged."))
@@ -83,9 +80,6 @@ class ScanDestinationsTest {
         assertNull(verifySignature.screenIn(multisig))
         assertEquals(Screen.ScanPSBT.route, signPsbt.screenIn(multisig))
         assertEquals(Screen.CheckAddress.route, checkAddress.screenIn(multisig))
-        // Silent payment wallets have no address list to check
-        assertNull(checkAddress.screenIn(silentPayment))
-        assertEquals(Screen.SignMessage.createRoute(), signMessagePsbt.screenIn(silentPayment))
     }
 
     @Test
@@ -98,7 +92,6 @@ class ScanDestinationsTest {
         assertEquals(Screen.KeyCheck.createRoute(), checkKeys.screenIn(singleSig))
         assertEquals(Screen.KeyCheck.createRoute(), checkKeys.screenIn(statelessSingleSig))
         assertNull(checkKeys.screenIn(multisig))
-        assertNull(checkKeys.screenIn(silentPayment))
     }
 
     @Test
@@ -204,8 +197,8 @@ class ScanDestinationsTest {
             val damaged = ScannedPayload.Invalid(InvalidKind.PSBT, "Damaged.")
             assertEquals("Damaged.", ScanAction.Rejected(damaged).unopenedMessage(damaged, inWallet))
             assertEquals(
-                "This QR code holds a silent payment address, which the scanner can't open here yet.",
-                noScreenYet.first().unopenedMessage(silentPaymentAddress, inWallet)
+                "This QR code holds an extended public key, which the scanner can't open here yet.",
+                checkKeys.unopenedMessage(ScannedPayload.ExtendedKeys(emptyList()), inWallet)
             )
         }
     }

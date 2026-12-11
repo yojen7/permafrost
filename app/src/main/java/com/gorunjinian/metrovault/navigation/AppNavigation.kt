@@ -61,9 +61,7 @@ import com.gorunjinian.metrovault.feature.wallet.details.ExportMultiSigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.VerifyMultisigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.ExportOptionsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.CoordinatorExportScreen
-import com.gorunjinian.metrovault.feature.wallet.details.SPAddressScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressTypeScreen
-import com.gorunjinian.metrovault.feature.wallet.details.SilentPaymentExportScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedPhraseScreen
 import com.gorunjinian.metrovault.feature.wallet.details.RootKeyScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedQRScreen
@@ -135,8 +133,6 @@ sealed class Screen(val route: String) {
         fun createRoute(walletId: String): String =
             "verify_multisig?walletId=${encodeNavArg(walletId)}"
     }
-    object SilentPaymentExport : Screen("silent_payment_export")
-    object SPAddress : Screen("sp_address")
     object BIP85Derive : Screen("bip85_derive")
     object SignMessage : Screen("sign_message?address={address}&verifyOnly={verifyOnly}") {
         /** @param verifyOnly Open with no wallet, to verify signatures only */
@@ -398,24 +394,13 @@ fun AppNavigation(
             
             AddressesScreen(
                 wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
                 initialTabIndex = returnTab,
                 onBack = { navController.navigateBackOr(Screen.Home) },
                 onAddressSelected = { address, index, isChange ->
                     // Set the return tab BEFORE navigating so predictive back animation works
                     backStackEntry.savedStateHandle["returnTab"] = if (isChange) 1 else 0
                     navController.navigate(Screen.AddressDetail.createRoute(address, index, isChange))
-                },
-                onViewSilentPaymentExport = { navController.navigate(Screen.SilentPaymentExport.route) }
-            )
-        }
-
-        composable(Screen.SPAddress.route) {
-            SPAddressScreen(
-                wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.WalletDetails) },
-                onExport = { navController.navigate(Screen.SilentPaymentExport.route) }
+                }
             )
         }
 
@@ -563,27 +548,17 @@ fun AppNavigation(
             ExportOptionsScreen(
                 wallet = wallet,
                 secureStorage = secureStorage,
-                userPreferencesRepository = userPreferencesRepository,
                 onBack = { navController.navigateBackOr(Screen.Home) },
                 onExportCoordinator = { navController.navigate(Screen.CoordinatorExport.route) },
                 onViewAccountKeys = { navController.navigate(Screen.AccountKeys.route) },
                 onViewDescriptors = { navController.navigate(Screen.Descriptors.route) },
                 onViewRootKey = { navController.navigate(Screen.RootKey.route) },
-                onViewSeedPhrase = { navController.navigate(Screen.SeedPhrase.route) },
-                onViewSilentPayments = { navController.navigate(Screen.SilentPaymentExport.route) }
+                onViewSeedPhrase = { navController.navigate(Screen.SeedPhrase.route) }
             )
         }
 
         composable(Screen.CoordinatorExport.route) {
             CoordinatorExportScreen(
-                wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.ExportOptions) }
-            )
-        }
-
-        composable(Screen.SilentPaymentExport.route) {
-            SilentPaymentExportScreen(
                 wallet = wallet,
                 userPreferencesRepository = userPreferencesRepository,
                 onBack = { navController.navigateBackOr(Screen.ExportOptions) }

@@ -9,7 +9,6 @@ import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
 import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
-import com.gorunjinian.metrovault.data.model.WalletKind
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.bitcoin.TransactionDecoder
 import com.gorunjinian.metrovault.domain.service.bitcoin.TransactionDetails
@@ -50,7 +49,6 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
 
         /**
          * @property isTestnet The network its addresses are written for
-         * @property walletNote Why the open wallet's outputs can't be marked: it's a silent payment wallet
          * @property qr The transaction as a QR code, drawn when the QR screen first opens
          * @property qrError Why the last drawing failed
          */
@@ -58,7 +56,6 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
             val hex: String,
             val details: TransactionDetails,
             val isTestnet: Boolean,
-            val walletNote: String?,
             val qr: AnimatedQRResult? = null,
             val isDrawingQr: Boolean = false,
             val qrError: String = ""
@@ -106,12 +103,10 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
     private fun decode(hex: String, testnet: Boolean?): Stage.Showing? {
         if (testnet != null) {
             val details = TransactionDecoder.decode(hex, BitcoinUtils.getChainHash(testnet)) ?: return null
-            return Stage.Showing(hex, details, testnet, walletNote = null)
+            return Stage.Showing(hex, details, testnet)
         }
-        val isSilentPayment = wallet.getActiveWalletProfile()?.kind == WalletKind.SILENT_PAYMENT
         val details = wallet.getTransactionDetails(hex) ?: return null
-        val note = if (isSilentPayment) SILENT_PAYMENT_NOTE else null
-        return Stage.Showing(hex, details, wallet.isActiveWalletTestnet(), walletNote = note)
+        return Stage.Showing(hex, details, wallet.isActiveWalletTestnet())
     }
 
     /**
@@ -177,10 +172,5 @@ class TransactionViewModel(application: Application) : AndroidViewModel(applicat
     } catch (e: Exception) {
         AppLog.e(TAG, e) { "$what failed" }
         null
-    }
-
-    private companion object {
-        const val SILENT_PAYMENT_NOTE =
-            "A silent payment wallet can't tell from the transaction alone which outputs pay it."
     }
 }

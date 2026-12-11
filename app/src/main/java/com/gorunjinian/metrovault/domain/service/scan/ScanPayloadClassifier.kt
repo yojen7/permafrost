@@ -38,7 +38,6 @@ import java.net.URLDecoder
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.Base64
-import com.gorunjinian.vaultovich.silentpayments.SilentPaymentAddress as SilentPaymentCodec
 
 /**
  * Decides what an assembled scan is, from its content alone: a PSBT, an address, a signature, a
@@ -267,15 +266,10 @@ object ScanPayloadClassifier {
 
         if (target.isEmpty()) {
             // BIP-352 lets a payment link carry only a silent payment address.
-            val sp = params["sp"]?.let { normalizeBech32Case(it.trim()) }
-                ?: return ScannedPayload.Invalid(InvalidKind.ADDRESS, "This bitcoin: link has no address.")
-            return silentPaymentAddress(sp)
-                ?: ScannedPayload.Invalid(InvalidKind.ADDRESS, "This bitcoin: link has an invalid silent payment address.")
+            if (params["sp"] != null) return unsupported(SILENT_PAYMENT_UNSUPPORTED)
+            return ScannedPayload.Invalid(InvalidKind.ADDRESS, "This bitcoin: link has no address.")
         }
-        if (looksLikeSilentPayment(target)) {
-            return silentPaymentAddress(target)
-                ?: ScannedPayload.Invalid(InvalidKind.ADDRESS, "This bitcoin: link has an invalid silent payment address.")
-        }
+        if (looksLikeSilentPayment(target)) return unsupported(SILENT_PAYMENT_UNSUPPORTED)
         val network = addressNetwork(target)
             ?: return ScannedPayload.Invalid(InvalidKind.ADDRESS, "This bitcoin: link has an invalid address.")
         return ScannedPayload.Address(
@@ -290,10 +284,7 @@ object ScanPayloadClassifier {
     /** A bare address, or null when [token] isn't one (so later checks can claim it). */
     private fun classifyAddress(token: String): ScannedPayload? {
         val candidate = normalizeBech32Case(token)
-        if (looksLikeSilentPayment(candidate)) {
-            return silentPaymentAddress(candidate)
-                ?: ScannedPayload.Invalid(InvalidKind.ADDRESS, "This silent payment address is invalid.")
-        }
+        if (looksLikeSilentPayment(candidate)) return unsupported(SILENT_PAYMENT_UNSUPPORTED)
         if (candidate.length !in 14..100) return null
         return addressNetwork(candidate)?.let { ScannedPayload.Address(candidate, it) }
     }
@@ -305,22 +296,6 @@ object ScanPayloadClassifier {
     private fun looksLikeSilentPayment(candidate: String): Boolean {
         val lower = candidate.lowercase()
         return (lower.startsWith("sp1") || lower.startsWith("tsp1")) && candidate.length >= 100
-    }
-
-    private fun silentPaymentAddress(candidate: String): ScannedPayload.SilentPaymentAddress? {
-        val lower = candidate.lowercase()
-        val network = when {
-            lower.startsWith("sp1") -> ScanNetwork.MAINNET
-            lower.startsWith("tsp1") -> ScanNetwork.TESTNET
-            else -> return null
-        }
-        val decoded = runCatching { SilentPaymentCodec.decode(lower) }.getOrNull() ?: return null
-        return ScannedPayload.SilentPaymentAddress(
-            address = lower,
-            network = network,
-            scanPubKeyHex = decoded.scanPubKey.value.toHex().lowercase(),
-            spendPubKeyHex = decoded.spendPubKey.value.toHex().lowercase()
-        )
     }
 
     /** Bech32 is case-insensitive and QR alphanumeric mode is upper case; Base58 is left alone. */
@@ -679,6 +654,11 @@ object ScanPayloadClassifier {
         ScanNetwork.REGTEST to Block.RegtestGenesisBlock.hash
     )
     private val BECH32_PREFIXES = listOf("bc1", "tb1", "bcrt1", "sp1", "tsp1")
+
+    /** Permafrost has no silent payments (BIP-352), so their addresses are named and refused. */
+    const val SILENT_PAYMENT_UNSUPPORTED =
+        "This is a silent payment address. Permafrost doesn't support silent payments."
+
     private val SINGLE_SIG_SCRIPTS = mapOf(
         "pkh(" to ScriptType.P2PKH,
         "wpkh(" to ScriptType.P2WPKH,
