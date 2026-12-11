@@ -22,12 +22,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.core.ui.components.CopyableValueCard
-import com.gorunjinian.metrovault.core.ui.dialogs.PasswordGatedWarningDialog
-import com.gorunjinian.metrovault.core.ui.dialogs.RevealedKeysDialog
 import com.gorunjinian.metrovault.core.util.SecurityUtils
-import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.data.model.WalletFeature
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 
@@ -43,14 +38,8 @@ fun AddressDetailScreen(
     onSignMessage: (String) -> Unit
 ) {
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    
-    // Show Keys dialog states
-    var showRevealGate by remember { mutableStateOf(false) }
-    var showKeysDialog by remember { mutableStateOf(false) }
-    var addressKeys by remember { mutableStateOf<AddressService.AddressKeyPair?>(null) }
 
     val context = LocalContext.current
-    val secureStorage = remember { SecureStorage(context) }
     val tapToCopyEnabled by userPreferencesRepository.tapToCopyEnabled.collectAsState()
     val canSignMessage = remember {
         wallet.getActiveWalletProfile()?.supports(WalletFeature.SIGN_MESSAGE) == true
@@ -154,16 +143,6 @@ fun AddressDetailScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Show Keys button
-            OutlinedButton(
-                onClick = { showRevealGate = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Show Keys")
-            }
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
             // Back to Addresses button
             OutlinedButton(
                 onClick = onBack,
@@ -189,59 +168,6 @@ fun AddressDetailScreen(
                 text = "Type: ${if (isChange) "Change" else "Receive"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-    
-    // Show Keys: security warning, then password
-    if (showRevealGate) {
-        PasswordGatedWarningDialog(
-            title = "Security Warning",
-            confirmLabel = "I Understand",
-            secureStorage = secureStorage,
-            isDecoyMode = wallet.isDecoyMode,
-            onDismiss = { showRevealGate = false },
-            onVerified = {
-                addressKeys = wallet.getAddressKeys(
-                    index = addressIndex,
-                    isChange = isChange
-                )
-                showRevealGate = false
-                showKeysDialog = true
-            },
-            destructive = false
-        ) {
-            Text("The private key can spend all funds sent to this address.\n\nNever share it with anyone.\n\nEnsure you are in a private location and no one is watching your screen.")
-        }
-    }
-
-    // Keys Display Dialog
-    val keys = addressKeys
-    if (showKeysDialog && keys != null) {
-        RevealedKeysDialog(
-            title = "Address Keys",
-            onDismiss = {
-                showKeysDialog = false
-                addressKeys = null
-            },
-            spacing = 20.dp
-        ) {
-            // Public Key
-            CopyableValueCard(
-                value = keys.publicKey,
-                clipboardLabel = "Public Key",
-                label = "Public Key",
-                sensitive = false,
-                textStyle = MaterialTheme.typography.bodyLarge
-            )
-
-            // Private Key (WIF) — sensitive, so the clipboard entry self-clears
-            CopyableValueCard(
-                value = keys.privateKeyWIF,
-                clipboardLabel = "Private Key",
-                label = "Private Key",
-                sensitive = true,
-                textStyle = MaterialTheme.typography.bodyLarge
             )
         }
     }

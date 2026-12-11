@@ -152,14 +152,6 @@ class BitcoinService {
         isTestnet: Boolean = false
     ): BitcoinAddress? = addressService.generateAddress(accountPublicKey, index, isChange, scriptType, isTestnet)
 
-    fun getAddressKeys(
-        accountPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        index: Int,
-        isChange: Boolean,
-        isTestnet: Boolean = false
-    ): AddressService.AddressKeyPair? =
-        addressService.getAddressKeys(accountPrivateKey, index, isChange, isTestnet)
-
     fun checkAddressBelongsToWallet(
         address: String,
         accountPublicKey: DeterministicWallet.ExtendedPublicKey,
@@ -183,24 +175,10 @@ class BitcoinService {
         isTestnet: Boolean = false
     ): String = keyEncodingService.getAccountXpub(accountPublicKey, scriptType, isTestnet)
 
-    fun getAccountXpriv(
-        accountPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        scriptType: ScriptType,
-        isTestnet: Boolean = false
-    ): String = keyEncodingService.getAccountXpriv(accountPrivateKey, scriptType, isTestnet)
-
     fun getWalletDescriptors(
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
         isTestnet: Boolean = false
     ): Pair<String, String>? = keyEncodingService.getWalletDescriptors(masterPrivateKey, isTestnet)
-
-    fun getPrivateWalletDescriptor(
-        fingerprint: String,
-        accountPath: String,
-        accountPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        scriptType: ScriptType,
-        isTestnet: Boolean = false
-    ): String = keyEncodingService.getPrivateWalletDescriptor(fingerprint, accountPath, accountPrivateKey, scriptType, isTestnet)
 
     // ==================== BIP48 Multisig Key Encoding ====================
 
@@ -209,12 +187,6 @@ class BitcoinService {
         bip48ScriptType: DerivationPaths.Bip48ScriptType,
         isTestnet: Boolean = false
     ): String = keyEncodingService.getBip48Xpub(accountPublicKey, bip48ScriptType, isTestnet)
-
-    fun getBip48Xpriv(
-        accountPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        bip48ScriptType: DerivationPaths.Bip48ScriptType,
-        isTestnet: Boolean = false
-    ): String = keyEncodingService.getBip48Xpriv(accountPrivateKey, bip48ScriptType, isTestnet)
 
     // ==================== PSBT Operations (delegated to PsbtService) ====================
 

@@ -15,8 +15,8 @@ import org.junit.Test
 
 /**
  * The descriptor exports on top of vaultovich 0.2.0: the multisig export is a BIP-380 key
- * expression (the library no longer emits the invalid `wsh([fp/...]xpub/0/…)` form), and the
- * password-gated private exports are assembled in the app because the library refuses `xprv`.
+ * expression (the library no longer emits the invalid `wsh([fp/...]xpub/0/…)` form). Permafrost
+ * exports public keys only.
  */
 class KeyEncodingServiceDescriptorTest {
 
@@ -40,21 +40,17 @@ class KeyEncodingServiceDescriptorTest {
     }
 
     @Test
-    fun bip48PrivateExportMirrorsThePublicOne() {
+    fun bip48WrappedExportIsTheOriginQualifiedAccountKey() {
         val pub = service.getBip48KeyExpressionForAccount(
-            fingerprint, master, 3, DerivationPaths.Bip48ScriptType.P2SH_P2WSH, isTestnet = true
-        )
-        val prv = service.getBip48PrivateKeyExpressionForAccount(
             fingerprint, master, 3, DerivationPaths.Bip48ScriptType.P2SH_P2WSH, isTestnet = true
         )
 
         val account = master.derivePrivateKey(KeyPath("m/48'/1'/3'/1'"))
         assertEquals("[$fingerprint/48h/1h/3h/1h]${account.extendedPublicKey.encode(DeterministicWallet.tpub)}", pub)
-        assertEquals("[$fingerprint/48h/1h/3h/1h]${account.encode(DeterministicWallet.tprv)}", prv)
     }
 
     @Test
-    fun privateDescriptorIsThePublicOneWithTheKeySwapped() {
+    fun singleSigDescriptorsCarryTheAccountPublicKey() {
         val accountPaths = mapOf(
             ScriptType.P2PKH to "m/44'/1'/0'",
             ScriptType.P2SH_P2WPKH to "m/49'/1'/0'",
@@ -63,23 +59,24 @@ class KeyEncodingServiceDescriptorTest {
         for ((scriptType, path) in accountPaths) {
             val account = master.derivePrivateKey(KeyPath(path))
             val tpub = account.extendedPublicKey.encode(DeterministicWallet.tpub)
-            val tprv = account.encode(DeterministicWallet.tprv)
 
             val pubDesc = service.getWalletDescriptor(fingerprint, path, account.extendedPublicKey, scriptType, isTestnet = true)
-            val prvDesc = service.getPrivateWalletDescriptor(fingerprint, path, account, scriptType, isTestnet = true)
 
-            val prvBody = prvDesc.substringBeforeLast('#')
-            assertTrue("$scriptType: private descriptor should carry the tprv", prvBody.contains(tprv))
-            assertEquals(
-                "$scriptType: layout must match the library's public descriptor",
-                pubDesc.substringBeforeLast('#'),
-                prvBody.replace(tprv, tpub)
-            )
-            assertEquals(
-                "$scriptType: checksum must be computed over the private body",
-                Descriptor.checksum(prvBody),
-                prvDesc.substringAfterLast('#')
-            )
+            val body = pubDesc.substringBeforeLast('#')
+            assertTrue("$scriptType: descriptor should carry the tpub", body.contains(tpub))
+            assertFalse("$scriptType: descriptor carries no private key", body.contains("prv"))
+            assertEquals("$scriptType: checksum", Descriptor.checksum(body), pubDesc.substringAfterLast('#'))
         }
+    }
+
+    @Test
+    fun noPrivateKeyEncoderIsLeft() {
+        // The xprv, spending-descriptor, root-key and WIF exports are gone; nothing here may
+        // bring one back by name
+        val names = KeyEncodingService::class.java.declaredMethods.map { it.name }
+        val privateOnes = names.filter { name ->
+            listOf("priv", "prv", "rootkey", "wif", "secret").any { name.lowercase().contains(it) }
+        }
+        assertTrue("private-key encoders: $privateOnes", privateOnes.isEmpty())
     }
 }

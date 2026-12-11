@@ -61,7 +61,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.ExportOptionsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.CoordinatorExportScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressTypeScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedPhraseScreen
-import com.gorunjinian.metrovault.feature.wallet.details.RootKeyScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedQRScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SignMessageScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
@@ -182,7 +181,6 @@ sealed class Screen(val route: String) {
     object Descriptors : Screen("descriptors")
     object SeedPhrase : Screen("seed_phrase")
     object SeedQR : Screen("seed_qr")
-    object RootKey : Screen("root_key")
     object WalletKeys : Screen("wallet_keys")
     object LibUsed : Screen("lib_used")
     object ImportStateless : Screen("import_stateless")
@@ -534,7 +532,6 @@ fun AppNavigation(
                 onExportCoordinator = { navController.navigate(Screen.CoordinatorExport.route) },
                 onViewAccountKeys = { navController.navigate(Screen.AccountKeys.route) },
                 onViewDescriptors = { navController.navigate(Screen.Descriptors.route) },
-                onViewRootKey = { navController.navigate(Screen.RootKey.route) },
                 onViewSeedPhrase = { navController.navigate(Screen.SeedPhrase.route) }
             )
         }
@@ -579,7 +576,6 @@ fun AppNavigation(
         composable(Screen.AccountKeys.route) {
             AccountKeysScreen(
                 wallet = wallet,
-                secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onBack = { navController.navigateBackOr(Screen.ExportOptions) }
             )
@@ -588,7 +584,6 @@ fun AppNavigation(
         composable(Screen.Descriptors.route) {
             DescriptorsScreen(
                 wallet = wallet,
-                secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onBack = { navController.navigateBackOr(Screen.ExportOptions) }
             )
@@ -614,17 +609,6 @@ fun AppNavigation(
                 },
                 onBackToExportOptions = {
                     // Button: skip SeedPhraseScreen and go directly to ExportOptions
-                    navController.popBackStack(Screen.ExportOptions.route, inclusive = false)
-                }
-            )
-        }
-
-        composable(Screen.RootKey.route) {
-            RootKeyScreen(
-                wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.ExportOptions) },
-                onBackToExportOptions = {
                     navController.popBackStack(Screen.ExportOptions.route, inclusive = false)
                 }
             )

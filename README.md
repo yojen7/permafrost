@@ -31,6 +31,10 @@ same.
   no BIP-85 child seeds. Seeds are made elsewhere and imported; BIP-39
   checksum validation and Calculate Last Word stay. The one mnemonic the app
   still makes is the throwaway wallet of a duress unlock.
+- Private-key reveal and export: no address key (WIF) dialog, no BIP32 root
+  key screen, no account or BIP48 xprv and no spending descriptor. Account
+  keys and descriptors are exported public only. The seed phrase screen and
+  its SeedQR stay, behind the warning and the password.
 
 ## Building
 

@@ -52,51 +52,6 @@ class AddressService {
             null
         }
     }
-
-    /**
-     * Data class for address key pair.
-     */
-    data class AddressKeyPair(
-        val publicKey: String,      // Compressed public key (33 bytes hex, starts with 02 or 03)
-        val privateKeyWIF: String   // Private key in WIF format (K/L for mainnet, c for testnet)
-    )
-
-    /**
-     * Gets the public and private key for a specific address.
-     * @param accountPrivateKey The wallet's account private key
-     * @param index Address index
-     * @param isChange Whether this is a change address
-     * @param isTestnet Whether this is a testnet wallet (affects WIF encoding)
-     * @return AddressKeyPair with public key (hex) and private key (WIF), or null on error
-     */
-    fun getAddressKeys(
-        accountPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        index: Int,
-        isChange: Boolean,
-        isTestnet: Boolean = false
-    ): AddressKeyPair? {
-        return try {
-            val changeIndex = if (isChange) 1L else 0L
-            val addressPrivateKey = accountPrivateKey
-                .derivePrivateKey(changeIndex)
-                .derivePrivateKey(index.toLong())
-
-            val privateKey = addressPrivateKey.privateKey
-            val publicKey = privateKey.publicKey()
-
-            // Use testnet WIF prefix (0xEF) for testnet, mainnet prefix (0x80) for mainnet
-            val wifPrefix = if (isTestnet) Base58.Prefix.SecretKeyTestnet else Base58.Prefix.SecretKey
-
-            AddressKeyPair(
-                publicKey = publicKey.toHex(),
-                privateKeyWIF = privateKey.toBase58(wifPrefix)
-            )
-        } catch (e: Exception) {
-            AppLog.e(TAG) { "Failed to get address keys at index $index: ${e.message}" }
-            null
-        }
-    }
-
     /**
      * Checks if an address belongs to the wallet by scanning derived addresses.
      *

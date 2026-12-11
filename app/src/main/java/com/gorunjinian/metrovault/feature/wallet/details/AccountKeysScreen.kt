@@ -11,8 +11,6 @@ import com.gorunjinian.metrovault.core.ui.components.InfoCard
 import com.gorunjinian.metrovault.core.ui.components.InfoTone
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.core.ui.dialogs.VerifyPasswordDialog
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.core.ui.components.SegmentedToggle
@@ -22,70 +20,42 @@ import com.gorunjinian.metrovault.feature.wallet.details.components.Bip48ScriptT
 import com.gorunjinian.metrovault.feature.wallet.details.components.rememberAccountExportState
 
 /**
- * AccountKeysScreen - Displays extended public and private keys with QR codes.
- * Supports public/private toggle with password confirmation for private keys.
- * Includes account selector to export keys for any account.
+ * AccountKeysScreen - Displays extended public keys with QR codes, for any account. Permafrost
+ * shows no private key: the seed is the backup.
  */
 
 @Composable
 fun AccountKeysScreen(
     wallet: Wallet,
-    secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
     onBack: () -> Unit
 ) {
-    // For keys view: false = public, true = private
-    var showPrivate by remember { mutableStateOf(false) }
-
     // Export mode: false = single-sig key, true = multisig key (BIP48)
     var exportForMultisig by remember { mutableStateOf(false) }
 
     // BIP48 script type for multisig export
     var bip48ScriptType by remember { mutableStateOf(DerivationPaths.Bip48ScriptType.P2WSH) }
 
-    // Password confirmation state
-    var showPasswordDialog by remember { mutableStateOf(false) }
-
     val accountState = rememberAccountExportState(wallet)
     val baseDerivationPath = accountState.baseDerivationPath
     val selectedAccountNumber = accountState.selectedAccountNumber
 
     // Compute keys based on export mode
-    val displayKey = remember(selectedAccountNumber, baseDerivationPath, exportForMultisig, showPrivate, bip48ScriptType) {
+    val displayKey = remember(selectedAccountNumber, baseDerivationPath, exportForMultisig, bip48ScriptType) {
         if (exportForMultisig) {
             // BIP48 multisig key export
-            if (showPrivate) {
-                wallet.getBip48XprivForAccount(selectedAccountNumber, bip48ScriptType)
-            } else {
-                wallet.getBip48XpubForAccount(selectedAccountNumber, bip48ScriptType)
-            }
+            wallet.getBip48XpubForAccount(selectedAccountNumber, bip48ScriptType)
         } else {
             // Single-sig key export
             if (baseDerivationPath.isEmpty()) return@remember ""
-            if (showPrivate) {
-                wallet.getXprivForAccount(baseDerivationPath, selectedAccountNumber)
-            } else {
-                wallet.getXpubForAccount(baseDerivationPath, selectedAccountNumber)
-            }
+            wallet.getXpubForAccount(baseDerivationPath, selectedAccountNumber)
         }
     }
 
-    // Key prefix for display label
-    val keyPrefix = when {
-        displayKey.startsWith("Zpub") || displayKey.startsWith("Zprv") -> if (showPrivate) "Zprv" else "Zpub"
-        displayKey.startsWith("Vpub") || displayKey.startsWith("Vprv") -> if (showPrivate) "Vprv" else "Vpub"
-        displayKey.startsWith("Ypub") || displayKey.startsWith("Yprv") -> if (showPrivate) "Yprv" else "Ypub"
-        displayKey.startsWith("Upub") || displayKey.startsWith("Uprv") -> if (showPrivate) "Uprv" else "Upub"
-        displayKey.startsWith("zpub") || displayKey.startsWith("zprv") -> if (showPrivate) "zprv" else "zpub"
-        displayKey.startsWith("ypub") || displayKey.startsWith("yprv") -> if (showPrivate) "yprv" else "ypub"
-        displayKey.startsWith("vpub") || displayKey.startsWith("vprv") -> if (showPrivate) "vprv" else "vpub"
-        displayKey.startsWith("upub") || displayKey.startsWith("uprv") -> if (showPrivate) "uprv" else "upub"
-        displayKey.startsWith("tpub") || displayKey.startsWith("tprv") -> if (showPrivate) "tprv" else "tpub"
-        else -> if (showPrivate) "xprv" else "xpub"
-    }
+    // Key prefix for display label: the four letters every SLIP-132 or BIP-32 public key starts with
+    val keyPrefix = displayKey.take(4).takeIf { it.endsWith("pub") } ?: "xpub"
 
-    val keyType = if (showPrivate) "Private" else "Public"
-    val exportLabel = if (exportForMultisig) "Multisig $keyType Key" else "Extended $keyType Key"
+    val exportLabel = if (exportForMultisig) "Multisig Public Key" else "Extended Public Key"
 
     val tapToCopyEnabled by userPreferencesRepository.tapToCopyEnabled.collectAsState()
 
@@ -140,28 +110,7 @@ fun AccountKeysScreen(
                 )
             }
 
-            // Public/Private Toggle
-            SegmentedToggle(
-                firstOption = "Public",
-                secondOption = "Private",
-                isSecondSelected = showPrivate,
-                onSelectFirst = { showPrivate = false },
-                onSelectSecond = { showPasswordDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Security warning for private key
-            if (showPrivate) {
-                InfoCard(
-                    text = if (exportForMultisig) {
-                        "This key can sign multisig transactions.\nNever share it!"
-                    } else {
-                        "This key can spend all funds in this account.\nNever share it!"
-                    },
-                    tone = InfoTone.Danger,
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-            } else if (exportForMultisig) {
+            if (exportForMultisig) {
                 // Info card for multisig public key
                 InfoCard(
                     text = "Import this key into a multisig coordinator.",
@@ -175,19 +124,13 @@ fun AccountKeysScreen(
                 data = displayKey,
                 clipboardLabel = exportLabel,
                 tapToCopyEnabled = tapToCopyEnabled,
-                contentDescription = "$keyType Key QR Code - Tap to copy"
+                contentDescription = "Public Key QR Code - Tap to copy"
             )
 
             // Key text display
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = if (showPrivate) {
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-                    )
-                } else {
-                    CardDefaults.cardColors()
-                }
+                colors = CardDefaults.cardColors()
             ) {
                 Text(
                     text = displayKey,
@@ -198,18 +141,5 @@ fun AccountKeysScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
-    }
-
-    // Password confirmation dialog
-    if (showPasswordDialog) {
-        VerifyPasswordDialog(
-            secureStorage = secureStorage,
-            isDecoyMode = wallet.isDecoyMode,
-            onDismiss = { showPasswordDialog = false },
-            onVerified = {
-                showPasswordDialog = false
-                showPrivate = true
-            }
-        )
     }
 }

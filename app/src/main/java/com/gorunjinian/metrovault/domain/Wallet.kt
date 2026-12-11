@@ -24,7 +24,6 @@ import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
-import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
 import com.gorunjinian.metrovault.domain.service.bitcoin.CoordinatorExportService
@@ -1017,22 +1016,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         )
     }
 
-    /**
-     * Gets the extended private key (xprv/yprv/zprv) for a specific account number.
-     * WARNING: Contains private keys - handle with extreme care!
-     * Delegates to KeyEncodingService with account derivation.
-     *
-     * @param baseDerivationPath Base derivation path for the wallet
-     * @param accountNumber Account number to derive key for
-     * @return Extended private key string, or empty string on error
-     */
-    fun getXprivForAccount(baseDerivationPath: String, accountNumber: Int): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getXprivForAccount(
-            key.master, baseDerivationPath, accountNumber, getScriptType(baseDerivationPath), key.isTestnet
-        )
-    }
-
     // ==================== BIP48 Multisig Export ====================
 
     /**
@@ -1051,46 +1034,12 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         return keyEncodingService.getBip48XpubForAccount(key.master, accountNumber, bip48ScriptType, key.isTestnet)
     }
 
-    /**
-     * Gets the BIP48 extended private key (Zprv/Vprv/Yprv/Uprv) for multisig wallet with signing.
-     * WARNING: Contains private keys - handle with extreme care!
-     *
-     * @param accountNumber Account number to derive key for
-     * @param bip48ScriptType Script type: P2WSH (native) or P2SH_P2WSH (wrapped)
-     * @return BIP48 xprv string, or empty on error
-     */
-    fun getBip48XprivForAccount(
-        accountNumber: Int,
-        bip48ScriptType: DerivationPaths.Bip48ScriptType = DerivationPaths.Bip48ScriptType.P2WSH
-    ): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getBip48XprivForAccount(key.master, accountNumber, bip48ScriptType, key.isTestnet)
-    }
-
     fun getBip48KeyExpressionForAccount(
         accountNumber: Int,
         bip48ScriptType: DerivationPaths.Bip48ScriptType = DerivationPaths.Bip48ScriptType.P2WSH
     ): String {
         val key = activeMasterKey() ?: return ""
         return keyEncodingService.getBip48KeyExpressionForAccount(
-            key.fingerprint, key.master, accountNumber, bip48ScriptType, key.isTestnet
-        )
-    }
-
-    /**
-     * Gets the BIP48 key expression (private/spending), `[fp/48h/...]xprv`, for watch+sign setups.
-     * WARNING: Contains private keys - handle with extreme care!
-     *
-     * @param accountNumber Account number to derive descriptor for
-     * @param bip48ScriptType Script type: P2WSH (native) or P2SH_P2WSH (wrapped)
-     * @return Private key expression, or empty on error
-     */
-    fun getBip48PrivateKeyExpressionForAccount(
-        accountNumber: Int,
-        bip48ScriptType: DerivationPaths.Bip48ScriptType = DerivationPaths.Bip48ScriptType.P2WSH
-    ): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getBip48PrivateKeyExpressionForAccount(
             key.fingerprint, key.master, accountNumber, bip48ScriptType, key.isTestnet
         )
     }
@@ -1116,35 +1065,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
             key.fingerprint, key.master, baseDerivationPath, accountNumber,
             getScriptType(baseDerivationPath), key.isTestnet
         )
-    }
-
-    /**
-     * Gets the private (spending) descriptor for a specific account number.
-     * WARNING: Contains private keys - handle with extreme care!
-     * Delegates to KeyEncodingService with account derivation.
-     *
-     * @param baseDerivationPath Base derivation path for the wallet
-     * @param accountNumber Account number to derive descriptor for
-     * @return Private descriptor string with checksum, or empty string on error
-     */
-    fun getPrivateDescriptorForAccount(baseDerivationPath: String, accountNumber: Int): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getPrivateDescriptorForAccount(
-            key.fingerprint, key.master, baseDerivationPath, accountNumber,
-            getScriptType(baseDerivationPath), key.isTestnet
-        )
-    }
-
-    /**
-     * Gets the BIP32 root key (master private key at depth 0).
-     * WARNING: This is the root of all derived keys - handle with extreme care!
-     * Delegates to KeyEncodingService.
-     *
-     * @return Master private key as xprv (mainnet) or tprv (testnet), or empty string on error
-     */
-    fun getBIP32RootKey(): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getBIP32RootKey(key.master, key.isTestnet)
     }
 
     /** The active wallet's master key, with the fingerprint and network the key exports need. */
@@ -1225,19 +1145,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
             AppLog.e(TAG) { "Failed to retrieve mnemonic" }
             null
         }
-    }
-
-    /**
-     * Gets the public and private key for a specific address.
-     * @param index Address index
-     * @param isChange Whether this is a change address
-     * @return AddressKeyPair with public key (hex) and private key (WIF), or null on error
-     */
-    fun getAddressKeys(index: Int, isChange: Boolean): AddressService.AddressKeyPair? {
-        val state = getActiveWalletState() ?: return null
-        val accountPrivateKey = state.getAccountPrivateKey() ?: return null
-        val isTestnet = isActiveWalletTestnet()
-        return bitcoinService.getAddressKeys(accountPrivateKey, index, isChange, isTestnet)
     }
 
     // ==================== Session Seed Management (delegated to PassphraseManager) ====================

@@ -25,12 +25,6 @@ private enum class SensitiveViewTarget(val title: String, val confirmLabel: Stri
         confirmLabel = "Show Seed Phrase",
         risk = "Your seed phrase is the master backup of this wallet. Anyone who sees it or scans " +
             "its SeedQR can take your funds, together with your passphrase if you use one."
-    ),
-    ROOT_KEY(
-        title = "Show Root Key?",
-        confirmLabel = "Show Root Key",
-        risk = "Your BIP32 root key controls every account and address in this wallet, with any " +
-            "passphrase already applied. Anyone who sees it can take your funds."
     )
 }
 
@@ -38,9 +32,9 @@ private enum class SensitiveViewTarget(val title: String, val confirmLabel: Stri
  * ExportOptionsScreen - Navigation hub for the wallet's exports.
  *
  * Watch-only exports on top: guided coordinator setup, raw account keys and descriptors, each
- * gated to the wallet types it applies to. Below the divider,
- * the recovery material (BIP32 root key, seed phrase) sits behind a security warning plus
- * password confirmation.
+ * gated to the wallet types it applies to. Below the divider, the seed phrase sits behind a
+ * security warning plus password confirmation. Permafrost shows no private key: no root key,
+ * account xprv, spending descriptor or address key.
  */
 
 @Composable
@@ -51,7 +45,6 @@ fun ExportOptionsScreen(
     onExportCoordinator: () -> Unit,
     onViewAccountKeys: () -> Unit,
     onViewDescriptors: () -> Unit,
-    onViewRootKey: () -> Unit,
     onViewSeedPhrase: () -> Unit
 ) {
     // Cards the wallet doesn't support are hidden rather than leading to an "Unsupported wallet"
@@ -99,14 +92,14 @@ fun ExportOptionsScreen(
                 ActionCard(
                     icon = R.drawable.ic_key,
                     title = "View Account Extended Keys",
-                    description = "Extended public & private keys",
+                    description = "Extended public keys",
                     onClick = onViewAccountKeys
                 )
 
                 ActionCard(
                     icon = R.drawable.ic_desciption,
                     title = "View Output Descriptors",
-                    description = "Public & spending descriptors",
+                    description = "Watch-only descriptors",
                     onClick = onViewDescriptors
                 )
             }
@@ -114,17 +107,7 @@ fun ExportOptionsScreen(
             // Separates the exports above from the recovery material below
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-            // Card 3: View Root Key
-            ActionCard(
-                icon = R.drawable.ic_root,
-                title = "View BIP32 Root Key",
-                description = "Show your wallet's main BIP32 root key",
-                onClick = { pendingTarget = SensitiveViewTarget.ROOT_KEY },
-                iconTint = MaterialTheme.colorScheme.error,
-                descriptionColor = MaterialTheme.colorScheme.error
-            )
-
-            // Card 4: View Seed Phrase (hidden for stateless wallets)
+            // View Seed Phrase (hidden for stateless wallets)
             if (supports(WalletFeature.SEED_PHRASE)) {
                 ActionCard(
                     icon = R.drawable.ic_privacy_tip,
@@ -151,7 +134,6 @@ fun ExportOptionsScreen(
                 pendingTarget = null
                 when (target) {
                     SensitiveViewTarget.SEED_PHRASE -> onViewSeedPhrase()
-                    SensitiveViewTarget.ROOT_KEY -> onViewRootKey()
                 }
             },
             destructive = false
