@@ -26,37 +26,10 @@ object QRCodeUtils {
     ): Bitmap? = QRCodeGenerator.generateQRCode(content, size, foregroundColor, backgroundColor)
 
     /**
-     * Generates QR code for binary data using ISO-8859-1 encoding.
-     */
-    fun generateBinaryQRCode(
-        bytes: ByteArray,
-        size: Int = 768,
-        foregroundColor: Int = Color.BLACK,
-        backgroundColor: Int = Color.WHITE
-    ): Bitmap? = QRCodeGenerator.generateBinaryQRCode(bytes, size, foregroundColor, backgroundColor)
-
-    /**
      * Generates QR code for Bitcoin address with bitcoin: URI prefix
      */
     fun generateAddressQRCode(address: String, size: Int = 768): Bitmap? =
         QRCodeGenerator.generateAddressQRCode(address, size)
-
-    // ==================== Module Data Extraction (delegates to QRCodeGenerator) ====================
-
-    /**
-     * Extracts raw QR module data for text content.
-     */
-    fun extractModuleData(
-        content: String,
-        errorCorrection: com.google.zxing.qrcode.decoder.ErrorCorrectionLevel =
-            com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M
-    ): QRModuleData? = QRCodeGenerator.extractModuleData(content, errorCorrection)
-
-    /**
-     * Extracts raw QR module data for binary content.
-     */
-    fun extractBinaryModuleData(bytes: ByteArray): QRModuleData? =
-        QRCodeGenerator.extractBinaryModuleData(bytes)
 
     // ==================== PSBT Encoding (delegates to PSBTQREncoder) ====================
 

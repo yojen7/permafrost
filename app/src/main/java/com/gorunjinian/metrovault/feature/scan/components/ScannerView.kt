@@ -117,39 +117,6 @@ fun ScannerView(
     }
 }
 
-/**
- * [ScannerView] as a card inside a form, with a button to close it.
- */
-@Composable
-fun InlineScanner(
-    onScan: (CompletedScan) -> Boolean,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(250.dp)
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ScannerView(
-                onScan = onScan,
-                modifier = Modifier.fillMaxSize(),
-                showViewfinder = false
-            )
-
-            Button(
-                onClick = onCancel,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp)
-            ) {
-                Text("Cancel Scan")
-            }
-        }
-    }
-}
-
 /** A decoded QR on its way from the camera callback to the scan session. */
 private class CapturedFrame(val text: String, val byteSegment: ByteArray?)
 

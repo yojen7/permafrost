@@ -155,16 +155,6 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
         _uiState.update { it.copy(mnemonicWords = emptyList(), currentWord = "") }
     }
 
-    /**
-     * Replaces the mnemonic with a scanned SeedQR. Either supported length is accepted,
-     * and the expected word count follows the scan so the step 1 choice never blocks it.
-     */
-    fun onSeedQrScanned(words: List<String>) {
-        _uiState.update {
-            it.copy(expectedWordCount = words.size, mnemonicWords = words, currentWord = "")
-        }
-    }
-
     fun setKeyboardVisible(visible: Boolean) {
         _uiState.update { it.copy(isKeyboardVisible = visible) }
     }

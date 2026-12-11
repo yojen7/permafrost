@@ -19,12 +19,11 @@ fun NavHostController.openWalletFeature(wallet: Wallet, feature: WalletFeature) 
 internal fun WalletFeature.route(): String? = when (this) {
     WalletFeature.VIEW_ADDRESSES -> Screen.Addresses.createRoute()
     WalletFeature.SIGN_PSBT -> Screen.ScanPSBT.route
-    WalletFeature.EXPORT -> Screen.ExportOptions.route
+    WalletFeature.EXPORT -> Screen.Descriptors.route
     WalletFeature.DIFFERENT_ACCOUNTS -> Screen.DifferentAccounts.route
     WalletFeature.CHANGE_ADDRESS_TYPE -> Screen.AddressType.route
-    // Reached from Export Options or acted on in place, never from Wallet Details or a shortcut
-    WalletFeature.DELETE,
-    WalletFeature.SEED_PHRASE -> null
+    // Acted on in place, never opened from Wallet Details or a shortcut
+    WalletFeature.DELETE -> null
     // The shortcut opens the passphrase dialog on the wallet card, then Wallet Details
     WalletFeature.PASSPHRASE -> null
 }

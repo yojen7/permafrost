@@ -40,10 +40,7 @@ import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
-import com.gorunjinian.metrovault.feature.wallet.details.ExportOptionsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressTypeScreen
-import com.gorunjinian.metrovault.feature.wallet.details.SeedPhraseScreen
-import com.gorunjinian.metrovault.feature.wallet.details.SeedQRScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
 import com.gorunjinian.metrovault.feature.settings.AppearanceSettingsScreen
@@ -96,7 +93,6 @@ sealed class Screen(val route: String) {
         }
     }
     object ScanPSBT : Screen("scan_psbt")
-    object ExportOptions : Screen("export_options")
     object CompleteMnemonic : Screen("complete_mnemonic")
     object About : Screen("about")
     object SettingsAppearance : Screen("settings_appearance")
@@ -105,8 +101,6 @@ sealed class Screen(val route: String) {
     object DifferentAccounts : Screen("different_accounts")
     object AddressType : Screen("address_type")
     object Descriptors : Screen("descriptors")
-    object SeedPhrase : Screen("seed_phrase")
-    object SeedQR : Screen("seed_qr")
     object LibUsed : Screen("lib_used")
     object WhitePaper : Screen("white_paper")
 }
@@ -298,46 +292,11 @@ fun AppNavigation(
             )
         }
 
-        composable(Screen.ExportOptions.route) {
-            ExportOptionsScreen(
-                wallet = wallet,
-                secureStorage = secureStorage,
-                onBack = { navController.navigateBackOr(Screen.Home) },
-                onViewDescriptors = { navController.navigate(Screen.Descriptors.route) },
-                onViewSeedPhrase = { navController.navigate(Screen.SeedPhrase.route) }
-            )
-        }
-
         composable(Screen.Descriptors.route) {
             DescriptorsScreen(
                 wallet = wallet,
                 userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.ExportOptions) }
-            )
-        }
-
-        composable(Screen.SeedPhrase.route) {
-            SeedPhraseScreen(
-                wallet = wallet,
-                onBack = { navController.navigateBackOr(Screen.ExportOptions) },
-                onShowSeedQR = {
-                    navController.navigate(Screen.SeedQR.route)
-                }
-            )
-        }
-
-        composable(Screen.SeedQR.route) {
-            val mnemonic = wallet.getActiveMnemonic() ?: emptyList()
-            SeedQRScreen(
-                mnemonic = mnemonic,
-                onBack = {
-                    // Normal back navigation to SeedPhraseScreen (preserves predictive animation)
-                    navController.popBackStack()
-                },
-                onBackToExportOptions = {
-                    // Button: skip SeedPhraseScreen and go directly to ExportOptions
-                    navController.popBackStack(Screen.ExportOptions.route, inclusive = false)
-                }
+                onBack = { navController.navigateBackOr(Screen.WalletDetails) }
             )
         }
 
@@ -438,8 +397,7 @@ fun AppNavigation(
     }
 
     // Session gate. Every pause ends the session (MainActivity.onPause), but a screen keeps
-    // what it has composed: the seed words, the SeedQR, the root key, a key revealed in a
-    // dialog. Without a session only the screens that open one stay composed; any other
+    // what it has composed: the seed words typed into the import wizard, a passphrase. Without a session only the screens that open one stay composed; any other
     // screen leaves the composition at the next recomposition. On an emulator (Android 16)
     // that came before the window was drawn again in every trial, after power, Home and app
     // switches alike, so the old screen was not shown after the lock.

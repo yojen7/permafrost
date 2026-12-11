@@ -8,6 +8,5 @@ enum class WalletFeature {
     DIFFERENT_ACCOUNTS,
     CHANGE_ADDRESS_TYPE,
     DELETE,
-    SEED_PHRASE,
     PASSPHRASE,
 }

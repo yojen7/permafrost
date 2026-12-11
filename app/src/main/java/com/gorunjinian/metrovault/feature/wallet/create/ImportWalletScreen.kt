@@ -74,7 +74,6 @@ fun ImportWalletScreen(
                     onCurrentWordChange = { viewModel.setCurrentWord(it) },
                     onKeyboardVisibilityChange = { viewModel.setKeyboardVisible(it) },
                     onAddWord = { viewModel.addWord(it) },
-                    onSeedQrScanned = { viewModel.onSeedQrScanned(it) },
                     onNext = { viewModel.goToNextStep() }
                 )
 

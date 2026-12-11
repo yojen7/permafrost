@@ -567,17 +567,6 @@ class   Wallet(context: Context) : WalletPassphrases {
         return metadata?.derivationPath
     }
 
-    fun getActiveMnemonic(): List<String>? {
-        return try {
-            val state = getActiveWalletState() ?: return null
-            val mnemonic = state.getMnemonic() ?: return null
-            mnemonic.asString().split(" ")
-        } catch (_: Exception) {
-            AppLog.e(TAG) { "Failed to retrieve mnemonic" }
-            null
-        }
-    }
-
     // ==================== Session Seed Management (delegated to PassphraseManager) ====================
 
     /**

@@ -238,7 +238,7 @@ fun WalletDetailsScreen(
             ActionCard(
                 icon = R.drawable.ic_upload,
                 title = "Export",
-                description = "Export the watch-only descriptor or the seed phrase",
+                description = "This account's watch-only descriptor, for Sparrow",
                 onClick = { onOpenFeature(WalletFeature.EXPORT) }
             )
 

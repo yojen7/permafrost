@@ -1,16 +1,14 @@
 package com.gorunjinian.metrovault.data.model
 
-import com.gorunjinian.metrovault.core.crypto.SecureByteArray
 import com.gorunjinian.vaultovich.DeterministicWallet
 
 /**
  * Represents a Bitcoin wallet's in-memory runtime state.
- * All sensitive data (keys, mnemonics) exists ONLY in volatile RAM.
+ * Its keys exist ONLY in volatile RAM; the seed words are not kept here, since nothing shows them.
  * Nothing is persisted to disk except through SecureStorage.
  */
 class WalletState(
     @Volatile var name: String,
-    private var mnemonic: SecureByteArray?,
     val derivationPath: String,
     val fingerprint: String,
     private var masterPrivateKey: DeterministicWallet.ExtendedPrivateKey?,
@@ -35,19 +33,12 @@ class WalletState(
         accountPublicKey
     }
 
-    fun getMnemonic(): SecureByteArray? = synchronized(lock) {
-        checkNotWiped()
-        mnemonic
-    }
-
     private fun checkNotWiped() {
         if (isWiped) throw IllegalStateException("WalletState has been wiped")
     }
 
     fun wipe() = synchronized(lock) {
         if (!isWiped) {
-            mnemonic?.close()
-            mnemonic = null
             masterPrivateKey = null
             accountPrivateKey = null
             accountPublicKey = null

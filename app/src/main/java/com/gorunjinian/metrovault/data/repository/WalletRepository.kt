@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.data.repository
 
-import com.gorunjinian.metrovault.core.crypto.SecureByteArray
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.data.model.WalletState
@@ -103,15 +102,8 @@ class WalletRepository(
                 val walletResult = bitcoinService.createWalletFromSeed(seedToUse, derivationPath)
                     ?: return@withContext Pair(false, null)
 
-                // Create secure mnemonic storage for in-memory use
-                val mnemonicBytes = walletKey.mnemonic.toByteArray()
-                val secureMnemonic = SecureByteArray(mnemonicBytes.size)
-                secureMnemonic.copyFrom(mnemonicBytes)
-                mnemonicBytes.fill(0) // Wipe intermediate
-
                 val walletState = WalletState(
                     name = metadata.name,
-                    mnemonic = secureMnemonic,
                     derivationPath = derivationPath,
                     fingerprint = walletResult.fingerprint,
                     masterPrivateKey = walletResult.masterPrivateKey,

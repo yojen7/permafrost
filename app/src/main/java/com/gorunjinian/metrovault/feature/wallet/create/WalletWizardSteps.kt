@@ -30,9 +30,6 @@ import com.gorunjinian.metrovault.core.ui.components.SecureMnemonicKeyboard
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
 import com.gorunjinian.metrovault.core.ui.components.SegmentedToggle
 import com.gorunjinian.metrovault.data.model.DerivationPaths
-import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
-import com.gorunjinian.metrovault.feature.scan.components.InlineScanner
-import com.gorunjinian.metrovault.feature.scan.mismatchMessage
 
 /**
  * Steps of the Import wallet wizard. The Create and Stateless wizards that also used them are
@@ -548,12 +545,8 @@ internal fun Bip39PassphraseStep(
 // ========== Seed phrase entry step ==========
 
 /**
- * Seed phrase entry step: word chips fed by the secure on-screen keyboard, plus an
- * inline SeedQR scanner, for the Import wizard.
- *
- * A scanned SeedQR of either supported length (12 or 24 words) is accepted regardless
- * of [expectedWordCount]; the caller receives the words via [onSeedQrScanned] and is
- * expected to adopt their length as the new expected word count.
+ * Seed phrase entry step: word chips fed by the secure on-screen keyboard, for the Import
+ * wizard. Permafrost takes no seed from a QR code.
  */
 @Composable
 internal fun SeedPhraseEntryStep(
@@ -565,27 +558,12 @@ internal fun SeedPhraseEntryStep(
     onCurrentWordChange: (String) -> Unit,
     onKeyboardVisibilityChange: (Boolean) -> Unit,
     onAddWord: (String) -> Unit,
-    onSeedQrScanned: (List<String>) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
 
     var validationError by remember { mutableStateOf("") }
-    var isScanning by remember { mutableStateOf(false) }
-
-    /** Takes the words from a scanned seed; otherwise says why not and the camera keeps scanning. */
-    fun handlePayload(payload: ScannedPayload): Boolean {
-        if (payload !is ScannedPayload.Seed) {
-            validationError = payload.mismatchMessage("a SeedQR")
-            return false
-        }
-        // Either supported length is accepted; the caller adopts it
-        validationError = ""
-        onSeedQrScanned(payload.words)
-        isScanning = false
-        return true
-    }
 
     Column(
         modifier = modifier.fillMaxSize()
@@ -637,15 +615,6 @@ internal fun SeedPhraseEntryStep(
                     onCurrentWordChange("")
                 }
             )
-
-            // QR Scanner view (when scanning)
-            if (isScanning) {
-                InlineScanner(
-                    onScan = { handlePayload(it.payload) },
-                    onCancel = { isScanning = false }
-                )
-            }
-
         }
 
         // Pin buttons to bottom of content area (above keyboard)
@@ -661,26 +630,6 @@ internal fun SeedPhraseEntryStep(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
-
-            // Scan SeedQR button
-            OutlinedButton(
-                onClick = {
-                    validationError = ""
-                    isScanning = true
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isScanning && mnemonicWords.size < expectedWordCount
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_qr_code_scanner),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Scan SeedQR")
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
 
             Button(
                 onClick = {
@@ -705,7 +654,7 @@ internal fun SeedPhraseEntryStep(
         }
 
         // Secure keyboard at the bottom (visible when toggled on and not complete)
-        if (isKeyboardVisible && mnemonicWords.size < expectedWordCount && !isScanning) {
+        if (isKeyboardVisible && mnemonicWords.size < expectedWordCount) {
             SecureMnemonicKeyboard(
                 currentWord = currentWord,
                 onKeyPress = { char ->

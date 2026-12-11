@@ -9,7 +9,8 @@ import org.junit.Test
 /**
  * The session gate in AppNavigation: once the session has ended, which every pause does, no screen
  * but Unlock and setup may stay composed. A screen left composed is drawn again when the window
- * comes back, before the move to Unlock, with whatever it held: seed words, a SeedQR, a root key.
+ * comes back, before the move to Unlock, with whatever it held: seed words typed at import, a
+ * transaction under review.
  * Then the move after the session ends, which the lock buttons rely on too.
  *
  * The gate is an allow-list, so a screen added later is left out without a session by construction.
@@ -18,8 +19,7 @@ import org.junit.Test
 class SessionGateTest {
 
     private val secretScreens = listOf(
-        Screen.SeedPhrase, Screen.SeedQR, Screen.AddressDetail,
-        Screen.ImportWallet
+        Screen.ImportWallet, Screen.ScanPSBT, Screen.AddressDetail
     )
 
     @Test
