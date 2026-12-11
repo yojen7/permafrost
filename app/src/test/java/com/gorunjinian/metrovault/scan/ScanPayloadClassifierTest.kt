@@ -1,31 +1,20 @@
 package com.gorunjinian.metrovault.scan
 
-import com.gorunjinian.bbqr.FileType
-import com.gorunjinian.bbqr.SplitResult
 import com.gorunjinian.bcur.Cbor
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
-import com.gorunjinian.bcur.registry.CryptoAccount
 import com.gorunjinian.bcur.registry.CryptoBip39
 import com.gorunjinian.bcur.registry.CryptoCoinInfo
 import com.gorunjinian.bcur.registry.CryptoHDKey
 import com.gorunjinian.bcur.registry.CryptoKeypath
-import com.gorunjinian.bcur.registry.CryptoOutput
-import com.gorunjinian.bcur.registry.MultiKey
-import com.gorunjinian.bcur.registry.ScriptExpression
 import com.gorunjinian.bcur.registry.pathcomponent.IndexPathComponent
 import com.gorunjinian.bcur.registry.pathcomponent.PairPathComponent
 import com.gorunjinian.bcur.registry.pathcomponent.WildcardPathComponent
 import com.gorunjinian.metrovault.core.qr.AssembledQR
-import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
-import com.gorunjinian.metrovault.core.qr.SeedQRUtils
-import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
-import com.gorunjinian.metrovault.domain.service.scan.ScanNetwork
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
-import com.gorunjinian.metrovault.domain.service.scan.SeedFormat
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.Base58Check
 import com.gorunjinian.vaultovich.Bip322
@@ -33,7 +22,6 @@ import com.gorunjinian.vaultovich.Block
 import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.ByteVector32
 import com.gorunjinian.vaultovich.DataEntry
-import com.gorunjinian.vaultovich.Descriptor
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.Global
 import com.gorunjinian.vaultovich.Input
@@ -45,19 +33,15 @@ import com.gorunjinian.vaultovich.Output
 import com.gorunjinian.vaultovich.Psbt
 import com.gorunjinian.vaultovich.Satoshi
 import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptType
 import com.gorunjinian.vaultovich.SigHash
 import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.TxId
 import com.gorunjinian.vaultovich.TxIn
 import com.gorunjinian.vaultovich.TxOut
 import com.gorunjinian.vaultovich.byteVector
-import com.gorunjinian.vaultovich.silentpayments.SilentPaymentAddress
 import com.gorunjinian.vaultovich.utils.Either
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -65,8 +49,9 @@ import java.util.Base64
 import java.util.Random
 
 /**
- * Scan-anything classification: each payload kind is recognized from every transport it arrives
- * in, malformed versions of a kind are reported as such, and nothing else is claimed by mistake.
+ * The Sign PSBT scanner takes a PSBT from every transport it reads (base64 or hex text, and
+ * `ur:crypto-psbt`, `ur:psbt` or `ur:bytes`), reports a damaged PSBT as one, and refuses
+ * everything else without saying what it held.
  */
 class ScanPayloadClassifierTest {
 
@@ -76,14 +61,12 @@ class ScanPayloadClassifierTest {
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private val fingerprintHex = "73c5da0a"
     private val mainnet = Block.LivenetGenesisBlock.hash
-    private val testnet = Block.Testnet4GenesisBlock.hash
 
     private fun key(path: String) = master.derivePrivateKey(KeyPath(path))
     private val receiveKey = key("m/84'/0'/0'/0/0")
     private val mainnetAddress = receiveKey.publicKey.p2wpkhAddress(mainnet)
     private val accountKey = key("m/84'/0'/0'")
     private val accountZpub = DeterministicWallet.publicKey(accountKey).encode(DeterministicWallet.zpub)
-    private val accountXpub = DeterministicWallet.publicKey(accountKey).encode(DeterministicWallet.xpub)
 
     // ==================== Helpers ====================
 
@@ -101,9 +84,6 @@ class ScanPayloadClassifierTest {
 
     private fun ur(type: String, data: ByteArray) = UREncoder.encode(UR.fromBytes(data, type))
 
-    private fun bbqr(fileType: FileType, data: ByteArray) =
-        ScanPayloadClassifier.classify(AssembledQR.BBQr(fileType, data, numParts = 1))
-
     private inline fun <reified T : ScannedPayload> ScannedPayload.expect(): T {
         assertTrue("expected ${T::class.simpleName}, got $this", this is T)
         return this as T
@@ -116,8 +96,6 @@ class ScanPayloadClassifierTest {
     }
 
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
-
-    private fun withChecksum(descriptor: String) = "$descriptor#${Descriptor.checksum(descriptor)}"
 
     /** A one-input P2WPKH spend whose input names this seed's key, as a coordinator builds it. */
     private fun spendPsbt(withDerivation: Boolean = true): ByteArray {
@@ -173,8 +151,8 @@ class ScanPayloadClassifierTest {
         0
     )
 
-    private fun hdKey(isPrivate: Boolean = false) = CryptoHDKey(
-        privateKey = isPrivate,
+    private fun hdKey() = CryptoHDKey(
+        privateKey = false,
         key = DeterministicWallet.publicKey(accountKey).publickeybytes.toByteArray(),
         chainCode = accountKey.chaincode.toByteArray(),
         useInfo = CryptoCoinInfo(CryptoCoinInfo.Type.BITCOIN, CryptoCoinInfo.Network.MAINNET),
@@ -192,13 +170,11 @@ class ScanPayloadClassifierTest {
     // ==================== PSBTs ====================
 
     @Test
-    fun base64PsbtCarriesItsInputFingerprints() {
+    fun base64PsbtIsKeptAsScanned() {
         val bytes = spendPsbt()
         val psbt = text(Base64.getEncoder().encodeToString(bytes)).expect<ScannedPayload.Psbt>()
 
         assertEquals(Base64.getEncoder().encodeToString(bytes), psbt.base64)
-        assertEquals(setOf(fingerprintHex), psbt.inputFingerprints)
-        assertEquals(OutputFormat.UR_MODERN, psbt.replyFormat)
     }
 
     @Test
@@ -210,19 +186,19 @@ class ScanPayloadClassifierTest {
     }
 
     @Test
-    fun psbtReplyFormatFollowsItsTransport() {
+    fun aPsbtIsTakenFromEveryUrTypeThatCarriesOne() {
         val bytes = spendPsbt()
+        val expected = ScannedPayload.Psbt(Base64.getEncoder().encodeToString(bytes))
 
-        assertEquals(OutputFormat.UR_LEGACY, scan(ur("crypto-psbt", bytes)).expect<ScannedPayload.Psbt>().replyFormat)
-        assertEquals(OutputFormat.UR_MODERN, scan(ur("psbt", bytes)).expect<ScannedPayload.Psbt>().replyFormat)
-        assertEquals(OutputFormat.UR_MODERN, scan(ur("bytes", bytes)).expect<ScannedPayload.Psbt>().replyFormat)
-        assertEquals(OutputFormat.BBQR, bbqr(FileType.Psbt, bytes).expect<ScannedPayload.Psbt>().replyFormat)
+        assertEquals(expected, scan(ur("crypto-psbt", bytes)))
+        assertEquals(expected, scan(ur("psbt", bytes)))
+        assertEquals(expected, scan(ur("bytes", bytes)))
     }
 
     @Test
-    fun psbtWithoutDerivationsHasNoFingerprints() {
-        val psbt = text(Base64.getEncoder().encodeToString(spendPsbt(withDerivation = false))).expect<ScannedPayload.Psbt>()
-        assertTrue(psbt.inputFingerprints.isEmpty())
+    fun aPsbtWithoutDerivationsIsStillAPsbt() {
+        // Which inputs are the wallet's is decided at signing, not here
+        text(Base64.getEncoder().encodeToString(spendPsbt(withDerivation = false))).expect<ScannedPayload.Psbt>()
     }
 
     /**
@@ -253,14 +229,15 @@ class ScanPayloadClassifierTest {
         val psbt = text(Base64.getEncoder().encodeToString(bytes)).expect<ScannedPayload.Psbt>()
         // Signing reads the original again, as leniently
         assertEquals(Base64.getEncoder().encodeToString(bytes), psbt.base64)
-        assertEquals(setOf(fingerprintHex), psbt.inputFingerprints)
     }
 
     @Test
     fun damagedPsbtIsReportedAsPsbt() {
         val damaged = spendPsbt().copyOf(40)
         text(Base64.getEncoder().encodeToString(damaged)).expectInvalid(InvalidKind.PSBT)
-        bbqr(FileType.Psbt, "not a psbt".toByteArray()).expectInvalid(InvalidKind.PSBT)
+        scan(ur("crypto-psbt", damaged)).expectInvalid(InvalidKind.PSBT)
+        // Without the magic it isn't a PSBT at all
+        scan(ur("crypto-psbt", "not a psbt".toByteArray())).expectInvalid(InvalidKind.NOT_A_PSBT)
     }
 
     /**
@@ -282,331 +259,53 @@ class ScanPayloadClassifierTest {
         )
     }
 
-    // ==================== Addresses ====================
+    // ==================== Everything else is refused ====================
 
-    @Test
-    fun bareAddressesAreTaggedWithTheirNetwork() {
-        assertEquals(ScannedPayload.Address(mainnetAddress, ScanNetwork.MAINNET), text(mainnetAddress))
-
-        val p2pkh = receiveKey.publicKey.p2pkhAddress(mainnet)
-        assertEquals(ScanNetwork.MAINNET, text(p2pkh).expect<ScannedPayload.Address>().network)
-
-        val testnetAddress = receiveKey.publicKey.p2wpkhAddress(testnet)
-        assertEquals(ScanNetwork.TESTNET, text(testnetAddress).expect<ScannedPayload.Address>().network)
-
-        val regtestAddress = receiveKey.publicKey.p2wpkhAddress(Block.RegtestGenesisBlock.hash)
-        assertEquals(ScanNetwork.REGTEST, text(regtestAddress).expect<ScannedPayload.Address>().network)
+    /** Asserts [payload] is refused as no PSBT, with a reason that doesn't quote [scanned]. */
+    private fun assertNotAPsbt(payload: ScannedPayload, scanned: String) {
+        payload.expectInvalid(InvalidKind.NOT_A_PSBT)
+        val reason = (payload as ScannedPayload.Invalid).reason
+        assertFalse("the refusal quotes the scan: $reason", scanned.isNotBlank() && reason.contains(scanned.trim()))
     }
 
     @Test
-    fun upperCaseBech32IsNormalizedToLowerCase() {
-        assertEquals(mainnetAddress, text(mainnetAddress.uppercase()).expect<ScannedPayload.Address>().address)
-    }
-
-    @Test
-    fun addressWithBadChecksumIsNotClaimed() {
-        val mangled = mainnetAddress.dropLast(1) + if (mainnetAddress.last() == 'q') "p" else "q"
-        text(mangled).expect<ScannedPayload.Text>()
-    }
-
-    @Test
-    fun bip21UriKeepsAmountLabelAndMessage() {
-        val uri = "BITCOIN:${mainnetAddress.uppercase()}?amount=0.0015&label=Coffee%20shop&message=a+b"
-        val address = text(uri).expect<ScannedPayload.Address>()
-
-        assertEquals(mainnetAddress, address.address)
-        assertEquals(150_000L, address.amountSats)
-        assertEquals("Coffee shop", address.label)
-        assertEquals("a+b", address.message)
-    }
-
-    /** BIP-21's grammar: digits, an optional point and more digits, with either side possibly empty. */
-    @Test
-    fun bip21AmountsInPlainDecimalAreRead() {
-        fun sats(amount: String) = text("bitcoin:$mainnetAddress?amount=$amount").expect<ScannedPayload.Address>().amountSats
-
-        assertEquals(100_000_000L, sats("1"))
-        assertEquals(100_000_000L, sats("1."))
-        assertEquals(50_000_000L, sats(".5"))
-        assertEquals(1L, sats("0.00000001"))
-        assertEquals(2_100_000_000_000_000L, sats("21000000.00000000"))
-    }
-
-    /**
-     * Whatever followed `amount=` went straight to `BigDecimal`, so an exponent such as
-     * `1e100000000` or a long run of digits was parsed inside the scan. Anything but plain decimal
-     * BTC is now dropped unparsed, and the address is still read.
-     */
-    @Test
-    fun bip21AmountsThatAreNotPlainDecimalAreDropped() {
-        val amounts = listOf(
-            "1e100000000", "1E-3", "+1", "-1", "0x10", "1,5", ".", "", "0",
-            "0.000000001", "123456789", "1".repeat(100_000), "١" // ARABIC-INDIC DIGIT ONE
-        )
-        for (amount in amounts) {
-            val address = text("bitcoin:$mainnetAddress?amount=$amount").expect<ScannedPayload.Address>()
-
-            assertEquals(mainnetAddress, address.address)
-            assertNull("amount=${amount.take(20)}", address.amountSats)
+    fun textThatIsNoPsbtIsRefusedWithoutBeingQuoted() {
+        val seed = words.joinToString(" ")
+        val mainnetAddress = receiveKey.publicKey.p2wpkhAddress(mainnet)
+        val rawTransactionHex = Transaction.write(rawTransaction()).joinToString("") { "%02x".format(it) }
+        for (scanned in listOf(
+            seed, seed.uppercase(), "hello world", "   ", mainnetAddress, "bitcoin:$mainnetAddress?amount=0.1",
+            accountZpub, "wpkh([$fingerprintHex/84'/0'/0']$accountZpub/<0;1>/*)",
+            // A Standard SeedQR: four digits a word
+            "0000".repeat(11) + "0003", rawTransactionHex,
+        )) {
+            assertNotAPsbt(text(scanned), scanned)
+            assertEquals(ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT), text(scanned))
         }
     }
 
     @Test
-    fun bip21UriWithInvalidAddressIsRejected() {
-        text("bitcoin:notanaddress?amount=1").expectInvalid(InvalidKind.ADDRESS)
+    fun aBBQrOrAP1nAnimationIsNotRead() {
+        // Their frames are plain QRs to the assembler, and none of them is a PSBT
+        val base64 = Base64.getEncoder().encodeToString(spendPsbt())
+        assertNotAPsbt(scan("B\$ZP0100" + "A".repeat(40)), "")
+        assertNotAPsbt(scan("p1/2 ${base64.take(20)}"), "")
     }
 
     @Test
-    fun silentPaymentAddressIsRefusedAsUnsupported() {
-        // Permafrost has no silent payments: their addresses are named and refused, bare, in upper
-        // case (QR alphanumeric mode), as a bitcoin: link target or as its sp= parameter
-        val scanKey = key("m/352'/0'/0'/1'/0").publicKey
-        val spendKey = key("m/352'/0'/0'/0'/0").publicKey
-        val mainnet = SilentPaymentAddress(scanKey, spendKey).encode(isTestnet = false)
-        val testnet = SilentPaymentAddress(scanKey, spendKey).encode(isTestnet = true)
-
-        for (scanned in listOf(mainnet, testnet, mainnet.uppercase(), "bitcoin:$mainnet", "bitcoin:?sp=$mainnet")) {
-            val invalid = text(scanned).expect<ScannedPayload.Invalid>()
-            assertEquals(scanned, InvalidKind.UNSUPPORTED, invalid.kind)
-            assertEquals(scanned, ScanPayloadClassifier.SILENT_PAYMENT_UNSUPPORTED, invalid.reason)
+    fun urTypesThatCarryNoPsbtAreRefused() {
+        for (frame in listOf(
+            UREncoder.encode(CryptoBip39(words, "en").toUR()),
+            UREncoder.encode(hdKey().toUR()),
+            UREncoder.encode(UR("crypto-sskr", Cbor.encodeByteString(byteArrayOf(1, 2, 3)))),
+        )) {
+            val refused = scan(frame).expect<ScannedPayload.Invalid>()
+            assertEquals(InvalidKind.NOT_A_PSBT, refused.kind)
+            assertFalse(refused.reason, refused.reason.contains("abandon"))
         }
-    }
-
-    // ==================== Seeds ====================
-
-    @Test
-    fun seedWordsAreRecognizedAndNeverPrinted() {
-        val seed = text(words.joinToString(" ").uppercase()).expect<ScannedPayload.Seed>()
-
-        assertEquals(words, seed.words)
-        assertEquals(SeedFormat.WORDS, seed.format)
-        assertFalse(seed.toString().contains("abandon"))
-    }
-
-    @Test
-    fun seedWordsWithBadChecksumAreRejected() {
-        text(List(12) { "abandon" }.joinToString(" ")).expectInvalid(InvalidKind.SEED)
-    }
-
-    @Test
-    fun standardSeedQrDecodes() {
-        val digits = SeedQRUtils.mnemonicToStandardSeedQR(words)!!
-        val seed = text(digits).expect<ScannedPayload.Seed>()
-
-        assertEquals(words, seed.words)
-        assertEquals(SeedFormat.STANDARD_SEEDQR, seed.format)
-        text("0".repeat(48)).expectInvalid(InvalidKind.SEED)
-    }
-
-    // CompactSeedQR needs real QR codes to test: see SeedQRUtilsTest.
-
-    @Test
-    fun urBip39Decodes() {
-        val seed = scan(UREncoder.encode(CryptoBip39(words, "en").toUR())).expect<ScannedPayload.Seed>()
-        assertEquals(words, seed.words)
-        assertEquals(SeedFormat.UR_BIP39, seed.format)
-    }
-
-    @Test
-    fun aUrSeedInAnotherLanguageIsRefused() {
-        // crypto-bip39 carries its language; Permafrost takes the English wordlist only
-        val spanish = listOf("ábaco") + words.drop(1)
-        val invalid = scan(UREncoder.encode(CryptoBip39(spanish, "es").toUR())).expect<ScannedPayload.Invalid>()
-        assertEquals(InvalidKind.SEED, invalid.kind)
-        assertEquals(SeedTextRules.NOT_ENGLISH, invalid.reason)
-    }
-
-    // ==================== Multisig setups ====================
-
-    @Test
-    fun aMultisigSetupIsNotTaken() {
-        // Permafrost has no multisig wallets: a crypto-output multisig is refused, and descriptor
-        // text is plain text, which no screen takes
-        val output = CryptoOutput(
-            listOf(ScriptExpression.WITNESS_SCRIPT_HASH, ScriptExpression.SORTED_MULTISIG),
-            MultiKey(2, emptyList(), listOf(hdKey(), hdKey()))
-        )
-        scan(UREncoder.encode(output.toUR())).expectInvalid(InvalidKind.UNSUPPORTED)
-
-        val descriptor =
-            "wsh(sortedmulti(2,[aaaaaaaa/48'/0'/0'/2']xpubPlaceholderKey1/<0;1>/*,[bbbbbbbb/48'/0'/0'/2']xpubPlaceholderKey2/<0;1>/*))#abcdefgh"
-        assertEquals(ScannedPayload.Text(descriptor), text(descriptor))
-    }
-
-    // ==================== Extended keys ====================
-
-    @Test
-    fun bareSlip132KeyIsAKeyCheck() {
-        val keys = text(accountZpub).expect<ScannedPayload.ExtendedKeys>()
-
-        assertEquals(1, keys.keys.size)
-        assertEquals(accountZpub, keys.keys[0].xpub)
-        assertNull(keys.keys[0].fingerprint)
-        assertEquals(ScanNetwork.MAINNET, keys.keys[0].network)
-        assertNull(keys.descriptor)
-    }
-
-    @Test
-    fun keyExpressionCarriesItsOrigin() {
-        val key = text("[73C5DA0A/84'/0'/0']$accountZpub").expect<ScannedPayload.ExtendedKeys>().keys.single()
-
-        assertEquals(fingerprintHex, key.fingerprint)
-        assertEquals("84'/0'/0'", key.derivationPath)
-    }
-
-    @Test
-    fun singleSigDescriptorIsAKeyCheckKeepingTheDescriptor() {
-        val descriptor = withChecksum("wpkh([$fingerprintHex/84h/0h/0h]$accountXpub/<0;1>/*)")
-        val keys = text(descriptor).expect<ScannedPayload.ExtendedKeys>()
-
-        assertEquals(descriptor, keys.descriptor)
-        val key = keys.keys.single()
-        assertEquals("84h/0h/0h", key.derivationPath)
-        assertEquals("<0;1>/*", key.childPath)
-        assertEquals(ScriptType.P2WPKH, key.descriptorScript)
-    }
-
-    @Test
-    fun eachKeyCarriesTheScriptOfItsOwnDescriptor() {
-        val export = listOf(
-            "# Single-sig descriptors",
-            "pkh([$fingerprintHex/44'/0'/0']$accountXpub/0/*)",
-            "sh(wpkh([$fingerprintHex/49'/0'/0']$accountXpub/0/*))",
-            withChecksum("wpkh([$fingerprintHex/84'/0'/0']$accountXpub/1/*)")
-        ).joinToString("\n")
-        val keys = text(export).expect<ScannedPayload.ExtendedKeys>().keys
-
-        assertEquals(listOf(ScriptType.P2PKH, ScriptType.P2SH_P2WPKH, ScriptType.P2WPKH), keys.map { it.descriptorScript })
-        assertEquals(listOf("0/*", "0/*", "1/*"), keys.map { it.childPath })
-    }
-
-    @Test
-    fun aKeyOutsideADescriptorHasNoScript() {
-        val key = text("[$fingerprintHex/84'/0'/0']$accountZpub/0/*").expect<ScannedPayload.ExtendedKeys>().keys.single()
-        assertNull(key.descriptorScript)
-        assertEquals("0/*", key.childPath)
-        assertNull(text(accountZpub).expect<ScannedPayload.ExtendedKeys>().keys.single().childPath)
-    }
-
-    @Test
-    fun aDescriptorWithAWrongChecksumIsRejected() {
-        val descriptor = "wpkh([$fingerprintHex/84'/0'/0']$accountXpub/<0;1>/*)"
-        val checksum = Descriptor.checksum(descriptor)
-        val wrong = checksum.dropLast(1) + if (checksum.last() == 'q') 'p' else 'q'
-        text("$descriptor#$wrong").expectInvalid(InvalidKind.EXTENDED_KEY)
-
-        // One bad line in an export spoils it, since its keys can't be trusted
-        text("${withChecksum(descriptor)}\n$descriptor#$wrong").expectInvalid(InvalidKind.EXTENDED_KEY)
-        // A path altered after the checksum was taken
-        text(withChecksum(descriptor).replace("/<0;1>/*", "/2/*")).expectInvalid(InvalidKind.EXTENDED_KEY)
-    }
-
-    /**
-     * Issue #46: every key of a `tr(` line was checked on its own, so the open wallet's key read
-     * "Matches this wallet" even where another key or a script path can spend too. Permafrost has
-     * no Taproot wallets, so it checks no `tr(` line at all, with or without a script tree.
-     */
-    @Test
-    fun aTaprootDescriptorIsRefused() {
-        val ours = "[$fingerprintHex/86h/0h/0h]${DeterministicWallet.publicKey(key("m/86'/0'/0'")).encode(DeterministicWallet.xpub)}"
-        val other = DeterministicWallet.publicKey(key("m/86'/0'/1'")).encode(DeterministicWallet.xpub)
-        val descriptors = listOf(
-            // Another internal key, with ours in a leaf
-            "tr($other/<0;1>/*,pk($ours/<0;1>/*))",
-            // Our internal key, with a script tree of other keys
-            "tr($ours/<0;1>/*,{pk($other/<0;1>/*),pk($other/<2;3>/*)})",
-            // A script tree with no extended key in it at all
-            "tr($ours/<0;1>/*,and_v(v:pk(79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798),older(144)))"
-        )
-        for (descriptor in descriptors) {
-            text(descriptor).expectInvalid(InvalidKind.EXTENDED_KEY)
-            text(withChecksum(descriptor)).expectInvalid(InvalidKind.EXTENDED_KEY)
-            // A good line in the same export doesn't save it
-            text("${withChecksum("tr($ours/<0;1>/*)")}\n${withChecksum(descriptor)}").expectInvalid(InvalidKind.EXTENDED_KEY)
-        }
-        // The key alone too
-        text(withChecksum("tr($ours/<0;1>/*)")).expectInvalid(InvalidKind.EXTENDED_KEY)
-        // and the scan says why
-        assertEquals(
-            "This is a Taproot descriptor. Permafrost has no Taproot wallets, so it doesn't check it.",
-            text("tr($ours/<0;1>/*)").expect<ScannedPayload.Invalid>().reason
-        )
-    }
-
-    @Test
-    fun aSingleKeyWrapperAroundMoreThanOneKeyIsRefused() {
-        val other = DeterministicWallet.publicKey(key("m/84'/0'/1'")).encode(DeterministicWallet.xpub)
-        listOf(
-            "wpkh($other/0/*,$accountXpub/0/*)",
-            "sh(wpkh($accountXpub/0/*),pk($other/0/*))",
-            "pkh($accountXpub/0/*)pkh($other/0/*)"
-        ).forEach { text(it).expectInvalid(InvalidKind.EXTENDED_KEY) }
-    }
-
-    @Test
-    fun testnetKeyIsTaggedTestnet() {
-        val tpub = DeterministicWallet.publicKey(key("m/84'/1'/0'")).encode(DeterministicWallet.tpub)
-        assertEquals(ScanNetwork.TESTNET, text(tpub).expect<ScannedPayload.ExtendedKeys>().keys.single().network)
-    }
-
-    @Test
-    fun damagedOrPrivateKeysAreRejected() {
-        val index = 20
-        val replacement = if (accountZpub[index] == 'A') 'B' else 'A'
-        val damaged = accountZpub.substring(0, index) + replacement + accountZpub.substring(index + 1)
-        text(damaged).expectInvalid(InvalidKind.EXTENDED_KEY)
-
-        text(master.encode(DeterministicWallet.xprv)).expectInvalid(InvalidKind.PRIVATE_KEY)
-    }
-
-    @Test
-    fun urHdKeyCarriesTheSameKeyAndOrigin() {
-        val key = scan(UREncoder.encode(hdKey().toUR())).expect<ScannedPayload.ExtendedKeys>().keys.single()
-
-        assertEquals(fingerprintHex, key.fingerprint)
-        assertEquals("84'/0'/0'", key.derivationPath)
-        val (_, payload) = Base58Check.decodeWithIntPrefix(key.xpub)
-        assertArrayEquals(
-            DeterministicWallet.publicKey(accountKey).publickeybytes.toByteArray(),
-            payload.copyOfRange(payload.size - 33, payload.size)
-        )
-    }
-
-    @Test
-    fun urPrivateHdKeyIsRejected() {
-        scan(UREncoder.encode(hdKey(isPrivate = true).toUR())).expectInvalid(InvalidKind.PRIVATE_KEY)
-    }
-
-    @Test
-    fun urAccountExportListsItsKeys() {
-        val account = CryptoAccount(
-            fingerprintHex.hexToByteArray(),
-            listOf(CryptoOutput(listOf(ScriptExpression.WITNESS_PUBLIC_KEY_HASH), hdKey()))
-        )
-        val key = scan(UREncoder.encode(account.toUR())).expect<ScannedPayload.ExtendedKeys>().keys.single()
-
-        assertEquals(fingerprintHex, key.fingerprint)
-        assertEquals("84'/0'/0'", key.derivationPath)
-    }
-
-    // ==================== Transactions ====================
-
-    @Test
-    fun rawTransactionIsDecodedFromEveryTransport() {
-        val tx = rawTransaction()
-        val bytes = Transaction.write(tx)
-        val expected = ScannedPayload.RawTransaction(bytes.hex(), tx.txid.toString())
-
-        assertEquals(expected, text(bytes.hex()))
-        assertEquals(expected, text(bytes.hex().uppercase()))
-        assertEquals(expected, bbqr(FileType.Transaction, bytes))
-        assertEquals(expected, scan(ur("bytes", bytes)))
-    }
-
-    @Test
-    fun hexThatIsNotATransactionIsText() {
-        val hex = "00".repeat(80)
-        assertEquals(ScannedPayload.Text(hex), text(hex))
+        // ur:bytes that isn't a PSBT, such as a raw transaction, is refused too
+        scan(ur("bytes", Transaction.write(rawTransaction()))).expectInvalid(InvalidKind.NOT_A_PSBT)
+        scan(ur("bytes", words.joinToString(" ").toByteArray())).expectInvalid(InvalidKind.NOT_A_PSBT)
     }
 
     // ==================== Robustness ====================
@@ -621,34 +320,7 @@ class ScanPayloadClassifierTest {
                 if (bytes.size > 5) bytes[5 + random.nextInt(bytes.size - 5)] = random.nextInt(256).toByte()
             }
             text(Base64.getEncoder().encodeToString(bytes))
-            FileType.entries.forEach { bbqr(it, bytes) }
             ScanPayloadClassifier.classify(AssembledQR.Ur(UR.fromBytes(bytes, "crypto-psbt"), isMultipart = false))
         }
     }
-
-    // ==================== Everything else ====================
-
-    @Test
-    fun unsupportedUrTypeIsReportedAsUnsupported() {
-        scan(UREncoder.encode(UR("crypto-sskr", Cbor.encodeByteString(byteArrayOf(1, 2, 3)))))
-            .expectInvalid(InvalidKind.UNSUPPORTED)
-    }
-
-    @Test
-    fun binaryUrBytesThatAreNothingKnownAreUnsupported() {
-        scan(ur("bytes", byteArrayOf(0xff.toByte(), 0xfe.toByte(), 0x00, 0x01))).expectInvalid(InvalidKind.UNSUPPORTED)
-    }
-
-    @Test
-    fun plainTextFallsThrough() {
-        assertEquals(ScannedPayload.Text("hello world"), text("hello world"))
-        assertEquals(ScannedPayload.Text("   "), text("   "))
-    }
-
-    @Test
-    fun bbqrSplitTextReachesTheTextClassifier() {
-        val parts = SplitResult.fromData("hello".toByteArray(), FileType.UnicodeText).parts
-        assertEquals(ScannedPayload.Text("hello"), scan(*parts.toTypedArray()))
-    }
-
 }

@@ -313,5 +313,5 @@ reproducibility comparison against `Binaries`).
 | MetroVault (this app) | GPL-3.0-or-later | — |
 | ACINQ secp256k1-kmp (wrapper) | Apache-2.0 | Yes |
 | bitcoin-core/secp256k1 (C library) | MIT | Yes |
-| bbqr-kotlin, bcur-kotlin | MIT | Yes |
+| bcur-kotlin | MIT | Yes |
 | vaultovich (Bitcoin library, fork of ACINQ bitcoin-kmp) | Apache-2.0 | Yes |

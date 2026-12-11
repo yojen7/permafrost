@@ -83,7 +83,7 @@ MetroVault's license and acknowledgments, as MetroVault's README gives them:
 
 > MetroVault is free software, licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). You are free to use, study, share, and modify it; any distributed derivative must remain free software under the same license. See [LICENSE.txt](./LICENSE.txt) for the full text.
 >
-> The companion libraries are separate works under their own licenses: the Bitcoin library [vaultovich](https://github.com/gorunjinian/vaultovich) is Apache License 2.0 (as is the upstream bitcoin-kmp it forks), and the QR libraries [bbqr-kotlin](https://github.com/gorunjinian/bbqr-kotlin) and [bcur-kotlin](https://github.com/gorunjinian/bcur-kotlin) are MIT License.
+> The companion libraries are separate works under their own licenses: the Bitcoin library [vaultovich](https://github.com/gorunjinian/vaultovich) is Apache License 2.0 (as is the upstream bitcoin-kmp it forks), and the QR library [bcur-kotlin](https://github.com/gorunjinian/bcur-kotlin) is MIT License.
 >
 > - [Bitcoin](https://bitcoin.org) - The protocol that makes this all possible
 > - [ACINQ](https://github.com/ACINQ) - For bitcoin-kmp and the secp256k1-kmp bindings that vaultovich builds on

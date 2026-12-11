@@ -1,10 +1,5 @@
 package com.gorunjinian.metrovault.qr
 
-import com.gorunjinian.bbqr.Encoding
-import com.gorunjinian.bbqr.FileType
-import com.gorunjinian.bbqr.SplitOptions
-import com.gorunjinian.bbqr.SplitResult
-import com.gorunjinian.bbqr.Version
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
 import com.gorunjinian.metrovault.core.qr.AssembledQR
@@ -16,10 +11,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Round trips from the encodings MetroVault's own PSBT encoder produces (PSBTQREncoder) back
- * through [QRFrameAssembler], the joiner every scanning screen uses.
+ * Round trips from the encoding Permafrost's PSBT encoder produces (PSBTQREncoder, `crypto-psbt`)
+ * back through [QRFrameAssembler], the joiner the scanner uses; and `ur:psbt`, which the scanner
+ * still reads.
  *
- * The encoders draw bitmaps and can't run here, so each test repeats their encoding step.
+ * The encoder draws bitmaps and can't run here, so each test repeats its encoding step.
  */
 class QREncodingFlowTest {
 
@@ -27,13 +23,7 @@ class QREncodingFlowTest {
         private val PSBT_MAGIC = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte())
         private val smallPsbtBytes = PSBT_MAGIC + ByteArray(40) { it.toByte() }
 
-        /**
-         * High-entropy body, because the BBQr flows below compress before splitting. A real PSBT
-         * is mostly signatures, pubkeys and txids and so barely deflates; a 0..255 byte ramp (the
-         * previous fixture) deflates to a few dozen bytes and fits in a single BBQr frame, which
-         * silently defeated the multi-part assertions. Seeded for determinism — java.util.Random's
-         * algorithm is specified, so the bytes are identical on every JVM.
-         */
+        /** Large enough for several frames. Seeded, so the bytes are identical on every JVM. */
         private val largePsbtBytes = PSBT_MAGIC + ByteArray(3000).also { java.util.Random(20260811L).nextBytes(it) }
 
         // Mirrors DensitySettings from QRCodeModels.kt
@@ -57,9 +47,6 @@ class QREncodingFlowTest {
         val encoder = UREncoder(ur, UR_MAX_FRAG_MEDIUM, UR_MIN_FRAG_MEDIUM, 0)
         return List(encoder.seqLen) { encoder.nextPart() }
     }
-
-    private fun bbqrFrames(data: ByteArray, fileType: FileType, maxVersion: Version): List<String> =
-        SplitResult.fromData(data, fileType, SplitOptions(encoding = Encoding.Zlib, maxVersion = maxVersion)).parts
 
     private fun assertUr(type: String, data: ByteArray, isMultipart: Boolean) {
         val frames = urFrames(UR.fromBytes(data, type))
@@ -85,15 +72,4 @@ class QREncodingFlowTest {
 
     @Test
     fun testPsbtBCURv2MultiPartFlow() = assertUr("psbt", largePsbtBytes, isMultipart = true)
-
-    @Test
-    fun testPsbtBBQrFlow() {
-        val frames = bbqrFrames(largePsbtBytes, FileType.Psbt, Version.V20)
-        assertTrue("Should have multiple parts", frames.size > 1)
-
-        val bbqr = assemble(frames) as AssembledQR.BBQr
-        assertEquals(FileType.Psbt, bbqr.fileType)
-        assertEquals(frames.size, bbqr.numParts)
-        assertArrayEquals(largePsbtBytes, bbqr.data)
-    }
 }

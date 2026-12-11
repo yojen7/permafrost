@@ -2,22 +2,18 @@ package com.gorunjinian.metrovault.core.qr
 
 import android.graphics.Color
 import android.util.Base64
-import com.gorunjinian.bbqr.FileType
-import com.gorunjinian.bbqr.SplitResult
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
 import com.gorunjinian.metrovault.core.logging.AppLog
 
 /**
- * Encodes PSBTs into QR code formats (BC-UR v1, BC-UR v2, BBQr).
+ * Encodes a signed PSBT as BC-UR `ur:crypto-psbt`, the one format Sparrow reads back.
  */
 object PSBTQREncoder {
 
     /**
-     * Smart QR code generation that automatically handles large PSBTs.
-     * Returns either a single frame or animated frames as needed.
-     * Default output is BC-UR format (ur:psbt/) for best interoperability.
-     * Uses configurable density for controlling frame capacity.
+     * Draws [psbt] (base64) as one QR, or as fountain-coded frames when it doesn't fit in one.
+     * Null if it can't be drawn; there is no other format to fall back to.
      *
      * @param density Controls QR code density: LOW (easy scan), MEDIUM (balanced), HIGH (dense)
      */
@@ -26,33 +22,8 @@ object PSBTQREncoder {
         size: Int = 768,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
-        format: OutputFormat = OutputFormat.UR_LEGACY,
         density: QRDensity = QRDensity.MEDIUM
-    ): AnimatedQRResult? {
-        return when (format) {
-            OutputFormat.UR_LEGACY -> {
-                // Try BC-UR v1 (crypto-psbt) first, fall back to BBQr if it fails
-                val result = generateURPsbtQRv1(psbt, size, foregroundColor, backgroundColor, density)
-                if (result != null) {
-                    result
-                } else {
-                    AppLog.w("PSBTQREncoder") { "BC-UR v1 returned null, falling back to BBQr" }
-                    generateBBQrPSBT(psbt, size, foregroundColor, backgroundColor, density)
-                }
-            }
-            OutputFormat.BBQR -> generateBBQrPSBT(psbt, size, foregroundColor, backgroundColor, density)
-            OutputFormat.UR_MODERN -> {
-                // Try BC-UR v2 (psbt) first, fall back to BBQr if it fails
-                val result = generateURPsbtQRv2(psbt, size, foregroundColor, backgroundColor, density)
-                if (result != null) {
-                    result
-                } else {
-                    AppLog.w("PSBTQREncoder") { "BC-UR v2 returned null, falling back to BBQr" }
-                    generateBBQrPSBT(psbt, size, foregroundColor, backgroundColor, density)
-                }
-            }
-        }
-    }
+    ): AnimatedQRResult? = generateURPsbtQRv1(psbt, size, foregroundColor, backgroundColor, density)
 
     /**
      * Generate QR code(s) in BC-UR v1 format (ur:crypto-psbt/) using URTools library.
@@ -90,8 +61,7 @@ object PSBTQREncoder {
                     AnimatedQRResult(
                         frames = listOf(bitmap),
                         totalParts = 1,
-                        isAnimated = false,
-                        format = OutputFormat.UR_LEGACY
+                        isAnimated = false
                     )
                 } else {
                     AppLog.e("PSBTQREncoder") { "BC-UR v1 single part: bitmap generation failed!" }
@@ -112,12 +82,10 @@ object PSBTQREncoder {
                 if (!bitmaps.isNullOrEmpty()) {
                     AppLog.d("PSBTQREncoder") { "BC-UR v1: Generated ${bitmaps.size} frames (seqLen=$seqLen, ${psbtBytes.size} bytes)" }
                     AnimatedQRResult(
-
                         frames = bitmaps,
                         totalParts = bitmaps.size,
                         isAnimated = true,
-                        recommendedFrameDelayMs = if (bitmaps.size > 5) 600 else 500,
-                        format = OutputFormat.UR_LEGACY
+                        recommendedFrameDelayMs = if (bitmaps.size > 5) 600 else 500
                     )
                 } else {
                     AppLog.e("PSBTQREncoder") { "BC-UR v1 multi-part: bitmap generation failed!" }
@@ -126,131 +94,6 @@ object PSBTQREncoder {
             }
         } catch (e: Exception) {
             AppLog.e("PSBTQREncoder") { "BC-UR v1 encoding failed: ${e.message}" }
-            e.printStackTrace()
-            null
-        }
-    }
-
-    /**
-     * Generate QR code(s) in BC-UR v2 format (ur:psbt/) using URTools library.
-     * Uses proper fountain codes for multi-frame encoding.
-     * This is the modern UR 2.0 standard format.
-     */
-    private fun generateURPsbtQRv2(
-        psbt: String,
-        size: Int = 768,
-        foregroundColor: Int = Color.BLACK,
-        backgroundColor: Int = Color.WHITE,
-        density: QRDensity = QRDensity.MEDIUM
-    ): AnimatedQRResult? {
-        return try {
-            // Decode Base64 PSBT to bytes
-            val psbtBytes = Base64.decode(psbt, Base64.NO_WRAP)
-
-            // Create UR using "psbt" type (BC-UR v2) for modern UR 2.0 standard
-            val ur = UR.fromBytes(psbtBytes, "psbt")
-
-            // Get fragment lengths based on selected density
-            val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
-            AppLog.d("PSBTQREncoder") { "BC-UR v2 using density=$density, maxFrag=$maxFragmentLen, minFrag=$minFragmentLen" }
-
-            // Create encoder with fountain code support
-            val encoder = UREncoder(ur, maxFragmentLen, minFragmentLen, 0)
-
-            if (encoder.isSinglePart()) {
-                // Single frame - simple case
-                val urString = encoder.nextPart()
-                AppLog.d("PSBTQREncoder") { "BC-UR v2 single part: ${urString.length} chars" }
-                val bitmap = QRCodeGenerator.generateQRCode(urString.uppercase(), size, foregroundColor, backgroundColor)
-                if (bitmap != null) {
-                    AppLog.d("PSBTQREncoder") { "BC-UR v2 single part: bitmap generated successfully" }
-                    AnimatedQRResult(
-                        frames = listOf(bitmap),
-                        totalParts = 1,
-                        isAnimated = false,
-                        format = OutputFormat.UR_MODERN
-                    )
-                } else {
-                    AppLog.e("PSBTQREncoder") { "BC-UR v2 single part: bitmap generation failed!" }
-                    null
-                }
-            } else {
-                // Multi-frame with fountain codes
-                val seqLen = encoder.seqLen
-                AppLog.d("PSBTQREncoder") { "BC-UR v2 multi-part: seqLen=$seqLen" }
-
-                val frameStrings = mutableListOf<String>()
-                repeat(seqLen) {
-                    frameStrings.add(encoder.nextPart().uppercase())
-                }
-
-                // Generate QR codes for all frames
-                val bitmaps = QRCodeGenerator.generateConsistentQRCodes(frameStrings, size, foregroundColor, backgroundColor)
-                if (!bitmaps.isNullOrEmpty()) {
-                    AppLog.d("PSBTQREncoder") { "BC-UR v2: Generated ${bitmaps.size} frames (seqLen=$seqLen, ${psbtBytes.size} bytes)" }
-                    AnimatedQRResult(
-                        frames = bitmaps,
-                        totalParts = bitmaps.size,
-                        isAnimated = true,
-                        recommendedFrameDelayMs = if (bitmaps.size > 5) 600 else 500,
-                        format = OutputFormat.UR_MODERN
-                    )
-                } else {
-                    AppLog.e("PSBTQREncoder") { "BC-UR v2 multi-part: bitmap generation failed!" }
-                    null
-                }
-            }
-        } catch (e: Exception) {
-            AppLog.e("PSBTQREncoder") { "BC-UR v2 encoding failed: ${e.message}" }
-            e.printStackTrace()
-            null
-        }
-    }
-
-    /**
-     * Generate QR code(s) in BBQr format.
-     */
-    private fun generateBBQrPSBT(
-        psbt: String,
-        size: Int = 768,
-        foregroundColor: Int = Color.BLACK,
-        backgroundColor: Int = Color.WHITE,
-        density: QRDensity = QRDensity.MEDIUM
-    ): AnimatedQRResult? {
-        return try {
-            val psbtBytes = Base64.decode(psbt, Base64.NO_WRAP)
-            val options = DensitySettings.getBBQrSplitOptions(density)
-            AppLog.d("PSBTQREncoder") { "BBQr generation starting, PSBT size: ${psbtBytes.size} bytes, density=$density" }
-
-            val splitResult = SplitResult.fromData(psbtBytes, FileType.Psbt, options)
-            val bbqrFrames = splitResult.parts
-
-            AppLog.d("PSBTQREncoder") { "BBQr encoded to ${bbqrFrames.size} frames (version=${splitResult.version}, encoding=${splitResult.encoding})" }
-
-            // Generate consistent QR codes for all frames
-            val bitmaps = if (bbqrFrames.size > 1) {
-                QRCodeGenerator.generateConsistentQRCodes(bbqrFrames, size, foregroundColor, backgroundColor)
-            } else {
-                bbqrFrames.mapNotNull { frame ->
-                    QRCodeGenerator.generateQRCode(frame, size, foregroundColor, backgroundColor)
-                }
-            }
-
-            if (bitmaps != null && bitmaps.size == bbqrFrames.size) {
-                AppLog.d("PSBTQREncoder") { "BBQr generation successful: ${bitmaps.size} frames" }
-                AnimatedQRResult(
-                    frames = bitmaps,
-                    totalParts = bitmaps.size,
-                    isAnimated = bitmaps.size > 1,
-                    recommendedFrameDelayMs = if (bitmaps.size > 5) 500 else 400,
-                    format = OutputFormat.BBQR
-                )
-            } else {
-                AppLog.e("PSBTQREncoder") { "BBQr bitmap generation failed: got ${bitmaps?.size ?: 0} bitmaps for ${bbqrFrames.size} frames" }
-                null
-            }
-        } catch (e: Exception) {
-            AppLog.e("PSBTQREncoder") { "BBQr generation exception: ${e.message}" }
             e.printStackTrace()
             null
         }

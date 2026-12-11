@@ -1,11 +1,8 @@
 package com.gorunjinian.metrovault.feature.transaction.components
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -15,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
@@ -25,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
-import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.core.qr.QRDensity
 import com.gorunjinian.metrovault.core.ui.components.QrFrameCounter
 import com.gorunjinian.metrovault.core.ui.components.QrPlaybackControls
@@ -38,8 +33,8 @@ import com.gorunjinian.metrovault.data.model.InputSigningRefusal
  * Supports:
  * - Single-frame QR codes
  * - Animated multi-frame QR codes with playback controls
- * - Multiple output formats (BC-URv1, BBQr, BC-URv2)
  *
+ * The QR is always `ur:crypto-psbt`, the format Sparrow reads back.
  * Playback runs here; the screen owns which QR is drawn. QR density is picked with
  * [QrDensityButton] in the screen's top bar.
  *
@@ -49,7 +44,6 @@ import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 @Composable
 fun SignedPSBTDisplay(
     signedQRResult: AnimatedQRResult,
-    selectedFormat: OutputFormat,
     isLoading: Boolean = false,
     errorMessage: String = "",
     title: String = "Transaction Signed",
@@ -59,7 +53,6 @@ fun SignedPSBTDisplay(
     addressLookupFallbackUsed: Boolean = false,
     addressLookupInputIndices: List<Int> = emptyList(),
     refusals: List<InputSigningRefusal> = emptyList(),
-    onFormatChange: (OutputFormat) -> Unit,
     onScanAnother: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -238,41 +231,6 @@ fun SignedPSBTDisplay(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Format selector toggle - bigger and centered
-        Row(
-            modifier = Modifier
-                .background(
-                    MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(12.dp)
-                )
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutputFormat.entries.forEach { format ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (selectedFormat == format) MaterialTheme.colorScheme.primary
-                            else Color.Transparent
-                        )
-                        .clickable { onFormatChange(format) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        text = format.displayName,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (selectedFormat == format) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selectedFormat == format) MaterialTheme.colorScheme.onPrimary
-                               else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
         // QR Code Container - using square corners to avoid clipping QR edges
         Surface(
             modifier = Modifier
@@ -287,7 +245,7 @@ fun SignedPSBTDisplay(
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
-                    // Show loading indicator while regenerating QR for new format
+                    // Show loading indicator while redrawing the QR at a new density
                     CircularProgressIndicator(
                         modifier = Modifier.size(48.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer

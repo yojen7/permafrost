@@ -4,8 +4,7 @@ import android.app.Application
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
-import com.gorunjinian.metrovault.domain.service.scan.CompletedScan
-import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
+import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.feature.transaction.ScanPSBTViewModel.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +19,7 @@ class ScanPSBTViewModelTest {
 
     private fun viewModel() = ScanPSBTViewModel(Application())
 
-    private val text = CompletedScan(ScannedPayload.Text("hello"), "hello")
+    private val text = ScanPayloadClassifier.classifyText("hello")
 
     @Test
     fun itStartsWithTheCamera() {
@@ -33,7 +32,7 @@ class ScanPSBTViewModelTest {
 
         assertFalse(viewModel.onScan(text))
         assertEquals(
-            Stage.Scanning("This QR code holds plain text, not a transaction to sign."),
+            Stage.Scanning("This QR code doesn't hold a transaction to sign."),
             viewModel.uiState.value.stage
         )
 

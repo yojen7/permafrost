@@ -23,9 +23,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gorunjinian.metrovault.core.logging.AppLog
-import com.gorunjinian.metrovault.core.qr.byteSegment
 import com.gorunjinian.metrovault.core.qr.configureForQRScanning
-import com.gorunjinian.metrovault.domain.service.scan.CompletedScan
+import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession
 import com.journeyapps.barcodescanner.CompoundBarcodeView
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +36,7 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val TAG = "ScannerView"
 
 /**
- * The camera scanner behind every scanning screen. It owns the camera permission and lifecycle,
+ * The camera scanner behind Sign PSBT. It owns the camera permission and lifecycle,
  * joins animated QRs, shows their progress, and hands over each finished scan already classified;
  * a screen only decides what to do with the payload.
  *
@@ -46,14 +45,12 @@ private const val TAG = "ScannerView"
  * @param onScan Called on the main thread with each finished scan. Return true to accept it, which
  *   stops the camera, or false to keep scanning (say why in [errorMessage] or elsewhere on screen).
  * @param errorMessage Shown below the camera when not empty
- * @param showViewfinder Draw the square that flashes as frames are captured
  */
 @Composable
 fun ScannerView(
-    onScan: (CompletedScan) -> Boolean,
+    onScan: (ScannedPayload) -> Boolean,
     modifier: Modifier = Modifier,
-    errorMessage: String = "",
-    showViewfinder: Boolean = true
+    errorMessage: String = ""
 ) {
     val context = LocalContext.current
     var hasCameraPermission by remember {
@@ -75,7 +72,6 @@ fun ScannerView(
         Column(modifier = modifier) {
             CameraPreview(
                 onScan = onScan,
-                showViewfinder = showViewfinder,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -117,22 +113,18 @@ fun ScannerView(
     }
 }
 
-/** A decoded QR on its way from the camera callback to the scan session. */
-private class CapturedFrame(val text: String, val byteSegment: ByteArray?)
-
 @Composable
 private fun CameraPreview(
-    onScan: (CompletedScan) -> Boolean,
-    showViewfinder: Boolean,
+    onScan: (ScannedPayload) -> Boolean,
     modifier: Modifier = Modifier
 ) {
     // The frame loop below runs once; read the latest handler through state.
     val currentOnScan by rememberUpdatedState(onScan)
 
     val session = remember { ScanSession() }
-    // The camera callback runs on the main thread, where joining a frame (BBQr decompression,
-    // fountain codes) could stall the UI, so frames queue here for the loop below.
-    val frames = remember { Channel<CapturedFrame>(Channel.UNLIMITED) }
+    // The camera callback runs on the main thread, where joining a frame (fountain codes) could
+    // stall the UI, so frames queue here for the loop below.
+    val frames = remember { Channel<String>(Channel.UNLIMITED) }
 
     var barcodeView by remember { mutableStateOf<CompoundBarcodeView?>(null) }
     var isResumed by remember { mutableStateOf(false) }
@@ -144,7 +136,7 @@ private fun CameraPreview(
         for (frame in frames) {
             // Frames still queued when a scan is accepted belong to nothing.
             if (accepted) continue
-            val update = withContext(Dispatchers.Default) { session.receive(frame.text, frame.byteSegment) }
+            val update = withContext(Dispatchers.Default) { session.receive(frame) }
             when (update) {
                 is ScanSession.Update.Ignored -> {}
                 is ScanSession.Update.Progress -> {
@@ -154,7 +146,7 @@ private fun CameraPreview(
                 is ScanSession.Update.Complete -> {
                     frameJustCaptured = true
                     progress = null
-                    accepted = currentOnScan(update.scan)
+                    accepted = currentOnScan(update.payload)
                 }
             }
         }
@@ -191,7 +183,7 @@ private fun CameraPreview(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             barcodeView?.pauseSafely()
-            // Drops any frame still queued; it may hold part of a seed.
+            // Drops any frame still queued; whatever it holds is not kept.
             frames.cancel()
             session.reset()
         }
@@ -209,7 +201,7 @@ private fun CameraPreview(
                         // The camera decodes the code it is held at many times over.
                         if (text == lastFrame) return@decodeContinuous
                         lastFrame = text
-                        frames.trySend(CapturedFrame(text, result.result.byteSegment()))
+                        frames.trySend(text)
                     }
                     barcodeView = this
                 }
@@ -217,23 +209,21 @@ private fun CameraPreview(
             modifier = Modifier.fillMaxSize()
         )
 
-        if (showViewfinder) {
-            val viewfinderColor by animateColorAsState(
-                targetValue = if (frameJustCaptured) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                } else {
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.1f)
-                },
-                animationSpec = tween(150),
-                label = "scanFlash"
-            )
-            Card(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(250.dp),
-                colors = CardDefaults.cardColors(containerColor = viewfinderColor)
-            ) {}
-        }
+        val viewfinderColor by animateColorAsState(
+            targetValue = if (frameJustCaptured) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+            } else {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.1f)
+            },
+            animationSpec = tween(150),
+            label = "scanFlash"
+        )
+        Card(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(250.dp),
+            colors = CardDefaults.cardColors(containerColor = viewfinderColor)
+        ) {}
 
         progress?.takeIf { it.percent > 0 }?.let {
             ScanProgressCard(

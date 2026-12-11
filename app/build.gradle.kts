@@ -188,9 +188,8 @@ dependencies {
     implementation(libs.zxing.core)
     implementation(libs.zxing.embedded)
 
-    //BBQr and BC-UR implementations
+    // BC-UR
     implementation(libs.bcur.kotlin)
-    implementation(libs.bbqr)
 
     // Coroutines
     implementation(libs.coroutines.android)

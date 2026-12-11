@@ -1,36 +1,28 @@
 package com.gorunjinian.metrovault.qr
 
-import com.gorunjinian.bbqr.FileType
-import com.gorunjinian.bbqr.SplitOptions
-import com.gorunjinian.bbqr.SplitResult
-import com.gorunjinian.bbqr.Version
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
-import com.gorunjinian.metrovault.core.qr.QRTransport
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
 
 /**
- * The scan-anything transport layer: every transport joins to its exact payload, frames from
- * something else are ignored rather than restarting the scan, and conflicting frames fail.
+ * The scanner's transport layer: a BC-UR joins to its exact payload, frames from something else
+ * are ignored rather than restarting the scan, and anything else is one plain QR.
  */
 class QRFrameAssemblerTest {
 
-    /** Incompressible (BBQr zlib-compresses) and large enough to need several frames everywhere. */
+    /** Large enough to need several UR frames. */
     private val payload = ByteArray(900).also { Random(42).nextBytes(it) }
 
     private fun AssembledQR.asText() = this as AssembledQR.Text
     private fun AssembledQR.asUr() = this as AssembledQR.Ur
-    private fun AssembledQR.asBBQr() = this as AssembledQR.BBQr
 
     /** Feed frames until one completes; fails if none does. */
     private fun QRFrameAssembler.feedUntilComplete(frames: Sequence<String>, limit: Int = 500): AssembledQR {
@@ -47,29 +39,23 @@ class QRFrameAssemblerTest {
         return generateSequence { encoder.nextPart() }
     }
 
-    private fun bbqrParts(fileType: FileType, data: ByteArray): List<String> =
-        SplitResult.fromData(data, fileType, SplitOptions(maxVersion = Version.V05)).parts
-
     // ==================== Single frames ====================
 
     @Test
-    fun plainTextCompletesOnFirstFrameKeepingRawBytes() {
-        val raw = byteArrayOf(0x40, 0x12, 0x34)
-        val result = QRFrameAssembler().receive("bc1qexample", raw)
+    fun plainTextCompletesOnFirstFrame() {
+        val result = QRFrameAssembler().receive("bc1qexample")
 
-        val text = (result as FrameResult.Complete).payload.asText()
-        assertEquals("bc1qexample", text.text)
-        assertSame(raw, text.byteSegment)
-        assertEquals(QRTransport.SINGLE, text.transport)
+        assertEquals("bc1qexample", (result as FrameResult.Complete).payload.asText().text)
     }
 
     @Test
-    fun descriptorStartingWithLetterPIsNotMistakenForAnAnimation() {
-        // The old PSBT joiner treated any text starting with "p" as a "p1/n" frame.
-        val descriptor = "pkh([aaaaaaaa/44'/0'/0']xpubPlaceholder/0/*)"
-        val result = QRFrameAssembler().receive(descriptor)
-
-        assertEquals(descriptor, (result as FrameResult.Complete).payload.asText().text)
+    fun bbqrAndP1nFramesAreOnePlainQrEach() {
+        // Permafrost joins neither: each frame completes as text, which the classifier refuses
+        for (frame in listOf("B\$ZP0200" + "A".repeat(40), "p1/2 cHNidP8BAH", "p2/2 AAAA")) {
+            val assembler = QRFrameAssembler()
+            assertEquals(frame, (assembler.receive(frame) as FrameResult.Complete).payload.asText().text)
+            assertFalse(assembler.isAnimated)
+        }
     }
 
     @Test
@@ -114,7 +100,6 @@ class QRFrameAssemblerTest {
         assertArrayEquals(payload, ur.ur.toBytes())
         assertTrue(ur.isMultipart)
         assertTrue(assembler.isAnimated)
-        assertEquals(QRTransport.UR, assembler.detectedTransport)
     }
 
     @Test
@@ -151,97 +136,10 @@ class QRFrameAssemblerTest {
     fun malformedFirstUrFrameDoesNotLockTheTransport() {
         val assembler = QRFrameAssembler()
         assertEquals(FrameResult.Ignored, assembler.receive("ur:bytes/not-bytewords!"))
-        assertNull(assembler.detectedTransport)
+        assertEquals("Scanning...", assembler.progressLabel)
 
         val result = assembler.receive("plain text")
         assertEquals("plain text", (result as FrameResult.Complete).payload.asText().text)
-    }
-
-    // ==================== BBQr ====================
-
-    @Test
-    fun multiPartBBQrJoinsToOriginalBytesInAnyOrder() {
-        val parts = bbqrParts(FileType.Psbt, payload)
-        assertTrue("test needs several parts, got ${parts.size}", parts.size > 2)
-
-        val assembler = QRFrameAssembler()
-        val shuffled = parts.reversed()
-        shuffled.dropLast(1).forEach { assertTrue(assembler.receive(it) is FrameResult.Progress) }
-        assertTrue(assembler.isAnimated)
-        assertEquals("${parts.size - 1}/${parts.size} BBQr parts", assembler.progressLabel)
-
-        val bbqr = (assembler.receive(shuffled.last()) as FrameResult.Complete).payload.asBBQr()
-        assertEquals(FileType.Psbt, bbqr.fileType)
-        assertArrayEquals(payload, bbqr.data)
-        assertEquals(parts.size, bbqr.numParts)
-    }
-
-    @Test
-    fun repeatedBBQrPartIsIgnored() {
-        val parts = bbqrParts(FileType.Psbt, payload)
-        val assembler = QRFrameAssembler()
-
-        assertTrue(assembler.receive(parts[0]) is FrameResult.Progress)
-        assertTrue(assembler.receive(parts[1]) is FrameResult.Progress)
-        assertEquals(FrameResult.Ignored, assembler.receive(parts[1]))
-    }
-
-    @Test
-    fun partsOfADifferentBBQrAreIgnored() {
-        val assembler = QRFrameAssembler()
-        assertTrue(assembler.receive(bbqrParts(FileType.Psbt, payload)[0]) is FrameResult.Progress)
-
-        val other = bbqrParts(FileType.UnicodeText, "x".repeat(2000).toByteArray())
-        assertEquals(FrameResult.Ignored, assembler.receive(other[0]))
-    }
-
-    @Test
-    fun singlePartBBQrCompletesImmediately() {
-        val parts = SplitResult.fromData("hello".toByteArray(), FileType.UnicodeText).parts
-        assertEquals(1, parts.size)
-
-        val bbqr = (QRFrameAssembler().receive(parts[0]) as FrameResult.Complete).payload.asBBQr()
-        assertEquals(FileType.UnicodeText, bbqr.fileType)
-        assertEquals("hello", String(bbqr.data))
-    }
-
-    @Test
-    fun textStartingWithDollarHeaderButNotBBQrIsPlainText() {
-        val result = QRFrameAssembler().receive("B\$ is not a BBQr header")
-        assertEquals("B\$ is not a BBQr header", (result as FrameResult.Complete).payload.asText().text)
-    }
-
-    // ==================== p1/n animations ====================
-
-    @Test
-    fun simpleAnimationJoinsPartsInOrder() {
-        val assembler = QRFrameAssembler()
-
-        assertEquals(FrameResult.Progress(33), assembler.receive("p2/3 BBB"))
-        assertEquals(FrameResult.Progress(66), assembler.receive("p3/3 CCC"))
-        assertEquals(FrameResult.Ignored, assembler.receive("p3/3 CCC"))
-        val text = (assembler.receive("p1/3 AAA") as FrameResult.Complete).payload.asText()
-
-        assertEquals("AAABBBCCC", text.text)
-        assertEquals(QRTransport.SIMPLE_MULTIPART, text.transport)
-        assertNull(text.byteSegment)
-    }
-
-    @Test
-    fun simpleFrameOfAnotherAnimationLengthIsIgnored() {
-        val assembler = QRFrameAssembler()
-        assembler.receive("p1/3 AAA")
-
-        assertEquals(FrameResult.Ignored, assembler.receive("p1/4 ZZZ"))
-        assertEquals(FrameResult.Ignored, assembler.receive("p5/3 ZZZ"))
-    }
-
-    @Test
-    fun conflictingSimplePartFails() {
-        val assembler = QRFrameAssembler()
-        assembler.receive("p1/2 AAA")
-
-        assertTrue(assembler.receive("p1/2 XXX") is FrameResult.Failed)
     }
 
     // ==================== Oversized input ====================
@@ -260,47 +158,5 @@ class QRFrameAssemblerTest {
         assertTrue(first, first.startsWith("ur:bytes/1-10001/"))
 
         assertEquals(FrameResult.Failed("This BC-UR has too many parts."), QRFrameAssembler().receive(first))
-    }
-
-    /**
-     * bbqr inflates `Z` data with no limit. Running out of memory there now ends the scan in
-     * ScanSession; a payload that inflates to more than 4 MiB and still fits is refused here, so it
-     * never reaches the screens that show it. These 5 MiB compress to a few kilobytes.
-     */
-    @Test
-    fun bbqrInflatingPastFourMebibytesIsRefused() {
-        val parts = SplitResult.fromData(ByteArray(5 * 1024 * 1024) { 'a'.code.toByte() }, FileType.UnicodeText).parts
-        val assembler = QRFrameAssembler()
-
-        val results = parts.map { assembler.receive(it) }
-
-        assertEquals(FrameResult.Failed("This BBQr is too large."), results.last())
-    }
-
-    /**
-     * A `p1/n` animation may have 9999 parts of a few thousand characters each, tens of millions of
-     * characters joined and then classified. A part that takes the text past 4 Mi characters ends
-     * the scan instead.
-     */
-    @Test
-    fun simplePartsPastFourMebicharactersAreRefused() {
-        val limit = 4 * 1024 * 1024
-        val assembler = QRFrameAssembler()
-
-        assertTrue(assembler.receive("p1/3 " + "A".repeat(limit / 2)) is FrameResult.Progress)
-        assertTrue(assembler.receive("p2/3 " + "B".repeat(limit / 2)) is FrameResult.Progress)
-
-        assertEquals(FrameResult.Failed("This QR code is too large."), assembler.receive("p3/3 C"))
-    }
-
-    @Test
-    fun simplePartsJoiningToExactlyTheLimitAreAccepted() {
-        val limit = 4 * 1024 * 1024
-        val assembler = QRFrameAssembler()
-        assembler.receive("p1/2 " + "A".repeat(limit - 1))
-
-        val text = (assembler.receive("p2/2 B") as FrameResult.Complete).payload.asText()
-
-        assertEquals(limit, text.text.length)
     }
 }

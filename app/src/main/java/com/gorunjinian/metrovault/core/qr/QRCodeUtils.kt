@@ -41,9 +41,8 @@ object QRCodeUtils {
         size: Int = 768,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
-        format: OutputFormat = OutputFormat.UR_LEGACY,
         density: QRDensity = QRDensity.MEDIUM
     ): AnimatedQRResult? = PSBTQREncoder.generateSmartPSBTQR(
-        psbt, size, foregroundColor, backgroundColor, format, density
+        psbt, size, foregroundColor, backgroundColor, density
     )
 }

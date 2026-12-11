@@ -1,103 +1,95 @@
 package com.gorunjinian.metrovault.scan
 
-import com.gorunjinian.bbqr.FileType
-import com.gorunjinian.bbqr.SplitOptions
-import com.gorunjinian.bbqr.SplitResult
-import com.gorunjinian.bbqr.Version
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
-import com.gorunjinian.metrovault.domain.service.scan.CompletedScan
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession.Update
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
+import java.util.Random
 
-/** The scanner behind every screen: frames in, classified scans out, ready for the next scan. */
+/** The scanner behind Sign PSBT: frames in, classified scans out, ready for the next scan. */
 class ScanSessionTest {
 
     private val session = ScanSession()
 
     private fun receive(text: String): Update = session.receive(text)
 
-    private fun complete(text: String): CompletedScan {
+    private fun complete(text: String): ScannedPayload {
         val update = receive(text)
         assertTrue("expected a finished scan, got $update", update is Update.Complete)
-        return (update as Update.Complete).scan
+        return (update as Update.Complete).payload
     }
 
-    private fun bbqrParts(text: String): List<String> {
-        val parts = SplitResult.fromData(
-            text.toByteArray(), FileType.UnicodeText, SplitOptions(minSplitNumber = 3, maxVersion = Version.V40)
-        ).parts
-        assertTrue("test needs several parts, got ${parts.size}", parts.size >= 3)
-        return parts
-    }
+    /** Bytes that start like a PSBT, enough of them to need several UR parts. */
+    private val psbtLikeBytes = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) +
+        ByteArray(2_000).also { Random(7).nextBytes(it) }
+
+    private val notAPsbt = ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, "This QR code doesn't hold a transaction to sign.")
 
     @Test
-    fun aPlainQrKeepsItsExactText() {
-        val scan = complete("  hello world \n")
-
-        assertEquals(ScannedPayload.Text("  hello world \n"), scan.payload)
-        assertEquals("  hello world \n", scan.text)
+    fun aPlainQrIsClassified() {
+        assertEquals(notAPsbt, complete("  hello world \n"))
     }
 
     @Test
     fun anAnimatedQrReportsProgressThenItsPayload() {
-        val message = "a note: " + (1..400).joinToString(" ") { "line $it" }
-        val parts = bbqrParts(message)
-
-        val first = receive(parts[0])
+        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10, 0)
+        val first = receive(encoder.nextPart())
         assertTrue("$first", first is Update.Progress)
-        assertEquals("1/${parts.size} BBQr parts", (first as Update.Progress).label)
-        assertEquals(Update.Ignored, receive(parts[0]))
-        parts.drop(1).dropLast(1).forEach { assertTrue(receive(it) is Update.Progress) }
+        assertTrue((first as Update.Progress).label.endsWith("% BC-UR"))
 
-        val scan = complete(parts.last())
-        assertEquals(ScannedPayload.Text(message), scan.payload)
-        assertNull("only a plain QR has its text", scan.text)
+        var update: Update = first
+        var frames = 1
+        while (update !is Update.Complete && frames < 2_000) {
+            update = receive(encoder.nextPart())
+            frames++
+        }
+        val payload = (update as Update.Complete).payload
+        // The bytes join, and then are read as a PSBT (these random ones can't be)
+        assertTrue("$payload", payload is ScannedPayload.Invalid && payload.kind == InvalidKind.PSBT)
     }
 
     @Test
     fun theNextFrameAfterAScanStartsANewOne() {
-        assertEquals("first", complete("first").text)
-        assertEquals("second", complete("second").text)
-    }
-
-    @Test
-    fun framesThatContradictEachOtherFinishAsUnreadableAndTheScanStartsOver() {
-        receive("p1/2 AAA")
-        val invalid = complete("p1/2 XXX").payload as ScannedPayload.Invalid
-        assertEquals(InvalidKind.UNREADABLE, invalid.kind)
-
-        receive("p1/2 hello ")
-        assertEquals(ScannedPayload.Text("hello world"), complete("p2/2 world").payload)
+        assertEquals(notAPsbt, complete("first"))
+        assertEquals(notAPsbt, complete("second"))
     }
 
     @Test
     fun resetForgetsThePartsReceivedSoFar() {
-        receive("p1/2 AAA")
+        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10, 0)
+        assertTrue(receive(encoder.nextPart()) is Update.Progress)
         session.reset()
 
-        assertEquals("plain", complete("plain").text)
+        assertEquals(notAPsbt, complete("plain"))
+    }
+
+    @Test
+    fun aDamagedPsbtInABase64QrIsReportedAsOne() {
+        // Not a readable PSBT, only its magic: it is reported as a damaged PSBT, not as no PSBT
+        val payload = complete(Base64.getEncoder().encodeToString(psbtLikeBytes.copyOf(40)))
+        assertTrue("$payload", payload is ScannedPayload.Invalid && payload.kind == InvalidKind.PSBT)
     }
 
     /**
-     * bcur's CBOR parser recurses once per nesting level, with no limit, so a deeply nested
-     * crypto-output overflows the stack. The StackOverflowError escaped every `catch (Exception)` on
-     * the way and ended the camera's frame loop, crashing the app; now it is an undecodable scan and
-     * the scanner keeps working.
+     * bcur's CBOR parser recurses once per nesting level, with no limit, so deeply nested CBOR
+     * overflowed the stack. The StackOverflowError escaped every `catch (Exception)` on the way and
+     * ended the camera's frame loop, crashing the app. Only PSBT UR types are decoded now, and a
+     * PSBT's bytes are read without CBOR nesting, but the session still turns such an error into
+     * an unreadable scan, and the scanner keeps working.
      */
     @Test
-    fun deeplyNestedCborIsAnUndecodableScanNotACrash() {
+    fun aUrThatCantBeDecodedIsAnUnreadableScanNotACrash() {
         val nested = ByteArray(200_000) { 0x81.toByte() } + byteArrayOf(0x00)  // [[[ … [0] … ]]]
 
-        val payload = complete(UREncoder.encode(UR("crypto-output", nested))).payload
+        val payload = complete(UREncoder.encode(UR("crypto-psbt", nested)))
 
         assertTrue("$payload", payload is ScannedPayload.Invalid)
-        assertEquals("plain", complete("plain").text)
+        assertEquals(notAPsbt, complete("plain"))
     }
 }

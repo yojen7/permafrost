@@ -6,15 +6,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
-import com.gorunjinian.metrovault.core.qr.OutputFormat
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.domain.service.scan.CompletedScan
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
-import com.gorunjinian.metrovault.feature.scan.mismatchMessage
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,9 +36,6 @@ private const val PREVIOUS_TRANSACTIONS_NOTE =
         "export this PSBT again."
 
 private const val QR_FAILED = "Couldn't draw that QR code. The previous one is still shown."
-
-/** What this screen takes, to follow "This QR code holds …, not". */
-private const val EXPECTED = "a transaction to sign"
 
 /** Whether this refusal is for missing previous transactions. */
 internal val Wallet.PsbtSigningResult.Failure.missesPreviousTransactions: Boolean
@@ -89,10 +83,9 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         ) : Stage
     }
 
-    /** [outputFormat] starts as the scanned PSBT's format, so the reply goes back the same way. */
+    /** The signed PSBT is always drawn as `ur:crypto-psbt`; only its [density] is chosen. */
     data class UiState(
         val stage: Stage = Stage.Scanning(),
-        val outputFormat: OutputFormat = OutputFormat.UR_LEGACY,
         val density: QRDensity = QRDensity.HIGH
     )
 
@@ -102,16 +95,16 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     /** Parsing, signing or drawing in progress; replaced by the next one, cancelled on scanning again. */
     private var work: Job? = null
 
-    /** Whether [scan] is a PSBT to review; otherwise says why not, and the camera keeps scanning. */
-    fun onScan(scan: CompletedScan): Boolean {
-        when (val payload = scan.payload) {
-            is ScannedPayload.Psbt -> open(payload.base64, payload.replyFormat)
-            else -> {
-                setStage(Stage.Scanning(payload.mismatchMessage(EXPECTED)))
-                return false
-            }
+    /** Whether [payload] is a PSBT to review; otherwise says why not, and the camera keeps scanning. */
+    fun onScan(payload: ScannedPayload): Boolean = when (payload) {
+        is ScannedPayload.Psbt -> {
+            open(payload.base64)
+            true
         }
-        return true
+        is ScannedPayload.Invalid -> {
+            setStage(Stage.Scanning(payload.reason))
+            false
+        }
     }
 
     /** Back to the camera, for Cancel on the review and "Sign Another Transaction". */
@@ -120,8 +113,8 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         setStage(Stage.Scanning())
     }
 
-    private fun open(psbt: String, replyFormat: OutputFormat) {
-        _uiState.update { it.copy(stage = Stage.Parsing, outputFormat = replyFormat) }
+    private fun open(psbt: String) {
+        setStage(Stage.Parsing)
         work?.cancel()
         work = viewModelScope.launch {
             // Classifying outputs can scan the wallet's addresses, so both run off the main thread
@@ -167,7 +160,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
             is Wallet.PsbtSigningResult.Failure -> review.copy(error = signing.reviewMessage)
             is Wallet.PsbtSigningResult.Success -> {
                 val shown = inBackground("Drawing the signed PSBT") {
-                    drawQr(signing.signedPsbt, state.outputFormat, state.density)
+                    drawQr(signing.signedPsbt, state.density)
                         ?.let { qr -> Stage.Signed(signing, qr) }
                 }
                 shown ?: review.copy(error = "Failed to generate QR code")
@@ -177,21 +170,14 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
 
     // ==================== The signed QR ====================
 
-    fun setOutputFormat(format: OutputFormat) = redraw(format = format)
-
-    fun setDensity(density: QRDensity) = redraw(density = density)
-
     /**
-     * Draws the signed QR with what changed. The choice is kept only once its QR is drawn, so the
-     * selectors and the QR on screen never disagree.
+     * Draws the signed QR at [density]. The choice is kept only once its QR is drawn, so the
+     * selector and the QR on screen never disagree.
      */
-    private fun redraw(
-        format: OutputFormat = _uiState.value.outputFormat,
-        density: QRDensity = _uiState.value.density
-    ) {
+    fun setDensity(density: QRDensity) {
         val state = _uiState.value
         val current = state.stage as? Stage.Signed ?: return
-        val unchanged = format == state.outputFormat && density == state.density
+        val unchanged = density == state.density
         // A drawing in progress still has to be replaced, even by what's already shown
         if (unchanged && !current.isDrawingQr) return
         // What every outcome builds on
@@ -199,19 +185,19 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         setStage(signed.copy(isDrawingQr = true))
         work?.cancel()
         work = viewModelScope.launch {
-            val qr = inBackground("Drawing the QR") { drawQr(signed.signing.signedPsbt, format, density) }
+            val qr = inBackground("Drawing the QR") { drawQr(signed.signing.signedPsbt, density) }
             if (qr == null) {
                 setStage(signed.copy(error = QR_FAILED))
             } else {
                 _uiState.update {
-                    it.copy(stage = signed.copy(qr = qr), outputFormat = format, density = density)
+                    it.copy(stage = signed.copy(qr = qr), density = density)
                 }
             }
         }
     }
 
-    private fun drawQr(content: String, format: OutputFormat, density: QRDensity) =
-        QRCodeUtils.generateSmartPSBTQR(content, format = format, density = density)
+    private fun drawQr(content: String, density: QRDensity) =
+        QRCodeUtils.generateSmartPSBTQR(content, density = density)
 
     // ==================== Helpers ====================
 
