@@ -17,8 +17,7 @@ import org.junit.Test
 
 /**
  * Round trips from the encodings MetroVault's own encoders produce (PSBTQREncoder,
- * TransactionQREncoder, DescriptorQREncoder) back through [QRFrameAssembler], the joiner every
- * scanning screen uses.
+ * DescriptorQREncoder) back through [QRFrameAssembler], the joiner every scanning screen uses.
  *
  * The encoders draw bitmaps and can't run here, so each test repeats their encoding step.
  */
@@ -36,7 +35,6 @@ class QREncodingFlowTest {
          * algorithm is specified, so the bytes are identical on every JVM.
          */
         private val largePsbtBytes = PSBT_MAGIC + ByteArray(3000).also { java.util.Random(20260811L).nextBytes(it) }
-        private val sampleTxBytes = ByteArray(150) { (it * 7 % 256).toByte() }
         private const val DESCRIPTOR =
             "wsh(sortedmulti(2,[abcdef01/48h/0h/0h/2h]xpub6ExampleKey1/0/*,[12345678/48h/0h/0h/2h]xpub6ExampleKey2/0/*))"
 
@@ -100,21 +98,6 @@ class QREncodingFlowTest {
         assertEquals(frames.size, bbqr.numParts)
         assertArrayEquals(largePsbtBytes, bbqr.data)
     }
-
-    // ==================== Transactions ====================
-
-    @Test
-    fun testTransactionBBQrFlow() {
-        val frames = bbqrFrames(sampleTxBytes, FileType.Transaction, Version.V20)
-        frames.forEach { assertEquals("Transaction type should be T", 'T', it[3]) }
-
-        val bbqr = assemble(frames) as AssembledQR.BBQr
-        assertEquals(FileType.Transaction, bbqr.fileType)
-        assertArrayEquals(sampleTxBytes, bbqr.data)
-    }
-
-    @Test
-    fun testTransactionBCURFlow() = assertUr("bytes", sampleTxBytes, isMultipart = false)
 
     // ==================== Descriptors ====================
 

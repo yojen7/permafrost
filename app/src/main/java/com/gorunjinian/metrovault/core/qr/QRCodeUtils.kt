@@ -10,7 +10,6 @@ import android.graphics.Color
  * For new code, consider using the specialized classes directly:
  * - [QRCodeGenerator] - Basic QR bitmap generation
  * - [PSBTQREncoder] - PSBT encoding to QR formats
- * - [TransactionQREncoder] - Raw transaction encoding
  */
 object QRCodeUtils {
 
@@ -73,21 +72,5 @@ object QRCodeUtils {
         density: QRDensity = QRDensity.MEDIUM
     ): AnimatedQRResult? = PSBTQREncoder.generateSmartPSBTQR(
         psbt, size, foregroundColor, backgroundColor, format, density
-    )
-
-    // ==================== Transaction Encoding (delegates to TransactionQREncoder) ====================
-
-    /**
-     * Generates QR code(s) for a raw finalized transaction hex.
-     */
-    fun generateRawTxQR(
-        txHex: String,
-        size: Int = 768,
-        foregroundColor: Int = Color.BLACK,
-        backgroundColor: Int = Color.WHITE,
-        format: OutputFormat = OutputFormat.UR_LEGACY,
-        density: QRDensity = QRDensity.MEDIUM
-    ): AnimatedQRResult? = TransactionQREncoder.generateRawTxQR(
-        txHex, size, foregroundColor, backgroundColor, format, density
     )
 }

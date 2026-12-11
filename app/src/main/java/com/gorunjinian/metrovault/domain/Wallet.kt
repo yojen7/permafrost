@@ -33,7 +33,6 @@ import com.gorunjinian.metrovault.domain.service.multisig.MultisigAddressService
 import com.gorunjinian.metrovault.domain.service.multisig.MultisigChangeValidator
 import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
-import com.gorunjinian.metrovault.domain.service.psbt.PsbtService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
@@ -626,27 +625,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
 
     fun getPsbtDetails(psbtString: String): PsbtDetails? =
         bitcoinService.getPsbtDetails(psbtString, isActiveWalletTestnet())
-
-    /**
-     * Checks if a PSBT can be finalized (has all required signatures).
-     * Works for both single-sig (1 signature) and multi-sig (m-of-n with >= m signatures).
-     */
-    fun canFinalize(psbtString: String): Boolean {
-        return bitcoinService.canFinalize(psbtString)
-    }
-    
-    @Deprecated("Use canFinalize() instead", ReplaceWith("canFinalize(psbtString)"))
-    fun canFinalizeSingleSig(psbtString: String): Boolean {
-        return canFinalize(psbtString)
-    }
-
-    /**
-     * Finalizes a single-sig PSBT and extracts the raw transaction.
-     * @return FinalizePsbtResult with raw tx hex on success, or error message on failure
-     */
-    fun finalizePsbt(psbtString: String): PsbtService.FinalizePsbtResult {
-        return bitcoinService.finalizePsbt(psbtString)
-    }
 
     fun generateAddresses(
         count: Int,

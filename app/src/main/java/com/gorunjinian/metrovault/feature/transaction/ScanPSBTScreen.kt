@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gorunjinian.metrovault.core.ui.components.InfoCard
@@ -59,10 +55,6 @@ fun ScanPSBTScreen(
                 onBack = onBack,
                 actions = {
                     if (stage is Stage.Signed) {
-                        if (stage.showsFinalized) {
-                            FinalizedBadge()
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
                         QrDensityButton(selected = uiState.density, onSelect = viewModel::setDensity)
                     }
                 }
@@ -125,10 +117,6 @@ fun ScanPSBTScreen(
                     addressLookupFallbackUsed = stage.signing.usedAddressLookupFallback,
                     addressLookupInputIndices = stage.signing.addressLookupInputIndices,
                     refusals = stage.signing.refusals,
-                    canFinalize = stage.canFinalize,
-                    isFinalized = stage.showsFinalized,
-                    onFinalize = { viewModel.showFinalized(true) },
-                    onToggleView = { viewModel.showFinalized(!stage.showsFinalized) },
                     onFormatChange = viewModel::setOutputFormat,
                     onScanAnother = viewModel::scanAgain,
                     onDone = onBack
@@ -231,22 +219,5 @@ private fun ParsingIndicator() {
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
-    }
-}
-
-/** Marks the top bar while the QR shows the finalized transaction rather than the signed PSBT. */
-@Composable
-private fun FinalizedBadge() {
-    Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        shape = RoundedCornerShape(6.dp)
-    ) {
-        Text(
-            text = "Finalized",
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }

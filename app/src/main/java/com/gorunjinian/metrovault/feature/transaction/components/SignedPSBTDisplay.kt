@@ -33,18 +33,17 @@ import com.gorunjinian.metrovault.core.ui.components.rememberQrPlayback
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 
 /**
- * Display component for signed PSBT QR codes, also used to show a scanned raw transaction again.
+ * Display component for signed PSBT QR codes.
  *
  * Supports:
  * - Single-frame QR codes
  * - Animated multi-frame QR codes with playback controls
  * - Multiple output formats (BC-URv1, BBQr, BC-URv2)
- * - Finalization for single-sig transactions
  *
  * Playback runs here; the screen owns which QR is drawn. QR density is picked with
  * [QrDensityButton] in the screen's top bar.
  *
- * @param errorMessage Shown under the title when not empty, such as a finalization that failed
+ * @param errorMessage Shown under the title when not empty, such as a QR that couldn't be drawn
  * @param qrDescription What the QR holds, for screen readers
  */
 @Composable
@@ -60,10 +59,6 @@ fun SignedPSBTDisplay(
     addressLookupFallbackUsed: Boolean = false,
     addressLookupInputIndices: List<Int> = emptyList(),
     refusals: List<InputSigningRefusal> = emptyList(),
-    canFinalize: Boolean = false,
-    isFinalized: Boolean = false,
-    onFinalize: () -> Unit = {},
-    onToggleView: () -> Unit = {},
     onFormatChange: (OutputFormat) -> Unit,
     onScanAnother: () -> Unit,
     onDone: () -> Unit
@@ -85,65 +80,6 @@ fun SignedPSBTDisplay(
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
         )
-        
-        // Finalized toggle - only show if can finalize (single-sig)
-        if (canFinalize) {
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            Row(
-                modifier = Modifier
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(6.dp)
-                    )
-                    .padding(3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Signed PSBT option
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            if (!isFinalized) MaterialTheme.colorScheme.primary
-                            else Color.Transparent
-                        )
-                        .clickable(enabled = !isLoading && isFinalized) { 
-                            onToggleView() 
-                        }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Signed",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (!isFinalized) MaterialTheme.colorScheme.onPrimary
-                               else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                
-                // Finalized option
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            if (isFinalized) MaterialTheme.colorScheme.primary
-                            else Color.Transparent
-                        )
-                        .clickable(enabled = !isLoading && !isFinalized) { 
-                            onFinalize() 
-                        }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Finalized",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isFinalized) MaterialTheme.colorScheme.onPrimary
-                               else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
         
         if (errorMessage.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
