@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.Descriptor
@@ -14,9 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The descriptor exports on top of vaultovich 0.2.0: the multisig export is a BIP-380 key
- * expression (the library no longer emits the invalid `wsh([fp/...]xpub/0/…)` form). Permafrost
- * exports public keys only.
+ * The one export, the account's public descriptor in multipath form, on top of vaultovich.
+ * Permafrost exports public keys only.
  */
 class KeyEncodingServiceDescriptorTest {
 
@@ -29,24 +27,17 @@ class KeyEncodingServiceDescriptorTest {
     private val service = KeyEncodingService()
 
     @Test
-    fun bip48ExportIsTheOriginQualifiedAccountKey() {
-        val expr = service.getBip48KeyExpressionForAccount(
-            fingerprint, master, 0, DerivationPaths.Bip48ScriptType.P2WSH, isTestnet = true
-        )
+    fun theSparrowExportIsAMultipathWpkhDescriptorOfTheAccountKey() {
+        // What Sparrow's Krux pane reads: wpkh() around the origin-qualified account xpub, both
+        // branches as <0;1>/*, and the BIP-380 checksum
+        val account = master.derivePrivateKey(KeyPath("m/84'/0'/0'"))
+        val xpub = account.extendedPublicKey.encode(DeterministicWallet.xpub)
 
-        val accountKey = master.derivePrivateKey(KeyPath("m/48'/1'/0'/2'")).extendedPublicKey
-        assertEquals("[$fingerprint/48h/1h/0h/2h]${accountKey.encode(DeterministicWallet.tpub)}", expr)
-        assertFalse("a key expression carries no wsh() wrapper", expr.startsWith("wsh("))
-    }
+        val descriptor = service.getWalletDescriptor(fingerprint, "m/84'/0'/0'", account.extendedPublicKey, ScriptType.P2WPKH)
 
-    @Test
-    fun bip48WrappedExportIsTheOriginQualifiedAccountKey() {
-        val pub = service.getBip48KeyExpressionForAccount(
-            fingerprint, master, 3, DerivationPaths.Bip48ScriptType.P2SH_P2WSH, isTestnet = true
-        )
-
-        val account = master.derivePrivateKey(KeyPath("m/48'/1'/3'/1'"))
-        assertEquals("[$fingerprint/48h/1h/3h/1h]${account.extendedPublicKey.encode(DeterministicWallet.tpub)}", pub)
+        val body = "wpkh([$fingerprint/84h/0h/0h]$xpub/<0;1>/*)"
+        assertEquals("73c5da0a", fingerprint)
+        assertEquals("$body#${Descriptor.checksum(body)}", descriptor)
     }
 
     @Test

@@ -42,14 +42,12 @@ import com.gorunjinian.metrovault.feature.transaction.ScanPSBTScreen
 import com.gorunjinian.metrovault.feature.wallet.create.CompleteMnemonicScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportMultisigScreen
-import com.gorunjinian.metrovault.feature.wallet.details.AccountKeysScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.ExportMultiSigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.VerifyMultisigScreen
 import com.gorunjinian.metrovault.feature.wallet.details.ExportOptionsScreen
-import com.gorunjinian.metrovault.feature.wallet.details.CoordinatorExportScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressTypeScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedPhraseScreen
 import com.gorunjinian.metrovault.feature.wallet.details.SeedQRScreen
@@ -108,7 +106,6 @@ sealed class Screen(val route: String) {
     }
     object ScanPSBT : Screen("scan_psbt")
     object ExportOptions : Screen("export_options")
-    object CoordinatorExport : Screen("coordinator_export")
     object ExportMultiSig : Screen("export_multisig")
     object VerifyMultisig : Screen("verify_multisig?walletId={walletId}") {
         fun createRoute(walletId: String): String =
@@ -121,7 +118,6 @@ sealed class Screen(val route: String) {
     object SettingsAdvanced : Screen("settings_advanced")
     object DifferentAccounts : Screen("different_accounts")
     object AddressType : Screen("address_type")
-    object AccountKeys : Screen("account_keys")
     object Descriptors : Screen("descriptors")
     object SeedPhrase : Screen("seed_phrase")
     object SeedQR : Screen("seed_qr")
@@ -357,18 +353,8 @@ fun AppNavigation(
                 wallet = wallet,
                 secureStorage = secureStorage,
                 onBack = { navController.navigateBackOr(Screen.Home) },
-                onExportCoordinator = { navController.navigate(Screen.CoordinatorExport.route) },
-                onViewAccountKeys = { navController.navigate(Screen.AccountKeys.route) },
                 onViewDescriptors = { navController.navigate(Screen.Descriptors.route) },
                 onViewSeedPhrase = { navController.navigate(Screen.SeedPhrase.route) }
-            )
-        }
-
-        composable(Screen.CoordinatorExport.route) {
-            CoordinatorExportScreen(
-                wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.ExportOptions) }
             )
         }
 
@@ -399,14 +385,6 @@ fun AppNavigation(
                     onBack = { navController.navigateBackOr(Screen.Home) }
                 )
             }
-        }
-
-        composable(Screen.AccountKeys.route) {
-            AccountKeysScreen(
-                wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.ExportOptions) }
-            )
         }
 
         composable(Screen.Descriptors.route) {

@@ -17,8 +17,6 @@ import com.gorunjinian.metrovault.data.model.MultisigConfig
 import com.gorunjinian.metrovault.data.model.CosignerInfo
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletState
-import com.gorunjinian.metrovault.data.model.CoordinatorExportError
-import com.gorunjinian.metrovault.data.model.CoordinatorExportResult
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.data.model.PsbtDetails
@@ -26,7 +24,6 @@ import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
-import com.gorunjinian.metrovault.domain.service.bitcoin.CoordinatorExportService
 import com.gorunjinian.metrovault.domain.service.multisig.BSMS
 import com.gorunjinian.metrovault.domain.service.multisig.CosignerSeed
 import com.gorunjinian.metrovault.domain.service.multisig.MultisigAddressService
@@ -38,14 +35,12 @@ import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.data.repository.WalletRepository
-import com.gorunjinian.metrovault.domain.manager.CoordinatorExportManager
 import com.gorunjinian.metrovault.domain.manager.LocalCosignerCheck
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
 import com.gorunjinian.metrovault.domain.manager.WalletSessionManager
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.OutputOwnership
 import com.gorunjinian.vaultovich.Psbt
@@ -90,8 +85,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     private val accountManager = WalletAccountManager(secureStorage, walletList)
     private val signingService = WalletSigningService(secureStorage, bitcoinService, multisigChangeValidator)
     private val keyEncodingService = KeyEncodingService()
-    private val coordinatorExportManager =
-        CoordinatorExportManager(keyEncodingService, CoordinatorExportService(keyEncodingService))
 
     // Repository for wallet CRUD and state management, sharing the in-memory wallet state.
     // isDecoyMode is passed as a lambda since it's dynamic (depends on session state)
@@ -421,20 +414,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         activeWalletId = null
     }
 
-    /** The open wallet's account, path and account list, for the export screens. */
-    data class ActiveWalletInfo(
-        val accountNumber: Int,
-        val derivationPath: String,
-        val accounts: List<Int>
-    )
-
-    /** [ActiveWalletInfo] for the open wallet, read from its [metadata]. */
-    fun getActiveWalletInfo(metadata: WalletMetadata?): ActiveWalletInfo = ActiveWalletInfo(
-        accountNumber = metadata?.activeAccountNumber ?: 0,
-        derivationPath = metadata?.derivationPath ?: "",
-        accounts = metadata?.accounts?.sorted() ?: listOf(0)
-    )
-
     // ==================== Bitcoin Operations ====================
 
     /** Check if the active wallet is a testnet wallet */
@@ -727,43 +706,6 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
         return metadata?.name ?: "No Wallet"
     }
 
-    /**
-     * Builds a watch-only coordinator export for an arbitrary [accountNumber] under the active
-     * wallet's purpose. No mnemonic, seed bytes, private descriptor, or extended private key is
-     * passed into the export service. The active account reuses its cached public key; other
-     * accounts are derived from the master key when one is loaded.
-     */
-    fun getCoordinatorExportForAccount(accountNumber: Int): CoordinatorExportResult {
-        if (isActiveMultisig()) {
-            return CoordinatorExportResult.Unsupported(CoordinatorExportError.MULTISIG_WALLET)
-        }
-        val state = getActiveWalletState()
-            ?: return CoordinatorExportResult.Error(CoordinatorExportError.WALLET_NOT_LOADED)
-        return coordinatorExportManager.buildExport(state, accountNumber)
-    }
-
-    /**
-     * Combined Coldcard Generic JSON for [accountNumber]: all four single-sig sections plus both
-     * BIP48 multisig sections in one payload. Requires the master key (five of the six sections
-     * are outside the wallet's own account path), so xpub-only wallets return null.
-     */
-    fun getCombinedCoordinatorExportForAccount(accountNumber: Int): String? {
-        if (isActiveMultisig()) return null
-        val key = activeMasterKey() ?: return null
-        return coordinatorExportManager.buildCombinedExport(key.master, key.fingerprint, accountNumber, key.isTestnet)
-    }
-
-    /** Nunchuk BIP48 multisig signer record for [accountNumber]. Empty on error. */
-    fun getNunchukBip48SignerRecordForAccount(
-        accountNumber: Int,
-        bip48ScriptType: DerivationPaths.Bip48ScriptType = DerivationPaths.Bip48ScriptType.P2WSH
-    ): String {
-        val key = activeMasterKey() ?: return ""
-        return coordinatorExportManager.buildNunchukBip48SignerRecord(
-            key.master, key.fingerprint, accountNumber, bip48ScriptType, key.isTestnet
-        )
-    }
-
     fun getActiveWalletDerivationPath(): String {
         // Try wallet state first, then fallback to metadata for multisig wallets
         val state = getActiveWalletState()
@@ -775,86 +717,19 @@ class   Wallet(context: Context) : WalletPassphrases, MultisigImportWallet {
     }
 
     /**
-     * Gets the extended public key (xpub/ypub/zpub) for a specific account number.
-     * Delegates to KeyEncodingService with account derivation.
-     *
-     * @param baseDerivationPath Base derivation path for the wallet
-     * @param accountNumber Account number to derive key for
-     * @return Extended public key string, or empty string on error
+     * The open account's public descriptor in multipath form: `wpkh()` around the origin-qualified
+     * account xpub, with the `<0;1>` step and a wildcard, and its checksum. Permafrost's one export. Built from the account public key already in
+     * memory; null when no wallet is open or the key can't be encoded.
      */
-    fun getXpubForAccount(baseDerivationPath: String, accountNumber: Int): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getXpubForAccount(
-            key.master, baseDerivationPath, accountNumber, getScriptType(baseDerivationPath), key.isTestnet
-        )
-    }
-
-    // ==================== BIP48 Multisig Export ====================
-
-    /**
-     * Gets the BIP48 extended public key (Zpub/Vpub/Ypub/Upub) for multisig coordinator import.
-     * Use this to add this wallet as a cosigner in Sparrow, Specter, or other coordinators.
-     *
-     * @param accountNumber Account number to derive key for
-     * @param bip48ScriptType Script type: P2WSH (native) or P2SH_P2WSH (wrapped)
-     * @return BIP48 xpub string (Zpub/Vpub for P2WSH, Ypub/Upub for P2SH-P2WSH), or empty on error
-     */
-    fun getBip48XpubForAccount(
-        accountNumber: Int,
-        bip48ScriptType: DerivationPaths.Bip48ScriptType = DerivationPaths.Bip48ScriptType.P2WSH
-    ): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getBip48XpubForAccount(key.master, accountNumber, bip48ScriptType, key.isTestnet)
-    }
-
-    fun getBip48KeyExpressionForAccount(
-        accountNumber: Int,
-        bip48ScriptType: DerivationPaths.Bip48ScriptType = DerivationPaths.Bip48ScriptType.P2WSH
-    ): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getBip48KeyExpressionForAccount(
-            key.fingerprint, key.master, accountNumber, bip48ScriptType, key.isTestnet
-        )
-    }
-
-    @Suppress("unused")
-    fun getActiveDescriptor(): Pair<String, String>? {
-        val key = activeMasterKey() ?: return null
-        return bitcoinService.getWalletDescriptors(key.master, key.isTestnet)
-    }
-
-    /**
-     * Gets the unified output descriptor (public/watch-only) for a specific account number.
-     * Uses multipath syntax compatible with Sparrow, Bitcoin Core, etc.
-     * Delegates to KeyEncodingService with account derivation.
-     *
-     * @param baseDerivationPath Base derivation path for the wallet
-     * @param accountNumber Account number to derive descriptor for
-     * @return Descriptor string with checksum, or empty string on error
-     */
-    fun getUnifiedDescriptorForAccount(baseDerivationPath: String, accountNumber: Int): String {
-        val key = activeMasterKey() ?: return ""
-        return keyEncodingService.getUnifiedDescriptorForAccount(
-            key.fingerprint, key.master, baseDerivationPath, accountNumber,
-            getScriptType(baseDerivationPath), key.isTestnet
-        )
-    }
-
-    /** The active wallet's master key, with the fingerprint and network the key exports need. */
-    private class ActiveMasterKey(
-        val master: DeterministicWallet.ExtendedPrivateKey,
-        val fingerprint: String,
-        val isTestnet: Boolean
-    )
-
-    /**
-     * The active wallet's master key, or null when there is none to export from: no wallet open,
-     * or a multisig wallet.
-     */
-    private fun activeMasterKey(): ActiveMasterKey? {
+    fun getExportDescriptor(): String? {
         val state = getActiveWalletState() ?: return null
-        val master = state.getMasterPrivateKey() ?: return null
-        return ActiveMasterKey(master, state.fingerprint, isActiveWalletTestnet())
+        val accountPublicKey = state.getAccountPublicKey() ?: return null
+        return runCatching {
+            keyEncodingService.getWalletDescriptor(
+                state.fingerprint, state.derivationPath, accountPublicKey,
+                getScriptType(state.derivationPath), isActiveWalletTestnet()
+            )
+        }.getOrNull()
     }
 
     fun getMasterFingerprint(): String? {

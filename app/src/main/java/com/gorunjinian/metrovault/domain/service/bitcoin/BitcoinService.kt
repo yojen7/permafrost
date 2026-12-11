@@ -3,7 +3,6 @@ package com.gorunjinian.metrovault.domain.service.bitcoin
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.vaultovich.*
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
-import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.DerivedWalletKeys
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.vaultovich.ScriptType
@@ -35,7 +34,6 @@ class BitcoinService {
     // Delegate services
     private val mnemonicService = MnemonicService()
     private val addressService = AddressService()
-    private val keyEncodingService = KeyEncodingService()
     private val psbtService = PsbtService()
 
     // ==================== Mnemonic Operations (delegated to MnemonicService) ====================
@@ -159,27 +157,6 @@ class BitcoinService {
         isTestnet: Boolean = false,
         scanRange: Int = 2000
     ): AddressCheckResult? = addressService.checkAddressBelongsToWallet(address, accountPublicKey, scriptType, isTestnet, scanRange)
-
-    // ==================== Key Encoding (delegated to KeyEncodingService) ====================
-
-    fun getAccountXpub(
-        accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-        scriptType: ScriptType,
-        isTestnet: Boolean = false
-    ): String = keyEncodingService.getAccountXpub(accountPublicKey, scriptType, isTestnet)
-
-    fun getWalletDescriptors(
-        masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        isTestnet: Boolean = false
-    ): Pair<String, String>? = keyEncodingService.getWalletDescriptors(masterPrivateKey, isTestnet)
-
-    // ==================== BIP48 Multisig Key Encoding ====================
-
-    fun getBip48Xpub(
-        accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-        bip48ScriptType: DerivationPaths.Bip48ScriptType,
-        isTestnet: Boolean = false
-    ): String = keyEncodingService.getBip48Xpub(accountPublicKey, bip48ScriptType, isTestnet)
 
     // ==================== PSBT Operations (delegated to PsbtService) ====================
 

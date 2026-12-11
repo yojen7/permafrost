@@ -31,10 +31,9 @@ private enum class SensitiveViewTarget(val title: String, val confirmLabel: Stri
 /**
  * ExportOptionsScreen - Navigation hub for the wallet's exports.
  *
- * Watch-only exports on top: guided coordinator setup, raw account keys and descriptors, each
- * gated to the wallet types it applies to. Below the divider, the seed phrase sits behind a
- * security warning plus password confirmation. Permafrost shows no private key: no root key,
- * account xprv, spending descriptor or address key.
+ * The one watch-only export on top: the account's public descriptor for Sparrow. Below the
+ * divider, the seed phrase sits behind a security warning plus password confirmation. Permafrost
+ * shows no private key: no root key, account xprv, spending descriptor or address key.
  */
 
 @Composable
@@ -42,8 +41,6 @@ fun ExportOptionsScreen(
     wallet: Wallet,
     secureStorage: SecureStorage,
     onBack: () -> Unit,
-    onExportCoordinator: () -> Unit,
-    onViewAccountKeys: () -> Unit,
     onViewDescriptors: () -> Unit,
     onViewSeedPhrase: () -> Unit
 ) {
@@ -78,31 +75,12 @@ fun ExportOptionsScreen(
                 style = MaterialTheme.typography.headlineSmall
             )
 
-            if (supports(WalletFeature.COORDINATOR_EXPORT)) {
-                ActionCard(
-                    icon = R.drawable.ic_qr_code_scanner,
-                    title = "Export to Wallet Coordinator",
-                    description = "Watch-only setup for Sparrow, Nunchuk & Coldcard-compatible apps",
-                    onClick = onExportCoordinator
-                )
-            }
-
-            // Cards 1 & 2: View Account Extended Keys and View Output Descriptors.
-            if (supports(WalletFeature.ACCOUNT_KEYS_AND_DESCRIPTORS)) {
-                ActionCard(
-                    icon = R.drawable.ic_key,
-                    title = "View Account Extended Keys",
-                    description = "Extended public keys",
-                    onClick = onViewAccountKeys
-                )
-
-                ActionCard(
-                    icon = R.drawable.ic_desciption,
-                    title = "View Output Descriptors",
-                    description = "Watch-only descriptors",
-                    onClick = onViewDescriptors
-                )
-            }
+            ActionCard(
+                icon = R.drawable.ic_desciption,
+                title = "Export to Sparrow",
+                description = "This account's watch-only descriptor",
+                onClick = onViewDescriptors
+            )
 
             // Separates the exports above from the recovery material below
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

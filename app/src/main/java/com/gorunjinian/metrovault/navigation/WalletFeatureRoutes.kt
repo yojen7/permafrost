@@ -28,8 +28,6 @@ internal fun WalletFeature.routeFor(profile: WalletProfile): String? {
         WalletFeature.CHANGE_ADDRESS_TYPE -> Screen.AddressType.route
         // Reached from Export Options or acted on in place, never from Wallet Details or a shortcut
         WalletFeature.DELETE,
-        WalletFeature.COORDINATOR_EXPORT,
-        WalletFeature.ACCOUNT_KEYS_AND_DESCRIPTORS,
         WalletFeature.SEED_PHRASE -> null
         // The shortcut opens the passphrase dialog on the wallet card, then Wallet Details
         WalletFeature.PASSPHRASE -> null

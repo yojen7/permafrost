@@ -41,8 +41,6 @@ class WalletProfileTest {
             WalletFeature.DIFFERENT_ACCOUNTS to listOf(singleSig),
             WalletFeature.CHANGE_ADDRESS_TYPE to listOf(singleSig),
             WalletFeature.DELETE to listOf(singleSig, multisig),
-            WalletFeature.COORDINATOR_EXPORT to listOf(singleSig),
-            WalletFeature.ACCOUNT_KEYS_AND_DESCRIPTORS to listOf(singleSig),
             WalletFeature.SEED_PHRASE to listOf(singleSig),
             WalletFeature.PASSPHRASE to listOf(singleSig),
         )

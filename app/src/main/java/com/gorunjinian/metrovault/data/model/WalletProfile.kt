@@ -11,8 +11,6 @@ enum class WalletFeature {
     DIFFERENT_ACCOUNTS,
     CHANGE_ADDRESS_TYPE,
     DELETE,
-    COORDINATOR_EXPORT,
-    ACCOUNT_KEYS_AND_DESCRIPTORS,
     SEED_PHRASE,
     PASSPHRASE,
 }
@@ -29,9 +27,6 @@ data class WalletProfile(val kind: WalletKind) {
         // These rewrite the stored single-sig wallet record
         WalletFeature.DIFFERENT_ACCOUNTS, WalletFeature.CHANGE_ADDRESS_TYPE -> kind != WalletKind.MULTISIG
         WalletFeature.DELETE -> true
-        // Watch-only xpub exports
-        WalletFeature.COORDINATOR_EXPORT, WalletFeature.ACCOUNT_KEYS_AND_DESCRIPTORS ->
-            kind == WalletKind.SINGLE_SIG
         // A multisig wallet keeps no mnemonic of its own
         WalletFeature.SEED_PHRASE -> kind != WalletKind.MULTISIG
         // Re-derives the seed from the stored mnemonic, which multisig wallets lack
