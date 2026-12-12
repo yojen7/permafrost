@@ -1,5 +1,5 @@
 // From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
-// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches; part decoding made strict.
 
 package com.gorunjinian.bcur.fountain
 
@@ -121,27 +121,27 @@ class FountainEncoder(
         }
 
         companion object {
+            private const val UINT32_MAX = 0xFFFF_FFFFUL
+
+            /**
+             * A part from its CBOR, `[seqNum, seqLen, messageLen, checksum, data]`: an array of
+             * exactly those five items, four unsigned integers that fit in 32 bits (seqLen and
+             * messageLen in an Int) and a byte string, with nothing after it.
+             */
             fun fromCborBytes(cborData: ByteArray): Part {
-                var offset = 0
-
-                val (count, off1) = Cbor.decodeArrayHeader(cborData, offset)
+                val (count, off1) = Cbor.decodeArrayHeader(cborData, 0)
                 require(count == 5) { "Expected CBOR array of 5 elements, got: $count" }
-                offset = off1
 
-                val (seqNum, off2) = Cbor.decodeUnsignedInt(cborData, offset)
-                offset = off2
+                val (seqNum, off2) = Cbor.decodeUnsignedInt(cborData, off1)
+                val (seqLen, off3) = Cbor.decodeUnsignedInt(cborData, off2)
+                val (messageLen, off4) = Cbor.decodeUnsignedInt(cborData, off3)
+                val (checksum, off5) = Cbor.decodeUnsignedInt(cborData, off4)
+                val (data, end) = Cbor.decodeByteString(cborData, off5)
+                require(end == cborData.size) { "Bytes after the part" }
 
-                val (seqLen, off3) = Cbor.decodeUnsignedInt(cborData, offset)
-                offset = off3
-
-                val (messageLen, off4) = Cbor.decodeUnsignedInt(cborData, offset)
-                offset = off4
-
-                val (checksum, off5) = Cbor.decodeUnsignedInt(cborData, offset)
-                offset = off5
-
-                val (data, _) = Cbor.decodeByteString(cborData, offset)
-
+                require(seqNum <= UINT32_MAX && checksum <= UINT32_MAX) { "A part's field is over 32 bits" }
+                val intMax = Int.MAX_VALUE.toULong()
+                require(seqLen <= intMax && messageLen <= intMax) { "A part's length is over 31 bits" }
                 return Part(seqNum.toLong(), seqLen.toInt(), messageLen.toInt(), checksum.toLong(), data)
             }
         }
