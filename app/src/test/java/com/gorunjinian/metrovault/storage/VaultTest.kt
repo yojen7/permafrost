@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -450,6 +451,39 @@ class VaultTest {
         assertEquals(0, t.failures())
         t.key.failBegin = false
         assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
+    fun `a setup that starts while the status clears a leftover key keeps its own key`() {
+        t.key.create() // left over: no file
+        val inPrompt = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var result: SetupResult? = null
+        var setupThread: Thread? = null
+        var first = true
+        // The status reads the leftover key's state, then deletes it. A setup starting in between
+        // would make its key, and lose it to that delete, unless it has to wait for the status
+        t.key.onState = {
+            if (first) {
+                first = false
+                setupThread = thread { result = setup(MAIN) }
+                inPrompt.await(1, TimeUnit.SECONDS) // reached only when the setup did not have to wait
+            }
+        }
+        t.prompt.during = {
+            inPrompt.countDown()
+            release.await()
+        }
+        assertEquals(Status.Fresh, t.vault.status())
+        release.countDown()
+        setupThread!!.join()
+        t.key.onState = null
+        t.prompt.during = null
+        assertTrue("$result", result is SetupResult.Done)
+        lock()
+        assertEquals(Status.Ready, t.vault.status())
+        assertEquals(DeviceKey.State.PRESENT, t.key.state())
+        assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
     }
 
     @Test

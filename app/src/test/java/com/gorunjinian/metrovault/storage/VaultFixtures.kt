@@ -58,13 +58,19 @@ class FakeDeviceKey : DeviceKey {
     /** Runs inside delete, before the key goes. */
     var onDelete: (() -> Unit)? = null
 
+    /** Runs inside state, before it answers. */
+    var onState: (() -> Unit)? = null
+
     override fun unavailable() = unavailable
 
-    override fun state() = when {
-        failState -> throw DeviceKeyException("not answering (test)")
-        key == null -> DeviceKey.State.ABSENT
-        invalidated -> DeviceKey.State.INVALIDATED
-        else -> DeviceKey.State.PRESENT
+    override fun state(): DeviceKey.State {
+        onState?.invoke()
+        return when {
+            failState -> throw DeviceKeyException("not answering (test)")
+            key == null -> DeviceKey.State.ABSENT
+            invalidated -> DeviceKey.State.INVALIDATED
+            else -> DeviceKey.State.PRESENT
+        }
     }
 
     override fun create() {

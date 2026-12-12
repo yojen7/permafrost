@@ -139,10 +139,18 @@ class Vault(
             return if (state == DeviceKey.State.PRESENT) Status.Ready else Status.KeyLost
         }
         // No vault. A key, or any other file, is left over from a setup or wipe cut short, or was
-        // written by a session that had no file (the one after a duress unlock): it goes before setup
-        if (!gate.isLocked && sessions.current() == null) {
-            runCatching { if (deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete() }
-            runCatching { appData.wipe() }
+        // written by a session that had no file (the one after a duress unlock): it goes before setup.
+        // Holding the gate meanwhile, so no setup can start and make its key in between; while a
+        // setup, an unlock or a change holds it, nothing goes
+        if (gate.tryLock()) {
+            try {
+                if (sessions.current() == null) {
+                    runCatching { if (deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete() }
+                    runCatching { appData.wipe() }
+                }
+            } finally {
+                gate.unlock()
+            }
         }
         return deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
     }
