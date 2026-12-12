@@ -31,17 +31,42 @@ same.
   no BIP-85 child seeds. Seeds are made elsewhere and imported; BIP-39
   checksum validation and Calculate Last Word stay. The one mnemonic the app
   still makes is the throwaway wallet of a duress unlock.
-- Private-key reveal and export: no address key (WIF) dialog, no BIP32 root
-  key screen, no account or BIP48 xprv and no spending descriptor. Account
-  keys and descriptors are exported public only. The seed phrase screen and
-  its SeedQR stay, behind the warning and the password.
+- Private-key and seed reveal: no address key (WIF) dialog, no BIP32 root
+  key screen, no account or BIP48 xprv, no spending descriptor, and no seed
+  phrase screen or SeedQR.
 - Stateless wallets: no Import Stateless and no memory-only wallet. Every
-  wallet is stored in the vault; a scanned seed is imported or opens the
-  wallet already made from it.
+  wallet is stored in the vault.
 - Sign Anyway: a transaction with more than one segwit v0 input whose PSBT
   leaves out the previous transactions is refused, with no override. The
   refusal says how to get them from Sparrow (import the keystore through its
   Krux pane).
+- Multisig: no multisig wallets, cosigners, setup imports or exports, and no
+  saved-keys manager. A stored multisig record is refused, and an input that
+  needs several signatures is not signed.
+- Account types other than BIP-84: no BIP-44 or BIP-49 wallets, no address
+  type switch and no start-index setting. A stored record with another path is
+  refused, and so is a PSBT with an input that isn't single-key native segwit
+  (P2WPKH), which the app can't size or check.
+- Several seeds in a vault: a vault holds one wallet.
+- Saved passphrases: a BIP-39 passphrase is never stored. A wallet with one
+  asks for it each time it opens, and a passphrase that gives another master
+  fingerprint than the one recorded at import is refused, naming both.
+- Signing extras: only inputs whose key derivation names this seed under the
+  wallet's own account are signed. No Finalize, no raw-transaction view and
+  no message signing.
+- Scanning anything but a PSBT: the scanner reads PSBTs only (base64 or hex
+  text, `ur:crypto-psbt`, `ur:psbt`, `ur:bytes`). No SeedQR, CompactSeedQR or
+  `ur:crypto-bip39` import, no BBQr, no `p1/n` parts, no Key Check. A signed
+  PSBT is shown as `ur:crypto-psbt` only.
+- Address tools: no Check Address. Addresses are a plain list and a detail
+  view, and the one export is the account's `wpkh` descriptor as a QR code for
+  Sparrow's Krux pane.
+- Biometric unlock, with its biometric duress wipe, and auto-open of the only
+  wallet. Unlocking takes the password.
+- Clipboard copy: nothing is ever copied.
+- Extras: no appearance settings (the app follows the system's light or dark
+  mode), no wallet-card shortcuts, no drag-reorder, no White Paper, library
+  list or quotes, and no debug logging.
 
 ## Seed text
 

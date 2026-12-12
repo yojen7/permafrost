@@ -224,7 +224,7 @@ Run through this before creating your first wallet:
 The device is ready. Open MetroVault:
 
 1. **Set your master password.** Minimum 8 characters, but use a long, strong one — it derives the key that encrypts everything (PBKDF2, 600,000 iterations). There is **no password recovery** by design; if you forget it, only your mnemonic backups can restore your wallets.
-2. **Create or import a wallet.** See [SEED_GENERATION.md](./SEED_GENERATION.md) for exactly how seeds are generated and stored. Write the mnemonic down on paper (never digitally) and verify your backup.
+2. **Create or import a wallet.** Write the mnemonic down on paper (never digitally) and verify your backup.
 3. **Export the XPUB** to your online watch-only wallet (Sparrow, BlueWallet, Electrum) via QR code, and you're ready for the signing workflow described in [How It Works](../README.md#-how-it-works).
 
 For the full security architecture — encryption layers, decoy wallets, brute-force protection — see [SECURITY.md](./SECURITY.md).
