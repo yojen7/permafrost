@@ -75,19 +75,20 @@ class UrDecodingTest {
         assertEquals(ScannedPayload.Psbt(Base64.getEncoder().encodeToString(kat06)), ScanPayloadClassifier.classify(single))
     }
 
-    /** The fountain's mixed parts: what joins without a pure part is still exactly the PSBT. */
+    /**
+     * The fountain's mixed parts: with any one pure part never seen, the kit's mixed parts make up
+     * for it (they determine every fragment), and the scan is exactly the PSBT.
+     */
     @Test
-    fun withAPurePartMissingTheMixedPartsGiveThePsbtOrNothing() {
+    fun withAPurePartMissingTheMixedPartsGiveThePsbt() {
         for (set in listOf("frame", "low")) {
             val frames = kit.getValue(set)
             val seqLen = frames.first().split('/')[1].substringAfter('-').toInt()
-            val outcomes = (0 until seqLen).map { missing ->
-                val rest = frames.filterIndexed { i, _ -> i != missing }
-                val joined = join(rest)
-                if (joined != null) assertArrayEquals("$set without part ${missing + 1}", kat06, joined.bytes())
-                "part ${missing + 1} missing: " + if (joined == null) "incomplete" else "the PSBT"
+            for (missing in 0 until seqLen) {
+                for ((label, order) in orders(frames.filterIndexed { i, _ -> i != missing })) {
+                    assertJoinsTo(kat06, order, "$set without part ${missing + 1}, $label")
+                }
             }
-            println("$set: ${outcomes.joinToString("; ")}")
         }
     }
 

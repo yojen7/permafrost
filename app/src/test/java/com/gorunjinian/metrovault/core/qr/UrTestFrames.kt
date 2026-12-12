@@ -46,4 +46,38 @@ internal object UrTestFrames {
     }
 
     fun xor(a: ByteArray, b: ByteArray) = ByteArray(a.size) { (a[it].toInt() xor b[it].toInt()).toByte() }
+
+    /**
+     * A change to bytes [offset] to [offset] + 7 of a [length]-byte message that leaves its CRC-32 as
+     * it was, whatever the message. CRC-32 is affine (crc(m ^ d) = crc(m) ^ crc(d) ^ crc(0)), so with
+     * byte [offset] flipped, four chosen bytes after it cancel the change: 32 linear equations in 32
+     * bits, solved here. CRC-32 detects errors; it doesn't authenticate.
+     */
+    fun crcPreservingDelta(length: Int, offset: Int): ByteArray {
+        val zero = crc32(ByteArray(length))
+        fun effect(d: ByteArray) = crc32(d) xor zero
+        val delta = ByteArray(length).also { it[offset] = 1 }
+        // The effect of each bit of bytes offset + 4 to offset + 7, kept reduced, with the bits it is made of
+        val basis = arrayOfNulls<Pair<Long, Long>>(32)
+        for (j in 0 until 32) {
+            var v = effect(ByteArray(length).also { it[offset + 4 + j / 8] = (1 shl (j % 8)).toByte() })
+            var m = 1L shl j
+            for (bit in 31 downTo 0) {
+                if (v shr bit and 1L == 0L) continue
+                val b = basis[bit]
+                if (b == null) { basis[bit] = v to m; break }
+                v = v xor b.first; m = m xor b.second
+            }
+        }
+        var t = effect(delta)
+        var mask = 0L
+        for (bit in 31 downTo 0) {
+            if (t shr bit and 1L == 0L) continue
+            val b = basis[bit] ?: error("no solution")
+            t = t xor b.first; mask = mask xor b.second
+        }
+        for (j in 0 until 32) if (mask shr j and 1L == 1L) delta[offset + 4 + j / 8] = (delta[offset + 4 + j / 8].toInt() xor (1 shl (j % 8))).toByte()
+        check(crc32(delta) == zero)
+        return delta
+    }
 }

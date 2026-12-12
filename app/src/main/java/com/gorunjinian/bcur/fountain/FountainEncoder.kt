@@ -1,5 +1,6 @@
 // From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
-// Changed for Permafrost in 2026: trimmed to what Permafrost reaches; part decoding made strict.
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches; part decoding made strict;
+// Part's equals and hashCode, which the decoder no longer uses, gone.
 
 package com.gorunjinian.bcur.fountain
 
@@ -84,7 +85,7 @@ class FountainEncoder(
     /**
      * Represents a single fountain-encoded part.
      */
-    data class Part(
+    class Part(
         val seqNum: Long,
         val seqLen: Int,
         val messageLen: Int,
@@ -98,26 +99,6 @@ class FountainEncoder(
                     Cbor.encodeUnsignedInt(messageLen.toULong()) +
                     Cbor.encodeUnsignedInt(checksum.toULong()) +
                     Cbor.encodeByteString(data)
-        }
-
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (other == null || this::class != other::class) return false
-            other as Part
-            return seqNum == other.seqNum &&
-                   seqLen == other.seqLen &&
-                   messageLen == other.messageLen &&
-                   checksum == other.checksum &&
-                   data.contentEquals(other.data)
-        }
-
-        override fun hashCode(): Int {
-            var result = (seqNum xor (seqNum ushr 32)).toInt()
-            result = 31 * result + seqLen
-            result = 31 * result + messageLen
-            result = 31 * result + (checksum xor (checksum ushr 32)).toInt()
-            result = 31 * result + data.contentHashCode()
-            return result
         }
 
         companion object {

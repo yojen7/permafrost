@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.core.qr
 
+import com.gorunjinian.bcur.fountain.FountainUtils
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
 import com.gorunjinian.metrovault.core.qr.UrTestFrames.byteString
 import com.gorunjinian.metrovault.core.qr.UrTestFrames.crc32
@@ -16,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
+import java.util.Random
 
 /**
  * A UR that is cut short, mixed or malformed is refused, and never read as other bytes. The cases
@@ -122,5 +124,89 @@ class UrMalformedTest {
             // After one, the honest frames still join, from scratch
             assertEquals(label, ScannedPayload.Psbt(psbtBase64), scan(part("crypto-psbt", 1, 2, cbor), honest1, honest2))
         }
+    }
+
+    // ==================== U08-6 and U07-8: parts that disagree ====================
+
+    /** A 30-byte message, a CBOR byte string of 28 bytes, as the three 10-byte fragments of a crypto-psbt. */
+    private class Message(val payload: ByteArray) {
+        val cbor = byteString(payload)
+        val crc = crc32(cbor)
+        val parts = fragments(cbor, 3)
+
+        init {
+            check(cbor.size == 30)
+        }
+
+        fun indexes(seqNum: Long) = FountainUtils.chooseFragments(seqNum, 3, crc)
+
+        fun seqNumFor(set: Set<Int>) = (4L..200_000L).first { indexes(it).toSet() == set }
+
+        fun frame(seqNum: Long, data: ByteArray) = part("crypto-psbt", seqNum, 3, partCbor(seqNum, 3, 30, crc, data))
+
+        /** The honest frame for [seqNum]: the XOR of its fragments. */
+        fun frame(seqNum: Long) = frame(seqNum, indexes(seqNum).map { parts[it] }.reduce(UrTestFrames::xor))
+    }
+
+    private fun AssembledQR.bytes(): ByteArray = (this as AssembledQR.Ur).ur.toBytes()
+
+    /** What [frames] complete to, through the assembler: their bytes, "failed", or "incomplete". */
+    private fun outcome(frames: List<String>): String {
+        val assembler = QRFrameAssembler()
+        for (frame in frames) {
+            when (val result = assembler.receive(frame)) {
+                is FrameResult.Complete -> return result.payload.bytes().joinToString("") { "%02x".format(it) }
+                is FrameResult.Failed -> return "failed"
+                else -> {}
+            }
+        }
+        return "incomplete"
+    }
+
+    /**
+     * Fragments 0 and 1 are known; then a part covering just those two carries other data. bcur-kotlin
+     * kept the difference and XORed it into the next part, which covers fragment 2: the scan completed
+     * with fragment 2 changed, bytes no frame said. With a difference that keeps the CRC-32, nothing
+     * caught it. Now the contradicting part fails the scan.
+     */
+    @Test
+    fun aPartThatContradictsTheOthersFailsTheScan() {
+        val m = Message(ByteArray(28) { (0x70 + it).toByte() })
+        val g = UrTestFrames.crcPreservingDelta(30, 20).copyOfRange(20, 30)
+        val s01 = m.seqNumFor(setOf(0, 1))
+        val s12 = m.seqNumFor(setOf(1, 2))
+        val bad = m.frame(s01, UrTestFrames.xor(UrTestFrames.xor(m.parts[0], m.parts[1]), g))
+        assertEquals("failed", outcome(listOf(m.frame(1), m.frame(2), bad, m.frame(s12))))
+        // A pure part seen again with other data
+        assertEquals("failed", outcome(listOf(m.frame(1), m.frame(1, ByteArray(10) { 0x55 }), m.frame(2), m.frame(3))))
+        // The honest frames
+        assertEquals(m.cbor.copyOfRange(2, 30).joinToString("") { "%02x".format(it) }, outcome(listOf(m.frame(1), m.frame(2), m.frame(s01), m.frame(s12))))
+    }
+
+    /**
+     * Two animations with one header (type, part count, length and CRC-32: the second made so on
+     * purpose) mixed in any order: the scan gives one of the two payloads, or fails. Never a mix of
+     * them, and never bytes neither sent.
+     */
+    @Test
+    fun twoAnimationsWithOneHeaderAreNeverJoinedIntoOtherBytes() {
+        val a = Message(ByteArray(28) { (0x70 + it).toByte() })
+        // b differs from a in bytes 16 to 23 of the CBOR, across fragments 1 and 2, with the same CRC-32
+        val b = Message(UrTestFrames.xor(a.cbor, UrTestFrames.crcPreservingDelta(30, 16)).copyOfRange(2, 30))
+        assertEquals(a.crc, b.crc)
+        val mixed = listOf(a.seqNumFor(setOf(0, 1)), a.seqNumFor(setOf(1, 2)), a.seqNumFor(setOf(0, 2)), a.seqNumFor(setOf(0, 1, 2)))
+        val framesA = (1L..3L).map { a.frame(it) } + mixed.map { a.frame(it) }
+        val framesB = (1L..3L).map { b.frame(it) } + mixed.map { b.frame(it) }
+        val hex = { m: Message -> m.cbor.copyOfRange(2, 30).joinToString("") { "%02x".format(it) } }
+        val allowed = setOf(hex(a), hex(b), "failed", "incomplete")
+        val random = Random(20261212L)
+        val seen = mutableMapOf<String, Int>()
+        repeat(500) {
+            val order = (framesA + framesB).shuffled(random).take(4 + random.nextInt(11))
+            val result = outcome(order)
+            assertTrue("$result from $order", result in allowed)
+            seen.merge(if (result == hex(a)) "a" else if (result == hex(b)) "b" else result, 1, Int::plus)
+        }
+        println("two animations, one header: $seen")
     }
 }
