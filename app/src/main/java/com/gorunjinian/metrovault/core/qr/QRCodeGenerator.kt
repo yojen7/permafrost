@@ -50,8 +50,7 @@ object QRCodeGenerator {
             val bitmap = createBitmap(size, size, Bitmap.Config.RGB_565)
             bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
             bitmap
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             null
         }
     }
@@ -84,8 +83,7 @@ object QRCodeGenerator {
             } else {
                 null
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             null
         }
     }
