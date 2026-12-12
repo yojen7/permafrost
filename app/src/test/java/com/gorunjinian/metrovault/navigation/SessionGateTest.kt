@@ -65,7 +65,7 @@ class SessionGateTest {
 
     @Test
     fun `a lock from inside the app keeps the unlock entry it opened`() {
-        // A second Unlock entry would drop the manual-lock mark and auto-open the fingerprint prompt
+        // The lock buttons open Unlock themselves; a second entry would only stack on it
         assertNull(moveAfterSessionEnd(Screen.Unlock.route, Screen.Unlock.route))
     }
 

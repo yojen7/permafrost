@@ -20,7 +20,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.createGraph
 import androidx.navigation.NavType
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -135,18 +134,6 @@ fun AppNavigation(
                 AppSessionViewModel.NavigationEvent.ToHome -> {
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Unlock.route) { inclusive = true }
-                    }
-                }
-                AppSessionViewModel.NavigationEvent.ToHomeThenWalletDetails -> {
-                    // Navigate to wallet details with Home as back destination
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Unlock.route) { inclusive = true }
-                    }
-                    // Small yield to let the first navigation settle before the second
-                    // This prevents potential back stack inconsistency from rapid sequential navigations
-                    yield()
-                    navController.navigate(Screen.WalletDetails.route) {
-                        launchSingleTop = true // Prevent duplicate entries
                     }
                 }
             }

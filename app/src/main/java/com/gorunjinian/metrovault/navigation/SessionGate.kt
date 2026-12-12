@@ -16,9 +16,8 @@ internal fun showsNavHost(sessionActive: Boolean, route: String?): Boolean =
 /**
  * Where to navigate once there is no session: to [target] (Unlock, or setup when no main password
  * is left), unless [current] is that screen already, in which case null. A lock from inside the
- * app opens Unlock itself, and a second Unlock entry would drop the first one's manual-lock mark
- * and auto-open the fingerprint prompt; but when that lock ends a duress session, [target] is
- * setup and the move is still made.
+ * app opens Unlock itself, and needs no second Unlock entry; but when that lock ends a duress
+ * session, [target] is setup and the move is still made.
  */
 internal fun moveAfterSessionEnd(target: String, current: String?): String? =
     target.takeIf { it != current }

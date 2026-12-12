@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.milliseconds
 fun UnlockScreen(
     viewModel: AuthViewModel = viewModel(),
     userPreferencesRepository: UserPreferencesRepository,
-    onUnlockSuccess: (autoOpenRequested: Boolean) -> Unit,
+    onUnlockSuccess: () -> Unit,
     onDataWiped: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -72,7 +72,7 @@ fun UnlockScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is AuthViewModel.AuthEvent.UnlockSuccess -> {
-                    onUnlockSuccess(event.autoOpenRequested)
+                    onUnlockSuccess()
                 }
                 is AuthViewModel.AuthEvent.SetupComplete -> {
                     // Not relevant for UnlockScreen

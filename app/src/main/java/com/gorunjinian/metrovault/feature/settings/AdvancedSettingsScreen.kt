@@ -5,10 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
@@ -31,10 +29,6 @@ fun AdvancedSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val autoOpenSingleWalletMain by userPreferencesRepository.autoOpenSingleWalletMain.collectAsState()
-    val autoOpenSingleWalletDecoy by userPreferencesRepository.autoOpenSingleWalletDecoy.collectAsState()
-    val autoExpandEnabled by userPreferencesRepository.autoExpandSingleWallet.collectAsState()
-
     var showDeleteAllWalletsDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -53,90 +47,6 @@ fun AdvancedSettingsScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Auto-open single wallet
-            val autoOpenEnabled = if (wallet.isDecoyMode) autoOpenSingleWalletDecoy else autoOpenSingleWalletMain
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_wallet),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Auto-open Single Wallet",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Open wallet automatically if only 1 exists",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Switch(
-                    checked = autoOpenEnabled,
-                    onCheckedChange = { enabled ->
-                        if (wallet.isDecoyMode) {
-                            userPreferencesRepository.setAutoOpenSingleWalletDecoy(enabled)
-                        } else {
-                            userPreferencesRepository.setAutoOpenSingleWalletMain(enabled)
-                        }
-                    }
-                )
-            }
-
-            // Auto-expand single wallet card
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_expand),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Auto-expand Single Wallet",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Expand wallet card if only 1 exists",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Switch(
-                    checked = autoExpandEnabled,
-                    onCheckedChange = { enabled ->
-                        userPreferencesRepository.setAutoExpandSingleWallet(enabled)
-                    }
-                )
-            }
-
             // Delete All Wallets
             SettingsItem(
                 icon = R.drawable.ic_delete,
@@ -150,7 +60,7 @@ fun AdvancedSettingsScreen(
             SettingsInfoCard(
                 icon = R.drawable.ic_tune,
                 title = "Advanced Settings",
-                description = "Advanced options for power users. Configure wallet behavior like auto-opening and auto-expanding, and manage wallet deletion."
+                description = "Advanced options for power users: wallet deletion."
             )
         }
     }

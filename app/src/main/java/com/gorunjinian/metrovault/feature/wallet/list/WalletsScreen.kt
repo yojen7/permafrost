@@ -61,7 +61,6 @@ fun WalletsListContent(
     wallet: Wallet,
     secureStorage: SecureStorage,
     isEditMode: Boolean = false,
-    autoExpandSingleWallet: Boolean = false,
     quickShortcuts: List<QuickShortcut> = QuickShortcut.DEFAULT,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     onWalletClick: (String) -> Unit,
@@ -77,13 +76,6 @@ fun WalletsListContent(
     // Delete wallet dialog state (single state drives the reusable component)
     var walletToDelete by remember { mutableStateOf<WalletMetadata?>(null) }
     val scope = rememberCoroutineScope()
-
-    // Auto-expand the wallet card when there's only one wallet (if preference is enabled)
-    LaunchedEffect(wallets, autoExpandSingleWallet) {
-        if (autoExpandSingleWallet && wallets.size == 1) {
-            expandedWalletId = wallets.first().id
-        }
-    }
 
     if (wallets.isEmpty()) {
         // Empty State, centered in the area the bottom overlay leaves visible

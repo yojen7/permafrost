@@ -70,7 +70,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     // ========== Events ==========
 
     sealed class AuthEvent {
-        data class UnlockSuccess(val autoOpenRequested: Boolean) : AuthEvent()
+        object UnlockSuccess : AuthEvent()
         object SetupComplete : AuthEvent()
         object DataWiped : AuthEvent()
     }
@@ -129,20 +129,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 if (loaded) {
-                    val wallets = wallet.wallets.value
-                    val shouldAutoOpen = if (isDecoy) {
-                        userPreferencesRepository.autoOpenSingleWalletDecoy.value
-                    } else {
-                        userPreferencesRepository.autoOpenSingleWalletMain.value
-                    }
-                    val autoOpenRequested = shouldAutoOpen && wallets.size == 1
-
                     // Clear password from state
                     unlockPasswordField.wipe()
                     _unlockState.update { it.copy(errorMessage = "") }
                     System.gc()
 
-                    _events.emit(AuthEvent.UnlockSuccess(autoOpenRequested))
+                    _events.emit(AuthEvent.UnlockSuccess)
                 } else {
                     _unlockState.update {
                         it.copy(isAuthenticating = false, errorMessage = "Failed to load wallets")
@@ -220,7 +212,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         _unlockState.update { it.copy(errorMessage = "") }
         System.gc()
 
-        _events.emit(AuthEvent.UnlockSuccess(autoOpenRequested = false))
+        _events.emit(AuthEvent.UnlockSuccess)
     }
 
     // ========== Setup Screen Actions ==========

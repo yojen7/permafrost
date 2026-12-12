@@ -2,27 +2,22 @@ package com.gorunjinian.metrovault.navigation
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.Wallet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * App-level session orchestration: the post-unlock auto-open use case and what
- * follows the end of a session.
+ * App-level session orchestration: where an unlock leads and what follows the
+ * end of a session.
  *
- * Post-unlock decisions are emitted as [NavigationEvent]s; AppNavigation collects
- * them and drives the NavController. Running the wallet load in [viewModelScope]
- * keeps it alive across recomposition and configuration changes, so no screen
- * disposal can cancel it mid-flight.
+ * Post-unlock moves are emitted as [NavigationEvent]s; AppNavigation collects
+ * them and drives the NavController.
  */
 class AppSessionViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -31,11 +26,8 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
     private val sessionKeyManager = SessionKeyManager.getInstance()
 
     sealed interface NavigationEvent {
-        /** Normal unlock: land on Home, clearing the unlock screen. */
+        /** Unlock: land on Home, clearing the unlock screen. */
         data object ToHome : NavigationEvent
-
-        /** Auto-open unlock: Home then WalletDetails, so back returns to Home. */
-        data object ToHomeThenWalletDetails : NavigationEvent
     }
 
     private val _navigationEvents = Channel<NavigationEvent>(Channel.BUFFERED)
@@ -46,9 +38,6 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
      * MainActivity.onPause among other places; AppNavigation's session gate reads it.
      */
     val isSessionActive: StateFlow<Boolean> = sessionKeyManager.isSessionActive
-
-    // Guard against re-entry while a wallet load is in flight
-    private var isProcessingAutoOpen = false
 
     /**
      * Where the app goes while no session is open: Unlock, or setup when no main
@@ -74,45 +63,10 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
         return if (provisioned) Screen.Unlock.route else Screen.SetupPassword.route
     }
 
-    /**
-     * Post-unlock: with auto-open requested and exactly one wallet that needs
-     * no passphrase entered, load it before navigating so WalletDetails opens
-     * ready; otherwise go to Home.
-     */
-    fun onUnlockSuccess(autoOpenRequested: Boolean) {
-        if (isProcessingAutoOpen) {
-            AppLog.d(TAG) { "Already processing auto-open, skipping" }
-            return
-        }
-        isProcessingAutoOpen = true
-        viewModelScope.launch {
-            try {
-                if (autoOpenRequested) {
-                    val wallets = wallet.wallets.value
-                    AppLog.d(TAG) { "Checking wallets: size=${wallets.size}" }
-                    if (wallets.size == 1) {
-                        val only = wallets.first()
-                        val loaded = withContext(Dispatchers.IO) {
-                            // One that needs its passphrase is left on Home, where opening it asks
-                            !needsPassphrase(only) && wallet.openWallet(only.id, showLoading = false)
-                        }
-                        AppLog.d(TAG) { "Wallet loaded: $loaded" }
-                        if (loaded) {
-                            _navigationEvents.send(NavigationEvent.ToHomeThenWalletDetails)
-                            return@launch
-                        }
-                    }
-                }
-                _navigationEvents.send(NavigationEvent.ToHome)
-            } finally {
-                isProcessingAutoOpen = false
-            }
-        }
+    /** Post-unlock: Home, where a wallet is opened by tapping it. */
+    fun onUnlockSuccess() {
+        _navigationEvents.trySend(NavigationEvent.ToHome)
     }
-
-    /** Whether [metadata]'s wallet needs a passphrase entered before it opens. */
-    private fun needsPassphrase(metadata: WalletMetadata): Boolean =
-        wallet.needsPassphraseInput(metadata.id)
 
     /** Wipe loaded wallet keys from memory when returning to Home (security). */
     fun onHomeOpened() {

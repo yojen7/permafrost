@@ -48,22 +48,8 @@ class UserPreferencesRepository(context: Context) {
     private val _themeMode = preference { getString(KEY_THEME_MODE, THEME_SYSTEM) ?: THEME_SYSTEM }
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
-    private val _autoOpenSingleWalletMain = preference { AutoOpenPreference.readMain(this) }
-    val autoOpenSingleWalletMain: StateFlow<Boolean> = _autoOpenSingleWalletMain.asStateFlow()
-
-    private val _autoOpenSingleWalletDecoy = preference { AutoOpenPreference.readDecoy(this) }
-    val autoOpenSingleWalletDecoy: StateFlow<Boolean> = _autoOpenSingleWalletDecoy.asStateFlow()
-
-    init {
-        // Older releases wrote the two auto-open settings separately
-        AutoOpenPreference.migrate(prefs)
-    }
-
     private val _wipeOnFailedAttempts = preference { getBoolean(KEY_WIPE_ON_FAILED_ATTEMPTS, false) }
     val wipeOnFailedAttempts: StateFlow<Boolean> = _wipeOnFailedAttempts.asStateFlow()
-
-    private val _autoExpandSingleWallet = preference { getBoolean(KEY_AUTO_EXPAND_SINGLE_WALLET, false) }
-    val autoExpandSingleWallet: StateFlow<Boolean> = _autoExpandSingleWallet.asStateFlow()
 
     private val _quickShortcuts = preference {
         QuickShortcut.fromStorageString(getString(KEY_QUICK_SHORTCUTS, null))
@@ -79,11 +65,6 @@ class UserPreferencesRepository(context: Context) {
     private val _tapToCopyEnabled = preference { getBoolean(KEY_TAP_TO_COPY_ENABLED, false) }
     val tapToCopyEnabled: StateFlow<Boolean> = _tapToCopyEnabled.asStateFlow()
 
-    /**
-     * Whether the unlock screen opens the fingerprint prompt by itself instead of waiting for the
-     * fingerprint button. Off by default: fingerprint opens only one vault, so the user normally
-     * chooses between it and the password field. Never honoured for the duress target.
-     */
     /**
      * Re-reads every preference from storage, discarding in-memory state.
      *
@@ -103,27 +84,9 @@ class UserPreferencesRepository(context: Context) {
         }
     }
 
-    fun setAutoOpenSingleWalletMain(enabled: Boolean) =
-        setAutoOpenSingleWallet(main = enabled, decoy = _autoOpenSingleWalletDecoy.value)
-
-    fun setAutoOpenSingleWalletDecoy(enabled: Boolean) =
-        setAutoOpenSingleWallet(main = _autoOpenSingleWalletMain.value, decoy = enabled)
-
-    // Both settings in one write, whichever changed (see AutoOpenPreference)
-    private fun setAutoOpenSingleWallet(main: Boolean, decoy: Boolean) {
-        prefs.edit { AutoOpenPreference.write(this, main, decoy) }
-        _autoOpenSingleWalletMain.value = main
-        _autoOpenSingleWalletDecoy.value = decoy
-    }
-
     fun setWipeOnFailedAttempts(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_WIPE_ON_FAILED_ATTEMPTS, enabled) }
         _wipeOnFailedAttempts.value = enabled
-    }
-
-    fun setAutoExpandSingleWallet(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_AUTO_EXPAND_SINGLE_WALLET, enabled) }
-        _autoExpandSingleWallet.value = enabled
     }
 
     /**
@@ -156,7 +119,6 @@ class UserPreferencesRepository(context: Context) {
         internal const val PREFS_NAME = "metrovault_settings"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_WIPE_ON_FAILED_ATTEMPTS = "wipe_on_failed_attempts"
-        private const val KEY_AUTO_EXPAND_SINGLE_WALLET = "auto_expand_single_wallet"
         private const val KEY_QUICK_SHORTCUTS = "quick_shortcuts"
         private const val KEY_CUSTOM_UNLOCK_TITLE = "custom_unlock_title"
         private const val KEY_BLACK_THEME_ENABLED = "black_theme_enabled"

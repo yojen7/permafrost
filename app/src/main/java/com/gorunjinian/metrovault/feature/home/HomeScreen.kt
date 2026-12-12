@@ -265,7 +265,6 @@ fun HomeScreen(
                                 wallet = wallet,
                                 secureStorage = secureStorage,
                                 isEditMode = isEditMode,
-                                autoExpandSingleWallet = userPreferencesRepository.autoExpandSingleWallet.collectAsState().value,
                                 quickShortcuts = filteredShortcuts,
                                 contentPadding = pageContentPadding,
                                 onWalletClick = onWalletClickCallback,
