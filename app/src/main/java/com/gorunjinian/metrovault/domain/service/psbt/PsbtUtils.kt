@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
 import com.gorunjinian.vaultovich.*
 import com.gorunjinian.vaultovich.utils.Either
@@ -10,7 +9,6 @@ import java.io.ByteArrayOutputStream
  * Shared utilities and data classes for PSBT operations.
  */
 internal object PsbtUtils {
-    private const val TAG = "PsbtUtils"
 
     /**
      * Parses a PSBT from Base64, with fallback to strip malformed global xpubs.
@@ -20,7 +18,6 @@ internal object PsbtUtils {
         val psbtBytes = try {
             android.util.Base64.decode(psbtBase64, android.util.Base64.NO_WRAP)
         } catch (e: Exception) {
-            AppLog.e(TAG) { "Base64 decode failed: ${e.message}" }
             return null
         }
 
@@ -148,7 +145,6 @@ internal object PsbtUtils {
                     writeVarint(valueLen, output)
                     output.write(psbtBytes, valueStart, valueLen.toInt())
                 } else {
-                    AppLog.d(TAG) { "Stripping global xpub entry" }
                 }
             }
 
@@ -159,7 +155,6 @@ internal object PsbtUtils {
 
             output.toByteArray()
         } catch (e: Exception) {
-            AppLog.e(TAG) { "Error stripping global xpubs: ${e.message}" }
             null
         }
     }

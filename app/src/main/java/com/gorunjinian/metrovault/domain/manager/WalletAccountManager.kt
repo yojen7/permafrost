@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.manager
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import kotlinx.coroutines.Dispatchers
@@ -16,9 +15,6 @@ class WalletAccountManager(
     private val secureStorage: SecureStorage,
     private val walletList: WalletListStore
 ) {
-    companion object {
-        private const val TAG = "WalletAccountManager"
-    }
 
     /**
      * Add a new account number to a wallet.
@@ -40,7 +36,6 @@ class WalletAccountManager(
 
         if (secureStorage.updateWalletMetadata(updated, isDecoyMode)) {
             walletList.replace(updated)
-            AppLog.d(TAG) { "Added account $accountNumber" }
             true
         } else false
     }
@@ -68,7 +63,6 @@ class WalletAccountManager(
 
         if (secureStorage.updateWalletMetadata(updated, isDecoyMode)) {
             walletList.replace(updated)
-            AppLog.d(TAG) { "Removed account $accountNumber" }
             true
         } else false
     }
@@ -100,7 +94,6 @@ class WalletAccountManager(
             // Reload wallet with new account path
             onUnloadWallet(walletId)
             val reloaded = onOpenWallet(walletId)
-            AppLog.d(TAG) { "Switched to account $accountNumber: reload=$reloaded" }
             reloaded
         } else false
     }
@@ -134,7 +127,6 @@ class WalletAccountManager(
 
         if (secureStorage.updateWalletMetadata(updated, isDecoyMode)) {
             walletList.replace(updated)
-            AppLog.d(TAG) { "Renamed account $accountNumber" }
             true
         } else false
     }

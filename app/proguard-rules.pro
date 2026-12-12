@@ -56,11 +56,8 @@
 }
 
 # =====================================
-# Logging — defense-in-depth strip. The `AppLog` wrapper is already
-# compile-time eliminated in release via `if (BuildConfig.DEBUG)` + `inline`.
-# These rules strip any residual `android.util.Log` calls (libraries,
-# missed call sites, or third-party code that survives minification) and
-# any `AppLog` calls that somehow weren't inlined.
+# Logging — the app logs nothing. These rules strip any `android.util.Log`
+# calls in libraries that survive minification.
 # =====================================
 -assumenosideeffects class android.util.Log {
     public static *** v(...);
@@ -71,12 +68,4 @@
     public static *** wtf(...);
     public static *** println(...);
     public static boolean isLoggable(java.lang.String, int);
-}
-
--assumenosideeffects class com.gorunjinian.metrovault.core.logging.AppLog {
-    public *** v(...);
-    public *** d(...);
-    public *** i(...);
-    public *** w(...);
-    public *** e(...);
 }

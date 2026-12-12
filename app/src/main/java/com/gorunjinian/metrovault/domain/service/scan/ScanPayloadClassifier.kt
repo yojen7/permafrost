@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.scan
 
 import com.gorunjinian.bcur.UR
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.vaultovich.Bip322
@@ -74,7 +73,6 @@ object ScanPayloadClassifier {
     private fun readAsSigned(bytes: ByteArray): Psbt? {
         val read = Psbt.read(bytes)
         if (read is Either.Right) return read.value
-        AppLog.w(TAG) { "PSBT rejected: ${(read as Either.Left).value::class.simpleName}; retrying without global xpubs" }
         val stripped = PsbtUtils.stripGlobalXpubs(bytes) ?: return null
         return (Psbt.read(stripped) as? Either.Right)?.value
     }
@@ -90,8 +88,6 @@ object ScanPayloadClassifier {
         if (hex.length % 2 != 0 || !HEX.matches(hex)) return null
         return ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
     }
-
-    private const val TAG = "ScanPayloadClassifier"
 
     /** The UR types that carry a PSBT's bytes. */
     private val PSBT_UR_TYPES = setOf("crypto-psbt", "psbt", "bytes")

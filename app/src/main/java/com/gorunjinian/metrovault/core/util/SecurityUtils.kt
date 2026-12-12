@@ -4,14 +4,11 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.WindowManager
-import com.gorunjinian.metrovault.core.logging.AppLog
 
 /**
  * Security utilities for protecting sensitive data
  */
 object SecurityUtils {
-
-    private const val TAG = "SecurityUtils"
 
     /**
      * Disables screenshots and screen recording for an activity
@@ -32,7 +29,6 @@ object SecurityUtils {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.clearPrimaryClip()
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to clear clipboard: ${e.message}" }
         }
     }
 }

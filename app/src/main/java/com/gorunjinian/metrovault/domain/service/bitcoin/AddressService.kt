@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.vaultovich.*
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.vaultovich.ScriptType
@@ -12,10 +11,6 @@ import com.gorunjinian.metrovault.domain.service.util.WalletConstants
  * Handles address generation, address verification, and address key retrieval.
  */
 class AddressService {
-
-    companion object {
-        private const val TAG = "AddressService"
-    }
 
     /**
      * Generates a Bitcoin address from an account public key.
@@ -48,7 +43,6 @@ class AddressService {
                 scriptType = scriptType
             )
         } catch (_: Exception) {
-            AppLog.e(TAG) { "Failed to generate address at index $index" }
             null
         }
     }
@@ -73,7 +67,6 @@ class AddressService {
             findScripts(setOf(script), accountPublicKey, scriptType, scanRange)[script]
                 ?: AddressCheckResult(false, null, null, null)
         } catch (_: Exception) {
-            AppLog.e(TAG) { "Failed to check address" }
             null
         }
     }

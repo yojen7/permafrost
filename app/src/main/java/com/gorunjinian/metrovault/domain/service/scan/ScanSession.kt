@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.scan
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
 
@@ -42,7 +41,6 @@ class ScanSession {
         // Nothing should get here, but an exception would end the camera's frame loop for good,
         // and an OutOfMemoryError or StackOverflowError (an oversized or deeply nested UR or CBOR
         // payload inside bcur) would crash the app. Either becomes an unreadable scan.
-        AppLog.e(TAG, e) { "Scan failed: ${e::class.simpleName}" }
         unreadable("This QR code couldn't be read.")
     }
 
@@ -53,9 +51,5 @@ class ScanSession {
     private fun unreadable(reason: String): Update {
         assembler.reset()
         return Update.Complete(ScannedPayload.Invalid(InvalidKind.UNREADABLE, reason))
-    }
-
-    private companion object {
-        const val TAG = "ScanSession"
     }
 }

@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.vaultovich.*
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.data.model.DerivedWalletKeys
@@ -26,10 +25,6 @@ import com.gorunjinian.vaultovich.utils.Either
  */
 @Suppress("unused")
 class BitcoinService {
-
-    companion object {
-        private const val TAG = "BitcoinService"
-    }
 
     // Delegate services
     private val mnemonicService = MnemonicService()
@@ -66,7 +61,6 @@ class BitcoinService {
             }
             BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
         } catch (e: Exception) {
-            AppLog.e(TAG) { "Failed to calculate fingerprint from seed: ${e.message}" }
             null
         }
     }
@@ -98,7 +92,6 @@ class BitcoinService {
                 fingerprint = fingerprint
             )
         } catch (_: Exception) {
-            AppLog.e(TAG) { "Failed to create wallet from mnemonic" }
             null
         }
     }
@@ -108,7 +101,6 @@ class BitcoinService {
         derivationPath: String
     ): DerivedWalletKeys? {
         return try {
-            AppLog.d(TAG) { "createWalletFromSeed" }
             val seedBytes = seedHex.hexToByteArray()
             // ByteArray overload, as in createWalletFromMnemonic: the ByteVector one copies the
             // seed into an array nothing zeroes.
@@ -117,13 +109,10 @@ class BitcoinService {
             } finally {
                 seedBytes.fill(0)
             }
-            AppLog.d(TAG) { "Master key generated" }
             val path = BitcoinUtils.parseDerivationPath(derivationPath)
-            AppLog.d(TAG) { "Parsed derivation path" }
             val accountPublicKey = masterPrivateKey.derivePrivateKey(path).extendedPublicKey
 
             val fingerprint = BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
-            AppLog.d(TAG) { "Wallet created" }
 
             DerivedWalletKeys(
                 masterPrivateKey = masterPrivateKey,
@@ -131,7 +120,6 @@ class BitcoinService {
                 fingerprint = fingerprint
             )
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to create wallet from seed: ${e.message}" }
             null
         }
     }

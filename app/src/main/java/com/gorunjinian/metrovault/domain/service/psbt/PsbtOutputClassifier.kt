@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.vaultovich.OutputOwnership
@@ -19,7 +18,6 @@ import com.gorunjinian.vaultovich.OutputOwnership
  * [PsbtOutputOwnership.UntrackedIndex]: it pays the wallet, where no wallet will look.
  */
 internal object PsbtOutputClassifier {
-    private const val TAG = "PsbtOutputClassifier"
 
     /**
      * @param outputAddresses the address shown for each output, in output order, as
@@ -48,7 +46,6 @@ internal object PsbtOutputClassifier {
             scanned?.belongs == true -> PsbtOutputOwnership.Ours(scanned.isChange == true)
             verdict is OutputOwnership.Mismatch -> {
                 // The reason is diagnostic text from vaultovich, never shown to the user
-                AppLog.w(TAG) { "Output $index claims this wallet but does not derive from it: ${verdict.reason}" }
                 PsbtOutputOwnership.ClaimMismatch
             }
             else -> PsbtOutputOwnership.External

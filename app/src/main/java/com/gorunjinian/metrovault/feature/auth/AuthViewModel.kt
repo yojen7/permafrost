@@ -7,7 +7,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.wipe
 import com.gorunjinian.metrovault.data.model.DerivationPaths
@@ -36,8 +35,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
-        private const val TAG = "AuthViewModel"
-
         // The throwaway wallet a duress session shows so Home is not empty.
         private const val DURESS_WALLET_NAME = "My Wallet"
         private const val DURESS_WALLET_WORDS = 12
@@ -202,7 +199,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 derivationPath = DerivationPaths.NATIVE_SEGWIT
             )
             if (result !is WalletCreationResult.Success) {
-                AppLog.e(TAG) { "Duress wallet creation failed: $result" }
             }
             wallet.loadWalletList()
         }

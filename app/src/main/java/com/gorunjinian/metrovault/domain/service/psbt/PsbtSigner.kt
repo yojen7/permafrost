@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.vaultovich.*
 import com.gorunjinian.vaultovich.utils.Either
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
@@ -11,7 +10,6 @@ import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
  * Handles PSBT signing operations.
  */
 internal object PsbtSigner {
-    private const val TAG = "PsbtSigner"
 
     /**
      * Signs the inputs of a PSBT that name this seed's keys in their BIP-174 derivation entries
@@ -57,8 +55,7 @@ internal object PsbtSigner {
                 )
             }
         } catch (e: Exception) {
-            // Keep internal exception text out of the UI; the detail is in the debug log.
-            AppLog.e(TAG, e) { "Exception during PSBT signing: ${e.message}" }
+            // Keep internal exception text out of the UI
             Either.Left(emptyList())
         }
     }
@@ -106,17 +103,13 @@ internal object PsbtSigner {
         val refusals = mutableListOf<InputSigningRefusal>()
         val signedInputs = mutableListOf<Int>()  // For the whole-transaction amount check below
 
-        AppLog.d(TAG) { "Signing PSBT with ${psbt.inputs.size} inputs" }
-
         psbt.inputs.forEachIndexed { index, input ->
             // An already-finalized input carries its final scriptSig/witness and needs nothing from
             // us; `Psbt.sign` would decline it as "already finalized", which the UI would then
             // report as a partial signature on a transaction that is in fact complete.
             if (input.isFinalized) {
-                AppLog.d(TAG) { "Input $index already finalized, skipping" }
                 return@forEachIndexed
             }
-            AppLog.d(TAG) { "Processing input $index, derivationPaths: ${input.derivationPaths.size}" }
             when (val attempt = trySignWithDerivationPath(
                 signedPsbt, index, input, masterPrivateKey, walletFingerprint, isTestnet, policy, scope
             )) {
@@ -124,17 +117,14 @@ internal object PsbtSigner {
                     signedPsbt = attempt.psbt
                     signedCount++
                     signedInputs += index
-                    AppLog.d(TAG) { "Input $index signed via BIP-174" }
                 }
                 is SignAttempt.Refused -> {
-                    AppLog.w(TAG) { "Input $index refused: ${attempt.refusal}" }
                     refusals.add(attempt.refusal)
                 }
-                SignAttempt.NotOurs -> AppLog.d(TAG) { "Input $index: names no key of this seed" }
+                SignAttempt.NotOurs -> {}
             }
         }
 
-        AppLog.d(TAG) { "Signed $signedCount of ${psbt.inputs.size} inputs" }
         // The policy above checks only the inputs we sign. An input of ours that the PSBT passes off
         // as someone else's is skipped as not ours while the fee shown trusts the amount it claims,
         // so a non-taproot signature in a multi-input transaction also needs every other input's
@@ -146,7 +136,6 @@ internal object PsbtSigner {
         // is the reason to report, so a pending previous-transaction refusal is dropped.
         if (signedCount > 0) {
             TransactionValidity.invalidReason(psbt)?.let { reason ->
-                AppLog.w(TAG) { "Withholding $signedCount signature(s): $reason" }
                 val invalid = signedInputs.map { InputSigningRefusal.Other(it, reason) }
                 return Either.Left(
                     (refusals.filterNot { it is InputSigningRefusal.MissingPreviousTransaction } + invalid)
@@ -160,7 +149,6 @@ internal object PsbtSigner {
         val heldBack = refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }
         if (signedCount == 0 || heldBack) {
             if (heldBack && signedCount > 0) {
-                AppLog.w(TAG) { "Withholding $signedCount signature(s): previous transactions missing" }
             }
             return Either.Left(refusals)
         }

@@ -4,7 +4,6 @@ import android.graphics.Color
 import android.util.Base64
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
-import com.gorunjinian.metrovault.core.logging.AppLog
 
 /**
  * Encodes a signed PSBT as BC-UR `ur:crypto-psbt`, the one format Sparrow reads back.
@@ -46,7 +45,6 @@ object PSBTQREncoder {
 
             // Get fragment lengths based on selected density
             val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
-            AppLog.d("PSBTQREncoder") { "BC-UR v1 using density=$density, maxFrag=$maxFragmentLen, minFrag=$minFragmentLen" }
 
             // Create encoder with fountain code support
             val encoder = UREncoder(ur, maxFragmentLen, minFragmentLen, 0)
@@ -54,23 +52,19 @@ object PSBTQREncoder {
             if (encoder.isSinglePart()) {
                 // Single frame - simple case
                 val urString = encoder.nextPart()
-                AppLog.d("PSBTQREncoder") { "BC-UR v1 single part: ${urString.length} chars" }
                 val bitmap = QRCodeGenerator.generateQRCode(urString.uppercase(), size, foregroundColor, backgroundColor)
                 if (bitmap != null) {
-                    AppLog.d("PSBTQREncoder") { "BC-UR v1 single part: bitmap generated successfully" }
                     AnimatedQRResult(
                         frames = listOf(bitmap),
                         totalParts = 1,
                         isAnimated = false
                     )
                 } else {
-                    AppLog.e("PSBTQREncoder") { "BC-UR v1 single part: bitmap generation failed!" }
                     null
                 }
             } else {
                 // Multi-frame with fountain codes
                 val seqLen = encoder.seqLen
-                AppLog.d("PSBTQREncoder") { "BC-UR v1 multi-part: seqLen=$seqLen" }
 
                 val frameStrings = mutableListOf<String>()
                 repeat(seqLen) {
@@ -80,7 +74,6 @@ object PSBTQREncoder {
                 // Generate QR codes for all frames
                 val bitmaps = QRCodeGenerator.generateConsistentQRCodes(frameStrings, size, foregroundColor, backgroundColor)
                 if (!bitmaps.isNullOrEmpty()) {
-                    AppLog.d("PSBTQREncoder") { "BC-UR v1: Generated ${bitmaps.size} frames (seqLen=$seqLen, ${psbtBytes.size} bytes)" }
                     AnimatedQRResult(
                         frames = bitmaps,
                         totalParts = bitmaps.size,
@@ -88,12 +81,10 @@ object PSBTQREncoder {
                         recommendedFrameDelayMs = if (bitmaps.size > 5) 600 else 500
                     )
                 } else {
-                    AppLog.e("PSBTQREncoder") { "BC-UR v1 multi-part: bitmap generation failed!" }
                     null
                 }
             }
         } catch (e: Exception) {
-            AppLog.e("PSBTQREncoder") { "BC-UR v1 encoding failed: ${e.message}" }
             e.printStackTrace()
             null
         }

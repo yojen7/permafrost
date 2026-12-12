@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.domain.manager
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationError
@@ -29,9 +28,6 @@ class WalletCreationManager(
     private val sessionKeyManager: SessionKeyManager,
     private val walletList: WalletListStore
 ) {
-    companion object {
-        private const val TAG = "WalletCreationManager"
-    }
 
     /**
      * Creates the vault's wallet from a mnemonic.
@@ -99,7 +95,6 @@ class WalletCreationManager(
 
             WalletCreationResult.Success(metadata)
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Create wallet failed: ${e.message}" }
             WalletCreationResult.Error(WalletCreationError.UNKNOWN_ERROR)
         }
     }

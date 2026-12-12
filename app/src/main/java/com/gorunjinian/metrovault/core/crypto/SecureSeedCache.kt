@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.core.crypto
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -25,10 +24,6 @@ import java.util.concurrent.ConcurrentHashMap
  * ```
  */
 class SecureSeedCache {
-
-    companion object {
-        private const val TAG = "SecureSeedCache"
-    }
 
     private val cache = ConcurrentHashMap<String, SecureByteArray>()
 
@@ -89,7 +84,6 @@ class SecureSeedCache {
             secureArray.asString(Charsets.UTF_8)
         } catch (_: IllegalStateException) {
             // SecureByteArray was already closed
-            AppLog.w(TAG) { "Attempted to read closed seed" }
             cache.remove(walletId)
             null
         }
@@ -122,12 +116,10 @@ class SecureSeedCache {
                     try {
                         secureArray.close()
                     } catch (e: Exception) {
-                        AppLog.w(TAG) { "Error closing SecureByteArray during clear: ${e.message}" }
                     }
                 }
                 // Then clear the map
                 cache.clear()
-                AppLog.d(TAG) { "Cleared and wiped $count seed(s) from cache" }
             }
         }
     }
@@ -138,7 +130,6 @@ class SecureSeedCache {
      */
     protected fun finalize() {
         if (cache.isNotEmpty()) {
-            AppLog.w(TAG) { "SecureSeedCache finalized with ${cache.size} seeds - should call clear() explicitly" }
             clear()
         }
     }

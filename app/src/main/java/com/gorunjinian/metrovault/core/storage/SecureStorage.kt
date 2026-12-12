@@ -15,7 +15,6 @@ import com.gorunjinian.metrovault.BuildConfig
 import com.gorunjinian.metrovault.core.crypto.KeyDerivation
 import com.gorunjinian.metrovault.core.crypto.LoginAttemptManager
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
@@ -136,7 +135,6 @@ class SecureStorage(private val context: Context) {
     private val loginAttemptManager = LoginAttemptManager(context)
 
     companion object {
-        private const val TAG = "SecureStorage"
         private const val PREFS_NAME = "metrovault_secure_prefs"
         private const val DECOY_PREFS_NAME = "metrovault_decoy_prefs"
         private const val KEY_PASSWORD_HASH = "password_hash"
@@ -242,10 +240,8 @@ class SecureStorage(private val context: Context) {
             val (record, masterKey) = createPasswordRecord(password)
             masterKey.fill(0)
             mainPrefs.edit { putString(KEY_PASSWORD_HASH, record.toStorageString()) }
-            AppLog.d(TAG) { "Password set" }
             true
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to set password: ${e.message}" }
             false
         }
     }
@@ -260,7 +256,6 @@ class SecureStorage(private val context: Context) {
 
         val match = matchPasswordRecords(password)
         if (match.main || match.duress) {
-            AppLog.w(TAG) { "Password cannot match existing password" }
             return false to PASSWORD_UNAVAILABLE
         }
 
@@ -268,10 +263,8 @@ class SecureStorage(private val context: Context) {
             val (record, masterKey) = createPasswordRecord(password)
             masterKey.fill(0)
             decoyPrefs.edit { putString(KEY_DECOY_PASSWORD_HASH, record.toStorageString()) }
-            AppLog.d(TAG) { "Password set" }
             true to null
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to set password: ${e.message}" }
             false to "Failed to save decoy password"
         }
     }
@@ -289,7 +282,6 @@ class SecureStorage(private val context: Context) {
      */
     fun setDuressPassword(password: String): Pair<Boolean, String?> {
         if (classifyPassword(password) != PasswordOwner.NONE) {
-            AppLog.w(TAG) { "Duress password cannot match a vault password" }
             return false to PASSWORD_UNAVAILABLE
         }
 
@@ -297,10 +289,8 @@ class SecureStorage(private val context: Context) {
             val (record, masterKey) = createPasswordRecord(password)
             masterKey.fill(0)
             mainPrefs.edit { putString(KEY_DURESS_PASSWORD_HASH, record.toStorageString()) }
-            AppLog.d(TAG) { "Duress password set" }
             true to null
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to set duress password: ${e.message}" }
             false to "Failed to save duress password"
         }
     }
@@ -311,10 +301,8 @@ class SecureStorage(private val context: Context) {
     fun removeDuressPassword(): Boolean {
         return try {
             mainPrefs.edit { remove(KEY_DURESS_PASSWORD_HASH) }
-            AppLog.d(TAG) { "Duress password removed" }
             true
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to remove duress password: ${e.message}" }
             false
         }
     }
@@ -331,7 +319,6 @@ class SecureStorage(private val context: Context) {
         return try {
             PasswordHash.fromStorageString(stored)
         } catch (e: Exception) {
-            AppLog.e(TAG) { "Invalid stored password record: ${e.message}" }
             null
         }
     }
@@ -396,7 +383,6 @@ class SecureStorage(private val context: Context) {
                     return PasswordVerification(success = false, interrupted = true)
                 }
                 loginAttemptManager.resetAttempts()
-                AppLog.d(TAG) { "Password verified, session initialized" }
                 return PasswordVerification(success = true, isDecoy = isDecoy)
             }
 
@@ -502,7 +488,6 @@ class SecureStorage(private val context: Context) {
                 false to "Password change failed — no data was modified"
             }
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to change password: ${e.message}" }
             false to "Password change failed — no data was modified"
         }
     }
@@ -530,7 +515,6 @@ class SecureStorage(private val context: Context) {
                 false to "Password change failed — no data was modified"
             }
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to change password: ${e.message}" }
             false to "Password change failed — no data was modified"
         }
     }
@@ -559,7 +543,6 @@ class SecureStorage(private val context: Context) {
             DuressSession.decoyPrefs.edit { putString(KEY_DECOY_PASSWORD_HASH, record.toStorageString()) }
             true to null
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to change duress-session password: ${e.message}" }
             false to "Password change failed — no data was modified"
         }
     }
@@ -635,7 +618,6 @@ class SecureStorage(private val context: Context) {
                     // blob was already unreadable before the change. Preserve it
                     // unchanged rather than blocking the password change.
                     unreadableBlobs++
-                    AppLog.w(TAG) { "Blob undecryptable with verified old key - preserving as-is" }
                     continue
                 }
                 try {
@@ -650,7 +632,6 @@ class SecureStorage(private val context: Context) {
             // Safety net: if NOTHING decrypted while blobs exist, something is
             // systematically wrong - abort rather than orphan an entire vault.
             if (totalBlobs > 0 && reEncrypted.isEmpty()) {
-                AppLog.e(TAG) { "All $totalBlobs blobs failed to decrypt - aborting password change" }
                 return false
             }
 
@@ -658,7 +639,6 @@ class SecureStorage(private val context: Context) {
             val editor = prefs.edit().putString(passwordKey, newRecord.toStorageString())
             reEncrypted.forEach { (prefKey, encrypted) -> editor.putString(prefKey, encrypted) }
             if (!editor.commit()) {
-                AppLog.e(TAG) { "SharedPreferences commit failed during password change" }
                 return false
             }
 
@@ -668,10 +648,6 @@ class SecureStorage(private val context: Context) {
             // one step, so a lock in between cannot reopen the session.
             sessionKeyManager.rollSession(oldEncKey, newMasterKey)
 
-            AppLog.d(TAG) {
-                "Password changed (${reEncrypted.size} blobs re-encrypted" +
-                        (if (unreadableBlobs > 0) ", $unreadableBlobs unreadable preserved" else "") + ")"
-            }
             return true
         } finally {
             oldMasterKey?.fill(0)
@@ -694,10 +670,8 @@ class SecureStorage(private val context: Context) {
             val prefs = if (isDecoy) decoyPrefs else mainPrefs
             prefs.edit { putString("wallet_meta_${metadata.id}", metadata.toJson()) }
             updateWalletIndex(metadata.id, isDecoy)
-            AppLog.d(TAG) { "Saved wallet metadata" }
             true
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to save metadata: ${e.message}" }
             false
         }
     }
@@ -711,7 +685,6 @@ class SecureStorage(private val context: Context) {
             val json = prefs.getString("wallet_meta_$walletId", null) ?: return null
             WalletMetadata.fromJson(json)
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to load metadata: ${e.message}" }
             null
         }
     }
@@ -728,7 +701,6 @@ class SecureStorage(private val context: Context) {
                 val json = prefs.getString("wallet_meta_$id", null) ?: return@mapNotNull null
                 id to WalletMetadata.fromJson(json)
             } catch (e: Exception) {
-                AppLog.e(TAG) { "Failed to load metadata: ${e.message}" }
                 null
             }
         }.toMap()
@@ -761,10 +733,8 @@ class SecureStorage(private val context: Context) {
             val encoded = Base64.encodeToString(encrypted, Base64.NO_WRAP)
             prefs.edit { putString("wallet_key_${key.keyId}", encoded) }
             updateKeyIndex(key.keyId, isDecoy)
-            AppLog.d(TAG) { "Saved wallet key" }
             true
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to save wallet key: ${e.message}" }
             false
         } finally {
             plaintext?.fill(0)  // Wipe sensitive plaintext from memory
@@ -785,7 +755,6 @@ class SecureStorage(private val context: Context) {
             val json = String(decrypted)
             WalletKeys.fromJson(json)
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to load wallet key: ${e.message}" }
             null
         }
     }
@@ -813,7 +782,6 @@ class SecureStorage(private val context: Context) {
     fun deleteWalletKey(keyId: String, isDecoy: Boolean): Boolean {
         val references = getWalletsReferencingKey(keyId, isDecoy)
         if (references.isNotEmpty()) {
-            AppLog.w(TAG) { "Cannot delete key: still referenced by ${references.size} wallet(s)" }
             return false
         }
 
@@ -826,10 +794,8 @@ class SecureStorage(private val context: Context) {
             currentIds.remove(keyId)
             prefs.edit { putStringSet(KEY_KEY_IDS, currentIds) }
 
-            AppLog.d(TAG) { "Deleted wallet key" }
             true
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to delete wallet key: ${e.message}" }
             false
         }
     }
@@ -905,10 +871,8 @@ class SecureStorage(private val context: Context) {
             currentIds.remove(walletId)
             prefs.edit { putStringSet(KEY_WALLET_IDS, currentIds) }
 
-            AppLog.d(TAG) { "Deleted wallet" }
             true
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to delete wallet: ${e.message}" }
             false
         }
     }
@@ -962,7 +926,6 @@ class SecureStorage(private val context: Context) {
                 VaultPadding.apply(decoy, plan.decoy)
                 if (BuildConfig.DEBUG) checkPadding()
             } catch (e: Exception) {
-                AppLog.e(TAG, e) { "Padding the vault files failed: ${e.message}" }
             }
         }
     }
@@ -1006,9 +969,7 @@ class SecureStorage(private val context: Context) {
             .eachCount()
 
         if (rawShapes(PREFS_NAME) == rawShapes(DECOY_PREFS_NAME)) {
-            AppLog.d(TAG) { "Vault files padded to the same shape" }
         } else {
-            AppLog.w(TAG) { "Vault files differ in shape after padding" }
         }
     }
 
@@ -1048,7 +1009,6 @@ class SecureStorage(private val context: Context) {
         } finally {
             sessionKey.fill(0)
         }
-        AppLog.w(TAG) { "Duress session started" }
     }
 
     /**
@@ -1079,7 +1039,6 @@ class SecureStorage(private val context: Context) {
         }
         if (!hasResidue) return false
 
-        AppLog.w(TAG) { "No main password but residual data found - wiping" }
         wipeAllData()
         return true
     }
@@ -1120,7 +1079,6 @@ class SecureStorage(private val context: Context) {
      */
     fun wipeAllData() {
         synchronized(PADDING_LOCK) {
-            AppLog.w(TAG) { "SECURITY WIPE: Wiping all application data" }
 
             // Any fake session is over too; its RAM stores go with it
             DuressSession.end()
@@ -1128,11 +1086,9 @@ class SecureStorage(private val context: Context) {
             try {
                 // Clear all main vault data
                 persistentMainPrefs.edit(commit = true) { clear() }
-                AppLog.d(TAG) { "Main vault data wiped" }
 
                 // Clear all decoy vault data
                 persistentDecoyPrefs.edit(commit = true) { clear() }
-                AppLog.d(TAG) { "Decoy vault data wiped" }
 
                 // Clear user preferences. This goes
                 // through the same cached SharedPreferences instance every
@@ -1147,25 +1103,19 @@ class SecureStorage(private val context: Context) {
                         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
                     )
                     userPrefs.edit(commit = true) { clear() }
-                    AppLog.d(TAG) { "User preferences wiped" }
                 } catch (e: Exception) {
-                    AppLog.e(TAG) { "Error clearing user prefs: ${e.message}" }
                 }
 
                 // Reset login attempts
                 loginAttemptManager.resetAttempts()
-                AppLog.d(TAG) { "Login attempts reset" }
 
                 // Remove the (now empty) files from disk
                 deleteDataFiles()
 
                 // Clear session
                 sessionKeyManager.clearSession()
-                AppLog.d(TAG) { "Session cleared" }
 
-                AppLog.w(TAG) { "SECURITY WIPE: Complete - all data has been permanently deleted" }
             } catch (e: Exception) {
-                AppLog.e(TAG, e) { "Error during security wipe: ${e.message}" }
                 // Even if there's an error, try to clear as much as possible
                 try {
                     persistentMainPrefs.edit(commit = true) { clear() }
@@ -1200,7 +1150,6 @@ class SecureStorage(private val context: Context) {
             for (entry in entries) {
                 if (entry.deleteRecursively()) deleted++
             }
-            AppLog.d(TAG) { "Deleted $deleted/${entries.size} entries under ${dir.name}" }
         }
     }
 }

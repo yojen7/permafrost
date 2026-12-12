@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.domain.manager
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.crypto.SecureSeedCache
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import kotlinx.coroutines.Dispatchers
@@ -27,8 +26,6 @@ class PassphraseManager(
     private val bitcoinService: BitcoinService
 ) {
     companion object {
-        private const val TAG = "PassphraseManager"
-
         /** What a passphrase entry says when the wallet's key can't be read. */
         private const val UNREADABLE = "This wallet's key couldn't be read."
 
@@ -89,9 +86,7 @@ class PassphraseManager(
 
     private fun storeSessionSeed(keyId: String, seedHex: String, since: Long) {
         if (sessionSeeds.store(keyId, seedHex, since)) {
-            AppLog.d(TAG) { "Session seed activated" }
         } else {
-            AppLog.d(TAG) { "Session ended while the seed was derived - not kept" }
         }
     }
 
@@ -125,7 +120,6 @@ class PassphraseManager(
                     ?: return@withContext null
                 walletKey.mnemonic.split(" ")
             } catch (e: Exception) {
-                AppLog.e(TAG) { "Failed to get mnemonic for wallet: ${e.message}" }
                 null
             }
         }
@@ -136,6 +130,5 @@ class PassphraseManager(
     fun clearAll() {
         val count = sessionSeeds.size
         sessionSeeds.clear()
-        AppLog.d(TAG) { "Cleared $count session seed(s)" }
     }
 }

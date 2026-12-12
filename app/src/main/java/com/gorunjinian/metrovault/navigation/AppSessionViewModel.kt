@@ -3,7 +3,6 @@ package com.gorunjinian.metrovault.navigation
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.domain.Wallet
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +47,6 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
      * left the composition by then.
      */
     suspend fun routeAfterSessionEnd(): String {
-        AppLog.d(TAG) { "No session - choosing between unlock and setup" }
         val provisioned = withContext(Dispatchers.IO) {
             if (secureStorage.hasMainPassword()) {
                 true
@@ -71,9 +69,5 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
     /** Wipe loaded wallet keys from memory when returning to Home (security). */
     fun onHomeOpened() {
         wallet.unloadAllWalletKeys()
-    }
-
-    private companion object {
-        private const val TAG = "AppSessionViewModel"
     }
 }

@@ -25,7 +25,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
@@ -332,7 +331,6 @@ fun AppNavigation(
     // and starts out null, so the destination itself is taken from the controller.
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(currentBackStackEntry) {
-        AppLog.d("AppNavigation") { "DESTINATION CHANGED: ${currentBackStackEntry?.destination?.route}" }
     }
     val route = currentBackStackEntry.let { tracked ->
         (navController.currentBackStackEntry ?: tracked)?.destination?.route

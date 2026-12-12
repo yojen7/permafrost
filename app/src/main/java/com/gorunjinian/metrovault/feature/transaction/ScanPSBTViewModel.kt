@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
@@ -22,8 +21,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private const val TAG = "ScanPSBTViewModel"
 
 /**
  * Appended to a refusal for missing previous transactions. Permafrost has no override: the way on
@@ -118,7 +115,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         work?.cancel()
         work = viewModelScope.launch {
             // Classifying outputs can scan the wallet's addresses, so both run off the main thread
-            val review = inBackground("Parsing the PSBT") {
+            val review = inBackground {
                 val details = wallet.getPsbtDetails(psbt) ?: return@inBackground null
                 val ownership = wallet.classifyPsbtOutputs(psbt, details.outputs.map { it.address })
                 Stage.Reviewing(
@@ -147,7 +144,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         setStage(review.copy(isSigning = true))
         work?.cancel()
         work = viewModelScope.launch {
-            val signing = inBackground("Signing") { wallet.signPsbt(review.psbt) }
+            val signing = inBackground { wallet.signPsbt(review.psbt) }
             setStage(outcome(review, signing))
         }
     }
@@ -159,7 +156,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
             null -> review.copy(error = "Something went wrong while signing. Try again.")
             is Wallet.PsbtSigningResult.Failure -> review.copy(error = signing.reviewMessage)
             is Wallet.PsbtSigningResult.Success -> {
-                val shown = inBackground("Drawing the signed PSBT") {
+                val shown = inBackground {
                     drawQr(signing.signedPsbt, state.density)
                         ?.let { qr -> Stage.Signed(signing, qr) }
                 }
@@ -185,7 +182,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         setStage(signed.copy(isDrawingQr = true))
         work?.cancel()
         work = viewModelScope.launch {
-            val qr = inBackground("Drawing the QR") { drawQr(signed.signing.signedPsbt, density) }
+            val qr = inBackground { drawQr(signed.signing.signedPsbt, density) }
             if (qr == null) {
                 setStage(signed.copy(error = QR_FAILED))
             } else {
@@ -204,15 +201,14 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     private fun setStage(stage: Stage) = _uiState.update { it.copy(stage = stage) }
 
     /**
-     * Runs [block] off the main thread. An exception is logged and becomes null, so its text never
-     * reaches the screen (release builds rename classes, and it means nothing to the user anyway).
+     * Runs [block] off the main thread. An exception becomes null, so its text never reaches the
+     * screen (release builds rename classes, and it means nothing to the user anyway).
      */
-    private suspend fun <T> inBackground(what: String, block: () -> T): T? = try {
+    private suspend fun <T> inBackground(block: () -> T): T? = try {
         withContext(Dispatchers.Default) { block() }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
-        AppLog.e(TAG, e) { "$what failed" }
+    } catch (_: Exception) {
         null
     }
 }

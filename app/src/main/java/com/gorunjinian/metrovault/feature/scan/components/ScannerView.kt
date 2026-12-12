@@ -22,7 +22,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.qr.configureForQRScanning
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession
@@ -32,8 +31,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
-
-private const val TAG = "ScannerView"
 
 /**
  * The camera scanner behind Sign PSBT. It owns the camera permission and lifecycle,
@@ -279,7 +276,6 @@ private fun CompoundBarcodeView.resumeSafely() {
     try {
         resume()
     } catch (e: Exception) {
-        AppLog.e(TAG, e) { "Failed to resume camera" }
     }
 }
 
@@ -287,6 +283,5 @@ private fun CompoundBarcodeView.pauseSafely() {
     try {
         pause()
     } catch (e: Exception) {
-        AppLog.e(TAG, e) { "Failed to pause camera" }
     }
 }

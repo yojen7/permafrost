@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtInput
 import com.gorunjinian.metrovault.data.model.PsbtOutput
@@ -11,7 +10,6 @@ import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
  * Handles PSBT analysis and details extraction for the review screen.
  */
 internal object PsbtAnalyzer {
-    private const val TAG = "PsbtAnalyzer"
 
     /**
      * Why Permafrost doesn't sign [psbt] because of an input it can't evaluate, or null. Every
@@ -31,7 +29,6 @@ internal object PsbtAnalyzer {
      * Extracts details from a PSBT for display purposes.
      */
     fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? {
-        AppLog.d(TAG) { "getPsbtDetails called, base64 length: ${psbtBase64.length}" }
         val psbt = try { PsbtUtils.parsePsbt(psbtBase64) } catch (_: Exception) { null } ?: return null
         return getPsbtDetails(psbt, isTestnet)
     }

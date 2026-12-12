@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.MnemonicCode
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
@@ -11,10 +10,6 @@ import java.security.SecureRandom
  * Handles mnemonic validation and fingerprint calculation, and the duress wallet's mnemonic.
  */
 class MnemonicService {
-
-    companion object {
-        private const val TAG = "MnemonicService"
-    }
 
     /**
      * Generates a BIP39 mnemonic from system randomness alone.
@@ -43,10 +38,8 @@ class MnemonicService {
      * Validates a BIP39 mnemonic phrase.
      */
     fun validateMnemonic(words: List<String>): Boolean {
-        // English wordlist only (SeedTextRules); no detail is logged, as it might hold a word
-        return SeedTextRules.isValidEnglishMnemonic(words).also { valid ->
-            if (!valid) AppLog.w(TAG) { "Mnemonic validation failed" }
-        }
+        // English wordlist only (SeedTextRules)
+        return SeedTextRules.isValidEnglishMnemonic(words)
     }
 
     /**
@@ -63,7 +56,6 @@ class MnemonicService {
             val masterPrivateKey = DeterministicWallet.generate(seed)
             BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
         } catch (_: Exception) {
-            AppLog.w(TAG) { "Failed to calculate fingerprint" }
             null
         } finally {
             // Securely wipe seed from memory

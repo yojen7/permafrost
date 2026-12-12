@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.core.crypto
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,8 +23,6 @@ import java.security.SecureRandom
 class SessionKeyManager private constructor() {
 
     companion object {
-        private const val TAG = "SessionKeyManager"
-
         @Volatile
         private var instance: SessionKeyManager? = null
 
@@ -72,7 +69,6 @@ class SessionKeyManager private constructor() {
     fun initializeSessionWithMasterKey(newMasterKey: ByteArray, generation: Long): Boolean {
         synchronized(lock) {
             if (generation != this.generation) {
-                AppLog.d(TAG) { "Session cleared while its key was derived - not starting it" }
                 return false
             }
             masterKey?.fill(0)
@@ -81,7 +77,6 @@ class SessionKeyManager private constructor() {
             walletEncryptionKey = KeyDerivation.deriveWalletEncryptionKey(newMasterKey)
             _isSessionActive.value = true
         }
-        AppLog.d(TAG) { "Session initialized" }
         return true
     }
 
@@ -112,7 +107,6 @@ class SessionKeyManager private constructor() {
             masterKey = newMasterKey.copyOf()
             walletEncryptionKey = KeyDerivation.deriveWalletEncryptionKey(newMasterKey)
         }
-        AppLog.d(TAG) { "Session moved to the new password's key" }
         return true
     }
 
@@ -151,7 +145,6 @@ class SessionKeyManager private constructor() {
      * Call this on logout, lock, or app termination.
      */
     fun clearSession() {
-        AppLog.d(TAG) { "Clearing session - wiping all keys" }
         synchronized(lock) {
             generation++
             _isSessionActive.value = false

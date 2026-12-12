@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.app
 
 import android.app.Application
 import com.gorunjinian.metrovault.core.crypto.SecureMemoryManager
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.domain.Wallet
 
 /**
@@ -10,10 +9,6 @@ import com.gorunjinian.metrovault.domain.Wallet
  * - Wallet singleton
  */
 class MetroVaultApplication : Application() {
-
-    companion object {
-        private const val TAG = "MetroVaultApplication"
-    }
 
     lateinit var wallet: Wallet
         private set
@@ -23,7 +18,6 @@ class MetroVaultApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        AppLog.d(TAG) { "MetroVault application starting" }
 
         // Initialize Wallet
         wallet = Wallet.getInstance(this)
@@ -31,13 +25,10 @@ class MetroVaultApplication : Application() {
         // Initialize SecureMemoryManager
         secureMemoryManager = SecureMemoryManager.initialize(this)
         secureMemoryManager.setWallet(wallet)
-
-        AppLog.d(TAG) { "Security components initialized" }
     }
 
     override fun onTerminate() {
         super.onTerminate()
-        AppLog.w(TAG) { "Application terminating - performing emergency wipe" }
 
         // Emergency wipe on app termination
         secureMemoryManager.performEmergencyWipe()

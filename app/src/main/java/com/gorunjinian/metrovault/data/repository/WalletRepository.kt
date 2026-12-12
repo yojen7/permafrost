@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.data.repository
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
@@ -32,9 +31,6 @@ class WalletRepository(
     // Lambda to get current isDecoyMode state (dynamic)
     private val getIsDecoyMode: () -> Boolean
 ) {
-    companion object {
-        private const val TAG = "WalletRepository"
-    }
 
     /**
      * Loads wallet metadata list for display.
@@ -44,10 +40,8 @@ class WalletRepository(
         try {
             val list = secureStorage.loadAllWalletMetadata(getIsDecoyMode())
             walletList.replaceAll(list)
-            AppLog.d(TAG) { "Loaded ${list.size} wallets" }
             true
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to load wallet list: ${e.message}" }
             false
         }
     }
@@ -71,13 +65,11 @@ class WalletRepository(
                 // Load key material from WalletKey (a wallet has exactly one keyId)
                 val keyId = metadata.keyIds.firstOrNull()
                 if (keyId == null) {
-                    AppLog.e(TAG) { "No keyId found for wallet" }
                     return@withContext Pair(false, null)
                 }
 
                 val walletKey = secureStorage.loadWalletKey(keyId, getIsDecoyMode())
                 if (walletKey == null) {
-                    AppLog.e(TAG) { "Failed to load WalletKey for wallet" }
                     return@withContext Pair(false, null)
                 }
 
@@ -85,7 +77,6 @@ class WalletRepository(
                 // (mnemonic + the passphrase entered this visit); one without, from the stored seed
                 val seedToUse = if (metadata.hasPassphrase) {
                     passphraseManager.getSessionSeed(walletId, getIsDecoyMode()) ?: run {
-                        AppLog.e(TAG) { "The wallet's passphrase must be entered first" }
                         return@withContext Pair(false, null)
                     }
                 } else {
@@ -102,7 +93,6 @@ class WalletRepository(
                 // The seed must be this wallet's: another one would show another wallet's keys
                 // and addresses under this wallet's name
                 if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
-                    AppLog.e(TAG) { "The seed's fingerprint isn't the wallet's; not opened" }
                     return@withContext Pair(false, null)
                 }
 
@@ -115,10 +105,8 @@ class WalletRepository(
                 )
 
                 walletStates[walletId] = walletState
-                AppLog.d(TAG) { "Wallet loaded" }
                 Pair(true, walletState)
             } catch (e: Exception) {
-                AppLog.e(TAG, e) { "Failed to load wallet: ${e.message}" }
                 Pair(false, null)
             }
         }
@@ -152,10 +140,8 @@ class WalletRepository(
                 secureStorage.deleteKeyIfUnreferenced(keyId, getIsDecoyMode())
             }
 
-            AppLog.d(TAG) { "Wallet deleted" }
             deleted
         } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to delete wallet: ${e.message}" }
             false
         }
     }
@@ -173,11 +159,9 @@ class WalletRepository(
                 if (secureStorage.updateWalletMetadata(updated, getIsDecoyMode())) {
                     walletList.replace(updated)
                     walletStates[walletId]?.rename(newName)
-                    AppLog.d(TAG) { "Wallet renamed" }
                     true
                 } else false
             } catch (e: Exception) {
-                AppLog.e(TAG, e) { "Failed to rename wallet: ${e.message}" }
                 false
             }
         }
@@ -190,7 +174,6 @@ class WalletRepository(
     fun unloadWallet(walletId: String) {
         walletStates[walletId]?.wipe()
         walletStates.remove(walletId)
-        AppLog.d(TAG) { "Wallet unloaded" }
     }
 
     /**
@@ -203,7 +186,6 @@ class WalletRepository(
         walletStates.values.forEach { it.wipe() }
         walletStates.clear()
         passphraseManager.clearAll()  // Clear all passphrase-derived seeds
-        AppLog.d(TAG) { "Wiped $count wallet key(s) + session seeds from memory" }
     }
 
     /**
@@ -216,7 +198,6 @@ class WalletRepository(
         walletStates.values.forEach { it.wipe() }
         walletStates.clear()
         walletList.clear()
-        AppLog.d(TAG) { "Full session wipe: $keyCount keys + $metadataCount metadata cleared" }
     }
 
 }

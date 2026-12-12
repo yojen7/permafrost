@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.manager
 
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 
 /**
@@ -13,9 +12,6 @@ class WalletSessionManager(
     private val secureStorage: SecureStorage,
     private val passphraseManager: PassphraseManager
 ) {
-    companion object {
-        private const val TAG = "WalletSessionManager"
-    }
 
     var isDecoyMode: Boolean = false
         private set
@@ -27,7 +23,6 @@ class WalletSessionManager(
      */
     fun setSession(isDecoy: Boolean) {
         this.isDecoyMode = isDecoy
-        AppLog.d(TAG) { "Session set" }
     }
 
     /**
@@ -40,7 +35,6 @@ class WalletSessionManager(
         passphraseManager.clearAll()
         secureStorage.clearSession()
         onUnloadWallets()
-        AppLog.d(TAG) { "Session cleared" }
     }
 
     /**
@@ -50,7 +44,6 @@ class WalletSessionManager(
      * @param onClearSession Callback to clear the full session
      */
     fun emergencyWipe(onClearSession: () -> Unit) {
-        AppLog.w(TAG) { "EMERGENCY WIPE - Clearing all wallet data from memory" }
         passphraseManager.clearAll()
         onClearSession()
     }

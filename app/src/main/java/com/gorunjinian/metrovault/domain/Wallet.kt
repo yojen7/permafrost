@@ -3,7 +3,6 @@ package com.gorunjinian.metrovault.domain
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.Stable
-import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.vaultovich.ScriptType
@@ -97,8 +96,6 @@ class   Wallet(context: Context) : WalletPassphrases {
         private set(_) { /* no-op, managed by sessionManager */ }
 
     companion object {
-        private const val TAG = "Wallet"
-
         @SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: Wallet? = null
@@ -206,10 +203,8 @@ class   Wallet(context: Context) : WalletPassphrases {
     fun setActiveWallet(walletId: String): Boolean {
         return if (walletStates.containsKey(walletId)) {
             activeWalletId = walletId
-            AppLog.d(TAG) { "Active wallet set" }
             true
         } else {
-            AppLog.w(TAG) { "Cannot set active: wallet not loaded" }
             false
         }
     }

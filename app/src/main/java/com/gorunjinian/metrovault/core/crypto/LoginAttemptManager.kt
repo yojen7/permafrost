@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 
 import android.os.SystemClock
 import androidx.core.content.edit
-import com.gorunjinian.metrovault.core.logging.AppLog
 
 /**
  * Enforces rate limiting on login attempts to prevent brute force attacks
@@ -28,7 +27,6 @@ class LoginAttemptManager(context: Context) {
     )
 
     companion object {
-        private const val TAG = "LoginAttemptManager"
         internal const val PREFS_NAME = "login_attempts"
         private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
         private const val KEY_LOCKOUT_UNTIL = "lockout_until"
@@ -83,9 +81,7 @@ class LoginAttemptManager(context: Context) {
         }
 
         if (isPermanent) {
-            AppLog.w(TAG) { "SECURITY: Permanent lockout triggered after $newAttempts attempts" }
         } else {
-            AppLog.w(TAG) { "Failed attempt #$newAttempts. Locked out for ${delay / 1000}s" }
         }
 
         return lockoutUntil
@@ -130,7 +126,6 @@ class LoginAttemptManager(context: Context) {
      */
     fun resetAttempts() {
         prefs.edit(commit = true) { clear() }
-        AppLog.d(TAG) { "Login attempts reset after successful authentication" }
     }
 
     /**
