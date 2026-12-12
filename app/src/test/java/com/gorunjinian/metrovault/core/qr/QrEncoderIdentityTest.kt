@@ -3,8 +3,6 @@ package com.gorunjinian.metrovault.core.qr
 import com.gorunjinian.metrovault.core.qr.zxing.common.ErrorCorrectionLevel
 import com.gorunjinian.metrovault.core.qr.zxing.decoder.QrDecoder
 import com.gorunjinian.metrovault.core.qr.zxing.encoder.QrEncoder
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.UREncoder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,7 +27,7 @@ import java.util.Base64
  */
 class QrEncoderIdentityTest {
 
-    private companion object {
+    internal companion object {
         const val SIZE = 768
 
         // The KAT kit (audit/kat/vectors/expected.json): wallet K1, the BIP-84 test mnemonic
@@ -46,13 +44,6 @@ class QrEncoderIdentityTest {
             ByteArray(3000).also { java.util.Random(20261211L).nextBytes(it) }
     }
 
-    /** The frames PSBTQREncoder shows for [psbt]: the first seqLen parts, upper case. */
-    private fun urFrames(psbt: ByteArray, density: QRDensity): List<String> {
-        val (max, min) = DensitySettings.getURFragmentLengths(density)
-        val encoder = UREncoder(UR.fromBytes(psbt, "crypto-psbt"), max, min, 0)
-        return List(encoder.seqLen) { encoder.nextPart().uppercase() }
-    }
-
     private fun payloads(): List<Pair<String, String>> {
         val list = arrayListOf(
             "descriptor-mainnet" to DESCRIPTOR_MAINNET,
@@ -62,7 +53,7 @@ class QrEncoderIdentityTest {
         )
         for ((name, psbt) in listOf("kat06" to Base64.getDecoder().decode(KAT06_SIGNED), "large" to LARGE_PSBT)) {
             for (density in QRDensity.entries) {
-                urFrames(psbt, density).forEachIndexed { i, frame ->
+                PSBTQREncoder.urFrames(psbt, density).forEachIndexed { i, frame ->
                     list += "ur-$name-${density.name.lowercase()}-${i + 1}" to frame
                 }
             }

@@ -25,6 +25,18 @@ object PSBTQREncoder {
     ): AnimatedQRResult? = generateURPsbtQRv1(psbt, size, foregroundColor, backgroundColor, density)
 
     /**
+     * The text of each frame [generateSmartPSBTQR] draws for [psbt] at [density], upper case:
+     * one single-part UR when the PSBT fits one fragment, else the fountain-coded parts 1 to
+     * seqLen, which the animation loops.
+     */
+    internal fun urFrames(psbt: ByteArray, density: QRDensity): List<String> {
+        val ur = UR.fromBytes(psbt, "crypto-psbt")
+        val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
+        val encoder = UREncoder(ur, maxFragmentLen, minFragmentLen, 0)
+        return List(if (encoder.isSinglePart()) 1 else encoder.seqLen) { encoder.nextPart().uppercase() }
+    }
+
+    /**
      * Generate QR code(s) in BC-UR v1 format (ur:crypto-psbt/) using URTools library.
      * Uses proper fountain codes for multi-frame encoding.
      * This is the legacy format for wider compatibility with BlueWallet, Sparrow, etc.
@@ -37,22 +49,11 @@ object PSBTQREncoder {
         density: QRDensity = QRDensity.MEDIUM
     ): AnimatedQRResult? {
         return try {
-            // Decode Base64 PSBT to bytes
-            val psbtBytes = Base64.decode(psbt, Base64.NO_WRAP)
+            val frameStrings = urFrames(Base64.decode(psbt, Base64.NO_WRAP), density)
 
-            // Create UR using "crypto-psbt" type (BC-UR v1) for legacy wallet compatibility
-            val ur = UR.fromBytes(psbtBytes, "crypto-psbt")
-
-            // Get fragment lengths based on selected density
-            val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
-
-            // Create encoder with fountain code support
-            val encoder = UREncoder(ur, maxFragmentLen, minFragmentLen, 0)
-
-            if (encoder.isSinglePart()) {
+            if (frameStrings.size == 1) {
                 // Single frame - simple case
-                val urString = encoder.nextPart()
-                val bitmap = QRCodeGenerator.generateQRCode(urString.uppercase(), size, foregroundColor, backgroundColor)
+                val bitmap = QRCodeGenerator.generateQRCode(frameStrings[0], size, foregroundColor, backgroundColor)
                 if (bitmap != null) {
                     AnimatedQRResult(
                         frames = listOf(bitmap),
@@ -63,15 +64,7 @@ object PSBTQREncoder {
                     null
                 }
             } else {
-                // Multi-frame with fountain codes
-                val seqLen = encoder.seqLen
-
-                val frameStrings = mutableListOf<String>()
-                repeat(seqLen) {
-                    frameStrings.add(encoder.nextPart().uppercase())
-                }
-
-                // Generate QR codes for all frames
+                // Multi-frame with fountain codes: generate QR codes for all frames
                 val bitmaps = QRCodeGenerator.generateConsistentQRCodes(frameStrings, size, foregroundColor, backgroundColor)
                 if (!bitmaps.isNullOrEmpty()) {
                     AnimatedQRResult(
