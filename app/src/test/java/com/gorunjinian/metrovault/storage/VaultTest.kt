@@ -398,9 +398,10 @@ class VaultTest {
             locker.join()
             lock()
             val now = nameIn(opened(MAIN))
-            if (wrote) assertEquals(name, now) else assertTrue(now == "main" || now!!.startsWith("round-"))
+            // The result matches the file: a write that reports false changed nothing
+            assertEquals(if (wrote) name else "main", now)
             // put the name back for the next round
-            t.sessions.current()!!.updateMetadata(wallet("main").metadata)
+            assertTrue(t.sessions.current()!!.updateMetadata(wallet("main").metadata))
             lock()
         }
     }
