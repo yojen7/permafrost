@@ -152,6 +152,11 @@ or (at your option) any later version (`GPL-3.0-or-later`). The full text is
 in [LICENSE.txt](./LICENSE.txt). It comes with no warranty, to the extent
 permitted by applicable law (sections 15 and 16 of the license).
 
+Permafrost's Bitcoin library is ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp),
+with [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) (Apache License 2.0). The few pieces of
+vaultovich it still uses are carried in `domain/bitcoin/carried` under vaultovich's Apache License
+2.0 ([LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt), [NOTICE](./NOTICE)).
+
 MetroVault's license and acknowledgments, as MetroVault's README gives them:
 
 > MetroVault is free software, licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). You are free to use, study, share, and modify it; any distributed derivative must remain free software under the same license. See [LICENSE.txt](./LICENSE.txt) for the full text.

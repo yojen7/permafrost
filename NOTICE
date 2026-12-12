@@ -15,3 +15,19 @@ There is no warranty, to the extent permitted by applicable law. See sections
 
 The libraries Permafrost uses are separate works under their own licenses.
 The app lists them in About, Libraries Used.
+
+The Bitcoin library is ACINQ's bitcoin-kmp, with secp256k1-kmp, under the
+Apache License 2.0. The files in
+app/src/main/java/com/gorunjinian/metrovault/domain/bitcoin/carried/ hold
+code carried from vaultovich 0.3.1 (commit
+bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), a fork of bitcoin-kmp, under the
+Apache License 2.0, whose text is in LICENSE-APACHE-2.0.txt. Each of those
+files names what it came from and what was changed. vaultovich's NOTICE:
+
+  Vaultovich
+  Copyright 2026 gorunjinian
+
+  This product includes software developed by ACINQ SAS.
+
+  Vaultovich is a fork of bitcoin-kmp (https://github.com/ACINQ/bitcoin-kmp),
+  Copyright 2014 ACINQ SAS, licensed under the Apache License, Version 2.0.
