@@ -477,8 +477,44 @@ class VaultTest {
         threeVaults()
         t.key.delete() // ... and then the process died
         assertEquals(Status.KeyLost, t.vault.status())
-        t.vault.wipe() // "Start over"
+        assertTrue("Start over", runBlocking { t.vault.startOver() })
         assertEquals(Status.Fresh, t.vault.status())
+    }
+
+    @Test
+    fun `Start over wipes when the key is gone, or refuses to start as lost`() {
+        for (lose in listOf<(FakeDeviceKey) -> Unit>({ it.lose() }, { it.invalidated = true }, { it.invalidatedAtBegin = true })) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            lose(t.key)
+            t.resetCounts()
+            assertTrue(runBlocking { t.vault.startOver() })
+            assertEquals("no prompt", 0, t.prompt.shown)
+            assertFalse(t.file.exists())
+            assertEquals(DeviceKey.State.ABSENT, t.key.state())
+            assertEquals(Status.Fresh, t.vault.status())
+        }
+    }
+
+    @Test
+    fun `Start over wipes nothing when the key works, or fails for now`() {
+        threeVaults()
+        val before = t.bytes()
+        val aborted = t.key.aborted.get()
+        t.resetCounts()
+        assertFalse("a working key", runBlocking { t.vault.startOver() })
+        assertEquals("its probe was aborted at once", aborted + 1, t.key.aborted.get())
+        assertEquals(0, t.key.finished.get())
+        t.key.failBegin = true
+        assertFalse("an operation that can't start for now", runBlocking { t.vault.startOver() })
+        t.key.failBegin = false
+        t.key.failState = true
+        assertFalse("a state that can't be read for now", runBlocking { t.vault.startOver() })
+        t.key.failState = false
+        assertEquals(0, t.prompt.shown)
+        assertArrayEquals(before, t.bytes())
+        assertEquals(Status.Ready, t.vault.status())
+        assertEquals("main", nameIn(opened(MAIN)))
     }
 
     @Test

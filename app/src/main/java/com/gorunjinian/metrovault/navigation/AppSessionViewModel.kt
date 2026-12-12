@@ -46,9 +46,13 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
      */
     suspend fun routeAfterSessionEnd(): String = withContext(Dispatchers.IO) { routeFor(vault.status()) }
 
-    /** "Start over" after the key was lost: wipe what is left, then setup (or why it can't run). */
+    /**
+     * "Start over" after the key was lost: wipe what is left, if a fresh look still finds the key lost
+     * ([com.gorunjinian.metrovault.core.storage.Vault.startOver]); then where the status leads: setup
+     * (or why it can't run) after a wipe, Unlock when the vault turned out to be fine.
+     */
     suspend fun startOver(): String = withContext(Dispatchers.IO) {
-        vault.wipe()
+        vault.startOver()
         routeFor(vault.status())
     }
 

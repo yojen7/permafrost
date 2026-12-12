@@ -368,6 +368,33 @@ class Vault(
         runCatching { appData.wipe() }
     }
 
+    /**
+     * "Start over" on the lost-key screen: a [wipe], but only when a fresh look still finds the key
+     * lost. That is the [status] saying KeyLost (a vault file and no key), or, with the status at Ready,
+     * a key that refuses to start an operation as lost: the Keystore key keeps its alias when it is
+     * invalidated, so only an operation finds out. The operation is aborted at once, before any prompt.
+     * A key that starts one, or an error that may pass, wipes nothing: a vault that would open is
+     * never wiped from there.
+     *
+     * @return whether it wiped
+     */
+    suspend fun startOver(): Boolean = gate.withLock {
+        val lost = when (status()) {
+            Status.KeyLost -> true
+            Status.Ready -> try {
+                deviceKey.begin().abort()
+                false
+            } catch (e: KeyLostException) {
+                true
+            } catch (e: Exception) {
+                false
+            }
+            else -> false
+        }
+        if (lost) wipe()
+        lost
+    }
+
     // ============================================================================================
     // Shared steps
     // ============================================================================================
