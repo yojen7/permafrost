@@ -95,6 +95,11 @@ class Vault(
         data object LockedOut : UnlockResult
         /** The app was locked meanwhile: nothing opened. */
         data object Interrupted : UnlockResult
+        /**
+         * There is no vault any more (a duress unlock wiped it, and the app was locked meanwhile, say):
+         * nothing tried. Where the app goes next is the [status]'s.
+         */
+        data object NoVault : UnlockResult
         data object KeyLost : UnlockResult
         /** The device key or the file could not be used: nothing counted. */
         data object Failed : UnlockResult
@@ -228,6 +233,7 @@ class Vault(
      * decoy unlock and zeroed for a main one. A cancelled prompt counts nothing.
      */
     suspend fun unlock(password: String, generation: Long): UnlockResult = gate.withLock {
+        if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         val file = readFile() ?: return UnlockResult.KeyLost
         if (deviceKey.state() != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
 

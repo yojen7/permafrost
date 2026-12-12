@@ -104,6 +104,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         object SetupInterrupted : AuthEvent()
         object DataWiped : AuthEvent()
         object KeyLost : AuthEvent()
+        /**
+         * Nothing opened, and the screen showing may no longer be the vault's (the vault was wiped
+         * while the app was locked, say): go where the vault's status says.
+         */
+        object Reroute : AuthEvent()
         data class Unsupported(val reason: UnsupportedReason) : AuthEvent()
     }
 
@@ -184,8 +189,14 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     _events.emit(AuthEvent.KeyLost)
                     ""
                 }
-                // Nothing was tried: the prompt was cancelled, or the app was locked meanwhile
-                UnlockResult.Cancelled, UnlockResult.Interrupted -> ""
+                // Nothing was tried: the prompt was cancelled
+                UnlockResult.Cancelled -> ""
+                // Nothing opened: the app was locked meanwhile, or there is no vault any more. A
+                // duress unlock wipes even when it is cut short, and then setup is next, not Unlock
+                UnlockResult.Interrupted, UnlockResult.NoVault -> {
+                    _events.emit(AuthEvent.Reroute)
+                    ""
+                }
                 UnlockResult.LockedOut -> "Too many wrong screen lock attempts. Try again later"
                 UnlockResult.Failed -> "Unlock the device and try again"
             }

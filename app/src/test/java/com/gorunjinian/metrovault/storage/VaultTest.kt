@@ -577,6 +577,19 @@ class VaultTest {
     }
 
     @Test
+    fun `after a duress unlock cut short by a lock, the next unlock finds no vault, not a lost key (review R2)`() {
+        threeVaults()
+        t.prompt.during = { lock() } // the app is paused as the prompt is confirmed
+        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
+        t.prompt.during = null
+        // The unlock screen may still be up; the user types again
+        t.resetCounts()
+        assertEquals(UnlockResult.NoVault, unlock(WRONG))
+        assertEquals("nothing tried", 0, t.prompt.shown)
+        assertEquals("and the status, which the app then follows, is setup", Status.Fresh, t.vault.status())
+    }
+
+    @Test
     fun `a lock during setup writes the vault but opens no session`() {
         var shown = 0
         t.prompt.during = { if (++shown == 2) lock() }

@@ -127,6 +127,17 @@ fun AppNavigation(
         }
     }
 
+    /**
+     * While no session is open: to the screen for the vault's status (Unlock, or setup when no
+     * vault is left), unless the app is on it already.
+     */
+    suspend fun moveForStatus() {
+        val target = sessionViewModel.routeAfterSessionEnd()
+        // Setup follows a wipe; this instance feeds every settings screen, so its cached values go too
+        if (target == Screen.SetupPassword.route) userPreferencesRepository.reload()
+        moveAfterSessionEnd(target, navController.currentDestination?.route)?.let { restartAt(it) }
+    }
+
     // Post-unlock decisions live in AppSessionViewModel; this collector turns its
     // events into NavController calls (the moves after a session ends are made below)
     LaunchedEffect(Unit) {
@@ -166,7 +177,9 @@ fun AppNavigation(
                     userPreferencesRepository.reload()
                     restartAt(Screen.SetupPassword.route)
                 },
-                onKeyLost = { restartAt(Screen.KeyLost.route) }
+                onKeyLost = { restartAt(Screen.KeyLost.route) },
+                // Nothing opened and the vault may be gone (a duress unlock cut short by a lock)
+                onReroute = { scope.launch { moveForStatus() } }
             )
         }
 
@@ -393,14 +406,7 @@ fun AppNavigation(
     // ends a duress session, the app still has to land on setup, with the session's residue wiped.
     LaunchedEffect(sessionActive, showNavHost) {
         if (sessionActive) return@LaunchedEffect
-        val target = sessionViewModel.routeAfterSessionEnd()
-        // Setup follows a wipe; this instance feeds every settings screen, so its cached values go too
-        if (target == Screen.SetupPassword.route) userPreferencesRepository.reload()
-        moveAfterSessionEnd(target, navController.currentDestination?.route)?.let { move ->
-            navController.navigate(move) {
-                popUpTo(0) { inclusive = true }
-            }
-        }
+        moveForStatus()
     }
 
     if (!showNavHost) {

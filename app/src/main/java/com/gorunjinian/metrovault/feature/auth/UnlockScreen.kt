@@ -37,7 +37,8 @@ fun UnlockScreen(
     viewModel: AuthViewModel = viewModel(),
     onUnlockSuccess: () -> Unit,
     onDataWiped: () -> Unit,
-    onKeyLost: () -> Unit
+    onKeyLost: () -> Unit,
+    onReroute: () -> Unit
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
@@ -89,6 +90,7 @@ fun UnlockScreen(
                 is AuthViewModel.AuthEvent.UnlockSuccess -> onUnlockSuccess()
                 is AuthViewModel.AuthEvent.DataWiped -> onDataWiped()
                 is AuthViewModel.AuthEvent.KeyLost -> onKeyLost()
+                is AuthViewModel.AuthEvent.Reroute -> onReroute()
                 else -> {}
             }
         }
