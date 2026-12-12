@@ -89,6 +89,9 @@ fun SetupPasswordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                // Drawn edge to edge: the end of the form, Set Up, scrolls clear of the
+                // navigation bar and the keyboard
+                .navigationBarsPadding()
                 .imePadding()
                 .padding(24.dp)
                 .padding(top = 48.dp),
