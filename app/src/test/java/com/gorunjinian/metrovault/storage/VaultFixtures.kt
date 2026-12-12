@@ -33,6 +33,13 @@ class FakeDeviceKey : DeviceKey {
     var invalidated = false
     var failFinish = false
 
+    /**
+     * Invalidated the way the Keystore key is: its alias stays, so [state] says PRESENT, and only
+     * [begin] finds out (Mac.init throws KeyPermanentlyInvalidatedException). [invalidated] is the
+     * form the interface allows but the real key never reports.
+     */
+    var invalidatedAtBegin = false
+
     /** state() and begin() throw what may pass (the Keystore not answering, say). */
     var failState = false
     var failBegin = false
@@ -66,6 +73,7 @@ class FakeDeviceKey : DeviceKey {
         if (refuseCreate) throw KeyRefusedException("refused")
         key = ByteArray(32).also { SecureRandom().nextBytes(it) }
         invalidated = false
+        invalidatedAtBegin = false
     }
 
     override fun delete() {
@@ -73,6 +81,7 @@ class FakeDeviceKey : DeviceKey {
         onDelete?.invoke()
         key = null
         invalidated = false
+        invalidatedAtBegin = false
     }
 
     /** Removes the key the way the platform does when the screen lock goes. */
@@ -83,7 +92,7 @@ class FakeDeviceKey : DeviceKey {
     override fun begin(): DeviceKey.Operation {
         if (failBegin) throw DeviceKeyException("not answering (test)")
         val k = key ?: throw KeyLostException()
-        if (invalidated) throw KeyLostException()
+        if (invalidated || invalidatedAtBegin) throw KeyLostException()
         begun.incrementAndGet()
         return object : DeviceKey.Operation {
             override val cryptoObject: BiometricPrompt.CryptoObject? = null

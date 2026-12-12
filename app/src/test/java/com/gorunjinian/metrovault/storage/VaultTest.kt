@@ -421,6 +421,21 @@ class VaultTest {
     }
 
     @Test
+    fun `the Keystore key's own loss, alias present and begin refusing, gives KeyLost at unlock and counts nothing`() {
+        threeVaults()
+        t.key.invalidatedAtBegin = true
+        assertEquals("the alias is still there: the status can't tell", Status.Ready, t.vault.status())
+        t.resetCounts()
+        for (password in listOf(MAIN, DECOY, DURESS, WRONG)) {
+            assertEquals(password, UnlockResult.KeyLost, unlock(password))
+        }
+        assertEquals("no prompt", 0, t.prompt.shown)
+        assertEquals("no key operation", 0, t.key.finished.get())
+        assertEquals("nothing counted", 0, t.failures())
+        assertTrue("the duress password wiped nothing", t.file.exists())
+    }
+
+    @Test
     fun `a key whose state or operation fails for now is a failure that may pass, not a lost key`() {
         threeVaults()
         t.key.failState = true
