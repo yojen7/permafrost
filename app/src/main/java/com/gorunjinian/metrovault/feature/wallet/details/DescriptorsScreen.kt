@@ -11,8 +11,7 @@ import com.gorunjinian.metrovault.core.ui.components.InfoCard
 import com.gorunjinian.metrovault.core.ui.components.InfoTone
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
-import com.gorunjinian.metrovault.core.ui.components.TapToCopyQRCard
+import com.gorunjinian.metrovault.core.ui.components.QRCard
 
 /**
  * The one export: the open account's public descriptor, `wpkh()` around the origin-qualified
@@ -23,14 +22,10 @@ import com.gorunjinian.metrovault.core.ui.components.TapToCopyQRCard
 @Composable
 fun DescriptorsScreen(
     wallet: Wallet,
-    userPreferencesRepository: UserPreferencesRepository,
     onBack: () -> Unit
 ) {
     val descriptor = remember { wallet.getExportDescriptor().orEmpty() }
     val accountPath = remember { wallet.getActiveDerivationPath().orEmpty() }
-    val label = "Watch-Only Descriptor"
-
-    val tapToCopyEnabled by userPreferencesRepository.tapToCopyEnabled.collectAsState()
 
     Scaffold(
         topBar = {
@@ -62,11 +57,9 @@ fun DescriptorsScreen(
                 textStyle = MaterialTheme.typography.bodyMedium
             )
 
-            TapToCopyQRCard(
+            QRCard(
                 data = descriptor,
-                clipboardLabel = label,
-                tapToCopyEnabled = tapToCopyEnabled,
-                contentDescription = "$label QR Code"
+                contentDescription = "Watch-only descriptor QR code"
             )
 
             Card(

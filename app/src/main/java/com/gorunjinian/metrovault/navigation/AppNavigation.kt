@@ -260,7 +260,6 @@ fun AppNavigation(
             
             AddressDetailScreen(
                 wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
                 address = address,
                 addressIndex = index,
                 isChange = isChange,
@@ -277,7 +276,6 @@ fun AppNavigation(
         composable(Screen.Descriptors.route) {
             DescriptorsScreen(
                 wallet = wallet,
-                userPreferencesRepository = userPreferencesRepository,
                 onBack = { navController.navigateBackOr(Screen.WalletDetails) }
             )
         }

@@ -62,9 +62,6 @@ class UserPreferencesRepository(context: Context) {
     private val _blackThemeEnabled = preference { getBoolean(KEY_BLACK_THEME_ENABLED, false) }
     val blackThemeEnabled: StateFlow<Boolean> = _blackThemeEnabled.asStateFlow()
 
-    private val _tapToCopyEnabled = preference { getBoolean(KEY_TAP_TO_COPY_ENABLED, false) }
-    val tapToCopyEnabled: StateFlow<Boolean> = _tapToCopyEnabled.asStateFlow()
-
     /**
      * Re-reads every preference from storage, discarding in-memory state.
      *
@@ -109,11 +106,6 @@ class UserPreferencesRepository(context: Context) {
         _blackThemeEnabled.value = enabled
     }
 
-    fun setTapToCopyEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_TAP_TO_COPY_ENABLED, enabled) }
-        _tapToCopyEnabled.value = enabled
-    }
-
     companion object {
         /** EncryptedSharedPreferences file name; the security wipe clears it by name. */
         internal const val PREFS_NAME = "metrovault_settings"
@@ -122,7 +114,6 @@ class UserPreferencesRepository(context: Context) {
         private const val KEY_QUICK_SHORTCUTS = "quick_shortcuts"
         private const val KEY_CUSTOM_UNLOCK_TITLE = "custom_unlock_title"
         private const val KEY_BLACK_THEME_ENABLED = "black_theme_enabled"
-        private const val KEY_TAP_TO_COPY_ENABLED = "tap_to_copy_enabled"
         const val THEME_LIGHT = "light"
         const val THEME_DARK = "dark"
         const val THEME_SYSTEM = "system"

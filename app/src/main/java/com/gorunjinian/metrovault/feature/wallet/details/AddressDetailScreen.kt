@@ -1,12 +1,10 @@
 package com.gorunjinian.metrovault.feature.wallet.details
 
 import android.graphics.Bitmap
-import android.widget.Toast
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme
@@ -14,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -22,23 +19,17 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.core.util.SecurityUtils
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 
 
 @Composable
 fun AddressDetailScreen(
     wallet: Wallet,
-    userPreferencesRepository: UserPreferencesRepository,
     address: String,
     addressIndex: Int,
     isChange: Boolean,
     onBack: () -> Unit
 ) {
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
-
-    val context = LocalContext.current
-    val tapToCopyEnabled by userPreferencesRepository.tapToCopyEnabled.collectAsState()
 
 
     // Generate QR code on background thread to avoid blocking UI animation
@@ -71,26 +62,10 @@ fun AddressDetailScreen(
                 modifier = Modifier.size(320.dp)
             ) {
                 if (qrBitmap != null) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (tapToCopyEnabled) {
-                                    Modifier.clickable {
-                                        SecurityUtils.copyToClipboard(
-                                            context = context,
-                                            label = "Bitcoin Address",
-                                            text = address,
-                                            sensitive = false
-                                        )
-                                        Toast.makeText(context, "Address copied to clipboard", Toast.LENGTH_SHORT).show()
-                                    }
-                                } else Modifier
-                            )
-                    ) {
+                    Card(modifier = Modifier.fillMaxSize()) {
                         Image(
                             bitmap = qrBitmap!!.asImageBitmap(),
-                            contentDescription = "QR Code - Tap to copy address",
+                            contentDescription = "Address QR code",
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -99,17 +74,7 @@ fun AddressDetailScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (tapToCopyEnabled) {
-                Text(
-                    text = "Tap QR code to copy address",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Text(
                 text = buildAnnotatedString {
