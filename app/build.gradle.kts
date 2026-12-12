@@ -211,9 +211,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.navigation.compose)
 
-    // BC-UR
-    implementation(libs.bcur.kotlin)
-
     // Coroutines
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.core)

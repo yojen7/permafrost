@@ -3,13 +3,6 @@ package com.gorunjinian.metrovault.scan
 import com.gorunjinian.bcur.Cbor
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
-import com.gorunjinian.bcur.registry.CryptoBip39
-import com.gorunjinian.bcur.registry.CryptoCoinInfo
-import com.gorunjinian.bcur.registry.CryptoHDKey
-import com.gorunjinian.bcur.registry.CryptoKeypath
-import com.gorunjinian.bcur.registry.pathcomponent.IndexPathComponent
-import com.gorunjinian.bcur.registry.pathcomponent.PairPathComponent
-import com.gorunjinian.bcur.registry.pathcomponent.WildcardPathComponent
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
@@ -154,7 +147,7 @@ class ScanPayloadClassifierTest {
     /**
      * This seed as a `ur:crypto-bip39`, and its BIP-84 account key as a `ur:crypto-hdkey` with
      * origin m/84'/0'/0' and the receive and change branches as children, as bcur-kotlin 1.1.0's
-     * registry writes them ([theSeedAndKeyUrsAreWhatBcurWrites]).
+     * registry wrote them (checked against it in commit 7d6c630e, while it was on the classpath).
      */
     private val seedUr = "ur:crypto-bip39/oeadlkiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtihhsidjlkpjyaoidihjtioonferd"
     private val accountKeyUr = "ur:crypto-hdkey/olaowkaxhdclaojoknidzcpssajtptrpfrcecfkkamykjtvtcsbtbdtkcfiyvyoetneeykwfnbnyndaahdcxgegunbpyclrhuomdlnnsglmooyhscfglaxrtwsfhykadgeswmowkeosskoghmhztahtaadehoeadaeaoaeamtaaddyoeadlncsghykaeykaeykaocyjksktnbkattaaddyoyadlslraewkadwklawkclrybwld"
@@ -314,27 +307,5 @@ class ScanPayloadClassifierTest {
             text(Base64.getEncoder().encodeToString(bytes))
             ScanPayloadClassifier.classify(AssembledQR.Ur(UR.fromBytes(bytes, "crypto-psbt"), isMultipart = false))
         }
-    }
-
-    /** The registry that wrote [seedUr] and [accountKeyUr]. */
-    @Test
-    fun theSeedAndKeyUrsAreWhatBcurWrites() {
-        assertEquals(seedUr, UREncoder.encode(CryptoBip39(words, "en").toUR()))
-        val hdKey = CryptoHDKey(
-            privateKey = false,
-            key = accountKey.extendedPublicKey.publickeybytes.toByteArray(),
-            chainCode = accountKey.chaincode.toByteArray(),
-            useInfo = CryptoCoinInfo(CryptoCoinInfo.Type.BITCOIN, CryptoCoinInfo.Network.MAINNET),
-            origin = CryptoKeypath(
-                listOf(IndexPathComponent(84, true), IndexPathComponent(0, true), IndexPathComponent(0, true)),
-                fingerprintHex.hexToByteArray()
-            ),
-            children = CryptoKeypath(
-                listOf(PairPathComponent(IndexPathComponent(0, false), IndexPathComponent(1, false)), WildcardPathComponent(false)),
-                null
-            ),
-            parentFingerprint = null
-        )
-        assertEquals(accountKeyUr, UREncoder.encode(hdKey.toUR()))
     }
 }
