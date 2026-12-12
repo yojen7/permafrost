@@ -107,7 +107,6 @@ class WalletRepository(
                     derivationPath = derivationPath,
                     fingerprint = walletResult.fingerprint,
                     masterPrivateKey = walletResult.masterPrivateKey,
-                    accountPrivateKey = walletResult.accountPrivateKey,
                     accountPublicKey = walletResult.accountPublicKey
                 )
 

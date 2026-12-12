@@ -26,6 +26,7 @@ import com.gorunjinian.vaultovich.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * No signature for a transaction that can never be valid: one with no outputs, or whose outputs
@@ -69,8 +70,7 @@ class PsbtSignerTransactionValidityTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = false, accountPath = accountPath,
+        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     private fun refusalsWithNothingSigned(result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>): List<InputSigningRefusal> {

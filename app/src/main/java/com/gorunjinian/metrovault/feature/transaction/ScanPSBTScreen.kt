@@ -82,9 +82,6 @@ fun ScanPSBTScreen(
                     signedQRResult = stage.qr,
                     isLoading = stage.isDrawingQr,
                     errorMessage = stage.error,
-                    alternativePathsUsed = stage.signing.alternativePathsUsed,
-                    addressLookupFallbackUsed = stage.signing.usedAddressLookupFallback,
-                    addressLookupInputIndices = stage.signing.addressLookupInputIndices,
                     refusals = stage.signing.refusals,
                     onScanAnother = viewModel::scanAgain,
                     onDone = onBack

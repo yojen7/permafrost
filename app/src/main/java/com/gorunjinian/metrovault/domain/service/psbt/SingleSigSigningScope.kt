@@ -16,12 +16,12 @@ import com.gorunjinian.vaultovich.ScriptType
  * `account/1/i` below [accountPath], each spending the single-key script of the wallet's address
  * type ([scriptType]) for that key.
  *
- * [PsbtSigner] finds keys anywhere under the master key: at the path a PSBT declares, by the sweep
- * of other standard paths, or by the address lookup. One seed can hold several wallets (accounts,
- * address types) and be a key of a multisig setup elsewhere, and a transaction names none of them,
- * so a key being the seed's does not make an input the open wallet's. The signer checks every key
- * it resolves here before it signs. An input outside the wallet, a multisig input among them, is
- * refused with the reason, and the wallet's own inputs are still signed.
+ * [PsbtSigner] finds keys anywhere under the master key, at the path a PSBT declares. One seed can
+ * hold several wallets (accounts) and be a key of a multisig setup elsewhere, and a transaction
+ * names none of them, so a key being the seed's does not make an input the open wallet's. The
+ * signer checks every key it resolves here before it signs. An input outside the wallet, a
+ * multisig input among them, is refused with the reason, and the wallet's own inputs are still
+ * signed.
  */
 class SingleSigSigningScope(
     private val accountPath: KeyPath,

@@ -35,6 +35,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * Sign PSBT's refusal of a BIP-322 `to_sign`, by its shape rather than by the PSBT's message field,
@@ -97,7 +98,7 @@ class MessageSigningShapeTest {
     private fun toSpend(text: String = message) = Bip322.toSpend(ByteVector(Script.write(Script.pay2wpkh(receiveKey.first))), text)
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, accountKey, ScriptType.P2WPKH, isTestnet = false, accountPath = accountPath,
+        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     @Test

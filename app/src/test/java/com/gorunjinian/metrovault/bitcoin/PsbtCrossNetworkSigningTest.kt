@@ -4,7 +4,6 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.Crypto
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.Global
 import com.gorunjinian.vaultovich.Input
@@ -25,14 +24,15 @@ import com.gorunjinian.vaultovich.TxOut
 import com.gorunjinian.vaultovich.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * A wallet signs only with keys of its own network.
  *
  * A transaction carries no network tag, so a signature made by a testnet wallet for the same
  * seed's `m/84'/0'/…` key is valid on mainnet, while the review screen renders every address as
- * `tb1…`. Stage 1 used to derive whatever path the PSBT declared under the wallet's fingerprint;
- * the alternative-path sweep and the address lookup already kept to the wallet's coin type.
+ * `tb1…`. The signer used to derive whatever path the PSBT declared under the wallet's
+ * fingerprint. A key on the other network's coin type is not used now.
  */
 class PsbtCrossNetworkSigningTest {
 
@@ -77,8 +77,7 @@ class PsbtCrossNetworkSigningTest {
     private fun signatureCount(psbt: Psbt, accountPath: String, scriptType: ScriptType, isTestnet: Boolean): Int {
         val path = KeyPath(accountPath)
         val result = PsbtSigner.signParsedPsbt(
-            psbt, master, master.derivePrivateKey(path), scriptType,
-            isTestnet = isTestnet, accountPath = path,
+            psbt, master, isTestnet = isTestnet, scope = SingleSigSigningScope(path, scriptType),
         )
         return when (result) {
             is Either.Left -> 0
@@ -108,10 +107,10 @@ class PsbtCrossNetworkSigningTest {
     }
 
     @Test
-    fun ourKeyDeclaredUnderTheOtherCoinTypeIsStillFoundOnTheWalletsNetwork() {
+    fun ourKeyDeclaredUnderTheOtherCoinTypeIsNotSigned() {
         // The coordinator rewrote the coin type of one of our mainnet keys: the declared path does
-        // not derive the declared key, and the sweep over the wallet's own coin type finds it.
+        // not derive the declared key, and no sweep looks for it elsewhere (P1)
         val psbt = p2wpkhSpend(keyPath = "m/84'/0'/0'/0/3", declaredPath = "m/84'/1'/0'/0/3")
-        assertEquals(1, signatureCount(psbt, "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
+        assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
     }
 }

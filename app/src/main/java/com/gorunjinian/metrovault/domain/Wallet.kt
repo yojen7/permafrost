@@ -19,6 +19,7 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
 import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
@@ -305,20 +306,9 @@ class   Wallet(context: Context) : WalletPassphrases {
         /**
          * Signing succeeded.
          * @property signedPsbt The signed PSBT in base64 format
-         * @property alternativePathsUsed List of alternative derivation paths used (for diagnostics)
-         * @property usedAddressLookupFallback true if Stage 3 (script-derivation address
-         *   lookup) fired for any input. When true, the incoming PSBT did not declare
-         *   the input via PSBT_IN_BIP32_DERIVATION with a matching fingerprint and
-         *   MetroVault matched it by deriving addresses from the seed. UI should
-         *   surface a non-blocking warning to the user.
-         * @property addressLookupInputIndices The input indices that were signed via
-         *   Stage 3 fallback. Empty when `usedAddressLookupFallback` is false.
          */
         data class Success(
             val signedPsbt: String,
-            val alternativePathsUsed: List<String> = emptyList(),
-            val usedAddressLookupFallback: Boolean = false,
-            val addressLookupInputIndices: List<Int> = emptyList(),
             /**
              * Inputs belonging to this wallet that MetroVault declined to sign. Non-empty means
              * the PSBT is only partially signed and the user must be told.
@@ -347,9 +337,11 @@ class   Wallet(context: Context) : WalletPassphrases {
      * no override. Single-input transactions don't need them; see `PsbtSigner.signParsedPsbt`.
      *
      * A PSBT shaped like a BIP-322 message-signing request is refused ([MessageSigningShape]),
-     * labeled as one or not: Permafrost signs no messages. The wallet signs only with the keys of
-     * its own account ([WalletSigningService.signSingleSig]); an input that needs another script,
-     * such as a multisig one, is refused.
+     * labeled as one or not: Permafrost signs no messages. A PSBT with an input that isn't native
+     * segwit is refused whole ([PsbtAnalyzer.unsupportedInputRefusal]): it can't be sized, and the
+     * fee rate isn't guessed. The wallet signs only inputs whose derivation entries name keys of its
+     * own account ([WalletSigningService.signSingleSig]); an input that needs another script, such
+     * as a multisig one, is refused.
      */
     fun signPsbt(psbtString: String): PsbtSigningResult {
         val parsed = PsbtUtils.parsePsbt(psbtString)
@@ -359,6 +351,10 @@ class   Wallet(context: Context) : WalletPassphrases {
         }
         if (parsed?.let(MessageSigningShape::matches) == true) {
             return PsbtSigningResult.Failure(WalletSigningService.SigningError.MESSAGE_SIGNING_REQUEST, MessageSigningShape.REFUSAL)
+        }
+        // Only native segwit inputs can be sized and evaluated; anything else is refused, not guessed
+        parsed?.let(PsbtAnalyzer::unsupportedInputRefusal)?.let {
+            return PsbtSigningResult.Failure(WalletSigningService.SigningError.UNSUPPORTED_INPUT, it)
         }
 
         if (activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } == null) {
@@ -379,9 +375,6 @@ class   Wallet(context: Context) : WalletPassphrases {
             is WalletSigningService.SigningResult.Success ->
                 PsbtSigningResult.Success(
                     signedPsbt = result.signedPsbt,
-                    alternativePathsUsed = result.alternativePathsUsed,
-                    usedAddressLookupFallback = result.usedAddressLookupFallback,
-                    addressLookupInputIndices = result.addressLookupInputIndices,
                     refusals = result.refusals,
                 )
             is WalletSigningService.SigningResult.Failure ->
@@ -397,6 +390,7 @@ class   Wallet(context: Context) : WalletPassphrases {
         val parsed = PsbtUtils.parsePsbt(psbtString)
         parsed?.let(SilentPaymentFieldGate::refusal)?.let { return it }
         if (parsed?.let(MessageSigningShape::matches) == true) return MessageSigningShape.REFUSAL
+        parsed?.let(PsbtAnalyzer::unsupportedInputRefusal)?.let { return it }
         return null
     }
 

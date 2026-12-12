@@ -38,6 +38,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * A witness program is decided by its bytes, as BIP-141 defines it: `OP_0` or `OP_1`..`OP_16`,
@@ -240,8 +241,7 @@ class WitnessProgramOutputTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = false, accountPath = accountPath,
+        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     private fun refusals(psbt: Psbt): List<InputSigningRefusal> {

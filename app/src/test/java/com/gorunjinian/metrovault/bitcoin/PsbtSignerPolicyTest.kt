@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * The previous-transaction rule for segwit v0 inputs as MetroVault applies it on top of
@@ -82,8 +83,7 @@ class PsbtSignerPolicyTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = true, accountPath = accountPath,
+        psbt, master, isTestnet = true, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     @Test

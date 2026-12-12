@@ -29,6 +29,7 @@ import com.gorunjinian.vaultovich.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * No signature for a transaction with an output whose script only looks like an address's: a
@@ -89,8 +90,7 @@ class PsbtSignerLookalikeOutputTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, accountKey, ScriptType.P2WPKH,
-        isTestnet = false, accountPath = accountPath,
+        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     private fun refusals(psbt: Psbt): List<InputSigningRefusal> {

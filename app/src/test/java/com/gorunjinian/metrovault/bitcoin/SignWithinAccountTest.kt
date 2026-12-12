@@ -130,8 +130,7 @@ class SignWithinAccountTest {
      */
     private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'") =
         PsbtSigner.signParsedPsbt(
-            psbt, master, master.derivePrivateKey(KeyPath(accountPath)), DerivationPaths.getScriptType(accountPath),
-            isTestnet = DerivationPaths.isTestnet(accountPath), accountPath = KeyPath(accountPath),
+            psbt, master, isTestnet = DerivationPaths.isTestnet(accountPath),
             scope = WalletSigningService.singleSigScope(accountPath),
         )
 
@@ -198,10 +197,11 @@ class SignWithinAccountTest {
     }
 
     @Test
-    fun aKeyTheSweepFindsInAnotherAccountIsRefused() {
-        // Declared under account 0, where it doesn't derive; the sweep finds it in account 1
+    fun aKeyDeclaredAtAPathThatDoesNotDeriveItIsNotSigned() {
+        // Declared under account 0, where it doesn't derive; no sweep looks for it elsewhere
         val result = sign(psbt(p2wpkhSpend("m/84'/0'/1'/0/3", declared = "m/84'/0'/0'/0/3")))
-        assertRefused("sweep", result, "m/84'/0'/1'/0/3")
+        assertEquals(emptyList<Int>(), signedInputs(result))
+        assertEquals(emptyList<InputSigningRefusal>(), refusals(result))
     }
 
     @Test
@@ -251,8 +251,8 @@ class SignWithinAccountTest {
 
     @Test
     fun theWalletsOwnCoinDeclaredWithAForeignEntryFirstIsSignedWithItsOwnKeyOnly() {
-        // The first entry is account 1's key and is refused; the address lookup still finds the
-        // coin among the wallet's own addresses
+        // The first entry is account 1's key, which the scope refuses; the second is the wallet's
+        // own, which the script pays, and it signs
         val own = "m/84'/0'/0'/0/0"
         val prevTx = prevTx(Script.pay2wpkh(key(own)))
         val result = sign(psbt(prevTx to witnessInput(prevTx, claim("m/84'/0'/1'/0/0") + claim(own))))
@@ -319,15 +319,16 @@ class SignWithinAccountTest {
     }
 
     @Test
-    fun theFallbacksStillFindTheWalletsOwnKeys() {
-        // A coordinator that rewrote the account: the sweep finds the key in this wallet's account
+    fun theWalletsOwnCoinIsSignedOnlyWhenItsDerivationNamesItsKey() {
+        // A coordinator that rewrote the account: the declared path doesn't derive the key, and no
+        // sweep of other accounts finds it, so nothing is signed
         val swept = sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/3", declared = "m/84'/0'/5'/0/3")))
-        assertEquals(listOf(0), signedInputs(swept))
-        assertEquals(listOf("m/84'/0'/0'/0/3"), (swept as Either.Right).value.alternativePathsUsed)
+        assertEquals(emptyList<Int>(), signedInputs(swept))
+        assertEquals(emptyList<InputSigningRefusal>(), refusals(swept))
 
-        // No derivation entry: the address lookup finds it among this wallet's addresses
+        // No derivation entry: no search of the wallet's addresses finds it either
         val lookedUp = sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/2", declared = null)))
-        assertEquals(listOf(0), signedInputs(lookedUp))
-        assertEquals(listOf(0), (lookedUp as Either.Right).value.addressLookupInputIndices)
+        assertEquals(emptyList<Int>(), signedInputs(lookedUp))
+        assertEquals(emptyList<InputSigningRefusal>(), refusals(lookedUp))
     }
 }

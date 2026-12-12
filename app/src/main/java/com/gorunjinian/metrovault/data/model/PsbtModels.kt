@@ -15,12 +15,9 @@ data class PsbtDetails(
     // False when the outputs, or the inputs' declared amounts, add up to more than 21 million BTC
     // (see TransactionValidity.moneyTotal): the transaction can never be valid, and [fee] is null.
     val amountsInRange: Boolean = true,
-    val virtualSize: Int,  // Transaction size in virtual bytes (vBytes)
-    val isMultisig: Boolean = false,  // Whether this is a multisig transaction
-    val requiredSignatures: Int = 1,  // m in m-of-n multisig (or 1 for single-sig)
-    val totalSigners: Int = 1,        // n in m-of-n multisig (or 1 for single-sig)
-    val currentSignatures: Int = 0,   // Current number of signatures across all inputs
-    val isReadyToBroadcast: Boolean = false  // True if all inputs have sufficient signatures
+    // Transaction size in virtual bytes (vBytes); null when an input isn't native segwit and so
+    // can't be sized (PsbtSizeCalculator), in which case signing is refused, not guessed
+    val virtualSize: Int?
 )
 
 /**
@@ -30,9 +27,7 @@ data class PsbtInput(
     val address: String,
     val prevTxHash: String,
     val prevTxIndex: Int,
-    val value: Long,
-    val signatureCount: Int = 0,  // Number of signatures for this input
-    val isMultisig: Boolean = false  // Whether this input is multisig
+    val value: Long
 )
 
 /**
@@ -73,25 +68,13 @@ sealed interface PsbtOutputOwnership {
 
 /**
  * Result of PSBT signing operation.
- * Contains the signed PSBT and information about any alternative paths used.
  *
- * @property usedAddressLookupFallback true if Stage 3 (script-derivation fallback
- *   via buildAddressLookup) fired for any input. When true, the incoming PSBT
- *   did not correctly declare the input as belonging to this wallet via
- *   PSBT_IN_BIP32_DERIVATION — MetroVault matched it by deriving addresses
- *   from the loaded seed. Surfaces a user warning in the confirmation UI.
- * @property addressLookupInputIndices The input indices that were signed via
- *   Stage 3 fallback. Empty when `usedAddressLookupFallback` is false.
  * @property refusals Inputs that matched this wallet but which MetroVault declined to
  *   sign. Non-empty here means the PSBT is only *partially* signed — the user must be
  *   warned, since a partially-signed PSBT looks like a success otherwise.
  */
 data class SigningResult(
     val signedPsbt: String,
-    val usedAlternativePath: Boolean,
-    val alternativePathsUsed: List<String> = emptyList(),
-    val usedAddressLookupFallback: Boolean = false,
-    val addressLookupInputIndices: List<Int> = emptyList(),
     val refusals: List<InputSigningRefusal> = emptyList(),
 )
 

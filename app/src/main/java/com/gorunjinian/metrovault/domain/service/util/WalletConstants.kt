@@ -8,9 +8,9 @@ package com.gorunjinian.metrovault.domain.service.util
 object WalletConstants {
 
     /**
-     * Number of addresses to scan when looking for a matching address.
-     * Used by PsbtService for fallback address-based signing.
-     * Higher value = slower but covers wallets with more transaction history.
+     * Number of addresses on each branch to scan when deciding whether an output pays the wallet
+     * (`AddressService.checkAddressBelongsToWallet`). Higher value = slower but covers wallets with
+     * more transaction history.
      */
     const val SINGLE_SIG_ADDRESS_GAP = 2000
 }

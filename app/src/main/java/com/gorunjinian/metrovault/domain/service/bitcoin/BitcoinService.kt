@@ -88,14 +88,12 @@ class BitcoinService {
                 seed.fill(0)
             }
             val path = BitcoinUtils.parseDerivationPath(derivationPath)
-            val accountPrivateKey = masterPrivateKey.derivePrivateKey(path)
-            val accountPublicKey = accountPrivateKey.extendedPublicKey
+            val accountPublicKey = masterPrivateKey.derivePrivateKey(path).extendedPublicKey
 
             val fingerprint = BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
 
             DerivedWalletKeys(
                 masterPrivateKey = masterPrivateKey,
-                accountPrivateKey = accountPrivateKey,
                 accountPublicKey = accountPublicKey,
                 fingerprint = fingerprint
             )
@@ -122,15 +120,13 @@ class BitcoinService {
             AppLog.d(TAG) { "Master key generated" }
             val path = BitcoinUtils.parseDerivationPath(derivationPath)
             AppLog.d(TAG) { "Parsed derivation path" }
-            val accountPrivateKey = masterPrivateKey.derivePrivateKey(path)
-            val accountPublicKey = accountPrivateKey.extendedPublicKey
+            val accountPublicKey = masterPrivateKey.derivePrivateKey(path).extendedPublicKey
 
             val fingerprint = BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
             AppLog.d(TAG) { "Wallet created" }
 
             DerivedWalletKeys(
                 masterPrivateKey = masterPrivateKey,
-                accountPrivateKey = accountPrivateKey,
                 accountPublicKey = accountPublicKey,
                 fingerprint = fingerprint
             )
@@ -163,14 +159,10 @@ class BitcoinService {
     fun signPsbt(
         psbtBase64: String,
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        accountPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        scriptType: ScriptType,
-        isTestnet: Boolean = false,
-        accountPath: KeyPath,
-        scope: SingleSigSigningScope? = null,
-    ): Either<List<InputSigningRefusal>, SigningResult> = psbtService.signPsbt(
-        psbtBase64, masterPrivateKey, accountPrivateKey, scriptType, isTestnet, accountPath, scope
-    )
+        isTestnet: Boolean,
+        scope: SingleSigSigningScope,
+    ): Either<List<InputSigningRefusal>, SigningResult> =
+        psbtService.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope)
 
     fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? =
         psbtService.getPsbtDetails(psbtBase64, isTestnet)

@@ -225,22 +225,3 @@ internal object PsbtUtils {
         }
     }
 }
-
-/**
- * Internal data class for address key information used in PSBT signing.
- */
-internal data class AddressKeyInfo(
-    val changeIndex: Long,
-    val addressIndex: Long,
-    val publicKey: PublicKey
-)
-
-/**
- * Internal data class for input signature analysis results.
- */
-internal data class InputSignatureInfo(
-    val isMultisig: Boolean,
-    val requiredSignatures: Int,
-    val totalSigners: Int,
-    val currentSignatures: Int
-)

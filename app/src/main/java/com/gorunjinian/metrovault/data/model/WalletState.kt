@@ -12,7 +12,6 @@ class WalletState(
     val derivationPath: String,
     val fingerprint: String,
     private var masterPrivateKey: DeterministicWallet.ExtendedPrivateKey?,
-    private var accountPrivateKey: DeterministicWallet.ExtendedPrivateKey?,
     private var accountPublicKey: DeterministicWallet.ExtendedPublicKey?
 ) {
     private val lock = Any()
@@ -21,11 +20,6 @@ class WalletState(
     fun getMasterPrivateKey(): DeterministicWallet.ExtendedPrivateKey? = synchronized(lock) {
         checkNotWiped()
         masterPrivateKey
-    }
-
-    fun getAccountPrivateKey(): DeterministicWallet.ExtendedPrivateKey? = synchronized(lock) {
-        checkNotWiped()
-        accountPrivateKey
     }
 
     fun getAccountPublicKey(): DeterministicWallet.ExtendedPublicKey? = synchronized(lock) {
@@ -40,7 +34,6 @@ class WalletState(
     fun wipe() = synchronized(lock) {
         if (!isWiped) {
             masterPrivateKey = null
-            accountPrivateKey = null
             accountPublicKey = null
             isWiped = true
             System.gc()

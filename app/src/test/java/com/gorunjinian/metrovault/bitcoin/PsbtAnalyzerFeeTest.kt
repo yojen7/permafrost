@@ -71,7 +71,7 @@ class PsbtAnalyzerFeeTest {
         null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
     )
 
-    private fun details(coins: List<Coin>, inputs: List<Input>, outputAmounts: List<Long>): PsbtDetails {
+    private fun psbt(coins: List<Coin>, inputs: List<Input>, outputAmounts: List<Long>): Psbt {
         val tx = Transaction(
             2,
             coins.map { TxIn(it.outPoint, ByteVector.empty, 0xfffffffdL) },
@@ -79,8 +79,11 @@ class PsbtAnalyzerFeeTest {
             0
         )
         val outputs = tx.txOut.map { Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList()) }
-        val psbt = Psbt(Global(0, tx, emptyList(), emptyList()), inputs, outputs)
-        val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)
+        return Psbt(Global(0, tx, emptyList(), emptyList()), inputs, outputs)
+    }
+
+    private fun details(coins: List<Coin>, inputs: List<Input>, outputAmounts: List<Long>): PsbtDetails {
+        val details = PsbtAnalyzer.getPsbtDetails(psbt(coins, inputs, outputAmounts), isTestnet = false)
         assertNotNull("the analyzer returned no details", details)
         return details!!
     }
@@ -135,8 +138,9 @@ class PsbtAnalyzerFeeTest {
     }
 
     @Test
-    fun taprootOnlyFeeIsVerifiedWithoutPreviousTransactions() {
-        // A BIP-341 signature commits to every input's amount and script
+    fun taprootInputsAreNotExemptAndCantBeSized() {
+        // Permafrost doesn't read other signers' Taproot inputs: two of them without their previous
+        // transactions leave the fee unverified, the size unknown, and the PSBT refused
         val coins = (0..1).map { index ->
             val internalKey = XonlyPublicKey(key("m/86'/0'/0'/0/$index"))
             coin(Script.pay2tr(internalKey.outputKey(Crypto.TaprootTweak.NoScriptTweak).first), 100_000)
@@ -150,6 +154,49 @@ class PsbtAnalyzerFeeTest {
         val details = details(coins, inputs, listOf(199_000))
 
         assertEquals(1_000L, details.fee)
-        assertTrue(details.feeVerified)
+        assertFalse(details.feeVerified)
+        assertNull(details.virtualSize)
+    }
+
+    /** An input spending [coin] as a witness input, with no derivation and no previous transaction. */
+    private fun witnessInput(coin: Coin) = Input.WitnessInput.PartiallySignedWitnessInput(
+        coin.txOut, null, null, emptyMap(), emptyMap(),
+        null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+    )
+
+    @Test
+    fun aPsbtWithAnInputThatIsntNativeSegwitIsRefused() {
+        val ours = p2wpkhCoin(0, 100_000)
+        assertNull(PsbtAnalyzer.unsupportedInputRefusal(psbt(listOf(ours), listOf(p2wpkhInput(ours, 0, true)), listOf(99_000))))
+
+        val key = key("m/84'/0'/0'/0/5")
+        val others = listOf(
+            coin(Script.pay2pkh(key), 100_000),
+            coin(Script.pay2sh(Script.pay2wpkh(key)), 100_000),
+            coin(Script.pay2wsh(Script.createMultiSigMofN(1, listOf(key))), 100_000),
+            coin(Script.pay2tr(XonlyPublicKey(key).outputKey(Crypto.TaprootTweak.NoScriptTweak).first), 100_000),
+        )
+        for (other in others) {
+            val psbt = psbt(listOf(ours, other), listOf(p2wpkhInput(ours, 0, true), witnessInput(other)), listOf(199_000))
+            assertEquals(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL, PsbtAnalyzer.unsupportedInputRefusal(psbt))
+            assertNull(PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!.virtualSize)
+        }
+        // An input that doesn't say what it spends can't be sized either
+        val withoutUtxo = Input.PartiallySignedInputWithoutUtxo(
+            null, emptyMap(), emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+        )
+        val other = p2wpkhCoin(1, 100_000)
+        assertEquals(
+            PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL,
+            PsbtAnalyzer.unsupportedInputRefusal(psbt(listOf(ours, other), listOf(p2wpkhInput(ours, 0, true), withoutUtxo), listOf(199_000)))
+        )
+    }
+
+    @Test
+    fun nativeSegwitInputsAreSized() {
+        val (a, b) = listOf(p2wpkhCoin(0, 1_000_000), p2wpkhCoin(1, 1_000_000))
+        val details = details(listOf(a, b), listOf(p2wpkhInput(a, 0, true), p2wpkhInput(b, 1, true)), listOf(600_000, 395_000))
+        // Two P2WPKH inputs with estimated signatures and two P2WPKH outputs
+        assertEquals(209, details.virtualSize)
     }
 }
