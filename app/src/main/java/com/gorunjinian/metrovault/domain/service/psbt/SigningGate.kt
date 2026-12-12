@@ -1,7 +1,11 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.OutputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
+import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
+import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.psbt.Input
@@ -22,11 +26,12 @@ import fr.acinq.bitcoin.utils.Either
  * 4. keys of this seed for the other network ([networkRefusal]);
  * 5. each input: already finalized, not a coin of this wallet, or a sighash type other than
  *    SIGHASH_ALL;
- * 6. a transaction that can never be valid ([TransactionValidity]);
- * 7. a transaction of several inputs without every previous transaction ([FeeVerification]).
+ * 6. each output: one the PSBT passes off as this wallet's ([outputRefusals]);
+ * 7. a transaction that can never be valid ([TransactionValidity]);
+ * 8. a transaction of several inputs without every previous transaction ([FeeVerification]).
  *
  * The review asks it before it offers Sign, and [PsbtSigner] asks it again before it signs, so the
- * two can't disagree.
+ * two can't disagree. It decides from the PSBT, the master key and the signing scope alone.
  */
 internal object SigningGate {
 
@@ -49,6 +54,9 @@ internal object SigningGate {
         val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope) }
         val refused = keys.mapNotNull { it.left }
         if (refused.isNotEmpty()) return Either.Left(SigningRefusal.of(refused))
+
+        val outputs = outputRefusals(psbt, scope.account(master, fingerprint), scope)
+        if (outputs.isNotEmpty()) return Either.Left(SigningRefusal.ofOutputs(outputs))
 
         // No signature for a transaction that can never be valid; that is the reason to give,
         // before any missing previous transaction
@@ -85,6 +93,27 @@ internal object SigningGate {
             !namesOtherNetwork -> null
             isTestnet -> MAINNET_PSBT
             else -> TESTNET_PSBT
+        }
+    }
+
+    /**
+     * The outputs of [psbt] that stop signing, decided as the review flags them
+     * ([PsbtOutputClassifier.ownership], with the same `Psbt.verifyOutput` against the same
+     * [account], and the same gap scan): an output whose derivation entry names this seed's key but
+     * which pays no address of this wallet.
+     *
+     * The scan is run, in one pass, only for the outputs whose answer it can change: those whose
+     * entry names a key of this seed that doesn't derive the output. An output with no such entry is
+     * never refused (the scan would place it below the address index bound, or not at all), so it is
+     * not scanned; a Sparrow PSBT has no output of the other kind, and so costs no scan here.
+     */
+    internal fun outputRefusals(psbt: Psbt, account: SingleSigAccount, scope: SingleSigSigningScope): List<OutputSigningRefusal> {
+        val proofs = psbt.outputs.indices.map { psbt.verifyOutput(it, account) }
+        val scripts = psbt.global.tx.txOut.map { it.publicKeyScript }
+        val claimed = proofs.indices.filter { proofs[it] is OutputOwnership.Mismatch }.map { scripts[it] }.toSet()
+        val placed = if (claimed.isEmpty()) emptyMap() else scope.place(claimed, account)
+        return proofs.mapIndexedNotNull { index, proof ->
+            PsbtOutputClassifier.refusal(index, PsbtOutputClassifier.ownership(proof) { placed[scripts[index]] })
         }
     }
 

@@ -77,15 +77,81 @@ data class SigningResult(val signedPsbt: String)
  * @property message what the review shows, worded for the user
  * @property inputs the inputs that stop it, when the reason is theirs; empty for a reason that
  *   belongs to the whole transaction, such as silent-payment fields or the other network
+ * @property outputs the outputs that stop it, when the reason is theirs
  */
 data class SigningRefusal(
     val message: String,
     val inputs: List<InputSigningRefusal> = emptyList(),
+    val outputs: List<OutputSigningRefusal> = emptyList(),
 ) {
     companion object {
         /** The refusal for [inputs], described as [InputSigningRefusal.describe] does. */
         fun of(inputs: List<InputSigningRefusal>): SigningRefusal =
             SigningRefusal(InputSigningRefusal.describe(inputs), inputs)
+
+        /** The refusal for [outputs], described as [OutputSigningRefusal.describe] does. */
+        fun ofOutputs(outputs: List<OutputSigningRefusal>): SigningRefusal =
+            SigningRefusal(OutputSigningRefusal.describe(outputs), outputs = outputs)
+    }
+}
+
+/**
+ * "Input #2", "Inputs #0 and #3", or "Inputs #0 to #3" for a run of three or more, for the [noun]
+ * "Input" or "Output".
+ */
+private fun numberedLabel(noun: String, indices: List<Int>): String {
+    val contiguous = indices.size >= 3 && indices.zipWithNext().all { (a, b) -> b == a + 1 }
+    return when {
+        indices.size == 1 -> "$noun #${indices[0]}"
+        contiguous -> "${noun}s #${indices.first()} to #${indices.last()}"
+        else -> "${noun}s " + indices.dropLast(1).joinToString(", ") { "#$it" } + " and #${indices.last()}"
+    }
+}
+
+/**
+ * Why Permafrost won't sign a transaction because of one of its outputs: an output the PSBT passes
+ * off as this wallet's, decided as the review decides it (`PsbtOutputClassifier`), so the review's
+ * flag on an output and the refusal always agree.
+ *
+ * Like [InputSigningRefusal]: an index-free [detail], [message] for one output, and [describe] for
+ * a list, one paragraph per distinct reason naming every output it applies to.
+ */
+sealed class OutputSigningRefusal {
+    abstract val outputIndex: Int
+
+    /** Plain-language explanation of the reason alone, with no reference to which output. */
+    abstract val detail: String
+
+    /** Plain-language explanation for this one output, shown to the user verbatim. */
+    val message: String get() = "Output #$outputIndex: $detail"
+
+    /** What [describe] groups by. */
+    internal open val groupKey: String get() = detail
+
+    /** The paragraph for [count] outputs that share this [groupKey], with this one as the example. */
+    internal open fun groupDetail(count: Int): String = detail
+
+    /**
+     * A derivation entry of the output names a key of this wallet's seed, but the output doesn't pay
+     * this wallet: not that key on the wallet's own branches, nor any address the gap scan finds.
+     * This is how an attacker's address passed off as change looks.
+     */
+    data class ClaimMismatch(override val outputIndex: Int) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
+                "Permafrost won't sign a transaction that passes off another address as the wallet's own."
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "The PSBT marks these outputs as this wallet's, but they don't pay this wallet. " +
+                "Permafrost won't sign a transaction that passes off other addresses as the wallet's own."
+    }
+
+    companion object {
+        /** One paragraph per distinct reason, each naming every output it applies to, in first-seen order. */
+        fun describe(refusals: List<OutputSigningRefusal>): String =
+            refusals.groupBy { it.groupKey }.values.joinToString("\n\n") { group ->
+                "${numberedLabel("Output", group.map { it.outputIndex })}: ${group.first().groupDetail(group.size)}"
+            }
     }
 }
 
@@ -232,18 +298,8 @@ sealed class InputSigningRefusal {
          */
         fun describe(refusals: List<InputSigningRefusal>): String =
             refusals.groupBy { it.groupKey }.values.joinToString("\n\n") { group ->
-                "${inputsLabel(group.map { it.inputIndex })}: ${group.first().groupDetail(group.size)}"
+                "${numberedLabel("Input", group.map { it.inputIndex })}: ${group.first().groupDetail(group.size)}"
             }
-
-        /** "Input #2", "Inputs #0 and #3", or "Inputs #0 to #3" for a run of three or more. */
-        private fun inputsLabel(indices: List<Int>): String {
-            val contiguous = indices.size >= 3 && indices.zipWithNext().all { (a, b) -> b == a + 1 }
-            return when {
-                indices.size == 1 -> "Input #${indices[0]}"
-                contiguous -> "Inputs #${indices.first()} to #${indices.last()}"
-                else -> "Inputs " + indices.dropLast(1).joinToString(", ") { "#$it" } + " and #${indices.last()}"
-            }
-        }
 
         /**
          * Maps bitcoin-kmp's [UpdateFailure] onto a user-facing refusal. The signing gate

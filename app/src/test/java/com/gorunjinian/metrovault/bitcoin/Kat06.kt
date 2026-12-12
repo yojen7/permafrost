@@ -62,21 +62,22 @@ internal object Kat06 {
         mapOf(key to KeyPathWithMaster(fingerprint, accountPath.append(listOf(branch, index))))
 
     /**
-     * kat-06 with output [index] paying [script] instead, declared with [claims] (none: no entry),
-     * and its amount [amount] when given. The input, and so its amount, stays as it is.
+     * [base] (kat-06) with output [index] paying [script] instead, declared with [claims] (none: no
+     * entry), and its amount [amount] when given. The input, and so its amount, stays as it is.
      */
     fun withOutput(
         index: Int,
         script: List<ScriptElt>,
         claims: Map<PublicKey, KeyPathWithMaster>,
         amount: Satoshi? = null,
+        base: Psbt = psbt,
     ): Psbt {
-        val tx = psbt.global.tx
+        val tx = base.global.tx
         val txOut = tx.txOut.toMutableList()
         txOut[index] = TxOut(amount ?: txOut[index].amount, script)
-        val outputs = psbt.outputs.toMutableList()
+        val outputs = base.outputs.toMutableList()
         outputs[index] = Output.WitnessOutput(null, null, claims, null, emptyMap(), emptyList())
-        return Psbt(psbt.global.copy(tx = tx.copy(txOut = txOut)), psbt.inputs, outputs)
+        return Psbt(base.global.copy(tx = tx.copy(txOut = txOut)), base.inputs, outputs)
     }
 
     /** kat-06 with its change paying this wallet's address [index] of [branch], declared truthfully or ([declared] false) not at all. */

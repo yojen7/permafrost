@@ -27,10 +27,8 @@ import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.KeyPath
 import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
 import fr.acinq.bitcoin.psbt.Psbt
-import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -318,9 +316,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
      *
      * Each input must be a coin of the wallet, and the PSBT must pass every gate of
      * `SigningGate`: no silent-payment fields, not shaped like a message-signing request, native
-     * segwit inputs only, keys of this network, and the previous transaction of every input when
-     * there are several. Otherwise nothing is signed and the reason is returned. There is no
-     * override.
+     * segwit inputs only, keys of this network, no output passed off as this wallet's, and the
+     * previous transaction of every input when there are several. Otherwise nothing is signed and
+     * the reason is returned. There is no override.
      */
     fun signPsbt(psbtString: String): PsbtSigningResult {
         if (activeWalletId?.let(::storedMetadata) == null) {
@@ -383,20 +381,16 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     /**
-     * `Psbt.verifyOutput` (carried from vaultovich) bound to the active wallet's account, resolved
-     * in the same order as [checkAddressBelongsToWallet]. Null when there is no account to verify
-     * against.
+     * `Psbt.verifyOutput` (carried from vaultovich) bound to the active wallet's account, as the
+     * signing gate binds it (`SingleSigSigningScope.account`). Null when there is no account to
+     * verify against.
      */
     private fun outputOwnershipCheck(psbt: Psbt): ((Int) -> OutputOwnership)? {
         val state = getActiveWalletState() ?: return null
         val master = state.getMasterPrivateKey() ?: return null
-        val accountKey = state.getAccountPublicKey() ?: return null
         val account = runCatching {
-            SingleSigAccount(
-                masterFingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey),
-                accountPath = KeyPath(state.derivationPath),
-                accountKey = accountKey,
-            )
+            WalletSigningService.singleSigScope(state.derivationPath)
+                .account(master, BitcoinUtils.computeFingerprintLong(master.publicKey))
         }.getOrNull() ?: return null
         return { index -> psbt.verifyOutput(index, account) }
     }

@@ -1,12 +1,15 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
+import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
+import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.psbt.Input
 import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.PrivateKey
-import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import fr.acinq.bitcoin.utils.Either
 
 /**
@@ -25,6 +28,22 @@ class SingleSigSigningScope(
     private val scriptType: ScriptType,
 ) {
     private val addressService = AddressService()
+
+    /**
+     * The wallet's account, as `Psbt.verifyOutput` checks an output against it: its account key,
+     * derived from [master] at [accountPath], under the seed's [fingerprint]. The review
+     * (`Wallet.classifyPsbtOutputs`) and the signing gate ([SigningGate]) both take it from here.
+     */
+    internal fun account(master: DeterministicWallet.ExtendedPrivateKey, fingerprint: Long): SingleSigAccount =
+        SingleSigAccount(fingerprint, accountPath, master.derivePrivateKey(accountPath).extendedPublicKey)
+
+    /**
+     * The gap scan the review runs for an output, for the signing gate: which of [scripts] are among
+     * the first `WalletConstants.SINGLE_SIG_ADDRESS_GAP` receive and change addresses of [account],
+     * in the wallet's script type, compared byte for byte, in one pass.
+     */
+    internal fun place(scripts: Set<ByteVector>, account: SingleSigAccount): Map<ByteVector, AddressCheckResult> =
+        addressService.findScripts(scripts, account.accountKey, scriptType)
 
     /**
      * The key that signs input [inputIndex], or why none may. The input must name exactly one key
