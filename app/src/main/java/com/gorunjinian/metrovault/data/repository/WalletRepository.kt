@@ -39,7 +39,8 @@ class WalletRepository(
     suspend fun loadWalletFull(walletId: String): Pair<Boolean, WalletState?> =
         withContext(Dispatchers.IO) {
             try {
-                val stored = sessions.current()?.wallet()?.takeIf { it.metadata.id == walletId }
+                val session = sessions.current() ?: return@withContext Pair(false, null)
+                val stored = session.wallet()?.takeIf { it.metadata.id == walletId }
                     ?: return@withContext Pair(false, null)
                 val metadata = stored.metadata
 
@@ -75,6 +76,14 @@ class WalletRepository(
                 )
 
                 walletStates[walletId] = walletState
+                // The session can end while the wallet is derived. Its close comes before the close
+                // listeners that empty walletStates: a state kept after they ran sees it closed here,
+                // and goes
+                if (!session.isOpen) {
+                    walletStates.remove(walletId, walletState)
+                    walletState.wipe()
+                    return@withContext Pair(false, null)
+                }
                 Pair(true, walletState)
             } catch (e: Exception) {
                 Pair(false, null)
