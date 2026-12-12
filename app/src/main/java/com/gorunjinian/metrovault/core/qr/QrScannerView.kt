@@ -248,7 +248,6 @@ class QrScannerView(context: Context, private val onCode: (String) -> Unit) :
                 }
             }
             val text = try {
-                // Dark on light, else light on dark
                 QrDecoder.decode(luminance, side, side)
             } catch (_: Exception) {
                 // A frame that breaks the decoder is skipped like one without a code

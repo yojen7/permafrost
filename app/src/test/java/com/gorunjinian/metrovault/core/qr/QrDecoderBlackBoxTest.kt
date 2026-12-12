@@ -13,7 +13,8 @@ import java.nio.file.Files
  * For each set and rotation (0, 90, 180 and 270 degrees, as ZXing's QRCodeBlackBoxNTestCase) it
  * finds which images decode to the text they hold, in two ways:
  *  - plain: dark on light only, as ZXing's QRCodeReader read an image;
- *  - scanner: plain, then the same binarized image inverted, as QrScannerView tries a frame.
+ *  - scanner: plain, then the same binarized image inverted, then turned a quarter, as
+ *    QrScannerView tries a frame.
  * The images that decode are checked against resources qr/blackbox-baseline.txt, measured on
  * ZXing 3.5.4 imported unmodified: every image there whose text is ASCII must still decode, and
  * none may misread (ZXing 3.5.4 misreads none). Permafrost reads ASCII payloads only, so the
@@ -26,8 +27,10 @@ class QrDecoderBlackBoxTest {
 
     private enum class Way { PLAIN, SCANNER }
 
-    private fun decode(image: Luminance, way: Way): String? =
-        QrDecoder.decode(image.bytes, image.width, image.height, alsoInverted = way == Way.SCANNER)
+    private fun decode(image: Luminance, way: Way): String? = when (way) {
+        Way.PLAIN -> QrDecoder.decodePlain(image.bytes, image.width, image.height)
+        Way.SCANNER -> QrDecoder.decode(image.bytes, image.width, image.height)
+    }
 
     /** The images of [set] whose text is ASCII, the ones in scope. */
     private fun asciiImages(set: String) = QrTestImages.images(set).filter { (_, text) -> text.all { it.code <= 0x7F } }

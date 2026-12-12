@@ -9,25 +9,42 @@ package com.gorunjinian.metrovault.core.qr.zxing.decoder
 object QrDecoder {
 
     /**
-     * The text of the QR code in [luminance], [width] by [height] samples row by row: dark on
-     * light, else light on dark. Null when none reads, or the image is under 40 by 40.
+     * The text of the QR code in [luminance], [width] by [height] samples row by row, or null
+     * when none reads or the image is under 40 by 40. Tried dark on light, then light on dark,
+     * then dark on light turned a quarter: ZXing's finder search stops at the first three finder
+     * patterns that agree, and data modules can form a false one that comes first in one
+     * orientation and not in the other.
      */
-    fun decode(luminance: ByteArray, width: Int, height: Int): String? = decode(luminance, width, height, true)
+    fun decode(luminance: ByteArray, width: Int, height: Int): String? {
+        val image = binarize(luminance, width, height) ?: return null
+        read(image)?.let { return it }
+        // The same binarized image inverted: no second binarization
+        image.flip()
+        read(image)?.let { return it }
+        return read(turned(image, inverted = true))
+    }
 
-    /** As [decode]; light-on-dark codes only when [alsoInverted]. */
-    internal fun decode(luminance: ByteArray, width: Int, height: Int, alsoInverted: Boolean): String? {
-        val image = try {
-            HybridBinarizer.binarize(luminance, width, height)
-        } catch (_: ReaderException) {
-            return null
+    /** Dark on light only, as ZXing's QRCodeReader reads an image: for the tests of ZXing's decoder. */
+    internal fun decodePlain(luminance: ByteArray, width: Int, height: Int): String? =
+        binarize(luminance, width, height)?.let(::read)
+
+    private fun binarize(luminance: ByteArray, width: Int, height: Int): BitMatrix? = try {
+        HybridBinarizer.binarize(luminance, width, height)
+    } catch (_: ReaderException) {
+        null
+    }
+
+    /** [image] turned a quarter clockwise, and inverted back when [inverted]. */
+    private fun turned(image: BitMatrix, inverted: Boolean): BitMatrix {
+        val width = image.width
+        val height = image.height
+        val turned = BitMatrix(height, width)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (image.get(x, y) != inverted) turned.set(height - 1 - y, x)
+            }
         }
-        return read(image) ?: if (alsoInverted) {
-            // The same binarized image inverted: no second binarization
-            image.flip()
-            read(image)
-        } else {
-            null
-        }
+        return turned
     }
 
     private fun read(image: BitMatrix): String? = try {

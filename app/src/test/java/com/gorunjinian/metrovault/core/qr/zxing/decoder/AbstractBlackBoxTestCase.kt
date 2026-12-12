@@ -21,7 +21,7 @@
 // pass and no metadata; and images whose text is not ASCII are skipped, since the decoder reads
 // ASCII payloads only (no Kanji, no Shift_JIS guessing). Then moved with the decoder: an image's
 // luminance is QrTestImages.luminance's (BufferedImageLuminanceSource's, byte for byte), read
-// by QrDecoder without its inverted retry, as ZXing's QRCodeReader read it.
+// by QrDecoder without its retries (inverted, turned), as ZXing's QRCodeReader read it.
 
 package com.gorunjinian.metrovault.core.qr.zxing.decoder
 
@@ -116,7 +116,7 @@ abstract class AbstractBlackBoxTestCase protected constructor(testBasePathSuffix
                 val rotation = testResults[x].rotation
                 val rotatedImage = rotateImage(image, rotation)
                 val luminance = QrTestImages.luminance(rotatedImage)
-                val resultText = QrDecoder.decode(luminance.bytes, luminance.width, luminance.height, false)
+                val resultText = QrDecoder.decodePlain(luminance.bytes, luminance.width, luminance.height)
                 if (resultText == null) {
                     log.fine(String.format("could not read at rotation %f", rotation))
                 } else if (check(resultText, rotation, expectedText)) {
