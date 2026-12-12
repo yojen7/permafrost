@@ -14,7 +14,9 @@ same.
 
 - The app ID is `io.github.yojen7.permafrost`, so Permafrost installs beside
   MetroVault and shares no data with it.
-- It needs Android 15 (API 35) or later.
+- It needs Android 15 (API 35) or later, a StrongBox secure element and a
+  screen lock (PIN or password). Without StrongBox, setup refuses; there is
+  no software fallback.
 - The Kotlin packages keep MetroVault's names (`com.gorunjinian.metrovault`),
   so its files map one to one onto MetroVault's.
 
@@ -62,11 +64,48 @@ same.
   view, and the one export is the account's `wpkh` descriptor as a QR code for
   Sparrow's Krux pane.
 - Biometric unlock, with its biometric duress wipe, and auto-open of the only
-  wallet. Unlocking takes the password.
+  wallet. Unlocking takes the password, then the screen lock.
+- MetroVault's storage: EncryptedSharedPreferences (and with it
+  `security-crypto`, Tink and gson), the stored password verifiers, the two
+  vault files and their padding. See "Seed storage" below.
+- The timed lockouts after wrong passwords, and the switch for the wipe
+  after wrong passwords: the wipe is always on.
+- Setting, changing or removing a decoy or duress password after setup.
+  Both are set at first setup or never; a session can change its own
+  password.
+- Delete Wallet: Delete All Wallets (Settings, Advanced) empties the vault.
 - Clipboard copy: nothing is ever copied.
 - Extras: no appearance settings (the app follows the system's light or dark
   mode), no wallet-card shortcuts, no drag-reorder, no White Paper, library
   list or quotes, and no debug logging.
+
+## Seed storage
+
+- One key in the StrongBox secure element, usable only after the screen
+  lock has been confirmed for that one operation, and only while the device
+  is unlocked. It is mixed into the password derivation: PBKDF2 of the app
+  password (600,000 iterations), then HMAC-SHA256 under the StrongBox key,
+  then HKDF to the key of a vault. Every password guess costs the screen
+  lock prompt and an operation of this device's secure element, and a copy
+  of the vault file can't be searched offline.
+- One file of one size with three slots. A slot is a vault, encrypted with
+  AES-256-GCM, or random bytes. No password verifier is stored.
+- Unlock: the app password, then the system's screen lock prompt, then all
+  three slots are tried.
+- First setup sets the app password and, optionally, a decoy password (it
+  opens a second, separate vault) and a duress password (typed at unlock, it
+  wipes everything, then opens a vault with a new wallet that looks like an
+  ordinary import). When one password
+  opens two vaults, the duress one wins, then the decoy, then the main one.
+- The tenth wrong app password since the last main unlock wipes everything.
+  A wipe deletes the StrongBox key first, then the files.
+- The vault is lost for good if the screen lock is removed, or reset without
+  the old one, on a system downgrade and on a factory reset. Changing the
+  PIN or password normally, or a system update, does not lose it. After a
+  loss, restore from the paper seed.
+- Camera access is asked for only while the app is locked, at setup and on
+  the unlock screen: the system's question pauses the app, and a pause locks
+  it.
 
 ## Seed text
 
@@ -82,7 +121,9 @@ wallet reads the same way:
 Build it yourself and sign it with your own key.
 
 ```bash
-# Debug build
+# Debug build: app ID io.github.yojen7.permafrost.debug, with a "DEBUG BUILD"
+# banner; on a device without StrongBox (an emulator) its key is not in
+# StrongBox, and the banner says so
 ./gradlew assembleDebug
 
 # Release build: the signing key comes from keystore.properties, or from the
@@ -95,7 +136,8 @@ Build it yourself and sign it with your own key.
 
 The files in `docs/` come from MetroVault and are not yet revised for
 Permafrost. Where they describe a feature listed above as removed, Permafrost
-does not have it.
+does not have it. Their storage, password, lockout, wipe and decoy sections
+describe MetroVault's; Permafrost's is "Seed storage" above.
 
 ## License
 

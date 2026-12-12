@@ -214,8 +214,8 @@ private fun SetupPasswords(viewModel: AuthViewModel, uiState: AuthViewModel.Setu
         Spacer(modifier = Modifier.height(16.dp))
         OptionalPassword(
             title = "Duress password",
-            description = "A password that, typed at unlock, wipes everything and opens an empty-looking " +
-                "vault. It can only be set now.",
+            description = "A password that, typed at unlock, wipes everything, then opens as if it " +
+                "were an ordinary password. It can only be set now.",
             checked = uiState.useDuress,
             onCheckedChange = viewModel::setUseDuress,
             enabled = !uiState.isProcessing
