@@ -124,6 +124,9 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     val slotTrials = AtomicInteger()
     var appWipes = 0
     var standInsMade = 0
+
+    /** Runs as the duress stand-in wallet is built, after the wipe. */
+    var onStandIn: (() -> Unit)? = null
     val file = File(dir, "vault")
 
     /** The counter in the file at each directory sync, in order (null: no file). */
@@ -144,7 +147,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         deviceKey = key,
         prompt = prompt,
         appData = AppData { appWipes++ },
-        standInWallet = { standInsMade++; wallet("stand-in") },
+        standInWallet = { standInsMade++; onStandIn?.invoke(); wallet("stand-in") },
         iterations = iterations,
         pbkdf2 = { password, salt, n -> pbkdf2Calls.incrementAndGet(); KeyDerivation.pbkdf2(password, salt, n) },
         openSlot = { k, aad, slot -> slotTrials.incrementAndGet(); VaultCrypto.open(k, aad, slot) },

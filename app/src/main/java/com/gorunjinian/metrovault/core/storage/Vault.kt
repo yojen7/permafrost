@@ -280,9 +280,12 @@ class Vault(
 
             return when {
                 duress != null -> {
-                    val interrupted = generation != sessions.generation()
                     wipe()
-                    if (interrupted) {
+                    // The wipe's own close moved the generation on by one. Any other move is a lock
+                    // since the user acted, before the wipe or during it; one during the stand-in's
+                    // build makes the open below refuse
+                    val afterWipe = sessions.generation()
+                    if (afterWipe != generation + 1) {
                         UnlockResult.Interrupted
                     } else {
                         // Nothing on disk behind it. It keeps the duress password's check tag, so the
@@ -290,7 +293,7 @@ class Vault(
                         val stored = runCatching { standInWallet() }.getOrNull()
                         val session = Open(-1, ByteArray(0), checkTag, Role.DURESS, VaultCrypto.body(stored), file.salt, file.iterations)
                         handedOver = true
-                        if (sessions.open(session, sessions.generation())) UnlockResult.Opened(session) else UnlockResult.Interrupted
+                        if (sessions.open(session, afterWipe)) UnlockResult.Opened(session) else UnlockResult.Interrupted
                     }
                 }
                 decoy != null -> {

@@ -554,6 +554,29 @@ class VaultTest {
     }
 
     @Test
+    fun `a lock while the duress unlock builds its stand-in opens no session (review R1)`() {
+        threeVaults()
+        // MainActivity.onPause -> emergencyWipe -> Sessions.close, after the match was found
+        t.onStandIn = { lock() }
+        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
+        assertNull("no session may be open after the lock", t.sessions.current())
+        assertFalse(t.sessions.isActive.value)
+        assertFalse("the duress match still wiped", t.file.exists())
+        assertEquals(DeviceKey.State.ABSENT, t.key.state())
+    }
+
+    @Test
+    fun `a lock while the duress unlock wipes opens no session`() {
+        threeVaults()
+        // The wipe deletes the key first: the lock lands there, before the wipe's own close
+        t.key.onDelete = { lock() }
+        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
+        assertNull(t.sessions.current())
+        assertEquals("no stand-in is built for a session that won't open", 0, t.standInsMade)
+        assertFalse(t.file.exists())
+    }
+
+    @Test
     fun `a lock during setup writes the vault but opens no session`() {
         var shown = 0
         t.prompt.during = { if (++shown == 2) lock() }
