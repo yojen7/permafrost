@@ -29,11 +29,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavHostController
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.data.model.QuickShortcut
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.navigation.Screen
 import com.gorunjinian.metrovault.navigation.navigateToUnlockAfterManualLock
-import com.gorunjinian.metrovault.navigation.openWalletFeature
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.feature.settings.SettingsContent
 import com.gorunjinian.metrovault.feature.wallet.list.WalletsListContent
@@ -58,7 +56,6 @@ fun HomeScreen(
     secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
     onCompleteMnemonic: () -> Unit,
-    onAppearanceSettings: () -> Unit,
     onSecuritySettings: () -> Unit,
     onAdvancedSettings: () -> Unit,
     onAbout: () -> Unit,
@@ -112,17 +109,6 @@ fun HomeScreen(
                 val loaded = wallet.openWallet(walletId)
                 if (loaded) {
                     navController.navigate(Screen.WalletDetails.route)
-                }
-            }
-        }
-    }
-
-    val onShortcutCallback = remember<(String, QuickShortcut) -> Unit>(wallet, navController, scope) {
-        { walletId, shortcut ->
-            scope.launch {
-                val loaded = wallet.openWallet(walletId)
-                if (loaded) {
-                    navController.openWalletFeature(wallet, shortcut.feature)
                 }
             }
         }
@@ -258,22 +244,15 @@ fun HomeScreen(
                 // nav through pageContentPadding
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (page) {
-                        0 -> {
-                            val filteredShortcuts = userPreferencesRepository.quickShortcuts.collectAsState().value
-
-                            WalletsListContent(
-                                wallet = wallet,
-                                secureStorage = secureStorage,
-                                isEditMode = isEditMode,
-                                quickShortcuts = filteredShortcuts,
-                                contentPadding = pageContentPadding,
-                                onWalletClick = onWalletClickCallback,
-                                onShortcut = onShortcutCallback
-                            )
-                        }
+                        0 -> WalletsListContent(
+                            wallet = wallet,
+                            secureStorage = secureStorage,
+                            isEditMode = isEditMode,
+                            contentPadding = pageContentPadding,
+                            onWalletClick = onWalletClickCallback
+                        )
                         1 -> SettingsContent(
                             contentPadding = pageContentPadding,
-                            onAppearanceSettings = onAppearanceSettings,
                             onSecuritySettings = onSecuritySettings,
                             onAdvancedSettings = onAdvancedSettings,
                             onCompleteMnemonic = onCompleteMnemonic,

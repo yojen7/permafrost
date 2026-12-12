@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
-/** A wallet feature, opened from Wallet Details or a wallet-card shortcut. */
+/** A wallet feature, opened from Wallet Details. */
 enum class WalletFeature {
     VIEW_ADDRESSES,
     SIGN_PSBT,

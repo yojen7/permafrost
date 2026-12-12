@@ -1,17 +1,11 @@
 package com.gorunjinian.metrovault.feature.wallet.list
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +16,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -38,10 +31,7 @@ import com.gorunjinian.metrovault.core.ui.dialogs.RenameDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.rememberPassphrasePromptState
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.data.model.DerivationPaths
-import com.gorunjinian.metrovault.data.model.QuickShortcut
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -61,17 +51,14 @@ fun WalletsListContent(
     wallet: Wallet,
     secureStorage: SecureStorage,
     isEditMode: Boolean = false,
-    quickShortcuts: List<QuickShortcut> = QuickShortcut.DEFAULT,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-    onWalletClick: (String) -> Unit,
-    onShortcut: (walletId: String, shortcut: QuickShortcut) -> Unit
+    onWalletClick: (String) -> Unit
 ) {
     val wallets by wallet.wallets.collectAsState()
     val view = LocalView.current
     var showRenameDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     val passphrasePrompt = rememberPassphrasePromptState(wallet)
     var errorMessage by remember { mutableStateOf("") }
-    var expandedWalletId by remember { mutableStateOf<String?>(null) }
 
     // Delete wallet dialog state (single state drives the reusable component)
     var walletToDelete by remember { mutableStateOf<WalletMetadata?>(null) }
@@ -160,8 +147,6 @@ fun WalletsListContent(
                             isTestnet = isWalletTestnet,
                             elevation = shadow,
                             isEditMode = isEditMode,
-                            isExpanded = !isEditMode && expandedWalletId == walletItem.id,
-                            quickShortcuts = quickShortcuts,
                             onClick = {
                                 if (!isDragging) {
                                     if (isEditMode) {
@@ -179,19 +164,6 @@ fun WalletsListContent(
                                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                     walletToDelete = walletItem
                                 }
-                            },
-                            onExpandClick = {
-                                if (!isEditMode) {
-                                    expandedWalletId = if (expandedWalletId == walletItem.id) null else walletItem.id
-                                }
-                            },
-                            onExpandSettled = {
-                                // Bring the quick actions out from under the floating nav
-                                scope.launch { lazyListState.revealItem(walletItem.id) }
-                            },
-                            onShortcutClick = { shortcut ->
-                                // A wallet with a passphrase asks for it first
-                                passphrasePrompt.open(walletItem) { onShortcut(walletItem.id, shortcut) }
                             },
                             modifier = if (isEditMode) {
                                 Modifier.draggableHandle(
@@ -270,33 +242,9 @@ fun WalletCard(
     isTestnet: Boolean = false,
     elevation: androidx.compose.ui.unit.Dp = 2.dp,
     isEditMode: Boolean = false,
-    isExpanded: Boolean = false,
-    quickShortcuts: List<QuickShortcut> = QuickShortcut.DEFAULT,
     onClick: () -> Unit,
-    onLongPress: () -> Unit = {},
-    onExpandClick: () -> Unit,
-    /** Called once each time the quick actions finish expanding (not when the card is composed already expanded). */
-    onExpandSettled: () -> Unit = {},
-    onShortcutClick: (QuickShortcut) -> Unit
+    onLongPress: () -> Unit = {}
 ) {
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (isExpanded) 180f else 0f,
-        label = "chevronRotation"
-    )
-
-    // Drives the quick actions so the end of the expand animation is observable. A card that
-    // re-enters composition already expanded (scrolled back into view) starts idle, and drop(1)
-    // skips that initial state, so only a real expansion reports back and scrolls the list.
-    val expandState = remember { MutableTransitionState(isExpanded) }
-    expandState.targetState = isExpanded
-    val currentOnExpandSettled by rememberUpdatedState(onExpandSettled)
-    LaunchedEffect(expandState) {
-        snapshotFlow { expandState.isIdle && expandState.currentState }
-            .drop(1)
-            .filter { it }
-            .collect { currentOnExpandSettled() }
-    }
-
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,50 +305,6 @@ fun WalletCard(
                         }
                     }
                 }
-
-                // Chevron button - hidden in edit mode
-                if (!isEditMode) {
-                    IconButton(onClick = onExpandClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_down),
-                            contentDescription = if (isExpanded) "Collapse" else "Expand",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(28.dp)
-                                .rotate(chevronRotation)
-                        )
-                    }
-                }
-            }
-
-            // Expandable quick actions - dynamic based on user preferences
-            AnimatedVisibility(
-                visibleState = expandState,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                Column {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        // Render shortcuts dynamically from preferences
-                        quickShortcuts.forEach { shortcut ->
-                            QuickActionButton(
-                                icon = shortcut.iconRes,
-                                label = shortcut.label,
-                                onClick = { onShortcutClick(shortcut) }
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -423,55 +327,5 @@ private fun WalletBadge(text: String, color: Color, contentColor: Color) {
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium
         )
-    }
-}
-
-/**
- * Scrolls just far enough that the whole item with [key] sits above the bottom content padding,
- * without pushing its top under the top edge. Does nothing when the item isn't laid out or
- * already fits.
- *
- * Item offsets are measured from the end of the top content padding, and [viewportEndOffset]
- * is likewise reduced by it, so the visible area runs from 0 to viewportEnd - afterContentPadding.
- */
-private suspend fun LazyListState.revealItem(key: Any) {
-    val info = layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return
-    val visibleEnd = info.viewportEndOffset - info.afterContentPadding
-    val overflow = item.offset + item.size - visibleEnd
-    if (overflow > 0 && item.offset > 0) {
-        // A card taller than the visible area keeps its header in view
-        animateScrollBy(minOf(overflow, item.offset).toFloat())
-    }
-}
-
-@Composable
-fun QuickActionButton(
-    icon: Int,
-    label: String,
-    onClick: () -> Unit
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = Modifier
-            .width(100.dp)
-            .height(60.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
-            )
-        }
     }
 }

@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.feature.auth
 
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -30,13 +29,11 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun UnlockScreen(
     viewModel: AuthViewModel = viewModel(),
-    userPreferencesRepository: UserPreferencesRepository,
     onUnlockSuccess: () -> Unit,
     onDataWiped: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val customUnlockTitle by userPreferencesRepository.customUnlockTitle.collectAsState()
 
     // Collect state from ViewModel
     val uiState by viewModel.unlockState.collectAsStateWithLifecycle()
@@ -108,9 +105,9 @@ fun UnlockScreen(
 
             // App Title with enhanced typography
             Text(
-                text = if (customUnlockTitle) "Don't Trust, Verify" else "Permafrost",
+                text = "Permafrost",
                 style = MaterialTheme.typography.displayMedium.copy(
-                    fontWeight = if (customUnlockTitle) FontWeight.Bold else FontWeight.ExtraBold,
+                    fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-1).sp
                 ),
                 color = MaterialTheme.colorScheme.primary

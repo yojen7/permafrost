@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import com.gorunjinian.metrovault.navigation.AppNavigation
 import com.gorunjinian.metrovault.core.ui.theme.MetroVaultTheme
 import com.gorunjinian.metrovault.core.util.SecurityUtils
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import android.view.View
@@ -52,47 +51,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val userPreferencesRepository by settingsViewModel.UserPreferencesRepository.collectAsState()
 
-            // Wait for UserPreferencesRepository to be initialized
-            // The splash screen should keep showing until this is ready
+            // Nothing is drawn until the preferences are loaded (see above)
             val prefs = userPreferencesRepository
             if (prefs != null) {
-                val themeMode by prefs.themeMode.collectAsState()
-                val blackThemeEnabled by prefs.blackThemeEnabled.collectAsState()
-                
-                val darkTheme = when (themeMode) {
-                    UserPreferencesRepository.THEME_LIGHT -> false
-                    UserPreferencesRepository.THEME_DARK -> true
-                    else -> isSystemInDarkTheme()
-                }
-
-                // Enable dynamic color (Material You) only when System theme is selected
-                val dynamicColor = themeMode == UserPreferencesRepository.THEME_SYSTEM
-
-                MetroVaultTheme(
-                    darkTheme = darkTheme,
-                    blackTheme = blackThemeEnabled,
-                    dynamicColor = dynamicColor
-                ) {
+                MetroVaultTheme {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        AppNavigation(
-                            userPreferencesRepository = prefs
-                        )
-                    }
-                }
-            } else {
-                // Show themed background while preferences load to prevent blank screen
-                MetroVaultTheme(
-                    darkTheme = true,
-                    dynamicColor = false
-                ) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
-                        // Empty: the splash screen stays up until the preferences are loaded
+                        AppNavigation(userPreferencesRepository = prefs)
                     }
                 }
             }

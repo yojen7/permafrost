@@ -15,7 +15,6 @@ import com.gorunjinian.metrovault.core.ui.components.SettingsSectionCard
 @Composable
 fun SettingsContent(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-    onAppearanceSettings: () -> Unit,
     onSecuritySettings: () -> Unit,
     onAdvancedSettings: () -> Unit,
     onCompleteMnemonic: () -> Unit,
@@ -26,15 +25,6 @@ fun SettingsContent(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            SettingsSectionCard(
-                icon = R.drawable.ic_pallete,
-                title = "Appearance",
-                description = "Theme and quick shortcuts",
-                onClick = onAppearanceSettings
-            )
-        }
-
         item {
             SettingsSectionCard(
                 icon = R.drawable.ic_shield_lock,

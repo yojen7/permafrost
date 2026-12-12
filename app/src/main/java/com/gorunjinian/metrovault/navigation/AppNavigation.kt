@@ -41,7 +41,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
-import com.gorunjinian.metrovault.feature.settings.AppearanceSettingsScreen
 import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
 import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
 import com.gorunjinian.metrovault.feature.settings.LibUsedScreen
@@ -93,7 +92,6 @@ sealed class Screen(val route: String) {
     object ScanPSBT : Screen("scan_psbt")
     object CompleteMnemonic : Screen("complete_mnemonic")
     object About : Screen("about")
-    object SettingsAppearance : Screen("settings_appearance")
     object SettingsSecurity : Screen("settings_security")
     object SettingsAdvanced : Screen("settings_advanced")
     object DifferentAccounts : Screen("different_accounts")
@@ -156,7 +154,6 @@ fun AppNavigation(
 
         composable(Screen.Unlock.route) {
             UnlockScreen(
-                userPreferencesRepository = userPreferencesRepository,
                 onUnlockSuccess = sessionViewModel::onUnlockSuccess,
                 onDataWiped = {
                     // Data was wiped due to failed login attempts - navigate to setup
@@ -180,7 +177,6 @@ fun AppNavigation(
                 secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onCompleteMnemonic = { navController.navigate(Screen.CompleteMnemonic.route) },
-                onAppearanceSettings = { navController.navigate(Screen.SettingsAppearance.route) },
                 onSecuritySettings = { navController.navigate(Screen.SettingsSecurity.route) },
                 onAdvancedSettings = { navController.navigate(Screen.SettingsAdvanced.route) },
                 onAbout = { navController.navigate(Screen.About.route) },
@@ -306,13 +302,6 @@ fun AppNavigation(
         composable(Screen.LibUsed.route) {
             LibUsedScreen(
                 onBack = { navController.navigateBackOr(Screen.About) }
-            )
-        }
-
-        composable(Screen.SettingsAppearance.route) {
-            AppearanceSettingsScreen(
-                userPreferencesRepository = userPreferencesRepository,
-                onBack = { navController.navigateBackOr(Screen.Home) }
             )
         }
 

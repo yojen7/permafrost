@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import androidx.core.content.edit
-import com.gorunjinian.metrovault.data.model.QuickShortcut
 
 /**
  * Repository for user preferences.
@@ -45,22 +44,8 @@ class UserPreferencesRepository(context: Context) {
         return flow
     }
 
-    private val _themeMode = preference { getString(KEY_THEME_MODE, THEME_SYSTEM) ?: THEME_SYSTEM }
-    val themeMode: StateFlow<String> = _themeMode.asStateFlow()
-
     private val _wipeOnFailedAttempts = preference { getBoolean(KEY_WIPE_ON_FAILED_ATTEMPTS, false) }
     val wipeOnFailedAttempts: StateFlow<Boolean> = _wipeOnFailedAttempts.asStateFlow()
-
-    private val _quickShortcuts = preference {
-        QuickShortcut.fromStorageString(getString(KEY_QUICK_SHORTCUTS, null))
-    }
-    val quickShortcuts: StateFlow<List<QuickShortcut>> = _quickShortcuts.asStateFlow()
-
-    private val _customUnlockTitle = preference { getBoolean(KEY_CUSTOM_UNLOCK_TITLE, false) }
-    val customUnlockTitle: StateFlow<Boolean> = _customUnlockTitle.asStateFlow()
-
-    private val _blackThemeEnabled = preference { getBoolean(KEY_BLACK_THEME_ENABLED, false) }
-    val blackThemeEnabled: StateFlow<Boolean> = _blackThemeEnabled.asStateFlow()
 
     /**
      * Re-reads every preference from storage, discarding in-memory state.
@@ -74,48 +59,14 @@ class UserPreferencesRepository(context: Context) {
         readers.forEach { it() }
     }
 
-    fun setThemeMode(mode: String) {
-        if (mode in listOf(THEME_LIGHT, THEME_DARK, THEME_SYSTEM)) {
-            prefs.edit { putString(KEY_THEME_MODE, mode) }
-            _themeMode.value = mode
-        }
-    }
-
     fun setWipeOnFailedAttempts(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_WIPE_ON_FAILED_ATTEMPTS, enabled) }
         _wipeOnFailedAttempts.value = enabled
     }
 
-    /**
-     * Sets the quick shortcuts for the expanded wallet card.
-     * Must be exactly 3 shortcuts.
-     */
-    fun setQuickShortcuts(shortcuts: List<QuickShortcut>) {
-        if (shortcuts.size != 3) return
-        prefs.edit { putString(KEY_QUICK_SHORTCUTS, QuickShortcut.toStorageString(shortcuts)) }
-        _quickShortcuts.value = shortcuts
-    }
-
-    fun setCustomUnlockTitle(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_CUSTOM_UNLOCK_TITLE, enabled) }
-        _customUnlockTitle.value = enabled
-    }
-
-    fun setBlackThemeEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_BLACK_THEME_ENABLED, enabled) }
-        _blackThemeEnabled.value = enabled
-    }
-
     companion object {
         /** EncryptedSharedPreferences file name; the security wipe clears it by name. */
         internal const val PREFS_NAME = "metrovault_settings"
-        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_WIPE_ON_FAILED_ATTEMPTS = "wipe_on_failed_attempts"
-        private const val KEY_QUICK_SHORTCUTS = "quick_shortcuts"
-        private const val KEY_CUSTOM_UNLOCK_TITLE = "custom_unlock_title"
-        private const val KEY_BLACK_THEME_ENABLED = "black_theme_enabled"
-        const val THEME_LIGHT = "light"
-        const val THEME_DARK = "dark"
-        const val THEME_SYSTEM = "system"
     }
 }

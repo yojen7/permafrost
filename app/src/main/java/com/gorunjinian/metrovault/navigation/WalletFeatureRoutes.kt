@@ -5,9 +5,8 @@ import com.gorunjinian.metrovault.data.model.WalletFeature
 import com.gorunjinian.metrovault.domain.Wallet
 
 /**
- * Open [feature] for the active wallet. Does nothing when no wallet is open or the feature is no
- * screen. Wallet Details and the wallet-card shortcuts both navigate through here, so they can't
- * disagree about where a feature leads.
+ * Open [feature] for the active wallet, from Wallet Details. Does nothing when no wallet is open
+ * or the feature is no screen.
  */
 fun NavHostController.openWalletFeature(wallet: Wallet, feature: WalletFeature) {
     if (wallet.getActiveWalletId() == null) return
@@ -21,6 +20,6 @@ internal fun WalletFeature.route(): String? = when (this) {
     WalletFeature.SIGN_PSBT -> Screen.ScanPSBT.route
     WalletFeature.EXPORT -> Screen.Descriptors.route
     WalletFeature.DIFFERENT_ACCOUNTS -> Screen.DifferentAccounts.route
-    // Acted on in place, never opened from Wallet Details or a shortcut
+    // Acted on in place, never opened from Wallet Details
     WalletFeature.DELETE -> null
 }

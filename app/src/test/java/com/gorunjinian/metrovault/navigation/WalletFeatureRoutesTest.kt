@@ -7,12 +7,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * Pins where each wallet feature leads. Wallet Details and the wallet-card shortcuts both go
- * through [route], so these are the destinations either entry point reaches.
+ * Pins where each wallet feature leads from Wallet Details, which goes through [route].
  */
 class WalletFeatureRoutesTest {
 
-    /** Features acted on inside a screen rather than opened from Wallet Details or a shortcut. */
+    /** Features acted on inside a screen rather than opened from Wallet Details. */
     private val notDestinations = setOf(
         WalletFeature.DELETE,
     )
