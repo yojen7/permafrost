@@ -12,7 +12,8 @@ import org.json.JSONObject
      * - A wallet has exactly 1 keyId reference
      *
      * SECURITY:
-     * - Stored as encrypted JSON (session key + EncryptedSharedPreferences)
+     * - Stored as JSON in the vault, with the wallet's metadata, inside its slot sealed with
+     *   AES-256-GCM (core/storage/VaultCrypto)
      * - Fingerprint stored to check the seed without deriving it again
      * - Label is user-facing only (not sensitive)
      *

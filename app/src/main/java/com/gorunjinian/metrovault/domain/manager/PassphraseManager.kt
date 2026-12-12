@@ -80,17 +80,12 @@ class PassphraseManager(
                 val entered = bitcoinService.calculateFingerprintFromSeed(seedHex)
                     ?: return@withContext UNREADABLE
                 fingerprintMismatch(entered, metadata.masterFingerprint)?.let { return@withContext it }
-                storeSessionSeed(keyId, seedHex, since)
+                // Not kept when the session ended meanwhile: the wallet then asks again
+                sessionSeeds.store(keyId, seedHex, since)
                 null
             } finally {
                 seedBytes.fill(0)
             }
-        }
-    }
-
-    private fun storeSessionSeed(keyId: String, seedHex: String, since: Long) {
-        if (sessionSeeds.store(keyId, seedHex, since)) {
-        } else {
         }
     }
 
