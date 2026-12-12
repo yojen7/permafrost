@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.feature.wallet.list
 
-import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,21 +11,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.core.ui.dialogs.DeleteWalletDialogs
 import com.gorunjinian.metrovault.core.ui.dialogs.InfoDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.PassphrasePrompt
 import com.gorunjinian.metrovault.core.ui.dialogs.RenameDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.rememberPassphrasePromptState
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.data.model.DerivationPaths
-import com.gorunjinian.metrovault.data.model.WalletMetadata
 
 /**
  * The vault's wallet list (a vault holds one wallet). [contentPadding] is applied inside the list
@@ -41,13 +37,9 @@ fun WalletsListContent(
     onWalletClick: (String) -> Unit
 ) {
     val wallets by wallet.wallets.collectAsState()
-    val view = LocalView.current
     var showRenameDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     val passphrasePrompt = rememberPassphrasePromptState(wallet)
     var errorMessage by remember { mutableStateOf("") }
-
-    // Delete wallet dialog state (single state drives the reusable component)
-    var walletToDelete by remember { mutableStateOf<WalletMetadata?>(null) }
     val scope = rememberCoroutineScope()
 
     if (wallets.isEmpty()) {
@@ -110,13 +102,6 @@ fun WalletsListContent(
                             // Normal mode: navigate to wallet details
                             passphrasePrompt.open(walletItem) { onWalletClick(walletItem.id) }
                         }
-                    },
-                    onLongPress = {
-                        // Long press to delete wallet (only when not in edit mode)
-                        if (!isEditMode) {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            walletToDelete = walletItem
-                        }
                     }
                 )
             }
@@ -149,14 +134,6 @@ fun WalletsListContent(
             Text(errorMessage)
         }
     }
-    
-    // Delete wallet dialogs (reusable component handles both confirmation and password steps)
-    DeleteWalletDialogs(
-        walletToDelete = walletToDelete,
-        wallet = wallet,
-        onDismiss = { walletToDelete = null },
-        onDeleted = { walletToDelete = null }
-    )
 }
 
 @Composable
@@ -166,16 +143,12 @@ fun WalletCard(
     isTestnet: Boolean = false,
     elevation: androidx.compose.ui.unit.Dp = 2.dp,
     isEditMode: Boolean = false,
-    onClick: () -> Unit,
-    onLongPress: () -> Unit = {}
+    onClick: () -> Unit
 ) {
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongPress
-            ),
+            .clickable(onClick = onClick),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = elevation),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer

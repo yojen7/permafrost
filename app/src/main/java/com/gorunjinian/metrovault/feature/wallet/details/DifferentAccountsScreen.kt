@@ -46,7 +46,8 @@ fun DifferentAccountsScreen(
         derivedStateOf { walletsList.find { it.id == walletId } }
     }
     val accounts by remember(activeWalletMetadata) {
-        derivedStateOf { activeWalletMetadata?.accounts ?: listOf(0) }
+        // None once the wallet has gone (the screen can be composed once more after that)
+        derivedStateOf { activeWalletMetadata?.accounts ?: emptyList() }
     }
     val currentAccount by remember(activeWalletMetadata) {
         derivedStateOf { activeWalletMetadata?.activeAccountNumber ?: 0 }

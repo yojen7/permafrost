@@ -279,10 +279,14 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     // ==================== Bitcoin Operations ====================
 
-    /** Check if the active wallet is a testnet wallet */
+    /**
+     * Whether the active wallet is a testnet wallet; false when there is none. The wallet can go
+     * while a screen still asks (the session ends, Delete All Wallets): that is no wallet, not a
+     * malformed path.
+     */
     fun isActiveWalletTestnet(): Boolean {
-        if (activeWalletId == null) return false
-        return DerivationPaths.isTestnet(getActiveWalletDerivationPath())
+        val path = getActiveDerivationPath() ?: return false
+        return DerivationPaths.isTestnet(path)
     }
 
     /**

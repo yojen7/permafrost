@@ -12,10 +12,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
-import com.gorunjinian.metrovault.data.model.WalletMetadata
-import com.gorunjinian.metrovault.domain.Wallet
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val MAX_NAME_LENGTH = 25
@@ -97,46 +94,4 @@ fun RenameDialog(
             }
         }
     )
-}
-
-/**
- * Reusable two-step delete wallet dialog flow: a warning, then password verification
- * before the actual deletion.
- *
- * @param walletToDelete The wallet metadata to delete, or null to hide dialogs
- * @param wallet The Wallet domain object for performing deletion
- * @param onDismiss Called when user cancels at any point
- * @param onDeleted Called after successful deletion (e.g., for navigation)
- */
-@Composable
-fun DeleteWalletDialogs(
-    walletToDelete: WalletMetadata?,
-    wallet: Wallet,
-    onDismiss: () -> Unit,
-    onDeleted: () -> Unit
-) {
-    if (walletToDelete != null) {
-        var passwordError by remember { mutableStateOf("") }
-        val scope = rememberCoroutineScope()
-
-        PasswordGatedWarningDialog(
-            title = "Delete \"${walletToDelete.name}\"?",
-            confirmLabel = "Delete",
-            check = wallet::checkPassword,
-            onDismiss = onDismiss,
-            onVerified = {
-                scope.launch {
-                    if (wallet.deleteVaultWallet()) {
-                        onDeleted()
-                    } else {
-                        passwordError = "Failed to delete wallet. Session might be expired."
-                    }
-                }
-            },
-            errorMessage = passwordError
-        ) {
-            Text("This permanently removes the wallet from this device, along with any of its keys that no other wallet uses.")
-            Text("You'll need this wallet's seed phrase (and passphrase, if it has one) to access it again.")
-        }
-    }
 }

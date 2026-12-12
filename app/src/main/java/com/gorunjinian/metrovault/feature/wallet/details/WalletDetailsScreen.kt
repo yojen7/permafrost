@@ -21,10 +21,7 @@ import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.ActionCard
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.core.ui.dialogs.DeleteWalletDialogs
-import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletFeature
-import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 
 @Composable
@@ -44,12 +41,10 @@ fun WalletDetailsScreen(
     
     val activeAccountNumber = wallet.getActiveAccountNumber()
     
-    // Delete wallet dialog state
-    var walletToDelete by remember { mutableStateOf<WalletMetadata?>(null) }
-    
-    // Calculate isTestnet early for app bar badge
+    // Calculate isTestnet early for app bar badge. Both read the open wallet, if there still is one:
+    // the screen can be composed once more after the wallet has gone
     val derivationPath = wallet.getActiveWalletDerivationPath()
-    val isTestnet = DerivationPaths.isTestnet(derivationPath)
+    val isTestnet = wallet.isActiveWalletTestnet()
 
     val scrollState = rememberScrollState()
 
@@ -244,25 +239,6 @@ fun WalletDetailsScreen(
                 description = "Manage BIP-84 account numbers (current: $activeAccountNumber)",
                 onClick = { onOpenFeature(WalletFeature.DIFFERENT_ACCOUNTS) }
             )
-
-            ActionCard(
-                icon = R.drawable.ic_delete,
-                title = "Delete Wallet",
-                description = "Permanently remove this wallet",
-                onClick = { walletToDelete = activeWalletMetadata },
-                iconTint = MaterialTheme.colorScheme.error
-            )
         }
     }
-
-    // Delete wallet dialogs (reusable component handles both confirmation and password steps)
-    DeleteWalletDialogs(
-        walletToDelete = walletToDelete,
-        wallet = wallet,
-        onDismiss = { walletToDelete = null },
-        onDeleted = {
-            walletToDelete = null
-            onBack() // Navigate back to home after deletion
-        }
-    )
 }
