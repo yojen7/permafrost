@@ -262,6 +262,25 @@ class SignWithinAccountTest {
     }
 
     @Test
+    fun theFirstWalletBranchKeyListedIsTriedEvenWhenTheScriptDoesNotPayIt() {
+        // The coin pays the wallet's key at /0/0. Listed first, a second wallet-branch key (/0/1)
+        // that no script of the input references passes the scope (SingleSigSigningScope's
+        // foreignScriptRefusal returns null for it), so it is picked and vaultovich refuses the
+        // input. Listed second, the coin's own key is picked and the input signs.
+        val own = "m/84'/0'/0'/0/0"
+        val other = "m/84'/0'/0'/0/1"
+        val prevTx = prevTx(Script.pay2wpkh(key(own)))
+
+        val otherFirst = sign(psbt(prevTx to witnessInput(prevTx, claim(other) + claim(own))))
+        assertEquals("$otherFirst", emptyList<Int>(), signedInputs(otherFirst))
+        assertEquals(listOf(InputSigningRefusal.KeyMismatch(0)), refusals(otherFirst))
+
+        val ownFirst = sign(psbt(prevTx to witnessInput(prevTx, claim(own) + claim(other))))
+        assertEquals("$ownFirst", listOf(0), signedInputs(ownFirst))
+        assertEquals(setOf(key(own)), (ownFirst as Either.Right).value.psbt.inputs[0].partialSigs.keys)
+    }
+
+    @Test
     fun ourKeyDeclaredOnSomeoneElsesScriptIsStillAKeyMismatch() {
         // The script does not contain our key at all: the signer's own refusal says so
         val prevTx = prevTx(Script.pay2wpkh(payee))
