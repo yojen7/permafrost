@@ -151,21 +151,13 @@ class ScanPayloadClassifierTest {
         0
     )
 
-    private fun hdKey() = CryptoHDKey(
-        privateKey = false,
-        key = accountKey.extendedPublicKey.publickeybytes.toByteArray(),
-        chainCode = accountKey.chaincode.toByteArray(),
-        useInfo = CryptoCoinInfo(CryptoCoinInfo.Type.BITCOIN, CryptoCoinInfo.Network.MAINNET),
-        origin = CryptoKeypath(
-            listOf(IndexPathComponent(84, true), IndexPathComponent(0, true), IndexPathComponent(0, true)),
-            fingerprintHex.hexToByteArray()
-        ),
-        children = CryptoKeypath(
-            listOf(PairPathComponent(IndexPathComponent(0, false), IndexPathComponent(1, false)), WildcardPathComponent(false)),
-            null
-        ),
-        parentFingerprint = null
-    )
+    /**
+     * This seed as a `ur:crypto-bip39`, and its BIP-84 account key as a `ur:crypto-hdkey` with
+     * origin m/84'/0'/0' and the receive and change branches as children, as bcur-kotlin 1.1.0's
+     * registry writes them ([theSeedAndKeyUrsAreWhatBcurWrites]).
+     */
+    private val seedUr = "ur:crypto-bip39/oeadlkiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtihhsidjlkpjyaoidihjtioonferd"
+    private val accountKeyUr = "ur:crypto-hdkey/olaowkaxhdclaojoknidzcpssajtptrpfrcecfkkamykjtvtcsbtbdtkcfiyvyoetneeykwfnbnyndaahdcxgegunbpyclrhuomdlnnsglmooyhscfglaxrtwsfhykadgeswmowkeosskoghmhztahtaadehoeadaeaoaeamtaaddyoeadlncsghykaeykaeykaocyjksktnbkattaaddyoyadlslraewkadwklawkclrybwld"
 
     // ==================== PSBTs ====================
 
@@ -295,8 +287,8 @@ class ScanPayloadClassifierTest {
     @Test
     fun urTypesThatCarryNoPsbtAreRefused() {
         for (frame in listOf(
-            UREncoder.encode(CryptoBip39(words, "en").toUR()),
-            UREncoder.encode(hdKey().toUR()),
+            seedUr,
+            accountKeyUr,
             UREncoder.encode(UR("crypto-sskr", Cbor.encodeByteString(byteArrayOf(1, 2, 3)))),
         )) {
             val refused = scan(frame).expect<ScannedPayload.Invalid>()
@@ -322,5 +314,27 @@ class ScanPayloadClassifierTest {
             text(Base64.getEncoder().encodeToString(bytes))
             ScanPayloadClassifier.classify(AssembledQR.Ur(UR.fromBytes(bytes, "crypto-psbt"), isMultipart = false))
         }
+    }
+
+    /** The registry that wrote [seedUr] and [accountKeyUr]. */
+    @Test
+    fun theSeedAndKeyUrsAreWhatBcurWrites() {
+        assertEquals(seedUr, UREncoder.encode(CryptoBip39(words, "en").toUR()))
+        val hdKey = CryptoHDKey(
+            privateKey = false,
+            key = accountKey.extendedPublicKey.publickeybytes.toByteArray(),
+            chainCode = accountKey.chaincode.toByteArray(),
+            useInfo = CryptoCoinInfo(CryptoCoinInfo.Type.BITCOIN, CryptoCoinInfo.Network.MAINNET),
+            origin = CryptoKeypath(
+                listOf(IndexPathComponent(84, true), IndexPathComponent(0, true), IndexPathComponent(0, true)),
+                fingerprintHex.hexToByteArray()
+            ),
+            children = CryptoKeypath(
+                listOf(PairPathComponent(IndexPathComponent(0, false), IndexPathComponent(1, false)), WildcardPathComponent(false)),
+                null
+            ),
+            parentFingerprint = null
+        )
+        assertEquals(accountKeyUr, UREncoder.encode(hdKey.toUR()))
     }
 }
