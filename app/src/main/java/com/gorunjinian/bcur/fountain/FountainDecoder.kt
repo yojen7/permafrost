@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur.fountain
 
 import com.gorunjinian.bcur.CRC32
@@ -11,18 +14,11 @@ import com.gorunjinian.bcur.ResultType
  *
  * Ported from https://github.com/sparrowwallet/hummingbird
  *
- * @param maxPartCount the most fragments a message may declare. The first part's count sizes the
- *   decoder and every mixed part costs work in proportion to it, so a part declaring two billion
- *   fragments is refused rather than allowed to exhaust the memory.
+ * A message may declare up to [MAX_PART_COUNT] fragments. The first part's count sizes the decoder
+ * and every mixed part costs work in proportion to it, so a part declaring two billion fragments is
+ * refused rather than allowed to exhaust the memory.
  */
-class FountainDecoder(val maxPartCount: Int) {
-    /** A decoder that accepts up to [DEFAULT_MAX_PART_COUNT] fragments. */
-    constructor() : this(DEFAULT_MAX_PART_COUNT)
-
-    init {
-        require(maxPartCount > 0) { "maxPartCount must be positive, got $maxPartCount" }
-    }
-
+class FountainDecoder {
     private val _receivedPartIndexes: MutableSet<Int> = mutableSetOf()
     private val processedPartHashes: MutableSet<Int> = mutableSetOf()
     private val simpleParts: MutableMap<List<Int>, Part> = mutableMapOf()
@@ -33,11 +29,6 @@ class FountainDecoder(val maxPartCount: Int) {
     private var expectedFragmentLen: Int = 0
     private var expectedMessageLen: Int = 0
     private var expectedChecksum: Long = 0
-
-    val receivedPartIndexes: Set<Int> get() = _receivedPartIndexes
-
-    var lastPartIndexes: Set<Int>? = null
-        private set
 
     var processedPartsCount: Int = 0
         private set
@@ -60,7 +51,6 @@ class FountainDecoder(val maxPartCount: Int) {
         if (!validatePart(encoderPart)) return false
 
         val part = Part(encoderPart)
-        lastPartIndexes = part.partIndexes.toSet()
         enqueue(part)
 
         while (result == null && queuedParts.isNotEmpty()) {
@@ -158,7 +148,7 @@ class FountainDecoder(val maxPartCount: Int) {
             // The first part sizes the decoder, so check it before anything is allocated: a
             // fragment count within the limit, and a message that fits in that many fragments of
             // this part's length, which joinFragments relies on once every fragment is in
-            if (part.seqLen !in 1..maxPartCount) return false
+            if (part.seqLen !in 1..MAX_PART_COUNT) return false
             if (part.data.isEmpty() || part.messageLen < 1) return false
             if (part.messageLen.toLong() > part.seqLen.toLong() * part.data.size) return false
             expectedPartIndexes = (0 until part.seqLen).toSet()
@@ -195,11 +185,10 @@ class FountainDecoder(val maxPartCount: Int) {
 
     companion object {
         /**
-         * The fragment count a decoder accepts unless told otherwise. Scanning that many animated
-         * QR frames takes the better part of an hour, and at 100 bytes a fragment (a common size)
-         * it is a 1 MB message.
+         * The most fragments a message may declare. Scanning that many animated QR frames takes the
+         * better part of an hour, and at 100 bytes a fragment (a common size) it is a 1 MB message.
          */
-        const val DEFAULT_MAX_PART_COUNT = 10_000
+        const val MAX_PART_COUNT = 10_000
 
         fun joinFragments(fragments: List<ByteArray>, messageLen: Int): ByteArray {
             val totalSize = fragments.sumOf { it.size }

@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur
 
 /**
@@ -10,7 +13,7 @@ package com.gorunjinian.bcur
  *
  * Ported from https://github.com/sparrowwallet/hummingbird
  */
-data class UR(
+class UR(
     val type: String,
     val cborData: ByteArray
 ) {
@@ -29,54 +32,12 @@ data class UR(
         }
 
         /**
-         * Parse a single-part UR string.
-         * For multi-part URs, use [URDecoder].
-         */
-        fun parse(urString: String): UR {
-            val lowered = urString.lowercase()
-
-            if (!lowered.startsWith("$UR_PREFIX:")) {
-                throw InvalidURException("UR must start with 'ur:'")
-            }
-
-            val pathComponents = lowered.substringAfter("$UR_PREFIX:").split("/")
-            if (pathComponents.isEmpty()) {
-                throw InvalidURException("UR must have a type")
-            }
-
-            val type = pathComponents[0]
-            if (!isValidType(type)) {
-                throw InvalidURException("Invalid UR type: $type")
-            }
-
-            return when (pathComponents.size) {
-                2 -> {
-                    val messageEncoded = pathComponents[1]
-                    val cborData = Bytewords.decode(messageEncoded, Bytewords.Style.MINIMAL)
-                    UR(type, cborData)
-                }
-                3 -> {
-                    throw InvalidURException("Use URDecoder for multi-part URs")
-                }
-                else -> throw InvalidURException("Invalid UR path structure")
-            }
-        }
-
-        /**
          * Create a UR from raw bytes by wrapping in a CBOR byte string.
          */
-        fun fromBytes(data: ByteArray, type: String = "bytes"): UR {
-            val cborData = Cbor.wrapInByteString(data)
+        fun fromBytes(data: ByteArray, type: String): UR {
+            val cborData = Cbor.encodeByteString(data)
             return UR(type, cborData)
         }
-    }
-
-    /**
-     * Encode single-part UR to string.
-     */
-    fun encode(): String {
-        val encodedData = Bytewords.encode(cborData, Bytewords.Style.MINIMAL)
-        return "$UR_PREFIX:$type/$encodedData"
     }
 
     /**
@@ -85,21 +46,6 @@ data class UR(
     fun toBytes(): ByteArray {
         return Cbor.unwrapByteString(cborData)
     }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other == null || this::class != other::class) return false
-        other as UR
-        return type == other.type && cborData.contentEquals(other.cborData)
-    }
-
-    override fun hashCode(): Int {
-        var result = type.hashCode()
-        result = 31 * result + cborData.contentHashCode()
-        return result
-    }
-
-    override fun toString(): String = encode()
 
     class InvalidURException(message: String) : RuntimeException(message)
 }

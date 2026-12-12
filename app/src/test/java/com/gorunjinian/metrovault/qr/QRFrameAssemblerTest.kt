@@ -35,7 +35,7 @@ class QRFrameAssemblerTest {
     }
 
     private fun urFrames(type: String, data: ByteArray): Sequence<String> {
-        val encoder = UREncoder(UR.fromBytes(data, type), maxFragmentLen = 120)
+        val encoder = UREncoder(UR.fromBytes(data, type), maxFragmentLen = 120, minFragmentLen = 10)
         return generateSequence { encoder.nextPart() }
     }
 

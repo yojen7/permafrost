@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur.fountain
 
 import com.gorunjinian.bcur.SHA256
@@ -19,10 +22,6 @@ class Xoshiro256StarStar {
     private var s2: Long = 0
     private var s3: Long = 0
 
-    constructor(seed: Long) {
-        setSeed(seed)
-    }
-
     constructor(seed: ByteArray) {
         val digestBytes = SHA256.hash(seed)
         val s = LongArray(4)
@@ -38,19 +37,6 @@ class Xoshiro256StarStar {
         }
 
         setState(s[0], s[1], s[2], s[3])
-    }
-
-    constructor(seed: String) : this(seed.encodeToByteArray())
-
-    fun setSeed(seed: Long) {
-        var sms = splitmix64_1(seed)
-        s0 = splitmix64_2(sms)
-        sms = splitmix64_1(sms)
-        s1 = splitmix64_2(sms)
-        sms = splitmix64_1(sms)
-        s2 = splitmix64_2(sms)
-        sms = splitmix64_1(sms)
-        s3 = splitmix64_2(sms)
     }
 
     fun setState(s0: Long, s1: Long, s2: Long, s3: Long) {
@@ -80,15 +66,6 @@ class Xoshiro256StarStar {
         return result
     }
 
-    fun nextLong(bound: Long): Long {
-        require(bound > 0) { "bound must be positive" }
-        return (nextLong() and Long.MAX_VALUE) % bound
-    }
-
-    fun nextInt(): Int = nextLong().toInt()
-
-    fun nextInt(bound: Int): Int = nextLong(bound.toLong()).toInt()
-
     fun nextDouble(): Double {
         return (nextLong() ushr 11) * 1.1102230246251565e-16
     }
@@ -98,31 +75,7 @@ class Xoshiro256StarStar {
         return (next * count).toInt() + lowerBound
     }
 
-    /**
-     * Fill a byte array with deterministic random data.
-     * Each byte is generated via nextInt(0, 256).
-     * Matches hummingbird's RandomXoshiro256StarStar.nextData().
-     */
-    fun nextData(data: ByteArray) {
-        for (i in data.indices) {
-            data[i] = (nextInt(0, 256) and 0xFF).toByte()
-        }
-    }
-
     companion object {
-        private const val SPLITMIX1_MAGIC = -7046029254386353131L // 0x9E3779B97F4A7C15L
-
-        private fun splitmix64_1(x: Long): Long {
-            return x + SPLITMIX1_MAGIC
-        }
-
-        private fun splitmix64_2(z: Long): Long {
-            var r = z
-            r = (r xor (r shr 30)) * -4658895280553007687L // 0xBF58476D1CE4E5B9L
-            r = (r xor (r shr 27)) * -7723592293110705685L // 0x94D049BB133111EBL
-            return r xor (r shr 31)
-        }
-
         private fun rotl(x: Long, k: Int): Long {
             return (x shl k) or (x ushr (64 - k))
         }

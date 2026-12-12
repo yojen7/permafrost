@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur
 
 /**
@@ -38,13 +41,5 @@ object CRC32 {
             ((crc shr 8) and 0xFF).toByte(),
             (crc and 0xFF).toByte()
         )
-    }
-
-    fun fromBytes(bytes: ByteArray): Long {
-        require(bytes.size >= 4) { "CRC32 requires 4 bytes" }
-        return ((bytes[0].toLong() and 0xFF) shl 24) or
-               ((bytes[1].toLong() and 0xFF) shl 16) or
-               ((bytes[2].toLong() and 0xFF) shl 8) or
-               (bytes[3].toLong() and 0xFF)
     }
 }

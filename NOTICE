@@ -51,8 +51,11 @@ encoder and decoder of release 1.1.0 (tag 1.1.0, commit
 app/src/main/java/com/gorunjinian/bcur/, and bcur-kotlin's tests of that code
 under app/src/test/java/com/gorunjinian/bcur/. bcur-kotlin is licensed under
 the MIT License; its text, with bcur-kotlin's copyright notice, is in
-LICENSE-MIT-bcur-kotlin.txt. Its files carry no license header of their own;
-each test changed for Permafrost says so at its top.
+LICENSE-MIT-bcur-kotlin.txt. Its files carry no license header of their own.
+yojen7 changed the files for Permafrost in 2026: trimmed to the UR code
+Permafrost reads and writes; each changed file says so at its top. The
+history of this repository has the release's files as they were and each
+change since.
 As bcur-kotlin's NOTICE below says, the code derives from hummingbird, under
 the Apache License, Version 2.0 (its text is in LICENSE-APACHE-2.0.txt), and
 from kotlin-hardware-wallet, under the same MIT License text as bcur-kotlin

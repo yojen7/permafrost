@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur
 
 /**
@@ -5,7 +8,7 @@ package com.gorunjinian.bcur
  *
  * Based on BCR-2020-012 specification:
  * - 256 unique 4-letter English words (one per byte value)
- * - First and last letters uniquely identify each word (minimal encoding)
+ * - First and last letters uniquely identify each word: the minimal encoding, the one UR uses
  * - CRC32 checksum appended as 4 Bytewords
  *
  * Ported from https://github.com/sparrowwallet/hummingbird
@@ -14,60 +17,34 @@ object Bytewords {
 
     private const val BYTEWORDS = "ableacidalsoapexaquaarchatomauntawayaxisbackbaldbarnbeltbetabiasbluebodybragbrewbulbbuzzcalmcashcatschefcityclawcodecolacookcostcruxcurlcuspcyandarkdatadaysdelidicedietdoordowndrawdropdrumdulldutyeacheasyechoedgeepicevenexamexiteyesfactfairfernfigsfilmfishfizzflapflewfluxfoxyfreefrogfuelfundgalagamegeargemsgiftgirlglowgoodgraygrimgurugushgyrohalfhanghardhawkheathelphighhillholyhopehornhutsicedideaidleinchinkyintoirisironitemjadejazzjoinjoltjowljudojugsjumpjunkjurykeepkenokeptkeyskickkilnkingkitekiwiknoblamblavalazyleaflegsliarlimplionlistlogoloudloveluaulucklungmainmanymathmazememomenumeowmildmintmissmonknailnavyneednewsnextnoonnotenumbobeyoboeomitonyxopenovalowlspaidpartpeckplaypluspoempoolposepuffpumapurrquadquizraceramprealredorichroadrockroofrubyruinrunsrustsafesagascarsetssilkskewslotsoapsolosongstubsurfswantacotasktaxitenttiedtimetinytoiltombtoystriptunatwinuglyundouniturgeuservastveryvetovialvibeviewvisavoidvowswallwandwarmwaspwavewaxywebswhatwhenwhizwolfworkyankyawnyellyogayurtzapszerozestzinczonezoom"
 
-    private val bytewordsList: List<String> by lazy {
-        (0 until 256).map { i -> BYTEWORDS.substring(i * 4, (i * 4) + 4) }
-    }
-
     private val minimalBytewordsList: List<String> by lazy {
         (0 until 256).map { i ->
             "${BYTEWORDS[i * 4]}${BYTEWORDS[(i * 4) + 3]}"
         }
     }
 
-    enum class Style {
-        STANDARD,
-        URI,
-        MINIMAL
-    }
-
-    fun encode(data: ByteArray, style: Style): String {
+    fun encode(data: ByteArray): String {
         val dataWithChecksum = appendChecksum(data)
 
-        return when (style) {
-            Style.STANDARD -> dataWithChecksum.joinToString(" ") { byte ->
-                bytewordsList[byte.toInt() and 0xFF]
-            }
-            Style.URI -> dataWithChecksum.joinToString("-") { byte ->
-                bytewordsList[byte.toInt() and 0xFF]
-            }
-            Style.MINIMAL -> buildString {
-                for (byte in dataWithChecksum) {
-                    append(minimalBytewordsList[byte.toInt() and 0xFF])
-                }
+        return buildString {
+            for (byte in dataWithChecksum) {
+                append(minimalBytewordsList[byte.toInt() and 0xFF])
             }
         }
     }
 
-    fun decode(encoded: String, style: Style): ByteArray {
-        val words: List<String> = when (style) {
-            Style.STANDARD -> encoded.split(" ")
-            Style.URI -> encoded.split("-")
-            Style.MINIMAL -> {
-                val result = mutableListOf<String>()
-                var i = 0
-                while (i < encoded.length) {
-                    result.add(encoded.substring(i, minOf(i + 2, encoded.length)))
-                    i += 2
-                }
-                result
-            }
+    fun decode(encoded: String): ByteArray {
+        val words = mutableListOf<String>()
+        var i = 0
+        while (i < encoded.length) {
+            words.add(encoded.substring(i, minOf(i + 2, encoded.length)))
+            i += 2
         }
 
-        val wordList = if (style == Style.MINIMAL) minimalBytewordsList else bytewordsList
         val bytes = ByteArray(words.size)
 
         for ((index, word) in words.withIndex()) {
-            val byteValue = wordList.indexOf(word.lowercase())
+            val byteValue = minimalBytewordsList.indexOf(word.lowercase())
             if (byteValue == -1) {
                 throw InvalidBytewordsException("Unknown byteword: $word")
             }

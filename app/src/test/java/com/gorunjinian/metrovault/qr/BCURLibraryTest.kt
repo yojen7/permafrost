@@ -17,12 +17,6 @@ class BCURLibraryTest {
     }
 
     @Test
-    fun testFromBytesDefaultType() {
-        val ur = UR.fromBytes(smallData)
-        assertEquals("bytes", ur.type)
-    }
-
-    @Test
     fun testFromBytesWithCryptoPsbtType() {
         val ur = UR.fromBytes(samplePsbtBytes, "crypto-psbt")
         assertEquals("crypto-psbt", ur.type)
@@ -44,16 +38,17 @@ class BCURLibraryTest {
 
     @Test
     fun testSinglePartEncodeDecodeRoundtrip() {
-        val ur = UR.fromBytes(smallData)
-        val encoded = ur.encode()
-        val parsed = UR.parse(encoded)
-        assertArrayEquals(smallData, parsed.toBytes())
+        val ur = UR.fromBytes(smallData, "bytes")
+        val encoded = UREncoder.encode(ur)
+        val decoder = URDecoder()
+        assertTrue(decoder.receivePart(encoded))
+        assertArrayEquals(smallData, decoder.result!!.ur!!.toBytes())
     }
 
     @Test
     fun testSinglePartURStringFormat() {
-        val ur = UR.fromBytes(smallData)
-        val encoded = ur.encode()
+        val ur = UR.fromBytes(smallData, "bytes")
+        val encoded = UREncoder.encode(ur)
         assertTrue("UR string should start with ur:bytes/, got: $encoded", encoded.startsWith("ur:bytes/"))
     }
 
@@ -61,14 +56,14 @@ class BCURLibraryTest {
     fun testSinglePartCryptoPsbtFormat() {
         val small = PSBT_MAGIC + ByteArray(20) { it.toByte() }
         val ur = UR.fromBytes(small, "crypto-psbt")
-        val encoded = ur.encode()
+        val encoded = UREncoder.encode(ur)
         assertTrue("Should start with ur:crypto-psbt/, got: $encoded", encoded.startsWith("ur:crypto-psbt/"))
     }
 
     @Test
     fun testUREncoderSinglePart() {
-        val ur = UR.fromBytes(smallData)
-        val encoder = UREncoder(ur, 1000, 10, 0)
+        val ur = UR.fromBytes(smallData, "bytes")
+        val encoder = UREncoder(ur, 1000, 10)
         assertTrue(encoder.isSinglePart())
         val part = encoder.nextPart()
         assertTrue(part.startsWith("ur:bytes/"))
@@ -77,8 +72,8 @@ class BCURLibraryTest {
     @Test
     fun testUREncoderMultiPart() {
         val data = ByteArray(256) { (it % 256).toByte() }
-        val ur = UR.fromBytes(data)
-        val encoder = UREncoder(ur, 30, 10, 0)
+        val ur = UR.fromBytes(data, "bytes")
+        val encoder = UREncoder(ur, 30, 10)
         assertFalse(encoder.isSinglePart())
         assertTrue("seqLen should be > 1, got ${encoder.seqLen}", encoder.seqLen > 1)
 
@@ -95,8 +90,8 @@ class BCURLibraryTest {
 
     @Test
     fun testURDecoderSinglePart() {
-        val ur = UR.fromBytes(smallData)
-        val encoded = ur.encode()
+        val ur = UR.fromBytes(smallData, "bytes")
+        val encoded = UREncoder.encode(ur)
 
         val decoder = URDecoder()
         decoder.receivePart(encoded)
@@ -108,8 +103,8 @@ class BCURLibraryTest {
 
     @Test
     fun testURDecoderMultiPartFountainCodes() {
-        val ur = UR.fromBytes(largeData)
-        val encoder = UREncoder(ur, 100, 10, 0)
+        val ur = UR.fromBytes(largeData, "bytes")
+        val encoder = UREncoder(ur, 100, 10)
         val decoder = URDecoder()
 
         val maxIterations = encoder.seqLen * 3
@@ -127,8 +122,8 @@ class BCURLibraryTest {
 
     @Test
     fun testURDecoderProgressTracking() {
-        val ur = UR.fromBytes(largeData)
-        val encoder = UREncoder(ur, 100, 10, 0)
+        val ur = UR.fromBytes(largeData, "bytes")
+        val encoder = UREncoder(ur, 100, 10)
         val decoder = URDecoder()
 
         // Feed first part
@@ -143,8 +138,8 @@ class BCURLibraryTest {
 
     @Test
     fun testURDecoderDuplicatePartHandling() {
-        val ur = UR.fromBytes(largeData)
-        val encoder = UREncoder(ur, 100, 10, 0)
+        val ur = UR.fromBytes(largeData, "bytes")
+        val encoder = UREncoder(ur, 100, 10)
         val decoder = URDecoder()
 
         val firstPart = encoder.nextPart()
@@ -156,8 +151,8 @@ class BCURLibraryTest {
         assertEquals("Duplicate part should not increment count", countAfterFirst, decoder.processedPartsCount)
     }
 
-    @Test(expected = UR.InvalidURException::class)
-    fun testParseInvalidURThrows() {
-        UR.parse("not-a-ur-string")
+    @Test
+    fun testInvalidURIsNotAccepted() {
+        assertFalse(URDecoder().receivePart("not-a-ur-string"))
     }
 }

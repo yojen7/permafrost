@@ -1,10 +1,15 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/URTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
+// Trimmed with the code it tests: parts past seqLen (testEncode's 10 to 20, and every part of
+// testMultipartUR, which starts at 101) come from TestUtils.fountainPart, and a decoded UR is compared
+// by its type and CBOR, since UR has no equals.
 
 package com.gorunjinian.bcur
 
+import com.gorunjinian.bcur.fountain.FountainEncoder
 import org.junit.Test
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
@@ -22,8 +27,10 @@ class URTest {
     @Test
     fun testEncode() {
         val ur = TestUtils.makeMessageUR(256, "Wolf")
-        val urEncoder = UREncoder(ur, 30, 10, 0)
-        val parts = (0 until 20).map { urEncoder.nextPart() }
+        val urEncoder = UREncoder(ur, 30, 10)
+        val fountain = FountainEncoder(ur.cborData, 30, 10)
+        val parts = (0 until 9).map { urEncoder.nextPart() } +
+            (10L..20L).map { TestUtils.urPart("bytes", TestUtils.fountainPart(fountain, it)) }
         val expected = listOf(
             "ur:bytes/1-9/lpadascfadaxcywenbpljkhdcahkadaemejtswhhylkepmykhhtsytsnoyoyaxaedsuttydmmhhpktpmsrjtdkgslpgh",
             "ur:bytes/2-9/lpaoascfadaxcywenbpljkhdcagwdpfnsboxgwlbaawzuefywkdplrsrjynbvygabwjldapfcsgmghhkhstlrdcxaefz",
@@ -52,17 +59,19 @@ class URTest {
     @Test
     fun testMultipartUR() {
         val ur = TestUtils.makeMessageUR(32767, "Wolf")
-        val urEncoder = UREncoder(ur, 1000, 10, 100)
+        val fountain = FountainEncoder(ur.cborData, 1000, 10)
         val urDecoder = URDecoder()
 
+        var seqNum = 100L
         do {
-            val part = urEncoder.nextPart()
+            val part = TestUtils.urPart("bytes", TestUtils.fountainPart(fountain, ++seqNum))
             urDecoder.receivePart(part)
         } while (urDecoder.result == null)
 
         assertEquals(ResultType.SUCCESS, urDecoder.result!!.type)
         val decodedUR = urDecoder.result!!.ur!!
-        assertEquals(ur, decodedUR)
+        assertEquals(ur.type, decodedUR.type)
+        assertArrayEquals(ur.cborData, decodedUR.cborData)
     }
 
     @Test

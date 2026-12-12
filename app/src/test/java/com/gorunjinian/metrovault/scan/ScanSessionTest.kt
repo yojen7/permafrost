@@ -38,7 +38,7 @@ class ScanSessionTest {
 
     @Test
     fun anAnimatedQrReportsProgressThenItsPayload() {
-        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10, 0)
+        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10)
         val first = receive(encoder.nextPart())
         assertTrue("$first", first is Update.Progress)
         assertTrue((first as Update.Progress).label.endsWith("% BC-UR"))
@@ -62,7 +62,7 @@ class ScanSessionTest {
 
     @Test
     fun resetForgetsThePartsReceivedSoFar() {
-        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10, 0)
+        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10)
         assertTrue(receive(encoder.nextPart()) is Update.Progress)
         session.reset()
 

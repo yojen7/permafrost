@@ -44,7 +44,7 @@ class QREncodingFlowTest {
 
     /** The frames the encoders show for a UR: the first [UREncoder.seqLen] parts, on a loop. */
     private fun urFrames(ur: UR): List<String> {
-        val encoder = UREncoder(ur, UR_MAX_FRAG_MEDIUM, UR_MIN_FRAG_MEDIUM, 0)
+        val encoder = UREncoder(ur, UR_MAX_FRAG_MEDIUM, UR_MIN_FRAG_MEDIUM)
         return List(encoder.seqLen) { encoder.nextPart() }
     }
 

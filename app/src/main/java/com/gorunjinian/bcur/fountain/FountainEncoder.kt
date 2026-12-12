@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur.fountain
 
 import com.gorunjinian.bcur.CRC32
@@ -6,17 +9,15 @@ import com.gorunjinian.bcur.Cbor
 /**
  * Fountain Encoder for Multipart UR (MUR).
  *
- * Generates a sequence of parts where:
- * - Parts 1 to seqLen are "pure" fragments (not mixed)
- * - Parts seqLen+1 and beyond are "mixed" fragments using XOR
+ * Generates parts 1 to seqLen, the "pure" fragments (not mixed). Permafrost shows only those, in a
+ * loop; the "mixed" parts beyond seqLen, XORs of several fragments, are left to a decoder.
  *
  * Ported from https://github.com/sparrowwallet/hummingbird
  */
 class FountainEncoder(
     message: ByteArray,
-    private val maxFragmentLen: Int,
-    private val minFragmentLen: Int = 10,
-    firstSeqNum: Long = 0
+    maxFragmentLen: Int,
+    minFragmentLen: Int
 ) {
     val messageLen: Int = message.size
     val checksum: Long = CRC32.compute(message)
@@ -24,10 +25,7 @@ class FountainEncoder(
     val fragments: List<ByteArray>
     val seqLen: Int
 
-    var seqNum: Long = firstSeqNum
-        private set
-    var partIndexes: List<Int> = emptyList()
-        private set
+    private var seqNum: Long = 0
 
     init {
         fragmentLen = findNominalFragmentLength(messageLen, minFragmentLen, maxFragmentLen)
@@ -36,21 +34,10 @@ class FountainEncoder(
     }
 
     fun nextPart(): Part {
+        check(seqNum < seqLen) { "Only parts 1 to seqLen are made" }
         seqNum += 1
-        partIndexes = FountainUtils.chooseFragments(seqNum, seqLen, checksum)
-        val mixed = mix(partIndexes)
-        return Part(seqNum, seqLen, messageLen, checksum, mixed)
+        return Part(seqNum, seqLen, messageLen, checksum, fragments[(seqNum - 1).toInt()])
     }
-
-    private fun mix(partIndexes: List<Int>): ByteArray {
-        var result = ByteArray(fragmentLen)
-        for (index in partIndexes) {
-            result = xor(fragments[index], result)
-        }
-        return result
-    }
-
-    fun isComplete(): Boolean = seqNum >= seqLen
 
     fun isSinglePart(): Boolean = seqLen == 1
 

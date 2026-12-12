@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur
 
 /**
@@ -153,12 +156,6 @@ object Cbor {
             else -> throw IllegalArgumentException("Unsupported CBOR array header: $additionalInfo")
         }
     }
-
-    /**
-     * Wrap raw bytes in a CBOR byte string (major type 2).
-     * This is the CBOR encoding used by UR for raw data payloads.
-     */
-    fun wrapInByteString(data: ByteArray): ByteArray = encodeByteString(data)
 
     /**
      * Unwrap a CBOR byte string to get the raw bytes.

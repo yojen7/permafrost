@@ -1,6 +1,8 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/fountain/FountainEncoderTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
+// Trimmed with the code it tests: parts 10 to 20 come from TestUtils.fountainPart, and
+// testEncoderIsComplete goes with isComplete.
 
 package com.gorunjinian.bcur.fountain
 
@@ -13,8 +15,9 @@ class FountainEncoderTest {
     @Test
     fun testEncoderCBOR() {
         val message = TestUtils.makeMessage(256, "Wolf")
-        val encoder = FountainEncoder(message, 30, 10, 0)
-        val partsHex = (0 until 20).map { TestUtils.bytesToHex(encoder.nextPart().toCborBytes()) }
+        val encoder = FountainEncoder(message, 30, 10)
+        val partsHex = (0 until 9).map { TestUtils.bytesToHex(encoder.nextPart().toCborBytes()) } +
+            (10L..20L).map { TestUtils.bytesToHex(TestUtils.fountainPart(encoder, it).toCborBytes()) }
         val expected = listOf(
             "8501091901001a0167aa07581d916ec65cf77cadf55cd7f9cda1a1030026ddd42e905b77adc36e4f2d3c",
             "8502091901001a0167aa07581dcba44f7f04f2de44f42d84c374a0e149136f25b01852545961d55f7f7a",
@@ -38,18 +41,6 @@ class FountainEncoderTest {
             "8514091901001a0167aa07581de055c2433562184fa71b4be94f262e200f01c6f74c284b0dc6fae6673f"
         )
         assertEquals(expected, partsHex)
-    }
-
-    @Test
-    fun testEncoderIsComplete() {
-        val message = TestUtils.makeMessage(256, "Wolf")
-        val encoder = FountainEncoder(message, 30, 10, 0)
-        var count = 0
-        while (!encoder.isComplete()) {
-            encoder.nextPart()
-            count++
-        }
-        assertEquals(encoder.seqLen, count)
     }
 
     @Test

@@ -32,7 +32,7 @@ object PSBTQREncoder {
     internal fun urFrames(psbt: ByteArray, density: QRDensity): List<String> {
         val ur = UR.fromBytes(psbt, "crypto-psbt")
         val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
-        val encoder = UREncoder(ur, maxFragmentLen, minFragmentLen, 0)
+        val encoder = UREncoder(ur, maxFragmentLen, minFragmentLen)
         return List(if (encoder.isSinglePart()) 1 else encoder.seqLen) { encoder.nextPart().uppercase() }
     }
 

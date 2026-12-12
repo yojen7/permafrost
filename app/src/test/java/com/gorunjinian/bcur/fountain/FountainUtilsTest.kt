@@ -1,6 +1,8 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/fountain/FountainUtilsTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
+// Trimmed with the code it tests: the PRNG is seeded with the string's bytes, and nextData is
+// TestUtils'.
 
 package com.gorunjinian.bcur.fountain
 
@@ -12,7 +14,7 @@ import org.junit.Assert.assertArrayEquals
 class FountainUtilsTest {
     @Test
     fun testShuffle() {
-        val rng = Xoshiro256StarStar("Wolf")
+        val rng = Xoshiro256StarStar("Wolf".encodeToByteArray())
         val numbers = (1..10).toMutableList()
         val shuffled = FountainUtils.shuffled(numbers, rng)
         assertEquals(listOf(6, 4, 9, 3, 10, 5, 7, 8, 1, 2), shuffled)
@@ -20,13 +22,13 @@ class FountainUtilsTest {
 
     @Test
     fun testXOR() {
-        val rng = Xoshiro256StarStar("Wolf")
+        val rng = Xoshiro256StarStar("Wolf".encodeToByteArray())
         val data1 = ByteArray(10)
-        rng.nextData(data1)
+        TestUtils.nextData(rng, data1)
         assertEquals("916ec65cf77cadf55cd7", TestUtils.bytesToHex(data1))
 
         val data2 = ByteArray(10)
-        rng.nextData(data2)
+        TestUtils.nextData(rng, data2)
         assertEquals("f9cda1a1030026ddd42e", TestUtils.bytesToHex(data2))
 
         val data3 = FountainEncoder.xor(data1, data2)

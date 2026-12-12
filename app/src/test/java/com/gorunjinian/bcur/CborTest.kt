@@ -1,6 +1,7 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/CborTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
+// Trimmed with the code it tests: wrapInByteString, the same as encodeByteString, goes.
 
 package com.gorunjinian.bcur
 
@@ -21,14 +22,14 @@ class CborTest {
     @Test
     fun testCborByteStringEncoding() {
         val data = TestUtils.hexToBytes("00112233445566778899aabbccddeeff")
-        val cbor = Cbor.wrapInByteString(data)
+        val cbor = Cbor.encodeByteString(data)
         assertEquals("5000112233445566778899aabbccddeeff", TestUtils.bytesToHex(cbor))
     }
 
     @Test
     fun testURWithCbor() {
         val data = TestUtils.hexToBytes("00112233445566778899aabbccddeeff")
-        val cbor = Cbor.wrapInByteString(data)
+        val cbor = Cbor.encodeByteString(data)
         val ur = UR("bytes", cbor)
         val encoded = UREncoder.encode(ur)
         assertEquals("ur:bytes/gdaebycpeofygoiyktlonlpkrksfutwyzmwmfyeozs", encoded)

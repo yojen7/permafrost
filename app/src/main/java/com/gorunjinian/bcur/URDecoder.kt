@@ -1,3 +1,6 @@
+// From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+
 package com.gorunjinian.bcur
 
 import com.gorunjinian.bcur.fountain.FountainDecoder
@@ -7,19 +10,14 @@ import com.gorunjinian.bcur.fountain.FountainEncoder
  * UR Decoder for Uniform Resources.
  *
  * Supports:
- * - Single-part UR decoding via static [decode] method
- * - Multi-part UR decoding via [receivePart] (streaming, fountain-coded)
+ * - Single-part and multi-part (streaming, fountain-coded) UR decoding via [receivePart]
  *
  * Ported from https://github.com/sparrowwallet/hummingbird
  *
- * @param maxPartCount the most fragments a multi-part UR may declare; a part declaring more is not
- *   accepted. See [FountainDecoder].
+ * A multi-part UR may declare up to [FountainDecoder.MAX_PART_COUNT] fragments.
  */
-class URDecoder(maxPartCount: Int) {
-    /** A decoder that accepts up to [FountainDecoder.DEFAULT_MAX_PART_COUNT] fragments. */
-    constructor() : this(FountainDecoder.DEFAULT_MAX_PART_COUNT)
-
-    private val fountainDecoder = FountainDecoder(maxPartCount)
+class URDecoder {
+    private val fountainDecoder = FountainDecoder()
     private var expectedType: String? = null
 
     var result: Result? = null
@@ -27,12 +25,6 @@ class URDecoder(maxPartCount: Int) {
 
     val expectedPartCount: Int
         get() = fountainDecoder.expectedPartCount
-
-    val receivedPartIndexes: Set<Int>
-        get() = fountainDecoder.receivedPartIndexes
-
-    val lastPartIndexes: Set<Int>?
-        get() = fountainDecoder.lastPartIndexes
 
     val processedPartsCount: Int
         get() = fountainDecoder.processedPartsCount
@@ -74,7 +66,7 @@ class URDecoder(maxPartCount: Int) {
                 val seqNum = matchResult.groupValues[1].toLong()
                 val seqLen = matchResult.groupValues[2].toInt()
 
-                val cbor = Bytewords.decode(fragment, Bytewords.Style.MINIMAL)
+                val cbor = Bytewords.decode(fragment)
                 val part = FountainEncoder.Part.fromCborBytes(cbor)
 
                 if (seqNum != part.seqNum || seqLen != part.seqLen) {
@@ -131,16 +123,8 @@ class URDecoder(maxPartCount: Int) {
     companion object {
         private val SEQUENCE_COMPONENT_REGEX = Regex("(\\d+)-(\\d+)")
 
-        fun decode(string: String): UR {
-            val parsed = parse(string)
-            if (parsed.components.isEmpty()) {
-                throw UR.InvalidURException("Invalid path length")
-            }
-            return decode(parsed.type, parsed.components[0])
-        }
-
         fun decode(type: String, body: String): UR {
-            val cbor = Bytewords.decode(body, Bytewords.Style.MINIMAL)
+            val cbor = Bytewords.decode(body)
             return UR(type, cbor)
         }
 
