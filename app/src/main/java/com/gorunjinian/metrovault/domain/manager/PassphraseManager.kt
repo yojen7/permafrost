@@ -128,7 +128,6 @@ class PassphraseManager(
      * Clears all session seeds. Call when session ends.
      */
     fun clearAll() {
-        val count = sessionSeeds.size
         sessionSeeds.clear()
     }
 }

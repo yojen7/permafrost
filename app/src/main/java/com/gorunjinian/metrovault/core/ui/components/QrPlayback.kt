@@ -1,11 +1,7 @@
 package com.gorunjinian.metrovault.core.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,8 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,53 +31,6 @@ import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
-
-/**
- * Single-frame or animated QR display with playback controls (pause, step back/forward) and a
- * frame counter. Frame advancement is self-contained and resets whenever [qrResult] changes;
- * emits its pieces as siblings, so the parent Column's spacing applies between them.
- */
-@Composable
-fun AnimatedQrDisplay(
-    qrResult: AnimatedQRResult?,
-    contentDescription: String,
-    modifier: Modifier = Modifier
-) {
-    val playback = rememberQrPlayback(qrResult)
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-    ) {
-        val frame = qrResult?.frames?.getOrNull(playback.frame)
-        if (frame != null) {
-            Card(
-                modifier = Modifier.fillMaxSize(),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Image(
-                    bitmap = frame.asImageBitmap(),
-                    contentDescription = contentDescription,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        } else {
-            Text(
-                text = "Failed to generate QR code",
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-
-    if (qrResult?.isAnimated == true) {
-        QrPlaybackControls(playback)
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            QrFrameCounter(playback, qrResult.totalParts)
-        }
-    }
-}
 
 /**
  * Which frame of an animated QR is showing, and whether it's playing. A new QR starts at its first

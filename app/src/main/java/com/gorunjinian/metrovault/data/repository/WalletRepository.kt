@@ -182,7 +182,6 @@ class WalletRepository(
      * Resets RAM to same state as fresh app launch.
      */
     fun unloadAllWalletKeys() {
-        val count = walletStates.size
         walletStates.values.forEach { it.wipe() }
         walletStates.clear()
         passphraseManager.clearAll()  // Clear all passphrase-derived seeds
@@ -193,8 +192,6 @@ class WalletRepository(
      * Use for lock/logout/emergency wipe.
      */
     fun unloadAllWallets() {
-        val keyCount = walletStates.size
-        val metadataCount = walletList.current.size
         walletStates.values.forEach { it.wipe() }
         walletStates.clear()
         walletList.clear()

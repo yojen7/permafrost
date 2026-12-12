@@ -97,12 +97,6 @@ class SecureSeedCache {
     }
 
     /**
-     * Returns the number of cached seeds.
-     */
-    val size: Int
-        get() = cache.size
-
-    /**
      * Securely wipes ALL cached seeds immediately.
      * This zeros out all seed data in memory before removing references.
      */
