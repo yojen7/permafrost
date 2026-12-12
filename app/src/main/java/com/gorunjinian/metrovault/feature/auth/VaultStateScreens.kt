@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
+import com.gorunjinian.metrovault.core.ui.dialogs.WarningDialog
 
 /** What the unsupported screen says for each [UnsupportedReason]. */
 fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
@@ -39,10 +41,19 @@ fun UnsupportedScreen(reason: UnsupportedReason, onResumed: () -> Unit) {
     MessageScreen(title = "This device can't run Permafrost.", lines = listOf(unsupportedReasonText(reason)))
 }
 
-/** The vault's key is gone, whatever vaults existed. "Start over" wipes what is left. */
+/** What "Start over" asks before it erases: the same whatever vaults existed. */
+const val START_OVER_TITLE = "Erase the stored wallet?"
+const val START_OVER_TEXT = "Start over erases the stored wallet from this device for good. " +
+    "It can then be restored only from your paper seed."
+
+/**
+ * The vault's key is gone, whatever vaults existed. "Start over" asks first, then wipes what is left
+ * (only if the key is still found lost).
+ */
 @Composable
 fun KeyLostScreen(onStartOver: () -> Unit) {
     var started by remember { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     MessageScreen(
         title = "The stored wallet can't be opened any more.",
         lines = listOf(
@@ -53,11 +64,21 @@ fun KeyLostScreen(onStartOver: () -> Unit) {
         ),
         action = "Start over",
         actionEnabled = !started,
-        onAction = {
-            started = true
-            onStartOver()
-        }
+        onAction = { confirming = true }
     )
+    if (confirming && !started) {
+        WarningDialog(
+            title = START_OVER_TITLE,
+            message = START_OVER_TEXT,
+            confirmLabel = "Erase",
+            onConfirm = {
+                confirming = false
+                started = true
+                onStartOver()
+            },
+            onDismiss = { confirming = false }
+        )
+    }
 }
 
 @Composable

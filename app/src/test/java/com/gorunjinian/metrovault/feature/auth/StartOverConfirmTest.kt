@@ -1,0 +1,28 @@
+package com.gorunjinian.metrovault.feature.auth
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * "Start over" on the lost-key screen erases the vault, so it asks first, in plain words: it
+ * erases, and only the paper seed brings the wallet back. The lost-key screen is the same whatever
+ * vaults existed, and so is the question. (The dialog itself is checked on the emulator.)
+ */
+class StartOverConfirmTest {
+
+    private val text = (START_OVER_TITLE + " " + START_OVER_TEXT).lowercase()
+
+    @Test
+    fun `the question says it erases, and that only the paper seed restores`() {
+        assertTrue(text, "erase" in text)
+        assertTrue(text, "for good" in text)
+        assertTrue(text, "only from your paper seed" in text)
+    }
+
+    @Test
+    fun `the question names neither a decoy nor a duress password`() {
+        assertFalse(text, "decoy" in text)
+        assertFalse(text, "duress" in text)
+    }
+}
