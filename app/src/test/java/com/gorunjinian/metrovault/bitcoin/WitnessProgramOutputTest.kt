@@ -140,7 +140,7 @@ class WitnessProgramOutputTest {
         for ((address, script) in undefined) {
             val result = sign(signingPsbt(payee, change, bytes(script)))
             assertTrue("$address: $result", result is Either.Right)
-            assertTrue(address, (result as Either.Right).value.psbt.inputs[0].partialSigs.isNotEmpty())
+            assertTrue(address, (result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
         }
     }
 
@@ -247,7 +247,7 @@ class WitnessProgramOutputTest {
     private fun refusals(psbt: Psbt): List<InputSigningRefusal> {
         val result = sign(psbt)
         assertTrue("a signature was released: $result", result is Either.Left)
-        return (result as Either.Left).value
+        return (result as Either.Left).value.inputs
     }
 
     /** The review's rows and "Sending" for [psbt], as `Wallet.classifyPsbtOutputs` and the view model work them out. */

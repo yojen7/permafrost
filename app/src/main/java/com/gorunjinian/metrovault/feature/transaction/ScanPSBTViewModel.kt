@@ -9,6 +9,7 @@ import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.PsbtDetails
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
@@ -40,7 +41,14 @@ internal val Wallet.PsbtSigningResult.Failure.missesPreviousTransactions: Boolea
 
 /** What the review shows for this refusal; missing previous transactions say how to get them. */
 internal val Wallet.PsbtSigningResult.Failure.reviewMessage: String
-    get() = if (missesPreviousTransactions) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
+    get() = withPreviousTransactionsNote(message, refusals)
+
+/** What the review shows, before Sign, for this refusal of the signing gate. */
+internal val SigningRefusal.reviewMessage: String
+    get() = withPreviousTransactionsNote(message, inputs)
+
+private fun withPreviousTransactionsNote(message: String, refusals: List<InputSigningRefusal>): String =
+    if (refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
 
 /**
  * The Sign PSBT flow: a scanned PSBT is reviewed, signed, and shown as a QR again. Each [Stage]
@@ -60,8 +68,8 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         data object Parsing : Stage
 
         /**
-         * @property signBlockedReason Why signing is blocked ([Wallet.signingBlockedReason]: a
-         *   message-signing request or silent-payment fields); [Wallet.signPsbt] checks again
+         * @property signBlockedReason Why the wallet won't sign it ([Wallet.signingRefusal], the
+         *   signing gate); Sign is then disabled, and [Wallet.signPsbt] checks again
          */
         data class Reviewing(
             val psbt: String,
@@ -122,7 +130,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
                     psbt = psbt,
                     details = details,
                     outputs = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) },
-                    signBlockedReason = wallet.signingBlockedReason(psbt)
+                    signBlockedReason = wallet.signingRefusal(psbt)?.reviewMessage
                 )
             }
             setStage(review ?: Stage.Scanning("Failed to parse PSBT. Invalid format or unsupported transaction type."))

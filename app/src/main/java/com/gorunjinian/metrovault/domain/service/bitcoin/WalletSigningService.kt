@@ -2,6 +2,7 @@ package com.gorunjinian.metrovault.domain.service.bitcoin
 
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 import com.gorunjinian.vaultovich.KeyPath
@@ -22,6 +23,8 @@ class WalletSigningService(
          */
         internal fun singleSigScope(derivationPath: String): SingleSigSigningScope =
             SingleSigSigningScope(KeyPath(derivationPath), DerivationPaths.getScriptType(derivationPath))
+
+        private const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
     }
 
     /**
@@ -29,28 +32,20 @@ class WalletSigningService(
      */
     sealed class SigningResult {
         /**
-         * Signing succeeded.
+         * Every input is signed.
          * @property signedPsbt The signed PSBT in base64 format
          */
-        data class Success(
-            val signedPsbt: String,
-            /**
-             * Inputs that belong to this wallet but which MetroVault declined to sign. Non-empty
-             * means the PSBT came back only *partially* signed — the UI must say so, because a
-             * partial result is otherwise indistinguishable from a complete one.
-             */
-            val refusals: List<InputSigningRefusal> = emptyList(),
-        ) : SigningResult()
+        data class Success(val signedPsbt: String) : SigningResult()
 
         /**
-         * Signing failed with a specific error.
+         * Nothing is signed.
          * @property error The error type
          * @property message Human-readable error message
+         * @property refusals The inputs that stopped signing, when the reason is theirs
          */
         data class Failure(
             val error: SigningError,
             val message: String,
-            /** Per-input refusals, when inputs matched this wallet but signing was declined. */
             val refusals: List<InputSigningRefusal> = emptyList(),
         ) : SigningResult()
     }
@@ -63,23 +58,28 @@ class WalletSigningService(
         NO_ACTIVE_WALLET,
         /** Wallet state is not loaded (keys not in memory) */
         WALLET_NOT_LOADED,
-        /** PSBT signing operation failed (no inputs could be signed) */
+        /** The PSBT was refused (`SigningGate`) or couldn't be read, so nothing was signed */
         SIGNING_FAILED,
         /** Key derivation failed */
         KEY_DERIVATION_FAILED,
-        /** The PSBT carries silent-payment fields, which Permafrost never signs (`SilentPaymentFieldGate`) */
-        SILENT_PAYMENT_REJECTED,
-        /** The PSBT is shaped like a BIP-322 message-signing request; Permafrost signs no messages */
-        MESSAGE_SIGNING_REQUEST,
-        /** An input isn't native segwit, so it can't be sized or evaluated (`PsbtAnalyzer.unsupportedInputRefusal`) */
-        UNSUPPORTED_INPUT
     }
 
     /**
-     * Signs a PSBT for the open wallet: only inputs whose derivation entries name this seed's keys,
-     * on its own account's receive and change branches, in its own address type
-     * ([SingleSigSigningScope]). An input that needs another key of the seed is refused with the
-     * key's path.
+     * Why [signSingleSig] won't sign [psbtString] for the open wallet, or null when it signs every
+     * input: the signing gate (`SigningGate`), asked with the keys and scope signing uses.
+     */
+    fun signingRefusal(
+        psbtString: String,
+        walletState: WalletState,
+        isTestnet: Boolean,
+    ): SigningRefusal? {
+        val masterPrivateKey = walletState.getMasterPrivateKey() ?: return SigningRefusal(KEYS_UNAVAILABLE)
+        return bitcoinService.signingRefusal(psbtString, masterPrivateKey, isTestnet, singleSigScope(walletState.derivationPath))
+    }
+
+    /**
+     * Signs a PSBT for the open wallet: every input, each a coin of the wallet ([SingleSigSigningScope]),
+     * or none, with the reason.
      */
     fun signSingleSig(
         psbtString: String,
@@ -87,13 +87,7 @@ class WalletSigningService(
         isTestnet: Boolean,
     ): SigningResult {
         val masterPrivateKey = walletState.getMasterPrivateKey()
-
-        if (masterPrivateKey == null) {
-            return SigningResult.Failure(
-                SigningError.KEY_DERIVATION_FAILED,
-                "Failed to access wallet keys. Try reloading the wallet."
-            )
-        }
+            ?: return SigningResult.Failure(SigningError.KEY_DERIVATION_FAILED, KEYS_UNAVAILABLE)
 
         val signingResult = bitcoinService.signPsbt(
             psbtString,
@@ -103,32 +97,12 @@ class WalletSigningService(
         )
 
         return when (signingResult) {
-            is Either.Right -> SigningResult.Success(
-                signedPsbt = signingResult.value.signedPsbt,
-                refusals = signingResult.value.refusals,
+            is Either.Right -> SigningResult.Success(signingResult.value.signedPsbt)
+            is Either.Left -> SigningResult.Failure(
+                SigningError.SIGNING_FAILED,
+                signingResult.value.message,
+                refusals = signingResult.value.inputs,
             )
-            is Either.Left -> {
-                val refusals = signingResult.value
-                SigningResult.Failure(
-                    SigningError.SIGNING_FAILED,
-                    describeSigningFailure(refusals),
-                    refusals = refusals,
-                )
-            }
         }
-    }
-
-    /**
-     * Build the user-facing message for a failed signing attempt.
-     *
-     * A refusal is only ever recorded for an input we matched to this wallet, so its presence flips
-     * the meaning of the failure entirely: not "this isn't your transaction" but "this is yours and
-     * MetroVault would not sign it". The refusal text says which inputs and why, and carries that
-     * meaning on its own; a preamble restating it only pushed the reason further down the card.
-     */
-    private fun describeSigningFailure(refusals: List<InputSigningRefusal>): String = when {
-        refusals.isEmpty() ->
-            "Failed to sign PSBT. The transaction may not contain inputs for this wallet."
-        else -> InputSigningRefusal.describe(refusals)
     }
 }

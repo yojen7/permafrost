@@ -1,6 +1,8 @@
 package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.ByteVector
@@ -35,8 +37,8 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
  *
  * The BIP-143 fee attack needs two or more inputs and two signing rounds, so a single-input
  * transaction signs without `PSBT_IN_NON_WITNESS_UTXO`. A multi-input transaction that omits it
- * is refused with nothing signed: releasing the inputs that *could* be signed would hand out the
- * first round of the attack. Permafrost has no override.
+ * for any input is refused with nothing signed: releasing the inputs that *could* be signed would
+ * hand out the first round of the attack. Permafrost has no override.
  */
 class PsbtSignerPolicyTest {
 
@@ -92,9 +94,7 @@ class PsbtSignerPolicyTest {
         val result = sign(psbtOf(listOf(a), listOf(input(a, 0, withPrevTx = false))))
 
         assertTrue("a single-input spend needs no previous transaction: $result", result is Either.Right)
-        val signed = (result as Either.Right).value
-        assertTrue(signed.refusals.isEmpty())
-        assertTrue(signed.psbt.inputs[0].partialSigs.isNotEmpty())
+        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
     }
 
     @Test
@@ -103,7 +103,7 @@ class PsbtSignerPolicyTest {
         val result = sign(psbtOf(listOf(a, b), listOf(input(a, 0, withPrevTx = false), input(b, 1, withPrevTx = false))))
 
         assertTrue("expected a refusal: $result", result is Either.Left)
-        val refusals = (result as Either.Left).value
+        val refusals = (result as Either.Left).value.inputs
         assertEquals(listOf(0, 1), refusals.map { it.inputIndex })
         assertTrue(refusals.all { it is InputSigningRefusal.MissingPreviousTransaction })
     }
@@ -115,7 +115,7 @@ class PsbtSignerPolicyTest {
         val result = sign(psbtOf(listOf(a, b), listOf(input(a, 0, withPrevTx = true), input(b, 1, withPrevTx = false))))
 
         assertTrue("the whole attempt must be held back: $result", result is Either.Left)
-        val refusals = (result as Either.Left).value
+        val refusals = (result as Either.Left).value.inputs
         assertEquals(listOf(1), refusals.map { it.inputIndex })
         assertTrue(refusals.single() is InputSigningRefusal.MissingPreviousTransaction)
     }
@@ -126,9 +126,7 @@ class PsbtSignerPolicyTest {
         val result = sign(psbtOf(listOf(a, b), listOf(input(a, 0, withPrevTx = true), input(b, 1, withPrevTx = true))))
 
         assertTrue("$result", result is Either.Right)
-        val signed = (result as Either.Right).value
-        assertTrue(signed.refusals.isEmpty())
-        assertTrue(signed.psbt.inputs.all { it.partialSigs.isNotEmpty() })
+        assertTrue((result as Either.Right).value.inputs.all { it.partialSigs.isNotEmpty() })
     }
 
     @Test
@@ -158,18 +156,16 @@ class PsbtSignerPolicyTest {
         null, emptyMap(), emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
     )
 
-    private fun refusals(result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>) = when (result) {
-        is Either.Left -> result.value
-        is Either.Right -> result.value.refusals
-    }
+    private fun refusal(result: Either<SigningRefusal, Psbt>) = (result as? Either.Left)?.value
 
     /**
      * The BIP-143 fee attack in two rounds over one unsigned transaction. Coins A and B are ours,
      * 1,000,000 sat each, and the outputs total 995,000 sat. Round 1 presents A in full and B
-     * disguised as someone else's; round 2 the reverse. A disguised input isn't signed and the
+     * disguised as someone else's; round 2 the reverse. A disguised input used to be skipped and the
      * previous-transaction rule only looked at the inputs being signed, so each round signed its one
      * input while the screen showed a fee of about 5,500 sat (5,000 with no UTXO data). Together the
-     * two signatures make a valid transaction that pays 1,005,000 sat in fees.
+     * two signatures make a valid transaction that pays 1,005,000 sat in fees. Now a disguised input
+     * is not this wallet's coin, or not native segwit, and either refuses the whole round.
      */
     @Test
     fun twoRoundsThatEachDisguiseTheOtherCoinYieldNoCombinableSignatures() {
@@ -187,8 +183,8 @@ class PsbtSignerPolicyTest {
             val round1 = sign(round(input(a, 0, withPrevTx = true), disguised))
             val round2 = sign(round(disguised, input(b, 1, withPrevTx = true)))
 
-            val sigA = (round1 as? Either.Right)?.value?.psbt?.inputs?.get(0)?.partialSigs?.get(key(0).publicKey)
-            val sigB = (round2 as? Either.Right)?.value?.psbt?.inputs?.get(1)?.partialSigs?.get(key(1).publicKey)
+            val sigA = (round1 as? Either.Right)?.value?.inputs?.get(0)?.partialSigs?.get(key(0).publicKey)
+            val sigB = (round2 as? Either.Right)?.value?.inputs?.get(1)?.partialSigs?.get(key(1).publicKey)
             if (sigA != null && sigB != null) {
                 val combined = tx
                     .updateWitness(0, Script.witnessPay2wpkh(key(0).publicKey, sigA))
@@ -202,17 +198,24 @@ class PsbtSignerPolicyTest {
                 }.isSuccess
                 assertFalse("[$disguise] the rounds' signatures make a valid transaction paying 1,005,000 sat in fees", spendsBoth)
             }
-            // Each round is held back for its missing previous transaction
+            // Each round is refused whole for its disguised input
             assertTrue("[$disguise] round 1: $round1", round1 is Either.Left)
             assertTrue("[$disguise] round 2: $round2", round2 is Either.Left)
-            assertEquals(listOf(InputSigningRefusal.MissingPreviousTransaction(1)), refusals(round1))
-            assertEquals(listOf(InputSigningRefusal.MissingPreviousTransaction(0)), refusals(round2))
+            if (disguised is Input.WitnessInput) {
+                assertEquals(listOf(InputSigningRefusal.NotThisWallet(1)), refusal(round1)?.inputs)
+                assertEquals(listOf(InputSigningRefusal.NotThisWallet(0)), refusal(round2)?.inputs)
+            } else {
+                assertEquals(SigningRefusal(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL), refusal(round1))
+                assertEquals(SigningRefusal(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL), refusal(round2))
+            }
         }
     }
 
     @Test
-    fun aForeignInputWithItsPreviousTransactionDoesNotHoldBackOurs() {
-        // A payjoin or coinjoin: the other party's input proves its amount, so the fee is known
+    fun aForeignInputRefusesTheWholeTransactionEvenWithItsPreviousTransaction() {
+        // A payjoin or coinjoin: the other party's input proves its amount, so the fee is known,
+        // but it is not this wallet's coin. Permafrost signs a transaction only when every input is
+        // its own.
         val ours = coin(0)
         val foreignPrevTx = Transaction(
             2,
@@ -234,10 +237,6 @@ class PsbtSignerPolicyTest {
 
         val result = sign(psbt)
 
-        assertTrue("$result", result is Either.Right)
-        val signed = (result as Either.Right).value
-        assertTrue(signed.refusals.isEmpty())
-        assertTrue(signed.psbt.inputs[0].partialSigs.isNotEmpty())
-        assertTrue(signed.psbt.inputs[1].partialSigs.isEmpty())
+        assertEquals(listOf(InputSigningRefusal.NotThisWallet(1)), refusal(result)?.inputs)
     }
 }

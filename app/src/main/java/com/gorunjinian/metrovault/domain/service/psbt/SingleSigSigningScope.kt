@@ -2,26 +2,23 @@ package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
-import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.Input
 import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.OP_PUSHDATA
-import com.gorunjinian.vaultovich.PublicKey
-import com.gorunjinian.vaultovich.Script
+import com.gorunjinian.vaultovich.PrivateKey
 import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.vaultovich.utils.Either
 
 /**
- * What a single-sig wallet signs: keys on its own receive and change branches, `account/0/i` and
- * `account/1/i` below [accountPath], each spending the single-key script of the wallet's address
- * type ([scriptType]) for that key.
+ * What a single-sig wallet signs: its own coins. A coin of the wallet is paid to one key on its
+ * own receive or change branch, `account/0/i` or `account/1/i` below [accountPath], in the
+ * single-key script of the wallet's address type ([scriptType]) for that key.
  *
- * [PsbtSigner] finds keys anywhere under the master key, at the path a PSBT declares. One seed can
- * hold several wallets (accounts) and be a key of a multisig setup elsewhere, and a transaction
- * names none of them, so a key being the seed's does not make an input the open wallet's. The
- * signer checks every key it resolves here before it signs. An input outside the wallet, a
- * multisig input among them, is refused with the reason, and the wallet's own inputs are still
- * signed.
+ * Only an input's BIP-174 `PSBT_IN_BIP32_DERIVATION` entries say which key it needs. Nothing is
+ * guessed: there is no sweep of other purposes or accounts for a key the path doesn't derive, and
+ * no search of the wallet's addresses for an input that names no key. One seed can hold several
+ * wallets (accounts) and be a key of a multisig setup elsewhere, and a transaction names none of
+ * them, so a key being the seed's does not make an input the open wallet's.
  */
 class SingleSigSigningScope(
     private val accountPath: KeyPath,
@@ -30,17 +27,35 @@ class SingleSigSigningScope(
     private val addressService = AddressService()
 
     /**
-     * Why the key at [keyPath] (below the master key), whose public key is [publicKey], may not
-     * sign input [inputIndex]; null when it may.
+     * The key that signs input [inputIndex], or why none may. The input must name exactly one key
+     * under this seed's [fingerprint]; that key's path must be on the wallet's branches and derive,
+     * from [master], the key named; and the input's coin must be paid to that key in the wallet's
+     * script. Which network the path is for is the signing gate's check (`SigningGate`).
      */
-    internal fun refusal(inputIndex: Int, input: Input, keyPath: KeyPath, publicKey: PublicKey): InputSigningRefusal? {
-        if (!onWalletBranches(keyPath)) {
-            return InputSigningRefusal.OutsideWallet(inputIndex, keyPath.toString(), accountPath.toString())
+    internal fun signingKey(
+        inputIndex: Int,
+        input: Input,
+        master: DeterministicWallet.ExtendedPrivateKey,
+        fingerprint: Long,
+    ): Either<InputSigningRefusal, PrivateKey> {
+        val ours = input.derivationPaths.filterValues { it.masterKeyFingerprint == fingerprint }
+        val (publicKey, origin) = when (ours.size) {
+            0 -> return Either.Left(InputSigningRefusal.NotThisWallet(inputIndex))
+            1 -> ours.entries.single().toPair()
+            else -> return Either.Left(InputSigningRefusal.SeveralKeys(inputIndex))
         }
-        // Without its UTXO the input cannot be signed at all, and vaultovich says so
-        val scriptPubKey = PsbtUtils.getInputScriptPubKey(input) ?: return null
-        if (scriptPubKey == addressService.createScriptPubKey(publicKey, scriptType)) return null
-        return foreignScriptRefusal(inputIndex, input, scriptPubKey, keyPath, publicKey)
+        val keyPath = origin.keyPath
+        if (!onWalletBranches(keyPath)) {
+            return Either.Left(InputSigningRefusal.OutsideWallet(inputIndex, keyPath.toString(), accountPath.toString()))
+        }
+        val privateKey = runCatching { master.derivePrivateKey(keyPath).privateKey }.getOrNull()
+        val scriptPubKey = PsbtUtils.getInputScriptPubKey(input)
+        if (privateKey == null || privateKey.publicKey() != publicKey ||
+            scriptPubKey != addressService.createScriptPubKey(publicKey, scriptType)
+        ) {
+            return Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
+        }
+        return Either.Right(privateKey)
     }
 
     /**
@@ -54,31 +69,5 @@ class SingleSigSigningScope(
         if (path.size != account.size + 2 || path.subList(0, account.size) != account) return false
         val branch = path[account.size]
         return (branch == 0L || branch == 1L) && !DeterministicWallet.isHardened(path[account.size + 1])
-    }
-
-    /**
-     * The refusal for an input whose [scriptPubKey] is not the one the wallet makes for the key at
-     * [keyPath]: [InputSigningRefusal.NotWalletScript] when that key could still sign it, null when
-     * it could not.
-     *
-     * vaultovich signs only a script that pushes the key or its HASH160 (the scriptPubKey, the
-     * redeem script or the witness script, whichever it signs): the wallet's key used outside the
-     * wallet. (A Taproot input is refused before this, by the signer.) An input none of
-     * whose scripts references the key is one the signer refuses anyway, as
-     * [InputSigningRefusal.KeyMismatch], which says more precisely what is wrong.
-     */
-    private fun foreignScriptRefusal(
-        inputIndex: Int,
-        input: Input,
-        scriptPubKey: ByteVector,
-        keyPath: KeyPath,
-        publicKey: PublicKey,
-    ): InputSigningRefusal? {
-        val hash = ByteVector(publicKey.hash160())
-        val scripts = listOfNotNull(runCatching { Script.parse(scriptPubKey) }.getOrNull(), input.redeemScript, input.witnessScript)
-        val referencesKey = scripts.any { script ->
-            script.any { it is OP_PUSHDATA && (it.data == publicKey.value || it.data == hash) }
-        }
-        return if (referencesKey) InputSigningRefusal.NotWalletScript(inputIndex, keyPath.toString()) else null
     }
 }

@@ -17,11 +17,9 @@ import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
-import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
-import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
-import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.data.repository.WalletRepository
@@ -40,6 +38,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+
+/** Why nothing is signed, and the review offers no Sign, when the active wallet's keys aren't loaded. */
+private const val WALLET_NOT_LOADED = "Wallet is not loaded. Please open the wallet first."
 
 /**
  * Main Wallet Manager for the application.
@@ -294,59 +295,34 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
      */
     sealed class PsbtSigningResult {
         /**
-         * Signing succeeded.
+         * Every input is signed.
          * @property signedPsbt The signed PSBT in base64 format
          */
-        data class Success(
-            val signedPsbt: String,
-            /**
-             * Inputs belonging to this wallet that MetroVault declined to sign. Non-empty means
-             * the PSBT is only partially signed and the user must be told.
-             */
-            val refusals: List<InputSigningRefusal> = emptyList(),
-        ) : PsbtSigningResult()
+        data class Success(val signedPsbt: String) : PsbtSigningResult()
 
         /**
-         * Signing failed with a specific error.
+         * Nothing is signed.
          * @property error The error type (from WalletSigningService.SigningError)
          * @property message Human-readable error message
          */
         data class Failure(
             val error: WalletSigningService.SigningError,
             val message: String,
-            /** Per-input refusals, when inputs matched this wallet but signing was declined. */
+            /** The inputs that stopped signing, when the reason is theirs. */
             val refusals: List<InputSigningRefusal> = emptyList(),
         ) : PsbtSigningResult()
     }
 
     /**
-     * Signs [psbtString] with the active wallet.
+     * Signs every input of [psbtString] with the active wallet, or none.
      *
-     * A multi-input segwit v0 PSBT that omits its previous transactions is refused with
-     * [InputSigningRefusal.MissingPreviousTransaction], and every signature is withheld. There is
-     * no override. Single-input transactions don't need them; see `PsbtSigner.signParsedPsbt`.
-     *
-     * A PSBT shaped like a BIP-322 message-signing request is refused ([MessageSigningShape]),
-     * labeled as one or not: Permafrost signs no messages. A PSBT with an input that isn't native
-     * segwit is refused whole ([PsbtAnalyzer.unsupportedInputRefusal]): it can't be sized, and the
-     * fee rate isn't guessed. The wallet signs only inputs whose derivation entries name keys of its
-     * own account ([WalletSigningService.signSingleSig]); an input that needs another script, such
-     * as a multisig one, is refused.
+     * Each input must be a coin of the wallet, and the PSBT must pass every gate of
+     * `SigningGate`: no silent-payment fields, not shaped like a message-signing request, native
+     * segwit inputs only, keys of this network, and the previous transaction of every input when
+     * there are several. Otherwise nothing is signed and the reason is returned. There is no
+     * override.
      */
     fun signPsbt(psbtString: String): PsbtSigningResult {
-        val parsed = PsbtUtils.parsePsbt(psbtString)
-        // Permafrost has no silent payments: a PSBT carrying any of their fields is never signed
-        parsed?.let(SilentPaymentFieldGate::refusal)?.let {
-            return PsbtSigningResult.Failure(WalletSigningService.SigningError.SILENT_PAYMENT_REJECTED, it)
-        }
-        if (parsed?.let(MessageSigningShape::matches) == true) {
-            return PsbtSigningResult.Failure(WalletSigningService.SigningError.MESSAGE_SIGNING_REQUEST, MessageSigningShape.REFUSAL)
-        }
-        // Only native segwit inputs can be sized and evaluated; anything else is refused, not guessed
-        parsed?.let(PsbtAnalyzer::unsupportedInputRefusal)?.let {
-            return PsbtSigningResult.Failure(WalletSigningService.SigningError.UNSUPPORTED_INPUT, it)
-        }
-
         if (activeWalletId?.let(::storedMetadata) == null) {
             return PsbtSigningResult.Failure(
                 WalletSigningService.SigningError.NO_ACTIVE_WALLET,
@@ -354,34 +330,22 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
             )
         }
         val state = getActiveWalletState()
-            ?: return PsbtSigningResult.Failure(
-                WalletSigningService.SigningError.WALLET_NOT_LOADED,
-                "Wallet is not loaded. Please open the wallet first."
-            )
-        val result = signingService.signSingleSig(psbtString, state, isActiveWalletTestnet())
-
-        // Map signing service result to public API result
-        return when (result) {
-            is WalletSigningService.SigningResult.Success ->
-                PsbtSigningResult.Success(
-                    signedPsbt = result.signedPsbt,
-                    refusals = result.refusals,
-                )
+            ?: return PsbtSigningResult.Failure(WalletSigningService.SigningError.WALLET_NOT_LOADED, WALLET_NOT_LOADED)
+        return when (val result = signingService.signSingleSig(psbtString, state, isActiveWalletTestnet())) {
+            is WalletSigningService.SigningResult.Success -> PsbtSigningResult.Success(result.signedPsbt)
             is WalletSigningService.SigningResult.Failure ->
                 PsbtSigningResult.Failure(result.error, result.message, result.refusals)
         }
     }
 
     /**
-     * Why the open wallet can't sign [psbtString], for the review to show before Sign is pressed;
-     * null when nothing blocks it. These are gates [signPsbt] applies again.
+     * Why the active wallet won't sign [psbtString], for the review to show before Sign is
+     * pressed; null when it signs every input. It is the gate [signPsbt] applies (`SigningGate`),
+     * asked with the same keys, so the review and the signer can't disagree.
      */
-    fun signingBlockedReason(psbtString: String): String? {
-        val parsed = PsbtUtils.parsePsbt(psbtString)
-        parsed?.let(SilentPaymentFieldGate::refusal)?.let { return it }
-        if (parsed?.let(MessageSigningShape::matches) == true) return MessageSigningShape.REFUSAL
-        parsed?.let(PsbtAnalyzer::unsupportedInputRefusal)?.let { return it }
-        return null
+    fun signingRefusal(psbtString: String): SigningRefusal? {
+        val state = getActiveWalletState() ?: return SigningRefusal(WALLET_NOT_LOADED)
+        return signingService.signingRefusal(psbtString, state, isActiveWalletTestnet())
     }
 
     fun getPsbtDetails(psbtString: String): PsbtDetails? =

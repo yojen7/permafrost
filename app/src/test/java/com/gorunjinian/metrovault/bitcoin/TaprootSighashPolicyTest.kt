@@ -54,8 +54,7 @@ class TaprootSighashPolicyTest {
     fun mapsUnsupportedSighashFailureAndShowsTheTypeInHex() {
         val refusal = InputSigningRefusal.from(3, UpdateFailure.UnsupportedSighashType(3, 0x41))
 
-        assertTrue(refusal is InputSigningRefusal.UnsupportedSighash)
-        assertEquals(0x41, (refusal as InputSigningRefusal.UnsupportedSighash).sighashType)
+        assertEquals(InputSigningRefusal.SighashNotAllowed(3, 0x41), refusal)
         assertTrue("message should show the offending type", refusal.message.contains("0x41"))
     }
 
@@ -85,14 +84,16 @@ class TaprootSighashPolicyTest {
     }
 
     @Test
-    fun mapsSighashSingleWithoutOutputAndKeyMismatch() {
+    fun failuresTheSigningGateForestallsReadAsTheirRawReason() {
+        // The gate refuses every sighash type but SIGHASH_ALL, and every coin not paid to the key
+        // it names, before vaultovich is asked; one that came through anyway reads as itself
         assertTrue(
             InputSigningRefusal.from(0, UpdateFailure.SighashSingleWithoutMatchingOutput(0))
-                is InputSigningRefusal.SighashSingleWithoutOutput
+                is InputSigningRefusal.Other
         )
         assertTrue(
             InputSigningRefusal.from(1, UpdateFailure.KeyDoesNotMatchInput(1))
-                is InputSigningRefusal.KeyMismatch
+                is InputSigningRefusal.Other
         )
     }
 }

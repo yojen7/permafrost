@@ -5,7 +5,7 @@ import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.data.model.DerivedWalletKeys
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningResult
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtService
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
@@ -149,8 +149,15 @@ class BitcoinService {
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
-    ): Either<List<InputSigningRefusal>, SigningResult> =
+    ): Either<SigningRefusal, SigningResult> =
         psbtService.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope)
+
+    fun signingRefusal(
+        psbtBase64: String,
+        masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
+        isTestnet: Boolean,
+        scope: SingleSigSigningScope,
+    ): SigningRefusal? = psbtService.signingRefusal(psbtBase64, masterPrivateKey, isTestnet, scope)
 
     fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? =
         psbtService.getPsbtDetails(psbtBase64, isTestnet)

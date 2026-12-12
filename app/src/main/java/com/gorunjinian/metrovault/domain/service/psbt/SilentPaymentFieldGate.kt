@@ -7,8 +7,8 @@ import com.gorunjinian.vaultovich.Psbt
 /**
  * Permafrost has no silent payments (BIP-352): it neither pays a silent-payment address nor spends
  * a silent payment it received. A PSBT that carries any field BIP-375 or BIP-376 defines is
- * refused whole, at the review (`Wallet.signingBlockedReason`) and again at signing
- * (`Wallet.signPsbt`), before anything signs it.
+ * refused whole by the signing gate ([SigningGate]), which the review asks before it offers Sign
+ * and the signer again before it signs.
  *
  * vaultovich keeps these fields in each map's unknown entries, keyed by their type, so this reads
  * the key type of every global, input and output entry it did not otherwise recognize.

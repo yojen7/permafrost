@@ -66,26 +66,30 @@ sealed interface PsbtOutputOwnership {
     data object UntrackedIndex : PsbtOutputOwnership
 }
 
-/**
- * Result of PSBT signing operation.
- *
- * @property refusals Inputs that matched this wallet but which MetroVault declined to
- *   sign. Non-empty here means the PSBT is only *partially* signed — the user must be
- *   warned, since a partially-signed PSBT looks like a success otherwise.
- */
-data class SigningResult(
-    val signedPsbt: String,
-    val refusals: List<InputSigningRefusal> = emptyList(),
-)
+/** A PSBT signed by this wallet: every input carries this wallet's signature. */
+data class SigningResult(val signedPsbt: String)
 
 /**
- * Why MetroVault declined to sign an input it had already matched to this wallet.
+ * Why Permafrost won't sign a PSBT. Nothing of it is signed: Permafrost signs a transaction only
+ * when every input is a coin of the open wallet, and then signs every input.
  *
- * A refusal is recorded **only** when key resolution succeeded and signing was then declined. If an
- * input simply isn't ours, `PsbtKeyResolver` returns null and `Psbt.sign` is never reached, so no
- * refusal exists. That makes the presence of a refusal the signal that separates "this isn't your
- * transaction" from "this is yours, but MetroVault won't sign it" — very different things to tell
- * the holder of a cold-storage device, and previously indistinguishable.
+ * @property message what the review shows, worded for the user
+ * @property inputs the inputs that stop it, when the reason is theirs; empty for a reason that
+ *   belongs to the whole transaction, such as silent-payment fields or the other network
+ */
+data class SigningRefusal(
+    val message: String,
+    val inputs: List<InputSigningRefusal> = emptyList(),
+) {
+    companion object {
+        /** The refusal for [inputs], described as [InputSigningRefusal.describe] does. */
+        fun of(inputs: List<InputSigningRefusal>): SigningRefusal =
+            SigningRefusal(InputSigningRefusal.describe(inputs), inputs)
+    }
+}
+
+/**
+ * Why Permafrost won't sign one input, and so the PSBT it is in.
  *
  * Each refusal carries an index-free [detail]; [message] prefixes it with the one input, and
  * [describe] folds a whole list into one paragraph per distinct reason naming every input it
@@ -109,63 +113,42 @@ sealed class InputSigningRefusal {
     /** The paragraph for [count] inputs that share this [groupKey], with this one as the example. */
     internal open fun groupDetail(count: Int): String = detail
 
-    /** The input spends a Taproot output. Permafrost has no Taproot wallets and signs no Taproot input. */
-    data class TaprootInput(override val inputIndex: Int) : InputSigningRefusal() {
+    /** The input names no key of this wallet's seed: it is someone else's coin. */
+    data class NotThisWallet(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
-            get() = "This input spends a Taproot output, and Permafrost doesn't sign Taproot inputs. " +
-                "Spend it with another wallet."
-    }
-
-    /** The sighash type is not one the signature scheme defines. */
-    data class UnsupportedSighash(
-        override val inputIndex: Int,
-        val sighashType: Int,
-    ) : InputSigningRefusal() {
-        override val detail: String
-            // Rendered unsigned: PSBT_IN_SIGHASH_TYPE is parsed as a signed Int, so the offending
-            // value is often negative and "0x-1" would tell the user nothing.
-            get() = "Sighash type 0x${sighashType.toUInt().toString(16)} is not valid for this input " +
-                "type. Signing with it would produce a signature no wallet could verify."
+            get() = "This coin isn't this wallet's: the input names no key of this wallet's seed. " +
+                "Permafrost signs a transaction only when every input is a coin of this wallet."
     }
 
     /**
-     * A segwit v0 input carries only PSBT_IN_WITNESS_UTXO. Without the full previous transaction
-     * the amounts of the other inputs, and so the fee shown on screen, cannot be verified (the
-     * BIP-143 fee attack, CVE-2020-14199), so vaultovich's default signing policy refuses it.
-     *
-     * In a multi-input transaction, every other input lacking its previous transaction is refused
-     * this way too, ours or not: an input of ours can be passed off as someone else's (see
-     * `FeeVerification`).
+     * The input names more than one key of this wallet's seed. A coin of this wallet is paid to
+     * exactly one of its keys, so Permafrost doesn't pick one.
      */
-    data class MissingPreviousTransaction(override val inputIndex: Int) : InputSigningRefusal() {
+    data class SeveralKeys(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
-            get() = "Previous transaction missing, so the fee cannot be verified. Re-export the PSBT " +
-                "with non-witness UTXOs included."
+            get() = "This input names more than one key of this wallet's seed. A coin of this " +
+                "wallet is paid to exactly one of its keys, so Permafrost refused."
     }
 
-    /** The sighash type is well-defined but outside what MetroVault is willing to produce. */
-    data class SighashNotAllowed(
+    /**
+     * The input names a key of this wallet at [keyPath], but its coin isn't paid to that key: the
+     * seed has another key at that path, or the coin's script pays another key.
+     */
+    data class KeyMismatch(
         override val inputIndex: Int,
-        val sighashType: Int,
+        val keyPath: String,
     ) : InputSigningRefusal() {
         override val detail: String
-            get() = "Sighash type 0x${sighashType.toUInt().toString(16)} was requested. Permafrost " +
-                "only signs with SIGHASH_ALL, because any other type lets the transaction be changed " +
-                "after it is signed."
-    }
+            get() = "This input names the key at $keyPath, but its coin isn't paid to this wallet's " +
+                "key at that path. Permafrost signs only coins of this wallet's own addresses, so it " +
+                "refused."
 
-    /** SIGHASH_SINGLE with no output at the input's index: the legacy digest degenerates to the constant 1. */
-    data class SighashSingleWithoutOutput(override val inputIndex: Int) : InputSigningRefusal() {
-        override val detail: String
-            get() = "SIGHASH_SINGLE is used but there is no output at this input's index. A signature " +
-                "could be replayed, so Permafrost refused."
-    }
+        override val groupKey: String get() = "key mismatch"
 
-    /** The script does not reference the key MetroVault resolved: a key-selection bug, not a user error. */
-    data class KeyMismatch(override val inputIndex: Int) : InputSigningRefusal() {
-        override val detail: String
-            get() = "The script does not reference the key Permafrost selected for it, so no " +
-                "signature was produced."
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These inputs name keys of this wallet, such as the key at $keyPath, but their coins " +
+                "aren't paid to those keys. Permafrost signs only coins of this wallet's own " +
+                "addresses, so it refused."
     }
 
     /**
@@ -173,7 +156,7 @@ sealed class InputSigningRefusal {
      * change branches: another account, another address type, another wallet of the same seed, or
      * the master key itself.
      *
-     * @property keyPath the key's path below the master key, as the signer resolved it
+     * @property keyPath the key's path below the master key, as the PSBT declares it
      * @property accountPath the open wallet's account path, whose `/0/…` and `/1/…` keys it signs with
      */
     data class OutsideWallet(
@@ -197,21 +180,40 @@ sealed class InputSigningRefusal {
                 "to the account or address type that holds those keys, and sign there."
     }
 
-    /** The key is this wallet's, but the input spends a script this wallet does not make for it. */
-    data class NotWalletScript(
+    /**
+     * The input is already finalized: it carries a finished scriptSig or witness, made elsewhere.
+     * Permafrost signs every input of a transaction it signs, and it can't sign this one.
+     */
+    data class AlreadyFinalized(override val inputIndex: Int) : InputSigningRefusal() {
+        override val detail: String
+            get() = "This input is already finalized: it carries a finished signature made elsewhere. " +
+                "Permafrost signs a transaction only when it signs every input itself."
+    }
+
+    /**
+     * A transaction of several inputs, where this input lacks its previous transaction. Without
+     * it the input's amount, and so the fee shown on screen, cannot be verified (the BIP-143 fee
+     * attack, CVE-2020-14199; see `FeeVerification`).
+     */
+    data class MissingPreviousTransaction(override val inputIndex: Int) : InputSigningRefusal() {
+        override val detail: String
+            get() = "Previous transaction missing, so the fee cannot be verified. Re-export the PSBT " +
+                "with non-witness UTXOs included."
+    }
+
+    /**
+     * The input asks for a sighash type other than SIGHASH_ALL: one that lets the transaction be
+     * changed after it is signed, or one not defined for this input at all.
+     */
+    data class SighashNotAllowed(
         override val inputIndex: Int,
-        val keyPath: String,
+        val sighashType: Int,
     ) : InputSigningRefusal() {
         override val detail: String
-            get() = "The key at $keyPath is this wallet's, but this input spends a script this wallet " +
-                "does not make for that key. Permafrost signs only this wallet's own addresses, so it " +
-                "refused."
-
-        override val groupKey: String get() = "not a wallet script"
-
-        override fun groupDetail(count: Int): String = if (count == 1) detail else
-            "These inputs spend scripts this wallet does not make, with keys of this wallet such as " +
-                "the key at $keyPath. Permafrost signs only this wallet's own addresses, so it refused."
+            // Rendered unsigned: PSBT_IN_SIGHASH_TYPE is parsed as a signed Int, so the offending
+            // value is often negative and "0x-1" would tell the user nothing.
+            get() = "Sighash type 0x${sighashType.toUInt().toString(16)} was requested. Permafrost " +
+                "only signs with SIGHASH_ALL, which commits to the whole transaction, so it refused."
     }
 
     data class Other(
@@ -242,13 +244,15 @@ sealed class InputSigningRefusal {
             }
         }
 
-        /** Map a library-level [UpdateFailure] onto a user-facing refusal. */
+        /**
+         * Maps a library-level [UpdateFailure] onto a user-facing refusal. The signing gate
+         * (`SigningGate`) refuses every input the library would, so this is the fallback for an
+         * input the gate let through and vaultovich still declined.
+         */
         fun from(inputIndex: Int, failure: UpdateFailure): InputSigningRefusal = when (failure) {
-            is UpdateFailure.UnsupportedSighashType -> UnsupportedSighash(inputIndex, failure.sighashType)
             is UpdateFailure.MissingNonWitnessUtxo -> MissingPreviousTransaction(inputIndex)
+            is UpdateFailure.UnsupportedSighashType -> SighashNotAllowed(inputIndex, failure.sighashType)
             is UpdateFailure.SighashTypeNotAllowed -> SighashNotAllowed(inputIndex, failure.sighashType)
-            is UpdateFailure.SighashSingleWithoutMatchingOutput -> SighashSingleWithoutOutput(inputIndex)
-            is UpdateFailure.KeyDoesNotMatchInput -> KeyMismatch(inputIndex)
             is UpdateFailure.CannotSignInput -> Other(inputIndex, failure.reason)
             is UpdateFailure.InvalidWitnessUtxo -> Other(inputIndex, failure.reason)
             is UpdateFailure.InvalidNonWitnessUtxo -> Other(inputIndex, failure.reason)
