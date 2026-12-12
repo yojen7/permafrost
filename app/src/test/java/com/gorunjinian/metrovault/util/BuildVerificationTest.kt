@@ -49,6 +49,6 @@ class BuildVerificationTest {
         assertEquals("0.1.0 (version code 1)", facts.getValue("Version"))
         assertEquals("debug", facts.getValue("Build type"))
         assertEquals("0.3.1", facts.getValue("vaultovich"))
-        assertEquals("0.25.0", facts.getValue("secp256k1-kmp"))
+        assertEquals("0.26.0", facts.getValue("secp256k1-kmp"))
     }
 }

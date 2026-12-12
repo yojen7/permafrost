@@ -232,6 +232,7 @@ dependencies {
     // secp256k1-kmp along as an `api` dependency; the JNI binding below is what
     // supplies the native code that library links against.
     implementation(libs.vaultovich)
+    implementation(libs.bitcoin.kmp)
     implementation(kotlin("stdlib"))
     implementation(libs.secp256k1.android)
 
