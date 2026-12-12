@@ -20,10 +20,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.gorunjinian.metrovault.core.qr.configureForQRScanning
+import com.gorunjinian.metrovault.core.qr.QrScannerView
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession
-import com.journeyapps.barcodescanner.CompoundBarcodeView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -119,11 +118,12 @@ private fun CameraPreview(
     val currentOnScan by rememberUpdatedState(onScan)
 
     val session = remember { ScanSession() }
-    // The camera callback runs on the main thread, where joining a frame (fountain codes) could
-    // stall the UI, so frames queue here for the loop below.
-    val frames = remember { Channel<String>(Channel.UNLIMITED) }
+    // The camera reports codes on the main thread, where joining a frame (fountain codes) could
+    // stall the UI, so they go to the loop below. Only the newest waits: one the loop has no time
+    // for is dropped, and an animated code shows it again.
+    val frames = remember { Channel<String>(Channel.CONFLATED) }
 
-    var barcodeView by remember { mutableStateOf<CompoundBarcodeView?>(null) }
+    var scannerView by remember { mutableStateOf<QrScannerView?>(null) }
     var isResumed by remember { mutableStateOf(false) }
     var accepted by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<ScanSession.Update.Progress?>(null) }
@@ -156,11 +156,10 @@ private fun CameraPreview(
         }
     }
 
-    // The camera is resumed only here, once the view exists and the screen is resumed. Resuming
-    // it from the view factory as well initializes it twice, which freezes the preview.
-    LaunchedEffect(barcodeView, isResumed, accepted) {
-        val view = barcodeView ?: return@LaunchedEffect
-        if (isResumed && !accepted) view.resumeSafely() else view.pauseSafely()
+    // The camera runs only while the view exists, the screen is resumed and no scan is accepted
+    LaunchedEffect(scannerView, isResumed, accepted) {
+        val view = scannerView ?: return@LaunchedEffect
+        if (isResumed && !accepted) view.start() else view.stop()
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -171,7 +170,7 @@ private fun CameraPreview(
                 Lifecycle.Event.ON_PAUSE -> {
                     isResumed = false
                     // Release the camera now rather than on the next recomposition.
-                    barcodeView?.pauseSafely()
+                    scannerView?.stop()
                 }
                 else -> {}
             }
@@ -179,7 +178,7 @@ private fun CameraPreview(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            barcodeView?.pauseSafely()
+            scannerView?.stop()
             // Drops any frame still queued; whatever it holds is not kept.
             frames.cancel()
             session.reset()
@@ -189,19 +188,14 @@ private fun CameraPreview(
     Box(modifier = modifier) {
         AndroidView(
             factory = { context ->
-                CompoundBarcodeView(context).apply {
-                    configureForQRScanning()
-                    setStatusText("")
-                    var lastFrame: String? = null
-                    decodeContinuous { result ->
-                        val text = result.text ?: return@decodeContinuous
-                        // The camera decodes the code it is held at many times over.
-                        if (text == lastFrame) return@decodeContinuous
+                var lastFrame: String? = null
+                QrScannerView(context) { text ->
+                    // The camera decodes the code it is held at many times over.
+                    if (text != lastFrame) {
                         lastFrame = text
                         frames.trySend(text)
                     }
-                    barcodeView = this
-                }
+                }.also { scannerView = it }
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -269,19 +263,5 @@ private fun ScanProgressCard(
                 style = MaterialTheme.typography.bodySmall
             )
         }
-    }
-}
-
-private fun CompoundBarcodeView.resumeSafely() {
-    try {
-        resume()
-    } catch (e: Exception) {
-    }
-}
-
-private fun CompoundBarcodeView.pauseSafely() {
-    try {
-        pause()
-    } catch (e: Exception) {
     }
 }
