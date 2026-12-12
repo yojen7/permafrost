@@ -4,6 +4,7 @@ import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.psbt.TransactionValidity
+import fr.acinq.bitcoin.Satoshi
 import java.util.Locale
 import kotlin.math.absoluteValue
 
@@ -32,8 +33,11 @@ private fun formatBtc(satoshis: Long): String {
     return "$sign$whole." + fraction.toString().padStart(8, '0').trimEnd('0')
 }
 
-/** A fee rate as the review shows it, in English (US) whatever the phone's region: "1.00 sats/vB". */
-fun formatFeeRate(satsPerVbyte: Double): String = String.format(Locale.US, "%.2f sats/vB", satsPerVbyte)
+/**
+ * A fee rate as the review shows it, in English (US) whatever the phone's region: "1.00 sats/vB",
+ * and from 1,000 on grouped as amounts are, "1,520.50 sats/vB".
+ */
+fun formatFeeRate(satsPerVbyte: Double): String = String.format(Locale.US, "%,.2f sats/vB", satsPerVbyte)
 
 /**
  * Helper data class to track output type during display
@@ -94,4 +98,76 @@ internal fun sendingTotal(details: PsbtDetails, outputs: List<OutputWithType>): 
 internal fun isSelfSend(details: PsbtDetails, sending: Long?): Boolean {
     val fee = details.fee ?: return false
     return sending == 0L && details.feeVerified && fee > 0
+}
+
+/** The review warns when the fee is more than this percentage of what is sent. */
+internal const val FEE_SHARE_LIMIT_PERCENT = 10L
+
+/** The review warns when the fee rate is more than this many sats per vbyte. */
+internal const val FEE_RATE_LIMIT = 1_000L
+
+/**
+ * A limit an unusually high fee crosses, for the review's red warning in the fee section. Signing
+ * stays allowed: the warning is there so a fee that drains the coins to miners is not signed
+ * unread.
+ */
+sealed interface FeeWarning {
+    /**
+     * [fee] is more than [FEE_SHARE_LIMIT_PERCENT]% of [base]: what is sent ("Sending"), or, when
+     * nothing leaves the wallet ([ofOutputs]), the total of the outputs.
+     */
+    data class Share(val fee: Long, val base: Long, val ofOutputs: Boolean) : FeeWarning
+
+    /** [fee] is more than [FEE_RATE_LIMIT] sats for each of the transaction's [virtualSize] vbytes. */
+    data class Rate(val fee: Long, val virtualSize: Int) : FeeWarning
+}
+
+/**
+ * The limits the fee of [details] crosses, given [sending], what the review shows as "Sending"
+ * ([sendingTotal]); none when it crosses neither, nor when the fee is unknown or out of range,
+ * which the fee section already says.
+ *
+ * Decided in whole numbers: the fee and the amounts it is compared with are within 21 million BTC
+ * (2.1 * 10^15 sats), so `fee * 10` and `1000 * virtualSize` cannot overflow.
+ */
+internal fun feeWarnings(details: PsbtDetails, sending: Long?): List<FeeWarning> {
+    val fee = details.fee ?: return emptyList()
+    val maxMoney = Satoshi.MAX_MONEY.sat
+    if (fee !in 1..maxMoney || sending == null || sending !in 0..maxMoney) return emptyList()
+    val ofOutputs = sending == 0L
+    val base = if (ofOutputs) TransactionValidity.moneyTotal(details.outputs.map { it.value }) else sending
+    val virtualSize = details.virtualSize
+    return buildList {
+        if (base != null && fee * 100 > base * FEE_SHARE_LIMIT_PERCENT) add(FeeWarning.Share(fee, base, ofOutputs))
+        if (virtualSize != null && virtualSize > 0 && fee > FEE_RATE_LIMIT * virtualSize) add(FeeWarning.Rate(fee, virtualSize))
+    }
+}
+
+/**
+ * What the review says in red for this warning: the limit crossed and by how much, in sats or BTC
+ * as [showInSats]. "By how much" is in sats, which is exact: the fee less what the limit allows.
+ */
+fun FeeWarning.text(showInSats: Boolean): String = when (this) {
+    is FeeWarning.Share -> {
+        // The most the limit allows, in whole sats: 10% of the base, rounded down
+        val over = formatAmount(fee - base * FEE_SHARE_LIMIT_PERCENT / 100, showInSats)
+        if (base == 0L) {
+            "The outputs pay nothing, so the whole fee is over the $FEE_SHARE_LIMIT_PERCENT% limit, by $over."
+        } else {
+            val of = if (ofOutputs) "the total of the outputs" else "the amount sent"
+            "The fee is ${percent(fee, base)} of $of, over the $FEE_SHARE_LIMIT_PERCENT% limit by $over."
+        }
+    }
+    is FeeWarning.Rate -> {
+        val over = formatAmount(fee - FEE_RATE_LIMIT * virtualSize, showInSats)
+        "The fee rate is ${formatFeeRate(fee.toDouble() / virtualSize)}, over the " +
+            "${String.format(Locale.US, "%,d", FEE_RATE_LIMIT)} sats/vB limit by $over."
+    }
+}
+
+/** [part] as a percentage of [whole], to a tenth, rounded down: "25.3%", "1,234.5%". */
+private fun percent(part: Long, whole: Long): String {
+    // Both within 21 million BTC, so part * 1000 is at most 2.1 * 10^18
+    val tenths = part * 1000 / whole
+    return String.format(Locale.US, "%,d.%d%%", tenths / 10, tenths % 10)
 }

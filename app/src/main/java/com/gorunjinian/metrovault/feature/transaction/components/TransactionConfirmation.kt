@@ -32,7 +32,8 @@ private const val OUT_OF_RANGE = "Out of range"
  *   derive from its keys, and in the error colours with an "Untracked" note when it pays this
  *   wallet at an address index no wallet scans (both refuse the PSBT: the signing gate)
  * - Transaction Summary (net amount sent externally, tx size, fee rate, structure)
- * - Network fee, marked unverified (or unknown) in the warning colours when it cannot be proven
+ * - Network fee, marked unverified (or unknown) in the warning colours when it cannot be proven,
+ *   and a red warning when it is over 10% of what is sent or over 1,000 sats/vB (Sign stays offered)
  * - Total amount — excludes any output returning to this wallet (change AND receive self-spends)
  * - Sign and Cancel buttons
  * - Notices pinned above the scrolling content: a signing block, or the refusal from the last
@@ -343,6 +344,8 @@ fun TransactionConfirmation(
             } else null
             // Otherwise the fee is only what the PSBT declares, or unknown: shown in warning colors
             val feeVerified = psbtDetails.fee != null && psbtDetails.feeVerified
+            // A fee over 10% of what is sent, or over 1,000 sats/vB: said in red, Sign still offered
+            val feeWarnings = feeWarnings(psbtDetails, netSent)
             
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -442,7 +445,8 @@ fun TransactionConfirmation(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Fee section. Always shown: a fee that is only declared, or unknown, says so and why
-            // rather than disappearing, since it is what exposes an absurd fee.
+            // rather than disappearing, since it is what exposes an absurd fee; one that crosses a
+            // limit says which, and by how much.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -464,7 +468,17 @@ fun TransactionConfirmation(
                         text = psbtDetails.fee?.let { formatAmount(it, showInSats) }
                             ?: if (psbtDetails.amountsInRange) "Unknown" else OUT_OF_RANGE,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = if (feeWarnings.isEmpty()) Color.Unspecified else MaterialTheme.colorScheme.error
+                    )
+                }
+                feeWarnings.forEach { warning ->
+                    Text(
+                        text = warning.text(showInSats),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                     )
                 }
                 if (!feeVerified) {

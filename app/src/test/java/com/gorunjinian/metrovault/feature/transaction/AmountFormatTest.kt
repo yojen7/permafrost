@@ -93,6 +93,9 @@ class AmountFormatTest {
             assertEquals("$locale", "2.50 sats/vB", formatFeeRate(352.5 / 141))
             assertEquals("$locale", "12.35 sats/vB", formatFeeRate(12.3456))
             assertEquals("$locale", "0.33 sats/vB", formatFeeRate(1.0 / 3))
+            assertEquals("$locale", "999.99 sats/vB", formatFeeRate(999.99))
+            // Grouped from 1,000 on, as amounts are: only a fee the review warns about is that high
+            assertEquals("$locale", "1,520.50 sats/vB", formatFeeRate(1_520.5))
         }
     }
 }
