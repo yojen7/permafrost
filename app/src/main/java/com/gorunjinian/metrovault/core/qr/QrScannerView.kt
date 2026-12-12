@@ -19,10 +19,7 @@ import android.os.HandlerThread
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
+import com.gorunjinian.metrovault.core.qr.zxing.decoder.QrDecoder
 import java.util.concurrent.Executor
 import kotlin.math.max
 import kotlin.math.min
@@ -156,7 +153,6 @@ class QrScannerView(context: Context, private val onCode: (String) -> Unit) :
         private var reader: ImageReader? = null
         private val side = min(size.width, size.height)
         private val luminance = ByteArray(side * side)
-        private val decoder = QRCodeReader()
 
         fun open(manager: CameraManager, id: String) {
             try {
@@ -251,25 +247,14 @@ class QrScannerView(context: Context, private val onCode: (String) -> Unit) :
                     buffer.get(luminance, row * side, side)
                 }
             }
-            val text = decode() ?: return
-            context.mainExecutor.execute { if (!closed) onCode(text) }
-        }
-
-        /** The code in [luminance]: dark on light, else light on dark. Null when there is none. */
-        private fun decode(): String? {
-            val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(luminance, side, side)))
-            return try {
-                decoder.decode(bitmap)
+            val text = try {
+                // Dark on light, else light on dark
+                QrDecoder.decode(luminance, side, side)
             } catch (_: Exception) {
-                try {
-                    // The binarized frame, inverted: no second binarization
-                    bitmap.blackMatrix.flip()
-                    decoder.decode(bitmap)
-                } catch (_: Exception) {
-                    // Not a code, or not one that reads: wait for the next frame
-                    null
-                }
-            }
+                // A frame that breaks the decoder is skipped like one without a code
+                null
+            } ?: return
+            context.mainExecutor.execute { if (!closed) onCode(text) }
         }
     }
 }

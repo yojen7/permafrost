@@ -2,14 +2,36 @@ package com.gorunjinian.metrovault.core.qr
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import com.google.zxing.qrcode.QRCodeWriter
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import androidx.core.graphics.createBitmap
+import com.gorunjinian.metrovault.core.qr.zxing.common.ErrorCorrectionLevel
+import com.gorunjinian.metrovault.core.qr.zxing.encoder.QrEncoder
 
 /**
  * Basic QR code bitmap generation utilities.
  */
 object QRCodeGenerator {
+
+    /** The quiet zone around the code, in modules. */
+    private const val MARGIN = 1
+
+    /**
+     * What [generateQRCode] draws, [size] by [size] row by row, true for the foreground: the code
+     * at error correction M with a one-module margin, scaled by the largest whole number that
+     * fits and centred, as ZXing's QRCodeWriter drew it.
+     */
+    internal fun draw(content: String, size: Int): BooleanArray {
+        require(content.isNotEmpty()) { "Found empty contents" }
+        val modules = QrEncoder.encode(content, ErrorCorrectionLevel.M)
+        val n = modules.size
+        val output = maxOf(size, n + 2 * MARGIN)
+        val multiple = output / (n + 2 * MARGIN)
+        val padding = (output - n * multiple) / 2
+        return BooleanArray(size * size) { i ->
+            val x = i % size - padding
+            val y = i / size - padding
+            x >= 0 && y >= 0 && x < n * multiple && y < n * multiple && modules[y / multiple][x / multiple]
+        }
+    }
 
     /**
      * Generates QR code bitmap from text.
@@ -22,16 +44,8 @@ object QRCodeGenerator {
         backgroundColor: Int = Color.WHITE
     ): Bitmap? {
         return try {
-            // Error correction M, a one-module margin; byte mode is UTF-8
-            val bitMatrix = QRCodeWriter().encode(content, size, size, ErrorCorrectionLevel.M, 1)
-
-            val pixels = IntArray(size * size)
-            for (y in 0 until size) {
-                val offset = y * size
-                for (x in 0 until size) {
-                    pixels[offset + x] = if (bitMatrix[x, y]) foregroundColor else backgroundColor
-                }
-            }
+            val drawn = draw(content, size)
+            val pixels = IntArray(size * size) { if (drawn[it]) foregroundColor else backgroundColor }
 
             val bitmap = createBitmap(size, size, Bitmap.Config.RGB_565)
             bitmap.setPixels(pixels, 0, size, 0, 0, size, size)

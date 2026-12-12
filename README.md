@@ -152,6 +152,12 @@ or (at your option) any later version (`GPL-3.0-or-later`). The full text is
 in [LICENSE.txt](./LICENSE.txt). It comes with no warranty, to the extent
 permitted by applicable law (sections 15 and 16 of the license).
 
+Permafrost's QR code encoder and decoder are ZXing's (release 3.5.4, by the
+ZXing authors), trimmed and changed for Permafrost, in
+`app/src/main/java/com/gorunjinian/metrovault/core/qr/zxing/`. They are under
+the Apache License, Version 2.0, in
+[LICENSE-Apache-2.0.txt](./LICENSE-Apache-2.0.txt); see [NOTICE](./NOTICE).
+
 MetroVault's license and acknowledgments, as MetroVault's README gives them:
 
 > MetroVault is free software, licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). You are free to use, study, share, and modify it; any distributed derivative must remain free software under the same license. See [LICENSE.txt](./LICENSE.txt) for the full text.

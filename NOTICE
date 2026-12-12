@@ -19,10 +19,11 @@ The app lists them in About, Libraries Used.
 Permafrost contains code from ZXing ("Zebra Crossing"), by the ZXing authors
 (https://github.com/zxing/zxing): the QR code encoder and decoder of release
 3.5.4 (tag zxing-3.5.4, commit f651b0a0375676e47144f73397dddff8868b0e4c), in
-app/src/main/java/com/google/zxing/, and ZXing's QR tests and test images
-under app/src/test/. ZXing is licensed under the Apache License, Version 2.0;
-its text is in LICENSE-Apache-2.0.txt. Each file keeps its copyright and
-license header. yojen7 changed the files for Permafrost in 2026: trimmed to
-the QR code Permafrost reads and writes; each changed file says so. The
+app/src/main/java/com/gorunjinian/metrovault/core/qr/zxing/, and ZXing's QR
+tests and test images under app/src/test/. ZXing is licensed under the Apache
+License, Version 2.0; its text is in LICENSE-Apache-2.0.txt. Each file keeps
+its copyright and license header. yojen7 changed the files for Permafrost in
+2026: trimmed to the QR code Permafrost reads and writes, moved into its
+package, and in part rewritten in Kotlin; each changed file says so. The
 history of this repository has the release's files as they were and each
 change since.

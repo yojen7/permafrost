@@ -1,12 +1,8 @@
 package com.gorunjinian.metrovault.core.qr
 
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
-import com.google.zxing.qrcode.QRCodeWriter
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import com.google.zxing.qrcode.encoder.Encoder
+import com.gorunjinian.metrovault.core.qr.zxing.common.ErrorCorrectionLevel
+import com.gorunjinian.metrovault.core.qr.zxing.decoder.QrDecoder
+import com.gorunjinian.metrovault.core.qr.zxing.encoder.QrEncoder
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.bcur.UREncoder
 import org.junit.Assert.assertEquals
@@ -75,20 +71,13 @@ class QrEncoderIdentityTest {
     }
 
     /** The modules, row by row, true for dark. */
-    private fun modules(content: String): Array<BooleanArray> {
-        val matrix = Encoder.encode(content, ErrorCorrectionLevel.M).matrix
-        return Array(matrix.height) { y -> BooleanArray(matrix.width) { x -> matrix.get(x, y).toInt() == 1 } }
-    }
+    private fun modules(content: String): Array<BooleanArray> = QrEncoder.encode(content, ErrorCorrectionLevel.M)
 
     /** What QRCodeGenerator draws, row by row, true for the foreground colour. */
-    private fun drawing(content: String): BooleanArray {
-        val matrix = QRCodeWriter().encode(content, SIZE, SIZE, ErrorCorrectionLevel.M, 1)
-        return BooleanArray(SIZE * SIZE) { matrix[it % SIZE, it / SIZE] }
-    }
+    private fun drawing(content: String): BooleanArray = QRCodeGenerator.draw(content, SIZE)
 
-    private fun decode(image: Luminance): String {
-        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(image.bytes, image.width, image.height))))
-    }
+    /** As QrScannerView decodes a frame: dark on light, then inverted. */
+    private fun decode(image: Luminance): String? = QrDecoder.decode(image.bytes, image.width, image.height)
 
     private fun bits(rows: Array<BooleanArray>) =
         ByteArray(rows.size * rows.size) { if (rows[it / rows.size][it % rows.size]) 1 else 0 }

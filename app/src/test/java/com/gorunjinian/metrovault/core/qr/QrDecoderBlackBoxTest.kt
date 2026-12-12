@@ -1,11 +1,6 @@
 package com.gorunjinian.metrovault.core.qr
 
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.BufferedImageLuminanceSource
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
-import org.junit.Assert.assertArrayEquals
+import com.gorunjinian.metrovault.core.qr.zxing.decoder.QrDecoder
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
@@ -17,7 +12,7 @@ import java.nio.file.Files
  *
  * For each set and rotation (0, 90, 180 and 270 degrees, as ZXing's QRCodeBlackBoxNTestCase) it
  * finds which images decode to the text they hold, in two ways:
- *  - plain: as the scanner decodes a frame;
+ *  - plain: dark on light only, as ZXing's QRCodeReader read an image;
  *  - scanner: plain, then the same binarized image inverted, as QrScannerView tries a frame.
  * The images that decode are checked against resources qr/blackbox-baseline.txt, measured on
  * ZXing 3.5.4 imported unmodified: every image there whose text is ASCII must still decode, and
@@ -31,21 +26,8 @@ class QrDecoderBlackBoxTest {
 
     private enum class Way { PLAIN, SCANNER }
 
-    private fun decode(image: Luminance, way: Way): String? {
-        val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(image.bytes, image.width, image.height)))
-        val reader = QRCodeReader()
-        return try {
-            reader.decode(bitmap)
-        } catch (_: Exception) {
-            if (way != Way.SCANNER) return null
-            try {
-                bitmap.blackMatrix.flip()
-                reader.decode(bitmap)
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
+    private fun decode(image: Luminance, way: Way): String? =
+        QrDecoder.decode(image.bytes, image.width, image.height, alsoInverted = way == Way.SCANNER)
 
     /** The images of [set] whose text is ASCII, the ones in scope. */
     private fun asciiImages(set: String) = QrTestImages.images(set).filter { (_, text) -> text.all { it.code <= 0x7F } }
@@ -64,7 +46,6 @@ class QrDecoderBlackBoxTest {
                 for ((path, expected) in images) {
                     val rotated = QrTestImages.rotate(QrTestImages.read(path), rotation)
                     val luminance = QrTestImages.luminance(rotated)
-                    checkLuminance(rotated, luminance)
                     for (way in Way.entries) {
                         val text = decode(luminance, way) ?: continue
                         (if (text == expected) passed else misread).getValue(way).add(QrTestImages.baseName(path))
@@ -80,11 +61,6 @@ class QrDecoderBlackBoxTest {
             }
         }
         return lines
-    }
-
-    /** The test's luminance is ZXing's BufferedImageLuminanceSource's, byte for byte. */
-    private fun checkLuminance(image: java.awt.image.BufferedImage, luminance: Luminance) {
-        assertArrayEquals(BufferedImageLuminanceSource(image).matrix, luminance.bytes)
     }
 
     @Test
