@@ -4,8 +4,6 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.crypto.SecureSeedCache
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.data.model.WalletKeys
-import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,16 +16,11 @@ import kotlinx.coroutines.withContext
  * - Multiple wallets can share the same key
  * 
  * Security model:
- * - Passphrases are never stored on disk
- * - Session seeds are computed from mnemonic + passphrase
+ * - Passphrases are never stored on disk: a key's stored seed is its mnemonic's alone
+ * - A wallet with a passphrase asks for it each time it opens; the session seed is computed from
+ *   mnemonic + passphrase, and kept only when it gives the wallet's master fingerprint
  * - Seeds are held in SecureSeedCache for the duration of the session
  * - All seeds are wiped when session ends or app backgrounds
- *
- * A key's stored seed is either its full seed (mnemonic + passphrase) or, when the passphrase must
- * not be kept on the device, its base seed (mnemonic alone). Its fingerprint is always the full
- * one, so [storedSeedMatches] tells the two apart. A key gets the full seed when a wallet that
- * saves its passphrase is created on it, keeps it while [storedSeedInUse], and is put back on the
- * base seed by [dropUnneededPassphrase] after.
  */
 class PassphraseManager(
     private val secureStorage: SecureStorage,
@@ -36,76 +29,58 @@ class PassphraseManager(
     companion object {
         private const val TAG = "PassphraseManager"
 
+        /** What a passphrase entry says when the wallet's key can't be read. */
+        private const val UNREADABLE = "This wallet's key couldn't be read."
+
         /**
-         * Whether any of [wallets] that use [keyId] opens from its stored seed without asking: a
-         * wallet that doesn't ask for its passphrase. While one does, a passphrase saved in that
-         * seed stays.
+         * Why a passphrase that gives master fingerprint [entered] doesn't open the wallet whose
+         * fingerprint is [expected]; null when they are the same. A mistyped passphrase opens
+         * another, empty wallet, so it is refused, showing both.
          */
-        internal fun storedSeedInUse(keyId: String, wallets: List<WalletMetadata>): Boolean =
-            wallets.any { keyId in it.keyIds && !it.hasPassphrase }
+        internal fun fingerprintMismatch(entered: String, expected: String): String? =
+            if (entered.equals(expected, ignoreCase = true)) null
+            else "This passphrase gives master fingerprint ${entered.uppercase()}, but this wallet's is " +
+                "${expected.uppercase()}. Check for a typo: another passphrase opens another wallet."
     }
 
     /** Session seeds, keyed by keyId */
     private val sessionSeeds = SecureSeedCache()
 
-    /**
-     * Whether [key]'s stored seed is the one behind [fingerprint]. False when it holds only the
-     * base seed, which needs the passphrase entered before it opens that wallet.
-     */
-    fun storedSeedMatches(key: WalletKeys, fingerprint: String): Boolean =
-        bitcoinService.calculateFingerprintFromSeed(key.bip39Seed).equals(fingerprint, ignoreCase = true)
-
-    /**
-     * Checks if a single-sig wallet needs passphrase re-entry: there is no session seed for its
-     * key, and either the wallet asks for its passphrase (hasPassphrase=true) or its stored seed
-     * lacks it. The second case covers a wallet that saves its passphrase but shares a key that
-     * an older version left holding only the base seed.
-     */
+    /** Whether a wallet with a passphrase has none entered this session. */
     fun needsPassphraseInput(walletId: String, isDecoyMode: Boolean): Boolean {
         val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return false
         val keyId = metadata.keyIds.firstOrNull() ?: return false
-        if (sessionSeeds.containsKey(keyId)) return false
-        if (metadata.hasPassphrase) return true
-
-        // Unreadable key: opening fails anyway, since loadWalletFull checks the same seed
-        val walletKey = loadKeyOrNull(keyId, isDecoyMode) ?: return false
-        return !storedSeedMatches(walletKey, metadata.masterFingerprint)
+        return metadata.hasPassphrase && !sessionSeeds.containsKey(keyId)
     }
 
     /**
-     * Loads a key for a passphrase check, or null when it is missing or the session ended
-     * meanwhile (SecureStorage then throws), so a check started from the UI never crashes it.
-     */
-    private fun loadKeyOrNull(keyId: String, isDecoyMode: Boolean): WalletKeys? = try {
-        secureStorage.loadWalletKey(keyId, isDecoyMode)
-    } catch (e: IllegalStateException) {
-        AppLog.w(TAG) { "Cannot load key: ${e.message}" }
-        null
-    }
-
-    /**
-     * Sets the session seed for a wallet's key by computing it from the entered passphrase.
-     * Used when user re-enters passphrase after app restart, or adds one via the Passphrase
-     * shortcut. Always starts from the stored mnemonic, so any locally saved passphrase (baked
-     * into the stored seed) is ignored while this session seed exists.
+     * Sets the session seed for a wallet's key from the entered passphrase, when it gives the
+     * wallet's master fingerprint. Otherwise nothing is kept and the refusal is returned
+     * ([fingerprintMismatch]), so a mistyped passphrase never opens another wallet under this
+     * wallet's name.
      *
      * @param walletId Wallet ID
      * @param passphrase User-entered passphrase
+     * @return null when the seed is set; why not otherwise
      */
-    suspend fun setWalletPassphrase(walletId: String, passphrase: String, isDecoyMode: Boolean) {
+    suspend fun setWalletPassphrase(walletId: String, passphrase: String, isDecoyMode: Boolean): String? {
         // Read when the user acts: if the session ends while the seed is
         // derived, the seed is not kept
         val since = sessionSeeds.clearCount()
-        withContext(Dispatchers.IO) {
-            val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return@withContext
-            val keyId = metadata.keyIds.firstOrNull() ?: return@withContext
-            val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return@withContext
+        return withContext(Dispatchers.IO) {
+            val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return@withContext UNREADABLE
+            val keyId = metadata.keyIds.firstOrNull() ?: return@withContext UNREADABLE
+            val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return@withContext UNREADABLE
             val mnemonic = walletKey.mnemonic.split(" ")
 
             val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
             try {
                 val seedHex = seedBytes.toHexString()
+                val entered = bitcoinService.calculateFingerprintFromSeed(seedHex)
+                    ?: return@withContext UNREADABLE
+                fingerprintMismatch(entered, metadata.masterFingerprint)?.let { return@withContext it }
                 storeSessionSeed(keyId, seedHex, since)
+                null
             } finally {
                 seedBytes.fill(0)
             }
@@ -127,58 +102,6 @@ class PassphraseManager(
         val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return null
         val keyId = metadata.keyIds.firstOrNull() ?: return null
         return sessionSeeds.get(keyId)
-    }
-
-    /**
-     * Puts [keyId] back on its base seed once no wallet reads the stored one ([storedSeedInUse]):
-     * every wallet still using it asks for the passphrase, so a passphrase saved for a wallet
-     * that has since gone must not stay on disk. Call after a wallet stops using the key.
-     *
-     * A no-op when no wallet uses the key (the caller deletes it) or it already holds the base
-     * seed. Best effort: a failure is logged, never thrown, since the caller's change is done;
-     * [dropUnneededPassphrases] at the next login finishes the job. Call it off the main thread.
-     */
-    fun dropUnneededPassphrase(keyId: String, isDecoyMode: Boolean) {
-        try {
-            dropIfUnneeded(keyId, secureStorage.loadAllWalletMetadata(isDecoyMode), isDecoyMode)
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to drop unneeded passphrase: ${e.message}" }
-        }
-    }
-
-    /**
-     * Runs [dropUnneededPassphrase] over every key in use, for drops that were interrupted (the
-     * app went to the background mid-delete) or that an older version never made. Called at
-     * login; cheap when there is nothing to drop.
-     */
-    fun dropUnneededPassphrases(isDecoyMode: Boolean) {
-        try {
-            val wallets = secureStorage.loadAllWalletMetadata(isDecoyMode)
-            for (keyId in wallets.flatMap { it.keyIds }.toSet()) {
-                dropIfUnneeded(keyId, wallets, isDecoyMode)
-            }
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to drop unneeded passphrases: ${e.message}" }
-        }
-    }
-
-    private fun dropIfUnneeded(keyId: String, wallets: List<WalletMetadata>, isDecoyMode: Boolean) {
-        if (wallets.none { keyId in it.keyIds } || storedSeedInUse(keyId, wallets)) return
-        val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return
-        // Only a stored full seed has a passphrase to drop. Checked first, as it is much cheaper
-        // than deriving the base seed
-        if (!storedSeedMatches(walletKey, walletKey.fingerprint)) return
-
-        val baseSeed = SeedTextRules.toSeed(walletKey.mnemonic.split(" "), "")
-        try {
-            val baseSeedHex = baseSeed.toHexString()
-            if (baseSeedHex.equals(walletKey.bip39Seed, ignoreCase = true)) return  // No passphrase
-            if (secureStorage.saveWalletKey(walletKey.copy(bip39Seed = baseSeedHex), isDecoyMode)) {
-                AppLog.d(TAG) { "Dropped a saved passphrase no wallet uses" }
-            }
-        } finally {
-            baseSeed.fill(0)
-        }
     }
 
     /**

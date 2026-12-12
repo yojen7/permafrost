@@ -16,9 +16,9 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Creates wallets: validates the request against the session, stores or reuses the [WalletKeys],
- * writes the metadata and display order, and publishes the new wallet to the in-memory list. There
- * is no per-vault wallet limit.
+ * Creates the vault's wallet: validates the request against the session and the one-wallet limit,
+ * stores its [WalletKeys], writes the metadata and display order, and publishes the new wallet to
+ * the in-memory list.
  *
  * Extracted from Wallet.kt to follow single responsibility principle. The vault (main or decoy)
  * is passed in per call, like the other managers.
@@ -26,7 +26,6 @@ import java.util.UUID
 class WalletCreationManager(
     private val secureStorage: SecureStorage,
     private val bitcoinService: BitcoinService,
-    private val passphraseManager: PassphraseManager,
     private val sessionKeyManager: SessionKeyManager,
     private val walletList: WalletListStore
 ) {
@@ -35,31 +34,31 @@ class WalletCreationManager(
     }
 
     /**
-     * Creates a wallet from mnemonic.
+     * Creates the vault's wallet from a mnemonic.
      *
      * Security model:
-     * - Creates a WalletKey, or reuses the one holding the same mnemonic and fingerprint
-     * - A new key stores the BIP39 seed derived from mnemonic + passphrase (if saveLocally=true)
-     *   or mnemonic + empty passphrase (if saveLocally=false); a reused one is upgraded to the
-     *   former when this wallet saves the passphrase and the key held only the latter
-     * - Passphrase never stored directly on disk
-     * - hasPassphrase=true means passphrase entry required on wallet open
-     *
-     * @param savePassphraseLocally If false, only base seed (without passphrase) is saved,
-     *        and hasPassphrase is set to require re-entry on open
+     * - A vault holds one wallet, so one seed: a second is refused ([WalletCreationError.VAULT_HAS_WALLET])
+     * - The new WalletKey stores the BIP39 seed of the mnemonic alone (empty passphrase)
+     * - The passphrase is never stored: a wallet with one (hasPassphrase=true) asks for it each
+     *   time it opens, and the wallet's master fingerprint, recorded here, is what the entered
+     *   passphrase must give
      */
     suspend fun createWallet(
         name: String,
         mnemonic: List<String>,
         derivationPath: String,
         passphrase: String,
-        savePassphraseLocally: Boolean,
         accountNumber: Int,
         isDecoyMode: Boolean
     ): WalletCreationResult = withContext(Dispatchers.IO) {
         try {
             if (!sessionKeyManager.isSessionActive.value) {
                 return@withContext WalletCreationResult.Error(WalletCreationError.NOT_AUTHENTICATED)
+            }
+
+            // One seed per vault. Every stored wallet counts, a record that no longer reads too
+            if (secureStorage.getWalletIds(isDecoyMode).isNotEmpty() || walletList.current.isNotEmpty()) {
+                return@withContext WalletCreationResult.Error(WalletCreationError.VAULT_HAS_WALLET)
             }
 
             if (!bitcoinService.validateMnemonic(mnemonic)) {
@@ -69,27 +68,23 @@ class WalletCreationManager(
             // Build full derivation path with account number
             val fullPath = DerivationPaths.withAccountNumber(derivationPath, accountNumber)
 
-            // Create wallet with passphrase to get correct fingerprint
+            // The wallet with its passphrase, for the fingerprint the passphrase must give
             val walletResult =
                 bitcoinService.createWalletFromMnemonic(mnemonic, passphrase, fullPath)
                     ?: return@withContext WalletCreationResult.Error(WalletCreationError.WALLET_CREATION_FAILED)
 
             val fingerprint = walletResult.fingerprint.lowercase()
 
-            // hasPassphrase = true only if passphrase used AND not saved locally
-            // This triggers passphrase dialog on wallet open
-            val requiresPassphraseEntry = passphrase.isNotEmpty() && !savePassphraseLocally
-
-            val storedKey = storeWalletKey(mnemonic, passphrase, requiresPassphraseEntry, fingerprint, isDecoyMode)
+            val keyId = saveNewWalletKey(mnemonic, fingerprint, isDecoyMode)
                 ?: return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
-            val keyId = storedKey.keyId
 
             val metadata = WalletMetadata(
                 id = UUID.randomUUID().toString(),
                 name = name,
                 derivationPath = fullPath,
                 masterFingerprint = fingerprint,  // Normalized to lowercase
-                hasPassphrase = requiresPassphraseEntry,
+                // Asked for on every open; never saved
+                hasPassphrase = passphrase.isNotEmpty(),
                 createdAt = System.currentTimeMillis(),
                 accounts = listOf(accountNumber),
                 activeAccountNumber = accountNumber,
@@ -98,14 +93,7 @@ class WalletCreationManager(
 
             // Key material is already saved in the WalletKey above
             if (!persistNewWallet(metadata, isDecoyMode)) {
-                // Undo the key step: restore a shared key this wallet rewrote, or delete a key
-                // nothing else uses
-                val replacedKey = storedKey.replaced
-                if (replacedKey != null) {
-                    secureStorage.saveWalletKey(replacedKey, isDecoyMode)
-                } else {
-                    secureStorage.deleteKeyIfUnreferenced(keyId, isDecoyMode)
-                }
+                secureStorage.deleteKeyIfUnreferenced(keyId, isDecoyMode)
                 return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
             }
 
@@ -117,92 +105,15 @@ class WalletCreationManager(
     }
 
     /**
-     * The key a new wallet uses. [replaced] is the key as it was before this creation rewrote it,
-     * kept to restore it if the wallet then fails to save; null when the key wasn't rewritten.
-     */
-    private class StoredKey(val keyId: String, val replaced: WalletKeys? = null)
-
-    /**
-     * Stores the WalletKey for a new wallet, or reuses the one already holding [mnemonic] under
-     * [fingerprint] (mnemonic + passphrase). Returns null when a write failed.
-     *
-     * A new key holds the full seed, or only the base seed when [requiresPassphraseEntry]. A
-     * reused key may hold either, depending on the wallets already using it. When this wallet
-     * opens straight from the stored seed but the key holds only the base seed, the key is given
-     * the full seed: wallets that ask for the passphrase still ask for it, and deleting this
-     * wallet drops the passphrase again (PassphraseManager.dropUnneededPassphrase).
-     */
-    private fun storeWalletKey(
-        mnemonic: List<String>,
-        passphrase: String,
-        requiresPassphraseEntry: Boolean,
-        fingerprint: String,
-        isDecoyMode: Boolean
-    ): StoredKey? {
-        val existingKey = findExistingKey(mnemonic, fingerprint, isDecoyMode)
-        return when {
-            existingKey == null -> {
-                // Store seed WITH passphrase (wallet ready to use), or WITHOUT it when it must be
-                // entered on open (base seed)
-                val seedPassphrase = if (requiresPassphraseEntry) "" else passphrase
-                saveNewWalletKey(mnemonic, seedPassphrase, fingerprint, isDecoyMode)
-                    ?.let { keyId ->
-                        AppLog.d(TAG) { "Created new key" }
-                        StoredKey(keyId)
-                    }
-            }
-            requiresPassphraseEntry || passphraseManager.storedSeedMatches(existingKey, fingerprint) -> {
-                AppLog.d(TAG) { "Reusing existing key for new wallet" }
-                StoredKey(existingKey.keyId)
-            }
-            saveFullSeed(existingKey, mnemonic, passphrase, isDecoyMode) -> {
-                AppLog.d(TAG) { "Reusing existing key, now holding the full seed" }
-                StoredKey(existingKey.keyId, replaced = existingKey)
-            }
-            else -> null
-        }
-    }
-
-    /**
-     * The stored key for this exact [mnemonic] and [fingerprint], if any. The mnemonic is
-     * compared too, so a fingerprint collision can never make a wallet share another's key.
-     */
-    private fun findExistingKey(mnemonic: List<String>, fingerprint: String, isDecoyMode: Boolean): WalletKeys? {
-        val phrase = mnemonic.joinToString(" ")
-        return secureStorage.loadAllWalletKeys(isDecoyMode).find {
-            it.fingerprint.equals(fingerprint, ignoreCase = true) && it.mnemonic == phrase
-        }
-    }
-
-    /**
-     * Rewrites [key] to hold the full seed, [mnemonic] + [passphrase]. Returns false when the
-     * write failed. The seed bytes are wiped before returning.
-     */
-    private fun saveFullSeed(
-        key: WalletKeys,
-        mnemonic: List<String>,
-        passphrase: String,
-        isDecoyMode: Boolean
-    ): Boolean {
-        val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
-        try {
-            return secureStorage.saveWalletKey(key.copy(bip39Seed = seedBytes.toHexString()), isDecoyMode)
-        } finally {
-            seedBytes.fill(0)
-        }
-    }
-
-    /**
-     * Stores a new WalletKey holding [mnemonic] and the BIP39 seed derived with [seedPassphrase].
-     * Returns its keyId, or null when the write failed. The seed bytes are wiped before returning.
+     * Stores a new WalletKey holding [mnemonic] and its BIP39 seed without a passphrase. Returns
+     * its keyId, or null when the write failed. The seed bytes are wiped before returning.
      */
     private fun saveNewWalletKey(
         mnemonic: List<String>,
-        seedPassphrase: String,
         fingerprint: String,
         isDecoyMode: Boolean
     ): String? {
-        val seedBytes = SeedTextRules.toSeed(mnemonic, seedPassphrase)
+        val seedBytes = SeedTextRules.toSeed(mnemonic, "")
         try {
             val walletKeys = WalletKeys(
                 keyId = UUID.randomUUID().toString(),

@@ -198,15 +198,8 @@ fun WalletsListContent(
                                 scope.launch { lazyListState.revealItem(walletItem.id) }
                             },
                             onShortcutClick = { shortcut ->
-                                // Passphrase shortcut always prompts, then opens Wallet Details. The
-                                // entered passphrase is applied to the stored mnemonic, replacing any
-                                // saved one for this visit (Home wipes it again).
-                                // Other shortcuts check if wallet needs passphrase re-entry first.
-                                if (shortcut == QuickShortcut.PASSPHRASE) {
-                                    passphrasePrompt.openWithPassphrase(walletItem) { onWalletClick(walletItem.id) }
-                                } else {
-                                    passphrasePrompt.open(walletItem) { onShortcut(walletItem.id, shortcut) }
-                                }
+                                // A wallet with a passphrase asks for it first
+                                passphrasePrompt.open(walletItem) { onShortcut(walletItem.id, shortcut) }
                             },
                             modifier = if (isEditMode) {
                                 Modifier.draggableHandle(

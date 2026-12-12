@@ -15,35 +15,36 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private const val ADDED_PASSPHRASE_NOTE = "Applies until you leave this wallet. Nothing is saved."
-
-// A wallet that saves its passphrase is only asked for it when an older version stored its key
-// without it (see PassphraseManager.needsPassphraseInput)
-private const val OLDER_VERSION_NOTE =
-    "An older version saved this wallet without its passphrase. Enter it to " +
-        "continue; funds sent to its earlier addresses open with an empty passphrase."
-
 /**
- * Asks for the passphrases a wallet needs before it can be opened. Show [PassphrasePrompt] on the
+ * Asks for the passphrase a wallet needs before it can be opened. Show [PassphrasePrompt] on the
  * same screen.
  *
- * One wallet is asked about at a time: a new request drops the one before it.
+ * A passphrase that doesn't give the wallet's master fingerprint is refused: the wallet doesn't
+ * open, and the prompt asks again showing both fingerprints. One wallet is asked about at a time:
+ * a new request drops the one before it.
  */
 @Stable
 class PassphrasePromptState(
     private val wallet: WalletPassphrases,
     private val scope: CoroutineScope
 ) {
-    /** One passphrase to ask for. */
+    /**
+     * One passphrase to ask for.
+     *
+     * @property error Why the passphrase entered last time was refused; null on the first ask
+     */
     class Prompt internal constructor(
         val label: String,
         val fingerprint: String,
-        val note: String?,
+        val error: String?,
         internal val mnemonic: List<String>,
-        /** Applies the passphrase to the session. */
-        internal val enter: suspend (passphrase: String) -> Unit
+        /** Applies the passphrase to the session: null when done, why not otherwise. */
+        internal val enter: suspend (passphrase: String) -> String?
     ) {
         internal val answer = CompletableDeferred<String?>()
+
+        /** The same prompt again, saying why [error] refused the last passphrase. */
+        internal fun again(error: String) = Prompt(label, fingerprint, error, mnemonic, enter)
     }
 
     /** The passphrase being asked for; null when there is none. */
@@ -60,24 +61,9 @@ class PassphrasePromptState(
      *   wallet's key couldn't be read. Not called when a newer request replaces this one.
      */
     fun open(metadata: WalletMetadata, onCancel: () -> Unit = {}, onReady: () -> Unit) = start {
-        val prompts = when {
-            wallet.needsPassphraseInput(metadata.id) -> {
-                val note = if (metadata.hasPassphrase) null else OLDER_VERSION_NOTE
-                listOf(walletPrompt(metadata, note) ?: return@start onCancel())
-            }
-            else -> emptyList()
-        }
-        if (askAll(prompts)) onReady() else onCancel()
-    }
-
-    /**
-     * Like [open], but always asks, so the user can give a single-seed wallet a passphrase for this
-     * visit. It is applied to the stored mnemonic, replacing any saved one.
-     */
-    fun openWithPassphrase(metadata: WalletMetadata, onReady: () -> Unit) = start {
-        val note = if (metadata.hasPassphrase) null else ADDED_PASSPHRASE_NOTE
-        val prompt = walletPrompt(metadata, note) ?: return@start
-        if (askAll(listOf(prompt))) onReady()
+        if (!wallet.needsPassphraseInput(metadata.id)) return@start onReady()
+        val prompt = walletPrompt(metadata) ?: return@start onCancel()
+        if (ask(prompt)) onReady() else onCancel()
     }
 
     /** The user entered [passphrase], which may be empty, for the [current] prompt. */
@@ -99,9 +85,13 @@ class PassphrasePromptState(
         request = scope.launch { block() }
     }
 
-    /** Asks for [prompts] in turn. False when the user backs out of one. */
-    private suspend fun askAll(prompts: List<Prompt>): Boolean {
-        for (prompt in prompts) {
+    /**
+     * Asks for [first]'s passphrase until one is accepted. False when the user backs out; a
+     * refused passphrase asks again, saying why.
+     */
+    private suspend fun ask(first: Prompt): Boolean {
+        var prompt = first
+        while (true) {
             current = prompt
             val passphrase = try {
                 prompt.answer.await()
@@ -109,15 +99,15 @@ class PassphrasePromptState(
                 // A dropped request must not close the prompt of the one that replaced it
                 if (current === prompt) current = null
             }
-            prompt.enter(passphrase ?: return false)
+            val refusal = prompt.enter(passphrase ?: return false) ?: return true
+            prompt = prompt.again(refusal)
         }
-        return true
     }
 
     /** Null when the wallet's key can't be read. */
-    private suspend fun walletPrompt(metadata: WalletMetadata, note: String?): Prompt? {
+    private suspend fun walletPrompt(metadata: WalletMetadata): Prompt? {
         val mnemonic = wallet.getMnemonicForWallet(metadata.id) ?: return null
-        return Prompt(metadata.name, metadata.masterFingerprint, note, mnemonic) { passphrase ->
+        return Prompt(metadata.name, metadata.masterFingerprint, null, mnemonic) { passphrase ->
             wallet.setSessionPassphrase(metadata.id, passphrase)
         }
     }
@@ -141,7 +131,7 @@ fun PassphrasePrompt(state: PassphrasePromptState) {
             onDismiss = { state.cancel() },
             onConfirm = { passphrase, _ -> state.confirm(passphrase) },
             calculateFingerprint = { passphrase -> state.fingerprint(prompt, passphrase) },
-            note = prompt.note
+            error = prompt.error
         )
     }
 }

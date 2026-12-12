@@ -85,11 +85,9 @@ fun ImportWalletScreen(
                     errorMessage = uiState.errorMessage,
                     isSubmitting = uiState.isImportingWallet,
                     submitLabel = if (uiState.useBip39Passphrase) "Import Wallet with Passphrase" else "Import Wallet",
-                    savePassphraseLocally = uiState.savePassphraseLocally,
                     onUsePassphraseChange = { viewModel.setUseBip39Passphrase(it) },
                     onPassphraseChange = { viewModel.setBip39Passphrase(it) },
                     onConfirmPassphraseChange = { viewModel.setConfirmBip39Passphrase(it) },
-                    onSavePassphraseLocallyChange = { viewModel.setSavePassphraseLocally(it) },
                     onSubmit = { viewModel.importWallet() }
                 )
             }

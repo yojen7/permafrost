@@ -296,8 +296,10 @@ fun HomeScreen(
                     .padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Add/Scan pill above the nav bar - centered over lock button (hidden in edit mode)
-                val canShowFab = pagerState.currentPage == 0
+                // Add pill above the nav bar - centered over lock button (hidden in edit mode). A
+                // vault holds one wallet, so it shows only while the vault is empty
+                val vaultWallets by wallet.wallets.collectAsState()
+                val canShowFab = pagerState.currentPage == 0 && vaultWallets.isEmpty()
 
                 // Determine what to show: FAB, Info message, or nothing
                 // Using a sealed approach with AnimatedContent for smooth crossfade

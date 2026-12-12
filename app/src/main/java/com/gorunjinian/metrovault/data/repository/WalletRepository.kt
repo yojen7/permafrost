@@ -81,19 +81,16 @@ class WalletRepository(
                     return@withContext Pair(false, null)
                 }
 
-                // Determine which BIP39 seed to use
-                // A session seed (mnemonic + passphrase entered this visit) wins whenever present:
-                // it is the re-entered passphrase of a hasPassphrase wallet, or one added on top via
-                // the Passphrase shortcut, which replaces any locally saved passphrase.
-                // Otherwise, use the stored seed directly, but only if it is this wallet's own. A
-                // key can hold just the base seed, and opening from that would show another
-                // wallet's keys under this wallet's name; the passphrase has to be entered first.
-                val sessionSeed = passphraseManager.getSessionSeed(walletId, getIsDecoyMode())
-                if (sessionSeed == null && !passphraseManager.storedSeedMatches(walletKey, metadata.masterFingerprint)) {
-                    AppLog.e(TAG) { "Stored seed lacks the wallet's passphrase; it must be entered first" }
-                    return@withContext Pair(false, null)
+                // Which BIP39 seed: a wallet with a passphrase opens only from the session seed
+                // (mnemonic + the passphrase entered this visit); one without, from the stored seed
+                val seedToUse = if (metadata.hasPassphrase) {
+                    passphraseManager.getSessionSeed(walletId, getIsDecoyMode()) ?: run {
+                        AppLog.e(TAG) { "The wallet's passphrase must be entered first" }
+                        return@withContext Pair(false, null)
+                    }
+                } else {
+                    walletKey.bip39Seed
                 }
-                val seedToUse = sessionSeed ?: walletKey.bip39Seed
 
                 // Use active account's derivation path
                 val derivationPath = metadata.getActiveDerivationPath()
@@ -101,6 +98,13 @@ class WalletRepository(
                 // Load wallet from pre-computed seed (fast - skips PBKDF2)
                 val walletResult = bitcoinService.createWalletFromSeed(seedToUse, derivationPath)
                     ?: return@withContext Pair(false, null)
+
+                // The seed must be this wallet's: another one would show another wallet's keys
+                // and addresses under this wallet's name
+                if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
+                    AppLog.e(TAG) { "The seed's fingerprint isn't the wallet's; not opened" }
+                    return@withContext Pair(false, null)
+                }
 
                 val walletState = WalletState(
                     name = metadata.name,
@@ -143,12 +147,9 @@ class WalletRepository(
             // Delete wallet (metadata and secrets)
             val deleted = secureStorage.deleteWallet(walletId, getIsDecoyMode())
 
-            // Delete keys no wallet references any more. A key still in use drops a passphrase
-            // that was saved for the deleted wallet alone
+            // Delete keys no wallet references any more
             for (keyId in keyIds) {
-                if (!secureStorage.deleteKeyIfUnreferenced(keyId, getIsDecoyMode())) {
-                    passphraseManager.dropUnneededPassphrase(keyId, getIsDecoyMode())
-                }
+                secureStorage.deleteKeyIfUnreferenced(keyId, getIsDecoyMode())
             }
 
             AppLog.d(TAG) { "Wallet deleted" }

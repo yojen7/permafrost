@@ -7,6 +7,7 @@ package com.gorunjinian.metrovault.domain
 interface WalletPassphrases {
     fun needsPassphraseInput(walletId: String): Boolean
     suspend fun getMnemonicForWallet(walletId: String): List<String>?
-    suspend fun setSessionPassphrase(walletId: String, passphrase: String)
+    /** Applies [passphrase] for this session; null when it gives the wallet's fingerprint, why not otherwise. */
+    suspend fun setSessionPassphrase(walletId: String, passphrase: String): String?
     fun calculateFingerprint(mnemonic: List<String>, passphrase: String): String?
 }

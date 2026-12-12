@@ -23,6 +23,4 @@ internal fun WalletFeature.route(): String? = when (this) {
     WalletFeature.DIFFERENT_ACCOUNTS -> Screen.DifferentAccounts.route
     // Acted on in place, never opened from Wallet Details or a shortcut
     WalletFeature.DELETE -> null
-    // The shortcut opens the passphrase dialog on the wallet card, then Wallet Details
-    WalletFeature.PASSPHRASE -> null
 }

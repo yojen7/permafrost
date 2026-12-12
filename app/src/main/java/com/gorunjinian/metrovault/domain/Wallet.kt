@@ -83,7 +83,7 @@ class   Wallet(context: Context) : WalletPassphrases {
         getIsDecoyMode = { isDecoyMode }
     )
     private val creationManager = WalletCreationManager(
-        secureStorage, bitcoinService, passphraseManager, sessionKeyManager, walletList
+        secureStorage, bitcoinService, sessionKeyManager, walletList
     )
 
     private val _isLoading = MutableStateFlow(false)
@@ -157,21 +157,18 @@ class   Wallet(context: Context) : WalletPassphrases {
     fun generateMnemonic(wordCount: Int): List<String> = bitcoinService.generateMnemonic(wordCount)
 
     /**
-     * Creates a wallet from mnemonic in the current vault. See [WalletCreationManager.createWallet]
-     * for the security model around the stored seed and the passphrase.
-     *
-     * @param savePassphraseLocally If false (the default, as in both wizards), only base seed
-     *        (without passphrase) is saved, and hasPassphrase is set to require re-entry on open
+     * Creates the wallet of the current vault, which holds one. See
+     * [WalletCreationManager.createWallet] for the security model around the stored seed and the
+     * passphrase, which is never saved.
      */
     suspend fun createWallet(
         name: String,
         mnemonic: List<String>,
         derivationPath: String,
         passphrase: String = "",
-        savePassphraseLocally: Boolean = false,
         accountNumber: Int = 0
     ): WalletCreationResult = creationManager.createWallet(
-        name, mnemonic, derivationPath, passphrase, savePassphraseLocally, accountNumber, isDecoyMode
+        name, mnemonic, derivationPath, passphrase, accountNumber, isDecoyMode
     )
 
     // ==================== Wallet Loading ====================
@@ -510,22 +507,20 @@ class   Wallet(context: Context) : WalletPassphrases {
 
     // ==================== Session Seed Management (delegated to PassphraseManager) ====================
 
-    /**
-     * Checks if a single-sig wallet needs passphrase re-entry: there is no session seed, and
-     * either hasPassphrase=true or the stored seed lacks the passphrase.
-     */
+    /** Whether a wallet with a passphrase has none entered this session. */
     override fun needsPassphraseInput(walletId: String): Boolean =
         passphraseManager.needsPassphraseInput(walletId, isDecoyMode)
 
     /**
-     * Sets the session seed for a wallet by computing it from the entered passphrase.
-     * Used when user re-enters passphrase after app restart, or adds one via the Passphrase
-     * shortcut. A wallet already in memory still holds keys from its previous seed, so it is
-     * unloaded and the next [openWallet] derives from the new one.
+     * Sets the session seed for a wallet from the entered passphrase, when it gives the wallet's
+     * master fingerprint; returns why not otherwise, and nothing is kept
+     * ([PassphraseManager.setWalletPassphrase]). A wallet already in memory is unloaded, so the
+     * next [openWallet] derives from the new seed.
      */
-    override suspend fun setSessionPassphrase(walletId: String, passphrase: String) {
-        passphraseManager.setWalletPassphrase(walletId, passphrase, isDecoyMode)
-        unloadWallet(walletId)
+    override suspend fun setSessionPassphrase(walletId: String, passphrase: String): String? {
+        val refusal = passphraseManager.setWalletPassphrase(walletId, passphrase, isDecoyMode)
+        if (refusal == null) unloadWallet(walletId)
+        return refusal
     }
 
     /**

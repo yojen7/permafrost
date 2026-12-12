@@ -7,5 +7,4 @@ enum class WalletFeature {
     EXPORT,
     DIFFERENT_ACCOUNTS,
     DELETE,
-    PASSPHRASE,
 }

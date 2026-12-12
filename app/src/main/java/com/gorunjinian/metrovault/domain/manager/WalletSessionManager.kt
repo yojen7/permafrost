@@ -24,7 +24,7 @@ class WalletSessionManager(
 
     /**
      * Sets the session after successful login.
-     * Runs migration silently if needed, then drops any saved passphrase no wallet uses.
+     * Runs migration silently if needed.
      *
      * @param isDecoy Whether this is a decoy vault session
      */
@@ -32,7 +32,6 @@ class WalletSessionManager(
         this.isDecoyMode = isDecoy
         withContext(Dispatchers.IO) {
             secureStorage.runMigrationIfNeeded(isDecoy)
-            passphraseManager.dropUnneededPassphrases(isDecoy)
         }
         AppLog.d(TAG) { "Session set" }
     }

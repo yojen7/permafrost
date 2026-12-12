@@ -11,7 +11,7 @@ import org.junit.Test
  */
 class QuickShortcutStorageTest {
 
-    private val custom = listOf(QuickShortcut.EXPORT, QuickShortcut.PASSPHRASE, QuickShortcut.VIEW_ADDRESSES)
+    private val custom = listOf(QuickShortcut.EXPORT, QuickShortcut.SIGN_PSBT, QuickShortcut.VIEW_ADDRESSES)
 
     @Test
     fun `a custom selection survives a round-trip unchanged`() {
@@ -50,10 +50,10 @@ class QuickShortcutStorageTest {
     @Test
     fun `a selection of the wrong length falls back to the default`() {
         assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString("EXPORT"))
-        assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString("EXPORT,PASSPHRASE"))
+        assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString("EXPORT,SIGN_PSBT"))
         assertEquals(
             QuickShortcut.DEFAULT,
-            QuickShortcut.fromStorageString("EXPORT,PASSPHRASE,SIGN_PSBT,VIEW_ADDRESSES")
+            QuickShortcut.fromStorageString("EXPORT,SIGN_PSBT,VIEW_ADDRESSES,EXPORT")
         )
     }
 
@@ -62,7 +62,7 @@ class QuickShortcutStorageTest {
         // Unknown names are dropped, which takes the count below three and triggers the fallback.
         // This is how a shortcut removed in a future build degrades: the row resets rather than
         // rendering short.
-        assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString("EXPORT,PASSPHRASE,REMOVED_IN_V4"))
+        assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString("EXPORT,SIGN_PSBT,PASSPHRASE"))
         assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString("garbage"))
         assertEquals(QuickShortcut.DEFAULT, QuickShortcut.fromStorageString(",,"))
     }
@@ -74,7 +74,7 @@ class QuickShortcutStorageTest {
 
     @Test
     fun `surrounding whitespace is trimmed`() {
-        assertEquals(custom, QuickShortcut.fromStorageString(" EXPORT , PASSPHRASE , VIEW_ADDRESSES "))
+        assertEquals(custom, QuickShortcut.fromStorageString(" EXPORT , SIGN_PSBT , VIEW_ADDRESSES "))
     }
 
     @Test

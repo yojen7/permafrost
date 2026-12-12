@@ -171,11 +171,9 @@ private fun AccountNumberCard(
  * BIP39 passphrase step: opt-in switch, passphrase + confirmation fields,
  * live fingerprint preview, and the submit button.
  *
- * @param savePassphraseLocally when null the "Don't save passphrase on device"
- *   toggle and its warning are omitted.
+ * Permafrost never saves the passphrase: it is asked for each time the wallet opens.
+ *
  * @param realtimeFingerprint the inline fingerprint card is hidden when empty.
- * @param showWriteDownReminder shows the "Write down your passphrase" card while
- *   a passphrase is entered (used when creating a brand-new passphrase).
  * @param onConfirmDone IME Done action on the confirmation field; defaults to
  *   hiding the keyboard.
  * @param topContent optional content rendered above the step title.
@@ -198,9 +196,6 @@ internal fun Bip39PassphraseStep(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
     infoSecondaryText: String? = null,
-    showWriteDownReminder: Boolean = false,
-    savePassphraseLocally: Boolean? = null,
-    onSavePassphraseLocallyChange: (Boolean) -> Unit = {},
     onConfirmDone: (() -> Unit)? = null,
     topContent: (@Composable () -> Unit)? = null,
     aboveButtonContent: (@Composable () -> Unit)? = null
@@ -300,14 +295,6 @@ internal fun Bip39PassphraseStep(
                     )
                 )
 
-                if (showWriteDownReminder && bip39Passphrase.isNotEmpty()) {
-                    InfoCard(
-                        text = "Write down your passphrase: \"$bip39Passphrase\"",
-                        tone = InfoTone.Info,
-                        textStyle = MaterialTheme.typography.bodyMedium
-                    )
-                }
-
                 // Real-time fingerprint preview
                 if (realtimeFingerprint.isNotEmpty()) {
                     Card(
@@ -336,46 +323,11 @@ internal fun Bip39PassphraseStep(
                     }
                 }
 
-                if (savePassphraseLocally != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(
-                            checked = !savePassphraseLocally,
-                            onCheckedChange = { onSavePassphraseLocallyChange(!it) }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Don't save passphrase on device",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    // Warning when "don't save" is enabled
-                    if (!savePassphraseLocally) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
-                            )
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "You will need to re-enter this passphrase every time you open this wallet.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "If you enter a different passphrase later, the Master Fingerprint will be displayed in red to indicate it does not match the original.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
-                                )
-                            }
-                        }
-                    }
-                }
+                InfoCard(
+                    text = "Permafrost never saves the passphrase. You'll enter it each time you open " +
+                        "this wallet, and a passphrase that gives another master fingerprint is refused.",
+                    tone = InfoTone.Info
+                )
             }
 
             if (errorMessage.isNotEmpty()) {

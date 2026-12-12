@@ -14,22 +14,17 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Dialog for re-entering BIP39 passphrase when opening a wallet
- * that has hasPassphrase = true (passphrase not saved locally) or whose
- * stored seed lacks its saved passphrase, or for adding one to any
- * single-seed wallet via the Passphrase shortcut.
+ * Dialog for entering a wallet's BIP39 passphrase when opening it: Permafrost never saves one.
  *
- * Shows a live-updating master fingerprint as user types.
- * Fingerprint is red if it doesn't match the original. A passphrase that breaks
+ * Shows a live-updating master fingerprint as user types. A passphrase that breaks
  * [SeedTextRules] (printable ASCII, no space at either end) says why and can't be confirmed.
  *
- * @param label Display name (wallet name for single-sig, key label for multi-sig)
+ * @param label The wallet's name
  * @param originalFingerprint Expected fingerprint for visual comparison
  * @param onDismiss Called when user dismisses the dialog
  * @param onConfirm Called when user confirms (passphrase can be empty)
  * @param calculateFingerprint Function to calculate fingerprint from passphrase
- * @param note Optional extra line shown under the prompt
- * @param prompt Replaces the "Enter the BIP39 passphrase for [label]" line
+ * @param error Why the last passphrase was refused, shown under the prompt
  */
 @Composable
 fun PassphraseEntryDialog(
@@ -38,8 +33,7 @@ fun PassphraseEntryDialog(
     onDismiss: () -> Unit,
     onConfirm: (passphrase: String, calculatedFingerprint: String) -> Unit,
     calculateFingerprint: suspend (passphrase: String) -> String?,
-    note: String? = null,
-    prompt: String? = null
+    error: String? = null
 ) {
     var passphrase by remember { mutableStateOf("") }
     var currentFingerprint by remember { mutableStateOf("") }
@@ -64,15 +58,15 @@ fun PassphraseEntryDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = prompt ?: "Enter the BIP39 passphrase for \"$label\"",
+                    text = "Enter the BIP39 passphrase for \"$label\"",
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                if (note != null) {
+                if (error != null) {
                     Text(
-                        text = note,
+                        text = error,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
 

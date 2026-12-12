@@ -8,7 +8,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,13 +25,18 @@ class PassphrasePromptStateTest {
         /** While set, applying a passphrase waits for it, like the key derivation does. */
         var enterGate: CompletableDeferred<Unit>? = null
 
+        /** Passphrases that give another fingerprint than the wallet's, refused when entered. */
+        val wrong = mutableSetOf<String>()
+
         override fun needsPassphraseInput(walletId: String) = walletId in needing
 
         override suspend fun getMnemonicForWallet(walletId: String) = mnemonics[walletId]
 
-        override suspend fun setSessionPassphrase(walletId: String, passphrase: String) {
+        override suspend fun setSessionPassphrase(walletId: String, passphrase: String): String? {
             enterGate?.await()
+            if (passphrase in wrong) return "mismatch: $passphrase"
             entered += walletId to passphrase
+            return null
         }
 
         override fun calculateFingerprint(mnemonic: List<String>, passphrase: String) =
@@ -98,7 +102,7 @@ class PassphrasePromptStateTest {
         val prompt = state.current!!
         assertEquals("Wallet a", prompt.label)
         assertEquals("fp-a", prompt.fingerprint)
-        assertNull("it asks every time, so nothing to explain", prompt.note)
+        assertNull("nothing was refused yet", prompt.error)
         assertEquals("seed-a+secret", state.fingerprint(prompt, "secret"))
         assertTrue(ready.isEmpty())
 
@@ -159,13 +163,6 @@ class PassphrasePromptStateTest {
     }
 
     @Test
-    fun aWalletSavedWithoutItsPassphraseByAnOlderVersionSaysSo() {
-        open(passphraseWallet("a", hasPassphrase = false))
-
-        assertTrue(state.current!!.note!!.startsWith("An older version saved this wallet"))
-    }
-
-    @Test
     fun anUnreadableKeyAsksNothingAndOpensNothing() {
         val unreadable = passphraseWallet("a")
         wallet.mnemonics.clear()
@@ -177,29 +174,41 @@ class PassphrasePromptStateTest {
         assertEquals("the caller still hears it won't open", listOf("a"), cancelled)
     }
 
-    // ==================== Adding a passphrase ====================
+    // ==================== A passphrase that opens another wallet ====================
 
     @Test
-    fun addingAPassphraseAsksEvenWhenNoneIsNeeded() {
-        wallet.mnemonics["a"] = listOf("seed-a")
-        val plain = metadata("a")
+    fun aPassphraseThatGivesAnotherFingerprintIsRefusedAndAskedAgain() {
+        wallet.wrong += "secrte"
+        open(passphraseWallet("a"))
 
-        state.openWithPassphrase(plain) { ready += plain.id }
-        assertEquals("Applies until you leave this wallet. Nothing is saved.", state.current!!.note)
-        state.confirm("extra")
+        state.confirm("secrte")
 
-        assertEquals(listOf("a" to "extra"), wallet.entered)
+        // Nothing opens; the same wallet is asked about again, saying why
+        assertTrue(ready.isEmpty())
+        assertTrue(cancelled.isEmpty())
+        assertTrue(wallet.entered.isEmpty())
+        val again = state.current!!
+        assertEquals("Wallet a", again.label)
+        assertEquals("mismatch: secrte", again.error)
+
+        state.confirm("secret")
+
+        assertEquals(listOf("a" to "secret"), wallet.entered)
         assertEquals(listOf("a"), ready)
+        assertNull(state.current)
     }
 
     @Test
-    fun addingAPassphraseToAWalletThatAlwaysAsksIsTheUsualPrompt() {
-        val asking = passphraseWallet("a")
+    fun backingOutAfterARefusedPassphraseOpensNothing() {
+        wallet.wrong += "secrte"
+        open(passphraseWallet("a"))
+        state.confirm("secrte")
 
-        state.openWithPassphrase(asking) { ready += asking.id }
+        state.cancel()
 
-        assertNotNull(state.current)
-        assertNull(state.current!!.note)
+        assertNull(state.current)
+        assertTrue(ready.isEmpty())
+        assertEquals(listOf("a"), cancelled)
     }
 
     // ==================== One wallet at a time ====================

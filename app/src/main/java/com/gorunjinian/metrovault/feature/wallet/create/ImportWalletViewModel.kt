@@ -50,7 +50,6 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
         val useBip39Passphrase: Boolean = false,
         val bip39Passphrase: String = "",
         val confirmBip39Passphrase: String = "",
-        val savePassphraseLocally: Boolean = false, // true = save to disk, false = session only (default, as in Create)
         val realtimeFingerprint: String = "",
 
         // Common
@@ -160,10 +159,6 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
         _uiState.update { it.copy(confirmBip39Passphrase = passphrase) }
     }
 
-    fun setSavePassphraseLocally(save: Boolean) {
-        _uiState.update { it.copy(savePassphraseLocally = save) }
-    }
-
     /**
      * Updates the real-time fingerprint preview based on current mnemonic and passphrase.
      * Should be called when passphrase or mnemonic changes.
@@ -211,7 +206,6 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
                 mnemonic = state.mnemonicWords,
                 derivationPath = DerivationPaths.forNetwork(state.isTestnet),
                 passphrase = finalPassphrase,
-                savePassphraseLocally = state.savePassphraseLocally,
                 accountNumber = state.accountNumber
             )
 

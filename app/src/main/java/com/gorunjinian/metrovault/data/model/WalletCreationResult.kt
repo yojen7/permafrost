@@ -16,5 +16,9 @@ enum class WalletCreationError(val message: String) {
     INVALID_MNEMONIC("Invalid mnemonic phrase. Please check and try again."),
     WALLET_CREATION_FAILED("Failed to create wallet from mnemonic."),
     STORAGE_FAILED("Failed to save wallet to secure storage."),
+    VAULT_HAS_WALLET(
+        "This vault already holds a wallet. Permafrost keeps one seed per vault: delete the " +
+            "wallet to import another."
+    ),
     UNKNOWN_ERROR("An unexpected error occurred.")
 }

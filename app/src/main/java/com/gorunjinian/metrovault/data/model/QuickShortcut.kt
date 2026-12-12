@@ -13,9 +13,7 @@ enum class QuickShortcut(
 ) {
     VIEW_ADDRESSES("Addresses", R.drawable.ic_addresses, WalletFeature.VIEW_ADDRESSES),
     SIGN_PSBT("Sign PSBT", R.drawable.ic_qr_code_scanner, WalletFeature.SIGN_PSBT),
-    EXPORT("Export", R.drawable.ic_upload, WalletFeature.EXPORT),
-    /** Opens the passphrase dialog instead of a screen; see [WalletFeature.PASSPHRASE]. */
-    PASSPHRASE("Passphrase", R.drawable.ic_key, WalletFeature.PASSPHRASE);
+    EXPORT("Export", R.drawable.ic_upload, WalletFeature.EXPORT);
 
     companion object {
         val DEFAULT = listOf(VIEW_ADDRESSES, SIGN_PSBT, EXPORT)
