@@ -48,9 +48,11 @@ Permafrost contains code from bcur-kotlin, by gorunjinian
 (https://github.com/gorunjinian/bcur-kotlin): the BC-UR (Uniform Resources)
 encoder and decoder of release 1.1.0 (tag 1.1.0, commit
 126cbd192034c55907a1f84f9ef911ae6673bd8e), in
-app/src/main/java/com/gorunjinian/bcur/. bcur-kotlin is licensed under the
-MIT License; its text, with bcur-kotlin's copyright notice, is in
-LICENSE-MIT-bcur-kotlin.txt. Its files carry no license header of their own.
+app/src/main/java/com/gorunjinian/bcur/, and bcur-kotlin's tests of that code
+under app/src/test/java/com/gorunjinian/bcur/. bcur-kotlin is licensed under
+the MIT License; its text, with bcur-kotlin's copyright notice, is in
+LICENSE-MIT-bcur-kotlin.txt. Its files carry no license header of their own;
+each test changed for Permafrost says so at its top.
 As bcur-kotlin's NOTICE below says, the code derives from hummingbird, under
 the Apache License, Version 2.0 (its text is in LICENSE-APACHE-2.0.txt), and
 from kotlin-hardware-wallet, under the same MIT License text as bcur-kotlin
