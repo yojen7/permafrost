@@ -39,7 +39,7 @@ fun SettingsContent(
             SettingsSectionCard(
                 icon = R.drawable.ic_shield_lock,
                 title = "Security",
-                description = "Passwords, biometrics, and protection",
+                description = "Passwords and protection",
                 onClick = onSecuritySettings
             )
         }

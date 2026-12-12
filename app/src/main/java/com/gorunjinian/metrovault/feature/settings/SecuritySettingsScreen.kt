@@ -10,22 +10,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
-import android.util.Base64
-import java.security.SecureRandom
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.gorunjinian.metrovault.core.crypto.BiometricAuthManager
-import com.gorunjinian.metrovault.core.crypto.BiometricPasswordManager
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.SettingsInfoCard
 import com.gorunjinian.metrovault.core.ui.components.SettingsItem
 import com.gorunjinian.metrovault.core.ui.dialogs.AddDecoyPasswordDialog
-import com.gorunjinian.metrovault.core.ui.dialogs.BiometricSetupDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.ChangePasswordDialog
-import com.gorunjinian.metrovault.core.ui.dialogs.ConfirmPasswordDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.SetDuressPasswordDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.WarningDialog
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
@@ -37,24 +30,14 @@ fun SecuritySettingsScreen(
     wallet: Wallet,
     secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
-    activity: FragmentActivity?,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val biometricManager = remember(context) { BiometricAuthManager(context) }
-    val biometricPasswordManager = remember(context) { BiometricPasswordManager(context) }
     val scope = rememberCoroutineScope()
 
-    val biometricsEnabled by userPreferencesRepository.biometricsEnabled.collectAsState()
-    val biometricTarget by userPreferencesRepository.biometricTarget.collectAsState()
     val wipeOnFailedAttempts by userPreferencesRepository.wipeOnFailedAttempts.collectAsState()
     val tapToCopyEnabled by userPreferencesRepository.tapToCopyEnabled.collectAsState()
-    val biometricAutoPrompt by userPreferencesRepository.biometricAutoPrompt.collectAsState()
 
-    var showBiometricSetupDialog by remember { mutableStateOf(false) }
-    var showBiometricPasswordDialog by remember { mutableStateOf(false) }
-    var showDuressBiometricConfirmDialog by remember { mutableStateOf(false) }
-    var selectedBiometricTarget by remember { mutableStateOf(UserPreferencesRepository.BIOMETRIC_TARGET_NONE) }
     var showDecoyDialog by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
     var showChangeDecoyPasswordDialog by remember { mutableStateOf(false) }
@@ -76,26 +59,7 @@ fun SecuritySettingsScreen(
             secureStorage.hasDecoyPassword() to secureStorage.hasDuressPassword()
         }
         hasDecoyPassword = decoySet
-        hasDuressPassword = duressSet
-
-        // Check if biometric key is still valid (may have been invalidated by new fingerprint enrollment)
-        if (biometricsEnabled) {
-            val target = biometricTarget
-            val keyValid = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                biometricPasswordManager.isKeyValid(target)
-            }
-            
-            if (!keyValid) {
-                // Key was invalidated (e.g., new fingerprint enrolled)
-                // Automatically disable biometrics and clean up
-                withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    biometricPasswordManager.removeBiometricData()
-                }
-                userPreferencesRepository.setBiometricsEnabled(false)
-                userPreferencesRepository.setBiometricTarget(UserPreferencesRepository.BIOMETRIC_TARGET_NONE)
-            }
-        }
-    }
+        hasDuressPassword = duressSet    }
 
     Scaffold(
         topBar = {
@@ -149,90 +113,6 @@ fun SecuritySettingsScreen(
                 }
             }
 
-            // Biometrics Toggle
-            val isBiometricEnabledForCurrentVault = if (wallet.isDecoyMode) {
-                biometricsEnabled && biometricTarget == UserPreferencesRepository.BIOMETRIC_TARGET_DECOY
-            } else {
-                biometricsEnabled
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_fingerprint),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Biometric Unlock",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        if (biometricsEnabled && !wallet.isDecoyMode) {
-                            Text(
-                                text = when (biometricTarget) {
-                                    UserPreferencesRepository.BIOMETRIC_TARGET_MAIN -> "Unlocks: Main Wallets"
-                                    UserPreferencesRepository.BIOMETRIC_TARGET_DECOY -> "Unlocks: Decoy Wallets"
-                                    UserPreferencesRepository.BIOMETRIC_TARGET_DURESS -> "Duress Wipe: erases all data"
-                                    else -> "Use fingerprint or face unlock"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            Text(
-                                text = "Use fingerprint or face unlock",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                Switch(
-                    checked = isBiometricEnabledForCurrentVault,
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            val available = biometricManager.isBiometricAvailable()
-                            if (available) {
-                                if (wallet.isDecoyMode) {
-                                    selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_DECOY
-                                    showBiometricPasswordDialog = true
-                                } else {
-                                    showBiometricSetupDialog = true
-                                }
-                            } else {
-                                val message = biometricManager.getBiometricStatusMessage()
-                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        } else {
-                            if (wallet.isDecoyMode) {
-                                // One slot serves every target: a decoy session may
-                                // only remove it while it opens the decoy vault.
-                                if (biometricTarget == UserPreferencesRepository.BIOMETRIC_TARGET_DECOY) {
-                                    biometricPasswordManager.removeBiometricData()
-                                    userPreferencesRepository.setBiometricsEnabled(false)
-                                    userPreferencesRepository.setBiometricTarget(UserPreferencesRepository.BIOMETRIC_TARGET_NONE)
-                                }
-                            } else {
-                                biometricPasswordManager.removeBiometricData()
-                                userPreferencesRepository.setBiometricsEnabled(false)
-                                userPreferencesRepository.setBiometricTarget(UserPreferencesRepository.BIOMETRIC_TARGET_NONE)
-                            }
-                        }
-                    }
-                )
-            }
-
             // Tap to Copy Toggle
             Row(
                 modifier = Modifier
@@ -270,52 +150,6 @@ fun SecuritySettingsScreen(
                         userPreferencesRepository.setTapToCopyEnabled(enabled)
                     }
                 )
-            }
-
-            // Auto-Open Fingerprint Toggle - only while fingerprint opens the vault in
-            // use, so a decoy session can't change the main vault's prompt. Never for
-            // the duress target: a prompt that opens by itself lets a finger resting on
-            // the sensor wipe everything.
-            if (isBiometricEnabledForCurrentVault &&
-                biometricTarget != UserPreferencesRepository.BIOMETRIC_TARGET_DURESS
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mobile_unlock),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Auto-Open Fingerprint",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "Skip tapping the fingerprint button to unlock",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Switch(
-                        checked = biometricAutoPrompt,
-                        onCheckedChange = { enabled ->
-                            userPreferencesRepository.setBiometricAutoPrompt(enabled)
-                        }
-                    )
-                }
             }
 
             // Duress Password - Only visible in Main Mode. Destructive, so it
@@ -400,7 +234,7 @@ fun SecuritySettingsScreen(
             SettingsInfoCard(
                 icon = R.drawable.ic_shield_lock,
                 title = "Security Settings",
-                description = "Manage access controls and authentication methods to protect your wallets. Configure passwords, biometric unlock, and advanced security features like decoy passwords for plausible deniability or a duress password that wipes the app."
+                description = "Manage access controls and authentication methods to protect your wallets. Configure passwords and advanced security features like decoy passwords for plausible deniability or a duress password that wipes the app."
             )
         }
     }
@@ -541,51 +375,6 @@ fun SecuritySettingsScreen(
                     if (success) {
                         showChangePasswordDialog = false
                         isChangingPassword = false
-
-                        if (biometricsEnabled && biometricTarget == UserPreferencesRepository.BIOMETRIC_TARGET_MAIN && activity != null) {
-                            // The stored biometric password is now stale. Cancelling
-                            // or failing this prompt must disable biometric unlock -
-                            // otherwise the old password keeps feeding failed logins.
-                            val disableStaleBiometrics = {
-                                biometricPasswordManager.removeBiometricData()
-                                userPreferencesRepository.setBiometricsEnabled(false)
-                                userPreferencesRepository.setBiometricTarget(UserPreferencesRepository.BIOMETRIC_TARGET_NONE)
-                                android.widget.Toast.makeText(
-                                    context,
-                                    "Biometric unlock disabled. Re-enable in settings.",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            val cipher = biometricPasswordManager.getEncryptCipher(UserPreferencesRepository.BIOMETRIC_TARGET_MAIN)
-                            biometricManager.authenticateWithCrypto(
-                                activity = activity,
-                                cipher = cipher,
-                                title = "Update Biometric Unlock",
-                                subtitle = "Authenticate to update fingerprint unlock with new password",
-                                onSuccess = { cryptoObject ->
-                                    scope.launch {
-                                        val updated = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                            biometricPasswordManager.storeEncryptedPassword(
-                                                new,
-                                                UserPreferencesRepository.BIOMETRIC_TARGET_MAIN,
-                                                cryptoObject.cipher!!
-                                            )
-                                        }
-                                        if (updated) {
-                                            android.widget.Toast.makeText(
-                                                context,
-                                                "Biometric unlock updated",
-                                                android.widget.Toast.LENGTH_SHORT
-                                            ).show()
-                                        } else {
-                                            disableStaleBiometrics()
-                                        }
-                                    }
-                                },
-                                onError = { _ -> disableStaleBiometrics() },
-                                onCancel = { disableStaleBiometrics() }
-                            )
-                        }
                     } else {
                         isChangingPassword = false
                         android.widget.Toast.makeText(context, changeError ?: "Password change failed", android.widget.Toast.LENGTH_SHORT).show()
@@ -610,242 +399,9 @@ fun SecuritySettingsScreen(
                     if (success) {
                         showChangeDecoyPasswordDialog = false
                         isChangingDecoyPassword = false
-
-                        if (biometricsEnabled && biometricTarget == UserPreferencesRepository.BIOMETRIC_TARGET_DECOY && activity != null) {
-                            // Same stale-password hazard as the main flow: any outcome
-                            // other than a successful update must disable biometrics.
-                            val disableStaleBiometrics = {
-                                biometricPasswordManager.removeBiometricData()
-                                userPreferencesRepository.setBiometricsEnabled(false)
-                                userPreferencesRepository.setBiometricTarget(UserPreferencesRepository.BIOMETRIC_TARGET_NONE)
-                                android.widget.Toast.makeText(
-                                    context,
-                                    "Biometric unlock disabled. Re-enable in settings.",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            val cipher = biometricPasswordManager.getEncryptCipher(UserPreferencesRepository.BIOMETRIC_TARGET_DECOY)
-                            biometricManager.authenticateWithCrypto(
-                                activity = activity,
-                                cipher = cipher,
-                                title = "Update Biometric Unlock",
-                                subtitle = "Authenticate to update fingerprint unlock with new password",
-                                onSuccess = { cryptoObject ->
-                                    scope.launch {
-                                        val updated = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                            biometricPasswordManager.storeEncryptedPassword(
-                                                new,
-                                                UserPreferencesRepository.BIOMETRIC_TARGET_DECOY,
-                                                cryptoObject.cipher!!
-                                            )
-                                        }
-                                        if (updated) {
-                                            android.widget.Toast.makeText(
-                                                context,
-                                                "Biometric unlock updated",
-                                                android.widget.Toast.LENGTH_SHORT
-                                            ).show()
-                                        } else {
-                                            disableStaleBiometrics()
-                                        }
-                                    }
-                                },
-                                onError = { _ -> disableStaleBiometrics() },
-                                onCancel = { disableStaleBiometrics() }
-                            )
-                        }
                     } else {
                         isChangingDecoyPassword = false
                         android.widget.Toast.makeText(context, changeError ?: "Password change failed", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        )
-    }
-
-    // Biometric setup dialog
-    if (showBiometricSetupDialog) {
-        BiometricSetupDialog(
-            onDismiss = { showBiometricSetupDialog = false },
-            onConfirm = { targetMode ->
-                selectedBiometricTarget = targetMode
-                showBiometricSetupDialog = false
-                if (targetMode == UserPreferencesRepository.BIOMETRIC_TARGET_DURESS) {
-                    showDuressBiometricConfirmDialog = true
-                } else {
-                    showBiometricPasswordDialog = true
-                }
-            },
-            hasDecoyPassword = secureStorage.hasDecoyPassword()
-        )
-    }
-
-    // Duress Wipe confirmation for biometric setup. No password is stored for
-    // this target, so a destructive warning replaces the password prompt; the
-    // fingerprint prompt then binds the Keystore key exactly like the others.
-    if (showDuressBiometricConfirmDialog) {
-        val dismiss = {
-            showDuressBiometricConfirmDialog = false
-            selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-        }
-        WarningDialog(
-            title = "Enable Biometric Duress Wipe?",
-            confirmLabel = "Enable",
-            onConfirm = {
-                showDuressBiometricConfirmDialog = false
-                val target = UserPreferencesRepository.BIOMETRIC_TARGET_DURESS
-                val cipher = try {
-                    biometricPasswordManager.getEncryptCipher(target)
-                } catch (_: Exception) {
-                    null
-                }
-                if (activity == null || cipher == null) {
-                    android.widget.Toast.makeText(context, "Cannot access biometric authentication", android.widget.Toast.LENGTH_SHORT).show()
-                    selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                } else {
-                    biometricManager.authenticateWithCrypto(
-                        activity = activity,
-                        cipher = cipher,
-                        title = "Enable Biometric Duress Wipe",
-                        subtitle = "Authenticate to enable fingerprint duress wipe",
-                        onSuccess = { cryptoObject ->
-                            scope.launch {
-                                val success = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    // The slot holds a random token: a successful
-                                    // biometric decrypt of it is the trigger.
-                                    val token = ByteArray(32).also { SecureRandom().nextBytes(it) }
-                                    // Replaces the previous target's slot and keys. The settings
-                                    // follow at once, committed, so the two always agree.
-                                    biometricPasswordManager.storeEncryptedPassword(
-                                        Base64.encodeToString(token, Base64.NO_WRAP),
-                                        target,
-                                        cryptoObject.cipher!!
-                                    ) && userPreferencesRepository.enableBiometrics(target)
-                                }
-                                if (success) {
-                                    android.widget.Toast.makeText(context, "Biometric duress wipe enabled", android.widget.Toast.LENGTH_SHORT).show()
-                                } else {
-                                    android.widget.Toast.makeText(context, "Failed to enable biometric duress wipe", android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                                selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                            }
-                        },
-                        onError = { error ->
-                            android.widget.Toast.makeText(context, "Failed to enable biometric: $error", android.widget.Toast.LENGTH_SHORT).show()
-                            selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                        },
-                        onCancel = {
-                            selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                        }
-                    )
-                }
-            },
-            onDismiss = dismiss
-        ) {
-            Text(
-                "This is a destructive security feature.",
-                color = MaterialTheme.colorScheme.error
-            )
-            Text("Unlocking with your fingerprint will permanently wipe ALL app data, then open a fresh throwaway wallet so the screen looks normal.")
-            Text("Your fingerprint will no longer open your real vaults.")
-            Text(
-                "This cannot be undone. Make sure you have backups of your seed phrases!",
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-
-    // Password prompt for biometric setup
-    if (showBiometricPasswordDialog) {
-        val targetMode = selectedBiometricTarget
-        val isDecoy = targetMode == UserPreferencesRepository.BIOMETRIC_TARGET_DECOY
-        val targetName = if (isDecoy) "Decoy" else "Main"
-        val dialogTitle = if (wallet.isDecoyMode) "Enter Password" else "Enter $targetName Password"
-        val dialogMessage = if (wallet.isDecoyMode) {
-            "Enter your password to enable biometric unlock"
-        } else {
-            "Enter the password for the vault you want to unlock with biometric authentication"
-        }
-
-        ConfirmPasswordDialog(
-            title = dialogTitle,
-            message = dialogMessage,
-            onDismiss = {
-                showBiometricPasswordDialog = false
-                selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-            },
-            onConfirm = { enteredPassword ->
-                scope.launch {
-                    val expectedOwner = if (isDecoy) {
-                        SecureStorage.PasswordOwner.DECOY
-                    } else {
-                        SecureStorage.PasswordOwner.MAIN
-                    }
-                    val isValidPassword = withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        secureStorage.classifyPassword(enteredPassword) == expectedOwner
-                    }
-
-                    if (isValidPassword) {
-                        if (activity != null) {
-                            val cipher = biometricPasswordManager.getEncryptCipher(targetMode)
-
-                            biometricManager.authenticateWithCrypto(
-                                activity = activity,
-                                cipher = cipher,
-                                title = "Enable Biometric Unlock",
-                                subtitle = "Authenticate to enable fingerprint unlock",
-                                onSuccess = { cryptoObject ->
-                                    scope.launch {
-                                        val success = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                            // Only one target is ever active: this
-                                            // replaces the previous target's slot and keys.
-                                            // The settings follow at once, committed, so the
-                                            // two always agree.
-                                            biometricPasswordManager.storeEncryptedPassword(
-                                                enteredPassword,
-                                                targetMode,
-                                                cryptoObject.cipher!!
-                                            ) && userPreferencesRepository.enableBiometrics(targetMode)
-                                        }
-
-                                        if (success) {
-                                            val successMsg = if (wallet.isDecoyMode) {
-                                                "Biometric unlock enabled"
-                                            } else {
-                                                "Biometric unlock enabled for $targetName vault"
-                                            }
-                                            android.widget.Toast.makeText(context, successMsg, android.widget.Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            android.widget.Toast.makeText(context, "Failed to store encrypted password", android.widget.Toast.LENGTH_SHORT).show()
-                                        }
-
-                                        showBiometricPasswordDialog = false
-                                        selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                                    }
-                                },
-                                onError = { error ->
-                                    android.widget.Toast.makeText(context, "Failed to enable biometric: $error", android.widget.Toast.LENGTH_SHORT).show()
-                                    showBiometricPasswordDialog = false
-                                    selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                                },
-                                onCancel = {
-                                    // Nothing stored yet - just close the setup dialog
-                                    showBiometricPasswordDialog = false
-                                    selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                                }
-                            )
-                        } else {
-                            android.widget.Toast.makeText(context, "Cannot access activity for biometric authentication", android.widget.Toast.LENGTH_SHORT).show()
-                            showBiometricPasswordDialog = false
-                            selectedBiometricTarget = UserPreferencesRepository.BIOMETRIC_TARGET_NONE
-                        }
-                    } else {
-                        val errorMsg = if (wallet.isDecoyMode) {
-                            "Incorrect password"
-                        } else {
-                            "Incorrect $targetName password"
-                        }
-                        android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             }

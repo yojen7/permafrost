@@ -12,7 +12,6 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import androidx.core.content.edit
 import com.gorunjinian.metrovault.BuildConfig
-import com.gorunjinian.metrovault.core.crypto.BiometricPasswordManager
 import com.gorunjinian.metrovault.core.crypto.KeyDerivation
 import com.gorunjinian.metrovault.core.crypto.LoginAttemptManager
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
@@ -380,18 +379,15 @@ class SecureStorage(private val context: Context) {
      * main, then decoy, then duress (they never collide anyway), and while
      * locked out only the duress password is acted on.
      *
-     * @param recordFailure false for machine-originated attempts (e.g. a
-     *   biometric-stored password) so they don't count toward lockout/wipe
-     * @param allowDuress false for machine-originated attempts: only a human
-     *   typing the duress password may wipe the device
+     * Every failure counts toward lockout and wipe: a password is only ever
+     * typed by the user.
+     *
      * @param generation [SessionKeyManager.currentGeneration] read when the
      *   user acted, before any derivation; if the app is locked after that,
      *   no session is started (see [PasswordVerification.interrupted])
      */
     fun verifyPassword(
         password: String,
-        recordFailure: Boolean = true,
-        allowDuress: Boolean = true,
         generation: Long = sessionKeyManager.currentGeneration()
     ): PasswordVerification {
         val lockedOut = loginAttemptManager.isLockedOut()
@@ -406,7 +402,7 @@ class SecureStorage(private val context: Context) {
         )
         try {
             if (lockedOut) {
-                if (allowDuress && matches.duress != null) {
+                if (matches.duress != null) {
                     return PasswordVerification(success = false, isDuress = true)
                 }
                 val remaining = loginAttemptManager.getRemainingLockoutTime()
@@ -436,7 +432,7 @@ class SecureStorage(private val context: Context) {
             }
 
             // Neither vault matched: last, the duress password
-            if (allowDuress && matches.duress != null) {
+            if (matches.duress != null) {
                 return PasswordVerification(success = false, isDuress = true)
             }
         } finally {
@@ -444,9 +440,6 @@ class SecureStorage(private val context: Context) {
         }
 
         // Failed
-        if (!recordFailure) {
-            return PasswordVerification(success = false, errorMessage = "Incorrect password")
-        }
         val lockoutUntil = loginAttemptManager.recordFailedAttempt()
         val message = if (lockoutUntil > System.currentTimeMillis()) {
             "Incorrect password. Locked out for ${loginAttemptManager.formatRemainingTime(lockoutUntil - System.currentTimeMillis())}"
@@ -511,14 +504,12 @@ class SecureStorage(private val context: Context) {
      * unlock screen treats it as an incorrect password.
      *
      * Inside a duress session the "decoy" record is whatever [DuressSession]
-     * holds in RAM (the duress password's verifier, or nothing, in which case
-     * any non-empty password passes) so the fake session can answer prompts.
+     * holds in RAM (the duress password's verifier) so the fake session can
+     * answer prompts.
      */
     fun classifyPassword(password: String): PasswordOwner {
         val match = matchPasswordRecords(password)
         return when {
-            DuressSession.acceptsAnyPassword ->
-                if (password.isNotEmpty()) PasswordOwner.DECOY else PasswordOwner.NONE
             match.main -> PasswordOwner.MAIN
             match.decoy -> PasswordOwner.DECOY
             else -> PasswordOwner.NONE
@@ -597,7 +588,7 @@ class SecureStorage(private val context: Context) {
      */
     private fun changePasswordInDuressSession(oldPassword: String, newPassword: String): Pair<Boolean, String?> {
         val oldMatch = matchPasswordRecords(oldPassword)
-        if (!DuressSession.acceptsAnyPassword && !oldMatch.decoy) {
+        if (!oldMatch.decoy) {
             return false to "Current password is incorrect"
         }
         // A real change's collision check; there is nothing to collide with here
@@ -608,7 +599,6 @@ class SecureStorage(private val context: Context) {
             val (record, masterKey) = createPasswordRecord(newPassword)
             masterKey.fill(0)
             DuressSession.decoyPrefs.edit { putString(KEY_DECOY_PASSWORD_HASH, record.toStorageString()) }
-            DuressSession.passwordRecordStored()
             true to null
         } catch (e: Exception) {
             AppLog.e(TAG, e) { "Failed to change duress-session password: ${e.message}" }
@@ -1396,7 +1386,7 @@ class SecureStorage(private val context: Context) {
         // session: it holds nothing of the destroyed vault.
         val generation = sessionKeyManager.currentGeneration()
 
-        DuressSession.start(acceptAnyPassword = duressRecord == null)
+        DuressSession.start()
         if (duressRecord != null) {
             DuressSession.decoyPrefs.edit { putString(KEY_DECOY_PASSWORD_HASH, duressRecord) }
         }
@@ -1416,8 +1406,8 @@ class SecureStorage(private val context: Context) {
      * password on disk nothing else on disk can be legitimate: decoy and
      * duress passwords are only ever set from a provisioned main vault.
      * Anything found is residue, either of a wipe cut short by a process kill
-     * or of a duress session's disk writes (settings toggles, biometric
-     * material), and is destroyed before setup can run. A genuinely fresh
+     * or of a duress session's disk writes (settings toggles), and is
+     * destroyed before setup can run. A genuinely fresh
      * install has no residue and is left untouched.
      *
      * @return true if a wipe ran
@@ -1429,7 +1419,6 @@ class SecureStorage(private val context: Context) {
             PREFS_NAME,
             DECOY_PREFS_NAME,
             UserPreferencesRepository.PREFS_NAME,
-            BiometricPasswordManager.PREFS_NAME,
             LoginAttemptManager.PREFS_NAME
         )
         // Raw (undecrypted) view: the cached instance the encrypted wrapper
@@ -1463,8 +1452,7 @@ class SecureStorage(private val context: Context) {
      * Clears:
      * - Main vault data (wallets, password hash, duress password hash)
      * - Decoy vault data (wallets, password hash)
-     * - Biometric password storage and its Android Keystore keys
-     * - User preferences (including biometric settings)
+     * - User preferences
      * - Login attempts
      * - Session keys
      * - Every file under shared_prefs/, files/, cache/ and no_backup/
@@ -1496,25 +1484,7 @@ class SecureStorage(private val context: Context) {
                 persistentDecoyPrefs.edit(commit = true) { clear() }
                 AppLog.d(TAG) { "Decoy vault data wiped" }
 
-                // Clear biometric password storage
-                try {
-                    context.getSharedPreferences(BiometricPasswordManager.PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit(commit = true) { clear() }
-                    AppLog.d(TAG) { "Biometric passwords wiped" }
-                } catch (e: Exception) {
-                    AppLog.e(TAG) { "Error clearing biometric prefs: ${e.message}" }
-                }
-
-                // Delete biometric keys from Android Keystore (the encrypted
-                // passwords are gone, so the wrapping keys must not linger)
-                try {
-                    BiometricPasswordManager(context).deleteAllKeys()
-                    AppLog.d(TAG) { "Biometric keystore keys deleted" }
-                } catch (e: Exception) {
-                    AppLog.e(TAG) { "Error deleting biometric keystore keys: ${e.message}" }
-                }
-
-                // Clear user preferences (biometric enabled state, etc.). This goes
+                // Clear user preferences. This goes
                 // through the same cached SharedPreferences instance every
                 // UserPreferencesRepository wraps, so their in-memory maps are
                 // cleared too (their StateFlows are refreshed by the caller).
@@ -1550,8 +1520,6 @@ class SecureStorage(private val context: Context) {
                 try {
                     persistentMainPrefs.edit(commit = true) { clear() }
                     persistentDecoyPrefs.edit(commit = true) { clear() }
-                    context.getSharedPreferences(BiometricPasswordManager.PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit(commit = true) { clear() }
                     deleteDataFiles()
                 } catch (_: Exception) { }
                 sessionKeyManager.clearSession()

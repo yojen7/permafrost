@@ -6,7 +6,7 @@ contains no unverifiable prebuilt cryptographic binaries.
 
 MetroVault is well suited to F-Droid: it is fully open source (GPL-3.0-or-later), has no
 internet permission, no analytics/trackers, no proprietary dependencies, and requests only
-`CAMERA` (optional) and `USE_BIOMETRIC`.
+`CAMERA` (optional).
 
 ---
 

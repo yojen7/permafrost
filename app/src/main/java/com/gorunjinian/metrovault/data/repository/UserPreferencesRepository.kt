@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import androidx.core.content.edit
-import com.gorunjinian.metrovault.core.crypto.BiometricPasswordManager
 import com.gorunjinian.metrovault.data.model.QuickShortcut
 
 /**
@@ -49,22 +48,14 @@ class UserPreferencesRepository(context: Context) {
     private val _themeMode = preference { getString(KEY_THEME_MODE, THEME_SYSTEM) ?: THEME_SYSTEM }
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
-    private val _biometricsEnabled = preference { getBoolean(KEY_BIOMETRICS_ENABLED, false) }
-    val biometricsEnabled: StateFlow<Boolean> = _biometricsEnabled.asStateFlow()
-
     private val _autoOpenSingleWalletMain = preference { AutoOpenPreference.readMain(this) }
     val autoOpenSingleWalletMain: StateFlow<Boolean> = _autoOpenSingleWalletMain.asStateFlow()
 
     private val _autoOpenSingleWalletDecoy = preference { AutoOpenPreference.readDecoy(this) }
     val autoOpenSingleWalletDecoy: StateFlow<Boolean> = _autoOpenSingleWalletDecoy.asStateFlow()
 
-    private val _biometricTarget = preference { BiometricTargetPreference.read(this) }
-    val biometricTarget: StateFlow<String> = _biometricTarget.asStateFlow()
-
     init {
-        // Older releases stored the target as a string whose encrypted length gave it away
-        BiometricTargetPreference.migrate(prefs)
-        // and wrote the two auto-open settings separately
+        // Older releases wrote the two auto-open settings separately
         AutoOpenPreference.migrate(prefs)
     }
 
@@ -93,15 +84,12 @@ class UserPreferencesRepository(context: Context) {
      * fingerprint button. Off by default: fingerprint opens only one vault, so the user normally
      * chooses between it and the password field. Never honoured for the duress target.
      */
-    private val _biometricAutoPrompt = preference { getBoolean(KEY_BIOMETRIC_AUTO_PROMPT, false) }
-    val biometricAutoPrompt: StateFlow<Boolean> = _biometricAutoPrompt.asStateFlow()
-
     /**
      * Re-reads every preference from storage, discarding in-memory state.
      *
      * Called after a security wipe: the backing file has been cleared through
      * the shared SharedPreferences instance, but the StateFlows above still
-     * hold the pre-wipe values (biometrics enabled, wipe-on-failed-login, ...)
+     * hold the pre-wipe values (wipe-on-failed-login, ...)
      * and must not outlive the data they described.
      */
     fun reload() {
@@ -113,33 +101,6 @@ class UserPreferencesRepository(context: Context) {
             prefs.edit { putString(KEY_THEME_MODE, mode) }
             _themeMode.value = mode
         }
-    }
-
-    fun setBiometricsEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_BIOMETRICS_ENABLED, enabled) }
-        _biometricsEnabled.value = enabled
-    }
-
-    fun setBiometricTarget(target: String) {
-        if (target in listOf(BIOMETRIC_TARGET_MAIN, BIOMETRIC_TARGET_DECOY, BIOMETRIC_TARGET_DURESS, BIOMETRIC_TARGET_NONE)) {
-            prefs.edit { BiometricTargetPreference.write(this, target) }
-            _biometricTarget.value = target
-        }
-    }
-
-    /**
-     * Turns biometrics on for [target] once its slot is stored, both settings in one synchronous
-     * write (see [BiometricTargetPreference.commitEnabled]). Blocks on storage: call it off the
-     * main thread, right after the slot.
-     *
-     * @return whether the settings were written
-     */
-    fun enableBiometrics(target: String): Boolean {
-        if (target !in listOf(BIOMETRIC_TARGET_MAIN, BIOMETRIC_TARGET_DECOY, BIOMETRIC_TARGET_DURESS)) return false
-        if (!BiometricTargetPreference.commitEnabled(prefs, KEY_BIOMETRICS_ENABLED, target)) return false
-        _biometricsEnabled.value = true
-        _biometricTarget.value = target
-        return true
     }
 
     fun setAutoOpenSingleWalletMain(enabled: Boolean) =
@@ -190,31 +151,18 @@ class UserPreferencesRepository(context: Context) {
         _tapToCopyEnabled.value = enabled
     }
 
-    fun setBiometricAutoPrompt(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_BIOMETRIC_AUTO_PROMPT, enabled) }
-        _biometricAutoPrompt.value = enabled
-    }
-
     companion object {
         /** EncryptedSharedPreferences file name; the security wipe clears it by name. */
         internal const val PREFS_NAME = "metrovault_settings"
         private const val KEY_THEME_MODE = "theme_mode"
-        private const val KEY_BIOMETRICS_ENABLED = "biometrics_enabled"
         private const val KEY_WIPE_ON_FAILED_ATTEMPTS = "wipe_on_failed_attempts"
         private const val KEY_AUTO_EXPAND_SINGLE_WALLET = "auto_expand_single_wallet"
         private const val KEY_QUICK_SHORTCUTS = "quick_shortcuts"
         private const val KEY_CUSTOM_UNLOCK_TITLE = "custom_unlock_title"
         private const val KEY_BLACK_THEME_ENABLED = "black_theme_enabled"
         private const val KEY_TAP_TO_COPY_ENABLED = "tap_to_copy_enabled"
-        private const val KEY_BIOMETRIC_AUTO_PROMPT = "biometric_auto_prompt"
         const val THEME_LIGHT = "light"
         const val THEME_DARK = "dark"
         const val THEME_SYSTEM = "system"
-        // What a successful fingerprint does on the unlock screen: open a vault,
-        // or (duress) destroy everything and open the fake session.
-        const val BIOMETRIC_TARGET_MAIN = BiometricPasswordManager.TARGET_MAIN
-        const val BIOMETRIC_TARGET_DECOY = BiometricPasswordManager.TARGET_DECOY
-        const val BIOMETRIC_TARGET_DURESS = BiometricPasswordManager.TARGET_DURESS
-        const val BIOMETRIC_TARGET_NONE = BiometricPasswordManager.TARGET_NONE
     }
 }

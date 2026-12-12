@@ -36,7 +36,7 @@ class SessionGateTest {
 
     @Test
     fun `unlock and setup stay composed without a session`() {
-        // A biometric prompt or a wipe after failed attempts must not take the unlock screen away
+        // A wipe after failed attempts must not take the unlock screen away
         assertTrue(showsNavHost(sessionActive = false, route = Screen.Unlock.route))
         assertTrue(showsNavHost(sessionActive = false, route = Screen.SetupPassword.route))
     }

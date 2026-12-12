@@ -109,7 +109,6 @@ fun AppNavigation(
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
-    val activity = context as androidx.fragment.app.FragmentActivity
     val secureStorage = remember { SecureStorage(context) }
     val wallet = remember { Wallet.getInstance(context) }
     val sessionViewModel: AppSessionViewModel = viewModel()
@@ -168,10 +167,9 @@ fun AppNavigation(
             )
         }
 
-        composable(Screen.Unlock.route) { backStackEntry ->
+        composable(Screen.Unlock.route) {
             UnlockScreen(
                 userPreferencesRepository = userPreferencesRepository,
-                lockedManually = backStackEntry.savedStateHandle.get<Boolean>(LOCKED_MANUALLY) == true,
                 onUnlockSuccess = sessionViewModel::onUnlockSuccess,
                 onDataWiped = {
                     // Data was wiped due to failed login attempts - navigate to setup
@@ -194,7 +192,6 @@ fun AppNavigation(
                 wallet = wallet,
                 secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
-                activity = activity,
                 onCompleteMnemonic = { navController.navigate(Screen.CompleteMnemonic.route) },
                 onAppearanceSettings = { navController.navigate(Screen.SettingsAppearance.route) },
                 onSecuritySettings = { navController.navigate(Screen.SettingsSecurity.route) },
@@ -339,7 +336,6 @@ fun AppNavigation(
                 wallet = wallet,
                 secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
-                activity = activity,
                 onBack = { navController.navigateBackOr(Screen.Home) }
             )
         }
@@ -449,19 +445,11 @@ fun AppNavigation(
     )
 }
 
-/** Set on the Unlock entry by [navigateToUnlockAfterManualLock]. */
-private const val LOCKED_MANUALLY = "lockedManually"
-
-/**
- * Lock from inside the app (the lock buttons on Home and Wallet Details). The new Unlock entry is
- * marked so the unlock screen skips its automatic fingerprint prompt: the user just chose to lock,
- * perhaps to hand the phone over or to switch vaults.
- */
+/** Lock from inside the app (the lock buttons on Home and Wallet Details). */
 fun NavHostController.navigateToUnlockAfterManualLock() {
     navigate(Screen.Unlock.route) {
         popUpTo(0) { inclusive = true }
     }
-    currentBackStackEntry?.savedStateHandle?.set(LOCKED_MANUALLY, true)
 }
 
 /** Pop the back stack, or navigate to [fallback] when there is nothing to pop. */

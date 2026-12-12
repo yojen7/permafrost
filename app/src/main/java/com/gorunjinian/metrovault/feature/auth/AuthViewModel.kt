@@ -6,7 +6,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.gorunjinian.metrovault.core.crypto.BiometricPasswordManager
 import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
@@ -19,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.crypto.Cipher
 
 /**
  * ViewModel for authentication screens (UnlockScreen, SetupPasswordScreen).
@@ -36,9 +34,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val userPreferencesRepository: UserPreferencesRepository by lazy {
         UserPreferencesRepository(context)
     }
-    private val biometricPasswordManager: BiometricPasswordManager by lazy {
-        BiometricPasswordManager(context)
-    }
 
     companion object {
         private const val TAG = "AuthViewModel"
@@ -52,10 +47,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     data class UnlockUiState(
         val errorMessage: String = "",
-        val isAuthenticating: Boolean = false,
-        val biometricsEnabled: Boolean = false,
-        val biometricTarget: String = UserPreferencesRepository.BIOMETRIC_TARGET_NONE,
-        val hasBiometricPassword: Boolean = false
+        val isAuthenticating: Boolean = false
     )
 
     data class SetupUiState(
@@ -102,25 +94,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 .filter { (password, confirm) -> password > 0 || confirm > 0 }
                 .collect { _setupState.update { it.copy(errorMessage = "") } }
         }
-
-        // Observe biometric settings
-        viewModelScope.launch {
-            combine(
-                userPreferencesRepository.biometricsEnabled,
-                userPreferencesRepository.biometricTarget
-            ) { enabled, target ->
-                val hasBioPwd = biometricPasswordManager.hasEncodedPassword(target)
-                Triple(enabled, target, hasBioPwd)
-            }.collect { (enabled, target, hasBioPwd) ->
-                _unlockState.update {
-                    it.copy(
-                        biometricsEnabled = enabled,
-                        biometricTarget = target,
-                        hasBiometricPassword = hasBioPwd
-                    )
-                }
-            }
-        }
     }
 
     // ========== Unlock Screen Actions ==========
@@ -132,26 +105,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             _unlockState.update { it.copy(errorMessage = "Password cannot be empty") }
             return
         }
-        unlock(password, fromBiometric = false)
+        unlock(password)
     }
 
-    private fun unlock(password: String, fromBiometric: Boolean) {
+    private fun unlock(password: String) {
         // Read when the user acts, on the main thread: if the app is locked
         // from here on, the unlock starts no session
         val generation = SessionKeyManager.getInstance().currentGeneration()
         viewModelScope.launch {
             _unlockState.update { it.copy(isAuthenticating = true) }
 
-            // Machine-originated attempts (biometric-stored password) must not
-            // count toward the lockout/wipe counters - they are not brute force -
-            // and must never be able to trigger the duress wipe.
             val result = withContext(Dispatchers.IO) {
-                secureStorage.verifyPassword(
-                    password,
-                    recordFailure = !fromBiometric,
-                    allowDuress = !fromBiometric,
-                    generation = generation
-                )
+                secureStorage.verifyPassword(password, generation = generation)
             }
 
             if (result.isDuress) {
@@ -188,18 +153,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 // was opened and nothing failed. Unlock is shown again.
                 unlockPasswordField.wipe()
                 _unlockState.update { it.copy(isAuthenticating = false, errorMessage = "") }
-            } else if (fromBiometric && !result.lockedOut) {
-                // The biometric-stored password no longer matches any vault -
-                // it is stale (e.g. the password was changed without updating
-                // biometric unlock). Disable biometrics rather than letting
-                // repeated taps feed the failed-attempt counters.
-                disableOutdatedBiometrics()
             } else {
                 // Check if wipe on failed attempts is enabled
                 val wipeEnabled = userPreferencesRepository.wipeOnFailedAttempts.value
                 val failedAttempts = secureStorage.getFailedAttemptCount()
 
-                if (!fromBiometric && wipeEnabled && failedAttempts >= 4) {
+                if (wipeEnabled && failedAttempts >= 4) {
                     // Wipe all data and navigate to setup
                     withContext(Dispatchers.IO) {
                         secureStorage.wipeAllData()
@@ -223,51 +182,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun unlockWithBiometrics(cipher: Cipher) {
-        viewModelScope.launch {
-            val target = _unlockState.value.biometricTarget
-            when (val decrypted = biometricPasswordManager.decryptPassword(target, cipher)) {
-                BiometricPasswordManager.DecryptResult.Failed -> _unlockState.update {
-                    it.copy(errorMessage = "Failed to decrypt password. Please use password to unlock.")
-                }
-                // Left by a fingerprint setup cut short: neither wipe nor open
-                // anything, and ask for the password like any outdated setup.
-                BiometricPasswordManager.DecryptResult.TargetMismatch -> disableOutdatedBiometrics()
-                is BiometricPasswordManager.DecryptResult.Opened -> when {
-                    // The duress slot holds a random token, not a password: a
-                    // successful biometric decrypt of it is the trigger. The
-                    // target is the one sealed with the token, which the
-                    // manager has checked against the settings.
-                    decrypted.target == UserPreferencesRepository.BIOMETRIC_TARGET_DURESS -> openDuressSession()
-                    decrypted.secret.isEmpty() -> _unlockState.update { it.copy(errorMessage = "Password cannot be empty") }
-                    else -> unlock(decrypted.secret, fromBiometric = true)
-                }
-            }
-        }
-    }
-
     /**
-     * Turns biometric unlock off after it produced something unusable (a
-     * password that matches no vault, or a slot that disagrees with the
-     * settings), so the user is asked for the password instead.
-     */
-    private suspend fun disableOutdatedBiometrics() {
-        withContext(Dispatchers.IO) {
-            biometricPasswordManager.removeBiometricData()
-        }
-        userPreferencesRepository.setBiometricsEnabled(false)
-        userPreferencesRepository.setBiometricTarget(UserPreferencesRepository.BIOMETRIC_TARGET_NONE)
-        unlockPasswordField.wipe()
-        _unlockState.update {
-            it.copy(
-                isAuthenticating = false,
-                errorMessage = "Saved biometric credentials are outdated. Biometric unlock has been disabled — please use your password."
-            )
-        }
-    }
-
-    /**
-     * Duress unlock, by password or by fingerprint: destroy everything, then
+     * Duress unlock, by password: destroy everything, then
      * open the fake session so the screen looks like an ordinary unlock.
      *
      * The session runs in decoy mode (its settings never mention decoy or
@@ -283,7 +199,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             secureStorage.enterDuressSession()
         }
         // The wipe cleared the settings file; drop the stale in-memory flags
-        // too (biometric target, wipe-on-failed-login, ...).
+        // too (wipe-on-failed-login, ...).
         userPreferencesRepository.reload()
 
         wallet.setSession(isDecoy = true)
@@ -305,18 +221,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         System.gc()
 
         _events.emit(AuthEvent.UnlockSuccess(autoOpenRequested = false))
-    }
-
-    fun setBiometricError(error: String) {
-        _unlockState.update { it.copy(errorMessage = error) }
-    }
-
-    fun getDecryptCipher(): Cipher? {
-        return try {
-            biometricPasswordManager.getDecryptCipher(_unlockState.value.biometricTarget)
-        } catch (_: Exception) {
-            null
-        }
     }
 
     // ========== Setup Screen Actions ==========

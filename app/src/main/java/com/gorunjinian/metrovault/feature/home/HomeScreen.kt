@@ -57,7 +57,6 @@ fun HomeScreen(
     wallet: Wallet,
     secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
-    activity: androidx.fragment.app.FragmentActivity?,
     onCompleteMnemonic: () -> Unit,
     onAppearanceSettings: () -> Unit,
     onSecuritySettings: () -> Unit,

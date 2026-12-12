@@ -3,16 +3,13 @@ agp = "9.5.3"
 bcur-kotlin = "1.1.0"
 kotlin = "2.5.0"
 core-ktx = "1.19.1"
-appcompat = "1.8.0"
 activity = "1.13.0"
-fragment = "1.9.1"
-splashscreen = "1.2.0"
+tracing = "2.0.0"
 compose-bom = "2026.12.00"
 compose-ui-text = "1.13.1"
 lifecycle = "2.11.1"
 navigation = "2.10.2"
 security-crypto = "1.1.0"
-biometric = "1.4.0"
 zxing = "3.5.4"
 zxing-embedded = "4.3.0"
 coroutines = "1.11.0"
@@ -27,10 +24,8 @@ json = "20260814"
 [libraries]
 # Core Android
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core-ktx" }
-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activity" }
-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
+tracing = { group = "androidx.tracing", name = "tracing", version.ref = "tracing" }
 
 # Jetpack Compose (BOM-managed)
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
@@ -44,7 +39,6 @@ navigation-compose = { group = "androidx.navigation", name = "navigation-compose
 
 # Crypto & Security
 security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "security-crypto" }
-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
 # QR Code
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }

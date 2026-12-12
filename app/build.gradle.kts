@@ -154,13 +154,10 @@ dependencies {
     // Core Android
     implementation(libs.core.ktx)
     implementation(libs.activity.ktx)
-    implementation(libs.fragment.ktx)
-    implementation(libs.splashscreen)
 
-    // appcompat is not used directly (MainActivity is a FragmentActivity and
-    // there are no XML layouts) — androidx.biometric pulls it in and asks for
-    // 1.2.0. Declared here only to pin the resolved version forward.
-    implementation(libs.appcompat)
+    // Not used directly. fragment 1.9.1, removed with biometric unlock, asked for 2.0.0;
+    // without it core and activity ask for 1.2.0. Pinned to the version already resolved.
+    implementation(libs.tracing)
 
     // NOTE: com.google.android.material (View-based Material Components) is
     // deliberately absent. It was only ever the parent of Theme.MetroVault, and
@@ -182,7 +179,6 @@ dependencies {
 
     // Crypto & Security
     implementation(libs.security.crypto)
-    implementation(libs.biometric)
 
     // QR Code
     implementation(libs.zxing.core)

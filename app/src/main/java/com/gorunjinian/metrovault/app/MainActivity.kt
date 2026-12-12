@@ -15,24 +15,17 @@ import com.gorunjinian.metrovault.core.util.SecurityUtils
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.fragment.app.FragmentActivity
+import android.view.View
+import android.view.ViewTreeObserver
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.feature.settings.SettingsViewModel
 
-// FragmentActivity, not AppCompatActivity: nothing here uses AppCompatDelegate,
-// there are no XML layouts to inflate through AppCompatViewInflater, and Compose
-// does all the theming. FragmentActivity is the real floor — BiometricPrompt
-// requires it — and staying at that floor lets R8 drop appcompat's delegate and
-// widget tree, worth ~7 KB of the release APK (measured by reverting it).
-//
-// This is independent of Theme.MetroVault's parent: that must stay AppCompat for
-// androidx.biometric's sake on API 26–27 (see themes.xml) whichever base class is
-// used here, and AppCompatActivity would still build and run against it. Going
-// back up is a size regression, not a correctness one.
-class MainActivity : FragmentActivity() {
+// ComponentActivity: Compose does all the theming and there is no biometric prompt, so neither
+// appcompat nor fragments are needed.
+class MainActivity : ComponentActivity() {
 
     private lateinit var settingsViewModel: SettingsViewModel
 
@@ -40,11 +33,16 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
 
-        installSplashScreen().apply {
-            setKeepOnScreenCondition {
-                settingsViewModel.UserPreferencesRepository.value == null
+        // The platform splash screen stays up until the first frame is drawn: hold that frame
+        // back until the preferences are loaded
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (settingsViewModel.UserPreferencesRepository.value == null) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
             }
-        }
+        })
 
         enableEdgeToEdge()
 
@@ -94,7 +92,7 @@ class MainActivity : FragmentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        // Empty - splash screen handles the loading state
+                        // Empty: the splash screen stays up until the preferences are loaded
                     }
                 }
             }

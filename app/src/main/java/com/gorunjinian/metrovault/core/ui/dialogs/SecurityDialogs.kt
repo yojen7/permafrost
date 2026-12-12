@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -15,7 +14,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -292,99 +290,6 @@ fun SetDuressPasswordDialog(
         onDismiss = onDismiss,
         onConfirm = onConfirm
     )
-}
-
-@Composable
-fun BiometricSetupDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-    hasDecoyPassword: Boolean
-) {
-    var selectedTarget by remember { mutableStateOf(UserPreferencesRepository.BIOMETRIC_TARGET_MAIN) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Setup Biometric Unlock") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Choose what your fingerprint does on the unlock screen:")
-
-                BiometricTargetOption(
-                    target = UserPreferencesRepository.BIOMETRIC_TARGET_MAIN,
-                    label = "Main Wallets",
-                    selectedTarget = selectedTarget,
-                    onSelect = { selectedTarget = it }
-                )
-
-                // Decoy wallet option (only if decoy password exists)
-                if (hasDecoyPassword) {
-                    BiometricTargetOption(
-                        target = UserPreferencesRepository.BIOMETRIC_TARGET_DECOY,
-                        label = "Decoy Wallets",
-                        selectedTarget = selectedTarget,
-                        onSelect = { selectedTarget = it }
-                    )
-                }
-
-                // Duress wipe option: the fingerprint destroys everything and
-                // opens a throwaway wallet instead of a vault
-                BiometricTargetOption(
-                    target = UserPreferencesRepository.BIOMETRIC_TARGET_DURESS,
-                    label = "Duress Wipe",
-                    description = "Erases all data instead of unlocking",
-                    selectedTarget = selectedTarget,
-                    onSelect = { selectedTarget = it }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(selectedTarget) }
-            ) {
-                Text("Enable")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-/** One radio row of [BiometricSetupDialog]; tapping anywhere on the row selects [target]. */
-@Composable
-private fun BiometricTargetOption(
-    target: String,
-    label: String,
-    selectedTarget: String,
-    onSelect: (String) -> Unit,
-    description: String? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onSelect(target) },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(
-            selected = selectedTarget == target,
-            onClick = { onSelect(target) }
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        if (description == null) {
-            Text(label)
-        } else {
-            Column {
-                Text(label)
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
 }
 
 /**

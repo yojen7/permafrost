@@ -65,7 +65,7 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
                 true
             } else {
                 // A duress session just ended. Anything it wrote to
-                // disk (settings, biometric material) must not leak
+                // disk (settings) must not leak
                 // into the vault about to be set up.
                 secureStorage.wipeResidueIfUnprovisioned()
                 false

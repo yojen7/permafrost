@@ -11,29 +11,17 @@
       Compose app ever reads — and which forced a dependency on
       com.google.android.material (plus constraintlayout, recyclerview,
       viewpager2, coordinatorlayout, cardview, transition and dynamicanimation).
-      Those attributes and that dependency are gone.
-
-      It must stay AppCompat-derived, though, and NOT drop to a plain framework
-      theme: on API 26–27 androidx.biometric falls back to
-      FingerprintDialogFragment, whose onCreateDialog builds an
-      androidx.appcompat.app.AlertDialog against the host activity's theme. A
-      non-AppCompat theme there throws "You need to use a Theme.AppCompat theme
-      (or descendant)" and breaks biometric unlock on min-SDK devices. appcompat
-      is on the classpath regardless — androidx.biometric requires it — so this
-      parent costs nothing extra in dependencies.
+      Those attributes and that dependency are gone, and so is appcompat, which
+      only biometric unlock needed: the parent is a framework theme.
     -->
-    <style name="Theme.MetroVault" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.MetroVault" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorBackground">@color/md_theme_dark_background</item>
         <item name="android:statusBarColor">@color/dark_background</item>
         <item name="android:navigationBarColor">@color/dark_background</item>
         <item name="android:windowLightStatusBar">false</item>
-    </style>
-
-    <!-- Splash Screen Theme - follows system day/night mode -->
-    <style name="Theme.App.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/splash_background</item>
-        <item name="postSplashScreenTheme">@style/Theme.MetroVault</item>
+        <!-- The platform splash screen, which follows the system day/night mode -->
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_background</item>
     </style>
 </resources>

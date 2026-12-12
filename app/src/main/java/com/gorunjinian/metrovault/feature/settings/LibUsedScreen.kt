@@ -34,10 +34,7 @@ fun LibUsedScreen(
         // Core Android
         Library("Kotlin Standard Library", "Language", "Core Kotlin runtime, collections & utilities", "2.5.0"),
         Library("AndroidX Core KTX", "Core Android", "Kotlin extensions for Android core", "1.19.1"),
-        Library("AndroidX AppCompat", "Core Android", "Backward-compatible Android components", "1.8.0"),
         Library("AndroidX Activity KTX", "Core Android", "Kotlin extensions for Activity", "1.13.0"),
-        Library("AndroidX Fragment KTX", "Core Android", "Kotlin extensions for Fragment", "1.9.1"),
-        Library("AndroidX Splash Screen", "Core Android", "Modern splash screen API", "1.2.0"),
 
         // UI & Design
         Library("Compose Material 3", "UI & Design", "Material Design 3 components for Compose", "1.5.0"),
@@ -47,7 +44,6 @@ fun LibUsedScreen(
 
         // Security & Crypto
         Library("AndroidX Security Crypto", "Security", "Encrypted SharedPreferences", "1.1.0"),
-        Library("AndroidX Biometric", "Security", "Fingerprint & face authentication", "1.4.0"),
         Library("Vaultovich", "Bitcoin", "Bitcoin keys, PSBT, descriptors & transaction signing", "0.3.1"),
         Library("Secp256k1 KMP", "Cryptography", "Bitcoin elliptic curve cryptography", "0.25.0"),
 
