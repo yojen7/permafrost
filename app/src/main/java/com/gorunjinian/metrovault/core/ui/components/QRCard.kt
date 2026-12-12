@@ -50,7 +50,6 @@ fun QRCard(
         onDispose {
             qrBitmap?.recycle()
             qrBitmap = null
-            System.gc() // Hint to garbage collector
         }
     }
 

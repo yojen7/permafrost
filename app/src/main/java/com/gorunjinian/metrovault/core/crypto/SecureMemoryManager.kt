@@ -25,8 +25,6 @@ class SecureMemoryManager private constructor(application: Application) : Compon
     fun performEmergencyWipe() {
         AppLog.w(TAG) { "Performing emergency memory wipe" }
         wallet?.emergencyWipe()
-        // Suggest garbage collection
-        System.gc()
     }
 
     @Suppress("DEPRECATION")

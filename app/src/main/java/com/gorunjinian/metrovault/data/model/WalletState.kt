@@ -36,7 +36,6 @@ class WalletState(
             masterPrivateKey = null
             accountPublicKey = null
             isWiped = true
-            System.gc()
         }
     }
 

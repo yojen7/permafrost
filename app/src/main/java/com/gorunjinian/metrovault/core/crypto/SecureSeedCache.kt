@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Security guarantees:
  * - Seeds are stored as byte arrays, not Strings
- * - When a seed is removed or replaced, the old data is zeroed
+ * - When a seed is replaced, the old data is zeroed
  * - When clear() is called, ALL seed data is zeroed immediately
  * - Thread-safe via ConcurrentHashMap
  *
@@ -100,21 +100,6 @@ class SecureSeedCache {
      */
     fun containsKey(walletId: String): Boolean {
         return cache.containsKey(walletId)
-    }
-
-    /**
-     * Removes and securely wipes the seed for a specific wallet.
-     *
-     * @param walletId Unique wallet identifier
-     * @return true if a seed was removed, false if none existed
-     */
-    fun remove(walletId: String): Boolean {
-        val removed = cache.remove(walletId)
-        removed?.close()
-        if (removed != null) {
-            AppLog.d(TAG) { "Removed and wiped seed" }
-        }
-        return removed != null
     }
 
     /**

@@ -53,6 +53,5 @@ class WalletSessionManager(
         AppLog.w(TAG) { "EMERGENCY WIPE - Clearing all wallet data from memory" }
         passphraseManager.clearAll()
         onClearSession()
-        System.gc()
     }
 }

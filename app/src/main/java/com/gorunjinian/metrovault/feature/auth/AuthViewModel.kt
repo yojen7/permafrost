@@ -132,7 +132,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     // Clear password from state
                     unlockPasswordField.wipe()
                     _unlockState.update { it.copy(errorMessage = "") }
-                    System.gc()
 
                     _events.emit(AuthEvent.UnlockSuccess)
                 } else {
@@ -210,7 +209,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
         unlockPasswordField.wipe()
         _unlockState.update { it.copy(errorMessage = "") }
-        System.gc()
 
         _events.emit(AuthEvent.UnlockSuccess)
     }
