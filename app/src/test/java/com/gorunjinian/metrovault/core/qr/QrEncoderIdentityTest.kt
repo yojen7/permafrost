@@ -1,8 +1,6 @@
 package com.gorunjinian.metrovault.core.qr
 
-import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
-import com.google.zxing.EncodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
@@ -78,24 +76,18 @@ class QrEncoderIdentityTest {
 
     /** The modules, row by row, true for dark. */
     private fun modules(content: String): Array<BooleanArray> {
-        val matrix = Encoder.encode(content, ErrorCorrectionLevel.M, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")).matrix
+        val matrix = Encoder.encode(content, ErrorCorrectionLevel.M).matrix
         return Array(matrix.height) { y -> BooleanArray(matrix.width) { x -> matrix.get(x, y).toInt() == 1 } }
     }
 
     /** What QRCodeGenerator draws, row by row, true for the foreground colour. */
     private fun drawing(content: String): BooleanArray {
-        val hints = mapOf(
-            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-            EncodeHintType.MARGIN to 1,
-            EncodeHintType.CHARACTER_SET to "UTF-8"
-        )
-        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, SIZE, SIZE, hints)
+        val matrix = QRCodeWriter().encode(content, SIZE, SIZE, ErrorCorrectionLevel.M, 1)
         return BooleanArray(SIZE * SIZE) { matrix[it % SIZE, it / SIZE] }
     }
 
     private fun decode(image: Luminance): String {
-        val source = PlanarYUVLuminanceSource(image.bytes, image.width, image.height, 0, 0, image.width, image.height, false)
-        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
+        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(image.bytes, image.width, image.height))))
     }
 
     private fun bits(rows: Array<BooleanArray>) =

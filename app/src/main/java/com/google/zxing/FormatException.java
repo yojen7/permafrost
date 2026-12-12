@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing;
 
 /**
@@ -31,17 +34,10 @@ public final class FormatException extends ReaderException {
   }
 
   private FormatException() {
-  }
-
-  private FormatException(Throwable cause) {
-    super(cause);
+    // do nothing
   }
 
   public static FormatException getFormatInstance() {
-    return isStackTrace ? new FormatException() : INSTANCE;
-  }
-
-  public static FormatException getFormatInstance(Throwable cause) {
-    return isStackTrace ? new FormatException(cause) : INSTANCE;
+    return INSTANCE;
   }
 }

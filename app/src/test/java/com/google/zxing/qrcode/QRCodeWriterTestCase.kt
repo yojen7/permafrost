@@ -16,27 +16,18 @@
 
 // Changed for Permafrost (yojen7, 2026): converted from ZXing 3.5.4's QRCodeWriterTestCase.java
 // to Kotlin, line for line, because this build compiles Java tests against android.jar, which
-// has no java.awt or javax.imageio.
+// has no java.awt or javax.imageio. Then trimmed with the writer: no format or hints (the
+// defaults, L and a quiet zone of 4, are passed), and no golden-image test, since byte mode now
+// always carries the UTF-8 ECI the golden image lacks (QrEncoderIdentityTest covers the app's).
 
 package com.google.zxing.qrcode
 
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.Writer
 import com.google.zxing.WriterException
-import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.ByteMatrix
 import com.google.zxing.qrcode.encoder.QRCode
 import org.junit.Assert
 import org.junit.Test
-import java.awt.image.BufferedImage
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.Paths
-import java.util.EnumMap
-import javax.imageio.ImageIO
 
 /**
  * @author satorux@google.com (Satoru Takabayashi) - creator
@@ -49,17 +40,17 @@ class QRCodeWriterTestCase : Assert() {
     fun testQRCodeWriter() {
         // The QR should be multiplied up to fit, with extra padding if necessary
         val bigEnough = 256
-        val writer: Writer = QRCodeWriter()
-        var matrix = writer.encode("http://www.google.com/", BarcodeFormat.QR_CODE, bigEnough,
-            bigEnough, null)
+        val writer = QRCodeWriter()
+        var matrix = writer.encode("http://www.google.com/", bigEnough,
+            bigEnough, ErrorCorrectionLevel.L, 4)
         assertNotNull(matrix)
         assertEquals(bigEnough.toLong(), matrix.width.toLong())
         assertEquals(bigEnough.toLong(), matrix.height.toLong())
 
         // The QR will not fit in this size, so the matrix should come back bigger
         val tooSmall = 20
-        matrix = writer.encode("http://www.google.com/", BarcodeFormat.QR_CODE, tooSmall,
-            tooSmall, null)
+        matrix = writer.encode("http://www.google.com/", tooSmall,
+            tooSmall, ErrorCorrectionLevel.L, 4)
         assertNotNull(matrix)
         assertTrue(tooSmall < matrix.width)
         assertTrue(tooSmall < matrix.height)
@@ -67,21 +58,11 @@ class QRCodeWriterTestCase : Assert() {
         // We should also be able to handle non-square requests by padding them
         val strangeWidth = 500
         val strangeHeight = 100
-        matrix = writer.encode("http://www.google.com/", BarcodeFormat.QR_CODE, strangeWidth,
-            strangeHeight, null)
+        matrix = writer.encode("http://www.google.com/", strangeWidth,
+            strangeHeight, ErrorCorrectionLevel.L, 4)
         assertNotNull(matrix)
         assertEquals(strangeWidth.toLong(), matrix.width.toLong())
         assertEquals(strangeHeight.toLong(), matrix.height.toLong())
-    }
-
-    // Golden images are generated with "qrcode_sample.cc". The images are checked with both eye balls
-    // and cell phones. We expect pixel-perfect results, because the error correction level is known,
-    // and the pixel dimensions matches exactly.
-    @Test
-    @Throws(Exception::class)
-    fun testRegressionTest() {
-        compareToGoldenFile("http://www.google.com/", ErrorCorrectionLevel.M, 99,
-            "renderer-test-01.png")
     }
 
     @Test
@@ -126,67 +107,5 @@ class QRCodeWriterTestCase : Assert() {
     @Test(expected = IllegalStateException::class)
     fun renderResultThrowsExIfCodeIsIncomplete() {
         QRCodeWriter.renderResult(QRCode(), 0, 0, 0)
-    }
-
-    private companion object {
-
-        val BASE_IMAGE_PATH: Path = Paths.get("src/test/resources/golden/qrcode/")
-
-        @Throws(IOException::class)
-        fun loadImage(fileName: String): BufferedImage {
-            var file = BASE_IMAGE_PATH.resolve(fileName)
-            if (!Files.exists(file)) {
-                // try starting with 'core' since the test base is often given as the project root
-                file = Paths.get("core/").resolve(BASE_IMAGE_PATH).resolve(fileName)
-            }
-            assertTrue("Please download and install test images, and run from the 'core' directory", Files.exists(file))
-            return ImageIO.read(file.toFile())
-        }
-
-        // In case the golden images are not monochromatic, convert the RGB values to greyscale.
-        fun createMatrixFromImage(image: BufferedImage): BitMatrix {
-            val width = image.width
-            val height = image.height
-            val pixels = IntArray(width * height)
-            image.getRGB(0, 0, width, height, pixels, 0, width)
-
-            val matrix = BitMatrix(width, height)
-            for (y in 0 until height) {
-                for (x in 0 until width) {
-                    val pixel = pixels[y * width + x]
-                    val luminance = (306 * ((pixel shr 16) and 0xFF) +
-                        601 * ((pixel shr 8) and 0xFF) +
-                        117 * (pixel and 0xFF)) shr 10
-                    if (luminance <= 0x7F) {
-                        matrix.set(x, y)
-                    }
-                }
-            }
-            return matrix
-        }
-
-        @Throws(WriterException::class, IOException::class)
-        fun compareToGoldenFile(
-            contents: String,
-            ecLevel: ErrorCorrectionLevel,
-            resolution: Int,
-            fileName: String
-        ) {
-
-            val image = loadImage(fileName)
-            assertNotNull(image)
-            val goldenResult = createMatrixFromImage(image)
-            assertNotNull(goldenResult)
-
-            val hints = EnumMap<EncodeHintType, Any>(EncodeHintType::class.java)
-            hints[EncodeHintType.ERROR_CORRECTION] = ecLevel
-            val writer: Writer = QRCodeWriter()
-            val generatedResult = writer.encode(contents, BarcodeFormat.QR_CODE, resolution,
-                resolution, hints)
-
-            assertEquals(resolution.toLong(), generatedResult.width.toLong())
-            assertEquals(resolution.toLong(), generatedResult.height.toLong())
-            assertEquals(goldenResult, generatedResult)
-        }
     }
 }

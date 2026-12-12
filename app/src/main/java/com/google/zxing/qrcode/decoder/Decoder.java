@@ -14,18 +14,17 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.qrcode.decoder;
 
 import com.google.zxing.ChecksumException;
-import com.google.zxing.DecodeHintType;
 import com.google.zxing.FormatException;
 import com.google.zxing.common.BitMatrix;
-import com.google.zxing.common.DecoderResult;
 import com.google.zxing.common.reedsolomon.GenericGF;
 import com.google.zxing.common.reedsolomon.ReedSolomonDecoder;
 import com.google.zxing.common.reedsolomon.ReedSolomonException;
-
-import java.util.Map;
 
 /**
  * <p>The main class which implements QR Code decoding -- as opposed to locating and extracting
@@ -41,39 +40,15 @@ public final class Decoder {
     rsDecoder = new ReedSolomonDecoder(GenericGF.QR_CODE_FIELD_256);
   }
 
-  public DecoderResult decode(boolean[][] image) throws ChecksumException, FormatException {
-    return decode(image, null);
-  }
-
-  /**
-   * <p>Convenience method that can decode a QR Code represented as a 2D array of booleans.
-   * "true" is taken to mean a black module.</p>
-   *
-   * @param image booleans representing white/black QR Code modules
-   * @param hints decoding hints that should be used to influence decoding
-   * @return text and bytes encoded within the QR Code
-   * @throws FormatException if the QR Code cannot be decoded
-   * @throws ChecksumException if error correction fails
-   */
-  public DecoderResult decode(boolean[][] image, Map<DecodeHintType,?> hints)
-      throws ChecksumException, FormatException {
-    return decode(BitMatrix.parse(image), hints);
-  }
-
-  public DecoderResult decode(BitMatrix bits) throws ChecksumException, FormatException {
-    return decode(bits, null);
-  }
-
   /**
    * <p>Decodes a QR Code represented as a {@link BitMatrix}. A 1 or "true" is taken to mean a black module.</p>
    *
    * @param bits booleans representing white/black QR Code modules
-   * @param hints decoding hints that should be used to influence decoding
-   * @return text and bytes encoded within the QR Code
+   * @return text encoded within the QR Code
    * @throws FormatException if the QR Code cannot be decoded
    * @throws ChecksumException if error correction fails
    */
-  public DecoderResult decode(BitMatrix bits, Map<DecodeHintType,?> hints)
+  public String decode(BitMatrix bits)
       throws FormatException, ChecksumException {
 
     // Construct a parser and read version, error-correction level
@@ -81,7 +56,7 @@ public final class Decoder {
     FormatException fe = null;
     ChecksumException ce = null;
     try {
-      return decode(parser, hints);
+      return decode(parser);
     } catch (FormatException e) {
       fe = e;
     } catch (ChecksumException e) {
@@ -111,12 +86,7 @@ public final class Decoder {
       // Prepare for a mirrored reading.
       parser.mirror();
 
-      DecoderResult result = decode(parser, hints);
-
-      // Success! Notify the caller that the code was mirrored.
-      result.setOther(new QRCodeDecoderMetaData(true));
-
-      return result;
+      return decode(parser);
 
     } catch (FormatException | ChecksumException e) {
       // Throw the exception from the original reading
@@ -127,7 +97,7 @@ public final class Decoder {
     }
   }
 
-  private DecoderResult decode(BitMatrixParser parser, Map<DecodeHintType,?> hints)
+  private String decode(BitMatrixParser parser)
       throws FormatException, ChecksumException {
     Version version = parser.readVersion();
     ErrorCorrectionLevel ecLevel = parser.readFormatInformation().getErrorCorrectionLevel();
@@ -146,20 +116,17 @@ public final class Decoder {
     int resultOffset = 0;
 
     // Error-correct and copy data blocks together into a stream of bytes
-    int errorsCorrected = 0;
     for (DataBlock dataBlock : dataBlocks) {
       byte[] codewordBytes = dataBlock.getCodewords();
       int numDataCodewords = dataBlock.getNumDataCodewords();
-      errorsCorrected += correctErrors(codewordBytes, numDataCodewords);
+      correctErrors(codewordBytes, numDataCodewords);
       for (int i = 0; i < numDataCodewords; i++) {
         resultBytes[resultOffset++] = codewordBytes[i];
       }
     }
 
     // Decode the contents of that stream of bytes
-    DecoderResult result = DecodedBitStreamParser.decode(resultBytes, version, ecLevel, hints);
-    result.setErrorsCorrected(errorsCorrected);
-    return result;
+    return DecodedBitStreamParser.decode(resultBytes, version);
   }
 
   /**
@@ -168,19 +135,17 @@ public final class Decoder {
    *
    * @param codewordBytes data and error correction codewords
    * @param numDataCodewords number of codewords that are data bytes
-   * @return the number of errors corrected
    * @throws ChecksumException if error correction fails
    */
-  private int correctErrors(byte[] codewordBytes, int numDataCodewords) throws ChecksumException {
+  private void correctErrors(byte[] codewordBytes, int numDataCodewords) throws ChecksumException {
     int numCodewords = codewordBytes.length;
     // First read into an array of ints
     int[] codewordsInts = new int[numCodewords];
     for (int i = 0; i < numCodewords; i++) {
       codewordsInts[i] = codewordBytes[i] & 0xFF;
     }
-    int errorsCorrected = 0;
     try {
-      errorsCorrected = rsDecoder.decodeWithECCount(codewordsInts, codewordBytes.length - numDataCodewords);
+      rsDecoder.decode(codewordsInts, codewordBytes.length - numDataCodewords);
     } catch (ReedSolomonException ignored) {
       throw ChecksumException.getChecksumInstance();
     }
@@ -189,7 +154,6 @@ public final class Decoder {
     for (int i = 0; i < numDataCodewords; i++) {
       codewordBytes[i] = (byte) codewordsInts[i];
     }
-    return errorsCorrected;
   }
 
 }

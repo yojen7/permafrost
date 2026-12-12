@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.qrcode.detector;
 
-import com.google.zxing.DecodeHintType;
 import com.google.zxing.NotFoundException;
 import com.google.zxing.ResultPoint;
-import com.google.zxing.ResultPointCallback;
 import com.google.zxing.common.BitMatrix;
 
 import java.io.Serializable;
@@ -29,7 +30,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>This class attempts to find finder patterns in a QR Code. Finder patterns are the square
@@ -50,7 +50,6 @@ public class FinderPatternFinder {
   private final List<FinderPattern> possibleCenters;
   private boolean hasSkipped;
   private final int[] crossCheckStateCount;
-  private final ResultPointCallback resultPointCallback;
 
   /**
    * <p>Creates a finder that will search the image for three finder patterns.</p>
@@ -58,26 +57,12 @@ public class FinderPatternFinder {
    * @param image image to search
    */
   public FinderPatternFinder(BitMatrix image) {
-    this(image, null);
-  }
-
-  public FinderPatternFinder(BitMatrix image, ResultPointCallback resultPointCallback) {
     this.image = image;
     this.possibleCenters = new ArrayList<>();
     this.crossCheckStateCount = new int[5];
-    this.resultPointCallback = resultPointCallback;
   }
 
-  protected final BitMatrix getImage() {
-    return image;
-  }
-
-  protected final List<FinderPattern> getPossibleCenters() {
-    return possibleCenters;
-  }
-
-  final FinderPatternInfo find(Map<DecodeHintType,?> hints) throws NotFoundException {
-    boolean tryHarder = hints != null && hints.containsKey(DecodeHintType.TRY_HARDER);
+  final FinderPatternInfo find() throws NotFoundException {
     int maxI = image.getHeight();
     int maxJ = image.getWidth();
     // We are looking for black/white/black/white/black modules in
@@ -85,10 +70,9 @@ public class FinderPatternFinder {
 
     // Let's assume that the maximum version QR Code we support takes up 1/4 the height of the
     // image, and then account for the center being 3 modules in size. This gives the smallest
-    // number of pixels the center could be, so skip this often. When trying harder, look for all
-    // QR versions regardless of how dense they are.
+    // number of pixels the center could be, so skip this often.
     int iSkip = (3 * maxI) / (4 * MAX_MODULES);
-    if (iSkip < MIN_SKIP || tryHarder) {
+    if (iSkip < MIN_SKIP) {
       iSkip = MIN_SKIP;
     }
 
@@ -236,16 +220,6 @@ public class FinderPatternFinder {
   private int[] getCrossCheckStateCount() {
     doClearCounts(crossCheckStateCount);
     return crossCheckStateCount;
-  }
-
-  @Deprecated
-  protected final void clearCounts(int[] counts) {
-    doClearCounts(counts);
-  }
-
-  @Deprecated
-  protected final void shiftCounts2(int[] stateCount) {
-    doShiftCounts2(stateCount);
   }
 
   protected static void doClearCounts(int[] counts) {
@@ -477,20 +451,6 @@ public class FinderPatternFinder {
   }
 
   /**
-   * @param stateCount reading state module counts from horizontal scan
-   * @param i row where finder pattern may be found
-   * @param j end of possible finder pattern in row
-   * @param pureBarcode ignored
-   * @return true if a finder pattern candidate was found this time
-   * @deprecated only exists for backwards compatibility
-   * @see #handlePossibleCenter(int[], int, int)
-   */
-  @Deprecated
-  protected final boolean handlePossibleCenter(int[] stateCount, int i, int j, boolean pureBarcode) {
-    return handlePossibleCenter(stateCount, i, j);
-  }
-
-  /**
    * <p>This is called when a horizontal scan finds a possible alignment pattern. It will
    * cross check with a vertical scan, and if successful, will, ah, cross-cross-check
    * with another horizontal scan. This is needed primarily to locate the real horizontal
@@ -530,9 +490,6 @@ public class FinderPatternFinder {
         if (!found) {
           FinderPattern point = new FinderPattern(centerJ, centerI, estimatedModuleSize);
           possibleCenters.add(point);
-          if (resultPointCallback != null) {
-            resultPointCallback.foundPossibleResultPoint(point);
-          }
         }
         return true;
       }

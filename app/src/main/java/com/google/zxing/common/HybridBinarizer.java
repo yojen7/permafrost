@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.common;
 
 import com.google.zxing.Binarizer;
@@ -28,16 +31,12 @@ import com.google.zxing.NotFoundException;
  * However it tends to produce artifacts on lower frequency images and is therefore not
  * a good general purpose binarizer for uses outside ZXing.
  *
- * This class extends GlobalHistogramBinarizer, using the older histogram approach for 1D readers,
- * and the newer local approach for 2D readers. 1D decoding using a per-row histogram is already
- * inherently local, and only fails for horizontal gradients. We can revisit that problem later,
- * but for now it was not a win to use local blocks for 1D.
- *
- * This Binarizer is the default for the unit tests and the recommended class for library users.
+ * An image narrower or shorter than 40 is not binarized (NotFoundException): the camera's
+ * frames never are.
  *
  * @author dswitkin@google.com (Daniel Switkin)
  */
-public final class HybridBinarizer extends GlobalHistogramBinarizer {
+public final class HybridBinarizer extends Binarizer {
 
   // This class uses 5x5 blocks to compute local luminance, where each block is 8x8 pixels.
   // So this is the smallest dimension in each axis we can accept.
@@ -82,15 +81,9 @@ public final class HybridBinarizer extends GlobalHistogramBinarizer {
       calculateThresholdForBlock(luminances, subWidth, subHeight, width, height, blackPoints, newMatrix);
       matrix = newMatrix;
     } else {
-      // If the image is too small, fall back to the global histogram approach.
-      matrix = super.getBlackMatrix();
+      throw NotFoundException.getNotFoundInstance();
     }
     return matrix;
-  }
-
-  @Override
-  public Binarizer createBinarizer(LuminanceSource source) {
-    return new HybridBinarizer(source);
   }
 
   /**

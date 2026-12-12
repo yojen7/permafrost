@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.qrcode;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.Writer;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.encoder.ByteMatrix;
@@ -26,37 +26,28 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.google.zxing.qrcode.encoder.Encoder;
 import com.google.zxing.qrcode.encoder.QRCode;
 
-import java.util.Map;
-
 /**
  * This object renders a QR Code as a BitMatrix 2D array of greyscale values.
  *
  * @author dswitkin@google.com (Daniel Switkin)
  */
-public final class QRCodeWriter implements Writer {
+public final class QRCodeWriter {
 
-  private static final int QUIET_ZONE_SIZE = 4;
-
-  @Override
-  public BitMatrix encode(String contents, BarcodeFormat format, int width, int height)
-      throws WriterException {
-
-    return encode(contents, format, width, height, null);
-  }
-
-  @Override
+  /**
+   * @param contents text to encode
+   * @param width desired width (in pixel units)
+   * @param height desired height (in pixel units)
+   * @param errorCorrectionLevel error correction level to use
+   * @param quietZone the size of the QR quiet zone (in modules)
+   */
   public BitMatrix encode(String contents,
-                          BarcodeFormat format,
                           int width,
                           int height,
-                          Map<EncodeHintType,?> hints) throws WriterException {
+                          ErrorCorrectionLevel errorCorrectionLevel,
+                          int quietZone) throws WriterException {
 
     if (contents.isEmpty()) {
       throw new IllegalArgumentException("Found empty contents");
-    }
-
-    if (format != BarcodeFormat.QR_CODE) {
-      throw new IllegalArgumentException("Can only encode QR_CODE, but got " + format);
     }
 
     if (width < 0 || height < 0) {
@@ -64,18 +55,7 @@ public final class QRCodeWriter implements Writer {
           height);
     }
 
-    ErrorCorrectionLevel errorCorrectionLevel = ErrorCorrectionLevel.L;
-    int quietZone = QUIET_ZONE_SIZE;
-    if (hints != null) {
-      if (hints.containsKey(EncodeHintType.ERROR_CORRECTION)) {
-        errorCorrectionLevel = ErrorCorrectionLevel.valueOf(hints.get(EncodeHintType.ERROR_CORRECTION).toString());
-      }
-      if (hints.containsKey(EncodeHintType.MARGIN)) {
-        quietZone = Integer.parseInt(hints.get(EncodeHintType.MARGIN).toString());
-      }
-    }
-
-    QRCode code = Encoder.encode(contents, errorCorrectionLevel, hints);
+    QRCode code = Encoder.encode(contents, errorCorrectionLevel);
     return renderResult(code, width, height, quietZone);
   }
 

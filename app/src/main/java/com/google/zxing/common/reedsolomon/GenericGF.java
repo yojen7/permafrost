@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.common.reedsolomon;
 
 /**
@@ -30,14 +33,7 @@ package com.google.zxing.common.reedsolomon;
  */
 public final class GenericGF {
 
-  public static final GenericGF AZTEC_DATA_12 = new GenericGF(0b1000001101001, 4096, 1); // x^12 + x^6 + x^5 + x^3 + 1
-  public static final GenericGF AZTEC_DATA_10 = new GenericGF(0b10000001001, 1024, 1); // x^10 + x^3 + 1
-  public static final GenericGF AZTEC_DATA_6 = new GenericGF(0b1000011, 64, 1); // x^6 + x + 1
-  public static final GenericGF AZTEC_PARAM = new GenericGF(0b10011, 16, 1); // x^4 + x + 1
   public static final GenericGF QR_CODE_FIELD_256 = new GenericGF(0b100011101, 256, 0); // x^8 + x^4 + x^3 + x^2 + 1
-  public static final GenericGF DATA_MATRIX_FIELD_256 = new GenericGF(0b100101101, 256, 1); // x^8 + x^5 + x^3 + x^2 + 1
-  public static final GenericGF AZTEC_DATA_8 = DATA_MATRIX_FIELD_256;
-  public static final GenericGF MAXICODE_FIELD_64 = AZTEC_DATA_6;
 
   private final int[] expTable;
   private final int[] logTable;
@@ -157,11 +153,6 @@ public final class GenericGF {
 
   public int getGeneratorBase() {
     return generatorBase;
-  }
-
-  @Override
-  public String toString() {
-    return "GF(0x" + Integer.toHexString(primitive) + ',' + size + ')';
   }
 
 }

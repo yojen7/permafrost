@@ -16,14 +16,12 @@
 
 // Changed for Permafrost (yojen7, 2026): converted from ZXing 3.5.4's
 // core/src/test/java/com/google/zxing/BufferedImageLuminanceSource.java to Kotlin, line for
-// line, because this build compiles Java tests against android.jar, which has no java.awt.
+// line, because this build compiles Java tests against android.jar, which has no java.awt. Then
+// trimmed with LuminanceSource: getMatrix only.
 
 package com.google.zxing
 
-import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * This LuminanceSource implementation is meant for J2SE clients and our blackbox unit tests.
@@ -82,17 +80,6 @@ class BufferedImageLuminanceSource @JvmOverloads constructor(
         }
     }
 
-    override fun getRow(y: Int, row: ByteArray?): ByteArray {
-        if (y < 0 || y >= height) {
-            throw IllegalArgumentException("Requested row is outside the image: $y")
-        }
-        val width = width
-        val out = if (row == null || row.size < width) ByteArray(width) else row
-        // The underlying raster of image consists of bytes with the luminance values
-        image.raster.getDataElements(left, top + y, width, 1, out)
-        return out
-    }
-
     override fun getMatrix(): ByteArray {
         val width = width
         val height = height
@@ -101,63 +88,5 @@ class BufferedImageLuminanceSource @JvmOverloads constructor(
         // The underlying raster of image consists of area bytes with the luminance values
         image.raster.getDataElements(left, top, width, height, matrix)
         return matrix
-    }
-
-    override fun isCropSupported(): Boolean = true
-
-    override fun crop(left: Int, top: Int, width: Int, height: Int): LuminanceSource =
-        BufferedImageLuminanceSource(image, this.left + left, this.top + top, width, height)
-
-    override fun isRotateSupported(): Boolean = true
-
-    override fun rotateCounterClockwise(): LuminanceSource {
-        val sourceWidth = image.width
-        val sourceHeight = image.height
-
-        // Rotate 90 degrees counterclockwise.
-        val transform = AffineTransform(0.0, -1.0, 1.0, 0.0, 0.0, sourceWidth.toDouble())
-
-        // Note width/height are flipped since we are rotating 90 degrees.
-        val rotatedImage = BufferedImage(sourceHeight, sourceWidth, BufferedImage.TYPE_BYTE_GRAY)
-
-        // Draw the original image into rotated, via transformation
-        val g = rotatedImage.createGraphics()
-        g.drawImage(image, transform, null)
-        g.dispose()
-
-        // Maintain the cropped region, but rotate it too.
-        val width = width
-        return BufferedImageLuminanceSource(rotatedImage, top, sourceWidth - (left + width), height, width)
-    }
-
-    override fun rotateCounterClockwise45(): LuminanceSource {
-        val width = width
-        val height = height
-
-        val oldCenterX = left + width / 2
-        val oldCenterY = top + height / 2
-
-        // Rotate 45 degrees counterclockwise.
-        val transform = AffineTransform.getRotateInstance(MINUS_45_IN_RADIANS, oldCenterX.toDouble(), oldCenterY.toDouble())
-
-        val sourceDimension = max(image.width, image.height)
-        val rotatedImage = BufferedImage(sourceDimension, sourceDimension, BufferedImage.TYPE_BYTE_GRAY)
-
-        // Draw the original image into rotated, via transformation
-        val g = rotatedImage.createGraphics()
-        g.drawImage(image, transform, null)
-        g.dispose()
-
-        val halfDimension = max(width, height) / 2
-        val newLeft = max(0, oldCenterX - halfDimension)
-        val newTop = max(0, oldCenterY - halfDimension)
-        val newRight = min(sourceDimension - 1, oldCenterX + halfDimension)
-        val newBottom = min(sourceDimension - 1, oldCenterY + halfDimension)
-
-        return BufferedImageLuminanceSource(rotatedImage, newLeft, newTop, newRight - newLeft, newBottom - newTop)
-    }
-
-    private companion object {
-        const val MINUS_45_IN_RADIANS = -0.7853981633974483 // Math.toRadians(-45.0)
     }
 }

@@ -14,25 +14,22 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.qrcode.encoder;
 
-import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitArray;
-import com.google.zxing.common.StringUtils;
-import com.google.zxing.common.CharacterSetECI;
 import com.google.zxing.common.reedsolomon.GenericGF;
 import com.google.zxing.common.reedsolomon.ReedSolomonEncoder;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.google.zxing.qrcode.decoder.Mode;
 import com.google.zxing.qrcode.decoder.Version;
 
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.nio.charset.UnsupportedCharsetException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Map;
 
 /**
  * @author satorux@google.com (Satoru Takabayashi) - creator
@@ -50,7 +47,8 @@ public final class Encoder {
       25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, -1, -1, -1, -1, -1,  // 0x50-0x5f
   };
 
-  static final Charset DEFAULT_BYTE_MODE_ENCODING = StandardCharsets.ISO_8859_1;
+  // Byte mode is always UTF-8, announced by an ECI segment
+  private static final int UTF8_ECI = 26;
 
   private Encoder() {
   }
@@ -65,101 +63,44 @@ public final class Encoder {
   }
 
   /**
-   * @param content text to encode
+   * @param content text to encode; in byte mode, as UTF-8
    * @param ecLevel error correction level to use
    * @return {@link QRCode} representing the encoded QR code
    * @throws WriterException if encoding can't succeed, because of for example invalid content
    *   or configuration
    */
   public static QRCode encode(String content, ErrorCorrectionLevel ecLevel) throws WriterException {
-    return encode(content, ecLevel, null);
-  }
 
-  public static QRCode encode(String content,
-                              ErrorCorrectionLevel ecLevel,
-                              Map<EncodeHintType,?> hints) throws WriterException {
+    // Pick an encoding mode appropriate for the content. Note that this will not attempt to use
+    // multiple modes / segments even if that were more efficient.
+    Mode mode = chooseMode(content);
 
-    Version version;
-    BitArray headerAndDataBits;
-    Mode mode;
+    // This will store the header information, like mode and
+    // length, as well as "header" segments like an ECI segment.
+    BitArray headerBits = new BitArray();
 
-    boolean hasGS1FormatHint = hints != null && hints.containsKey(EncodeHintType.GS1_FORMAT) &&
-        Boolean.parseBoolean(hints.get(EncodeHintType.GS1_FORMAT).toString());
-    boolean hasCompactionHint = hints != null && hints.containsKey(EncodeHintType.QR_COMPACT) &&
-        Boolean.parseBoolean(hints.get(EncodeHintType.QR_COMPACT).toString());
-
-    // Determine what character encoding has been specified by the caller, if any
-    Charset encoding = DEFAULT_BYTE_MODE_ENCODING;
-    boolean hasEncodingHint = hints != null && hints.containsKey(EncodeHintType.CHARACTER_SET);
-    if (hasEncodingHint) {
-      try {
-        encoding = Charset.forName(hints.get(EncodeHintType.CHARACTER_SET).toString());
-      } catch (UnsupportedCharsetException ignore) {
-        //ignore the encodingHint and use the DEFAULT_BYTE_MODE_ENCODING
-      }
+    // Append ECI segment if applicable
+    if (mode == Mode.BYTE) {
+      appendECI(UTF8_ECI, headerBits);
     }
 
-    if (hasCompactionHint) {
-      mode = Mode.BYTE;
+    // (With ECI in place,) Write the mode marker
+    appendModeInfo(mode, headerBits);
 
-      Charset priorityEncoding = encoding.equals(DEFAULT_BYTE_MODE_ENCODING) ? null : encoding;
-      MinimalEncoder.ResultList rn = MinimalEncoder.encode(content, null, priorityEncoding, hasGS1FormatHint, ecLevel);
+    // Collect data within the main segment, separately, to count its size if needed. Don't add it to
+    // main payload yet.
+    BitArray dataBits = new BitArray();
+    appendBytes(content, mode, dataBits);
 
-      headerAndDataBits = new BitArray();
-      rn.getBits(headerAndDataBits);
-      version = rn.getVersion();
+    Version version = recommendVersion(ecLevel, mode, headerBits, dataBits);
 
-    } else {
-
-      // Pick an encoding mode appropriate for the content. Note that this will not attempt to use
-      // multiple modes / segments even if that were more efficient.
-      mode = chooseMode(content, encoding);
-
-      // This will store the header information, like mode and
-      // length, as well as "header" segments like an ECI segment.
-      BitArray headerBits = new BitArray();
-
-      // Append ECI segment if applicable
-      if (mode == Mode.BYTE && hasEncodingHint) {
-        CharacterSetECI eci = CharacterSetECI.getCharacterSetECI(encoding);
-        if (eci != null) {
-          appendECI(eci, headerBits);
-        }
-      }
-
-      // Append the FNC1 mode header for GS1 formatted data if applicable
-      if (hasGS1FormatHint) {
-        // GS1 formatted codes are prefixed with a FNC1 in first position mode header
-        appendModeInfo(Mode.FNC1_FIRST_POSITION, headerBits);
-      }
-
-      // (With ECI in place,) Write the mode marker
-      appendModeInfo(mode, headerBits);
-
-      // Collect data within the main segment, separately, to count its size if needed. Don't add it to
-      // main payload yet.
-      BitArray dataBits = new BitArray();
-      appendBytes(content, mode, dataBits, encoding);
-
-      if (hints != null && hints.containsKey(EncodeHintType.QR_VERSION)) {
-        int versionNumber = Integer.parseInt(hints.get(EncodeHintType.QR_VERSION).toString());
-        version = Version.getVersionForNumber(versionNumber);
-        int bitsNeeded = calculateBitsNeeded(mode, headerBits, dataBits, version);
-        if (!willFit(bitsNeeded, version, ecLevel)) {
-          throw new WriterException("Data too big for requested version");
-        }
-      } else {
-        version = recommendVersion(ecLevel, mode, headerBits, dataBits);
-      }
-
-      headerAndDataBits = new BitArray();
-      headerAndDataBits.appendBitArray(headerBits);
-      // Find "length" of main segment and write it
-      int numLetters = mode == Mode.BYTE ? dataBits.getSizeInBytes() : content.length();
-      appendLengthInfo(numLetters, version, mode, headerAndDataBits);
-      // Put data together into the overall payload
-      headerAndDataBits.appendBitArray(dataBits);
-    }
+    BitArray headerAndDataBits = new BitArray();
+    headerAndDataBits.appendBitArray(headerBits);
+    // Find "length" of main segment and write it
+    int numLetters = mode == Mode.BYTE ? dataBits.getSizeInBytes() : content.length();
+    appendLengthInfo(numLetters, version, mode, headerAndDataBits);
+    // Put data together into the overall payload
+    headerAndDataBits.appendBitArray(dataBits);
 
     Version.ECBlocks ecBlocks = version.getECBlocksForLevel(ecLevel);
     int numDataBytes = version.getTotalCodewords() - ecBlocks.getTotalECCodewords();
@@ -182,17 +123,7 @@ public final class Encoder {
     //  Choose the mask pattern and set to "qrCode".
     int dimension = version.getDimensionForVersion();
     ByteMatrix matrix = new ByteMatrix(dimension, dimension);
-
-    // Enable manual selection of the pattern to be used via hint
-    int maskPattern = -1;
-    if (hints != null && hints.containsKey(EncodeHintType.QR_MASK_PATTERN)) {
-      int hintMaskPattern = Integer.parseInt(hints.get(EncodeHintType.QR_MASK_PATTERN).toString());
-      maskPattern = QRCode.isValidMaskPattern(hintMaskPattern) ? hintMaskPattern : -1;
-    }
-
-    if (maskPattern == -1) {
-      maskPattern = chooseMaskPattern(finalBits, ecLevel, version, matrix);
-    }
+    int maskPattern = chooseMaskPattern(finalBits, ecLevel, version, matrix);
     qrCode.setMaskPattern(maskPattern);
 
     // Build the matrix and set it to "qrCode".
@@ -240,21 +171,10 @@ public final class Encoder {
     return -1;
   }
 
-  public static Mode chooseMode(String content) {
-    return chooseMode(content, null);
-  }
-
   /**
-   * Choose the best mode by examining the content. Note that 'encoding' is used as a hint;
-   * if it is Shift_JIS, and the input is only double-byte Kanji, then we return {@link Mode#KANJI}.
+   * Choose the best mode by examining the content.
    */
-  private static Mode chooseMode(String content, Charset encoding) {
-    if (StringUtils.SHIFT_JIS_CHARSET != null &&
-        StringUtils.SHIFT_JIS_CHARSET.equals(encoding) &&
-        isOnlyDoubleByteKanji(content)) {
-      // Choose Kanji mode if all input are double-byte characters
-      return Mode.KANJI;
-    }
+  public static Mode chooseMode(String content) {
     boolean hasNumeric = false;
     boolean hasAlphanumeric = false;
     for (int i = 0; i < content.length(); ++i) {
@@ -274,21 +194,6 @@ public final class Encoder {
       return Mode.NUMERIC;
     }
     return Mode.BYTE;
-  }
-
-  static boolean isOnlyDoubleByteKanji(String content) {
-    byte[] bytes = content.getBytes(StringUtils.SHIFT_JIS_CHARSET);
-    int length = bytes.length;
-    if (length % 2 != 0) {
-      return false;
-    }
-    for (int i = 0; i < length; i += 2) {
-      int byte1 = bytes[i] & 0xFF;
-      if ((byte1 < 0x81 || byte1 > 0x9F) && (byte1 < 0xE0 || byte1 > 0xEB)) {
-        return false;
-      }
-    }
-    return true;
   }
 
   private static int chooseMaskPattern(BitArray bits,
@@ -536,8 +441,7 @@ public final class Encoder {
    */
   static void appendBytes(String content,
                           Mode mode,
-                          BitArray bits,
-                          Charset encoding) throws WriterException {
+                          BitArray bits) throws WriterException {
     switch (mode) {
       case NUMERIC:
         appendNumericBytes(content, bits);
@@ -546,10 +450,7 @@ public final class Encoder {
         appendAlphanumericBytes(content, bits);
         break;
       case BYTE:
-        append8BitBytes(content, bits, encoding);
-        break;
-      case KANJI:
-        appendKanjiBytes(content, bits);
+        append8BitBytes(content, bits);
         break;
       default:
         throw new WriterException("Invalid mode: " + mode);
@@ -604,45 +505,17 @@ public final class Encoder {
     }
   }
 
-  static void append8BitBytes(String content, BitArray bits, Charset encoding) {
-    byte[] bytes = content.getBytes(encoding);
+  static void append8BitBytes(String content, BitArray bits) {
+    byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
     for (byte b : bytes) {
       bits.appendBits(b, 8);
     }
   }
 
-  static void appendKanjiBytes(String content, BitArray bits) throws WriterException {
-    if (StringUtils.SHIFT_JIS_CHARSET == null) {
-      // Not supported without charset support
-      throw new WriterException("SJIS Charset not supported on this platform");
-    }
-    byte[] bytes = content.getBytes(StringUtils.SHIFT_JIS_CHARSET);
-    if (bytes.length % 2 != 0) {
-      throw new WriterException("Kanji byte size not even");
-    }
-    int maxI = bytes.length - 1; // bytes.length must be even
-    for (int i = 0; i < maxI; i += 2) {
-      int byte1 = bytes[i] & 0xFF;
-      int byte2 = bytes[i + 1] & 0xFF;
-      int code = (byte1 << 8) | byte2;
-      int subtracted = -1;
-      if (code >= 0x8140 && code <= 0x9ffc) {
-        subtracted = code - 0x8140;
-      } else if (code >= 0xe040 && code <= 0xebbf) {
-        subtracted = code - 0xc140;
-      }
-      if (subtracted == -1) {
-        throw new WriterException("Invalid byte sequence");
-      }
-      int encoded = ((subtracted >> 8) * 0xc0) + (subtracted & 0xff);
-      bits.appendBits(encoded, 13);
-    }
-  }
-
-  private static void appendECI(CharacterSetECI eci, BitArray bits) {
+  private static void appendECI(int eci, BitArray bits) {
     bits.appendBits(Mode.ECI.getBits(), 4);
     // This is correct for values up to 127, which is all we need now.
-    bits.appendBits(eci.getValue(), 8);
+    bits.appendBits(eci, 8);
   }
 
 }

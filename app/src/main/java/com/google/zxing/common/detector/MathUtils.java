@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.common.detector;
 
 /**
@@ -61,18 +64,6 @@ public final class MathUtils {
     double xDiff = aX - bX;
     double yDiff = aY - bY;
     return (float) Math.sqrt(xDiff * xDiff + yDiff * yDiff);
-  }
-
-  /**
-   * @param array values to sum
-   * @return sum of values in array
-   */
-  public static int sum(int[] array) {
-    int count = 0;
-    for (int a : array) {
-      count += a;
-    }
-    return count;
   }
 
 }

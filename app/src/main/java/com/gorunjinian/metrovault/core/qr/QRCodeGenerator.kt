@@ -2,8 +2,6 @@ package com.gorunjinian.metrovault.core.qr
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import androidx.core.graphics.createBitmap
@@ -24,14 +22,8 @@ object QRCodeGenerator {
         backgroundColor: Int = Color.WHITE
     ): Bitmap? {
         return try {
-            val hints = hashMapOf<EncodeHintType, Any>().apply {
-                put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M)
-                put(EncodeHintType.MARGIN, 1)
-                put(EncodeHintType.CHARACTER_SET, "UTF-8")
-            }
-
-            val writer = QRCodeWriter()
-            val bitMatrix = writer.encode(content, BarcodeFormat.QR_CODE, size, size, hints)
+            // Error correction M, a one-module margin; byte mode is UTF-8
+            val bitMatrix = QRCodeWriter().encode(content, size, size, ErrorCorrectionLevel.M, 1)
 
             val pixels = IntArray(size * size)
             for (y in 0 until size) {

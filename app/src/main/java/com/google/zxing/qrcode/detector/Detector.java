@@ -14,21 +14,19 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.qrcode.detector;
 
-import com.google.zxing.DecodeHintType;
 import com.google.zxing.FormatException;
 import com.google.zxing.NotFoundException;
 import com.google.zxing.ResultPoint;
-import com.google.zxing.ResultPointCallback;
 import com.google.zxing.common.BitMatrix;
-import com.google.zxing.common.DetectorResult;
 import com.google.zxing.common.GridSampler;
 import com.google.zxing.common.PerspectiveTransform;
 import com.google.zxing.common.detector.MathUtils;
 import com.google.zxing.qrcode.decoder.Version;
-
-import java.util.Map;
 
 /**
  * <p>Encapsulates logic that can detect a QR Code in an image, even if the QR Code
@@ -39,51 +37,26 @@ import java.util.Map;
 public class Detector {
 
   private final BitMatrix image;
-  private ResultPointCallback resultPointCallback;
 
   public Detector(BitMatrix image) {
     this.image = image;
   }
 
-  protected final BitMatrix getImage() {
-    return image;
-  }
-
-  protected final ResultPointCallback getResultPointCallback() {
-    return resultPointCallback;
-  }
-
   /**
    * <p>Detects a QR Code in an image.</p>
    *
-   * @return {@link DetectorResult} encapsulating results of detecting a QR Code
+   * @return the QR Code's modules, sampled from the image
    * @throws NotFoundException if QR Code cannot be found
    * @throws FormatException if a QR Code cannot be decoded
    */
-  public DetectorResult detect() throws NotFoundException, FormatException {
-    return detect(null);
-  }
-
-  /**
-   * <p>Detects a QR Code in an image.</p>
-   *
-   * @param hints optional hints to detector
-   * @return {@link DetectorResult} encapsulating results of detecting a QR Code
-   * @throws NotFoundException if QR Code cannot be found
-   * @throws FormatException if a QR Code cannot be decoded
-   */
-  public final DetectorResult detect(Map<DecodeHintType,?> hints) throws NotFoundException, FormatException {
-
-    resultPointCallback = hints == null ? null :
-        (ResultPointCallback) hints.get(DecodeHintType.NEED_RESULT_POINT_CALLBACK);
-
-    FinderPatternFinder finder = new FinderPatternFinder(image, resultPointCallback);
-    FinderPatternInfo info = finder.find(hints);
+  public BitMatrix detect() throws NotFoundException, FormatException {
+    FinderPatternFinder finder = new FinderPatternFinder(image);
+    FinderPatternInfo info = finder.find();
 
     return processFinderPatternInfo(info);
   }
 
-  protected final DetectorResult processFinderPatternInfo(FinderPatternInfo info)
+  private BitMatrix processFinderPatternInfo(FinderPatternInfo info)
       throws NotFoundException, FormatException {
 
     FinderPattern topLeft = info.getTopLeft();
@@ -130,15 +103,7 @@ public class Detector {
     PerspectiveTransform transform =
         createTransform(topLeft, topRight, bottomLeft, alignmentPattern, dimension);
 
-    BitMatrix bits = sampleGrid(image, transform, dimension);
-
-    ResultPoint[] points;
-    if (alignmentPattern == null) {
-      points = new ResultPoint[]{bottomLeft, topLeft, topRight};
-    } else {
-      points = new ResultPoint[]{bottomLeft, topLeft, topRight, alignmentPattern};
-    }
-    return new DetectorResult(bits, points);
+    return sampleGrid(image, transform, dimension);
   }
 
   private static PerspectiveTransform createTransform(ResultPoint topLeft,
@@ -226,7 +191,7 @@ public class Detector {
    * @param bottomLeft detected bottom-left finder pattern center
    * @return estimated module size
    */
-  protected final float calculateModuleSize(ResultPoint topLeft,
+  private float calculateModuleSize(ResultPoint topLeft,
                                             ResultPoint topRight,
                                             ResultPoint bottomLeft) {
     // Take the average
@@ -371,7 +336,7 @@ public class Detector {
    * @return {@link AlignmentPattern} if found, or null otherwise
    * @throws NotFoundException if an unexpected error occurs during detection
    */
-  protected final AlignmentPattern findAlignmentInRegion(float overallEstModuleSize,
+  private AlignmentPattern findAlignmentInRegion(float overallEstModuleSize,
                                                          int estAlignmentX,
                                                          int estAlignmentY,
                                                          float allowanceFactor)
@@ -398,8 +363,7 @@ public class Detector {
             alignmentAreaTopY,
             alignmentAreaRightX - alignmentAreaLeftX,
             alignmentAreaBottomY - alignmentAreaTopY,
-            overallEstModuleSize,
-            resultPointCallback);
+            overallEstModuleSize);
     return alignmentFinder.find();
   }
 

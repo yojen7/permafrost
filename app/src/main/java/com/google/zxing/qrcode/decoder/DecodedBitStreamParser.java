@@ -14,26 +14,26 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.qrcode.decoder;
 
-import com.google.zxing.DecodeHintType;
 import com.google.zxing.FormatException;
 import com.google.zxing.common.BitSource;
-import com.google.zxing.common.CharacterSetECI;
-import com.google.zxing.common.DecoderResult;
-import com.google.zxing.common.StringUtils;
 
-import java.nio.charset.Charset;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
 
 /**
  * <p>QR Codes can encode text as bits in one of several modes, and can use multiple modes
  * in one QR Code. This class decodes the bits back into text.</p>
  *
  * <p>See ISO 18004:2006, 6.4.3 - 6.4.7</p>
+ *
+ * <p>Only the modes of Permafrost's payloads (ASCII text) are read: numeric, alphanumeric and
+ * byte, with ECI designators read and skipped. Byte segments are read as ISO-8859-1, the QR
+ * code's default. A code with any other mode (Kanji, Hanzi, FNC1, structured append) is a
+ * FormatException.</p>
  *
  * @author Sean Owen
  */
@@ -44,27 +44,15 @@ final class DecodedBitStreamParser {
    */
   private static final char[] ALPHANUMERIC_CHARS =
       "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:".toCharArray();
-  private static final int GB2312_SUBSET = 1;
 
   private DecodedBitStreamParser() {
   }
 
-  static DecoderResult decode(byte[] bytes,
-                              Version version,
-                              ErrorCorrectionLevel ecLevel,
-                              Map<DecodeHintType,?> hints) throws FormatException {
+  static String decode(byte[] bytes, Version version) throws FormatException {
     BitSource bits = new BitSource(bytes);
     StringBuilder result = new StringBuilder(50);
-    List<byte[]> byteSegments = new ArrayList<>(1);
-    int symbolSequence = -1;
-    int parityData = -1;
-    int symbologyModifier;
 
     try {
-      CharacterSetECI currentCharacterSetECI = null;
-      boolean fc1InEffect = false;
-      boolean hasFNC1first = false;
-      boolean hasFNC1second = false;
       Mode mode;
       do {
         // While still another segment to read...
@@ -77,41 +65,9 @@ final class DecodedBitStreamParser {
         switch (mode) {
           case TERMINATOR:
             break;
-          case FNC1_FIRST_POSITION:
-            hasFNC1first = true; // symbology detection
-            // We do little with FNC1 except alter the parsed result a bit according to the spec
-            fc1InEffect = true;
-            break;
-          case FNC1_SECOND_POSITION:
-            hasFNC1second = true; // symbology detection
-            // We do little with FNC1 except alter the parsed result a bit according to the spec
-            fc1InEffect = true;
-            break;
-          case STRUCTURED_APPEND:
-            if (bits.available() < 16) {
-              throw FormatException.getFormatInstance();
-            }
-            // sequence number and parity is added later to the result metadata
-            // Read next 8 bits (symbol sequence #) and 8 bits (parity data), then continue
-            symbolSequence = bits.readBits(8);
-            parityData = bits.readBits(8);
-            break;
           case ECI:
             // Count doesn't apply to ECI
-            int value = parseECIValue(bits);
-            currentCharacterSetECI = CharacterSetECI.getCharacterSetECIByValue(value);
-            if (currentCharacterSetECI == null) {
-              throw FormatException.getFormatInstance();
-            }
-            break;
-          case HANZI:
-            // First handle Hanzi mode which does not start with character count
-            // Chinese mode contains a sub set indicator right after mode indicator
-            int subset = bits.readBits(4);
-            int countHanzi = bits.readBits(mode.getCharacterCountBits(version));
-            if (subset == GB2312_SUBSET) {
-              decodeHanziSegment(bits, result, countHanzi);
-            }
+            parseECIValue(bits);
             break;
           default:
             // "Normal" QR code modes:
@@ -122,13 +78,10 @@ final class DecodedBitStreamParser {
                 decodeNumericSegment(bits, result, count);
                 break;
               case ALPHANUMERIC:
-                decodeAlphanumericSegment(bits, result, count, fc1InEffect);
+                decodeAlphanumericSegment(bits, result, count);
                 break;
               case BYTE:
-                decodeByteSegment(bits, result, count, currentCharacterSetECI, byteSegments, hints);
-                break;
-              case KANJI:
-                decodeKanjiSegment(bits, result, count);
+                decodeByteSegment(bits, result, count);
                 break;
               default:
                 throw FormatException.getFormatInstance();
@@ -136,119 +89,17 @@ final class DecodedBitStreamParser {
             break;
         }
       } while (mode != Mode.TERMINATOR);
-
-      if (currentCharacterSetECI != null) {
-        if (hasFNC1first) {
-          symbologyModifier = 4;
-        } else if (hasFNC1second) {
-          symbologyModifier = 6;
-        } else {
-          symbologyModifier = 2;
-        }
-      } else {
-        if (hasFNC1first) {
-          symbologyModifier = 3;
-        } else if (hasFNC1second) {
-          symbologyModifier = 5;
-        } else {
-          symbologyModifier = 1;
-        }
-      }
-
     } catch (IllegalArgumentException iae) {
       // from readBits() calls
       throw FormatException.getFormatInstance();
     }
 
-    return new DecoderResult(bytes,
-                             result.toString(),
-                             byteSegments.isEmpty() ? null : byteSegments,
-                             ecLevel == null ? null : ecLevel.toString(),
-                             symbolSequence,
-                             parityData,
-                             symbologyModifier);
-  }
-
-  /**
-   * See specification GBT 18284-2000
-   */
-  private static void decodeHanziSegment(BitSource bits,
-                                         StringBuilder result,
-                                         int count) throws FormatException {
-    if (StringUtils.GB2312_CHARSET == null) {
-      // Not supported without charset support
-      throw FormatException.getFormatInstance();
-    }
-    // Don't crash trying to read more bits than we have available.
-    if (count * 13 > bits.available()) {
-      throw FormatException.getFormatInstance();
-    }
-
-    // Each character will require 2 bytes. Read the characters as 2-byte pairs
-    // and decode as GB2312 afterwards
-    byte[] buffer = new byte[2 * count];
-    int offset = 0;
-    while (count > 0) {
-      // Each 13 bits encodes a 2-byte character
-      int twoBytes = bits.readBits(13);
-      int assembledTwoBytes = ((twoBytes / 0x060) << 8) | (twoBytes % 0x060);
-      if (assembledTwoBytes < 0x00A00) {
-        // In the 0xA1A1 to 0xAAFE range
-        assembledTwoBytes += 0x0A1A1;
-      } else {
-        // In the 0xB0A1 to 0xFAFE range
-        assembledTwoBytes += 0x0A6A1;
-      }
-      buffer[offset] = (byte) ((assembledTwoBytes >> 8) & 0xFF);
-      buffer[offset + 1] = (byte) (assembledTwoBytes & 0xFF);
-      offset += 2;
-      count--;
-    }
-
-    result.append(new String(buffer, StringUtils.GB2312_CHARSET));
-  }
-
-  private static void decodeKanjiSegment(BitSource bits,
-                                         StringBuilder result,
-                                         int count) throws FormatException {
-    if (StringUtils.SHIFT_JIS_CHARSET == null) {
-      // Not supported without charset support
-      throw FormatException.getFormatInstance();
-    }
-    // Don't crash trying to read more bits than we have available.
-    if (count * 13 > bits.available()) {
-      throw FormatException.getFormatInstance();
-    }
-
-    // Each character will require 2 bytes. Read the characters as 2-byte pairs
-    // and decode as Shift_JIS afterwards
-    byte[] buffer = new byte[2 * count];
-    int offset = 0;
-    while (count > 0) {
-      // Each 13 bits encodes a 2-byte character
-      int twoBytes = bits.readBits(13);
-      int assembledTwoBytes = ((twoBytes / 0x0C0) << 8) | (twoBytes % 0x0C0);
-      if (assembledTwoBytes < 0x01F00) {
-        // In the 0x8140 to 0x9FFC range
-        assembledTwoBytes += 0x08140;
-      } else {
-        // In the 0xE040 to 0xEBBF range
-        assembledTwoBytes += 0x0C140;
-      }
-      buffer[offset] = (byte) (assembledTwoBytes >> 8);
-      buffer[offset + 1] = (byte) assembledTwoBytes;
-      offset += 2;
-      count--;
-    }
-    result.append(new String(buffer, StringUtils.SHIFT_JIS_CHARSET));
+    return result.toString();
   }
 
   private static void decodeByteSegment(BitSource bits,
                                         StringBuilder result,
-                                        int count,
-                                        CharacterSetECI currentCharacterSetECI,
-                                        Collection<byte[]> byteSegments,
-                                        Map<DecodeHintType,?> hints) throws FormatException {
+                                        int count) throws FormatException {
     // Don't crash trying to read more bits than we have available.
     if (8 * count > bits.available()) {
       throw FormatException.getFormatInstance();
@@ -258,19 +109,7 @@ final class DecodedBitStreamParser {
     for (int i = 0; i < count; i++) {
       readBytes[i] = (byte) bits.readBits(8);
     }
-    Charset encoding;
-    if (currentCharacterSetECI == null) {
-      // The spec isn't clear on this mode; see
-      // section 6.4.5: t does not say which encoding to assuming
-      // upon decoding. I have seen ISO-8859-1 used as well as
-      // Shift_JIS -- without anything like an ECI designator to
-      // give a hint.
-      encoding = StringUtils.guessCharset(readBytes, hints);
-    } else {
-      encoding = currentCharacterSetECI.getCharset();
-    }
-    result.append(new String(readBytes, encoding));
-    byteSegments.add(readBytes);
+    result.append(new String(readBytes, StandardCharsets.ISO_8859_1));
   }
 
   private static char toAlphaNumericChar(int value) throws FormatException {
@@ -282,10 +121,8 @@ final class DecodedBitStreamParser {
 
   private static void decodeAlphanumericSegment(BitSource bits,
                                                 StringBuilder result,
-                                                int count,
-                                                boolean fc1InEffect) throws FormatException {
+                                                int count) throws FormatException {
     // Read two characters at a time
-    int start = result.length();
     while (count > 1) {
       if (bits.available() < 11) {
         throw FormatException.getFormatInstance();
@@ -301,21 +138,6 @@ final class DecodedBitStreamParser {
         throw FormatException.getFormatInstance();
       }
       result.append(toAlphaNumericChar(bits.readBits(6)));
-    }
-    // See section 6.4.8.1, 6.4.8.2
-    if (fc1InEffect) {
-      // We need to massage the result a bit if in an FNC1 mode:
-      for (int i = start; i < result.length(); i++) {
-        if (result.charAt(i) == '%') {
-          if (i < result.length() - 1 && result.charAt(i + 1) == '%') {
-            // %% is rendered as %
-            result.deleteCharAt(i + 1);
-          } else {
-            // In alpha mode, % should be converted to FNC1 separator 0x1D
-            result.setCharAt(i, (char) 0x1D);
-          }
-        }
-      }
     }
   }
 

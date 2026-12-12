@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.common;
 
 /**
@@ -37,20 +40,6 @@ public final class BitSource {
    */
   public BitSource(byte[] bytes) {
     this.bytes = bytes;
-  }
-
-  /**
-   * @return index of next bit in current byte which would be read by the next call to {@link #readBits(int)}.
-   */
-  public int getBitOffset() {
-    return bitOffset;
-  }
-
-  /**
-   * @return index of next byte in input byte array which would be read by the next call to {@link #readBits(int)}.
-   */
-  public int getByteOffset() {
-    return byteOffset;
   }
 
   /**

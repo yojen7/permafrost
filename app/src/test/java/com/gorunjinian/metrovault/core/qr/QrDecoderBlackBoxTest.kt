@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.core.qr
 
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.BufferedImageLuminanceSource
-import com.google.zxing.DecodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
@@ -17,45 +16,48 @@ import java.nio.file.Files
  * code is trimmed and modernized.
  *
  * For each set and rotation (0, 90, 180 and 270 degrees, as ZXing's QRCodeBlackBoxNTestCase) it
- * finds which images decode to the text they hold, in three ways:
- *  - plain: no hints, as the scanner decodes a frame;
- *  - tryHarder: with ZXing's TRY_HARDER hint (MetroVault's scanner used it on every frame);
+ * finds which images decode to the text they hold, in two ways:
+ *  - plain: as the scanner decodes a frame;
  *  - scanner: plain, then the same binarized image inverted, as QrScannerView tries a frame.
  * The images that decode are checked against resources qr/blackbox-baseline.txt, measured on
- * ZXing 3.5.4 imported unmodified: every image there must still decode, and none may misread
- * (ZXing 3.5.4 misreads none). ZXing's own
- * QRCodeBlackBoxNTestCase run the same images against ZXing's required counts.
+ * ZXing 3.5.4 imported unmodified: every image there whose text is ASCII must still decode, and
+ * none may misread (ZXing 3.5.4 misreads none). Permafrost reads ASCII payloads only, so the
+ * decoder no longer reads Kanji or guesses Shift_JIS, and the 14 images of Japanese text in
+ * qrcode-2 are out of scope. The baseline's third way, tryHarder (ZXing's TRY_HARDER hint, which
+ * MetroVault's scanner used on every frame), went with the hint; it decoded the same images as
+ * plain. ZXing's own QRCodeBlackBoxNTestCase run the same images against required counts.
  */
 class QrDecoderBlackBoxTest {
 
-    private enum class Way { PLAIN, TRY_HARDER, SCANNER }
+    private enum class Way { PLAIN, SCANNER }
 
     private fun decode(image: Luminance, way: Way): String? {
-        val source = PlanarYUVLuminanceSource(image.bytes, image.width, image.height, 0, 0, image.width, image.height, false)
-        val bitmap = BinaryBitmap(HybridBinarizer(source))
+        val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(image.bytes, image.width, image.height)))
         val reader = QRCodeReader()
-        val hints = if (way == Way.TRY_HARDER) mapOf(DecodeHintType.TRY_HARDER to true) else null
         return try {
-            reader.decode(bitmap, hints).text
+            reader.decode(bitmap)
         } catch (_: Exception) {
             if (way != Way.SCANNER) return null
             try {
                 bitmap.blackMatrix.flip()
-                reader.decode(bitmap).text
+                reader.decode(bitmap)
             } catch (_: Exception) {
                 null
             }
         }
     }
 
+    /** The images of [set] whose text is ASCII, the ones in scope. */
+    private fun asciiImages(set: String) = QrTestImages.images(set).filter { (_, text) -> text.all { it.code <= 0x7F } }
+
     /**
-     * One line per set, rotation and way, `qrcode-1 0 plain 17/20: 1 2 3 ...` (the images that
-     * decode), and one for the misreads, `qrcode-1 0 plain-misread 1: 7`.
+     * One line per set, rotation and way, `qrcode-1 0 plain 17/20: 1 2 3 ...` (the images in
+     * scope that decode), and one for the misreads, `qrcode-1 0 plain-misread 1: 7`.
      */
     private fun measure(): List<String> {
         val lines = ArrayList<String>()
         for (set in QrTestImages.SETS) {
-            val images = QrTestImages.images(set)
+            val images = asciiImages(set)
             for (rotation in QrTestImages.ROTATIONS) {
                 val passed = Way.entries.associateWith { ArrayList<String>() }
                 val misread = Way.entries.associateWith { ArrayList<String>() }
@@ -97,13 +99,18 @@ class QrDecoderBlackBoxTest {
         fun key(line: String) = line.split(' ').take(3).joinToString(" ")
         fun images(line: String) = line.substringAfter(": ").split(' ').filter { it.isNotEmpty() }.toSet()
         val now = lines.associate { key(it) to images(it) }
+        val outOfScope = QrTestImages.SETS.associateWith { set ->
+            QrTestImages.images(set).map { (path, _) -> QrTestImages.baseName(path) }.toSet() -
+                asciiImages(set).map { (path, _) -> QrTestImages.baseName(path) }.toSet()
+        }
+        println("out of scope (not ASCII): $outOfScope")
         val lost = ArrayList<String>()
         val gained = ArrayList<String>()
         for (line in Files.readAllLines(baselineFile).filter { it.isNotBlank() && !it.startsWith("#") }) {
             val key = key(line)
-            if (key.endsWith("-misread")) continue
-            val before = images(line)
-            val after = now[key].orEmpty()
+            if (key.endsWith("-misread") || key !in now) continue
+            val before = images(line) - outOfScope.getValue(key.substringBefore(' '))
+            val after = now.getValue(key)
             (before - after).takeIf { it.isNotEmpty() }?.let { lost += "$key: $it" }
             (after - before).takeIf { it.isNotEmpty() }?.let { gained += "$key: $it" }
         }

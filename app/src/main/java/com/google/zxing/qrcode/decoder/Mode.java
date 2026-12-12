@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.qrcode.decoder;
 
 /**
  * <p>See ISO 18004:2006, 6.4.1, Tables 2 and 3. This enum encapsulates the various modes in which
- * data can be encoded to bits in the QR code standard.</p>
+ * data can be encoded to bits in the QR code standard: those of Permafrost's payloads.</p>
  *
  * @author Sean Owen
  */
@@ -27,14 +30,8 @@ public enum Mode {
   TERMINATOR(new int[]{0, 0, 0}, 0x00), // Not really a mode...
   NUMERIC(new int[]{10, 12, 14}, 0x01),
   ALPHANUMERIC(new int[]{9, 11, 13}, 0x02),
-  STRUCTURED_APPEND(new int[]{0, 0, 0}, 0x03), // Not supported
   BYTE(new int[]{8, 16, 16}, 0x04),
-  ECI(new int[]{0, 0, 0}, 0x07), // character counts don't apply
-  KANJI(new int[]{8, 10, 12}, 0x08),
-  FNC1_FIRST_POSITION(new int[]{0, 0, 0}, 0x05),
-  FNC1_SECOND_POSITION(new int[]{0, 0, 0}, 0x09),
-  /** See GBT 18284-2000; "Hanzi" is a transliteration of this mode name. */
-  HANZI(new int[]{8, 10, 12}, 0x0D);
+  ECI(new int[]{0, 0, 0}, 0x07); // character counts don't apply
 
   private final int[] characterCountBitsForVersions;
   private final int bits;
@@ -47,7 +44,7 @@ public enum Mode {
   /**
    * @param bits four bits encoding a QR Code data mode
    * @return Mode encoded by these bits
-   * @throws IllegalArgumentException if bits do not correspond to a known mode
+   * @throws IllegalArgumentException if bits do not correspond to one of these modes
    */
   public static Mode forBits(int bits) {
     switch (bits) {
@@ -57,21 +54,10 @@ public enum Mode {
         return NUMERIC;
       case 0x2:
         return ALPHANUMERIC;
-      case 0x3:
-        return STRUCTURED_APPEND;
       case 0x4:
         return BYTE;
-      case 0x5:
-        return FNC1_FIRST_POSITION;
       case 0x7:
         return ECI;
-      case 0x8:
-        return KANJI;
-      case 0x9:
-        return FNC1_SECOND_POSITION;
-      case 0xD:
-        // 0xD is defined in GBT 18284-2000, may not be supported in foreign country
-        return HANZI;
       default:
         throw new IllegalArgumentException();
     }

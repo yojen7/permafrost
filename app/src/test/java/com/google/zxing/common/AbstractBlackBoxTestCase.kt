@@ -17,18 +17,17 @@
 // Changed for Permafrost (yojen7, 2026): converted from ZXing 3.5.4's
 // AbstractBlackBoxTestCase.java to Kotlin, line for line, because this build compiles Java
 // tests against android.jar, which has no java.awt or javax.imageio; Kotlin tests see the JDK.
+// Then trimmed with the decoder: one reader (QR), no hints, so no try-harder or pure-barcode
+// pass and no metadata; and images whose text is not ASCII are skipped, since the decoder reads
+// ASCII payloads only (no Kanji, no Shift_JIS guessing).
 
 package com.google.zxing.common
 
-import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.BufferedImageLuminanceSource
-import com.google.zxing.DecodeHintType
 import com.google.zxing.LuminanceSource
-import com.google.zxing.Reader
 import com.google.zxing.ReaderException
-import com.google.zxing.Result
-import com.google.zxing.ResultMetadataType
+import com.google.zxing.qrcode.QRCodeReader
 import org.junit.Assert
 import org.junit.Test
 import java.awt.geom.AffineTransform
@@ -41,8 +40,6 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.util.EnumMap
-import java.util.Properties
 import java.util.logging.Logger
 import javax.imageio.ImageIO
 import kotlin.math.ceil
@@ -51,15 +48,11 @@ import kotlin.math.ceil
  * @author Sean Owen
  * @author dswitkin@google.com (Daniel Switkin)
  */
-abstract class AbstractBlackBoxTestCase protected constructor(
-    testBasePathSuffix: String,
-    private val barcodeReader: Reader,
-    private val expectedFormat: BarcodeFormat
-) : Assert() {
+abstract class AbstractBlackBoxTestCase protected constructor(testBasePathSuffix: String) : Assert() {
 
     private val testBase: Path = buildTestBase(testBasePathSuffix)
     private val testResults = ArrayList<TestResult>()
-    private val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
+    private val barcodeReader = QRCodeReader()
 
     init {
         System.setProperty("java.util.logging.SimpleFormatter.format", "%4\$s: %5\$s%6\$s%n")
@@ -67,32 +60,19 @@ abstract class AbstractBlackBoxTestCase protected constructor(
 
     protected fun getTestBase(): Path = testBase
 
-    protected fun addTest(mustPassCount: Int, tryHarderCount: Int, rotation: Float) {
-        addTest(mustPassCount, tryHarderCount, 0, 0, rotation)
-    }
-
-    protected fun addHint(hint: DecodeHintType) {
-        hints[hint] = java.lang.Boolean.TRUE
+    protected fun addTest(mustPassCount: Int, rotation: Float) {
+        addTest(mustPassCount, 0, rotation)
     }
 
     /**
      * Adds a new test for the current directory of images.
      *
      * @param mustPassCount The number of images which must decode for the test to pass.
-     * @param tryHarderCount The number of images which must pass using the try harder flag.
      * @param maxMisreads Maximum number of images which can fail due to successfully reading the wrong contents
-     * @param maxTryHarderMisreads Maximum number of images which can fail due to successfully
-     *                             reading the wrong contents using the try harder flag
      * @param rotation The rotation in degrees clockwise to use for this test.
      */
-    protected fun addTest(
-        mustPassCount: Int,
-        tryHarderCount: Int,
-        maxMisreads: Int,
-        maxTryHarderMisreads: Int,
-        rotation: Float
-    ) {
-        testResults.add(TestResult(mustPassCount, tryHarderCount, maxMisreads, maxTryHarderMisreads, rotation))
+    protected fun addTest(mustPassCount: Int, maxMisreads: Int, rotation: Float) {
+        testResults.add(TestResult(mustPassCount, 0, maxMisreads, 0, rotation))
     }
 
     @Throws(IOException::class)
@@ -107,8 +87,6 @@ abstract class AbstractBlackBoxTestCase protected constructor(
         return paths
     }
 
-    fun getReader(): Reader = barcodeReader
-
     @Test
     @Throws(IOException::class)
     fun testBlackBox() {
@@ -119,35 +97,23 @@ abstract class AbstractBlackBoxTestCase protected constructor(
 
         val passedCounts = IntArray(testCount)
         val misreadCounts = IntArray(testCount)
-        val tryHarderCounts = IntArray(testCount)
-        val tryHarderMisreadCounts = IntArray(testCount)
+        var skipped = 0
 
         for (testImage in imageFiles) {
+            val testImageFileName = testImage.fileName.toString()
+            val fileBaseName = testImageFileName.substring(0, testImageFileName.indexOf('.'))
+            val expectedTextFile = testBase.resolve("$fileBaseName.txt")
+            assertTrue(Files.exists(expectedTextFile))
+            val expectedText = readFileAsString(expectedTextFile, StandardCharsets.UTF_8)
+            if (expectedText.any { it.code > 0x7F }) {
+                log.info(String.format("Skipping %s: not ASCII", testImage))
+                skipped++
+                continue
+            }
+
             log.info(String.format("Starting %s", testImage))
 
             val image = ImageIO.read(testImage.toFile())
-
-            val testImageFileName = testImage.fileName.toString()
-            val fileBaseName = testImageFileName.substring(0, testImageFileName.indexOf('.'))
-            var expectedTextFile = testBase.resolve("$fileBaseName.txt")
-            val expectedText: String
-            if (Files.exists(expectedTextFile)) {
-                expectedText = readFileAsString(expectedTextFile, StandardCharsets.UTF_8)
-            } else {
-                expectedTextFile = testBase.resolve("$fileBaseName.bin")
-                assertTrue(Files.exists(expectedTextFile))
-                expectedText = readFileAsString(expectedTextFile, StandardCharsets.ISO_8859_1)
-            }
-
-            val expectedMetadataFile = testBase.resolve("$fileBaseName.metadata.txt")
-            val expectedMetadata = Properties()
-            if (Files.exists(expectedMetadataFile)) {
-                Files.newBufferedReader(expectedMetadataFile, StandardCharsets.UTF_8).use { reader ->
-                    expectedMetadata.load(reader)
-                }
-                correctInteger(expectedMetadata, ResultMetadataType.ERRORS_CORRECTED)
-                correctInteger(expectedMetadata, ResultMetadataType.ERASURES_CORRECTED)
-            }
 
             for (x in 0 until testCount) {
                 val rotation = testResults[x].rotation
@@ -155,7 +121,7 @@ abstract class AbstractBlackBoxTestCase protected constructor(
                 val source: LuminanceSource = BufferedImageLuminanceSource(rotatedImage)
                 val bitmap = BinaryBitmap(HybridBinarizer(source))
                 try {
-                    if (decode(bitmap, rotation, expectedText, expectedMetadata, false)) {
+                    if (decode(bitmap, rotation, expectedText)) {
                         passedCounts[x]++
                     } else {
                         misreadCounts[x]++
@@ -163,19 +129,11 @@ abstract class AbstractBlackBoxTestCase protected constructor(
                 } catch (ignored: ReaderException) {
                     log.fine(String.format("could not read at rotation %f", rotation))
                 }
-                try {
-                    if (decode(bitmap, rotation, expectedText, expectedMetadata, true)) {
-                        tryHarderCounts[x]++
-                    } else {
-                        tryHarderMisreadCounts[x]++
-                    }
-                } catch (ignored: ReaderException) {
-                    log.fine(String.format("could not read at rotation %f w/TH", rotation))
-                }
             }
         }
 
         // Print the results of all tests first
+        val tested = imageFiles.size - skipped
         var totalFound = 0
         var totalMustPass = 0
         var totalMisread = 0
@@ -185,24 +143,19 @@ abstract class AbstractBlackBoxTestCase protected constructor(
             val testResult = testResults[x]
             log.info(String.format("Rotation %d degrees:", testResult.rotation.toInt()))
             log.info(String.format(" %d of %d images passed (%d required)",
-                passedCounts[x], imageFiles.size, testResult.mustPassCount))
-            var failed = imageFiles.size - passedCounts[x]
+                passedCounts[x], tested, testResult.mustPassCount))
+            val failed = tested - passedCounts[x]
             log.info(String.format(" %d failed due to misreads, %d not detected",
                 misreadCounts[x], failed - misreadCounts[x]))
-            log.info(String.format(" %d of %d images passed with try harder (%d required)",
-                tryHarderCounts[x], imageFiles.size, testResult.tryHarderCount))
-            failed = imageFiles.size - tryHarderCounts[x]
-            log.info(String.format(" %d failed due to misreads, %d not detected",
-                tryHarderMisreadCounts[x], failed - tryHarderMisreadCounts[x]))
-            totalFound += passedCounts[x] + tryHarderCounts[x]
-            totalMustPass += testResult.mustPassCount + testResult.tryHarderCount
-            totalMisread += misreadCounts[x] + tryHarderMisreadCounts[x]
-            totalMaxMisread += testResult.maxMisreads + testResult.maxTryHarderMisreads
+            totalFound += passedCounts[x]
+            totalMustPass += testResult.mustPassCount
+            totalMisread += misreadCounts[x]
+            totalMaxMisread += testResult.maxMisreads
         }
 
-        val totalTests = imageFiles.size * testCount * 2
-        log.info(String.format("Decoded %d images out of %d (%d%%, %d required)",
-            totalFound, totalTests, totalFound * 100 / totalTests, totalMustPass))
+        val totalTests = tested * testCount
+        log.info(String.format("Decoded %d images out of %d (%d%%, %d required); %d images skipped",
+            totalFound, totalTests, totalFound * 100 / totalTests, totalMustPass, skipped))
         if (totalFound > totalMustPass) {
             log.warning(String.format("+++ Test too lax by %d images", totalFound - totalMustPass))
         } else if (totalFound < totalMustPass) {
@@ -221,69 +174,22 @@ abstract class AbstractBlackBoxTestCase protected constructor(
             var label = "Rotation " + testResult.rotation + " degrees: Too many images failed"
             assertTrue(label,
                 passedCounts[x] >= testResult.mustPassCount)
-            assertTrue("Try harder, $label",
-                tryHarderCounts[x] >= testResult.tryHarderCount)
             label = "Rotation " + testResult.rotation + " degrees: Too many images misread"
             assertTrue(label,
                 misreadCounts[x] <= testResult.maxMisreads)
-            assertTrue("Try harder, $label",
-                tryHarderMisreadCounts[x] <= testResult.maxTryHarderMisreads)
         }
     }
 
     @Throws(ReaderException::class)
-    private fun decode(
-        source: BinaryBitmap,
-        rotation: Float,
-        expectedText: String,
-        expectedMetadata: Map<*, *>,
-        tryHarder: Boolean
-    ): Boolean {
+    private fun decode(source: BinaryBitmap, rotation: Float, expectedText: String): Boolean {
 
-        val suffix = String.format(" (%srotation: %d)", if (tryHarder) "try harder, " else "", rotation.toInt())
+        val suffix = String.format(" (rotation: %d)", rotation.toInt())
 
-        val hints = this.hints.clone()
-        if (tryHarder) {
-            hints[DecodeHintType.TRY_HARDER] = java.lang.Boolean.TRUE
-        }
-
-        // Try in 'pure' mode mostly to exercise PURE_BARCODE code paths for exceptions;
-        // not expected to pass, generally
-        var result: Result? = null
-        try {
-            val pureHints = EnumMap(hints)
-            pureHints[DecodeHintType.PURE_BARCODE] = java.lang.Boolean.TRUE
-            result = barcodeReader.decode(source, pureHints)
-        } catch (re: ReaderException) {
-            // continue
-        }
-
-        if (result == null) {
-            result = barcodeReader.decode(source, hints)
-        }
-
-        if (expectedFormat != result!!.barcodeFormat) {
-            log.info(String.format("Format mismatch: expected '%s' but got '%s'%s",
-                expectedFormat, result.barcodeFormat, suffix))
-            return false
-        }
-
-        val resultText = result.text
+        val resultText = barcodeReader.decode(source)
         if (expectedText != resultText) {
             log.info(String.format("Content mismatch: expected '%s' but got '%s'%s",
                 expectedText, resultText, suffix))
             return false
-        }
-
-        val resultMetadata = result.resultMetadata
-        for ((key1, value) in expectedMetadata) {
-            val key = ResultMetadataType.valueOf(key1.toString())
-            val actualValue = resultMetadata?.get(key)
-            if (value != actualValue) {
-                log.info(String.format("Metadata mismatch for key '%s': expected '%s' but got '%s'",
-                    key, value, actualValue))
-                return false
-            }
         }
 
         return true
@@ -302,15 +208,6 @@ abstract class AbstractBlackBoxTestCase protected constructor(
                 testBase = Paths.get("core").resolve(testBasePathSuffix)
             }
             return testBase
-        }
-
-        private fun correctInteger(metadata: Properties, key: ResultMetadataType) {
-            val skey = key.toString()
-            if (metadata.containsKey(skey)) {
-                val sval = metadata.getProperty(skey)
-                val ival = Integer.parseInt(sval)
-                metadata[skey] = ival
-            }
         }
 
         @JvmStatic

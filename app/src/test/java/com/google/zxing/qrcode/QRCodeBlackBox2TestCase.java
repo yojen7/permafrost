@@ -15,11 +15,13 @@
  */
 
 // Changed for Permafrost (yojen7, 2026): reads with QRCodeReader, not MultiFormatReader, since
-// only ZXing's QR code is imported; see NOTICE.
+// only ZXing's QR code is imported, and without a try-harder pass, which went with the decode
+// hints. The decoder reads ASCII only, so only the 21 images of ASCII text count: the required
+// counts are ZXing's (32, 30, 31, 31) less the images of Japanese text that ZXing 3.5.4 decoded
+// (14, 13, 13, 13). See NOTICE.
 
 package com.google.zxing.qrcode;
 
-import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.AbstractBlackBoxTestCase;
 
 /**
@@ -28,11 +30,11 @@ import com.google.zxing.common.AbstractBlackBoxTestCase;
 public final class QRCodeBlackBox2TestCase extends AbstractBlackBoxTestCase {
 
   public QRCodeBlackBox2TestCase() {
-    super("src/test/resources/blackbox/qrcode-2", new QRCodeReader(), BarcodeFormat.QR_CODE);
-    addTest(32, 32, 0.0f);
-    addTest(30, 30, 90.0f);
-    addTest(31, 31, 180.0f);
-    addTest(31, 31, 270.0f);
+    super("src/test/resources/blackbox/qrcode-2");
+    addTest(18, 0.0f);
+    addTest(17, 90.0f);
+    addTest(18, 180.0f);
+    addTest(18, 270.0f);
   }
 
 }

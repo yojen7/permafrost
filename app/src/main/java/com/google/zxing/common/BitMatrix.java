@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.common;
 
 import java.util.Arrays;
@@ -33,7 +36,7 @@ import java.util.Arrays;
  * @author Sean Owen
  * @author dswitkin@google.com (Daniel Switkin)
  */
-public final class BitMatrix implements Cloneable {
+public final class BitMatrix {
 
   private int width;
   private int height;
@@ -65,91 +68,6 @@ public final class BitMatrix implements Cloneable {
     bits = new int[rowSize * height];
   }
 
-  private BitMatrix(int width, int height, int rowSize, int[] bits) {
-    this.width = width;
-    this.height = height;
-    this.rowSize = rowSize;
-    this.bits = bits;
-  }
-
-  /**
-   * Interprets a 2D array of booleans as a {@code BitMatrix}, where "true" means an "on" bit.
-   *
-   * @param image bits of the image, as a row-major 2D array. Elements are arrays representing rows
-   * @return {@code BitMatrix} representation of image
-   */
-  public static BitMatrix parse(boolean[][] image) {
-    int height = image.length;
-    int width = image[0].length;
-    BitMatrix bits = new BitMatrix(width, height);
-    for (int i = 0; i < height; i++) {
-      boolean[] imageI = image[i];
-      for (int j = 0; j < width; j++) {
-        if (imageI[j]) {
-          bits.set(j, i);
-        }
-      }
-    }
-    return bits;
-  }
-
-  public static BitMatrix parse(String stringRepresentation, String setString, String unsetString) {
-    if (stringRepresentation == null) {
-      throw new IllegalArgumentException();
-    }
-
-    boolean[] bits = new boolean[stringRepresentation.length()];
-    int bitsPos = 0;
-    int rowStartPos = 0;
-    int rowLength = -1;
-    int nRows = 0;
-    int pos = 0;
-    while (pos < stringRepresentation.length()) {
-      if (stringRepresentation.charAt(pos) == '\n' ||
-          stringRepresentation.charAt(pos) == '\r') {
-        if (bitsPos > rowStartPos) {
-          if (rowLength == -1) {
-            rowLength = bitsPos - rowStartPos;
-          } else if (bitsPos - rowStartPos != rowLength) {
-            throw new IllegalArgumentException("row lengths do not match");
-          }
-          rowStartPos = bitsPos;
-          nRows++;
-        }
-        pos++;
-      }  else if (stringRepresentation.startsWith(setString, pos)) {
-        pos += setString.length();
-        bits[bitsPos] = true;
-        bitsPos++;
-      } else if (stringRepresentation.startsWith(unsetString, pos)) {
-        pos += unsetString.length();
-        bits[bitsPos] = false;
-        bitsPos++;
-      } else {
-        throw new IllegalArgumentException(
-            "illegal character encountered: " + stringRepresentation.substring(pos));
-      }
-    }
-
-    // no EOL at end?
-    if (bitsPos > rowStartPos) {
-      if (rowLength == -1) {
-        rowLength = bitsPos - rowStartPos;
-      } else if (bitsPos - rowStartPos != rowLength) {
-        throw new IllegalArgumentException("row lengths do not match");
-      }
-      nRows++;
-    }
-
-    BitMatrix matrix = new BitMatrix(rowLength, nRows);
-    for (int i = 0; i < bitsPos; i++) {
-      if (bits[i]) {
-        matrix.set(i % rowLength, i / rowLength);
-      }
-    }
-    return matrix;
-  }
-
   /**
    * <p>Gets the requested bit, where true means black.</p>
    *
@@ -173,11 +91,6 @@ public final class BitMatrix implements Cloneable {
     bits[offset] |= 1 << (x & 0x1f);
   }
 
-  public void unset(int x, int y) {
-    int offset = y * rowSize + (x / 32);
-    bits[offset] &= ~(1 << (x & 0x1f));
-  }
-
   /**
    * <p>Flips the given bit.</p>
    *
@@ -196,36 +109,6 @@ public final class BitMatrix implements Cloneable {
     int max = bits.length;
     for (int i = 0; i < max; i++) {
       bits[i] = ~bits[i];
-    }
-  }
-
-  /**
-   * Exclusive-or (XOR): Flip the bit in this {@code BitMatrix} if the corresponding
-   * mask bit is set.
-   *
-   * @param mask XOR mask
-   */
-  public void xor(BitMatrix mask) {
-    if (width != mask.width || height != mask.height || rowSize != mask.rowSize) {
-      throw new IllegalArgumentException("input matrix dimensions do not match");
-    }
-    BitArray rowArray = new BitArray(width);
-    for (int y = 0; y < height; y++) {
-      int offset = y * rowSize;
-      int[] row = mask.getRow(y, rowArray).getBitArray();
-      for (int x = 0; x < rowSize; x++) {
-        bits[offset + x] ^= row[x];
-      }
-    }
-  }
-
-  /**
-   * Clears all bits (sets to false).
-   */
-  public void clear() {
-    int max = bits.length;
-    for (int i = 0; i < max; i++) {
-      bits[i] = 0;
     }
   }
 
@@ -258,197 +141,6 @@ public final class BitMatrix implements Cloneable {
   }
 
   /**
-   * A fast method to retrieve one row of data from the matrix as a BitArray.
-   *
-   * @param y The row to retrieve
-   * @param row An optional caller-allocated BitArray, will be allocated if null or too small
-   * @return The resulting BitArray - this reference should always be used even when passing
-   *         your own row
-   */
-  public BitArray getRow(int y, BitArray row) {
-    if (row == null || row.getSize() < width) {
-      row = new BitArray(width);
-    } else {
-      row.clear();
-    }
-    int offset = y * rowSize;
-    for (int x = 0; x < rowSize; x++) {
-      row.setBulk(x * 32, bits[offset + x]);
-    }
-    return row;
-  }
-
-  /**
-   * @param y row to set
-   * @param row {@link BitArray} to copy from
-   */
-  public void setRow(int y, BitArray row) {
-    System.arraycopy(row.getBitArray(), 0, bits, y * rowSize, rowSize);
-  }
-
-  /**
-   * Modifies this {@code BitMatrix} to represent the same but rotated the given degrees (0, 90, 180, 270)
-   *
-   * @param degrees number of degrees to rotate through counter-clockwise (0, 90, 180, 270)
-   */
-  public void rotate(int degrees) {
-    switch (degrees % 360) {
-      case 0:
-        return;
-      case 90:
-        rotate90();
-        return;
-      case 180:
-        rotate180();
-        return;
-      case 270:
-        rotate90();
-        rotate180();
-        return;
-    }
-    throw new IllegalArgumentException("degrees must be a multiple of 0, 90, 180, or 270");
-  }
-
-  /**
-   * Modifies this {@code BitMatrix} to represent the same but rotated 180 degrees
-   */
-  public void rotate180() {
-    BitArray topRow = new BitArray(width);
-    BitArray bottomRow = new BitArray(width);
-    int maxHeight = (height + 1) / 2;
-    for (int i = 0; i < maxHeight; i++) {
-      topRow = getRow(i, topRow);
-      int bottomRowIndex = height - 1 - i;
-      bottomRow = getRow(bottomRowIndex, bottomRow);
-      topRow.reverse();
-      bottomRow.reverse();
-      setRow(i, bottomRow);
-      setRow(bottomRowIndex, topRow);
-    }
-  }
-
-  /**
-   * Modifies this {@code BitMatrix} to represent the same but rotated 90 degrees counterclockwise
-   */
-  public void rotate90() {
-    int newWidth = height;
-    int newHeight = width;
-    int newRowSize = (newWidth + 31) / 32;
-    int[] newBits = new int[newRowSize * newHeight];
-
-    for (int y = 0; y < height; y++) {
-      for (int x = 0; x < width; x++) {
-        int offset = y * rowSize + (x / 32);
-        if (((bits[offset] >>> (x & 0x1f)) & 1) != 0) {
-          int newOffset = (newHeight - 1 - x) * newRowSize + (y / 32);
-          newBits[newOffset] |= 1 << (y & 0x1f);
-        }
-      }
-    }
-    width = newWidth;
-    height = newHeight;
-    rowSize = newRowSize;
-    bits = newBits;
-  }
-
-  /**
-   * This is useful in detecting the enclosing rectangle of a 'pure' barcode.
-   *
-   * @return {@code left,top,width,height} enclosing rectangle of all 1 bits, or null if it is all white
-   */
-  public int[] getEnclosingRectangle() {
-    int left = width;
-    int top = height;
-    int right = -1;
-    int bottom = -1;
-
-    for (int y = 0; y < height; y++) {
-      for (int x32 = 0; x32 < rowSize; x32++) {
-        int theBits = bits[y * rowSize + x32];
-        if (theBits != 0) {
-          if (y < top) {
-            top = y;
-          }
-          if (y > bottom) {
-            bottom = y;
-          }
-          if (x32 * 32 < left) {
-            int bit = 0;
-            while ((theBits << (31 - bit)) == 0) {
-              bit++;
-            }
-            if ((x32 * 32 + bit) < left) {
-              left = x32 * 32 + bit;
-            }
-          }
-          if (x32 * 32 + 31 > right) {
-            int bit = 31;
-            while ((theBits >>> bit) == 0) {
-              bit--;
-            }
-            if ((x32 * 32 + bit) > right) {
-              right = x32 * 32 + bit;
-            }
-          }
-        }
-      }
-    }
-
-    if (right < left || bottom < top) {
-      return null;
-    }
-
-    return new int[] {left, top, right - left + 1, bottom - top + 1};
-  }
-
-  /**
-   * This is useful in detecting a corner of a 'pure' barcode.
-   *
-   * @return {@code x,y} coordinate of top-left-most 1 bit, or null if it is all white
-   */
-  public int[] getTopLeftOnBit() {
-    int bitsOffset = 0;
-    while (bitsOffset < bits.length && bits[bitsOffset] == 0) {
-      bitsOffset++;
-    }
-    if (bitsOffset == bits.length) {
-      return null;
-    }
-    int y = bitsOffset / rowSize;
-    int x = (bitsOffset % rowSize) * 32;
-
-    int theBits = bits[bitsOffset];
-    int bit = 0;
-    while ((theBits << (31 - bit)) == 0) {
-      bit++;
-    }
-    x += bit;
-    return new int[] {x, y};
-  }
-
-  public int[] getBottomRightOnBit() {
-    int bitsOffset = bits.length - 1;
-    while (bitsOffset >= 0 && bits[bitsOffset] == 0) {
-      bitsOffset--;
-    }
-    if (bitsOffset < 0) {
-      return null;
-    }
-
-    int y = bitsOffset / rowSize;
-    int x = (bitsOffset % rowSize) * 32;
-
-    int theBits = bits[bitsOffset];
-    int bit = 31;
-    while ((theBits >>> bit) == 0) {
-      bit--;
-    }
-    x += bit;
-
-    return new int[] {x, y};
-  }
-
-  /**
    * @return The width of the matrix
    */
   public int getWidth() {
@@ -460,13 +152,6 @@ public final class BitMatrix implements Cloneable {
    */
   public int getHeight() {
     return height;
-  }
-
-  /**
-   * @return The row size of the matrix
-   */
-  public int getRowSize() {
-    return rowSize;
   }
 
   @Override
@@ -527,11 +212,6 @@ public final class BitMatrix implements Cloneable {
       result.append(lineSeparator);
     }
     return result.toString();
-  }
-
-  @Override
-  public BitMatrix clone() {
-    return new BitMatrix(width, height, rowSize, bits.clone());
   }
 
 }

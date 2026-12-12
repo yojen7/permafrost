@@ -257,16 +257,14 @@ class QrScannerView(context: Context, private val onCode: (String) -> Unit) :
 
         /** The code in [luminance]: dark on light, else light on dark. Null when there is none. */
         private fun decode(): String? {
-            val bitmap = BinaryBitmap(
-                HybridBinarizer(PlanarYUVLuminanceSource(luminance, side, side, 0, 0, side, side, false))
-            )
+            val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(luminance, side, side)))
             return try {
-                decoder.decode(bitmap).text
+                decoder.decode(bitmap)
             } catch (_: Exception) {
                 try {
                     // The binarized frame, inverted: no second binarization
                     bitmap.blackMatrix.flip()
-                    decoder.decode(bitmap).text
+                    decoder.decode(bitmap)
                 } catch (_: Exception) {
                     // Not a code, or not one that reads: wait for the next frame
                     null

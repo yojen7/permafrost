@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests; see
+// NOTICE.
+
 package com.google.zxing.qrcode.encoder;
 
-import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitArray;
-import com.google.zxing.common.StringUtils;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.google.zxing.qrcode.decoder.Mode;
 import com.google.zxing.qrcode.decoder.Version;
@@ -27,13 +28,13 @@ import com.google.zxing.qrcode.decoder.Version;
 import org.junit.Assert;
 import org.junit.Test;
 
-import java.util.EnumMap;
-import java.util.Map;
-import java.nio.charset.Charset;
-
 /**
  * @author satorux@google.com (Satoru Takabayashi) - creator
  * @author mysen@google.com (Chris Mysen) - ported from C++
+ *
+ * Changed for Permafrost (yojen7, 2026): the encoder has no hints any more (no version, mask,
+ * GS1, character set or compact mode) and no Kanji mode; their tests and the minimal-encoder
+ * tests are gone, and byte mode is always UTF-8 with its ECI (testSimpleUTF8ECI).
  */
 public final class EncoderTestCase extends Assert {
 
@@ -79,19 +80,6 @@ public final class EncoderTestCase extends Assert {
     assertSame(Mode.BYTE, Encoder.chooseMode("a"));
     assertSame(Mode.BYTE, Encoder.chooseMode("#"));
     assertSame(Mode.BYTE, Encoder.chooseMode(""));
-    // Kanji mode.  We used to use MODE_KANJI for these, but we stopped
-    // doing that as we cannot distinguish Shift_JIS from other encodings
-    // from data bytes alone.  See also comments in qrcode_encoder.h.
-
-    // AIUE in Hiragana in Shift_JIS
-    assertSame(Mode.BYTE,
-               Encoder.chooseMode(shiftJISString(bytes(0x8, 0xa, 0x8, 0xa, 0x8, 0xa, 0x8, 0xa6))));
-
-    // Nihon in Kanji in Shift_JIS.
-    assertSame(Mode.BYTE, Encoder.chooseMode(shiftJISString(bytes(0x9, 0xf, 0x9, 0x7b))));
-
-    // Sou-Utsu-Byou in Kanji in Shift_JIS.
-    assertSame(Mode.BYTE, Encoder.chooseMode(shiftJISString(bytes(0xe, 0x4, 0x9, 0x5, 0x9, 0x61))));
   }
 
   @Test
@@ -129,25 +117,8 @@ public final class EncoderTestCase extends Assert {
   }
 
   @Test
-  public void testEncodeWithVersion() throws WriterException {
-    Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.QR_VERSION, 7);
-    QRCode qrCode = Encoder.encode("ABCDEF", ErrorCorrectionLevel.H, hints);
-    assertTrue(qrCode.toString().contains(" version: 7\n"));
-  }
-
-  @Test(expected = WriterException.class)
-  public void testEncodeWithVersionTooSmall() throws WriterException {
-    Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.QR_VERSION, 3);
-    Encoder.encode("THISMESSAGEISTOOLONGFORAQRCODEVERSION3", ErrorCorrectionLevel.H, hints);
-  }
-
-  @Test
   public void testSimpleUTF8ECI() throws WriterException {
-    Map<EncodeHintType,Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.CHARACTER_SET, "UTF8");
-    QRCode qrCode = Encoder.encode("hello", ErrorCorrectionLevel.H, hints);
+    QRCode qrCode = Encoder.encode("hello", ErrorCorrectionLevel.H);
     String expected = "<<\n" +
         " mode: BYTE\n" +
         " ecLevel: H\n" +
@@ -180,148 +151,6 @@ public final class EncoderTestCase extends Assert {
   }
 
   @Test
-  public void testEncodeKanjiMode() throws WriterException {
-    Map<EncodeHintType,Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.CHARACTER_SET, "Shift_JIS");
-    // Nihon in Kanji
-    QRCode qrCode = Encoder.encode("\u65e5\u672c", ErrorCorrectionLevel.M, hints);
-    String expected = "<<\n" +
-        " mode: KANJI\n" +
-        " ecLevel: M\n" +
-        " version: 1\n" +
-        " maskPattern: 4\n" +
-        " matrix:\n" +
-        " 1 1 1 1 1 1 1 0 1 1 1 1 0 0 1 1 1 1 1 1 1\n" +
-        " 1 0 0 0 0 0 1 0 0 0 0 1 1 0 1 0 0 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 0 1 0 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 0 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 1 0 1 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 1 0 1 0 1 0 1 0 0 0 0 0 1\n" +
-        " 1 1 1 1 1 1 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1\n" +
-        " 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0\n" +
-        " 1 0 0 0 1 0 1 1 1 0 0 0 1 1 1 1 1 1 0 0 1\n" +
-        " 0 1 1 0 0 1 0 1 1 0 1 0 1 1 1 0 0 0 1 0 1\n" +
-        " 1 1 1 1 0 1 1 1 0 0 1 0 1 1 0 0 0 0 1 1 1\n" +
-        " 1 0 1 0 1 1 0 0 0 0 1 1 1 0 0 1 0 0 1 1 0\n" +
-        " 0 0 1 0 1 1 1 1 1 1 1 1 0 0 1 1 1 1 0 1 1\n" +
-        " 0 0 0 0 0 0 0 0 1 1 1 1 1 0 0 1 0 1 0 0 0\n" +
-        " 1 1 1 1 1 1 1 0 1 1 0 1 0 0 1 1 1 1 1 1 0\n" +
-        " 1 0 0 0 0 0 1 0 0 0 0 0 0 1 1 0 1 0 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 0 1 1 1 0 0 0 1 1 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 0 0 1 1 1 0 0 0 1 1 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 1 0 1 1 0 0 0 1 0 0 0\n" +
-        " 1 0 0 0 0 0 1 0 0 0 1 1 1 0 0 1 0 1 0 0 0\n" +
-        " 1 1 1 1 1 1 1 0 1 1 1 1 0 0 1 1 1 0 1 1 0\n" +
-        ">>\n";
-    assertEquals(expected, qrCode.toString());
-  }
-
-  @Test
-  public void testEncodeShiftjisNumeric() throws WriterException {
-    Map<EncodeHintType,Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.CHARACTER_SET, "Shift_JIS");
-    QRCode qrCode = Encoder.encode("0123", ErrorCorrectionLevel.M, hints);
-    String expected = "<<\n" +
-        " mode: NUMERIC\n" +
-        " ecLevel: M\n" +
-        " version: 1\n" +
-        " maskPattern: 0\n" +
-        " matrix:\n" +
-        " 1 1 1 1 1 1 1 0 0 0 0 0 1 0 1 1 1 1 1 1 1\n" +
-        " 1 0 0 0 0 0 1 0 1 1 0 1 0 0 1 0 0 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 1 0 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 0 1 0 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 1 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 0 1 0 0 1 0 0 0 0 0 1\n" +
-        " 1 1 1 1 1 1 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1\n" +
-        " 0 0 0 0 0 0 0 0 0 1 1 0 0 0 0 0 0 0 0 0 0\n" +
-        " 1 0 1 0 1 0 1 0 0 0 0 0 1 0 0 0 1 0 0 1 0\n" +
-        " 0 0 0 0 0 0 0 1 1 0 1 1 0 1 0 1 0 1 0 1 0\n" +
-        " 0 1 0 1 0 1 1 1 1 0 0 1 0 1 1 1 0 1 0 1 0\n" +
-        " 0 1 1 1 0 0 0 0 0 0 1 1 1 1 0 1 1 1 0 1 0\n" +
-        " 0 0 0 1 1 1 1 1 1 1 1 1 0 1 1 1 0 0 1 0 1\n" +
-        " 0 0 0 0 0 0 0 0 1 1 0 0 0 0 1 0 0 0 1 1 0\n" +
-        " 1 1 1 1 1 1 1 0 0 1 0 0 1 0 0 0 1 0 0 0 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 0 0 0 0 1 0 0 0 1 0 0\n" +
-        " 1 0 1 1 1 0 1 0 1 1 0 0 1 0 1 0 1 0 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 1 1 0 1 0 1 0 1 0 1 0\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 1 0 1 1 1 0 1 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 0 0 1 1 1 1 0 1 1 1 0 0 0\n" +
-        " 1 1 1 1 1 1 1 0 1 0 1 1 0 1 1 1 0 1 1 0 1\n" +
-        ">>\n";
-    assertEquals(expected, qrCode.toString());
-  }
-
-  @Test
-  public void testEncodeGS1WithStringTypeHint() throws WriterException {
-    Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.GS1_FORMAT, "true");
-    QRCode qrCode = Encoder.encode("100001%11171218", ErrorCorrectionLevel.H, hints);
-    verifyGS1EncodedData(qrCode);
-  }
-
-  @Test
-  public void testEncodeGS1WithBooleanTypeHint() throws WriterException {
-    Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.GS1_FORMAT, true);
-    QRCode qrCode = Encoder.encode("100001%11171218", ErrorCorrectionLevel.H, hints);
-    verifyGS1EncodedData(qrCode);
-  }
-
-  @Test
-  public void testDoesNotEncodeGS1WhenBooleanTypeHintExplicitlyFalse() throws WriterException {
-    Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.GS1_FORMAT, false);
-    QRCode qrCode = Encoder.encode("ABCDEF", ErrorCorrectionLevel.H, hints);
-    verifyNotGS1EncodedData(qrCode);
-  }
-
-  @Test
-  public void testDoesNotEncodeGS1WhenStringTypeHintExplicitlyFalse() throws WriterException {
-    Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.GS1_FORMAT, "false");
-    QRCode qrCode = Encoder.encode("ABCDEF", ErrorCorrectionLevel.H, hints);
-    verifyNotGS1EncodedData(qrCode);
-  }
-
-  @Test
-  public void testGS1ModeHeaderWithECI() throws WriterException {
-    Map<EncodeHintType,Object> hints = new EnumMap<>(EncodeHintType.class);
-    hints.put(EncodeHintType.CHARACTER_SET, "UTF8");
-    hints.put(EncodeHintType.GS1_FORMAT, true);
-    QRCode qrCode = Encoder.encode("hello", ErrorCorrectionLevel.H, hints);
-    String expected = "<<\n" +
-        " mode: BYTE\n" +
-        " ecLevel: H\n" +
-        " version: 1\n" +
-        " maskPattern: 6\n" +
-        " matrix:\n" +
-        " 1 1 1 1 1 1 1 0 0 0 1 1 0 0 1 1 1 1 1 1 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 1 0 0 0 1 0 0 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 1 0 1 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 0 1 1 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 0 0 1 0 1 0 0 0 0 0 1\n" +
-        " 1 1 1 1 1 1 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1\n" +
-        " 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0\n" +
-        " 0 0 0 1 1 0 1 1 0 1 0 0 0 0 0 0 0 1 1 0 0\n" +
-        " 0 1 0 1 1 0 0 1 0 1 1 1 1 1 1 0 1 1 1 0 1\n" +
-        " 0 1 1 1 1 0 1 0 0 1 0 1 0 1 1 1 0 0 1 0 1\n" +
-        " 1 1 1 1 1 0 0 1 0 0 0 1 1 0 0 1 0 0 1 0 0\n" +
-        " 1 0 0 1 0 0 1 1 0 1 1 0 1 0 1 0 0 1 0 0 1\n" +
-        " 0 0 0 0 0 0 0 0 1 1 1 1 1 1 0 0 1 0 0 0 1\n" +
-        " 1 1 1 1 1 1 1 0 1 0 0 1 0 1 1 0 1 0 1 0 0\n" +
-        " 1 0 0 0 0 0 1 0 0 1 0 0 0 0 1 0 1 1 1 0 0\n" +
-        " 1 0 1 1 1 0 1 0 1 1 0 1 1 0 0 0 1 1 0 0 0\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 1 1 1 1 0 0 0 1 1 0\n" +
-        " 1 0 1 1 1 0 1 0 0 0 1 0 0 1 0 0 1 0 1 1 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 1 1 0 0\n" +
-        " 1 1 1 1 1 1 1 0 0 1 0 1 0 0 1 0 0 0 0 0 0\n" +
-        ">>\n";
-    assertEquals(expected, qrCode.toString());
-  }
-
-  @Test
   public void testAppendModeInfo() {
     BitArray bits = new BitArray();
     Encoder.appendModeInfo(Mode.NUMERIC, bits);
@@ -348,12 +177,6 @@ public final class EncoderTestCase extends Assert {
                              Mode.BYTE,
                              bits);
     assertEquals(" ........ XXXXXXXX", bits.toString());  // 16 bits.
-    bits = new BitArray();
-    Encoder.appendLengthInfo(512,  // 512 letters (1024/2).
-                             Version.getVersionForNumber(40),
-                             Mode.KANJI,
-                             bits);
-    assertEquals(" ..X..... ....", bits.toString());  // 12 bits.
   }
 
   @Test
@@ -361,32 +184,26 @@ public final class EncoderTestCase extends Assert {
     // Should use appendNumericBytes.
     // 1 = 01 = 0001 in 4 bits.
     BitArray bits = new BitArray();
-    Encoder.appendBytes("1", Mode.NUMERIC, bits, Encoder.DEFAULT_BYTE_MODE_ENCODING);
+    Encoder.appendBytes("1", Mode.NUMERIC, bits);
     assertEquals(" ...X" , bits.toString());
     // Should use appendAlphanumericBytes.
     // A = 10 = 0xa = 001010 in 6 bits
     bits = new BitArray();
-    Encoder.appendBytes("A", Mode.ALPHANUMERIC, bits, Encoder.DEFAULT_BYTE_MODE_ENCODING);
+    Encoder.appendBytes("A", Mode.ALPHANUMERIC, bits);
     assertEquals(" ..X.X." , bits.toString());
     // Lower letters such as 'a' cannot be encoded in MODE_ALPHANUMERIC.
     try {
-      Encoder.appendBytes("a", Mode.ALPHANUMERIC, bits, Encoder.DEFAULT_BYTE_MODE_ENCODING);
+      Encoder.appendBytes("a", Mode.ALPHANUMERIC, bits);
     } catch (WriterException we) {
       // good
     }
     // Should use append8BitBytes.
     // 0x61, 0x62, 0x63
     bits = new BitArray();
-    Encoder.appendBytes("abc", Mode.BYTE, bits, Encoder.DEFAULT_BYTE_MODE_ENCODING);
+    Encoder.appendBytes("abc", Mode.BYTE, bits);
     assertEquals(" .XX....X .XX...X. .XX...XX", bits.toString());
     // Anything can be encoded in QRCode.MODE_8BIT_BYTE.
-    Encoder.appendBytes("\0", Mode.BYTE, bits, Encoder.DEFAULT_BYTE_MODE_ENCODING);
-    // Should use appendKanjiBytes.
-    // 0x93, 0x5f
-    bits = new BitArray();
-    Encoder.appendBytes(shiftJISString(bytes(0x93, 0x5f)), Mode.KANJI, bits,
-        Encoder.DEFAULT_BYTE_MODE_ENCODING);
-    assertEquals(" .XX.XX.. XXXXX", bits.toString());
+    Encoder.appendBytes("\0", Mode.BYTE, bits);
   }
 
   @Test
@@ -579,22 +396,12 @@ public final class EncoderTestCase extends Assert {
   public void testAppend8BitBytes() {
     // 0x61, 0x62, 0x63
     BitArray bits = new BitArray();
-    Encoder.append8BitBytes("abc", bits, Encoder.DEFAULT_BYTE_MODE_ENCODING);
+    Encoder.append8BitBytes("abc", bits);
     assertEquals(" .XX....X .XX...X. .XX...XX", bits.toString());
     // Empty.
     bits = new BitArray();
-    Encoder.append8BitBytes("", bits, Encoder.DEFAULT_BYTE_MODE_ENCODING);
+    Encoder.append8BitBytes("", bits);
     assertEquals("", bits.toString());
-  }
-
-  // Numbers are from page 21 of JISX0510:2004
-  @Test
-  public void testAppendKanjiBytes() throws WriterException {
-    BitArray bits = new BitArray();
-    Encoder.appendKanjiBytes(shiftJISString(bytes(0x93, 0x5f)), bits);
-    assertEquals(" .XX.XX.. XXXXX", bits.toString());
-    Encoder.appendKanjiBytes(shiftJISString(bytes(0xe4, 0xaa)), bits);
-    assertEquals(" .XX.XX.. XXXXXXX. X.X.X.X. X.", bits.toString());
   }
 
   // Numbers are from http://www.swetake.com/qr/qr3.html and
@@ -666,322 +473,6 @@ public final class EncoderTestCase extends Assert {
       builder.append('0');
     }
     Encoder.encode(builder.toString(), ErrorCorrectionLevel.L);
-  }
-
-  @Test
-  public void testMinimalEncoder1() throws Exception {
-    verifyMinimalEncoding("A", "ALPHANUMERIC(A)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder2() throws Exception {
-    verifyMinimalEncoding("AB", "ALPHANUMERIC(AB)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder3() throws Exception {
-    verifyMinimalEncoding("ABC", "ALPHANUMERIC(ABC)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder4() throws Exception {
-    verifyMinimalEncoding("ABCD", "ALPHANUMERIC(ABCD)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder5() throws Exception {
-    verifyMinimalEncoding("ABCDE", "ALPHANUMERIC(ABCDE)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder6() throws Exception {
-    verifyMinimalEncoding("ABCDEF", "ALPHANUMERIC(ABCDEF)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder7() throws Exception {
-    verifyMinimalEncoding("ABCDEFG", "ALPHANUMERIC(ABCDEFG)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder8() throws Exception {
-    verifyMinimalEncoding("1", "NUMERIC(1)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder9() throws Exception {
-    verifyMinimalEncoding("12", "NUMERIC(12)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder10() throws Exception {
-    verifyMinimalEncoding("123", "NUMERIC(123)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder11() throws Exception {
-    verifyMinimalEncoding("1234", "NUMERIC(1234)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder12() throws Exception {
-    verifyMinimalEncoding("12345", "NUMERIC(12345)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder13() throws Exception {
-    verifyMinimalEncoding("123456", "NUMERIC(123456)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder14() throws Exception {
-    verifyMinimalEncoding("123A", "ALPHANUMERIC(123A)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder15() throws Exception {
-    verifyMinimalEncoding("A1", "ALPHANUMERIC(A1)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder16() throws Exception {
-    verifyMinimalEncoding("A12", "ALPHANUMERIC(A12)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder17() throws Exception {
-    verifyMinimalEncoding("A123", "ALPHANUMERIC(A123)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder18() throws Exception {
-    verifyMinimalEncoding("A1234", "ALPHANUMERIC(A1234)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder19() throws Exception {
-    verifyMinimalEncoding("A12345", "ALPHANUMERIC(A12345)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder20() throws Exception {
-    verifyMinimalEncoding("A123456", "ALPHANUMERIC(A123456)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder21() throws Exception {
-    verifyMinimalEncoding("A1234567", "ALPHANUMERIC(A1234567)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder22() throws Exception {
-    verifyMinimalEncoding("A12345678", "BYTE(A),NUMERIC(12345678)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder23() throws Exception {
-    verifyMinimalEncoding("A123456789", "BYTE(A),NUMERIC(123456789)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder24() throws Exception {
-    verifyMinimalEncoding("A1234567890", "ALPHANUMERIC(A1),NUMERIC(234567890)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder25() throws Exception {
-    verifyMinimalEncoding("AB1", "ALPHANUMERIC(AB1)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder26() throws Exception {
-    verifyMinimalEncoding("AB12", "ALPHANUMERIC(AB12)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder27() throws Exception {
-    verifyMinimalEncoding("AB123", "ALPHANUMERIC(AB123)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder28() throws Exception {
-    verifyMinimalEncoding("AB1234", "ALPHANUMERIC(AB1234)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder29() throws Exception {
-    verifyMinimalEncoding("ABC1", "ALPHANUMERIC(ABC1)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder30() throws Exception {
-    verifyMinimalEncoding("ABC12", "ALPHANUMERIC(ABC12)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder31() throws Exception {
-    verifyMinimalEncoding("ABC1234", "ALPHANUMERIC(ABC1234)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder32() throws Exception {
-    verifyMinimalEncoding("http://foo.com", "BYTE(http://foo.com)" +
-        "", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder33() throws Exception {
-    verifyMinimalEncoding("HTTP://FOO.COM", "ALPHANUMERIC(HTTP://FOO.COM" +
-        ")", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder34() throws Exception {
-    verifyMinimalEncoding("1001114670010%01201220%107211220%140045003267781", 
-        "NUMERIC(1001114670010),ALPHANUMERIC(%01201220%107211220%),NUMERIC(140045003267781)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder35() throws Exception {
-    verifyMinimalEncoding("\u0150", "ECI(ISO-8859-2),BYTE(.)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder36() throws Exception {
-    verifyMinimalEncoding("\u015C", "ECI(ISO-8859-3),BYTE(.)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder37() throws Exception {
-    verifyMinimalEncoding("\u0150\u015C", "ECI(UTF-8),BYTE(..)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder38() throws Exception {
-    verifyMinimalEncoding("\u0150\u0150\u015C\u015C", "ECI(ISO-8859-2),BYTE(." +
-        ".),ECI(ISO-8859-3),BYTE(..)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder39() throws Exception {
-    verifyMinimalEncoding("abcdef\u0150ghij", "ECI(ISO-8859-2),BYTE(abcde" +
-        "f.ghij)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder40() throws Exception {
-    verifyMinimalEncoding("2938928329832983\u01502938928329832983\u015C2938928329832983", 
-        "NUMERIC(2938928329832983),ECI(ISO-8859-2),BYTE(.),NUMERIC(2938928329832983),ECI(ISO-8" +
-        "859-3),BYTE(.),NUMERIC(2938928329832983)", null, false);
-  }
-
-  @Test
-  public void testMinimalEncoder41() throws Exception {
-    verifyMinimalEncoding("1001114670010%01201220%107211220%140045003267781", "FNC1_FIRST_POSITION(),NUMERIC(100111" +
-        "4670010),ALPHANUMERIC(%01201220%107211220%),NUMERIC(140045003267781)", null, 
-        true);
-  }
-
-  @Test
-  public void testMinimalEncoder42() throws Exception {
-    // test halfwidth Katakana character (they are single byte encoded in Shift_JIS)
-    verifyMinimalEncoding("Katakana:\uFF66\uFF66\uFF66\uFF66\uFF66\uFF66", "ECI(Shift_JIS),BYTE(Katakana:......)", null
-        , false);
-  }
-
-  @Test
-  public void testMinimalEncoder43() throws Exception {
-    // The character \u30A2 encodes as double byte in Shift_JIS so KANJI is more compact in this case
-    verifyMinimalEncoding("Katakana:\u30A2\u30A2\u30A2\u30A2\u30A2\u30A2", "BYTE(Katakana:),KANJI(......)", null,
-        false);
-  }
-
-  @Test
-  public void testMinimalEncoder44() throws Exception {
-    // The character \u30A2 encodes as double byte in Shift_JIS but KANJI is not more compact in this case because
-    // KANJI is only more compact when it encodes pairs of characters. In the case of mixed text it can however be
-    // that Shift_JIS encoding is more compact as in this example
-    verifyMinimalEncoding("Katakana:\u30A2a\u30A2a\u30A2a\u30A2a\u30A2a\u30A2", "ECI(Shift_JIS),BYTE(Katakana:.a.a.a" +
-        ".a.a.)", null, false);
-  }
-
-  static void verifyMinimalEncoding(String input, String expectedResult, Charset priorityCharset, boolean isGS1) 
-      throws Exception {
-    MinimalEncoder.ResultList result = MinimalEncoder.encode(input, null, priorityCharset, isGS1,
-        ErrorCorrectionLevel.L);
-    assertEquals(result.toString(), expectedResult);
-  }
-
-  private static void verifyGS1EncodedData(QRCode qrCode) {
-    String expected = "<<\n" +
-        " mode: ALPHANUMERIC\n" +
-        " ecLevel: H\n" +
-        " version: 2\n" +
-        " maskPattern: 2\n" +
-        " matrix:\n" +
-        " 1 1 1 1 1 1 1 0 1 0 1 1 1 1 0 1 1 0 1 1 1 1 1 1 1\n" +
-        " 1 0 0 0 0 0 1 0 1 0 0 0 0 1 1 0 1 0 1 0 0 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 1 0 1 1 0 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 1 0 1 0 1 1 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 1 1 1 1 1 1 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 1 0 0 1 1 1 0 0 0 0 1 0 0 0 0 0 1\n" +
-        " 1 1 1 1 1 1 1 0 1 0 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1\n" +
-        " 0 0 0 0 0 0 0 0 1 1 1 0 0 0 1 1 1 0 0 0 0 0 0 0 0\n" +
-        " 0 0 1 1 1 0 1 0 1 1 1 1 0 1 1 0 1 1 1 1 0 0 1 1 1\n" +
-        " 0 0 0 1 1 1 0 1 0 0 1 0 0 1 0 0 1 1 1 0 0 1 0 0 1\n" +
-        " 1 0 1 1 0 0 1 0 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 0 1\n" +
-        " 0 0 1 1 0 1 0 1 1 1 1 0 0 1 1 1 1 0 0 0 1 1 0 1 1\n" +
-        " 0 0 1 0 0 0 1 0 0 0 1 1 0 1 0 0 0 1 0 1 1 1 0 1 0\n" +
-        " 1 1 1 0 1 1 0 1 0 0 0 0 0 0 0 1 1 0 1 1 0 1 0 0 0\n" +
-        " 1 0 1 0 1 0 1 1 0 1 0 1 0 1 1 0 0 0 0 0 1 1 0 0 1\n" +
-        " 1 0 0 1 0 1 0 1 0 0 0 1 1 1 1 0 1 0 1 0 0 1 0 0 1\n" +
-        " 1 0 1 0 0 1 1 1 0 1 1 0 0 1 0 0 1 1 1 1 1 1 0 0 0\n" +
-        " 0 0 0 0 0 0 0 0 1 0 0 1 0 1 1 0 1 0 0 0 1 0 0 1 0\n" +
-        " 1 1 1 1 1 1 1 0 0 0 0 1 0 0 1 1 1 0 1 0 1 0 1 1 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 1 1 1 1 0 1 1 0 0 0 1 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 0 0 1 1 1 1 1 1 1 1 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 1 0 0 0 0 0 0 0 0 1 0 1 0 0 0 0\n" +
-        " 1 0 1 1 1 0 1 0 1 0 0 0 1 1 0 1 0 0 1 1 1 0 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 0 1 0 1 1 1 0 1 0 0 1 1 1 1 1\n" +
-        " 1 1 1 1 1 1 1 0 0 1 1 0 0 1 1 0 1 0 0 0 0 1 0 1 1\n" +
-        ">>\n";
-    assertEquals(expected, qrCode.toString());
-  }
-
-  private static void verifyNotGS1EncodedData(QRCode qrCode) {
-    String expected = "<<\n" +
-        " mode: ALPHANUMERIC\n" +
-        " ecLevel: H\n" +
-        " version: 1\n" +
-        " maskPattern: 0\n" +
-        " matrix:\n" +
-        " 1 1 1 1 1 1 1 0 1 1 1 1 0 0 1 1 1 1 1 1 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 1 1 0 0 1 0 0 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 0 1 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 1 1 0 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 1 1 0 0 1 0 1 1 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 0 0 0 0 1 0 0 0 0 0 1\n" +
-        " 1 1 1 1 1 1 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1\n" +
-        " 0 0 0 0 0 0 0 0 0 0 1 0 1 0 0 0 0 0 0 0 0\n" +
-        " 0 0 1 0 1 1 1 0 1 1 0 0 1 1 0 0 0 1 0 0 1\n" +
-        " 1 0 1 1 1 0 0 1 0 0 0 1 0 1 0 0 0 0 0 0 0\n" +
-        " 0 0 1 1 0 0 1 0 1 0 0 0 1 0 1 0 1 0 1 1 0\n" +
-        " 1 1 0 1 0 1 0 1 1 1 0 1 0 1 0 0 0 0 0 1 0\n" +
-        " 0 0 1 1 0 1 1 1 1 0 0 0 1 0 1 0 1 1 1 1 0\n" +
-        " 0 0 0 0 0 0 0 0 1 0 0 1 1 1 0 1 0 1 0 0 0\n" +
-        " 1 1 1 1 1 1 1 0 0 0 1 0 1 0 1 1 0 0 0 0 1\n" +
-        " 1 0 0 0 0 0 1 0 1 1 1 1 0 1 0 1 1 1 1 0 1\n" +
-        " 1 0 1 1 1 0 1 0 1 0 1 1 0 1 0 1 0 0 0 0 1\n" +
-        " 1 0 1 1 1 0 1 0 0 1 1 0 1 1 1 1 0 1 0 1 0\n" +
-        " 1 0 1 1 1 0 1 0 1 0 0 0 1 0 1 0 1 1 1 0 1\n" +
-        " 1 0 0 0 0 0 1 0 0 1 1 0 1 1 0 1 0 0 0 1 1\n" +
-        " 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 0 1 0 1 0 1\n" +
-        ">>\n";
-    assertEquals(expected, qrCode.toString());
-  }
-
-  private static String shiftJISString(byte[] bytes) {
-    return new String(bytes, StringUtils.SHIFT_JIS_CHARSET);
   }
 
 }

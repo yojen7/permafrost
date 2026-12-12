@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests; see
+// NOTICE.
+
 package com.google.zxing.common.reedsolomon;
 
 import org.junit.Assert;
@@ -25,16 +28,6 @@ import org.junit.Test;
 public final class GenericGFPolyTestCase extends Assert {
 
   private static final GenericGF FIELD = GenericGF.QR_CODE_FIELD_256;
-
-  @Test
-  public void testPolynomialString() {
-    assertEquals("0", FIELD.getZero().toString());
-    assertEquals("-1", FIELD.buildMonomial(0, -1).toString());
-    GenericGFPoly p = new GenericGFPoly(FIELD, new int[] {3, 0, -2, 1, 1});
-    assertEquals("a^25x^4 - ax^2 + x + 1", p.toString());
-    p = new GenericGFPoly(FIELD, new int[] {3});
-    assertEquals("a^25", p.toString());
-  }
 
   @Test
   public void testZero() {

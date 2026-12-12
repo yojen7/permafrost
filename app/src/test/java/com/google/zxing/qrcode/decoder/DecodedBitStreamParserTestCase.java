@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests: byte
+// segments are always ISO-8859-1 and ECI designators are skipped, so the Shift_JIS, CP437 and
+// Hanzi cases now expect that, or a FormatException; see NOTICE.
+
 package com.google.zxing.qrcode.decoder;
 
+import com.google.zxing.FormatException;
 import com.google.zxing.common.BitSourceBuilder;
 import org.junit.Assert;
 import org.junit.Test;
@@ -36,12 +41,12 @@ public final class DecodedBitStreamParserTestCase extends Assert {
     builder.write(0xF2, 8);
     builder.write(0xF3, 8);
     String result = DecodedBitStreamParser.decode(builder.toByteArray(),
-        Version.getVersionForNumber(1), null, null).getText();
+        Version.getVersionForNumber(1));
     assertEquals("\u00f1\u00f2\u00f3", result);
   }
 
   @Test
-  public void testSimpleSJIS() throws Exception {
+  public void testByteModeIsNotGuessedAsSJIS() throws Exception {
     BitSourceBuilder builder = new BitSourceBuilder();
     builder.write(0x04, 4); // Byte mode
     builder.write(0x04, 8); // 4 bytes
@@ -50,12 +55,12 @@ public final class DecodedBitStreamParserTestCase extends Assert {
     builder.write(0xA3, 8);
     builder.write(0xD0, 8);
     String result = DecodedBitStreamParser.decode(builder.toByteArray(),
-        Version.getVersionForNumber(1), null, null).getText();
-    assertEquals("\uff61\uff62\uff63\uff90", result);
+        Version.getVersionForNumber(1));
+    assertEquals("\u00a1\u00a2\u00a3\u00d0", result);
   }
 
   @Test
-  public void testECI() throws Exception {
+  public void testECIIsSkipped() throws Exception {
     BitSourceBuilder builder = new BitSourceBuilder();
     builder.write(0x07, 4); // ECI mode
     builder.write(0x02, 8); // ECI 2 = CP437 encoding
@@ -65,35 +70,53 @@ public final class DecodedBitStreamParserTestCase extends Assert {
     builder.write(0xA2, 8);
     builder.write(0xA3, 8);
     String result = DecodedBitStreamParser.decode(builder.toByteArray(),
-        Version.getVersionForNumber(1), null, null).getText();
-    assertEquals("\u00ed\u00f3\u00fa", result);
+        Version.getVersionForNumber(1));
+    assertEquals("\u00a1\u00a2\u00a3", result);
   }
 
-  @Test
-  public void testHanzi() throws Exception {
+  @Test(expected = FormatException.class)
+  public void testHanziIsNotRead() throws Exception {
     BitSourceBuilder builder = new BitSourceBuilder();
     builder.write(0x0D, 4); // Hanzi mode
     builder.write(0x01, 4); // Subset 1 = GB2312 encoding
     builder.write(0x01, 8); // 1 characters
     builder.write(0x03C1, 13);
-    String result = DecodedBitStreamParser.decode(builder.toByteArray(),
-        Version.getVersionForNumber(1), null, null).getText();
-    assertEquals("\u963f", result);
+    DecodedBitStreamParser.decode(builder.toByteArray(), Version.getVersionForNumber(1));
+  }
+
+  @Test(expected = FormatException.class)
+  public void testKanjiIsNotRead() throws Exception {
+    BitSourceBuilder builder = new BitSourceBuilder();
+    builder.write(0x08, 4); // Kanji mode
+    builder.write(0x01, 8); // 1 character
+    builder.write(0x0000, 13);
+    DecodedBitStreamParser.decode(builder.toByteArray(), Version.getVersionForNumber(1));
+  }
+
+  @Test(expected = FormatException.class)
+  public void testFNC1IsNotRead() throws Exception {
+    BitSourceBuilder builder = new BitSourceBuilder();
+    builder.write(0x05, 4); // FNC1 in first position
+    builder.write(0x02, 4); // Alphanumeric mode
+    builder.write(0x01, 9); // 1 character
+    builder.write(0x0A, 6); // 'A'
+    DecodedBitStreamParser.decode(builder.toByteArray(), Version.getVersionForNumber(1));
   }
 
   @Test
-  public void testHanziLevel1() throws Exception {
+  public void testAlphanumericAndNumeric() throws Exception {
     BitSourceBuilder builder = new BitSourceBuilder();
-    builder.write(0x0D, 4); // Hanzi mode
-    builder.write(0x01, 4); // Subset 1 = GB2312 encoding
-    builder.write(0x01, 8); // 1 characters
-    // A5A2 (U+30A2) => A5A2 - A1A1 = 401, 4*60 + 01 = 0181
-    builder.write(0x0181, 13);
+    builder.write(0x02, 4); // Alphanumeric mode
+    builder.write(0x03, 9); // 3 characters
+    builder.write(10 * 45 + 11, 11); // "AB"
+    builder.write(36, 6); // ' '
+    builder.write(0x01, 4); // Numeric mode
+    builder.write(0x04, 10); // 4 digits
+    builder.write(123, 10); // "123"
+    builder.write(4, 4); // "4"
     String result = DecodedBitStreamParser.decode(builder.toByteArray(),
-        Version.getVersionForNumber(1), null, null).getText();
-    assertEquals("\u30a2", result);
+        Version.getVersionForNumber(1));
+    assertEquals("AB 1234", result);
   }
-
-  // TODO definitely need more tests here
 
 }

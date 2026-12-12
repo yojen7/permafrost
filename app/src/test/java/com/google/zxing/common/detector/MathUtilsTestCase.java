@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests; see
+// NOTICE.
+
 package com.google.zxing.common.detector;
 
 import org.junit.Assert;
@@ -58,14 +61,6 @@ public final class MathUtilsTestCase extends Assert {
 
     assertEquals((float) Math.sqrt(8.0), MathUtils.distance(1, 2, 3, 4), EPSILON);
     assertEquals(0.0f, MathUtils.distance(1, 2, 1, 2), EPSILON);
-  }
-
-  @Test
-  public void testSum() {
-    assertEquals(0, MathUtils.sum(new int[] {}));
-    assertEquals(1, MathUtils.sum(new int[] {1}));
-    assertEquals(4, MathUtils.sum(new int[] {1, 3}));
-    assertEquals(0, MathUtils.sum(new int[] {-1, 1}));
   }
 
 }

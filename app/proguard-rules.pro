@@ -6,16 +6,6 @@
 # reflection/JNI they exist to protect.
 
 # =====================================
-# ZXing (QR generation + scanner decoder configuration)
-# =====================================
-# Enum classes are read reflectively by ZXing's hint maps, so their fields stay.
--keepclassmembers enum com.google.zxing.BarcodeFormat { *; }
--keepclassmembers enum com.google.zxing.EncodeHintType { *; }
--keepclassmembers enum com.google.zxing.DecodeHintType { *; }
--keepclassmembers enum com.google.zxing.qrcode.decoder.ErrorCorrectionLevel { *; }
--dontwarn com.google.zxing.**
-
-# =====================================
 # Secp256k1 native JNI library (Bitcoin crypto)
 # =====================================
 # Deliberately left broad. The native side resolves Secp256k1CFunctions,

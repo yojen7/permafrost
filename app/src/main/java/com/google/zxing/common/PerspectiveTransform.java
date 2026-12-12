@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.common;
 
 /**
@@ -80,17 +83,6 @@ public final class PerspectiveTransform {
       float denominator = a13 * x + a23 * y + a33;
       points[i] = (a11 * x + a21 * y + a31) / denominator;
       points[i + 1] = (a12 * x + a22 * y + a32) / denominator;
-    }
-  }
-
-  public void transformPoints(float[] xValues, float[] yValues) {
-    int n = xValues.length;
-    for (int i = 0; i < n; i++) {
-      float x = xValues[i];
-      float y = yValues[i];
-      float denominator = a13 * x + a23 * y + a33;
-      xValues[i] = (a11 * x + a21 * y + a31) / denominator;
-      yValues[i] = (a12 * x + a22 * y + a32) / denominator;
     }
   }
 

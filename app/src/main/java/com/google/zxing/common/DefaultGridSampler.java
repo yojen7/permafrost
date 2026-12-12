@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
+// reads and writes; see NOTICE.
+
 package com.google.zxing.common;
 
 import com.google.zxing.NotFoundException;
@@ -22,26 +25,6 @@ import com.google.zxing.NotFoundException;
  * @author Sean Owen
  */
 public final class DefaultGridSampler extends GridSampler {
-
-  @Override
-  public BitMatrix sampleGrid(BitMatrix image,
-                              int dimensionX,
-                              int dimensionY,
-                              float p1ToX, float p1ToY,
-                              float p2ToX, float p2ToY,
-                              float p3ToX, float p3ToY,
-                              float p4ToX, float p4ToY,
-                              float p1FromX, float p1FromY,
-                              float p2FromX, float p2FromY,
-                              float p3FromX, float p3FromY,
-                              float p4FromX, float p4FromY) throws NotFoundException {
-
-    PerspectiveTransform transform = PerspectiveTransform.quadrilateralToQuadrilateral(
-        p1ToX, p1ToY, p2ToX, p2ToY, p3ToX, p3ToY, p4ToX, p4ToY,
-        p1FromX, p1FromY, p2FromX, p2FromY, p3FromX, p3FromY, p4FromX, p4FromY);
-
-    return sampleGrid(image, dimensionX, dimensionY, transform);
-  }
 
   @Override
   public BitMatrix sampleGrid(BitMatrix image,

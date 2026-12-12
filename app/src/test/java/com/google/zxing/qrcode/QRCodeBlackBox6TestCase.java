@@ -15,11 +15,11 @@
  */
 
 // Changed for Permafrost (yojen7, 2026): reads with QRCodeReader, not MultiFormatReader, since
-// only ZXing's QR code is imported; see NOTICE.
+// only ZXing's QR code is imported, and without a try-harder pass, which went with the decode
+// hints; see NOTICE.
 
 package com.google.zxing.qrcode;
 
-import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.AbstractBlackBoxTestCase;
 
 /**
@@ -29,11 +29,11 @@ import com.google.zxing.common.AbstractBlackBoxTestCase;
 public final class QRCodeBlackBox6TestCase extends AbstractBlackBoxTestCase {
 
   public QRCodeBlackBox6TestCase() {
-    super("src/test/resources/blackbox/qrcode-6", new QRCodeReader(), BarcodeFormat.QR_CODE);
-    addTest(15, 15, 0.0f);
-    addTest(14, 14, 90.0f);
-    addTest(13, 13, 180.0f);
-    addTest(14, 14, 270.0f);
+    super("src/test/resources/blackbox/qrcode-6");
+    addTest(15, 0.0f);
+    addTest(14, 90.0f);
+    addTest(13, 180.0f);
+    addTest(14, 270.0f);
   }
 
 }
