@@ -1,5 +1,8 @@
 package com.gorunjinian.metrovault.feature.auth
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -10,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +37,14 @@ fun UnlockScreen(
     onKeyLost: () -> Unit
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+
+    // Asked here, before any session is open: the system's dialog pauses the activity, which would
+    // lock an open session (the scanner never asks)
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (viewModel.shouldAskForCamera(context)) cameraPermission.launch(Manifest.permission.CAMERA)
+    }
 
     // Collect state from ViewModel
     val uiState by viewModel.unlockState.collectAsStateWithLifecycle()

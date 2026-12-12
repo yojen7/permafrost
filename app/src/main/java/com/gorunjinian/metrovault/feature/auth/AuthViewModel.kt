@@ -1,6 +1,9 @@
 package com.gorunjinian.metrovault.feature.auth
 
+import android.Manifest
 import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
@@ -106,6 +109,20 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _events = MutableSharedFlow<AuthEvent>()
     val events: SharedFlow<AuthEvent> = _events.asSharedFlow()
+
+    // Asked once per screen visit (this ViewModel lives as long as its screen; a rotation keeps it)
+    private var cameraAsked = false
+
+    /**
+     * Whether to ask for the camera now: once per visit, while it isn't granted. Only setup and the
+     * unlock screen ask, while no session is open, because the system's dialog pauses the activity,
+     * and a pause locks the app.
+     */
+    fun shouldAskForCamera(context: Context): Boolean {
+        if (cameraAsked) return false
+        cameraAsked = true
+        return context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+    }
 
     // ========== Initialization ==========
 

@@ -1,5 +1,8 @@
 package com.gorunjinian.metrovault.feature.auth
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -15,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +56,16 @@ fun SetupPasswordScreen(
     onUnsupported: (UnsupportedReason) -> Unit
 ) {
     val uiState by viewModel.setupState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Setup asks for the camera, once the warning is read: no session is open yet, so the system's
+    // dialog, which pauses the activity, locks nothing (the scanner never asks)
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(uiState.step) {
+        if (uiState.step == SetupStep.PASSWORDS && viewModel.shouldAskForCamera(context)) {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->

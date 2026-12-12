@@ -2,8 +2,6 @@ package com.gorunjinian.metrovault.feature.scan.components
 
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
@@ -32,10 +30,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
+/** What the scanner says when the camera is not allowed, and how to allow it. */
+const val CAMERA_OFF_TITLE = "Camera access is off"
+const val CAMERA_OFF_TEXT =
+    "To scan a transaction, allow the camera for Permafrost in the system settings: Settings, Apps, " +
+        "Permafrost, Permissions, Camera. Leaving the app locks it; unlock again when you are back."
+
 /**
- * The camera scanner behind Sign PSBT. It owns the camera permission and lifecycle,
- * joins animated QRs, shows their progress, and hands over each finished scan already classified;
- * a screen only decides what to do with the payload.
+ * The camera scanner behind Sign PSBT. It owns the camera lifecycle, joins animated QRs, shows
+ * their progress, and hands over each finished scan already classified; a screen only decides what
+ * to do with the payload.
+ *
+ * It never asks for the camera permission: the system's dialog pauses the activity, and a pause
+ * locks the app and ends the session. Setup and the unlock screen ask for it, while no session is
+ * open; without it this says so, and how to allow it.
  *
  * The camera runs while this is in the composition: show it to scan, remove it to stop.
  *
@@ -50,19 +58,8 @@ fun ScannerView(
     errorMessage: String = ""
 ) {
     val context = LocalContext.current
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        hasCameraPermission = isGranted
-    }
-
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    val hasCameraPermission = remember {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }
 
     if (hasCameraPermission) {
@@ -98,14 +95,17 @@ fun ScannerView(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Camera permission is required to scan QR codes",
+                text = CAMERA_OFF_TITLE,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = CAMERA_OFF_TEXT,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                Text("Grant Permission")
-            }
         }
     }
 }
