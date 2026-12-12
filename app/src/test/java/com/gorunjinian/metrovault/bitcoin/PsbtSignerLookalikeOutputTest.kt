@@ -96,7 +96,7 @@ class PsbtSignerLookalikeOutputTest {
     private fun refusals(psbt: Psbt): List<InputSigningRefusal> {
         val result = sign(psbt)
         assertTrue("a signature was released: $result", result is Either.Left)
-        return (result as Either.Left).value
+        return (result as Either.Left).value.inputs
     }
 
     @Test
@@ -137,7 +137,7 @@ class PsbtSignerLookalikeOutputTest {
         val result = sign(psbt(payee, change, anchor))
 
         assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.psbt.inputs[0].partialSigs.isNotEmpty())
+        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
     }
 
     @Test
@@ -157,7 +157,7 @@ class PsbtSignerLookalikeOutputTest {
         val result = sign(psbt(payee, change, v2))
 
         assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.psbt.inputs[0].partialSigs.isNotEmpty())
+        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
     }
 
     @Test
@@ -173,6 +173,6 @@ class PsbtSignerLookalikeOutputTest {
         val result = sign(psbt(payee, change, opReturn, bareMultisig))
 
         assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.psbt.inputs[0].partialSigs.isNotEmpty())
+        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
     }
 }

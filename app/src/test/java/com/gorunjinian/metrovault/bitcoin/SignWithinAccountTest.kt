@@ -2,7 +2,9 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.ByteVector
@@ -22,6 +24,8 @@ import com.gorunjinian.vaultovich.PublicKey
 import com.gorunjinian.vaultovich.Satoshi
 import com.gorunjinian.vaultovich.Script
 import com.gorunjinian.vaultovich.ScriptElt
+import com.gorunjinian.vaultovich.ScriptWitness
+import com.gorunjinian.vaultovich.SigHash
 import com.gorunjinian.vaultovich.TaprootBip32DerivationPath
 import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.TxId
@@ -36,14 +40,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A single-sig wallet signs only its own coins: keys on its own receive and change branches, in
- * the script its address type makes for them.
+ * A single-sig wallet signs only its own coins, all or nothing. Every input must be a coin of this
+ * wallet: it names exactly one key of this seed, on the wallet's own receive or change branch,
+ * and the coin's script (P2WPKH) pays that key. Every such input is signed; when any input is not
+ * one, nothing is, and the refusal names it.
  *
  * One seed can hold many wallets (accounts, address types) and be a multisig cosigner elsewhere,
  * and a PSBT that declares a path under the seed's fingerprint used to be signed with whatever key
- * that path gave: another account, a BIP-86 or BIP-44 key from a BIP-84 wallet, the master key, or
- * a multisig cosigner key. Each is now refused with the key's path, and the wallet's own inputs in
- * the same PSBT are still signed.
+ * that path gave. Inputs that are not the wallet's used to be skipped while the rest were signed.
  *
  * Every case signs within the scope `WalletSigningService.signSingleSig` passes to the signer
  * ([WalletSigningService.singleSigScope]); the call itself takes base64, which these JVM tests
@@ -73,8 +77,9 @@ class SignWithinAccountTest {
         witnessScript: List<ScriptElt>? = null,
         taprootClaim: Pair<XonlyPublicKey, TaprootBip32DerivationPath>? = null,
         unknown: List<DataEntry> = emptyList(),
+        sighashType: Int? = null,
     ) = Input.WitnessInput.PartiallySignedWitnessInput(
-        prevTx.txOut[0], prevTx, null, emptyMap(), claims, redeemScript, witnessScript,
+        prevTx.txOut[0], prevTx, sighashType, emptyMap(), claims, redeemScript, witnessScript,
         emptySet(), emptySet(), emptySet(), emptySet(), null,
         taprootClaim?.let { mapOf(it) } ?: emptyMap(), taprootClaim?.first, unknown
     )
@@ -108,6 +113,12 @@ class SignWithinAccountTest {
         return prevTx to witnessInput(prevTx, declared?.let { claim(it, key(path)) } ?: emptyMap())
     }
 
+    /** A P2WPKH coin of someone else, declaring no key of this seed. */
+    private fun foreignSpend(salt: Long = 0): Pair<Transaction, Input> {
+        val prevTx = prevTx(Script.pay2wpkh(payee), salt)
+        return prevTx to witnessInput(prevTx, emptyMap())
+    }
+
     /**
      * A spend of the BIP-86 output of the key at [path], declared by its Taproot derivation (as a
      * Taproot wallet would), or as an ordinary key when [asBip32].
@@ -134,24 +145,32 @@ class SignWithinAccountTest {
             scope = WalletSigningService.singleSigScope(accountPath),
         )
 
-    private fun signedInputs(result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>): List<Int> =
-        (result as? Either.Right)?.value?.psbt?.inputs?.withIndex()
+    private fun signedInputs(result: Either<SigningRefusal, Psbt>): List<Int> =
+        (result as? Either.Right)?.value?.inputs?.withIndex()
             ?.filter { (_, input) -> input.partialSigs.isNotEmpty() || input.taprootKeySignature != null }
             ?.map { it.index } ?: emptyList()
 
-    private fun refusals(result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>): List<InputSigningRefusal> =
-        when (result) {
-            is Either.Left -> result.value
-            is Either.Right -> result.value.refusals
-        }
+    /** The refusal; fails when anything was signed. */
+    private fun refusal(label: String, result: Either<SigningRefusal, Psbt>): SigningRefusal {
+        assertTrue("$label: signed: $result", result is Either.Left)
+        return (result as Either.Left).value
+    }
 
-    /** Nothing is signed, and input 0 is refused naming [path]. */
-    private fun assertRefused(label: String, result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>, path: String) {
-        assertEquals("$label signed: $result", emptyList<Int>(), signedInputs(result))
-        val refusal = refusals(result).singleOrNull()
-        assertTrue("$label: one refusal for input 0: ${refusals(result)}", refusal?.inputIndex == 0)
+    private fun refusals(result: Either<SigningRefusal, Psbt>): List<InputSigningRefusal> = refusal("", result).inputs
+
+    /** Nothing is signed, and input 0 alone is refused, naming [path]. */
+    private fun assertRefused(label: String, result: Either<SigningRefusal, Psbt>, path: String) {
+        val refusal = refusal(label, result).inputs.singleOrNull()
+        assertTrue("$label: one refusal for input 0: $result", refusal?.inputIndex == 0)
         assertTrue("$label: the refusal names $path: ${refusal?.message}", refusal!!.message.contains(path))
     }
+
+    /** Nothing is signed, and the whole PSBT is refused for an input that isn't native segwit. */
+    private fun assertUnsupported(label: String, result: Either<SigningRefusal, Psbt>) {
+        assertEquals(label, SigningRefusal(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL), refusal(label, result))
+    }
+
+    // ========== Own coins only ==========
 
     @Test
     fun anotherAccountsCoinIsRefused() {
@@ -159,8 +178,11 @@ class SignWithinAccountTest {
     }
 
     @Test
-    fun anotherAddressTypesCoinIsRefused() {
-        assertRefused("BIP-44", sign(psbt(p2pkhSpend("m/44'/0'/0'/0/0"))), "m/44'/0'/0'/0/0")
+    fun anotherAddressTypesKeyIsRefused() {
+        // A BIP-44 key, here in a P2WPKH coin: not on the wallet's branches
+        assertRefused("BIP-44 key", sign(psbt(p2wpkhSpend("m/44'/0'/0'/0/0"))), "m/44'/0'/0'/0/0")
+        // In its own script, the P2PKH coin is refused before keys are looked at
+        assertUnsupported("BIP-44 coin", sign(psbt(p2pkhSpend("m/44'/0'/0'/0/0"))))
     }
 
     @Test
@@ -181,8 +203,49 @@ class SignWithinAccountTest {
     }
 
     @Test
+    fun aCoinThatNamesNoKeyOfThisSeedIsRefused() {
+        // Someone else's coin, and one of ours that the PSBT declares no key for: no search of the
+        // wallet's addresses finds it
+        for ((label, spend) in listOf("foreign" to foreignSpend(), "undeclared" to p2wpkhSpend("m/84'/0'/0'/1/2", declared = null))) {
+            assertEquals(label, listOf(InputSigningRefusal.NotThisWallet(0)), refusals(sign(psbt(spend))))
+        }
+    }
+
+    @Test
+    fun oneCoinThatIsNotTheWalletsRefusesTheWholeTransaction() {
+        // Input 0 is the wallet's own; input 1 is another account's, or someone else's
+        for (other in listOf(p2wpkhSpend("m/84'/0'/1'/0/0", salt = 2), foreignSpend(salt = 2))) {
+            val result = sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/7", salt = 1), other))
+            assertEquals("$result", emptyList<Int>(), signedInputs(result))
+            assertEquals(listOf(1), refusals(result).map { it.inputIndex })
+        }
+    }
+
+    @Test
+    fun aKeyDeclaredAtAPathThatDoesNotDeriveItIsRefused() {
+        // Declared under account 0, where it doesn't derive; no sweep looks for it elsewhere
+        val result = sign(psbt(p2wpkhSpend("m/84'/0'/1'/0/3", declared = "m/84'/0'/0'/0/3")))
+        assertEquals(listOf(InputSigningRefusal.KeyMismatch(0, "m/84'/0'/0'/0/3")), refusals(result))
+    }
+
+    @Test
+    fun theWalletsOwnCoinDeclaredAtAnotherAccountIsRefused() {
+        // A coordinator that rewrote the account: the declared path is off the wallet's branches
+        val result = sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/3", declared = "m/84'/0'/5'/0/3")))
+        assertRefused("rewritten account", result, "m/84'/0'/5'/0/3")
+    }
+
+    @Test
+    fun ourKeyDeclaredOnSomeoneElsesScriptIsAKeyMismatch() {
+        // The coin pays someone else's key; the PSBT names one of ours for it
+        val prevTx = prevTx(Script.pay2wpkh(payee))
+        val result = sign(psbt(prevTx to witnessInput(prevTx, claim("m/84'/0'/0'/0/0"))))
+        assertEquals(listOf(InputSigningRefusal.KeyMismatch(0, "m/84'/0'/0'/0/0")), refusals(result))
+    }
+
+    @Test
     fun aMultisigCoinOfTheSameSeedIsRefused() {
-        // Permafrost has no multisig wallets: a PSBT that needs a multisig input signed is refused
+        // Permafrost has no multisig wallets: a P2WSH input refuses the whole PSBT
         val others = listOf(
             "legal winner thank year wave sausage worth useful legal winner thank yellow",
             "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
@@ -190,114 +253,41 @@ class SignWithinAccountTest {
         val path = "m/48'/0'/0'/2'/0/0"
         val witnessScript = Script.createMultiSigMofN(2, (others + key(path)).sortedBy { it.value.toHex() })
         val prevTx = prevTx(Script.pay2wsh(witnessScript))
-        val result = sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript)))
-        assertRefused("multisig", result, path)
-        // The message no longer sends the user to a multisig wallet
-        assertFalse(refusals(result).single().message, refusals(result).single().message.contains("multisig"))
-    }
-
-    @Test
-    fun aKeyDeclaredAtAPathThatDoesNotDeriveItIsNotSigned() {
-        // Declared under account 0, where it doesn't derive; no sweep looks for it elsewhere
-        val result = sign(psbt(p2wpkhSpend("m/84'/0'/1'/0/3", declared = "m/84'/0'/0'/0/3")))
-        assertEquals(emptyList<Int>(), signedInputs(result))
-        assertEquals(emptyList<InputSigningRefusal>(), refusals(result))
+        assertUnsupported("multisig", sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript))))
     }
 
     @Test
     fun theWalletsOwnKeyInAScriptItDoesNotMakeIsRefused() {
         val path = "m/84'/0'/0'/0/0"
-        assertRefused("P2PKH", sign(psbt(p2pkhSpend(path))), path)
+        assertUnsupported("P2PKH", sign(psbt(p2pkhSpend(path))))
 
         val witnessScript = Script.createMultiSigMofN(1, listOf(key(path)))
         val prevTx = prevTx(Script.pay2wsh(witnessScript))
-        assertRefused("P2WSH", sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript))), path)
+        assertUnsupported("P2WSH", sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript))))
 
         // The script a BIP-49 wallet would make for the same key
         val redeemScript = Script.pay2wpkh(key(path))
         val nestedPrevTx = prevTx(Script.pay2sh(redeemScript))
-        val nested = sign(psbt(nestedPrevTx to witnessInput(nestedPrevTx, claim(path), redeemScript = redeemScript)))
-        assertRefused("P2SH-P2WPKH", nested, path)
-        assertTrue(refusals(nested).single() is InputSigningRefusal.NotWalletScript)
+        assertUnsupported("P2SH-P2WPKH", sign(psbt(nestedPrevTx to witnessInput(nestedPrevTx, claim(path), redeemScript = redeemScript))))
     }
 
     @Test
     fun aTaprootInputIsNeverSigned() {
-        // Its Taproot (BIP-371) derivation is not read, so the input is none of the wallet's
-        val asTaproot = sign(psbt(p2trSpend("m/86'/0'/0'/0/0")))
-        assertEquals(emptyList<Int>(), signedInputs(asTaproot))
-        assertEquals(emptyList<InputSigningRefusal>(), refusals(asTaproot))
-
-        // Declared as one of the wallet's ordinary keys, the BIP-86 output of that key is refused as Taproot
-        val asBip32 = psbt(p2trSpend("m/84'/0'/0'/0/0", asBip32 = true))
-        val result = sign(asBip32)
-        assertEquals(emptyList<Int>(), signedInputs(result))
-        assertTrue("${refusals(result)}", refusals(result).single() is InputSigningRefusal.TaprootInput)
+        assertUnsupported("Taproot derivation", sign(psbt(p2trSpend("m/86'/0'/0'/0/0"))))
+        assertUnsupported("ordinary derivation", sign(psbt(p2trSpend("m/84'/0'/0'/0/0", asBip32 = true))))
     }
 
     @Test
-    fun anInputThatNamesTwoOfOurKeysIsSignedWithNeither() {
-        // A 1-of-2 of this wallet's key and account 1's, declaring both, in either order
-        val own = "m/84'/0'/0'/0/0"
-        val other = "m/84'/0'/1'/0/0"
-        val witnessScript = Script.createMultiSigMofN(1, listOf(key(own), key(other)).sortedBy { it.value.toHex() })
-        val prevTx = prevTx(Script.pay2wsh(witnessScript))
-        for (claims in listOf(claim(own) + claim(other), claim(other) + claim(own))) {
-            val result = sign(psbt(prevTx to witnessInput(prevTx, claims, witnessScript = witnessScript)))
-            assertEquals("$claims", emptyList<Int>(), signedInputs(result))
-            assertEquals("$claims", 1, refusals(result).size)
-        }
-    }
-
-    @Test
-    fun theWalletsOwnCoinDeclaredWithAForeignEntryFirstIsSignedWithItsOwnKeyOnly() {
-        // The first entry is account 1's key, which the scope refuses; the second is the wallet's
-        // own, which the script pays, and it signs
-        val own = "m/84'/0'/0'/0/0"
-        val prevTx = prevTx(Script.pay2wpkh(key(own)))
-        val result = sign(psbt(prevTx to witnessInput(prevTx, claim("m/84'/0'/1'/0/0") + claim(own))))
-        assertEquals("$result", listOf(0), signedInputs(result))
-        assertEquals(setOf(key(own)), (result as Either.Right).value.psbt.inputs[0].partialSigs.keys)
-        assertEquals(emptyList<InputSigningRefusal>(), refusals(result))
-    }
-
-    @Test
-    fun theFirstWalletBranchKeyListedIsTriedEvenWhenTheScriptDoesNotPayIt() {
-        // The coin pays the wallet's key at /0/0. Listed first, a second wallet-branch key (/0/1)
-        // that no script of the input references passes the scope (SingleSigSigningScope's
-        // foreignScriptRefusal returns null for it), so it is picked and vaultovich refuses the
-        // input. Listed second, the coin's own key is picked and the input signs.
-        val own = "m/84'/0'/0'/0/0"
-        val other = "m/84'/0'/0'/0/1"
-        val prevTx = prevTx(Script.pay2wpkh(key(own)))
-
-        val otherFirst = sign(psbt(prevTx to witnessInput(prevTx, claim(other) + claim(own))))
-        assertEquals("$otherFirst", emptyList<Int>(), signedInputs(otherFirst))
-        assertEquals(listOf(InputSigningRefusal.KeyMismatch(0)), refusals(otherFirst))
-
-        val ownFirst = sign(psbt(prevTx to witnessInput(prevTx, claim(own) + claim(other))))
-        assertEquals("$ownFirst", listOf(0), signedInputs(ownFirst))
-        assertEquals(setOf(key(own)), (ownFirst as Either.Right).value.psbt.inputs[0].partialSigs.keys)
-    }
-
-    @Test
-    fun ourKeyDeclaredOnSomeoneElsesScriptIsStillAKeyMismatch() {
-        // The script does not contain our key at all: the signer's own refusal says so
-        val prevTx = prevTx(Script.pay2wpkh(payee))
-        val result = sign(psbt(prevTx to witnessInput(prevTx, claim("m/84'/0'/0'/0/0"))))
-
-        assertEquals(emptyList<Int>(), signedInputs(result))
-        assertTrue("${refusals(result)}", refusals(result).single() is InputSigningRefusal.KeyMismatch)
-    }
-
-    @Test
-    fun theWalletsOwnInputsAreStillSignedBesideARefusedOne() {
-        val result = sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/7", salt = 1), p2wpkhSpend("m/84'/0'/1'/0/0", salt = 2)))
-
-        assertEquals("$result", listOf(0), signedInputs(result))
-        val refusal = refusals(result).single()
-        assertEquals(1, refusal.inputIndex)
-        assertTrue(refusal.message, refusal.message.contains("m/84'/0'/1'/0/0"))
+    fun anAlreadyFinalizedInputIsRefused() {
+        // Its signature was made elsewhere: the wallet can't sign every input
+        val prevTx = prevTx(Script.pay2wpkh(payee), salt = 2)
+        val finalized = Input.WitnessInput.FinalizedWitnessInput(
+            prevTx.txOut[0], prevTx, ScriptWitness(listOf(ByteVector("30"), payee.value)), null,
+            emptySet(), emptySet(), emptySet(), emptySet(), emptyList()
+        )
+        val result = sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/0", salt = 1), prevTx to finalized))
+        assertEquals("$result", emptyList<Int>(), signedInputs(result))
+        assertEquals(listOf(InputSigningRefusal.AlreadyFinalized(1)), refusals(result))
     }
 
     @Test
@@ -308,16 +298,70 @@ class SignWithinAccountTest {
             p2wpkhSpend("m/84'/0'/1'/1/5", salt = 3),
         ))
         assertEquals(3, refusals(result).size)
-        val text = InputSigningRefusal.describe(refusals(result))
+        val text = refusal("three inputs", result).message
         assertTrue(text, text.startsWith("Inputs #0 to #2: These inputs need keys"))
         assertTrue(text, text.contains("m/84'/0'/1'/0/0"))
         assertFalse(text, text.contains("\n"))
     }
 
+    // ========== Several keys of this seed in one input ==========
+
     @Test
-    fun theWalletStillSignsItsOwnCoins() {
+    fun anInputThatNamesTwoKeysOfThisSeedIsRefusedInEitherOrder() {
+        // The coin pays the wallet's key at /0/0. Before, a second wallet-branch key listed first
+        // was picked and vaultovich refused the input, while the other order signed.
+        val own = "m/84'/0'/0'/0/0"
+        val prevTx = prevTx(Script.pay2wpkh(key(own)))
+        for (other in listOf("m/84'/0'/0'/0/1", "m/84'/0'/1'/0/0")) {
+            for (claims in listOf(claim(other) + claim(own), claim(own) + claim(other))) {
+                val result = sign(psbt(prevTx to witnessInput(prevTx, claims)))
+                assertEquals("$other: ${claims.values}", listOf(InputSigningRefusal.SeveralKeys(0)), refusals(result))
+            }
+        }
+    }
+
+    @Test
+    fun anEntryOfThisSeedsFingerprintThatDoesNotDeriveStillCountsAsAKey() {
+        // The coin's own key, plus an entry under this seed's fingerprint whose path gives another key
+        val own = "m/84'/0'/0'/0/0"
+        val prevTx = prevTx(Script.pay2wpkh(key(own)))
+        val bogus = claim("m/84'/0'/0'/0/5", pub = payee)
+        val result = sign(psbt(prevTx to witnessInput(prevTx, claim(own) + bogus)))
+        assertEquals(listOf(InputSigningRefusal.SeveralKeys(0)), refusals(result))
+    }
+
+    @Test
+    fun anotherSeedsKeyBesideTheWalletsOwnIsNotCounted() {
+        // Only entries under this seed's fingerprint name keys of this seed
+        val own = "m/84'/0'/0'/0/0"
+        val prevTx = prevTx(Script.pay2wpkh(key(own)))
+        val strangers = mapOf(payee to KeyPathWithMaster(fingerprint xor 1L, KeyPath("m/84'/0'/0'/0/9")))
+        val result = sign(psbt(prevTx to witnessInput(prevTx, strangers + claim(own))))
+        assertEquals(listOf(0), signedInputs(result))
+    }
+
+    // ========== Sighash ==========
+
+    @Test
+    fun anySighashTypeButAllIsRefusedBeforeSigning() {
+        val own = "m/84'/0'/0'/0/0"
+        val prevTx = prevTx(Script.pay2wpkh(key(own)))
+        for (type in listOf(SigHash.SIGHASH_NONE, SigHash.SIGHASH_SINGLE, SigHash.SIGHASH_ALL or SigHash.SIGHASH_ANYONECANPAY, 0x00, 0x41, -1)) {
+            val result = sign(psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = type)))
+            assertEquals("0x${type.toUInt().toString(16)}", listOf(InputSigningRefusal.SighashNotAllowed(0, type)), refusals(result))
+        }
+        // SIGHASH_ALL stated outright, as Sparrow writes it, signs
+        assertEquals(listOf(0), signedInputs(sign(psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)))))
+    }
+
+    // ========== What is signed ==========
+
+    @Test
+    fun theWalletSignsEveryInputOfItsOwn() {
         assertEquals(listOf(0), signedInputs(sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/0")))))
         assertEquals(listOf(0), signedInputs(sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/7")))))
+        val both = sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/0", salt = 1), p2wpkhSpend("m/84'/0'/0'/1/7", salt = 2)))
+        assertEquals(listOf(0, 1), signedInputs(both))
     }
 
     @Test
@@ -335,19 +379,5 @@ class SignWithinAccountTest {
         val account = "m/84'/1'/0'"
         assertEquals(listOf(0), signedInputs(sign(psbt(p2wpkhSpend("$account/0/0")), account)))
         assertRefused("testnet account 1", sign(psbt(p2wpkhSpend("m/84'/1'/1'/0/0")), account), "m/84'/1'/1'/0/0")
-    }
-
-    @Test
-    fun theWalletsOwnCoinIsSignedOnlyWhenItsDerivationNamesItsKey() {
-        // A coordinator that rewrote the account: the declared path doesn't derive the key, and no
-        // sweep of other accounts finds it, so nothing is signed
-        val swept = sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/3", declared = "m/84'/0'/5'/0/3")))
-        assertEquals(emptyList<Int>(), signedInputs(swept))
-        assertEquals(emptyList<InputSigningRefusal>(), refusals(swept))
-
-        // No derivation entry: no search of the wallet's addresses finds it either
-        val lookedUp = sign(psbt(p2wpkhSpend("m/84'/0'/0'/1/2", declared = null)))
-        assertEquals(emptyList<Int>(), signedInputs(lookedUp))
-        assertEquals(emptyList<InputSigningRefusal>(), refusals(lookedUp))
     }
 }

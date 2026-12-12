@@ -48,13 +48,13 @@ class ScanPSBTViewModelTest {
 
     @Test
     fun missingPreviousTransactionsPointToSparrowsKruxImport() {
-        val missing = failure(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.KeyMismatch(1))
+        val missing = failure(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.NotThisWallet(1))
         assertTrue(missing.missesPreviousTransactions)
         assertTrue(missing.reviewMessage.startsWith("Refused.\n\n"))
         assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Krux pane" in missing.reviewMessage)
         assertFalse("offers no override", "anyway" in missing.reviewMessage.lowercase())
 
-        for (other in listOf(failure(InputSigningRefusal.KeyMismatch(0)), failure())) {
+        for (other in listOf(failure(InputSigningRefusal.NotThisWallet(0)), failure())) {
             assertFalse(other.missesPreviousTransactions)
             assertEquals("Refused.", other.reviewMessage)
         }

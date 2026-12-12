@@ -25,7 +25,6 @@ import com.gorunjinian.metrovault.core.qr.QRDensity
 import com.gorunjinian.metrovault.core.ui.components.QrFrameCounter
 import com.gorunjinian.metrovault.core.ui.components.QrPlaybackControls
 import com.gorunjinian.metrovault.core.ui.components.rememberQrPlayback
-import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 
 /**
  * Display component for signed PSBT QR codes.
@@ -49,7 +48,6 @@ fun SignedPSBTDisplay(
     title: String = "Transaction Signed",
     qrDescription: String = "Signed PSBT QR Code",
     scanAnotherLabel: String = "Sign Another Transaction",
-    refusals: List<InputSigningRefusal> = emptyList(),
     onScanAnother: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -85,53 +83,6 @@ fun SignedPSBTDisplay(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
-            }
-        }
-
-        // Some inputs belong to this wallet but were refused, so what is on screen is only a
-        // PARTIAL signature. Without this the user would export it believing it complete, and only
-        // find out when their coordinator refuses to broadcast.
-        if (refusals.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_warning),
-                        contentDescription = "Warning",
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (refusals.size == 1) "1 Input Not Signed" else "${refusals.size} Inputs Not Signed",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "This transaction is only partially signed and cannot be broadcast as-is.",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    refusals.forEach { refusal ->
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = refusal.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
             }
         }
 

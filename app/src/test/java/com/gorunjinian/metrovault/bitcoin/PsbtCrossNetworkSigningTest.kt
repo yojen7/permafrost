@@ -1,6 +1,8 @@
 package com.gorunjinian.metrovault.bitcoin
 
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
+import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.ByteVector32
@@ -22,17 +24,20 @@ import com.gorunjinian.vaultovich.TxId
 import com.gorunjinian.vaultovich.TxIn
 import com.gorunjinian.vaultovich.TxOut
 import com.gorunjinian.vaultovich.utils.Either
+import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
- * A wallet signs only with keys of its own network.
+ * A wallet signs only for its own network.
  *
  * A transaction carries no network tag, so a signature made by a testnet wallet for the same
  * seed's `m/84'/0'/…` key is valid on mainnet, while the review screen renders every address as
  * `tb1…`. The signer used to derive whatever path the PSBT declared under the wallet's
- * fingerprint. A key on the other network's coin type is not used now.
+ * fingerprint. A PSBT that names a key of this seed on the other network's coin type is now
+ * refused whole, with a message that says which network it is for.
  */
 class PsbtCrossNetworkSigningTest {
 
@@ -74,6 +79,10 @@ class PsbtCrossNetworkSigningTest {
         return psbtSpending(prevTx, input)
     }
 
+    private fun sign(psbt: Psbt, accountPath: String, isTestnet: Boolean) = PsbtSigner.signParsedPsbt(
+        psbt, master, isTestnet = isTestnet, scope = SingleSigSigningScope(KeyPath(accountPath), ScriptType.P2WPKH),
+    )
+
     private fun signatureCount(psbt: Psbt, accountPath: String, scriptType: ScriptType, isTestnet: Boolean): Int {
         val path = KeyPath(accountPath)
         val result = PsbtSigner.signParsedPsbt(
@@ -81,7 +90,7 @@ class PsbtCrossNetworkSigningTest {
         )
         return when (result) {
             is Either.Left -> 0
-            is Either.Right -> result.value.psbt.inputs.sumOf { input ->
+            is Either.Right -> result.value.inputs.sumOf { input ->
                 input.partialSigs.size + (if (input.taprootKeySignature != null) 1 else 0)
             }
         }
@@ -92,12 +101,32 @@ class PsbtCrossNetworkSigningTest {
         // The input is a real mainnet coin; the testnet review screen shows its address as tb1…
         val psbt = p2wpkhSpend("m/84'/0'/0'/0/0")
         assertEquals(0, signatureCount(psbt, "m/84'/1'/0'", ScriptType.P2WPKH, isTestnet = true))
+        assertEquals(Either.Left(SigningRefusal(SigningGate.MAINNET_PSBT)), sign(psbt, "m/84'/1'/0'", isTestnet = true))
     }
 
     @Test
     fun mainnetWalletDoesNotSignForTheSameSeedsTestnetKey() {
+        // The review screen shows the testnet PSBT's addresses as bc1…; the refusal says why
         val psbt = p2wpkhSpend("m/84'/1'/0'/0/0")
         assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
+        assertEquals(Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(psbt, "m/84'/0'/0'", isTestnet = false))
+        assertTrue(SigningGate.TESTNET_PSBT.startsWith("This transaction is for testnet"))
+    }
+
+    @Test
+    fun anotherSeedsKeysOnTheOtherNetworkAreNotThisWalletsCoins() {
+        // Only this seed's keys say which network a PSBT is for: another seed's testnet coin is
+        // refused as not this wallet's
+        val stranger = DeterministicWallet.generate(ByteArray(32) { 3 })
+        val key = stranger.derivePrivateKey(KeyPath("m/84'/1'/0'/0/0")).publicKey
+        val prevTx = prevTx(Script.pay2wpkh(key))
+        val input = Input.WitnessInput.PartiallySignedWitnessInput(
+            prevTx.txOut[0], prevTx, null, emptyMap(),
+            mapOf(key to KeyPathWithMaster(BitcoinUtils.computeFingerprintLong(stranger.publicKey), KeyPath("m/84'/1'/0'/0/0"))),
+            null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+        )
+        val result = sign(psbtSpending(prevTx, input), "m/84'/0'/0'", isTestnet = false)
+        assertEquals(listOf(InputSigningRefusal.NotThisWallet(0)), (result as Either.Left).value.inputs)
     }
 
     @Test
@@ -109,8 +138,10 @@ class PsbtCrossNetworkSigningTest {
     @Test
     fun ourKeyDeclaredUnderTheOtherCoinTypeIsNotSigned() {
         // The coordinator rewrote the coin type of one of our mainnet keys: the declared path does
-        // not derive the declared key, and no sweep looks for it elsewhere (P1)
+        // not derive the declared key, and no sweep looks for it elsewhere (P1). It names the
+        // other network, so that is the refusal.
         val psbt = p2wpkhSpend(keyPath = "m/84'/0'/0'/0/3", declaredPath = "m/84'/1'/0'/0/3")
         assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
+        assertEquals(Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(psbt, "m/84'/0'/0'", isTestnet = false))
     }
 }

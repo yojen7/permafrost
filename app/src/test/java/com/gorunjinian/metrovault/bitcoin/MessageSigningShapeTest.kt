@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.bitcoin
 
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
@@ -24,6 +25,7 @@ import com.gorunjinian.vaultovich.Satoshi
 import com.gorunjinian.vaultovich.Script
 import com.gorunjinian.vaultovich.ScriptElt
 import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.vaultovich.SignPolicy
 import com.gorunjinian.vaultovich.Transaction
 import com.gorunjinian.vaultovich.TxId
 import com.gorunjinian.vaultovich.TxIn
@@ -39,8 +41,8 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * Sign PSBT's refusal of a BIP-322 `to_sign`, by its shape rather than by the PSBT's message field,
- * which a coordinator can leave out. `Wallet.signPsbt` refuses whatever [MessageSigningShape]
- * matches: Permafrost signs no messages. Below that, the signer signs either.
+ * which a coordinator can leave out. The signing gate (`SigningGate`) refuses whatever
+ * [MessageSigningShape] matches: Permafrost signs no messages. Below that, vaultovich signs either.
  */
 class MessageSigningShapeTest {
 
@@ -101,18 +103,25 @@ class MessageSigningShapeTest {
         psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
+    /** What vaultovich itself makes of input 0 of [psbt], signed with the wallet's receive key. */
+    private fun librarySigns(psbt: Psbt): Psbt? {
+        val key = master.derivePrivateKey(receiveKey.second.keyPath).privateKey
+        return (psbt.sign(key, 0, SignPolicy(trustWitnessUtxo = true)) as? Either.Right)?.value?.psbt
+    }
+
     @Test
     fun anUnlabeledMessageRequestIsRefusedBySignPsbt() {
         val request = messageRequest(labeled = false)
         assertNull("premise: without its label it reads as a transaction", Bip322.parseMessagePsbt(request, chain))
-        // The signer itself would sign it, and the signature is a BIP-322 signature for the message
-        val signed = sign(request)
-        assertTrue("premise: the signer signs it: $signed", signed is Either.Right)
-        val signature = Bip322.signatureFromSignedMessagePsbt((signed as Either.Right).value.psbt)
+        // vaultovich would sign it, and the signature is a BIP-322 signature for the message
+        val signed = librarySigns(request)
+        assertNotNull("premise: vaultovich signs it", signed)
+        val signature = Bip322.signatureFromSignedMessagePsbt(signed!!)
         assertNotNull(signature)
         assertTrue(Bip322.verifySimple(address, message, signature!!, chain))
 
         assertTrue(MessageSigningShape.matches(request))
+        assertEquals(Either.Left(SigningRefusal(MessageSigningShape.REFUSAL)), sign(request))
     }
 
     @Test
@@ -134,12 +143,11 @@ class MessageSigningShapeTest {
         val toSign = base.copy(version = 2, txIn = base.txIn + TxIn(OutPoint(coinTx.txid, 0L), ByteVector.empty, 0L))
         val request = psbt(toSign, listOf(witnessInput(toSpend.txOut[0], receiveKey, toSpend), witnessInput(coin, null, coinTx)))
 
-        // Every input carries its previous transaction, so the signer signs ours
-        val signed = sign(request)
-        assertTrue("premise: the signer signs it: $signed", signed is Either.Right)
-        assertEquals(1, (signed as Either.Right).value.psbt.inputs[0].partialSigs.size)
+        // vaultovich would sign ours
+        assertEquals(1, librarySigns(request)?.inputs?.get(0)?.partialSigs?.size)
 
         assertTrue(MessageSigningShape.matches(request))
+        assertEquals(Either.Left(SigningRefusal(MessageSigningShape.REFUSAL)), sign(request))
     }
 
     @Test

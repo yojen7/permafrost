@@ -82,7 +82,6 @@ fun ScanPSBTScreen(
                     signedQRResult = stage.qr,
                     isLoading = stage.isDrawingQr,
                     errorMessage = stage.error,
-                    refusals = stage.signing.refusals,
                     onScanAnother = viewModel::scanAgain,
                     onDone = onBack
                 )

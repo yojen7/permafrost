@@ -1,7 +1,10 @@
 package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
+import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
+import com.gorunjinian.metrovault.domain.service.psbt.TransactionValidity
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.ByteVector32
@@ -24,6 +27,7 @@ import com.gorunjinian.vaultovich.TxIn
 import com.gorunjinian.vaultovich.TxOut
 import com.gorunjinian.vaultovich.utils.Either
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
@@ -73,9 +77,9 @@ class PsbtSignerTransactionValidityTest {
         psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
-    private fun refusalsWithNothingSigned(result: Either<List<InputSigningRefusal>, PsbtSigner.ParsedSigningResult>): List<InputSigningRefusal> {
+    private fun refusalsWithNothingSigned(result: Either<SigningRefusal, Psbt>): List<InputSigningRefusal> {
         assertTrue("a signature was released: $result", result is Either.Left)
-        return (result as Either.Left).value
+        return (result as Either.Left).value.inputs
     }
 
     @Test
@@ -132,17 +136,18 @@ class PsbtSignerTransactionValidityTest {
         val result = sign(psbt(listOf(a), listOf(input(a, 0)), listOf(TxOut(Satoshi(99_000), payee))))
 
         assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.psbt.inputs[0].partialSigs.isNotEmpty())
+        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
     }
 
     @Test
-    fun aMessageSigningPsbtWithZeroAmountsStillSigns() {
-        // The shape of a BIP-322 to_sign transaction: a 0-sat input and a 0-sat OP_RETURN output
+    fun zeroAmountsAreNotInvalidButAMessageSigningPsbtIsRefusedAsOne() {
+        // The shape of a BIP-322 to_sign transaction: a 0-sat input and a 0-sat OP_RETURN output.
+        // Nothing here rules it out; the signing gate refuses it as a message-signing request.
         val toSpend = prevTx(0, 0)
         val opReturn = TxOut(Satoshi(0), listOf(OP_RETURN))
-        val result = sign(psbt(listOf(toSpend), listOf(input(toSpend, 0)), listOf(opReturn)))
+        val psbt = psbt(listOf(toSpend), listOf(input(toSpend, 0)), listOf(opReturn))
 
-        assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.psbt.inputs[0].partialSigs.isNotEmpty())
+        assertNull(TransactionValidity.invalidReason(psbt))
+        assertEquals(Either.Left(SigningRefusal(MessageSigningShape.REFUSAL)), sign(psbt))
     }
 }

@@ -41,8 +41,8 @@ same.
   refusal says how to get them from Sparrow (import the keystore through its
   Krux pane).
 - Multisig: no multisig wallets, cosigners, setup imports or exports, and no
-  saved-keys manager. A stored multisig record is refused, and an input that
-  needs several signatures is not signed.
+  saved-keys manager. A stored multisig record is refused, and so is a PSBT
+  with an input that needs several signatures.
 - Account types other than BIP-84: no BIP-44 or BIP-49 wallets, no address
   type switch and no start-index setting. A stored record with another path is
   refused, and so is a PSBT with an input that isn't single-key native segwit
@@ -51,9 +51,13 @@ same.
 - Saved passphrases: a BIP-39 passphrase is never stored. A wallet with one
   asks for it each time it opens, and a passphrase that gives another master
   fingerprint than the one recorded at import is refused, naming both.
-- Signing extras: only inputs whose key derivation names this seed under the
-  wallet's own account are signed. No Finalize, no raw-transaction view and
-  no message signing.
+- Partial signing: a PSBT is signed only when every input is a coin of the
+  open wallet (its key derivation names exactly one key of this seed, on the
+  wallet's receive or change branch, and the coin pays that key), and then
+  every input is signed. Otherwise nothing is signed and the reason is shown.
+  No payjoin or coinjoin, and no input already finalized elsewhere.
+- Signing extras: no Finalize, no raw-transaction view and no message
+  signing.
 - Scanning anything but a PSBT: the scanner reads PSBTs only (base64 or hex
   text, `ur:crypto-psbt`, `ur:psbt`, `ur:bytes`). No SeedQR, CompactSeedQR or
   `ur:crypto-bip39` import, no BBQr, no `p1/n` parts, no Key Check. A signed

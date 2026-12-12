@@ -9,50 +9,34 @@ import com.gorunjinian.vaultovich.Psbt
  * the BIP-143 fee attack (CVE-2020-14199), applied to the whole transaction rather than to the one
  * input being signed.
  *
- * A segwit v0 or legacy signature commits to the amount of its own input at most, so the fee shown,
- * worked out from the amount every input declares, holds only if each of those amounts is proven.
- * vaultovich's policy demands the previous transaction of the input it signs, and that is not
- * enough. A coordinator can present one of our coins as someone else's (a witness UTXO that lies
- * about its script and amount, or no UTXO data at all): it is skipped as not ours, and the fee is
- * computed from its false amount. Two rounds over the same transaction, each disguising the other
- * coin, yield two signatures that combine into a valid transaction paying whatever the disguise
- * hid. So once an input is signed in a multi-input transaction, *every* input must carry a previous
+ * A segwit v0 signature commits to the amount of its own input only, so the fee shown, worked out
+ * from the amount every input declares, holds only if each of those amounts is proven. A
+ * coordinator that lies about one coin's amount in one signing round and about the other's in a
+ * second gets two signatures that combine into a valid transaction paying whatever the lies hid.
+ * So a transaction of several inputs is signed only when *every* input carries a previous
  * transaction whose txid is the one its outpoint spends.
  *
- * A single input needs no such rule: its signature commits to the only amount there is. Permafrost
- * signs no Taproot input, and doesn't read other signers' Taproot inputs as exempt either.
+ * A single input needs no such rule: its signature commits to the only amount there is.
  */
 internal object FeeVerification {
 
     /**
      * A [InputSigningRefusal.MissingPreviousTransaction] for each input of [psbt] whose amount is not
-     * proven, when the inputs being signed require that: [signed], plus any input already refused
-     * for its own missing previous transaction (one we would otherwise sign). Empty for a single
-     * input, or when every amount is proven. Inputs already in
-     * [refusals] for this reason are not repeated.
+     * proven. Empty for a single input, or when every amount is proven.
      */
-    fun missingPreviousTransactions(
-        psbt: Psbt,
-        signed: List<Int>,
-        refusals: List<InputSigningRefusal>,
-    ): List<InputSigningRefusal> {
-        val refused = refusals.filterIsInstance<InputSigningRefusal.MissingPreviousTransaction>().map { it.inputIndex }
-        return unprovenInputs(psbt, signed + refused)
-            .filter { it !in refused }
-            .map { InputSigningRefusal.MissingPreviousTransaction(it) }
-    }
+    fun missingPreviousTransactions(psbt: Psbt): List<InputSigningRefusal> =
+        unprovenInputs(psbt).map { InputSigningRefusal.MissingPreviousTransaction(it) }
 
     /**
      * Whether the fee worked out from the inputs' declared amounts can be shown as fact, i.e. no
-     * signature of ours can end up in a transaction with a different fee. Which inputs are ours is
-     * not known here, so every input counts as one we might sign: the fee is unverifiable when there
-     * are several inputs and one does not prove its amount.
+     * signature of ours can end up in a transaction with a different fee: there is one input, or
+     * every input proves its amount.
      */
-    fun isFeeVerifiable(psbt: Psbt): Boolean = unprovenInputs(psbt, psbt.inputs.indices.toList()).isEmpty()
+    fun isFeeVerifiable(psbt: Psbt): Boolean = unprovenInputs(psbt).isEmpty()
 
-    /** The inputs whose amount must be proven, given the inputs [signing], but is not. */
-    private fun unprovenInputs(psbt: Psbt, signing: List<Int>): List<Int> {
-        if (psbt.inputs.size < 2 || signing.isEmpty()) return emptyList()
+    /** The inputs whose amount must be proven, there being several, but is not. */
+    private fun unprovenInputs(psbt: Psbt): List<Int> {
+        if (psbt.inputs.size < 2) return emptyList()
         return psbt.inputs.indices.filterNot { provesAmount(psbt, it) }
     }
 

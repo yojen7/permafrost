@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.data.model.PsbtDetails
-import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningResult
 import com.gorunjinian.vaultovich.DeterministicWallet
 import com.gorunjinian.vaultovich.utils.Either
@@ -20,17 +20,17 @@ import com.gorunjinian.vaultovich.utils.Either
 class PsbtService {
 
     /**
-     * Signs the inputs of a PSBT that name this seed's keys in their BIP-174 derivation entries,
-     * within [scope]; see [PsbtSigner.signPsbt].
+     * Signs every input of a PSBT, each a coin of the wallet [scope] describes, or none; see
+     * [PsbtSigner.signPsbt].
      *
-     * @return the signed PSBT, or the per-input refusals that prevented signing
+     * @return the signed PSBT, or why nothing was signed
      */
     fun signPsbt(
         psbtBase64: String,
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
-    ): Either<List<InputSigningRefusal>, SigningResult> =
+    ): Either<SigningRefusal, SigningResult> =
         PsbtSigner.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope)
 
     /**
