@@ -25,17 +25,21 @@ object SystemCredentialPrompt : CredentialPrompt {
 
     // Main thread only
     private var activity: Activity? = null
-    private var showing: CancellationSignal? = null
+    // Ends the prompt showing, if any: cancels it and answers CANCELLED
+    private var endShowing: (() -> Unit)? = null
 
     /** From the activity's onResume. */
     fun attach(activity: Activity) {
         this.activity = activity
     }
 
-    /** From the activity's onPause: cancels a prompt that is showing. */
+    /**
+     * From the activity's onPause: cancels a prompt that is showing, and answers CANCELLED for it at
+     * once rather than waiting for the system to report the cancel.
+     */
     fun detach(activity: Activity) {
-        showing?.cancel()
-        showing = null
+        endShowing?.invoke()
+        endShowing = null
         if (this.activity === activity) this.activity = null
     }
 
@@ -44,10 +48,16 @@ object SystemCredentialPrompt : CredentialPrompt {
             val host = activity ?: return@withContext CredentialPrompt.Result.CANCELLED
             suspendCancellableCoroutine { cont ->
                 val signal = CancellationSignal()
-                showing = signal
+                var ended = false
                 fun end(result: CredentialPrompt.Result) {
-                    if (showing === signal) showing = null
+                    if (ended) return
+                    ended = true
+                    endShowing = null
                     if (cont.isActive) cont.resume(result)
+                }
+                endShowing = {
+                    signal.cancel()
+                    end(CredentialPrompt.Result.CANCELLED)
                 }
                 cont.invokeOnCancellation { signal.cancel() }
                 val callback = object : BiometricPrompt.AuthenticationCallback() {
