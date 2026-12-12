@@ -152,6 +152,15 @@ or (at your option) any later version (`GPL-3.0-or-later`). The full text is
 in [LICENSE.txt](./LICENSE.txt). It comes with no warranty, to the extent
 permitted by applicable law (sections 15 and 16 of the license).
 
+The libraries in the app are separate works under their own licenses. Besides
+the code carried in the app, named below, they are all under the Apache License,
+Version 2.0, as their published POMs say: AndroidX with Jetpack Compose and
+Material 3, the Kotlin standard library, kotlinx.coroutines and
+kotlinx.serialization, ACINQ's bitcoin-kmp and secp256k1-kmp, Guava's
+listenablefuture, JetBrains annotations and JSpecify. secp256k1-kmp's Android
+library holds libsecp256k1 (bitcoin-core/secp256k1, MIT License). The app shows
+no list of them: this section and [NOTICE](./NOTICE) are the notices.
+
 Permafrost's Bitcoin library is ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp),
 with [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) (Apache License 2.0). The few pieces of
 vaultovich it still uses are carried in `domain/bitcoin/carried` under vaultovich's Apache License

@@ -14,7 +14,7 @@ There is no warranty, to the extent permitted by applicable law. See sections
 15 and 16 of the license.
 
 The libraries Permafrost uses are separate works under their own licenses.
-The app lists them in About, Libraries Used.
+README.md lists them, in its License section; the app shows no list.
 
 The Bitcoin library is ACINQ's bitcoin-kmp, with secp256k1-kmp, under the
 Apache License 2.0. The files in
