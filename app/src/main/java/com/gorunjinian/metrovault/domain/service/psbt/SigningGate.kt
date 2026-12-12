@@ -3,12 +3,12 @@ package com.gorunjinian.metrovault.domain.service.psbt
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.PrivateKey
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.SigHash
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.PrivateKey
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.SigHash
+import fr.acinq.bitcoin.utils.Either
 
 /**
  * Whether the open wallet signs a PSBT: own coins only, all or nothing. Every input must be a coin
@@ -101,7 +101,7 @@ internal object SigningGate {
         if (input.isFinalized) return Either.Left(InputSigningRefusal.AlreadyFinalized(index))
         val key = scope.signingKey(index, input, master, fingerprint)
         if (key is Either.Left) return key
-        // vaultovich signs a P2WPKH input with SIGHASH_ALL, and refuses any other type
+        // Permafrost signs a P2WPKH input with SIGHASH_ALL only (the signing policy refuses any other type too)
         val sighashType = input.sighashType
         if (sighashType != null && sighashType != SigHash.SIGHASH_ALL) {
             return Either.Left(InputSigningRefusal.SighashNotAllowed(index, sighashType))

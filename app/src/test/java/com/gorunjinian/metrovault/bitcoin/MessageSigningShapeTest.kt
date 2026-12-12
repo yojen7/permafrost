@@ -4,37 +4,35 @@ import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.Bip322
-import com.gorunjinian.vaultovich.Block
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.DataEntry
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OP_RETURN
-import com.gorunjinian.vaultovich.OP_PUSHDATA
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.PublicKey
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptElt
-import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.SignPolicy
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.Bitcoin
+import fr.acinq.bitcoin.Block
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.psbt.DataEntry
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OP_RETURN
+import fr.acinq.bitcoin.OP_PUSHDATA
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.PublicKey
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.ScriptElt
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
@@ -42,7 +40,7 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 /**
  * Sign PSBT's refusal of a BIP-322 `to_sign`, by its shape rather than by the PSBT's message field,
  * which a coordinator can leave out. The signing gate (`SigningGate`) refuses whatever
- * [MessageSigningShape] matches: Permafrost signs no messages. Below that, vaultovich signs either.
+ * [MessageSigningShape] matches: Permafrost signs no messages. Below that, bitcoin-kmp signs either.
  */
 class MessageSigningShapeTest {
 
@@ -91,34 +89,36 @@ class MessageSigningShapeTest {
     /** A message-signing PSBT for [text] to [address], as Sparrow writes it, with its message field or without. */
     private fun messageRequest(labeled: Boolean, version: Long = 0, text: String = message): Psbt {
         val toSpend = toSpend(text)
-        val toSign = Bip322.toSign(toSpend).copy(version = version)
-        val label = DataEntry(ByteVector(byteArrayOf(Bip322.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)), ByteVector(text.encodeToByteArray()))
+        val toSign = Bip322Fixture.toSign(toSpend).copy(version = version)
+        val label = DataEntry(ByteVector(byteArrayOf(Bip322Fixture.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)), ByteVector(text.encodeToByteArray()))
         return psbt(toSign, listOf(witnessInput(toSpend.txOut[0], receiveKey)), if (labeled) listOf(label) else emptyList())
     }
 
     /** BIP-322's virtual funding transaction for [text] to [address]. */
-    private fun toSpend(text: String = message) = Bip322.toSpend(ByteVector(Script.write(Script.pay2wpkh(receiveKey.first))), text)
+    private fun toSpend(text: String = message) = Bip322Fixture.toSpend(ByteVector(Script.write(Script.pay2wpkh(receiveKey.first))), text)
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
         psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
-    /** What vaultovich itself makes of input 0 of [psbt], signed with the wallet's receive key. */
+    /** What bitcoin-kmp itself makes of input 0 of [psbt], signed with the wallet's receive key. */
     private fun librarySigns(psbt: Psbt): Psbt? {
         val key = master.derivePrivateKey(receiveKey.second.keyPath).privateKey
-        return (psbt.sign(key, 0, SignPolicy(trustWitnessUtxo = true)) as? Either.Right)?.value?.psbt
+        return (psbt.sign(key, 0) as? Either.Right)?.value?.psbt
     }
 
     @Test
     fun anUnlabeledMessageRequestIsRefusedBySignPsbt() {
         val request = messageRequest(labeled = false)
-        assertNull("premise: without its label it reads as a transaction", Bip322.parseMessagePsbt(request, chain))
-        // vaultovich would sign it, and the signature is a BIP-322 signature for the message
+        assertTrue(
+            "premise: without its label it reads as a transaction",
+            request.global.unknown.none { it.key[0] == Bip322Fixture.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE }
+        )
+        // bitcoin-kmp would sign it, and the signature is a BIP-322 signature for the message
         val signed = librarySigns(request)
-        assertNotNull("premise: vaultovich signs it", signed)
-        val signature = Bip322.signatureFromSignedMessagePsbt(signed!!)
-        assertNotNull(signature)
-        assertTrue(Bip322.verifySimple(address, message, signature!!, chain))
+        assertNotNull("premise: bitcoin-kmp signs it", signed)
+        assertEquals(Either.Right(address), Bitcoin.addressFromPublicKeyScript(chain, toSpend().txOut[0].publicKeyScript.toByteArray()))
+        assertTrue(Bip322Fixture.verifies(signed!!, toSpend()))
 
         assertTrue(MessageSigningShape.matches(request))
         assertEquals(Either.Left(SigningRefusal(MessageSigningShape.REFUSAL)), sign(request))
@@ -139,11 +139,11 @@ class MessageSigningShapeTest {
         val toSpend = toSpend()
         val coin = TxOut(Satoshi(10_000), Script.pay2wpkh(stranger))
         val coinTx = Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.One), 0L), ByteVector.empty, 0L)), listOf(coin), 0)
-        val base = Bip322.toSign(toSpend)
+        val base = Bip322Fixture.toSign(toSpend)
         val toSign = base.copy(version = 2, txIn = base.txIn + TxIn(OutPoint(coinTx.txid, 0L), ByteVector.empty, 0L))
         val request = psbt(toSign, listOf(witnessInput(toSpend.txOut[0], receiveKey, toSpend), witnessInput(coin, null, coinTx)))
 
-        // vaultovich would sign ours
+        // bitcoin-kmp would sign ours
         assertEquals(1, librarySigns(request)?.inputs?.get(0)?.partialSigs?.size)
 
         assertTrue(MessageSigningShape.matches(request))

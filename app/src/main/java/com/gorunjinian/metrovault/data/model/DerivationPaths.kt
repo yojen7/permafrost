@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
-import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 
 /**
  * Permafrost's one account type: BIP-84 native segwit, `m/84'/coin'/account'`, with coin type 0'

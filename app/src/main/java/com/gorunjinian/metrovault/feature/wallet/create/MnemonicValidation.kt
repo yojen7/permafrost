@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
-import com.gorunjinian.vaultovich.MnemonicCode
+import fr.acinq.bitcoin.MnemonicCode
 
 /**
  * BIP39 mnemonic validation (wordlist membership + checksum) shared by the

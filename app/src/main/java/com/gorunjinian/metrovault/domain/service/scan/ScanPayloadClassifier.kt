@@ -3,9 +3,7 @@ package com.gorunjinian.metrovault.domain.service.scan
 import com.gorunjinian.bcur.UR
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
-import com.gorunjinian.vaultovich.Bip322
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.psbt.Psbt
 import java.util.Base64
 
 /**
@@ -58,7 +56,7 @@ object ScanPayloadClassifier {
         // Permafrost signs no messages: a BIP-322 message-signing PSBT is refused here, and one
         // without the field by MessageSigningShape before signing
         val isMessageRequest = psbt.global.unknown.any {
-            it.key.size() == 1 && it.key[0] == Bip322.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE
+            it.key.size() == 1 && it.key[0] == PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE
         }
         if (isMessageRequest) return ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_UNSUPPORTED)
         return ScannedPayload.Psbt(Base64.getEncoder().encodeToString(bytes))
@@ -66,16 +64,11 @@ object ScanPayloadClassifier {
 
     /**
      * Reads a PSBT the way signing does (`PsbtUtils.parsePsbt`): one whose global xpubs fail
-     * vaultovich's strict check is read again without them, since signing never uses them. Some
+     * bitcoin-kmp's strict check is read again without them, since signing never uses them. Some
      * coordinators write those xpubs with metadata that disagrees with their path, such as a
      * depth-3 key recorded at a 4-level path. The scan keeps the original bytes.
      */
-    private fun readAsSigned(bytes: ByteArray): Psbt? {
-        val read = Psbt.read(bytes)
-        if (read is Either.Right) return read.value
-        val stripped = PsbtUtils.stripGlobalXpubs(bytes) ?: return null
-        return (Psbt.read(stripped) as? Either.Right)?.value
-    }
+    private fun readAsSigned(bytes: ByteArray): Psbt? = PsbtUtils.readPsbt(bytes)
 
     // ==================== Helpers ====================
 
@@ -91,6 +84,9 @@ object ScanPayloadClassifier {
 
     /** The UR types that carry a PSBT's bytes. */
     private val PSBT_UR_TYPES = setOf("crypto-psbt", "psbt", "bytes")
+
+    /** BIP-322's `PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE`: the message a message-signing PSBT commits to. */
+    private const val PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE: Byte = 0x09
 
     private const val PSBT_BASE64_PREFIX = "cHNidP"
     private const val PSBT_HEX_PREFIX = "70736274ff"

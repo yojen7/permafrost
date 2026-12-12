@@ -2,12 +2,12 @@ package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.PrivateKey
-import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.PrivateKey
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import fr.acinq.bitcoin.utils.Either
 
 /**
  * What a single-sig wallet signs: its own coins. A coin of the wallet is paid to one key on its

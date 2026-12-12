@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.DataEntry
-import com.gorunjinian.vaultovich.Psbt
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.psbt.DataEntry
+import fr.acinq.bitcoin.psbt.Psbt
 
 /**
  * Permafrost has no silent payments (BIP-352): it neither pays a silent-payment address nor spends
@@ -10,7 +10,7 @@ import com.gorunjinian.vaultovich.Psbt
  * refused whole by the signing gate ([SigningGate]), which the review asks before it offers Sign
  * and the signer again before it signs.
  *
- * vaultovich keeps these fields in each map's unknown entries, keyed by their type, so this reads
+ * bitcoin-kmp keeps these fields in each map's unknown entries, keyed by their type, so this reads
  * the key type of every global, input and output entry it did not otherwise recognize.
  */
 internal object SilentPaymentFieldGate {

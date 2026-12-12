@@ -49,7 +49,7 @@ android {
         buildConfigField("String", "SOURCE_COMMIT", "\"$sourceCommit\"")
         buildConfigField("String", "SOURCE_COMMIT_DATE", "\"$sourceCommitDate\"")
         buildConfigField("String", "SOURCE_TREE", "\"$sourceTree\"")
-        buildConfigField("String", "VAULTOVICH_VERSION", "\"${libs.versions.vaultovich.get()}\"")
+        buildConfigField("String", "BITCOIN_KMP_VERSION", "\"${libs.versions.bitcoin.kmp.get()}\"")
         buildConfigField("String", "SECP256K1_KMP_VERSION", "\"${libs.versions.secp256k1.get()}\"")
     }
 
@@ -228,10 +228,9 @@ dependencies {
     implementation(libs.lifecycle.process)
 
     // Bitcoin
-    // The bitcoin library, now extracted out of this app into its own repo. It brings
-    // secp256k1-kmp along as an `api` dependency; the JNI binding below is what
-    // supplies the native code that library links against.
-    implementation(libs.vaultovich)
+    // ACINQ's bitcoin-kmp, pinned. It brings secp256k1-kmp along as an `api` dependency; the
+    // JNI binding below is what supplies the native code that library links against. The few
+    // vaultovich additions Permafrost uses are carried in domain/bitcoin/carried.
     implementation(libs.bitcoin.kmp)
     implementation(kotlin("stdlib"))
     implementation(libs.secp256k1.android)

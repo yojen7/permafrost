@@ -3,26 +3,26 @@ package com.gorunjinian.metrovault.bitcoin
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.Crypto
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptElt
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.XonlyPublicKey
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.Crypto
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.ScriptElt
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.XonlyPublicKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -143,7 +143,7 @@ class PsbtAnalyzerFeeTest {
         // transactions leave the fee unverified, the size unknown, and the PSBT refused
         val coins = (0..1).map { index ->
             val internalKey = XonlyPublicKey(key("m/86'/0'/0'/0/$index"))
-            coin(Script.pay2tr(internalKey.outputKey(Crypto.TaprootTweak.NoScriptTweak).first), 100_000)
+            coin(Script.pay2tr(internalKey, Crypto.TaprootTweak.KeyPathTweak), 100_000)
         }
         val inputs = coins.map { coin ->
             Input.WitnessInput.PartiallySignedWitnessInput(
@@ -174,7 +174,7 @@ class PsbtAnalyzerFeeTest {
             coin(Script.pay2pkh(key), 100_000),
             coin(Script.pay2sh(Script.pay2wpkh(key)), 100_000),
             coin(Script.pay2wsh(Script.createMultiSigMofN(1, listOf(key))), 100_000),
-            coin(Script.pay2tr(XonlyPublicKey(key).outputKey(Crypto.TaprootTweak.NoScriptTweak).first), 100_000),
+            coin(Script.pay2tr(XonlyPublicKey(key), Crypto.TaprootTweak.KeyPathTweak), 100_000),
         )
         for (other in others) {
             val psbt = psbt(listOf(ours, other), listOf(p2wpkhInput(ours, 0, true), witnessInput(other)), listOf(199_000))

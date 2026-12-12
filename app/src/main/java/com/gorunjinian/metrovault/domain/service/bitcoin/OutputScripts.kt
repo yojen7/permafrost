@@ -1,24 +1,29 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.vaultovich.Bech32
-import com.gorunjinian.vaultovich.Bitcoin
-import com.gorunjinian.vaultovich.Block
-import com.gorunjinian.vaultovich.BlockHash
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.byteVector
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.Bech32
+import fr.acinq.bitcoin.Bitcoin
+import fr.acinq.bitcoin.Block
+import fr.acinq.bitcoin.BlockHash
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.OP_PUSHDATA
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.byteVector
+import fr.acinq.bitcoin.utils.Either
 
 /**
  * Output scripts and the addresses that stand for them, matched by script bytes.
  *
- * vaultovich names a script's address by its shape: its templates check how many bytes a push
- * carries, not the opcode that pushes them. So `OP_0 OP_PUSHDATA1 0x14 <20 bytes>` gets the same
+ * A script's nominal address is picked by its shape ([nominalAddressOf]): a standard template,
+ * whatever opcode pushes its hash or key. So `OP_0 OP_PUSHDATA1 0x14 <20 bytes>` gets the same
  * `bc1q…` address as the P2WPKH script `OP_0 0x14 <20 bytes>`, although it is not a witness program
  * and anyone can spend it; P2PKH, P2SH, P2WSH and P2TR scripts written with a longer push than
- * needed are named the same way. Here a witness program is recognized by its bytes
- * ([witnessProgram]), and any other script is taken to stand for an address only when the
- * address's own script is the same bytes.
+ * needed are named the same way. That is the address such a script passes for, never the one shown:
+ * here a witness program is recognized by its bytes ([witnessProgram]), and any other script is
+ * taken to stand for an address only when the address's own script is the same bytes.
+ *
+ * vaultovich named scripts by their shape itself. bitcoin-kmp names a template only when its
+ * pushes are minimal (since 0.34.0, ACINQ/bitcoin-kmp#211), so the shape is read here: the
+ * look-alikes ([isLookalike]) are found as they were.
  */
 internal object OutputScripts {
 
@@ -26,8 +31,8 @@ internal object OutputScripts {
      * The address of [script] on [chainHash]: the one whose output script is exactly these bytes,
      * or null when there is none. Every witness program ([witnessProgram]) has its BIP-173/BIP-350
      * address, whether or not a soft fork defines its version and length, except a version 0
-     * program that is not 20 or 32 bytes long. Any other script has the address vaultovich names
-     * for it only when that address pays exactly these bytes.
+     * program that is not 20 or 32 bytes long. Any other script has its nominal address
+     * ([nominalAddressOf]) only when that address pays exactly these bytes.
      */
     fun addressOf(script: ByteVector, chainHash: BlockHash): String? {
         val (version, program) = witnessProgram(script)
@@ -54,16 +59,19 @@ internal object OutputScripts {
     }
 
     /**
-     * The address vaultovich gives [script], picked by the script's shape (see [OutputScripts]);
-     * null when it gives none. Only [addressOf]'s answer may be shown as the script's address.
+     * The address [script] looks like, picked by the script's shape (see [OutputScripts]):
+     * bitcoin-kmp's address for the script with each push written minimally, so a template pushed
+     * with a longer opcode than needed is named too. Null when there is none. Only [addressOf]'s
+     * answer may be shown as the script's address.
      */
     fun nominalAddressOf(script: ByteVector, chainHash: BlockHash): String? = runCatching {
-        (Bitcoin.addressFromPublicKeyScript(chainHash, Script.parse(script)) as? Either.Right)?.value
+        val minimalPushes = Script.parse(script).map { if (it is OP_PUSHDATA) OP_PUSHDATA(it.data) else it }
+        (Bitcoin.addressFromPublicKeyScript(chainHash, minimalPushes) as? Either.Right)?.value
     }.getOrNull()
 
     /**
-     * Whether [script] would pass for an address but has none ([addressOf]): vaultovich names an
-     * address for it by its shape, or it is a version 0 witness program that is not 20 or 32 bytes
+     * Whether [script] would pass for an address but has none ([addressOf]): it has a nominal
+     * address ([nominalAddressOf]), or it is a version 0 witness program that is not 20 or 32 bytes
      * long. The first is a standard template written with a longer push than needed, and so not
      * that template: a witness program written that way is no witness program, and anyone can spend
      * it; a P2SH one is a bare hash lock, spendable by anyone who knows the redeem script; a P2PKH
@@ -81,8 +89,9 @@ internal object OutputScripts {
      * The output script [address] pays on [chainHash], or null when it is not a valid address
      * there. Base58 is case-sensitive, so a Base58 string that differs from an address only in
      * case is another address, or none; bech32 is read in either case, but not in mixed case. A
-     * segwit address is read for every version and program length BIP-173 and BIP-350 allow,
-     * including those vaultovich does not decode (it reads 20- and 32-byte programs only).
+     * segwit address is read for every version and program length BIP-173 and BIP-350 allow; the
+     * fallback below reads any the library doesn't (vaultovich read 20- and 32-byte programs only,
+     * bitcoin-kmp reads them all).
      */
     fun scriptOf(address: String, chainHash: BlockHash): ByteVector? = runCatching {
         (Bitcoin.addressToPublicKeyScript(chainHash, address) as? Either.Right)?.value

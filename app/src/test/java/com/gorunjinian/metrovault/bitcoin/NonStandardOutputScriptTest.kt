@@ -8,31 +8,31 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
-import com.gorunjinian.vaultovich.Bitcoin
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.Crypto
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.PublicKey
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.SingleSigAccount
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.XonlyPublicKey
-import com.gorunjinian.vaultovich.utils.Either
-import com.gorunjinian.vaultovich.verifyOutput
+import fr.acinq.bitcoin.Bitcoin
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.Crypto
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.PublicKey
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.XonlyPublicKey
+import fr.acinq.bitcoin.utils.Either
+import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -41,8 +41,8 @@ import org.junit.Test
 /**
  * An output script written with a longer push than its template uses, such as
  * `OP_0 OP_PUSHDATA1 0x14 <20 bytes>`, has the shape of a standard script but other bytes. It is
- * not a witness program (BIP-141 takes only a direct push), so anyone can spend it. vaultovich names
- * such a script by its shape, with the address of the standard script; the review must not.
+ * not a witness program (BIP-141 takes only a direct push), so anyone can spend it. Its shape names
+ * the address of the standard script (`OutputScripts.nominalAddressOf`); the review must not show it.
  */
 class NonStandardOutputScriptTest {
 
@@ -75,7 +75,7 @@ class NonStandardOutputScriptTest {
 
     /** The BIP-86 output script of [key]: Permafrost pays these, but makes none of its own. */
     private fun bip86Script(key: PublicKey): ByteArray =
-        Script.write(Script.pay2tr(XonlyPublicKey(key).outputKey(Crypto.TaprootTweak.NoScriptTweak).first))
+        Script.write(Script.pay2tr(XonlyPublicKey(key), Crypto.TaprootTweak.KeyPathTweak))
 
     /**
      * [script] with its direct push at [at] (a length byte below 0x4c) rewritten with [opcode]:
@@ -218,7 +218,7 @@ class NonStandardOutputScriptTest {
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unclaimed)
         assertEquals(99_000L, unclaimedSending)
 
-        // The change derivation entry does not derive this script: vaultovich says Mismatch, and
+        // The change derivation entry does not derive this script: verifyOutput says Mismatch, and
         // the scan must not overrule it with the standard script's address
         val (claimed, claimedSending) = review(psbt(widened, claim = true))
         assertEquals(listOf(PsbtOutputOwnership.ClaimMismatch, PsbtOutputOwnership.External), claimed)

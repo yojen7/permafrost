@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
-import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 
 /**
  * Bitcoin address with metadata.

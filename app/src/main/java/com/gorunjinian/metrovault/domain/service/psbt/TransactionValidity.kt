@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Satoshi
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.Satoshi
 
 /**
  * Transactions that can never be valid, so no signature is released for them. Signing one puts no

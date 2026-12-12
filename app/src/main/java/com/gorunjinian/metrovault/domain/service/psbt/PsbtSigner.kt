@@ -1,7 +1,9 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.vaultovich.*
-import com.gorunjinian.vaultovich.utils.Either
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SignPolicy
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.utils.Either
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningResult
@@ -64,8 +66,8 @@ internal object PsbtSigner {
      * @param scope Which inputs this session may sign, and with which keys: the open wallet's
      *   (`WalletSigningService.signSingleSig`)
      * @return the psbt with every input signed, or why nothing was signed: [SigningGate]'s
-     *   refusal, or vaultovich's for an input it then declined. No signature leaves the device
-     *   unless every input has one.
+     *   refusal, or the signing policy's or bitcoin-kmp's for an input they then declined. No
+     *   signature leaves the device unless every input has one.
      */
     internal fun signParsedPsbt(
         psbt: Psbt,
@@ -77,17 +79,23 @@ internal object PsbtSigner {
             is Either.Left -> return Either.Left(gate.value)
             is Either.Right -> gate.value
         }
-        // vaultovich's default policy refuses a segwit v0 input that lacks PSBT_IN_NON_WITNESS_UTXO:
-        // without the previous transaction the *other* inputs' amounts, and so the fee, cannot be
-        // verified (the BIP-143 fee attack, CVE-2020-14199). That attack needs two or more inputs
-        // and two signing rounds; with a single input the one signature commits to the only amount
-        // there is. Sparrow omits previous transactions for segwit wallets over QR, so demanding
-        // them for single-input spends would refuse every ordinary transaction for no gain. A
-        // multi-input spend must carry them (the gate has checked); Permafrost has no override.
+        // bitcoin-kmp's Psbt.sign takes no policy, so the one vaultovich applied inside it is checked
+        // first (SignPolicy): a native segwit input, a sighash type of SIGHASH_ALL, a key its
+        // script names, and its previous transaction. That default refuses a segwit v0 input that
+        // lacks PSBT_IN_NON_WITNESS_UTXO: without the previous transaction the *other* inputs'
+        // amounts, and so the fee, cannot be verified (the BIP-143 fee attack, CVE-2020-14199).
+        // That attack needs two or more inputs and two signing rounds; with a single input the one
+        // signature commits to the only amount there is. Sparrow omits previous transactions for
+        // segwit wallets over QR, so demanding them for single-input spends would refuse every
+        // ordinary transaction for no gain. A multi-input spend must carry them (the gate has
+        // checked); Permafrost has no override.
         val policy = SignPolicy(trustWitnessUtxo = psbt.inputs.size == 1)
         var signed = psbt
         keys.forEachIndexed { index, key ->
-            signed = when (val result = signed.sign(key, index, policy)) {
+            policy.refusal(signed, key, index)?.let {
+                return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, it))))
+            }
+            signed = when (val result = signed.sign(key, index)) {
                 is Either.Right -> result.value.psbt
                 is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))
             }

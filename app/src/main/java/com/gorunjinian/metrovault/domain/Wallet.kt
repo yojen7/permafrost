@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Stable
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
-import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.model.DerivationPaths
@@ -27,11 +27,11 @@ import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.OutputOwnership
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.SingleSigAccount
-import com.gorunjinian.vaultovich.verifyOutput
+import fr.acinq.bitcoin.KeyPath
+import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
+import fr.acinq.bitcoin.psbt.Psbt
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
+import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -383,8 +383,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     /**
-     * vaultovich's `Psbt.verifyOutput` bound to the active wallet's account, resolved in the same
-     * order as [checkAddressBelongsToWallet]. Null when there is no account to verify against.
+     * `Psbt.verifyOutput` (carried from vaultovich) bound to the active wallet's account, resolved
+     * in the same order as [checkAddressBelongsToWallet]. Null when there is no account to verify
+     * against.
      */
     private fun outputOwnershipCheck(psbt: Psbt): ((Int) -> OutputOwnership)? {
         val state = getActiveWalletState() ?: return null

@@ -1,18 +1,19 @@
 package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.SigHash
-import com.gorunjinian.vaultovich.UpdateFailure
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SignRefusal
+import com.gorunjinian.metrovault.domain.bitcoin.carried.isValidEcdsa
+import fr.acinq.bitcoin.SigHash
+import fr.acinq.bitcoin.psbt.UpdateFailure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The ECDSA sighash allow-list, and the mapping from library failures to the messages a
- * cold-storage user actually reads. Permafrost signs no Taproot input, so BIP-341's list is not
- * pinned here.
+ * The ECDSA sighash allow-list, and the mapping from the signing policy's and the library's
+ * failures to the messages a cold-storage user actually reads. Permafrost signs no Taproot input,
+ * so BIP-341's list is not pinned here.
  */
 class TaprootSighashPolicyTest {
 
@@ -39,12 +40,9 @@ class TaprootSighashPolicyTest {
 
     @Test
     fun aTaprootFailureIsNoKindOfItsOwn() {
-        // Permafrost signs no Taproot input, so vaultovich's Taproot failures have no message of their
+        // Permafrost signs no Taproot input, so bitcoin-kmp's Taproot failures have no message of their
         // own: one that came through anyway reads as its raw reason
-        val refusal = InputSigningRefusal.from(
-            2,
-            UpdateFailure.CannotSignTaprootScriptTree(2, ByteVector32(ByteArray(32) { 1 })),
-        )
+        val refusal = InputSigningRefusal.from(2, UpdateFailure.InvalidWitnessUtxo("missing taproot internal key"))
 
         assertEquals(2, refusal.inputIndex)
         assertTrue(refusal is InputSigningRefusal.Other)
@@ -52,7 +50,7 @@ class TaprootSighashPolicyTest {
 
     @Test
     fun mapsUnsupportedSighashFailureAndShowsTheTypeInHex() {
-        val refusal = InputSigningRefusal.from(3, UpdateFailure.UnsupportedSighashType(3, 0x41))
+        val refusal = InputSigningRefusal.from(3, SignRefusal.UnsupportedSighashType(3, 0x41))
 
         assertEquals(InputSigningRefusal.SighashNotAllowed(3, 0x41), refusal)
         assertTrue("message should show the offending type", refusal.message.contains("0x41"))
@@ -68,7 +66,7 @@ class TaprootSighashPolicyTest {
 
     @Test
     fun mapsMissingPreviousTransactionToAnActionableMessage() {
-        val refusal = InputSigningRefusal.from(5, UpdateFailure.MissingNonWitnessUtxo(5))
+        val refusal = InputSigningRefusal.from(5, SignRefusal.MissingNonWitnessUtxo(5))
 
         assertTrue(refusal is InputSigningRefusal.MissingPreviousTransaction)
         assertTrue("message should name the input", refusal.message.contains("#5"))
@@ -77,7 +75,7 @@ class TaprootSighashPolicyTest {
 
     @Test
     fun mapsDisallowedSighashAndShowsTheTypeInHex() {
-        val refusal = InputSigningRefusal.from(6, UpdateFailure.SighashTypeNotAllowed(6, SigHash.SIGHASH_NONE))
+        val refusal = InputSigningRefusal.from(6, SignRefusal.SighashTypeNotAllowed(6, SigHash.SIGHASH_NONE))
 
         assertTrue(refusal is InputSigningRefusal.SighashNotAllowed)
         assertTrue("message should show the offending type", refusal.message.contains("0x2"))
@@ -86,13 +84,13 @@ class TaprootSighashPolicyTest {
     @Test
     fun failuresTheSigningGateForestallsReadAsTheirRawReason() {
         // The gate refuses every sighash type but SIGHASH_ALL, and every coin not paid to the key
-        // it names, before vaultovich is asked; one that came through anyway reads as itself
+        // it names, before the signing policy is asked; one that came through anyway reads as itself
         assertTrue(
-            InputSigningRefusal.from(0, UpdateFailure.SighashSingleWithoutMatchingOutput(0))
+            InputSigningRefusal.from(0, SignRefusal.SighashSingleWithoutMatchingOutput(0))
                 is InputSigningRefusal.Other
         )
         assertTrue(
-            InputSigningRefusal.from(1, UpdateFailure.KeyDoesNotMatchInput(1))
+            InputSigningRefusal.from(1, SignRefusal.KeyDoesNotMatchInput(1))
                 is InputSigningRefusal.Other
         )
     }

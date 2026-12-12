@@ -1,15 +1,16 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.vaultovich.OutputOwnership
+import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
 
 /**
  * How deep into its receive or change branch an output may sit and still be treated as this
  * wallet's change or receive address.
  *
- * vaultovich's `Psbt.verifyOutput` proves an output ours at any unhardened index, up to 2^31 − 1.
- * No wallet or coordinator scans that far (gap limits run from 20 to a few thousand), so change sent
- * that deep would be labelled CHANGE, left out of "Sending", and never be found again: a hostile
- * coordinator could hide or ransom the coins. Hardware signers bound the index for this reason.
+ * `Psbt.verifyOutput` (carried from vaultovich) proves an output ours at any unhardened index, up
+ * to 2^31 − 1. No wallet or coordinator scans that far (gap limits run from 20 to a few thousand),
+ * so change sent that deep would be labelled CHANGE, left out of "Sending", and never be found
+ * again: a hostile coordinator could hide or ransom the coins. Hardware signers bound the index for
+ * this reason.
  */
 internal object AddressIndexBound {
 

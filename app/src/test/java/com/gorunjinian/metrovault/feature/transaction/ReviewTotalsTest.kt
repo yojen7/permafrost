@@ -6,7 +6,7 @@ import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import com.gorunjinian.metrovault.feature.transaction.components.isSelfSend
 import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
-import com.gorunjinian.vaultovich.Satoshi
+import fr.acinq.bitcoin.Satoshi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

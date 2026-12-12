@@ -19,7 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gorunjinian.vaultovich.BIP39Wordlist
+import com.gorunjinian.metrovault.domain.bitcoin.carried.Bip39
 
 /**
  * A secure in-app QWERTY keyboard for mnemonic seed entry.
@@ -51,7 +51,7 @@ fun SecureMnemonicKeyboard(
     val suggestions by remember(currentWord) {
         derivedStateOf {
             if (currentWord.isNotEmpty()) {
-                BIP39Wordlist.getWordsWithPrefix(currentWord).take(8)
+                Bip39.getWordsWithPrefix(currentWord).take(8)
             } else {
                 emptyList()
             }

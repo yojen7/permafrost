@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
-import com.gorunjinian.vaultovich.DeterministicWallet
+import fr.acinq.bitcoin.DeterministicWallet
 
 /**
  * Result of wallet key derivation operations.

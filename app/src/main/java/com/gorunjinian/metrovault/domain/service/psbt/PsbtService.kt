@@ -3,8 +3,8 @@ package com.gorunjinian.metrovault.domain.service.psbt
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningResult
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.utils.Either
 
 /**
  * Service responsible for PSBT (Partially Signed Bitcoin Transaction) operations.

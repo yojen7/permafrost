@@ -5,8 +5,8 @@ import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.utils.Either
 
 /**
  * Orchestrates PSBT signing for the open wallet, with its loaded keys.

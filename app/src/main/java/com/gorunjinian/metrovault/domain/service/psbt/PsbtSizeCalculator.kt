@@ -1,6 +1,7 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.vaultovich.*
+import fr.acinq.bitcoin.*
+import fr.acinq.bitcoin.psbt.*
 
 /**
  * The virtual size of the transaction a PSBT signs, for the fee rate on review. Permafrost sizes
