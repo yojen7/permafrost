@@ -211,9 +211,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.navigation.compose)
 
-    // QR Code (the camera is the framework's Camera2: core/qr/QrScannerView.kt)
-    implementation(libs.zxing.core)
-
     // BC-UR
     implementation(libs.bcur.kotlin)
 
