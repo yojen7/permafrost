@@ -421,6 +421,23 @@ class VaultTest {
     }
 
     @Test
+    fun `a key whose state or operation fails for now is a failure that may pass, not a lost key`() {
+        threeVaults()
+        t.key.failState = true
+        assertEquals("the status can't tell, and doesn't claim a loss", Status.Ready, t.vault.status())
+        t.resetCounts()
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertEquals(0, t.prompt.shown)
+        t.key.failState = false
+        t.key.failBegin = true
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertEquals(0, t.prompt.shown)
+        assertEquals(0, t.failures())
+        t.key.failBegin = false
+        assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
     fun `a key without a file is a setup cut short and goes`() {
         t.key.create()
         assertEquals(Status.Fresh, t.vault.status())
@@ -689,10 +706,16 @@ class VaultTest {
     }
 
     @Test
-    fun `a file this app did not write reads as no vault`() {
+    fun `a file that does not read as this app's is a failure that may pass, not a lost key`() {
         setup(MAIN)
         lock()
-        t.file.writeBytes(t.bytes().copyOf(VaultFile.FILE_SIZE - 1))
-        assertEquals(UnlockResult.KeyLost, unlock(MAIN))
+        val original = t.bytes()
+        t.file.writeBytes(original.copyOf(VaultFile.FILE_SIZE - 1))
+        t.resetCounts()
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertEquals("nothing tried", 0, t.prompt.shown)
+        assertEquals(Status.Ready, t.vault.status())
+        t.file.writeBytes(original)
+        assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
     }
 }

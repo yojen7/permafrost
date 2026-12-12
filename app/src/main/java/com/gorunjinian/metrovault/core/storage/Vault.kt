@@ -102,8 +102,9 @@ class Vault(
          * nothing tried. Where the app goes next is the [status]'s.
          */
         data object NoVault : UnlockResult
+        /** The device key is gone or was invalidated for good: no vault on this device opens again. */
         data object KeyLost : UnlockResult
-        /** The device key or the file could not be used: nothing counted. */
+        /** The device key or the file could not be used, for now: nothing counted; try again. */
         data object Failed : UnlockResult
     }
 
@@ -123,7 +124,14 @@ class Vault(
     /** Where the app stands, at launch and after every session. */
     fun status(): Status {
         if (synchronized(fileLock) { store.exists() }) {
-            return if (deviceKey.state() == DeviceKey.State.PRESENT) Status.Ready else Status.KeyLost
+            // A key whose state can't be read now may well be there: Unlock, where an attempt says
+            // what is wrong and may be tried again. KeyLost only when the key is known to be gone
+            val state = try {
+                deviceKey.state()
+            } catch (e: Exception) {
+                DeviceKey.State.PRESENT
+            }
+            return if (state == DeviceKey.State.PRESENT) Status.Ready else Status.KeyLost
         }
         // No vault. A key, or any other file, is left over from a setup or wipe cut short, or was
         // written by a session that had no file (the one after a duress unlock): it goes before setup
@@ -239,8 +247,15 @@ class Vault(
      */
     suspend fun unlock(password: String, generation: Long): UnlockResult = gate.withLock {
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
-        val file = readFile() ?: return UnlockResult.KeyLost
-        if (deviceKey.state() != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
+        // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
+        // counted, and the user can try again. KeyLost is for a key that is gone
+        val file = readFile() ?: return UnlockResult.Failed
+        val state = try {
+            deviceKey.state()
+        } catch (e: Exception) {
+            return UnlockResult.Failed
+        }
+        if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
 
         val confirmed = when (val c = confirm(password, file.salt, file.iterations, null)) {
             is Confirmation.Ok -> c
@@ -501,10 +516,10 @@ class Vault(
 
         override suspend fun changePassword(old: String, new: String): ChangeResult = gate.withLock {
             if (!withContext(Dispatchers.Default) { checkPassword(old) }) return ChangeResult.WrongPassword
-            if (index < 0 && deviceKey.state() != DeviceKey.State.PRESENT) {
+            if (index < 0) {
                 // After a duress unlock the wipe took the key; the change still shows the prompt
                 try {
-                    deviceKey.create()
+                    if (deviceKey.state() != DeviceKey.State.PRESENT) deviceKey.create()
                 } catch (e: Exception) {
                     return ChangeResult.Failed
                 }

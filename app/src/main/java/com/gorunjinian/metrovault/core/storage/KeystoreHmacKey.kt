@@ -52,18 +52,17 @@ internal object KeystoreHmacKey {
     }
 
     fun begin(): DeviceKey.Operation {
+        // No key under the alias: gone
         val key = try {
             keyStore().getKey(ALIAS, null) as? SecretKey
         } catch (e: Exception) {
-            throw KeyLostException(e)
+            throw failure(e, "The device key could not be read")
         } ?: throw KeyLostException()
         val mac = Mac.getInstance("HmacSHA256")
         try {
             mac.init(key)
-        } catch (e: KeyPermanentlyInvalidatedException) {
-            throw KeyLostException(e)
         } catch (e: Exception) {
-            throw DeviceKeyException("The device key could not start an operation", e)
+            throw failure(e, "The device key could not start an operation")
         }
         return object : DeviceKey.Operation {
             override val cryptoObject = BiometricPrompt.CryptoObject(mac)
@@ -80,5 +79,17 @@ internal object KeystoreHmacKey {
                 runCatching { mac.reset() }
             }
         }
+    }
+
+    /**
+     * What an error of the Keystore means for the vault. Only a key the platform invalidated for good
+     * ([KeyPermanentlyInvalidatedException], thrown itself or as a cause) is lost: [KeyLostException].
+     * Anything else (the Keystore busy or not answering, the device locked) may pass, and must never
+     * lead to "Start over": [DeviceKeyException].
+     */
+    internal fun failure(e: Exception, message: String): Exception {
+        val invalidated = generateSequence<Throwable>(e) { it.cause?.takeIf { c -> c !== it } }
+            .take(8).any { it is KeyPermanentlyInvalidatedException }
+        return if (invalidated) KeyLostException(e) else DeviceKeyException(message, e)
     }
 }

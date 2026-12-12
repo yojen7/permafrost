@@ -32,6 +32,10 @@ class FakeDeviceKey : DeviceKey {
     var refuseCreate = false
     var invalidated = false
     var failFinish = false
+
+    /** state() and begin() throw what may pass (the Keystore not answering, say). */
+    var failState = false
+    var failBegin = false
     var key: ByteArray? = null
         private set
 
@@ -50,6 +54,7 @@ class FakeDeviceKey : DeviceKey {
     override fun unavailable() = unavailable
 
     override fun state() = when {
+        failState -> throw DeviceKeyException("not answering (test)")
         key == null -> DeviceKey.State.ABSENT
         invalidated -> DeviceKey.State.INVALIDATED
         else -> DeviceKey.State.PRESENT
@@ -76,6 +81,7 @@ class FakeDeviceKey : DeviceKey {
     }
 
     override fun begin(): DeviceKey.Operation {
+        if (failBegin) throw DeviceKeyException("not answering (test)")
         val k = key ?: throw KeyLostException()
         if (invalidated) throw KeyLostException()
         begun.incrementAndGet()
