@@ -33,11 +33,33 @@ fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
     UnsupportedReason.KEY_REFUSED -> "The secure element refused the key."
 }
 
-/** In place of setup when this device can't hold a vault. There is no way forward from here. */
+/**
+ * Tells a resume that follows a pause from the resume that comes as a screen is first shown (a
+ * lifecycle observer added to a resumed activity is told ON_RESUME at once).
+ */
+internal class ResumeAfterPause {
+    private var paused = false
+
+    fun onPause() {
+        paused = true
+    }
+
+    /** Whether this resume follows a pause seen here. */
+    fun onResume(): Boolean = paused.also { paused = false }
+}
+
+/**
+ * In place of setup when this device can't hold a vault. There is no way forward from here, and the
+ * screen stays until the user leaves the app and comes back: [onResumed] runs only for a resume
+ * after a pause, not as the screen is shown. The status can't know of a key the secure element
+ * refused, so asking it at once would send the app straight back to setup, the reason unread.
+ */
 @Composable
 fun UnsupportedScreen(reason: UnsupportedReason, onResumed: () -> Unit) {
+    val resumes = remember { ResumeAfterPause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { resumes.onPause() }
     // Coming back with a screen lock set, say, the reason may be gone
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onResumed() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (resumes.onResume()) onResumed() }
     MessageScreen(title = "This device can't run Permafrost.", lines = listOf(unsupportedReasonText(reason)))
 }
 
