@@ -105,11 +105,6 @@ public final class Version {
   public record ECB(int count, int dataCodewords) {
   }
 
-  @Override
-  public String toString() {
-    return String.valueOf(versionNumber);
-  }
-
   /**
    * See ISO 18004:2006 6.5.1 Table 9
    */

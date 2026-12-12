@@ -19,8 +19,6 @@
 
 package com.gorunjinian.metrovault.core.qr.zxing.encoder;
 
-import java.util.Arrays;
-
 /**
  * <p>A simple, fast array of bits, represented compactly by an array of ints internally.</p>
  *
@@ -136,20 +134,6 @@ final class BitArray {
 
   private static int[] makeArray(int size) {
     return new int[(size + 31) / 32];
-  }
-
-  @Override
-  public boolean equals(Object o) {
-    if (!(o instanceof BitArray)) {
-      return false;
-    }
-    BitArray other = (BitArray) o;
-    return size == other.size && Arrays.equals(bits, other.bits);
-  }
-
-  @Override
-  public int hashCode() {
-    return 31 * size + Arrays.hashCode(bits);
   }
 
   @Override

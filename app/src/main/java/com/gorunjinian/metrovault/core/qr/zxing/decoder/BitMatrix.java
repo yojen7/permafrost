@@ -19,8 +19,6 @@
 
 package com.gorunjinian.metrovault.core.qr.zxing.decoder;
 
-import java.util.Arrays;
-
 /**
  * <p>Represents a 2D matrix of bits. In function arguments below, and throughout the common
  * module, x is the column position, and y is the row position. The ordering is always x, y.
@@ -152,66 +150,6 @@ final class BitMatrix {
    */
   public int getHeight() {
     return height;
-  }
-
-  @Override
-  public boolean equals(Object o) {
-    if (!(o instanceof BitMatrix)) {
-      return false;
-    }
-    BitMatrix other = (BitMatrix) o;
-    return width == other.width && height == other.height && rowSize == other.rowSize &&
-    Arrays.equals(bits, other.bits);
-  }
-
-  @Override
-  public int hashCode() {
-    int hash = width;
-    hash = 31 * hash + width;
-    hash = 31 * hash + height;
-    hash = 31 * hash + rowSize;
-    hash = 31 * hash + Arrays.hashCode(bits);
-    return hash;
-  }
-
-  /**
-   * @return string representation using "X" for set and " " for unset bits
-   */
-  @Override
-  public String toString() {
-    return toString("X ", "  ");
-  }
-
-  /**
-   * @param setString representation of a set bit
-   * @param unsetString representation of an unset bit
-   * @return string representation of entire matrix utilizing given strings
-   */
-  public String toString(String setString, String unsetString) {
-    return buildToString(setString, unsetString, "\n");
-  }
-
-  /**
-   * @param setString representation of a set bit
-   * @param unsetString representation of an unset bit
-   * @param lineSeparator newline character in string representation
-   * @return string representation of entire matrix utilizing given strings and line separator
-   * @deprecated call {@link #toString(String,String)} only, which uses \n line separator always
-   */
-  @Deprecated
-  public String toString(String setString, String unsetString, String lineSeparator) {
-    return buildToString(setString, unsetString, lineSeparator);
-  }
-
-  private String buildToString(String setString, String unsetString, String lineSeparator) {
-    StringBuilder result = new StringBuilder(height * (width + 1));
-    for (int y = 0; y < height; y++) {
-      for (int x = 0; x < width; x++) {
-        result.append(get(x, y) ? setString : unsetString);
-      }
-      result.append(lineSeparator);
-    }
-    return result.toString();
   }
 
 }

@@ -58,11 +58,6 @@ class ResultPoint {
     return 31 * Float.floatToIntBits(x) + Float.floatToIntBits(y);
   }
 
-  @Override
-  public final String toString() {
-    return "(" + x + ',' + y + ')';
-  }
-
   /**
    * Orders an array of three ResultPoints in an order [A,B,C] such that AB is less than AC
    * and BC is less than AC, and the angle between BC and BA is less than 180 degrees.
