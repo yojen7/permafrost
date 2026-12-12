@@ -152,6 +152,13 @@ class BitcoinService {
     ): Either<SigningRefusal, SigningResult> =
         psbtService.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope)
 
+    fun signingRefusal(
+        psbtBase64: String,
+        masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
+        isTestnet: Boolean,
+        scope: SingleSigSigningScope,
+    ): SigningRefusal? = psbtService.signingRefusal(psbtBase64, masterPrivateKey, isTestnet, scope)
+
     fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? =
         psbtService.getPsbtDetails(psbtBase64, isTestnet)
 }

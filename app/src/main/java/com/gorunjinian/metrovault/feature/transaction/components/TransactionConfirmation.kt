@@ -45,8 +45,8 @@ fun TransactionConfirmation(
     onSign: () -> Unit,
     onCancel: () -> Unit,
     /**
-     * When non-null, signing is blocked and this message is shown: a message-signing request, or
-     * an input that isn't native segwit.
+     * When non-null, the wallet won't sign this PSBT (the signing gate's refusal): this message is
+     * shown and Sign is disabled.
      */
     signBlockedReason: String? = null
 ) {
@@ -69,7 +69,7 @@ fun TransactionConfirmation(
             val noticeMaxHeight = maxHeight * 0.45f
             val noticeModifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
             when {
-                // A request Permafrost never signs (Wallet.signPsbt checks again)
+                // A PSBT this wallet won't sign (Wallet.signPsbt checks again)
                 blocked != null -> SigningNoticeCard(text = blocked, maxHeight = noticeMaxHeight, modifier = noticeModifier)
                 error != null -> SigningNoticeCard(text = error, maxHeight = noticeMaxHeight, modifier = noticeModifier)
             }

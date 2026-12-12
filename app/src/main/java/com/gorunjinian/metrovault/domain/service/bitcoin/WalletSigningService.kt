@@ -2,6 +2,7 @@ package com.gorunjinian.metrovault.domain.service.bitcoin
 
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 import com.gorunjinian.vaultovich.KeyPath
@@ -22,6 +23,8 @@ class WalletSigningService(
          */
         internal fun singleSigScope(derivationPath: String): SingleSigSigningScope =
             SingleSigSigningScope(KeyPath(derivationPath), DerivationPaths.getScriptType(derivationPath))
+
+        private const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
     }
 
     /**
@@ -62,6 +65,19 @@ class WalletSigningService(
     }
 
     /**
+     * Why [signSingleSig] won't sign [psbtString] for the open wallet, or null when it signs every
+     * input: the signing gate (`SigningGate`), asked with the keys and scope signing uses.
+     */
+    fun signingRefusal(
+        psbtString: String,
+        walletState: WalletState,
+        isTestnet: Boolean,
+    ): SigningRefusal? {
+        val masterPrivateKey = walletState.getMasterPrivateKey() ?: return SigningRefusal(KEYS_UNAVAILABLE)
+        return bitcoinService.signingRefusal(psbtString, masterPrivateKey, isTestnet, singleSigScope(walletState.derivationPath))
+    }
+
+    /**
      * Signs a PSBT for the open wallet: every input, each a coin of the wallet ([SingleSigSigningScope]),
      * or none, with the reason.
      */
@@ -71,13 +87,7 @@ class WalletSigningService(
         isTestnet: Boolean,
     ): SigningResult {
         val masterPrivateKey = walletState.getMasterPrivateKey()
-
-        if (masterPrivateKey == null) {
-            return SigningResult.Failure(
-                SigningError.KEY_DERIVATION_FAILED,
-                "Failed to access wallet keys. Try reloading the wallet."
-            )
-        }
+            ?: return SigningResult.Failure(SigningError.KEY_DERIVATION_FAILED, KEYS_UNAVAILABLE)
 
         val signingResult = bitcoinService.signPsbt(
             psbtString,

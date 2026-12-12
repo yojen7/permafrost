@@ -54,8 +54,10 @@ same.
 - Partial signing: a PSBT is signed only when every input is a coin of the
   open wallet (its key derivation names exactly one key of this seed, on the
   wallet's receive or change branch, and the coin pays that key), and then
-  every input is signed. Otherwise nothing is signed and the reason is shown.
-  No payjoin or coinjoin, and no input already finalized elsewhere.
+  every input is signed. Otherwise nothing is signed, and the review says why
+  with Sign disabled, before anything is signed. A testnet PSBT shown to a
+  mainnet wallet, or the reverse, is refused as one for the other network. No
+  payjoin or coinjoin, and no input already finalized elsewhere.
 - Signing extras: no Finalize, no raw-transaction view and no message
   signing.
 - Scanning anything but a PSBT: the scanner reads PSBTs only (base64 or hex

@@ -5,7 +5,10 @@ import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
+import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
+import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
+import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.ByteVector
 import com.gorunjinian.vaultovich.ByteVector32
@@ -372,6 +375,45 @@ class SignWithinAccountTest {
             assertThrows(accountPath, IllegalArgumentException::class.java) { WalletSigningService.singleSigScope(accountPath) }
             assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.getScriptType(accountPath) }
         }
+    }
+
+    // ========== The review ==========
+
+    @Test
+    fun theReviewShowsEveryRefusalTheSignerWouldGive() {
+        // The review asks SigningGate.check (Wallet.signingRefusal); the signer asks it again
+        val own = p2wpkhSpend("m/84'/0'/0'/0/0", salt = 1)
+        val ownChange = p2wpkhSpend("m/84'/0'/0'/1/0", salt = 2)
+        val ownKey = key("m/84'/0'/0'/0/0")
+        val noPrevTx = { spend: Pair<Transaction, Input> ->
+            spend.first to (spend.second as Input.WitnessInput.PartiallySignedWitnessInput).copy(nonWitnessUtxo = null)
+        }
+        val ownPrevTx = prevTx(Script.pay2wpkh(ownKey), salt = 1)
+        val spField = DataEntry(ByteVector(byteArrayOf(0x1d) + ownKey.value.toByteArray()), ByteVector(ByteArray(33) { 2 }))
+        val ordinary = psbt(own)
+        val cases = listOf(
+            "unsupported input" to psbt(p2pkhSpend("m/84'/0'/0'/0/0")),
+            "not this wallet's coin" to psbt(own, foreignSpend(salt = 3)),
+            "several keys" to psbt(ownPrevTx to witnessInput(ownPrevTx, claim("m/84'/0'/0'/0/0") + claim("m/84'/0'/0'/0/1"))),
+            "missing previous transactions" to psbt(noPrevTx(own), noPrevTx(ownChange)),
+            "other network" to psbt(p2wpkhSpend("m/84'/1'/0'/0/0")),
+            "silent-payment field" to psbt(ownPrevTx to witnessInput(ownPrevTx, claim("m/84'/0'/0'/0/0"), unknown = listOf(spField))),
+            "message-signing shape" to ordinary.copy(global = ordinary.global.copy(tx = ordinary.global.tx.copy(version = 0))),
+        )
+        val scope = WalletSigningService.singleSigScope("m/84'/0'/0'")
+        for ((label, psbt) in cases) {
+            val review = SigningGate.check(psbt, master, isTestnet = false, scope = scope).left
+            assertTrue("$label: the review offers Sign", review != null)
+            assertEquals(label, Either.Left(review), sign(psbt))
+        }
+        val messages = cases.map { (_, psbt) -> SigningGate.check(psbt, master, isTestnet = false, scope = scope).left?.message }
+        assertEquals(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL, messages[0])
+        assertEquals(SigningGate.TESTNET_PSBT, messages[4])
+        assertEquals(SilentPaymentFieldGate.REFUSAL, messages[5])
+        assertEquals(MessageSigningShape.REFUSAL, messages[6])
+        // And what it offers to sign, the signer signs
+        assertEquals(null, SigningGate.check(ordinary, master, isTestnet = false, scope = scope).left)
+        assertEquals(listOf(0), signedInputs(sign(ordinary)))
     }
 
     @Test

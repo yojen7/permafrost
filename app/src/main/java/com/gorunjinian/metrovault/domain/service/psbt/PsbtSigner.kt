@@ -42,6 +42,22 @@ internal object PsbtSigner {
     }
 
     /**
+     * Why [signPsbt] won't sign [psbtBase64], or null when it signs every input: [SigningGate]'s
+     * refusal, for the review to show before Sign is offered.
+     */
+    fun signingRefusal(
+        psbtBase64: String,
+        masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
+        isTestnet: Boolean,
+        scope: SingleSigSigningScope,
+    ): SigningRefusal? = try {
+        val psbt = PsbtUtils.parsePsbt(psbtBase64)
+        if (psbt == null) SigningRefusal(UNREADABLE) else SigningGate.check(psbt, masterPrivateKey, isTestnet, scope).left
+    } catch (e: Exception) {
+        SigningRefusal(UNREADABLE)
+    }
+
+    /**
      * Signs every input of an already-parsed PSBT. Kept separate from [signPsbt] so it can be
      * exercised directly: `android.util.Base64` is stubbed out under unit tests.
      *

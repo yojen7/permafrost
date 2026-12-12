@@ -17,11 +17,9 @@ import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
-import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
-import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
+import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
-import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.data.repository.WalletRepository
@@ -39,6 +37,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
+
+/** Why nothing is signed, and the review offers no Sign, when the active wallet's keys aren't loaded. */
+private const val WALLET_NOT_LOADED = "Wallet is not loaded. Please open the wallet first."
 
 /**
  * Main Wallet Manager for the application.
@@ -326,10 +327,7 @@ class   Wallet(context: Context) : WalletPassphrases {
             )
         }
         val state = getActiveWalletState()
-            ?: return PsbtSigningResult.Failure(
-                WalletSigningService.SigningError.WALLET_NOT_LOADED,
-                "Wallet is not loaded. Please open the wallet first."
-            )
+            ?: return PsbtSigningResult.Failure(WalletSigningService.SigningError.WALLET_NOT_LOADED, WALLET_NOT_LOADED)
         return when (val result = signingService.signSingleSig(psbtString, state, isActiveWalletTestnet())) {
             is WalletSigningService.SigningResult.Success -> PsbtSigningResult.Success(result.signedPsbt)
             is WalletSigningService.SigningResult.Failure ->
@@ -338,15 +336,13 @@ class   Wallet(context: Context) : WalletPassphrases {
     }
 
     /**
-     * Why the open wallet can't sign [psbtString], for the review to show before Sign is pressed;
-     * null when nothing blocks it. These are gates [signPsbt] applies again.
+     * Why the active wallet won't sign [psbtString], for the review to show before Sign is
+     * pressed; null when it signs every input. It is the gate [signPsbt] applies (`SigningGate`),
+     * asked with the same keys, so the review and the signer can't disagree.
      */
-    fun signingBlockedReason(psbtString: String): String? {
-        val parsed = PsbtUtils.parsePsbt(psbtString)
-        parsed?.let(SilentPaymentFieldGate::refusal)?.let { return it }
-        if (parsed?.let(MessageSigningShape::matches) == true) return MessageSigningShape.REFUSAL
-        parsed?.let(PsbtAnalyzer::unsupportedInputRefusal)?.let { return it }
-        return null
+    fun signingRefusal(psbtString: String): SigningRefusal? {
+        val state = getActiveWalletState() ?: return SigningRefusal(WALLET_NOT_LOADED)
+        return signingService.signingRefusal(psbtString, state, isActiveWalletTestnet())
     }
 
     fun getPsbtDetails(psbtString: String): PsbtDetails? =

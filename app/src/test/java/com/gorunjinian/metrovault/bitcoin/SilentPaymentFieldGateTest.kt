@@ -24,9 +24,9 @@ import org.junit.Test
 
 /**
  * Permafrost has no silent payments, so a PSBT carrying any BIP-375 or BIP-376 field is refused
- * whole, before anything signs it ([SilentPaymentFieldGate], run by `Wallet.signingBlockedReason`
- * for the review and by `Wallet.signPsbt`). Those two read the PSBT through `android.util.Base64`,
- * which JVM tests lack, so the gate itself is checked here.
+ * whole, before anything signs it ([SilentPaymentFieldGate], run by the signing gate, `SigningGate`,
+ * for the review and for signing). Both read the PSBT through `android.util.Base64`, which JVM
+ * tests lack, so the gate itself is checked here.
  */
 class SilentPaymentFieldGateTest {
 
