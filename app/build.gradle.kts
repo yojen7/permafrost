@@ -61,7 +61,17 @@ android {
     }
 
     buildTypes {
+        // Native code (secp256k1's JNI library) for arm64-v8a phones only in release; debug
+        // builds add x86_64 for the emulator.
+        debug {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
+        }
         release {
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -91,9 +101,8 @@ android {
 
     testOptions {
         unitTests {
-            // Let JVM unit tests exercise production code that calls android.util.Log
-            // (AppLog, which is enabled when BuildConfig.DEBUG is true) by returning
-            // default values from un-mocked Android framework calls instead of throwing.
+            // Let JVM unit tests exercise production code that calls the Android framework
+            // by returning default values from un-mocked framework calls instead of throwing.
             isReturnDefaultValues = true
         }
     }
@@ -116,7 +125,7 @@ android {
 
                 // Per-artifact license copies AndroidX ships under
                 // META-INF/androidx/**; ~22 KB compressed, none of it read at
-                // runtime. Attribution lives in the About screen and LICENSE.
+                // runtime.
                 "META-INF/androidx/**",
                 "META-INF/*.version",
                 "META-INF/*.kotlin_module",
