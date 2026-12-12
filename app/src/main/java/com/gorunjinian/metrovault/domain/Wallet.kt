@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain
 
-import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.Stable
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
@@ -10,8 +9,9 @@ import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletState
-import com.gorunjinian.metrovault.core.storage.SecureStorage
-import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
+import com.gorunjinian.metrovault.app.AppVault
+import com.gorunjinian.metrovault.core.storage.ChangeResult
+import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
@@ -28,7 +28,6 @@ import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
-import com.gorunjinian.metrovault.domain.manager.WalletSessionManager
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.vaultovich.KeyPath
 import com.gorunjinian.vaultovich.OutputOwnership
@@ -38,96 +37,100 @@ import com.gorunjinian.vaultovich.verifyOutput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Main Wallet Manager for the application.
- * Coordinates between the UI, SecureStorage, and the BitcoinService.
+ * Coordinates between the UI, the open vault session ([Sessions]) and the BitcoinService.
  *
- * Simplified architecture:
- * - Session key derived at login (PBKDF2 + HKDF)
- * - All wallet operations use session key (<5ms each)
- * - No repeated PBKDF2 during session
- * 
+ * Every storage call goes through the open session, taken once per call; there is no notion here
+ * of which vault is open. When the session ends, everything this holds in memory goes.
+ *
  * Marked as @Stable for Compose: although this class contains mutable internal state,
  * it's a singleton whose identity doesn't change, so Compose shouldn't recompose just
  * because this instance is passed as a parameter.
  */
 @Stable
-class   Wallet(context: Context) : WalletPassphrases {
+class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
-    private val secureStorage = SecureStorage(context)
     private val bitcoinService = BitcoinService()
-    private val sessionKeyManager = SessionKeyManager.getInstance()
 
     private val walletStates = ConcurrentHashMap<String, WalletState>()
     private val walletList = WalletListStore()
     val wallets: StateFlow<List<WalletMetadata>> = walletList.wallets
 
     // Managers for better separation of concerns
-    private val passphraseManager = PassphraseManager(secureStorage, bitcoinService)
-    private val sessionManager = WalletSessionManager(secureStorage, passphraseManager)
-    private val accountManager = WalletAccountManager(secureStorage, walletList)
+    private val passphraseManager = PassphraseManager(sessions, bitcoinService)
+    private val accountManager = WalletAccountManager(sessions, walletList)
     private val signingService = WalletSigningService(bitcoinService)
     private val keyEncodingService = KeyEncodingService()
 
     // Repository for wallet CRUD and state management, sharing the in-memory wallet state.
-    // isDecoyMode is passed as a lambda since it's dynamic (depends on session state)
     private val walletRepository = WalletRepository(
-        secureStorage = secureStorage,
+        sessions = sessions,
         bitcoinService = bitcoinService,
         passphraseManager = passphraseManager,
         walletStates = walletStates,
-        walletList = walletList,
-        getIsDecoyMode = { isDecoyMode }
+        walletList = walletList
     )
-    private val creationManager = WalletCreationManager(
-        secureStorage, bitcoinService, sessionKeyManager, walletList
-    )
+    private val creationManager = WalletCreationManager(sessions, bitcoinService, walletList)
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    @Volatile
     private var activeWalletId: String? = null
 
-    // isDecoyMode now delegated to sessionManager
-    var isDecoyMode: Boolean
-        get() = sessionManager.isDecoyMode
-        private set(_) { /* no-op, managed by sessionManager */ }
+    init {
+        // However the session ends (a lock, a wipe), nothing of it stays in memory
+        sessions.onClose {
+            passphraseManager.clearAll()
+            unloadAllWallets()
+        }
+    }
 
     companion object {
-        @SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: Wallet? = null
 
         fun getInstance(context: Context): Wallet {
             return instance ?: synchronized(this) {
-                instance ?: Wallet(context.applicationContext).also { instance = it }
+                instance ?: Wallet(AppVault.get(context).sessions).also { instance = it }
             }
         }
     }
 
     // ==================== Session Management ====================
 
-    /**
-     * Sets the session after successful login.
-     * Called by the login screen after SecureStorage.verifyPassword() succeeds.
-     */
-    fun setSession(isDecoy: Boolean) {
-        sessionManager.setSession(isDecoy)
-    }
-
-    /**
-     * Clears the session and all sensitive data.
-     */
+    /** Locks: ends the session, which zeroes its keys, and drops everything held in memory. */
     fun clearSession() {
-        sessionManager.clearSession { unloadAllWallets() }
+        sessions.close()
     }
 
     /** Emergency wipe - clears all sensitive data immediately. */
     fun emergencyWipe() {
-        sessionManager.emergencyWipe { clearSession() }
+        passphraseManager.clearAll()
+        clearSession()
     }
+
+    /**
+     * Whether [password] is the open vault's, checked against the open session only (PBKDF2, on a
+     * background thread). Nothing is counted.
+     */
+    suspend fun checkPassword(password: String): Boolean = withContext(Dispatchers.Default) {
+        sessions.current()?.checkPassword(password) == true
+    }
+
+    /** Changes the open vault's password; the system credential prompt confirms the new one. */
+    suspend fun changePassword(old: String, new: String): ChangeResult = withContext(Dispatchers.IO) {
+        sessions.current()?.changePassword(old, new) ?: ChangeResult.Failed
+    }
+
+    /** The metadata of [walletId] when it is the open vault's wallet. */
+    private fun storedMetadata(walletId: String): WalletMetadata? =
+        walletList.find(walletId) ?: sessions.current()?.wallet()?.metadata?.takeIf { it.id == walletId }
 
     // ==================== Wallet List Operations ====================
 
@@ -146,13 +149,6 @@ class   Wallet(context: Context) : WalletPassphrases {
     // ==================== Wallet Creation (delegated to WalletCreationManager) ====================
 
     /**
-     * A new mnemonic from system randomness, for the throwaway wallet a duress unlock creates
-     * (`AuthViewModel`) and nothing else: Permafrost makes no wallet seed for the user, who brings
-     * one made elsewhere.
-     */
-    fun generateMnemonic(wordCount: Int): List<String> = bitcoinService.generateMnemonic(wordCount)
-
-    /**
      * Creates the wallet of the current vault, which holds one. See
      * [WalletCreationManager.createWallet] for the security model around the stored seed and the
      * passphrase, which is never saved.
@@ -164,7 +160,7 @@ class   Wallet(context: Context) : WalletPassphrases {
         passphrase: String = "",
         accountNumber: Int = 0
     ): WalletCreationResult = creationManager.createWallet(
-        name, mnemonic, derivationPath, passphrase, accountNumber, isDecoyMode
+        name, mnemonic, derivationPath, passphrase, accountNumber
     )
 
     // ==================== Wallet Loading ====================
@@ -214,7 +210,10 @@ class   Wallet(context: Context) : WalletPassphrases {
 
     // ==================== Wallet Operations ====================
 
-    suspend fun deleteWallet(walletId: String): Boolean = walletRepository.deleteWallet(walletId)
+    /** Empties the open vault (Delete All Wallets): its one wallet goes, the vault and its password stay. */
+    suspend fun deleteVaultWallet(): Boolean = walletRepository.deleteVaultWallet().also { deleted ->
+        if (deleted) activeWalletId = null
+    }
 
     suspend fun renameWallet(walletId: String, newName: String): Boolean =
         walletRepository.renameWallet(walletId, newName)
@@ -223,19 +222,19 @@ class   Wallet(context: Context) : WalletPassphrases {
 
     /** Add a new account number to a wallet. Returns false if already exists. */
     suspend fun addAccountToWallet(walletId: String, accountNumber: Int): Boolean =
-        accountManager.addAccount(walletId, accountNumber, isDecoyMode)
+        accountManager.addAccount(walletId, accountNumber)
 
     /**
      * Remove an account from a wallet.
      * Returns false if: account doesn't exist, is currently active, or is the last account.
      */
     suspend fun removeAccountFromWallet(walletId: String, accountNumber: Int): Boolean =
-        accountManager.removeAccount(walletId, accountNumber, isDecoyMode)
+        accountManager.removeAccount(walletId, accountNumber)
 
     /** Switch active account. Reloads wallet with new derivation path. */
     suspend fun switchActiveAccount(walletId: String, accountNumber: Int): Boolean =
         accountManager.switchAccount(
-            walletId, accountNumber, isDecoyMode,
+            walletId, accountNumber,
             onUnloadWallet = { unloadWallet(it) },
             onOpenWallet = { openWallet(it) }
         )
@@ -248,7 +247,7 @@ class   Wallet(context: Context) : WalletPassphrases {
      * Pass empty string or default name ("Account N") to remove custom name.
      */
     suspend fun renameAccount(walletId: String, accountNumber: Int, newName: String): Boolean =
-        accountManager.renameAccount(walletId, accountNumber, newName, isDecoyMode)
+        accountManager.renameAccount(walletId, accountNumber, newName)
 
     // ==================== Memory Management ====================
 
@@ -344,7 +343,7 @@ class   Wallet(context: Context) : WalletPassphrases {
             return PsbtSigningResult.Failure(WalletSigningService.SigningError.UNSUPPORTED_INPUT, it)
         }
 
-        if (activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) } == null) {
+        if (activeWalletId?.let(::storedMetadata) == null) {
             return PsbtSigningResult.Failure(
                 WalletSigningService.SigningError.NO_ACTIVE_WALLET,
                 "No wallet is currently active. Please open a wallet first."
@@ -442,7 +441,7 @@ class   Wallet(context: Context) : WalletPassphrases {
         if (state != null) return state.name
         
         // Not loaded: the stored metadata
-        val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) }
+        val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.name ?: "No Wallet"
     }
 
@@ -452,7 +451,7 @@ class   Wallet(context: Context) : WalletPassphrases {
         if (state != null) return state.derivationPath
 
         // Not loaded: the stored metadata
-        val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) }
+        val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.derivationPath ?: ""
     }
 
@@ -479,7 +478,7 @@ class   Wallet(context: Context) : WalletPassphrases {
         if (state != null) return state.fingerprint
         
         // Not loaded: the stored metadata
-        val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) }
+        val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.masterFingerprint
     }
 
@@ -491,7 +490,7 @@ class   Wallet(context: Context) : WalletPassphrases {
         if (state != null) return state.derivationPath
         
         // Not loaded: the stored metadata
-        val metadata = activeWalletId?.let { secureStorage.loadWalletMetadata(it, isDecoyMode) }
+        val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.derivationPath
     }
 
@@ -499,7 +498,7 @@ class   Wallet(context: Context) : WalletPassphrases {
 
     /** Whether a wallet with a passphrase has none entered this session. */
     override fun needsPassphraseInput(walletId: String): Boolean =
-        passphraseManager.needsPassphraseInput(walletId, isDecoyMode)
+        passphraseManager.needsPassphraseInput(walletId)
 
     /**
      * Sets the session seed for a wallet from the entered passphrase, when it gives the wallet's
@@ -508,7 +507,7 @@ class   Wallet(context: Context) : WalletPassphrases {
      * next [openWallet] derives from the new seed.
      */
     override suspend fun setSessionPassphrase(walletId: String, passphrase: String): String? {
-        val refusal = passphraseManager.setWalletPassphrase(walletId, passphrase, isDecoyMode)
+        val refusal = passphraseManager.setWalletPassphrase(walletId, passphrase)
         if (refusal == null) unloadWallet(walletId)
         return refusal
     }
@@ -524,7 +523,7 @@ class   Wallet(context: Context) : WalletPassphrases {
      * Gets the mnemonic for a wallet by ID (for passphrase re-entry dialog).
      */
     override suspend fun getMnemonicForWallet(walletId: String): List<String>? =
-        passphraseManager.getMnemonicForWallet(walletId, isDecoyMode)
+        passphraseManager.getMnemonicForWallet(walletId)
 
     private fun getScriptType(path: String): ScriptType = DerivationPaths.getScriptType(path)
 }

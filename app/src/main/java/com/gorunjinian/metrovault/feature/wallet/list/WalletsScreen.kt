@@ -19,7 +19,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.dialogs.DeleteWalletDialogs
 import com.gorunjinian.metrovault.core.ui.dialogs.InfoDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.PassphrasePrompt
@@ -37,7 +36,6 @@ import com.gorunjinian.metrovault.data.model.WalletMetadata
 @Composable
 fun WalletsListContent(
     wallet: Wallet,
-    secureStorage: SecureStorage,
     isEditMode: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     onWalletClick: (String) -> Unit
@@ -156,7 +154,6 @@ fun WalletsListContent(
     DeleteWalletDialogs(
         walletToDelete = walletToDelete,
         wallet = wallet,
-        secureStorage = secureStorage,
         onDismiss = { walletToDelete = null },
         onDeleted = { walletToDelete = null }
     )

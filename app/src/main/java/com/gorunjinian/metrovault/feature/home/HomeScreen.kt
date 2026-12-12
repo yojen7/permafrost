@@ -28,7 +28,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavHostController
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.navigation.Screen
 import com.gorunjinian.metrovault.navigation.navigateToUnlockAfterManualLock
@@ -51,7 +50,6 @@ enum class BottomNavTab {
 fun HomeScreen(
     navController: NavHostController,
     wallet: Wallet,
-    secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
     onCompleteMnemonic: () -> Unit,
     onSecuritySettings: () -> Unit,
@@ -218,7 +216,6 @@ fun HomeScreen(
                     when (page) {
                         0 -> WalletsListContent(
                             wallet = wallet,
-                            secureStorage = secureStorage,
                             isEditMode = isEditMode,
                             contentPadding = pageContentPadding,
                             onWalletClick = onWalletClickCallback

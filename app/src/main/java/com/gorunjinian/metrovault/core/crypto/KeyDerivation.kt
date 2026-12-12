@@ -8,22 +8,14 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Pure key-derivation and symmetric-encryption primitives shared by
- * [SessionKeyManager] and password verification/change in SecureStorage.
+ * Pure key-derivation and symmetric-encryption primitives under the vault
+ * (core/storage/Vault.kt): PBKDF2 for the app password, HKDF for the slot key
+ * and the check tag, AES-256-GCM for the slots.
  *
- * Key hierarchy:
- * ```
- * password ──PBKDF2──▶ masterKey (never stored)
- *                        ├─HKDF("password-verification")─▶ verifier   (stored on disk)
- *                        └─HKDF("wallet-encryption")─────▶ encryption key (RAM only)
- * ```
- * The verifier and the encryption key are domain-separated: knowledge of the
- * stored verifier does not reveal the encryption key (HKDF is one-way).
- *
- * COMPATIBILITY: [hkdfSha256] and [encryptAesGcm]/[decryptAesGcm] must remain
- * byte-identical to the historical SessionKeyManager implementation — existing
- * wallets are encrypted with keys/ciphertexts produced by exactly these
- * algorithms. See KeyDerivationTest for the pinned reference vectors.
+ * COMPATIBILITY: [hkdfSha256] and [encryptAesGcm]/[decryptAesGcm] must stay
+ * byte-identical: vault files are sealed with keys and ciphertexts produced by
+ * exactly these algorithms. See KeyDerivationTest and VaultCryptoTest for the
+ * pinned reference vectors.
  */
 object KeyDerivation {
 
@@ -31,13 +23,9 @@ object KeyDerivation {
     const val GCM_IV_SIZE = 12
     private const val GCM_TAG_BITS = 128
 
-    private val INFO_WALLET_ENCRYPTION = "wallet-encryption".toByteArray()
-    private val INFO_PASSWORD_VERIFICATION = "password-verification".toByteArray()
-
     /**
      * PBKDF2-HMAC-SHA256 key derivation (256-bit output).
-     * The iteration count MUST come from the stored password record when
-     * verifying, so records created with older counts keep working.
+     * The iteration count comes from the vault file's header.
      */
     fun pbkdf2(password: String, salt: ByteArray, iterations: Int): ByteArray {
         val chars = password.toCharArray()
@@ -51,17 +39,9 @@ object KeyDerivation {
         }
     }
 
-    /** Wallet-data encryption key. RAM only — must never be persisted. */
-    fun deriveWalletEncryptionKey(masterKey: ByteArray): ByteArray =
-        hkdfSha256(masterKey, INFO_WALLET_ENCRYPTION)
-
-    /** Password verifier — safe to store on disk (one-way w.r.t. masterKey). */
-    fun deriveVerifier(masterKey: ByteArray): ByteArray =
-        hkdfSha256(masterKey, INFO_PASSWORD_VERIFICATION)
-
     /**
      * Simplified single-block HKDF-SHA256 (zero-salt extract, one expand round).
-     * Byte-identical to the historical SessionKeyManager.hkdfDerive().
+     * Byte-identical to MetroVault's historical SessionKeyManager.hkdfDerive().
      */
     fun hkdfSha256(inputKey: ByteArray, info: ByteArray): ByteArray {
         val salt = ByteArray(32) // Zero salt (acceptable: input is already strong)

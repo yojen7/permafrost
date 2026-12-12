@@ -1,0 +1,116 @@
+package com.gorunjinian.metrovault.feature.auth
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.storage.UnsupportedReason
+
+/** What the unsupported screen says for each [UnsupportedReason]. */
+fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
+    UnsupportedReason.NO_STRONGBOX ->
+        "Permafrost keeps seeds only under a key in a StrongBox secure element, and this device " +
+            "does not report one. There is no software fallback."
+    UnsupportedReason.NO_SCREEN_LOCK ->
+        "Set a screen lock (PIN or password) in the system settings, then open Permafrost again."
+    UnsupportedReason.KEY_REFUSED -> "The secure element refused the key."
+}
+
+/** In place of setup when this device can't hold a vault. There is no way forward from here. */
+@Composable
+fun UnsupportedScreen(reason: UnsupportedReason, onResumed: () -> Unit) {
+    // Coming back with a screen lock set, say, the reason may be gone
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onResumed() }
+    MessageScreen(title = "This device can't run Permafrost.", lines = listOf(unsupportedReasonText(reason)))
+}
+
+/** The vault's key is gone, whatever vaults existed. "Start over" wipes what is left. */
+@Composable
+fun KeyLostScreen(onStartOver: () -> Unit) {
+    var started by remember { mutableStateOf(false) }
+    MessageScreen(
+        title = "The stored wallet can't be opened any more.",
+        lines = listOf(
+            "The key that protected it is gone. This happens when the screen lock was removed or " +
+                "reset, the system was downgraded, or the device was reset. Nothing on this device " +
+                "can recover it.",
+            "Restore from your paper seed."
+        ),
+        action = "Start over",
+        actionEnabled = !started,
+        onAction = {
+            started = true
+            onStartOver()
+        }
+    )
+}
+
+@Composable
+private fun MessageScreen(
+    title: String,
+    lines: List<String>,
+    action: String? = null,
+    actionEnabled: Boolean = true,
+    onAction: () -> Unit = {}
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .padding(top = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_logo),
+            contentDescription = "Permafrost Logo",
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(32.dp))
+        AuthFormCard {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            lines.forEach { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                )
+            }
+            if (action != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onAction,
+                    enabled = actionEnabled,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(text = action, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}

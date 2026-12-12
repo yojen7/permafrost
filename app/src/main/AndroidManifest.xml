@@ -4,9 +4,19 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- The platform's device-credential prompt (BiometricPrompt with DEVICE_CREDENTIAL only)
+         requires it; no fingerprint or face is ever used. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
+
+    <!-- The seed is kept only under a key in a StrongBox secure element: installers that honour
+         features refuse a device without one. -->
+    <uses-feature
+        android:name="android.hardware.strongbox_keystore"
+        android:required="true" />
 
     <!-- SECURITY: This app is designed to be completely offline.
          DO NOT add INTERNET or ACCESS_NETWORK_STATE permissions.

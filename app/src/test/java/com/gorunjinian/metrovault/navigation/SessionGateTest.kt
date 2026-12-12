@@ -1,5 +1,7 @@
 package com.gorunjinian.metrovault.navigation
 
+import com.gorunjinian.metrovault.core.storage.UnsupportedReason
+import com.gorunjinian.metrovault.core.storage.Vault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -8,7 +10,7 @@ import org.junit.Test
 
 /**
  * The session gate in AppNavigation: once the session has ended, which every pause does, no screen
- * but Unlock and setup may stay composed. A screen left composed is drawn again when the window
+ * but Unlock, setup and the two that say no vault can open (key lost, unsupported) may stay composed. A screen left composed is drawn again when the window
  * comes back, before the move to Unlock, with whatever it held: seed words typed at import, a
  * transaction under review.
  * Then the move after the session ends, which the lock buttons rely on too.
@@ -23,8 +25,28 @@ class SessionGateTest {
     )
 
     @Test
-    fun `only unlock and setup open without a session`() {
-        assertEquals(setOf(Screen.Unlock.route, Screen.SetupPassword.route), SESSION_ENTRY_ROUTES)
+    fun `only unlock, setup, key lost and unsupported open without a session`() {
+        assertEquals(
+            setOf(Screen.Unlock.route, Screen.SetupPassword.route, Screen.KeyLost.route, Screen.Unsupported.route),
+            SESSION_ENTRY_ROUTES
+        )
+    }
+
+    @Test
+    fun `each vault status has its screen`() {
+        assertEquals(Screen.Unlock.route, routeFor(Vault.Status.Ready))
+        assertEquals(Screen.SetupPassword.route, routeFor(Vault.Status.Fresh))
+        assertEquals(Screen.KeyLost.route, routeFor(Vault.Status.KeyLost))
+        assertEquals(
+            "unsupported?reason=NO_SCREEN_LOCK",
+            routeFor(Vault.Status.Unsupported(UnsupportedReason.NO_SCREEN_LOCK))
+        )
+    }
+
+    @Test
+    fun `the unsupported screen with its reason is the unsupported destination`() {
+        assertNull(moveAfterSessionEnd(Screen.Unsupported.createRoute(UnsupportedReason.NO_STRONGBOX), Screen.Unsupported.route))
+        assertEquals(Screen.SetupPassword.route, moveAfterSessionEnd(Screen.SetupPassword.route, Screen.Unsupported.route))
     }
 
     @Test
@@ -71,7 +93,7 @@ class SessionGateTest {
 
     @Test
     fun `a lock from inside the app that ends a duress session still moves to setup`() {
-        // The lock buttons open Unlock themselves, but no main password is left after a duress session
+        // The lock buttons open Unlock themselves, but no vault is left after a duress session
         assertEquals(Screen.SetupPassword.route, moveAfterSessionEnd(Screen.SetupPassword.route, Screen.Unlock.route))
     }
 

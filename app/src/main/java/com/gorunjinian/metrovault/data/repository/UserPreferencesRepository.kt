@@ -1,74 +1,37 @@
-@file:Suppress("DEPRECATION")
-
 package com.gorunjinian.metrovault.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.Stable
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import androidx.core.content.edit
 import com.gorunjinian.metrovault.core.util.KeepAwake
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import androidx.core.content.edit
 
 /**
- * Repository for user preferences.
+ * The app's one setting: how long the screen stays on while unlocked. It is not secret and is the
+ * same in every session, so it lives in a plain preferences file, outside the vault.
  * Marked as @Stable for Compose: identity doesn't change, prevents unnecessary recomposition.
- * 
- * Note: EncryptedSharedPreferences is deprecated but still functional.
- * Migration to DataStore + Tink is planned for a future release.
  */
 @Stable
 class UserPreferencesRepository(context: Context) {
 
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-
-    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
-        context,
-        PREFS_NAME,
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
-
-    // Every preference flow registers its re-reader here so [reload] can
-    // refresh all of them without the class having to list its defaults twice.
-    private val readers = mutableListOf<() -> Unit>()
-
-    private fun <T> preference(read: SharedPreferences.() -> T): MutableStateFlow<T> {
-        val flow = MutableStateFlow(prefs.read())
-        readers += { flow.value = prefs.read() }
-        return flow
-    }
-
-    private val _wipeOnFailedAttempts = preference { getBoolean(KEY_WIPE_ON_FAILED_ATTEMPTS, false) }
-    val wipeOnFailedAttempts: StateFlow<Boolean> = _wipeOnFailedAttempts.asStateFlow()
+    private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     // Minutes the screen stays on without a touch while unlocked (see KeepAwake)
-    private val _keepAwakeMinutes = preference {
-        KeepAwake.sanitize(getInt(KEY_KEEP_AWAKE_MINUTES, KeepAwake.DEFAULT_MINUTES))
-    }
+    private val _keepAwakeMinutes = MutableStateFlow(readKeepAwake())
     val keepAwakeMinutes: StateFlow<Int> = _keepAwakeMinutes.asStateFlow()
 
+    private fun readKeepAwake() =
+        KeepAwake.sanitize(prefs.getInt(KEY_KEEP_AWAKE_MINUTES, KeepAwake.DEFAULT_MINUTES))
+
     /**
-     * Re-reads every preference from storage, discarding in-memory state.
-     *
-     * Called after a security wipe: the backing file has been cleared through
-     * the shared SharedPreferences instance, but the StateFlows above still
-     * hold the pre-wipe values (wipe-on-failed-login, ...)
-     * and must not outlive the data they described.
+     * Re-reads the setting, discarding the in-memory value. Called after a wipe, which cleared the
+     * file through the same cached SharedPreferences instance.
      */
     fun reload() {
-        readers.forEach { it() }
-    }
-
-    fun setWipeOnFailedAttempts(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_WIPE_ON_FAILED_ATTEMPTS, enabled) }
-        _wipeOnFailedAttempts.value = enabled
+        _keepAwakeMinutes.value = readKeepAwake()
     }
 
     fun setKeepAwakeMinutes(minutes: Int) {
@@ -78,9 +41,8 @@ class UserPreferencesRepository(context: Context) {
     }
 
     companion object {
-        /** EncryptedSharedPreferences file name; the security wipe clears it by name. */
-        internal const val PREFS_NAME = "metrovault_settings"
-        private const val KEY_WIPE_ON_FAILED_ATTEMPTS = "wipe_on_failed_attempts"
+        /** shared_prefs/settings.xml */
+        const val PREFS_NAME = "settings"
         private const val KEY_KEEP_AWAKE_MINUTES = "keep_awake_minutes"
     }
 }

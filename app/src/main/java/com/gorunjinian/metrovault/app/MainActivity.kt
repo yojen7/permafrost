@@ -20,7 +20,7 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
+import com.gorunjinian.metrovault.core.storage.SystemCredentialPrompt
 import com.gorunjinian.metrovault.core.util.KeepAwake
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +35,8 @@ import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.feature.settings.SettingsViewModel
 
-// ComponentActivity: Compose does all the theming and there is no biometric prompt, so neither
-// appcompat nor fragments are needed.
+// ComponentActivity: Compose does all the theming, and the device credential prompt is the
+// platform's (SystemCredentialPrompt), so neither appcompat nor fragments are needed.
 class MainActivity : ComponentActivity() {
 
     private lateinit var settingsViewModel: SettingsViewModel
@@ -69,15 +69,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val userPreferencesRepository by settingsViewModel.UserPreferencesRepository.collectAsState()
 
-            // Nothing is drawn until the preferences are loaded (see above)
+            // Nothing is drawn until the preferences and the first route are known (see above)
             val prefs = userPreferencesRepository
-            if (prefs != null) {
+            val startRoute = settingsViewModel.startRoute
+            if (prefs != null && startRoute != null) {
                 MetroVaultTheme {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        AppNavigation(userPreferencesRepository = prefs)
+                        AppNavigation(userPreferencesRepository = prefs, startRoute = startRoute)
                     }
                 }
             }
@@ -97,7 +98,7 @@ class MainActivity : ComponentActivity() {
     private fun keepScreenOnWhileUnlocked() {
         lifecycleScope.launch {
             val prefs = settingsViewModel.UserPreferencesRepository.filterNotNull().first()
-            val sessionStart = SessionKeyManager.getInstance().isSessionActive
+            val sessionStart = AppVault.get(applicationContext).sessions.isActive
                 .map { active -> if (active) SystemClock.elapsedRealtime() else null }
             combine(sessionStart, prefs.keepAwakeMinutes, lastTouch) { start, minutes, touch ->
                 Triple(start, minutes, touch)
@@ -125,8 +126,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The device credential prompt shows over this activity while it is resumed
+        SystemCredentialPrompt.attach(this)
+    }
+
     override fun onPause() {
         super.onPause()
+        // A credential prompt still showing is cancelled: leaving the app ends an unlock
+        SystemCredentialPrompt.detach(this)
         // Clear clipboard when app goes to background for security
         SecurityUtils.clearClipboard(this)
         // Lock the app and wipe all sensitive keys from memory when backgrounded

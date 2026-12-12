@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.data.repository
 
-import com.gorunjinian.metrovault.core.storage.SecureStorage
+import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
@@ -9,78 +9,48 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Repository for wallet persistence and state management.
- * Handles loading, creating, deleting, and managing wallet metadata and keys.
- *
- * Responsibilities:
- * - Load wallet metadata from secure storage
- * - Persist wallet metadata changes
- * - Manage wallet order
- * - Load wallet keys into memory
- * - Clean up wallet state on deletion
- * - Synchronize in-memory state with storage
+ * The in-memory side of the open vault's wallet: the list the screens show and the loaded keys.
+ * Every read and write goes through the open session ([Sessions.current]), taken once per call, so
+ * a call that starts in one session can never land in another.
  */
 class WalletRepository(
-    private val secureStorage: SecureStorage,
+    private val sessions: Sessions,
     private val bitcoinService: BitcoinService,
     private val passphraseManager: PassphraseManager,
 
     // References to Wallet.kt's shared state
     private val walletStates: ConcurrentHashMap<String, WalletState>,
-    private val walletList: WalletListStore,
-    // Lambda to get current isDecoyMode state (dynamic)
-    private val getIsDecoyMode: () -> Boolean
+    private val walletList: WalletListStore
 ) {
 
-    /**
-     * Loads wallet metadata list for display.
-     * Fast operation (<10ms) - no decryption needed for metadata.
-     */
+    /** Loads the open vault's wallet list: its one wallet, or none. */
     suspend fun loadWalletList(): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val list = secureStorage.loadAllWalletMetadata(getIsDecoyMode())
-            walletList.replaceAll(list)
-            true
-        } catch (e: Exception) {
-            false
-        }
+        val session = sessions.current() ?: return@withContext false
+        walletList.replaceAll(listOfNotNull(session.wallet()?.metadata))
+        true
     }
 
     /**
-     * Loads a wallet fully into memory:
-     * - Loads WalletKey material
-     * - Determines which BIP39 seed to use (from passphrase or stored)
-     * - Creates wallet from seed
-     * - Stores WalletState in memory
+     * Loads a wallet fully into memory: the seed to use (the stored one, or the session seed of a
+     * wallet with a passphrase), the wallet derived from it, kept as a [WalletState].
      *
-     * @param walletId Wallet to load
      * @return Pair of (success, loadedState or null)
      */
     suspend fun loadWalletFull(walletId: String): Pair<Boolean, WalletState?> =
         withContext(Dispatchers.IO) {
             try {
-                val metadata = secureStorage.loadWalletMetadata(walletId, getIsDecoyMode())
+                val stored = sessions.current()?.wallet()?.takeIf { it.metadata.id == walletId }
                     ?: return@withContext Pair(false, null)
-
-                // Load key material from WalletKey (a wallet has exactly one keyId)
-                val keyId = metadata.keyIds.firstOrNull()
-                if (keyId == null) {
-                    return@withContext Pair(false, null)
-                }
-
-                val walletKey = secureStorage.loadWalletKey(keyId, getIsDecoyMode())
-                if (walletKey == null) {
-                    return@withContext Pair(false, null)
-                }
+                val metadata = stored.metadata
 
                 // Which BIP39 seed: a wallet with a passphrase opens only from the session seed
                 // (mnemonic + the passphrase entered this visit); one without, from the stored seed
                 val seedToUse = if (metadata.hasPassphrase) {
-                    passphraseManager.getSessionSeed(walletId, getIsDecoyMode()) ?: run {
+                    passphraseManager.getSessionSeed(walletId) ?: run {
                         return@withContext Pair(false, null)
                     }
                 } else {
-                    walletKey.bip39Seed
+                    stored.keys.bip39Seed
                 }
 
                 // Use active account's derivation path
@@ -119,31 +89,15 @@ class WalletRepository(
         activeWalletId?.let { walletStates[it] }
 
     /**
-     * Deletes a wallet and its associated keys from storage.
-     * Unloads the wallet from memory first.
-     * Cleans up keys that are no longer referenced by any wallet.
+     * Empties the open vault: its wallet's key and metadata go, the vault and its password stay.
+     * The wallet leaves memory only once the write has succeeded.
      */
-    suspend fun deleteWallet(walletId: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            // Get metadata before deletion to check keyIds
-            val metadata = secureStorage.loadWalletMetadata(walletId, getIsDecoyMode())
-            val keyIds = metadata?.keyIds ?: emptyList()
-
-            unloadWallet(walletId)
-            walletList.remove(walletId)
-
-            // Delete wallet (metadata and secrets)
-            val deleted = secureStorage.deleteWallet(walletId, getIsDecoyMode())
-
-            // Delete keys no wallet references any more
-            for (keyId in keyIds) {
-                secureStorage.deleteKeyIfUnreferenced(keyId, getIsDecoyMode())
-            }
-
-            deleted
-        } catch (e: Exception) {
-            false
-        }
+    suspend fun deleteVaultWallet(): Boolean = withContext(Dispatchers.IO) {
+        val session = sessions.current() ?: return@withContext false
+        if (!session.deleteWallet()) return@withContext false
+        unloadAllWallets()
+        passphraseManager.clearAll()
+        true
     }
 
     /**
@@ -156,7 +110,7 @@ class WalletRepository(
                 val metadata = walletList.find(walletId) ?: return@withContext false
 
                 val updated = metadata.copy(name = newName)
-                if (secureStorage.updateWalletMetadata(updated, getIsDecoyMode())) {
+                if (sessions.current()?.updateMetadata(updated) == true) {
                     walletList.replace(updated)
                     walletStates[walletId]?.rename(newName)
                     true

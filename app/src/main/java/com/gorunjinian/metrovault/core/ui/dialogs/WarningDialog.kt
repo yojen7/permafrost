@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.core.storage.SecureStorage
 
 /**
  * The app's warning before a risky action: deleting wallets or keys, revealing recovery
@@ -93,8 +92,7 @@ fun WarningDialog(
 fun PasswordGatedWarningDialog(
     title: String,
     confirmLabel: String,
-    secureStorage: SecureStorage,
-    isDecoyMode: Boolean,
+    check: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
     onVerified: () -> Unit,
     destructive: Boolean = true,
@@ -116,8 +114,7 @@ fun PasswordGatedWarningDialog(
         )
     } else {
         VerifyPasswordDialog(
-            secureStorage = secureStorage,
-            isDecoyMode = isDecoyMode,
+            check = check,
             onDismiss = onDismiss,
             onVerified = onVerified,
             isLoading = isLoading,

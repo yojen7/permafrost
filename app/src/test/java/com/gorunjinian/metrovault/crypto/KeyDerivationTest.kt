@@ -12,12 +12,12 @@ import javax.crypto.AEADBadTagException
  * Pins the key-derivation algorithms to their historical behavior.
  *
  * CRITICAL: the HKDF vectors below were computed with an independent
- * implementation of the exact algorithm the original SessionKeyManager used
- * (HKDF-SHA256, 32-byte zero salt extract, single expand round with
- * info || 0x01). Existing vaults are encrypted with keys produced by this
- * algorithm — if these vectors ever fail, wallet data on updated devices
- * would become undecryptable. Do NOT update the vectors to make a failing
- * test pass; fix the implementation instead.
+ * implementation of the algorithm (HKDF-SHA256, 32-byte zero salt extract,
+ * single expand round with info || 0x01), with the info strings MetroVault's
+ * session keys used. Vaults are sealed with keys produced by this algorithm
+ * (VaultCryptoTest pins the vault's own labels): if these vectors ever fail,
+ * vaults on updated devices would become undecryptable. Do NOT update the
+ * vectors to make a failing test pass; fix the implementation instead.
  */
 class KeyDerivationTest {
 
@@ -26,21 +26,24 @@ class KeyDerivationTest {
 
     private val ikm = ByteArray(32) { it.toByte() }
 
+    private fun walletEncryption(key: ByteArray) = KeyDerivation.hkdfSha256(key, "wallet-encryption".toByteArray())
+    private fun passwordVerification(key: ByteArray) = KeyDerivation.hkdfSha256(key, "password-verification".toByteArray())
+
     // ==================== HKDF pinned vectors ====================
 
     @Test
-    fun `wallet encryption key matches pinned vector`() {
+    fun `hkdf with the wallet-encryption label matches pinned vector`() {
         assertArrayEquals(
             hex("7ffa201434de84d82d3bfd200e5f27c60c6b276464a603e6b8a892144ddefab8"),
-            KeyDerivation.deriveWalletEncryptionKey(ikm)
+            walletEncryption(ikm)
         )
     }
 
     @Test
-    fun `password verifier matches pinned vector`() {
+    fun `hkdf with the password-verification label matches pinned vector`() {
         assertArrayEquals(
             hex("a4b126551c4cb56c67dc6f3108bb372d695e1001c01dec1ff99c66d793ed61b3"),
-            KeyDerivation.deriveVerifier(ikm)
+            passwordVerification(ikm)
         )
     }
 
@@ -48,14 +51,14 @@ class KeyDerivationTest {
     fun `hkdf depends on input key material`() {
         assertArrayEquals(
             hex("b9496a95e7c010cb126f80c95d1df9af0966f3797ff4023d8d14c498fde6f008"),
-            KeyDerivation.deriveWalletEncryptionKey(ByteArray(32) { 0xAA.toByte() })
+            walletEncryption(ByteArray(32) { 0xAA.toByte() })
         )
     }
 
     @Test
-    fun `verifier and encryption key are domain separated`() {
-        val verifier = KeyDerivation.deriveVerifier(ikm)
-        val encKey = KeyDerivation.deriveWalletEncryptionKey(ikm)
+    fun `hkdf labels are domain separated`() {
+        val verifier = passwordVerification(ikm)
+        val encKey = walletEncryption(ikm)
         assertFalse(verifier.contentEquals(encKey))
     }
 
@@ -78,7 +81,7 @@ class KeyDerivationTest {
 
     @Test
     fun `aes gcm roundtrip and layout`() {
-        val key = KeyDerivation.deriveWalletEncryptionKey(ikm)
+        val key = walletEncryption(ikm)
         val plaintext = "wallet key material".toByteArray()
 
         val encrypted = KeyDerivation.encryptAesGcm(plaintext, key)
@@ -90,7 +93,7 @@ class KeyDerivationTest {
 
     @Test
     fun `aes gcm uses a fresh iv per encryption`() {
-        val key = KeyDerivation.deriveWalletEncryptionKey(ikm)
+        val key = walletEncryption(ikm)
         val plaintext = "same plaintext".toByteArray()
         val a = KeyDerivation.encryptAesGcm(plaintext, key)
         val b = KeyDerivation.encryptAesGcm(plaintext, key)
@@ -101,7 +104,7 @@ class KeyDerivationTest {
     fun `aes gcm rejects wrong key`() {
         val encrypted = KeyDerivation.encryptAesGcm(
             "secret".toByteArray(),
-            KeyDerivation.deriveWalletEncryptionKey(ikm)
+            walletEncryption(ikm)
         )
         KeyDerivation.decryptAesGcm(encrypted, ByteArray(32) { 0x55 })
     }

@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import kotlinx.coroutines.launch
-import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.SettingsInfoCard
 import com.gorunjinian.metrovault.core.ui.components.SettingsItem
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordGatedWarningDialog
@@ -22,7 +21,6 @@ import com.gorunjinian.metrovault.domain.Wallet
 @Composable
 fun AdvancedSettingsScreen(
     wallet: Wallet,
-    secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
     onBack: () -> Unit
 ) {
@@ -73,21 +71,13 @@ fun AdvancedSettingsScreen(
         PasswordGatedWarningDialog(
             title = "Delete All Wallets?",
             confirmLabel = "Delete All",
-            secureStorage = secureStorage,
-            isDecoyMode = wallet.isDecoyMode,
+            check = wallet::checkPassword,
             onDismiss = { if (!isDeleting) showDeleteAllWalletsDialog = false },
             onVerified = {
                 isDeleting = true
                 scope.launch {
-                    val walletList = wallet.wallets.value
-                    var allDeleted = true
-                    for (w in walletList) {
-                        val deleted = wallet.deleteWallet(w.id)
-                        if (!deleted) {
-                            allDeleted = false
-                            break
-                        }
-                    }
+                    // The open vault's one wallet; the vault and its password stay
+                    val allDeleted = wallet.deleteVaultWallet()
                     isDeleting = false
                     if (allDeleted) {
                         showDeleteAllWalletsDialog = false

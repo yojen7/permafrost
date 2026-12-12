@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -30,9 +29,9 @@ import kotlin.time.Duration.Companion.milliseconds
 fun UnlockScreen(
     viewModel: AuthViewModel = viewModel(),
     onUnlockSuccess: () -> Unit,
-    onDataWiped: () -> Unit = {}
+    onDataWiped: () -> Unit,
+    onKeyLost: () -> Unit
 ) {
-    val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
     // Collect state from ViewModel
@@ -68,15 +67,10 @@ fun UnlockScreen(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is AuthViewModel.AuthEvent.UnlockSuccess -> {
-                    onUnlockSuccess()
-                }
-                is AuthViewModel.AuthEvent.SetupComplete -> {
-                    // Not relevant for UnlockScreen
-                }
-                is AuthViewModel.AuthEvent.DataWiped -> {
-                    onDataWiped()
-                }
+                is AuthViewModel.AuthEvent.UnlockSuccess -> onUnlockSuccess()
+                is AuthViewModel.AuthEvent.DataWiped -> onDataWiped()
+                is AuthViewModel.AuthEvent.KeyLost -> onKeyLost()
+                else -> {}
             }
         }
     }

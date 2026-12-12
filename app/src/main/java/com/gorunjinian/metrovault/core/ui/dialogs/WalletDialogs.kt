@@ -13,7 +13,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.SecureOutlinedTextField
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.Wallet
@@ -106,7 +105,6 @@ fun RenameDialog(
  *
  * @param walletToDelete The wallet metadata to delete, or null to hide dialogs
  * @param wallet The Wallet domain object for performing deletion
- * @param secureStorage SecureStorage for password verification
  * @param onDismiss Called when user cancels at any point
  * @param onDeleted Called after successful deletion (e.g., for navigation)
  */
@@ -114,7 +112,6 @@ fun RenameDialog(
 fun DeleteWalletDialogs(
     walletToDelete: WalletMetadata?,
     wallet: Wallet,
-    secureStorage: SecureStorage,
     onDismiss: () -> Unit,
     onDeleted: () -> Unit
 ) {
@@ -125,12 +122,11 @@ fun DeleteWalletDialogs(
         PasswordGatedWarningDialog(
             title = "Delete \"${walletToDelete.name}\"?",
             confirmLabel = "Delete",
-            secureStorage = secureStorage,
-            isDecoyMode = wallet.isDecoyMode,
+            check = wallet::checkPassword,
             onDismiss = onDismiss,
             onVerified = {
                 scope.launch {
-                    if (wallet.deleteWallet(walletToDelete.id)) {
+                    if (wallet.deleteVaultWallet()) {
                         onDeleted()
                     } else {
                         passwordError = "Failed to delete wallet. Session might be expired."

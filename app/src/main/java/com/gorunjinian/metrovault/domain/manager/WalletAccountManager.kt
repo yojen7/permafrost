@@ -1,6 +1,7 @@
 package com.gorunjinian.metrovault.domain.manager
 
-import com.gorunjinian.metrovault.core.storage.SecureStorage
+import com.gorunjinian.metrovault.core.storage.Sessions
+import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,7 +13,7 @@ import kotlinx.coroutines.withContext
  * Extracted from Wallet.kt to follow single responsibility principle.
  */
 class WalletAccountManager(
-    private val secureStorage: SecureStorage,
+    private val sessions: Sessions,
     private val walletList: WalletListStore
 ) {
 
@@ -23,8 +24,7 @@ class WalletAccountManager(
      */
     suspend fun addAccount(
         walletId: String,
-        accountNumber: Int,
-        isDecoyMode: Boolean
+        accountNumber: Int
     ): Boolean = withContext(Dispatchers.IO) {
         val metadata = walletList.find(walletId) ?: return@withContext false
 
@@ -34,7 +34,7 @@ class WalletAccountManager(
             accounts = (metadata.accounts + accountNumber).sorted()
         )
 
-        if (secureStorage.updateWalletMetadata(updated, isDecoyMode)) {
+        if (save(updated)) {
             walletList.replace(updated)
             true
         } else false
@@ -47,8 +47,7 @@ class WalletAccountManager(
      */
     suspend fun removeAccount(
         walletId: String,
-        accountNumber: Int,
-        isDecoyMode: Boolean
+        accountNumber: Int
     ): Boolean = withContext(Dispatchers.IO) {
         val metadata = walletList.find(walletId) ?: return@withContext false
 
@@ -61,7 +60,7 @@ class WalletAccountManager(
             accounts = metadata.accounts.filter { it != accountNumber }
         )
 
-        if (secureStorage.updateWalletMetadata(updated, isDecoyMode)) {
+        if (save(updated)) {
             walletList.replace(updated)
             true
         } else false
@@ -78,7 +77,6 @@ class WalletAccountManager(
     suspend fun switchAccount(
         walletId: String,
         accountNumber: Int,
-        isDecoyMode: Boolean,
         onUnloadWallet: (String) -> Unit,
         onOpenWallet: suspend (String) -> Boolean
     ): Boolean = withContext(Dispatchers.IO) {
@@ -89,7 +87,7 @@ class WalletAccountManager(
 
         val updated = metadata.copy(activeAccountNumber = accountNumber)
 
-        if (secureStorage.updateWalletMetadata(updated, isDecoyMode)) {
+        if (save(updated)) {
             walletList.replace(updated)
             // Reload wallet with new account path
             onUnloadWallet(walletId)
@@ -105,8 +103,7 @@ class WalletAccountManager(
     suspend fun renameAccount(
         walletId: String,
         accountNumber: Int,
-        newName: String,
-        isDecoyMode: Boolean
+        newName: String
     ): Boolean = withContext(Dispatchers.IO) {
         val metadata = walletList.find(walletId) ?: return@withContext false
 
@@ -125,11 +122,14 @@ class WalletAccountManager(
 
         val updated = metadata.copy(accountNames = updatedNames)
 
-        if (secureStorage.updateWalletMetadata(updated, isDecoyMode)) {
+        if (save(updated)) {
             walletList.replace(updated)
             true
         } else false
     }
+
+    /** Writes [updated] through the open session; false when there is none or the write fails. */
+    private fun save(updated: WalletMetadata): Boolean = sessions.current()?.updateMetadata(updated) == true
 
     /**
      * Get active account number for a wallet.

@@ -25,11 +25,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.gorunjinian.metrovault.core.storage.SecureStorage
+import com.gorunjinian.metrovault.core.storage.UnsupportedReason
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
+import com.gorunjinian.metrovault.feature.auth.KeyLostScreen
 import com.gorunjinian.metrovault.feature.auth.SetupPasswordScreen
 import com.gorunjinian.metrovault.feature.auth.UnlockScreen
+import com.gorunjinian.metrovault.feature.auth.UnsupportedScreen
 import com.gorunjinian.metrovault.feature.home.HomeScreen
 import com.gorunjinian.metrovault.feature.settings.AboutScreen
 import com.gorunjinian.metrovault.feature.transaction.ScanPSBTScreen
@@ -73,6 +75,12 @@ private val backExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> Ex
 sealed class Screen(val route: String) {
     object SetupPassword : Screen("setup_password")
     object Unlock : Screen("unlock")
+    /** The vault's key is gone: nothing can open it any more. */
+    object KeyLost : Screen("key_lost")
+    /** This device can't hold a vault, and why. */
+    object Unsupported : Screen("unsupported?reason={reason}") {
+        fun createRoute(reason: UnsupportedReason): String = "unsupported?reason=${reason.name}"
+    }
     object Home : Screen("home")
     object ImportWallet : Screen("import_wallet")
     object WalletDetails : Screen("wallet_details")
@@ -97,25 +105,25 @@ sealed class Screen(val route: String) {
 
 @Composable
 fun AppNavigation(
-    userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepository(LocalContext.current)
+    userPreferencesRepository: UserPreferencesRepository,
+    startRoute: String
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
-    val secureStorage = remember { SecureStorage(context) }
     val wallet = remember { Wallet.getInstance(context) }
     val sessionViewModel: AppSessionViewModel = viewModel()
 
     val scope = rememberCoroutineScope()
 
-    // Determine start destination based on password state only - computed ONCE at startup
-    // Using rememberSaveable to ensure it survives recomposition and configuration changes
-    // All subsequent navigation is handled imperatively
-    // The startup safety net (SettingsViewModel's bootstrap) has already wiped
-    // any unprovisioned residue by the time this composes.
-    val startDestination = rememberSaveable {
-        when {
-            !secureStorage.hasMainPassword() -> Screen.SetupPassword.route
-            else -> Screen.Unlock.route
+    // The first screen, from the vault's status (SettingsViewModel's bootstrap read it off the main
+    // thread, and with no vault it also cleared what was left on disk). Saved, so a recreation keeps
+    // it; every later move is made imperatively
+    val startDestination = rememberSaveable { startRoute }
+
+    /** Moves to [route] with nothing under it. */
+    fun restartAt(route: String) {
+        navController.navigate(route) {
+            popUpTo(0) { inclusive = true }
         }
     }
 
@@ -143,7 +151,10 @@ fun AppNavigation(
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.SetupPassword.route) { inclusive = true }
                     }
-                }
+                },
+                // The vault was written but the app was locked meanwhile: unlock it
+                onInterrupted = { restartAt(Screen.Unlock.route) },
+                onUnsupported = { reason -> restartAt(Screen.Unsupported.createRoute(reason)) }
             )
         }
 
@@ -151,10 +162,43 @@ fun AppNavigation(
             UnlockScreen(
                 onUnlockSuccess = sessionViewModel::onUnlockSuccess,
                 onDataWiped = {
-                    // Data was wiped due to failed login attempts - navigate to setup
+                    // The last allowed wrong password wiped everything: setup
                     userPreferencesRepository.reload()
-                    navController.navigate(Screen.SetupPassword.route) {
-                        popUpTo(0) { inclusive = true }
+                    restartAt(Screen.SetupPassword.route)
+                },
+                onKeyLost = { restartAt(Screen.KeyLost.route) }
+            )
+        }
+
+        composable(Screen.KeyLost.route) {
+            KeyLostScreen(
+                onStartOver = {
+                    scope.launch {
+                        val route = sessionViewModel.startOver()
+                        userPreferencesRepository.reload()
+                        restartAt(route)
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.Unsupported.route,
+            arguments = listOf(navArgument("reason") {
+                type = NavType.StringType
+                defaultValue = UnsupportedReason.NO_STRONGBOX.name
+            })
+        ) { backStackEntry ->
+            val reason = backStackEntry.arguments?.getString("reason")
+                ?.let { name -> UnsupportedReason.entries.firstOrNull { it.name == name } }
+                ?: UnsupportedReason.NO_STRONGBOX
+            UnsupportedScreen(
+                reason = reason,
+                // Back from the system settings, say, with a screen lock set now
+                onResumed = {
+                    scope.launch {
+                        val route = sessionViewModel.routeAfterSessionEnd()
+                        if (route != Screen.Unsupported.createRoute(reason)) restartAt(route)
                     }
                 }
             )
@@ -169,7 +213,6 @@ fun AppNavigation(
             HomeScreen(
                 navController = navController,
                 wallet = wallet,
-                secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onCompleteMnemonic = { navController.navigate(Screen.CompleteMnemonic.route) },
                 onSecuritySettings = { navController.navigate(Screen.SettingsSecurity.route) },
@@ -195,7 +238,6 @@ fun AppNavigation(
         composable(Screen.WalletDetails.route) {
             WalletDetailsScreen(
                 wallet = wallet,
-                secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onOpenFeature = { feature -> navController.openWalletFeature(wallet, feature) },
                 onLock = { navController.navigateToUnlockAfterManualLock() },
@@ -273,7 +315,6 @@ fun AppNavigation(
         composable(Screen.DifferentAccounts.route) {
             DifferentAccountsScreen(
                 wallet = wallet,
-                secureStorage = secureStorage,
                 onBack = { navController.navigateBackOr(Screen.Home) }
             )
         }
@@ -293,7 +334,6 @@ fun AppNavigation(
         composable(Screen.SettingsSecurity.route) {
             SecuritySettingsScreen(
                 wallet = wallet,
-                secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onBack = { navController.navigateBackOr(Screen.Home) }
             )
@@ -302,7 +342,6 @@ fun AppNavigation(
         composable(Screen.SettingsAdvanced.route) {
             AdvancedSettingsScreen(
                 wallet = wallet,
-                secureStorage = secureStorage,
                 userPreferencesRepository = userPreferencesRepository,
                 onBack = { navController.navigateBackOr(Screen.Home) }
             )
@@ -344,8 +383,8 @@ fun AppNavigation(
     val sessionActive by sessionViewModel.isSessionActive.collectAsState()
     val showNavHost = showsNavHost(sessionActive, route)
 
-    // The move to Unlock, or to setup when no main password is left (a duress session has just
-    // ended). It runs whenever the session ends, and whenever the gate closes or opens while
+    // The move to Unlock, or to setup when no vault is left (a duress session has just ended), or
+    // to the lost-key and unsupported screens. It runs whenever the session ends, and whenever the gate closes or opens while
     // there is none; a run that finds the app on the right screen already (at startup, or just
     // after its own move) moves nothing. After the gate has closed it runs once the NavHost has
     // left the composition, so the NavHost comes back on that screen with no transition and
@@ -355,8 +394,7 @@ fun AppNavigation(
     LaunchedEffect(sessionActive, showNavHost) {
         if (sessionActive) return@LaunchedEffect
         val target = sessionViewModel.routeAfterSessionEnd()
-        // Setup follows a wipe; this instance feeds the theme and every
-        // settings screen, so its cached values go too
+        // Setup follows a wipe; this instance feeds every settings screen, so its cached values go too
         if (target == Screen.SetupPassword.route) userPreferencesRepository.reload()
         moveAfterSessionEnd(target, navController.currentDestination?.route)?.let { move ->
             navController.navigate(move) {

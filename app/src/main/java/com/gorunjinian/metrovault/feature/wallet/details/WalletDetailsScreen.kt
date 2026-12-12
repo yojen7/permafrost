@@ -21,7 +21,6 @@ import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.ActionCard
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.dialogs.DeleteWalletDialogs
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletFeature
@@ -31,7 +30,6 @@ import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 @Composable
 fun WalletDetailsScreen(
     wallet: Wallet,
-    secureStorage: SecureStorage,
     userPreferencesRepository: UserPreferencesRepository,
     onOpenFeature: (WalletFeature) -> Unit,
     onLock: () -> Unit,
@@ -261,7 +259,6 @@ fun WalletDetailsScreen(
     DeleteWalletDialogs(
         walletToDelete = walletToDelete,
         wallet = wallet,
-        secureStorage = secureStorage,
         onDismiss = { walletToDelete = null },
         onDeleted = {
             walletToDelete = null

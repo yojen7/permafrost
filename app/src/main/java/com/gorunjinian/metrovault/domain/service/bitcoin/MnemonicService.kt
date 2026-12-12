@@ -16,7 +16,7 @@ class MnemonicService {
      *
      * Permafrost makes no wallet seed for the user: seeds are made elsewhere and imported. The one
      * caller is the duress unlock, whose throwaway wallet needs a seed nobody knows
-     * (`AuthViewModel`, through `Wallet.generateMnemonic`).
+     * (`WalletCreationManager.standInWallet`, which the vault calls).
      *
      * @param wordCount Number of words (12, 15, 18, 21, or 24)
      */

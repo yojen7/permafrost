@@ -5,7 +5,7 @@ import com.gorunjinian.vaultovich.DeterministicWallet
 /**
  * Represents a Bitcoin wallet's in-memory runtime state.
  * Its keys exist ONLY in volatile RAM; the seed words are not kept here, since nothing shows them.
- * Nothing is persisted to disk except through SecureStorage.
+ * Nothing is persisted to disk except through the open vault session.
  */
 class WalletState(
     @Volatile var name: String,

@@ -2,7 +2,8 @@ package com.gorunjinian.metrovault.domain.manager
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.crypto.SecureSeedCache
-import com.gorunjinian.metrovault.core.storage.SecureStorage
+import com.gorunjinian.metrovault.core.storage.Sessions
+import com.gorunjinian.metrovault.core.storage.StoredWallet
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,7 +23,7 @@ import kotlinx.coroutines.withContext
  * - All seeds are wiped when session ends or app backgrounds
  */
 class PassphraseManager(
-    private val secureStorage: SecureStorage,
+    private val sessions: Sessions,
     private val bitcoinService: BitcoinService
 ) {
     companion object {
@@ -43,11 +44,14 @@ class PassphraseManager(
     /** Session seeds, keyed by keyId */
     private val sessionSeeds = SecureSeedCache()
 
+    /** The open vault's wallet, when it is [walletId]. */
+    private fun stored(walletId: String): StoredWallet? =
+        sessions.current()?.wallet()?.takeIf { it.metadata.id == walletId }
+
     /** Whether a wallet with a passphrase has none entered this session. */
-    fun needsPassphraseInput(walletId: String, isDecoyMode: Boolean): Boolean {
-        val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return false
-        val keyId = metadata.keyIds.firstOrNull() ?: return false
-        return metadata.hasPassphrase && !sessionSeeds.containsKey(keyId)
+    fun needsPassphraseInput(walletId: String): Boolean {
+        val stored = stored(walletId) ?: return false
+        return stored.metadata.hasPassphrase && !sessionSeeds.containsKey(stored.keys.keyId)
     }
 
     /**
@@ -60,15 +64,15 @@ class PassphraseManager(
      * @param passphrase User-entered passphrase
      * @return null when the seed is set; why not otherwise
      */
-    suspend fun setWalletPassphrase(walletId: String, passphrase: String, isDecoyMode: Boolean): String? {
+    suspend fun setWalletPassphrase(walletId: String, passphrase: String): String? {
         // Read when the user acts: if the session ends while the seed is
         // derived, the seed is not kept
         val since = sessionSeeds.clearCount()
         return withContext(Dispatchers.IO) {
-            val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return@withContext UNREADABLE
-            val keyId = metadata.keyIds.firstOrNull() ?: return@withContext UNREADABLE
-            val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) ?: return@withContext UNREADABLE
-            val mnemonic = walletKey.mnemonic.split(" ")
+            val stored = stored(walletId) ?: return@withContext UNREADABLE
+            val metadata = stored.metadata
+            val keyId = stored.keys.keyId
+            val mnemonic = stored.keys.mnemonic.split(" ")
 
             val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
             try {
@@ -93,9 +97,8 @@ class PassphraseManager(
     /**
      * Gets the session seed for a wallet's key (if passphrase was entered this session).
      */
-    fun getSessionSeed(walletId: String, isDecoyMode: Boolean): String? {
-        val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) ?: return null
-        val keyId = metadata.keyIds.firstOrNull() ?: return null
+    fun getSessionSeed(walletId: String): String? {
+        val keyId = stored(walletId)?.keys?.keyId ?: return null
         return sessionSeeds.get(keyId)
     }
 
@@ -110,18 +113,9 @@ class PassphraseManager(
     /**
      * Gets the mnemonic for a wallet by ID (for passphrase re-entry dialog).
      */
-    suspend fun getMnemonicForWallet(walletId: String, isDecoyMode: Boolean): List<String>? = 
+    suspend fun getMnemonicForWallet(walletId: String): List<String>? =
         withContext(Dispatchers.IO) {
-            try {
-                val metadata = secureStorage.loadWalletMetadata(walletId, isDecoyMode) 
-                    ?: return@withContext null
-                val keyId = metadata.keyIds.firstOrNull() ?: return@withContext null
-                val walletKey = secureStorage.loadWalletKey(keyId, isDecoyMode) 
-                    ?: return@withContext null
-                walletKey.mnemonic.split(" ")
-            } catch (e: Exception) {
-                null
-            }
+            stored(walletId)?.keys?.mnemonic?.split(" ")
         }
 
     /**

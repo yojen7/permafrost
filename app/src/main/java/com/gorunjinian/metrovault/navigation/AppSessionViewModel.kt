@@ -2,8 +2,7 @@ package com.gorunjinian.metrovault.navigation
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
-import com.gorunjinian.metrovault.core.storage.SecureStorage
+import com.gorunjinian.metrovault.app.AppVault
 import com.gorunjinian.metrovault.domain.Wallet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -21,8 +20,7 @@ import kotlinx.coroutines.withContext
 class AppSessionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val wallet: Wallet by lazy { Wallet.getInstance(application.applicationContext) }
-    private val secureStorage: SecureStorage by lazy { SecureStorage(application.applicationContext) }
-    private val sessionKeyManager = SessionKeyManager.getInstance()
+    private val vault = AppVault.get(application)
 
     sealed interface NavigationEvent {
         /** Unlock: land on Home, clearing the unlock screen. */
@@ -36,29 +34,22 @@ class AppSessionViewModel(application: Application) : AndroidViewModel(applicati
      * Whether a session is open. It turns false the moment one ends, inside
      * MainActivity.onPause among other places; AppNavigation's session gate reads it.
      */
-    val isSessionActive: StateFlow<Boolean> = sessionKeyManager.isSessionActive
+    val isSessionActive: StateFlow<Boolean> = vault.sessions.isActive
 
     /**
-     * Where the app goes while no session is open: Unlock, or setup when no main
-     * password exists any more (a duress session has just ended, and the app is a
-     * fresh install now). AppNavigation asks whenever a session ends, a lock from
-     * inside the app included, and whenever its session gate closes, in whatever
-     * lifecycle state the app is in; any screen that needs a session has already
-     * left the composition by then.
+     * Where the app goes while no session is open, from the vault's status: Unlock, setup when there
+     * is no vault (a duress session has just ended, say, and the status has cleared what it left),
+     * or the screens for a lost key and an unsupported device. AppNavigation asks whenever a session
+     * ends, a lock from inside the app included, and whenever its session gate closes, in whatever
+     * lifecycle state the app is in; any screen that needs a session has already left the
+     * composition by then.
      */
-    suspend fun routeAfterSessionEnd(): String {
-        val provisioned = withContext(Dispatchers.IO) {
-            if (secureStorage.hasMainPassword()) {
-                true
-            } else {
-                // A duress session just ended. Anything it wrote to
-                // disk (settings) must not leak
-                // into the vault about to be set up.
-                secureStorage.wipeResidueIfUnprovisioned()
-                false
-            }
-        }
-        return if (provisioned) Screen.Unlock.route else Screen.SetupPassword.route
+    suspend fun routeAfterSessionEnd(): String = withContext(Dispatchers.IO) { routeFor(vault.status()) }
+
+    /** "Start over" after the key was lost: wipe what is left, then setup (or why it can't run). */
+    suspend fun startOver(): String = withContext(Dispatchers.IO) {
+        vault.wipe()
+        routeFor(vault.status())
     }
 
     /** Post-unlock: Home, where a wallet is opened by tapping it. */

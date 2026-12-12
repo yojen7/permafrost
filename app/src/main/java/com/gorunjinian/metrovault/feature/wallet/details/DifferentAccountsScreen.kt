@@ -20,7 +20,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordGatedWarningDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.RenameDialog
@@ -32,7 +31,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun DifferentAccountsScreen(
     wallet: Wallet,
-    secureStorage: SecureStorage,
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -257,8 +255,7 @@ fun DifferentAccountsScreen(
         PasswordGatedWarningDialog(
             title = "Remove $deleteDisplayName?",
             confirmLabel = "Delete",
-            secureStorage = secureStorage,
-            isDecoyMode = wallet.isDecoyMode,
+            check = wallet::checkPassword,
             onDismiss = { accountToDelete = null },
             onVerified = {
                 isDeleting = true

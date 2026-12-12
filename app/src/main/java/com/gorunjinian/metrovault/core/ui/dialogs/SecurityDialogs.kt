@@ -13,11 +13,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.gorunjinian.metrovault.core.storage.SecureStorage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * AlertDialog for password work that must not be interrupted (it runs PBKDF2): while
@@ -150,155 +146,11 @@ fun ChangePasswordDialog(
 }
 
 /**
- * "New password + confirm" dialog shared by the decoy and duress password flows.
- *
- * Length and match validation happens here; [errorMessage] carries the
- * caller's storage-level error (e.g. a collision with another password) and
- * is shown once the caller's work finishes. While [isLoading] the inputs are
- * replaced by a spinner and the dialog cannot be dismissed, because setting a
- * password runs PBKDF2 against every existing record.
- *
- * @param warning Optional extra line rendered in the error colour, for
- *   destructive flows.
- */
-@Composable
-fun SetPasswordDialog(
-    title: String,
-    description: String,
-    passwordLabel: String,
-    confirmText: String = "Set Password",
-    warning: String? = null,
-    isLoading: Boolean = false,
-    errorMessage: String = "",
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    val password = rememberPasswordState()
-    val confirmPassword = rememberPasswordState()
-    var validationError by remember { mutableStateOf("") }
-
-    // Focus requesters for keyboard navigation
-    val confirmPasswordFocusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    // Editing either field dismisses the validation error
-    LaunchedEffect(password, confirmPassword) {
-        snapshotFlow { password.text.length to confirmPassword.text.length }
-            .drop(1)
-            .collect { validationError = "" }
-    }
-
-    fun submit() {
-        val entered = password.text.toString()
-        if (entered.length < 8) {
-            validationError = "Password must be at least 8 characters"
-        } else if (entered != confirmPassword.text.toString()) {
-            validationError = "Passwords do not match"
-        } else {
-            validationError = ""
-            onConfirm(entered)
-        }
-    }
-
-    BusyAlertDialog(
-        title = title,
-        isLoading = isLoading,
-        loadingText = "Saving password...",
-        confirmText = confirmText,
-        onConfirm = { submit() },
-        onDismiss = onDismiss
-    ) {
-        Column {
-            Text(description)
-            if (warning != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = warning,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            SecurePasswordTextField(
-                state = password,
-                label = { Text(passwordLabel) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                onKeyboardAction = { confirmPasswordFocusRequester.requestFocus() }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            SecurePasswordTextField(
-                state = confirmPassword,
-                label = { Text("Confirm Password") },
-                modifier = Modifier.focusRequester(confirmPasswordFocusRequester),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                onKeyboardAction = {
-                    keyboardController?.hide()
-                    submit()
-                }
-            )
-            val shownError = validationError.ifEmpty { errorMessage }
-            if (shownError.isNotEmpty()) {
-                Text(
-                    text = shownError,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun AddDecoyPasswordDialog(
-    isLoading: Boolean = false,
-    errorMessage: String = "",
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    SetPasswordDialog(
-        title = "Set Decoy Password",
-        description = "This password will open a separate, empty vault. Use it to protect your main wallets under duress.",
-        passwordLabel = "Decoy Password",
-        isLoading = isLoading,
-        errorMessage = errorMessage,
-        onDismiss = onDismiss,
-        onConfirm = onConfirm
-    )
-}
-
-/**
- * Sets or changes the duress password. The same dialog serves both cases:
- * nothing is encrypted under the duress password, so changing it needs no
- * old-password step.
- */
-@Composable
-fun SetDuressPasswordDialog(
-    isChange: Boolean,
-    isLoading: Boolean = false,
-    errorMessage: String = "",
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    SetPasswordDialog(
-        title = if (isChange) "Change Duress Password" else "Set Duress Password",
-        description = "Entering this password on the unlock screen permanently wipes ALL app data, then opens a fresh throwaway wallet so the screen looks like a normal unlock. It must be different from your main and decoy passwords.",
-        warning = "This cannot be undone. Make sure your seed phrases are backed up.",
-        passwordLabel = "Duress Password",
-        confirmText = if (isChange) "Change" else "Set Password",
-        isLoading = isLoading,
-        errorMessage = errorMessage,
-        onDismiss = onDismiss,
-        onConfirm = onConfirm
-    )
-}
-
-/**
  * Password confirmation for sensitive operations, with verification handled internally.
  *
- * Runs [SecureStorage.classifyPassword] on a background dispatcher (PBKDF2 at 600k
- * iterations must never run on Main) while [ConfirmPasswordDialog]'s loading state is
- * shown, and accepts only the current vault's password: a decoy session accepts only the
- * decoy password, a main session only the main password.
+ * Runs [check] (the open session's password check, PBKDF2: it must not run on Main) while
+ * [ConfirmPasswordDialog]'s loading state is shown. It accepts only the open vault's password,
+ * whichever vault that is.
  *
  * @param onVerified Called on Main after successful verification. The dialog stays on
  *   screen — the caller decides whether to dismiss it or start follow-up work.
@@ -309,8 +161,7 @@ fun SetDuressPasswordDialog(
  */
 @Composable
 fun VerifyPasswordDialog(
-    secureStorage: SecureStorage,
-    isDecoyMode: Boolean,
+    check: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
     onVerified: () -> Unit,
     isLoading: Boolean = false,
@@ -327,16 +178,9 @@ fun VerifyPasswordDialog(
                 isVerifying = true
                 verifyError = ""
                 scope.launch {
-                    val owner = withContext(Dispatchers.Default) {
-                        secureStorage.classifyPassword(password)
-                    }
-                    val expected = if (isDecoyMode) {
-                        SecureStorage.PasswordOwner.DECOY
-                    } else {
-                        SecureStorage.PasswordOwner.MAIN
-                    }
+                    val right = check(password)
                     isVerifying = false
-                    if (owner == expected) {
+                    if (right) {
                         onVerified()
                     } else {
                         verifyError = "Incorrect password"
