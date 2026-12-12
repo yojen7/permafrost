@@ -26,6 +26,15 @@ class OutputSigningRefusalDescribeTest {
     }
 
     @Test
+    fun untrackedOutputsAreGroupedWhateverTheirIndex() {
+        val text = OutputSigningRefusal.describe(
+            listOf(OutputSigningRefusal.UntrackedIndex(0, isChange = true, index = 2_000), OutputSigningRefusal.UntrackedIndex(1, isChange = false, index = 7_000))
+        )
+        assertTrue(text, text.startsWith("Outputs #0 and #1: These outputs pay this wallet at addresses such as change address #2000. "))
+        assertEquals("one paragraph expected:\n$text", 1, text.split("\n\n").size)
+    }
+
+    @Test
     fun theGatesRefusalCarriesTheOutput() {
         val refusal = Kat06.gate(Kat06.falseChangeClaim())!!
         assertEquals(listOf(OutputSigningRefusal.ClaimMismatch(1)), refusal.outputs)
@@ -37,14 +46,20 @@ class OutputSigningRefusalDescribeTest {
     fun anOutputStopsSigningExactlyWhenTheReviewFlagsIt() {
         val notFound = AddressCheckResult(false, null, null, null)
         val found = AddressCheckResult(true, "m/84'/1'/0'/1/5", 5, true)
-        for (proof in listOf(null, OutputOwnership.External, OutputOwnership.Mismatch, OutputOwnership.Ours(1, 5), OutputOwnership.Ours(0, 3))) {
+        val proofs = listOf(
+            null, OutputOwnership.External, OutputOwnership.Mismatch, OutputOwnership.Ours(1, 5), OutputOwnership.Ours(0, 3),
+            OutputOwnership.Ours(1, 1_999), OutputOwnership.Ours(1, 2_000), OutputOwnership.Ours(0, 2_000),
+        )
+        for (proof in proofs) {
             for (scan in listOf(notFound, found, null)) {
                 val ownership = PsbtOutputClassifier.ownership(proof) { scan }
                 val refusal = PsbtOutputClassifier.refusal(4, ownership)
-                if (ownership == PsbtOutputOwnership.ClaimMismatch) {
-                    assertEquals("$proof $scan", OutputSigningRefusal.ClaimMismatch(4), refusal)
-                } else {
-                    assertNull("$proof $scan", refusal)
+                when (ownership) {
+                    PsbtOutputOwnership.ClaimMismatch ->
+                        assertEquals("$proof $scan", OutputSigningRefusal.ClaimMismatch(4), refusal)
+                    is PsbtOutputOwnership.UntrackedIndex ->
+                        assertEquals("$proof $scan", OutputSigningRefusal.UntrackedIndex(4, ownership.isChange, ownership.index), refusal)
+                    else -> assertNull("$proof $scan", refusal)
                 }
             }
         }

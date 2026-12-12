@@ -26,7 +26,8 @@ import fr.acinq.bitcoin.utils.Either
  * 4. keys of this seed for the other network ([networkRefusal]);
  * 5. each input: already finalized, not a coin of this wallet, or a sighash type other than
  *    SIGHASH_ALL;
- * 6. each output: one the PSBT passes off as this wallet's ([outputRefusals]);
+ * 6. each output: one the PSBT passes off as this wallet's, or one that pays this wallet past the
+ *    address index bound ([outputRefusals]);
  * 7. a transaction that can never be valid ([TransactionValidity]);
  * 8. a transaction of several inputs without every previous transaction ([FeeVerification]).
  *
@@ -100,7 +101,8 @@ internal object SigningGate {
      * The outputs of [psbt] that stop signing, decided as the review flags them
      * ([PsbtOutputClassifier.ownership], with the same `Psbt.verifyOutput` against the same
      * [account], and the same gap scan): an output whose derivation entry names this seed's key but
-     * which pays no address of this wallet.
+     * which pays no address of this wallet, and one that pays this wallet at an address index at or
+     * past [AddressIndexBound].
      *
      * The scan is run, in one pass, only for the outputs whose answer it can change: those whose
      * entry names a key of this seed that doesn't derive the output. An output with no such entry is

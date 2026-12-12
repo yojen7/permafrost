@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
+import com.gorunjinian.metrovault.domain.service.util.WalletConstants
 import fr.acinq.bitcoin.psbt.UpdateFailure
 
 /**
@@ -54,7 +55,8 @@ sealed interface PsbtOutputOwnership {
     /**
      * The PSBT claims this output pays the wallet, but its script does not derive from the wallet's
      * keys. This is how an attacker's address passed off as change looks, so the output is shown as
-     * a payment with a warning and never folded into change.
+     * a payment with a warning and never folded into change, and the PSBT is refused
+     * ([OutputSigningRefusal.ClaimMismatch]).
      */
     data object ClaimMismatch : PsbtOutputOwnership
 
@@ -62,7 +64,7 @@ sealed interface PsbtOutputOwnership {
      * Provably pays this wallet's address [index] on its change branch when [isChange], else its
      * receive branch, but at an index too deep for any wallet to scan (see `AddressIndexBound`), so
      * the user's wallets would not find the coins. Shown as a payment with a warning that says so,
-     * never folded into change.
+     * never folded into change, and the PSBT is refused ([OutputSigningRefusal.UntrackedIndex]).
      */
     data class UntrackedIndex(val isChange: Boolean, val index: Long) : PsbtOutputOwnership
 }
@@ -108,10 +110,17 @@ private fun numberedLabel(noun: String, indices: List<Int>): String {
     }
 }
 
+/** Why an output at or past the address index bound is refused: the bound, and what it means for the coins. */
+private val BEYOND_THE_BOUND =
+    "Permafrost shows and checks only the first ${WalletConstants.SINGLE_SIG_ADDRESS_GAP} addresses of each " +
+        "branch (#0 to #${WalletConstants.SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
+        "far for these coins, so it refused."
+
 /**
  * Why Permafrost won't sign a transaction because of one of its outputs: an output the PSBT passes
- * off as this wallet's, decided as the review decides it (`PsbtOutputClassifier`), so the review's
- * flag on an output and the refusal always agree.
+ * off as this wallet's, or one that pays this wallet where no wallet will look, decided as the
+ * review decides it (`PsbtOutputClassifier`), so the review's flag on an output and the refusal
+ * always agree.
  *
  * Like [InputSigningRefusal]: an index-free [detail], [message] for one output, and [describe] for
  * a list, one paragraph per distinct reason naming every output it applies to.
@@ -144,6 +153,27 @@ sealed class OutputSigningRefusal {
         override fun groupDetail(count: Int): String = if (count == 1) detail else
             "The PSBT marks these outputs as this wallet's, but they don't pay this wallet. " +
                 "Permafrost won't sign a transaction that passes off other addresses as the wallet's own."
+    }
+
+    /**
+     * The output pays this wallet's address [index] on its change branch when [isChange], else its
+     * receive branch, at or past `AddressIndexBound`: further than the app shows or scans, and further
+     * than a wallet may look, so the coins could be lost or held to ransom.
+     */
+    data class UntrackedIndex(
+        override val outputIndex: Int,
+        val isChange: Boolean,
+        val index: Long,
+    ) : OutputSigningRefusal() {
+        private val address: String get() = "${if (isChange) "change" else "receive"} address #$index"
+
+        override val detail: String
+            get() = "This output pays this wallet's $address. $BEYOND_THE_BOUND"
+
+        override val groupKey: String get() = "untracked"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs pay this wallet at addresses such as $address. $BEYOND_THE_BOUND"
     }
 
     companion object {

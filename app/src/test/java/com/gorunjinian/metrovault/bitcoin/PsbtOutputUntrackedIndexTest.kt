@@ -33,9 +33,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * An output that provably pays the wallet, but at an address index no wallet scans (1,000,000 and
- * up): shown as a payment flagged UNTRACKED, with wording that says it is the wallet's. "NOT YOURS"
- * and "does not pay this wallet" would be wrong for a real derivation.
+ * An output that provably pays the wallet, but at an address index past the app's gap scan (2,000
+ * and up): shown as a payment flagged in red with its address ("CHANGE #2000") and an "Untracked"
+ * note, with wording that says it is the wallet's. "NOT YOURS" and "does not pay this wallet" would
+ * be wrong for a real derivation. The signing gate refuses it (OutputRefusalGateTest).
  */
 class PsbtOutputUntrackedIndexTest {
 
@@ -46,9 +47,10 @@ class PsbtOutputUntrackedIndexTest {
 
     @Test
     fun oursAtOrPastTheIndexLimitIsUntrackedNotChange() {
-        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 1_000_000), classifyOne(OutputOwnership.Ours(branch = 1, index = 1_000_000)))
-        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = false, index = 1_000_000), classifyOne(OutputOwnership.Ours(branch = 0, index = 1_000_000)))
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 999_999), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999)))
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000), classifyOne(OutputOwnership.Ours(branch = 1, index = 2_000)))
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = false, index = 2_000), classifyOne(OutputOwnership.Ours(branch = 0, index = 2_000)))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 1_999), classifyOne(OutputOwnership.Ours(branch = 1, index = 1_999)))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = false, index = 1_999), classifyOne(OutputOwnership.Ours(branch = 0, index = 1_999)))
         // A script that does not derive from the wallet is still NOT YOURS
         assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch))
     }
@@ -100,10 +102,10 @@ class PsbtOutputUntrackedIndexTest {
 
     @Test
     fun theReviewCountsItAsSentAndFlagsItAsUntracked() {
-        val shown = OutputWithType.of(PsbtOutput("bc1q…", 900_000), PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 1_000_000))
+        val shown = OutputWithType.of(PsbtOutput("bc1q…", 900_000), PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000))
 
         assertFalse("left out of Sending", shown.isOurAddress)
-        assertEquals("CHANGE #1000000", shown.addressLabel)
+        assertEquals("CHANGE #2000", shown.addressLabel)
         assertTrue(shown.untrackedIndex)
         assertFalse("not the NOT YOURS flag", shown.claimMismatch)
     }

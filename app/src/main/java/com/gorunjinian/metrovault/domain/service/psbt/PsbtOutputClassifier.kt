@@ -17,8 +17,9 @@ import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
  * not prove ours falls back to the gap-limit address scan, which reads nothing from the PSBT.
  *
  * A `Mismatch` the scan cannot place either becomes [PsbtOutputOwnership.ClaimMismatch]: an entry
- * claims the wallet, but the script pays someone else. An `Ours` past [AddressIndexBound] becomes
- * [PsbtOutputOwnership.UntrackedIndex]: it pays the wallet, where no wallet will look.
+ * claims the wallet, but the script pays someone else. An `Ours` at or past [AddressIndexBound]
+ * becomes [PsbtOutputOwnership.UntrackedIndex]: it pays the wallet, where no wallet will look. Both
+ * refuse the PSBT ([refusal]).
  */
 internal object PsbtOutputClassifier {
 
@@ -68,6 +69,7 @@ internal object PsbtOutputClassifier {
     /** Why output [index], found to be [ownership], stops signing; null when it doesn't. */
     fun refusal(index: Int, ownership: PsbtOutputOwnership): OutputSigningRefusal? = when (ownership) {
         PsbtOutputOwnership.ClaimMismatch -> OutputSigningRefusal.ClaimMismatch(index)
-        is PsbtOutputOwnership.Ours, PsbtOutputOwnership.External, is PsbtOutputOwnership.UntrackedIndex -> null
+        is PsbtOutputOwnership.UntrackedIndex -> OutputSigningRefusal.UntrackedIndex(index, ownership.isChange, ownership.index)
+        is PsbtOutputOwnership.Ours, PsbtOutputOwnership.External -> null
     }
 }

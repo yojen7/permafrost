@@ -84,8 +84,8 @@ class PsbtOutputClassifierTest {
     fun oursAtAnIndexNoWalletScansIsNotChange() {
         // Coins sent that deep would get the CHANGE badge, stay out of "Sending", and never be
         // found by the coordinator again
-        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 1_000_000), classifyOne(OutputOwnership.Ours(branch = 1, index = 1_000_000), notFound))
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 999_999), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999), notFound))
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000), classifyOne(OutputOwnership.Ours(branch = 1, index = 2_000), notFound))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 1_999), classifyOne(OutputOwnership.Ours(branch = 1, index = 1_999), notFound))
     }
 
     @Test

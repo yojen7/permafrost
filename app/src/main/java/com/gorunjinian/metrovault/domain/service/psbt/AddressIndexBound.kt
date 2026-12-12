@@ -1,28 +1,25 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
+import com.gorunjinian.metrovault.domain.service.util.WalletConstants
 
 /**
- * How deep into its receive or change branch an output may sit and still be treated as this
- * wallet's change or receive address.
+ * How deep into its receive or change branch an output may sit and still be paid by a transaction
+ * Permafrost signs.
  *
  * `Psbt.verifyOutput` (carried from vaultovich) proves an output ours at any unhardened index, up
  * to 2^31 − 1. No wallet or coordinator scans that far (gap limits run from 20 to a few thousand),
- * so change sent that deep would be labelled CHANGE, left out of "Sending", and never be found
- * again: a hostile coordinator could hide or ransom the coins. Hardware signers bound the index for
- * this reason.
+ * so change sent that deep would never be found again: a hostile coordinator could hide or ransom
+ * the coins. Hardware signers bound the index for this reason.
+ *
+ * The bound is [WalletConstants.SINGLE_SIG_ADDRESS_GAP], one constant for everything: the review's
+ * gap scan looks at the addresses below it, the Addresses screen's "Show More" stops at it, and an
+ * output of this wallet at it or beyond is flagged on the review and refuses the PSBT
+ * ([PsbtOutputClassifier], [SigningGate]). So the app never shows an address it would refuse to pay.
  */
 internal object AddressIndexBound {
 
-    /**
-     * From this address index up, an output that provably pays the wallet is flagged UNTRACKED on
-     * the review screen and counted as sent.
-     * Trezor's path validation caps the address index at 1,000,000. The Addresses screen's "Show
-     * More" stops here, so no address the user can see is affected.
-     */
-    const val ADDRESS_INDEX_LIMIT = 1_000_000L
-
-    /** Whether [ownership] proves an output ours at [ADDRESS_INDEX_LIMIT] or beyond. */
+    /** Whether [ownership] proves an output ours at [WalletConstants.SINGLE_SIG_ADDRESS_GAP] or beyond. */
     fun isPastLimit(ownership: OutputOwnership): Boolean =
-        ownership is OutputOwnership.Ours && ownership.index >= ADDRESS_INDEX_LIMIT
+        ownership is OutputOwnership.Ours && ownership.index >= WalletConstants.SINGLE_SIG_ADDRESS_GAP
 }

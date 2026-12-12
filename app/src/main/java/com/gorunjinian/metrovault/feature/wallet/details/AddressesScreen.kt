@@ -17,7 +17,7 @@ import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
 import com.gorunjinian.metrovault.core.ui.util.AddressFormatter
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.domain.service.psbt.AddressIndexBound
+import com.gorunjinian.metrovault.domain.service.util.WalletConstants
 import kotlinx.coroutines.launch
 
 /** Addresses loaded per "Show More" step. */
@@ -32,10 +32,10 @@ private data class AddressWindow(val addresses: List<BitcoinAddress> = emptyList
     val isLoaded: Boolean get() = addresses.isNotEmpty()
 
     /**
-     * Whether "Show More" has anything left to load. The list ends where the review screen starts
-     * flagging the wallet's outputs as UNTRACKED, so it never offers an address the review would flag.
+     * Whether "Show More" has anything left to load. The list ends where the review starts refusing
+     * to pay the wallet (`AddressIndexBound`), so it never offers an address the app would refuse.
      */
-    val canLoadMore: Boolean get() = isLoaded && loadedEnd < AddressIndexBound.ADDRESS_INDEX_LIMIT
+    val canLoadMore: Boolean get() = isLoaded && loadedEnd < WalletConstants.SINGLE_SIG_ADDRESS_GAP
 
     /** Tab-label suffix: the inclusive index range currently loaded, e.g. "0-39". */
     val rangeLabel: String get() = if (isLoaded) "0-${loadedEnd - 1}" else "…"
@@ -71,7 +71,7 @@ fun AddressesScreen(
     fun AddressWindow.withMore(isChange: Boolean): AddressWindow {
         if (isLoaded && !canLoadMore) return this
         val result = wallet.generateAddresses(
-            count = minOf(BATCH_SIZE.toLong(), AddressIndexBound.ADDRESS_INDEX_LIMIT - loadedEnd).toInt(),
+            count = minOf(BATCH_SIZE, WalletConstants.SINGLE_SIG_ADDRESS_GAP - loadedEnd),
             offset = loadedEnd,
             isChange = isChange
         ) ?: return this

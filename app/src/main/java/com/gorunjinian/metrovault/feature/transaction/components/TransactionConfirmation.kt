@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gorunjinian.metrovault.data.model.PsbtDetails
+import com.gorunjinian.metrovault.domain.service.util.WalletConstants
 
 /** Shown for a total past 21 million BTC, which no valid transaction has. */
 private const val OUT_OF_RANGE = "Out of range"
@@ -28,7 +29,8 @@ private const val OUT_OF_RANGE = "Out of range"
  * - Inputs with addresses/UTXOs and amounts
  * - Outputs labeled CHANGE or RECEIVE with their address index ("CHANGE #57") when the address
  *   belongs to this wallet, NOT YOURS when the PSBT claims an output for this wallet that does not
- *   derive from its keys, and UNTRACKED when it does, at an address index no wallet scans
+ *   derive from its keys, and in the error colours with an "Untracked" note when it pays this
+ *   wallet at an address index no wallet scans (both refuse the PSBT: the signing gate)
  * - Transaction Summary (net amount sent externally, tx size, fee rate, structure)
  * - Network fee, marked unverified (or unknown) in the warning colours when it cannot be proven
  * - Total amount — excludes any output returning to this wallet (change AND receive self-spends)
@@ -295,7 +297,7 @@ fun TransactionConfirmation(
                                     )
                                     when {
                                         outputWithType.claimMismatch -> ClaimMismatchBadge()
-                                        outputWithType.untrackedIndex -> UntrackedIndexBadge()
+                                        outputWithType.untrackedIndex -> UntrackedIndexBadge(outputWithType.addressLabel ?: "UNTRACKED")
                                         // "CHANGE #57", "RECEIVE #3": the address of this wallet it pays
                                         outputWithType.isChangeAddress == true -> OutputBadge(
                                             text = outputWithType.addressLabel ?: "CHANGE",
@@ -607,10 +609,13 @@ private fun ClaimMismatchNote() {
     )
 }
 
-/** Flags an output that pays this wallet at an address index no wallet scans. */
+/**
+ * Flags an output that pays this wallet at an address index no wallet scans, with that address:
+ * "CHANGE #2000", in the error colours. Such an output refuses the PSBT.
+ */
 @Composable
-private fun UntrackedIndexBadge() = OutputBadge(
-    text = "UNTRACKED",
+private fun UntrackedIndexBadge(addressLabel: String) = OutputBadge(
+    text = addressLabel,
     textColor = MaterialTheme.colorScheme.onErrorContainer,
     background = MaterialTheme.colorScheme.errorContainer
 )
@@ -619,8 +624,8 @@ private fun UntrackedIndexBadge() = OutputBadge(
 @Composable
 private fun UntrackedIndexNote() {
     Text(
-        text = "Pays this wallet, but at an address index the app does not track, so your wallets " +
-            "may never find these coins.",
+        text = "Untracked: past the first ${WalletConstants.SINGLE_SIG_ADDRESS_GAP} addresses of its " +
+            "branch, which Permafrost shows and checks. Your wallets may never find these coins.",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(top = 4.dp)
