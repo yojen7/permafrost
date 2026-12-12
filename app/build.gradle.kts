@@ -64,6 +64,9 @@ android {
         // Native code (secp256k1's JNI library) for arm64-v8a phones only in release; debug
         // builds add x86_64 for the emulator.
         debug {
+            // A debug build can never update, or read the data of, a release install. Its device
+            // key may be the emulator's (src/debug), and setup and unlock say so in a banner.
+            applicationIdSuffix = ".debug"
             ndk {
                 abiFilters += listOf("arm64-v8a", "x86_64")
             }

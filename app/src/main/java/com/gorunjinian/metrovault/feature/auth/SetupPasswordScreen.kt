@@ -110,6 +110,7 @@ fun SetupPasswordScreen(
                 SetupStep.PASSWORDS -> SetupPasswords(viewModel, uiState)
             }
         }
+        DebugBuildBanner(Modifier.align(Alignment.TopCenter).statusBarsPadding())
     }
 }
 

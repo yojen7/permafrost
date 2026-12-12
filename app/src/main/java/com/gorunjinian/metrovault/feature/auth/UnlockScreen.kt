@@ -197,6 +197,8 @@ fun UnlockScreen(
 
         }
 
+        DebugBuildBanner(Modifier.align(Alignment.TopCenter).statusBarsPadding())
+
         // App version pinned to the bottom of the screen
         Text(
             text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
