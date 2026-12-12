@@ -43,8 +43,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
 import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
 import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
-import com.gorunjinian.metrovault.feature.settings.LibUsedScreen
-import com.gorunjinian.metrovault.feature.settings.WhitePaperScreen
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -96,8 +94,6 @@ sealed class Screen(val route: String) {
     object SettingsAdvanced : Screen("settings_advanced")
     object DifferentAccounts : Screen("different_accounts")
     object Descriptors : Screen("descriptors")
-    object LibUsed : Screen("lib_used")
-    object WhitePaper : Screen("white_paper")
 }
 
 @Composable
@@ -179,8 +175,7 @@ fun AppNavigation(
                 onCompleteMnemonic = { navController.navigate(Screen.CompleteMnemonic.route) },
                 onSecuritySettings = { navController.navigate(Screen.SettingsSecurity.route) },
                 onAdvancedSettings = { navController.navigate(Screen.SettingsAdvanced.route) },
-                onAbout = { navController.navigate(Screen.About.route) },
-                onWhitePaper = { navController.navigate(Screen.WhitePaper.route) }
+                onAbout = { navController.navigate(Screen.About.route) }
             )
         }
 
@@ -292,16 +287,7 @@ fun AppNavigation(
 
         composable(Screen.About.route) {
             AboutScreen(
-                onBack = { navController.navigateBackOr(Screen.Home) },
-                onLibUsed = {
-                    navController.navigate(Screen.LibUsed.route)
-                }
-            )
-        }
-
-        composable(Screen.LibUsed.route) {
-            LibUsedScreen(
-                onBack = { navController.navigateBackOr(Screen.About) }
+                onBack = { navController.navigateBackOr(Screen.Home) }
             )
         }
 
@@ -324,11 +310,6 @@ fun AppNavigation(
         }
 
 
-        composable(Screen.WhitePaper.route) {
-            WhitePaperScreen(
-                onBack = { navController.navigateBackOr(Screen.Home) }
-            )
-        }
     }
 
     // The controller set up as NavHost sets it up, but before the session gate reads it. After the

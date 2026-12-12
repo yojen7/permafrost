@@ -39,8 +39,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
 
 enum class BottomNavTab {
@@ -58,8 +56,7 @@ fun HomeScreen(
     onCompleteMnemonic: () -> Unit,
     onSecuritySettings: () -> Unit,
     onAdvancedSettings: () -> Unit,
-    onAbout: () -> Unit,
-    onWhitePaper: () -> Unit = {}
+    onAbout: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.WALLETS) }
 
@@ -171,37 +168,12 @@ fun HomeScreen(
                     )
                 },
                 navigationIcon = {
-                    // Easter egg: Long-press icon for 5 seconds to view Bitcoin Whitepaper
-                    var isLongPressing by remember { mutableStateOf(false) }
-                    
-                    LaunchedEffect(isLongPressing) {
-                        if (isLongPressing) {
-                            delay(5000L.milliseconds) // 5 seconds
-                            if (isLongPressing) {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onWhitePaper()
-                            }
-                        }
-                    }
-                    
                     Icon(
                         painter = painterResource(R.drawable.ic_metrovault),
                         contentDescription = "Permafrost",
                         modifier = Modifier
                             .padding(start = 12.dp)
-                            .size(28.dp)
-                            .pointerInput(Unit) {
-                                detectTapGestures(
-                                    onPress = {
-                                        isLongPressing = true
-                                        try {
-                                            awaitRelease()
-                                        } finally {
-                                            isLongPressing = false
-                                        }
-                                    }
-                                )
-                            },
+                            .size(28.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 },
@@ -370,62 +342,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                     
-                    // Lock button in center with Satoshi quote easter egg
-                    // Long-press for 5 seconds shows a random Satoshi quote
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    val satoshiQuotes = context.resources.getStringArray(R.array.satoshi_quotes)
-                    var isLockLongPressing by remember { mutableStateOf(false) }
-                    var quoteTriggered by remember { mutableStateOf(false) }
-                    var showQuoteDialog by remember { mutableStateOf<String?>(null) }
-                    
-                    LaunchedEffect(isLockLongPressing) {
-                        if (isLockLongPressing) {
-                            delay(5000L.milliseconds) // 5 seconds
-                            if (isLockLongPressing) {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                quoteTriggered = true
-                                showQuoteDialog = satoshiQuotes.random()
-                            }
-                        }
-                    }
-                    
-                    // Quote Dialog
-                    showQuoteDialog?.let { quote ->
-                        AlertDialog(
-                            onDismissRequest = { showQuoteDialog = null },
-                            icon = {
-                                Text(
-                                    text = "₿",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            title = {
-                                Text(
-                                    text = "Satoshi Nakamoto",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            },
-                            text = {
-                                Text(
-                                    text = quote,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            confirmButton = {
-                                TextButton(onClick = { showQuoteDialog = null }) {
-                                    Text("Dismiss")
-                                }
-                            }
-                        )
-                    }
-                    
+                    // Lock button in center
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 12.dp)
@@ -435,21 +352,9 @@ fun HomeScreen(
                             .pointerInput(Unit) {
                                 detectTapGestures(
                                     onTap = {
-                                        // Only lock if quote wasn't triggered
-                                        if (!quoteTriggered) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                            wallet.emergencyWipe()
-                                            navController.navigateToUnlockAfterManualLock()
-                                        }
-                                        quoteTriggered = false
-                                    },
-                                    onPress = {
-                                        isLockLongPressing = true
-                                        try {
-                                            awaitRelease()
-                                        } finally {
-                                            isLockLongPressing = false
-                                        }
+                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        wallet.emergencyWipe()
+                                        navController.navigateToUnlockAfterManualLock()
                                     }
                                 )
                             },
