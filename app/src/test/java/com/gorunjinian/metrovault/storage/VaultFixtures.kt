@@ -142,6 +142,9 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     val key = FakeDeviceKey()
     val prompt = FakePrompt()
     val pbkdf2Calls = AtomicInteger()
+
+    /** Every PBKDF2 output, the arrays themselves: whoever got one must zero it. */
+    val pbkdf2Outputs = CopyOnWriteArrayList<ByteArray>()
     val slotTrials = AtomicInteger()
     var appWipes = 0
     var standInsMade = 0
@@ -170,7 +173,10 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         appData = AppData { appWipes++ },
         standInWallet = { standInsMade++; onStandIn?.invoke(); wallet("stand-in") },
         iterations = iterations,
-        pbkdf2 = { password, salt, n -> pbkdf2Calls.incrementAndGet(); KeyDerivation.pbkdf2(password, salt, n) },
+        pbkdf2 = { password, salt, n ->
+            pbkdf2Calls.incrementAndGet()
+            KeyDerivation.pbkdf2(password, salt, n).also { pbkdf2Outputs += it }
+        },
         openSlot = { k, aad, slot -> slotTrials.incrementAndGet(); VaultCrypto.open(k, aad, slot) },
     )
 

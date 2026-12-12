@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicReference
 
 /** What a wipe destroys besides the key and the vault file: every other file of the app. */
 fun interface AppData {
@@ -436,22 +437,27 @@ class Vault(
         } catch (e: Exception) {
             return Confirmation.Broken
         }
-        return coroutineScope {
-            val pre = async(Dispatchers.Default) { pbkdf2(password, salt, iterations) }
-            val answer = try {
-                prompt.confirm(op.cryptoObject, subtitle)
-            } catch (e: Throwable) {
-                op.abort()
-                pre.cancel()
-                throw e
+        // PBKDF2 can't be stopped half way: cancelled, it still runs to its end and makes its output,
+        // which is zeroed here unless Ok hands it over
+        val made = AtomicReference<ByteArray?>()
+        try {
+            return coroutineScope {
+                val pre = async(Dispatchers.Default) { pbkdf2(password, salt, iterations).also(made::set) }
+                val answer = prompt.confirm(op.cryptoObject, subtitle)
+                if (answer == CredentialPrompt.Result.CONFIRMED) {
+                    Confirmation.Ok(pre.await(), op)
+                } else {
+                    op.abort()
+                    pre.await().fill(0)
+                    Confirmation.No(answer)
+                }
             }
-            if (answer == CredentialPrompt.Result.CONFIRMED) {
-                Confirmation.Ok(pre.await(), op)
-            } else {
-                op.abort()
-                pre.await().fill(0)
-                Confirmation.No(answer)
-            }
+        } catch (e: Throwable) {
+            // Cancelled, or failed, on the way: the operation ends without a result. The scope has
+            // waited for PBKDF2 to end (it waits for its children), so the output is there to zero
+            op.abort()
+            made.get()?.fill(0)
+            throw e
         }
     }
 

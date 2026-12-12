@@ -14,6 +14,7 @@ import com.gorunjinian.metrovault.core.storage.VaultFile
 import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -690,6 +691,40 @@ class VaultTest {
                 assertEquals(aborted + 1, t.key.aborted.get())
             }
         }
+    }
+
+    @Test
+    fun `a prompt cut short by a cancel leaves no PBKDF2 output behind`() {
+        threeVaults()
+        t.pbkdf2Outputs.clear()
+        val aborted = t.key.aborted.get()
+        // The unlock's coroutine is cancelled while the prompt shows (its screen went away)
+        t.prompt.during = { throw CancellationException("cancelled (test)") }
+        val thrown = runCatching { unlock(MAIN) }.exceptionOrNull()
+        assertTrue("$thrown", thrown is CancellationException)
+        assertEquals("the operation ended", aborted + 1, t.key.aborted.get())
+        assertEquals(1, t.pbkdf2Outputs.size)
+        assertTrue("its PBKDF2 output was zeroed", t.pbkdf2Outputs.single().all { it == 0.toByte() })
+        t.prompt.during = null
+        assertEquals(0, t.failures())
+        assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
+    fun `whatever setup or an unlock ends in, its PBKDF2 outputs are zeroed`() {
+        threeVaults() // three setup prompts and a decoy unlock
+        for (password in listOf(MAIN, DECOY, WRONG)) {
+            unlock(password)
+            lock()
+        }
+        for (answer in listOf(CredentialPrompt.Result.CANCELLED, CredentialPrompt.Result.FAILED, CredentialPrompt.Result.LOCKED_OUT)) {
+            t.prompt.answers += answer
+            unlock(MAIN)
+        }
+        unlock(DURESS)
+        lock()
+        assertEquals(4 + 3 + 3 + 1, t.pbkdf2Outputs.size)
+        t.pbkdf2Outputs.forEachIndexed { i, out -> assertTrue("output $i", out.all { it == 0.toByte() }) }
     }
 
     // ---- 13. generation ---------------------------------------------------------------------
