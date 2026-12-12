@@ -1,15 +1,16 @@
 package com.gorunjinian.metrovault.feature.transaction
 
 import com.gorunjinian.metrovault.feature.transaction.components.formatAmount
+import com.gorunjinian.metrovault.feature.transaction.components.formatFeeRate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Locale
 
 /**
- * How the review writes an amount, in sats and in BTC, as it reads on a phone set to English (US):
- * pinned before the formatting stopped following the phone's region, so the change is seen not to
- * alter what English (US) shows.
+ * How the review writes an amount, in sats and in BTC, and a fee rate: as English (US) writes them,
+ * whatever the phone's region. The English (US) amounts were pinned before the formatting stopped
+ * following the phone's region, so the change is seen not to alter what English (US) shows.
  */
 class AmountFormatTest {
 
@@ -43,12 +44,55 @@ class AmountFormatTest {
         Triple(-150_000_000L, "-150,000,000 sats", "-1.5 BTC"),
     )
 
-    @Test
-    fun amountsReadAsTheyDoInEnglishUs() {
-        Locale.setDefault(Locale.US)
+    private fun assertEnglishUsAmounts(locale: Locale) {
+        Locale.setDefault(locale)
         for ((sats, inSats, inBtc) in englishUs) {
-            assertEquals(inSats, formatAmount(sats, showInSats = true))
-            assertEquals(inBtc, formatAmount(sats, showInSats = false))
+            assertEquals("$locale", inSats, formatAmount(sats, showInSats = true))
+            assertEquals("$locale", inBtc, formatAmount(sats, showInSats = false))
+        }
+    }
+
+    @Test
+    fun amountsReadAsTheyDoInEnglishUs() = assertEnglishUsAmounts(Locale.US)
+
+    @Test
+    fun aGermanPhoneShowsTheSameAmounts() {
+        // German groups with a point and writes decimals after a comma: "1.234 sats", "1,5 BTC"
+        assertEnglishUsAmounts(Locale.GERMANY)
+    }
+
+    @Test
+    fun aFrenchPhoneShowsTheSameAmounts() {
+        // French groups with a narrow no-break space and writes decimals after a comma
+        assertEnglishUsAmounts(Locale.FRANCE)
+    }
+
+    @Test
+    fun aPhoneWithOtherDigitsShowsTheSameAmounts() {
+        // Egyptian Arabic writes Arabic-Indic digits
+        assertEnglishUsAmounts(Locale.forLanguageTag("ar-EG"))
+    }
+
+    @Test
+    fun amountsTooLargeForADoubleAreExact() {
+        // The largest amounts a Long holds, far past 21 million BTC: worked out in whole numbers,
+        // not through a Double, which keeps only about 16 digits
+        for (locale in listOf(Locale.US, Locale.GERMANY)) {
+            Locale.setDefault(locale)
+            assertEquals("92233720368.54775807 BTC", formatAmount(Long.MAX_VALUE, showInSats = false))
+            assertEquals("-92233720368.54775808 BTC", formatAmount(Long.MIN_VALUE, showInSats = false))
+            assertEquals("9,223,372,036,854,775,807 sats", formatAmount(Long.MAX_VALUE, showInSats = true))
+        }
+    }
+
+    @Test
+    fun feeRatesReadAsInEnglishUsEverywhere() {
+        for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
+            Locale.setDefault(locale)
+            assertEquals("$locale", "1.00 sats/vB", formatFeeRate(141.0 / 141))
+            assertEquals("$locale", "2.50 sats/vB", formatFeeRate(352.5 / 141))
+            assertEquals("$locale", "12.35 sats/vB", formatFeeRate(12.3456))
+            assertEquals("$locale", "0.33 sats/vB", formatFeeRate(1.0 / 3))
         }
     }
 }

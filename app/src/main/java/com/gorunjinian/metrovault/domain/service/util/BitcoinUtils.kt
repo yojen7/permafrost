@@ -5,6 +5,7 @@ import fr.acinq.bitcoin.BlockHash
 import fr.acinq.bitcoin.Crypto
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.PublicKey
+import java.util.Locale
 
 // ==================== Bitcoin Utilities ====================
 
@@ -27,7 +28,7 @@ object BitcoinUtils {
      */
     fun computeFingerprintHex(publicKey: PublicKey): String {
         val hash160 = Crypto.hash160(publicKey.value.toByteArray())
-        return hash160.take(4).joinToString("") { "%02x".format(it) }
+        return hash160.take(4).joinToString("") { String.format(Locale.US, "%02x", it) }
     }
 
     /**

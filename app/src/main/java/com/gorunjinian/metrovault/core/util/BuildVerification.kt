@@ -7,6 +7,7 @@ import com.gorunjinian.metrovault.BuildConfig
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * What the About screen shows to verify the installed build: what it was built from, and what is
@@ -60,7 +61,7 @@ class BuildVerification(private val context: Context) {
                 if (read < 0) break
                 digest.update(buffer, 0, read)
             }
-            return digest.digest().joinToString("") { "%02x".format(it) }
+            return digest.digest().joinToString("") { String.format(Locale.US, "%02x", it) }
         }
     }
 }

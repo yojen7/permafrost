@@ -427,7 +427,7 @@ fun TransactionConfirmation(
                                     else MaterialTheme.colorScheme.error
                             )
                             Text(
-                                text = "%.2f sats/vB".format(rate),
+                                text = formatFeeRate(rate),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (feeVerified) Color.Unspecified else MaterialTheme.colorScheme.error

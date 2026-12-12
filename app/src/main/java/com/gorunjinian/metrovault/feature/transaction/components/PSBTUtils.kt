@@ -1,29 +1,39 @@
 package com.gorunjinian.metrovault.feature.transaction.components
 
-import android.annotation.SuppressLint
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.psbt.TransactionValidity
+import java.util.Locale
+import kotlin.math.absoluteValue
+
+/** Satoshis in one bitcoin. */
+private const val SATS_PER_BTC = 100_000_000L
 
 /**
- * Format satoshis to the specified unit with comma separators for thousands
+ * An amount as the review shows it, in English (US) whatever the phone's region: in sats with a
+ * comma between thousands ("1,234,567 sats"), or in BTC with a point before up to eight decimals and
+ * no trailing zeros ("0.0012 BTC"). BTC is worked out in whole numbers, so no amount is rounded.
+ *
  * @param satoshis The amount in satoshis
  * @param showInSats If true, display as sats with comma separators; if false, display as BTC
  * @return Formatted string with appropriate unit suffix
  */
-@SuppressLint("DefaultLocale")
-fun formatAmount(satoshis: Long, showInSats: Boolean): String {
-    return if (showInSats) {
-        // Format as sats with comma separators
-        "%,d sats".format(satoshis)
-    } else {
-        // Format as BTC with proper decimal places
-        val btc = satoshis / 100_000_000.0
-        val formatted = String.format("%.8f", btc).trimEnd('0').trimEnd('.')
-        "$formatted BTC"
-    }
+fun formatAmount(satoshis: Long, showInSats: Boolean): String =
+    if (showInSats) String.format(Locale.US, "%,d sats", satoshis) else "${formatBtc(satoshis)} BTC"
+
+/** [satoshis] in BTC, as [formatAmount] writes it, without the unit. */
+private fun formatBtc(satoshis: Long): String {
+    val sign = if (satoshis < 0) "-" else ""
+    // Each part's absolute value, never the amount's: that would overflow at Long.MIN_VALUE
+    val whole = (satoshis / SATS_PER_BTC).absoluteValue
+    val fraction = (satoshis % SATS_PER_BTC).absoluteValue
+    if (fraction == 0L) return "$sign$whole"
+    return "$sign$whole." + fraction.toString().padStart(8, '0').trimEnd('0')
 }
+
+/** A fee rate as the review shows it, in English (US) whatever the phone's region: "1.00 sats/vB". */
+fun formatFeeRate(satsPerVbyte: Double): String = String.format(Locale.US, "%.2f sats/vB", satsPerVbyte)
 
 /**
  * Helper data class to track output type during display
