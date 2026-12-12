@@ -2,18 +2,19 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.Descriptor
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.Descriptors
+import fr.acinq.bitcoin.Descriptor
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.MnemonicCode
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The one export, the account's public descriptor in multipath form, on top of vaultovich.
+ * The one export, the account's public descriptor in multipath form, on top of bitcoin-kmp.
  * Permafrost exports public keys only.
  */
 class KeyEncodingServiceDescriptorTest {
@@ -23,7 +24,7 @@ class KeyEncodingServiceDescriptorTest {
         ""
     )
     private val master = DeterministicWallet.generate(seed)
-    private val fingerprint = Descriptor.formatFingerprint(BitcoinUtils.computeFingerprintLong(master.publicKey))
+    private val fingerprint = Descriptors.formatFingerprint(BitcoinUtils.computeFingerprintLong(master.publicKey))
     private val service = KeyEncodingService()
 
     @Test

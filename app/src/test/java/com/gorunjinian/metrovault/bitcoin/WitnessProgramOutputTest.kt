@@ -11,28 +11,28 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
-import com.gorunjinian.vaultovich.BlockHash
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.SingleSigAccount
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.utils.Either
-import com.gorunjinian.vaultovich.verifyOutput
+import fr.acinq.bitcoin.BlockHash
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.utils.Either
+import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -201,7 +201,7 @@ class WitnessProgramOutputTest {
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath)
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
-    private val account = SingleSigAccount(fingerprint, accountPath, accountKey.extendedPublicKey, ScriptType.P2WPKH)
+    private val account = SingleSigAccount(fingerprint, accountPath, accountKey.extendedPublicKey)
     private val addressService = AddressService()
     private val payee = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
 

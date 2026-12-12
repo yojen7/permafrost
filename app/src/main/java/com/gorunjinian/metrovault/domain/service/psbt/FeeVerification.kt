@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.Psbt
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.psbt.Psbt
 
 /**
  * Whether the fee shown for a PSBT is the fee its signatures can be spent with: the defence against

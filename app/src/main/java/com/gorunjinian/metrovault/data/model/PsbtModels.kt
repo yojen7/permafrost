@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
-import com.gorunjinian.vaultovich.UpdateFailure
+import fr.acinq.bitcoin.psbt.UpdateFailure
 
 /**
  * Details extracted from a PSBT for display purposes.
@@ -245,14 +245,11 @@ sealed class InputSigningRefusal {
         }
 
         /**
-         * Maps a library-level [UpdateFailure] onto a user-facing refusal. The signing gate
-         * (`SigningGate`) refuses every input the library would, so this is the fallback for an
-         * input the gate let through and vaultovich still declined.
+         * Maps bitcoin-kmp's [UpdateFailure] onto a user-facing refusal. The signing gate
+         * (`SigningGate`) and the signing policy (`SignPolicy`) refuse every input bitcoin-kmp
+         * would, so this is the fallback for an input they let through and it still declined.
          */
         fun from(inputIndex: Int, failure: UpdateFailure): InputSigningRefusal = when (failure) {
-            is UpdateFailure.MissingNonWitnessUtxo -> MissingPreviousTransaction(inputIndex)
-            is UpdateFailure.UnsupportedSighashType -> SighashNotAllowed(inputIndex, failure.sighashType)
-            is UpdateFailure.SighashTypeNotAllowed -> SighashNotAllowed(inputIndex, failure.sighashType)
             is UpdateFailure.CannotSignInput -> Other(inputIndex, failure.reason)
             is UpdateFailure.InvalidWitnessUtxo -> Other(inputIndex, failure.reason)
             is UpdateFailure.InvalidNonWitnessUtxo -> Other(inputIndex, failure.reason)

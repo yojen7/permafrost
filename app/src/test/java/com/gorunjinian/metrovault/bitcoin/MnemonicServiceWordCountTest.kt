@@ -1,14 +1,15 @@
 package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
-import com.gorunjinian.vaultovich.MnemonicCode
+import com.gorunjinian.metrovault.domain.bitcoin.carried.Bip39
+import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
  * Mnemonic generation, which only the duress wallet uses, covers exactly the word counts
- * vaultovich accepts.
+ * BIP-39 defines (`Bip39.VALID_WORD_COUNTS`, carried from vaultovich).
  */
 class MnemonicServiceWordCountTest {
 
@@ -16,7 +17,7 @@ class MnemonicServiceWordCountTest {
 
     @Test
     fun everyValidWordCountGeneratesAPhraseOfThatLength() {
-        MnemonicCode.VALID_WORD_COUNTS.forEach { count ->
+        Bip39.VALID_WORD_COUNTS.forEach { count ->
             val words = service.generateMnemonic(count)
             assertEquals(count, words.size)
             MnemonicCode.validate(words)

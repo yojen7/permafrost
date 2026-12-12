@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.domain.manager
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
-import com.gorunjinian.vaultovich.MnemonicCode
+import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull

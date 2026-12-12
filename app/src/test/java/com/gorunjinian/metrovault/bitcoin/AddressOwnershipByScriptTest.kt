@@ -3,16 +3,15 @@ package com.gorunjinian.metrovault.bitcoin
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
-import com.gorunjinian.vaultovich.Bitcoin
-import com.gorunjinian.vaultovich.Block
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.ScriptType
+import fr.acinq.bitcoin.Bitcoin
+import fr.acinq.bitcoin.Block
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.MnemonicCode
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,14 +49,6 @@ class AddressOwnershipByScriptTest {
     private fun mixedCase(address: String): String {
         val i = address.indices.last { address[it].isLowerCase() }
         return address.substring(0, i) + address[i].uppercaseChar() + address.substring(i + 1)
-    }
-
-    @Test
-    fun theWalletMakesOnlyNativeSegwitAddresses() {
-        // Permafrost has no BIP-44, BIP-49 or Taproot wallets: no other script type yields an address
-        for (scriptType in listOf(ScriptType.P2PKH, ScriptType.P2SH_P2WPKH, ScriptType.P2TR)) {
-            assertNull("$scriptType", addressService.generateAddress(accountKey("m/84'/0'/0'"), 0, false, scriptType))
-        }
     }
 
     @Test

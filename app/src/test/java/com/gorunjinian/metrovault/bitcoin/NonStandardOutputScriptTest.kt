@@ -8,31 +8,31 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
-import com.gorunjinian.vaultovich.Bitcoin
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.Crypto
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.PublicKey
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.SingleSigAccount
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.XonlyPublicKey
-import com.gorunjinian.vaultovich.utils.Either
-import com.gorunjinian.vaultovich.verifyOutput
+import fr.acinq.bitcoin.Bitcoin
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.Crypto
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.PublicKey
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.XonlyPublicKey
+import fr.acinq.bitcoin.utils.Either
+import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -41,8 +41,8 @@ import org.junit.Test
 /**
  * An output script written with a longer push than its template uses, such as
  * `OP_0 OP_PUSHDATA1 0x14 <20 bytes>`, has the shape of a standard script but other bytes. It is
- * not a witness program (BIP-141 takes only a direct push), so anyone can spend it. vaultovich names
- * such a script by its shape, with the address of the standard script; the review must not.
+ * not a witness program (BIP-141 takes only a direct push), so anyone can spend it. Its shape names
+ * the address of the standard script (`OutputScripts.nominalAddressOf`); the review must not show it.
  */
 class NonStandardOutputScriptTest {
 
@@ -59,23 +59,25 @@ class NonStandardOutputScriptTest {
     private fun key(path: String, branch: Long, index: Long): PublicKey =
         accountKey(path).derivePublicKey(listOf(branch, index)).publicKey
 
+    /** The output script types built here: Permafrost's own, and two a transaction may pay. */
+    private enum class Template { P2WPKH, P2PKH, P2SH_P2WPKH }
+
     /**
-     * The [scriptType] output script of the key at `branch/index` of the account at [path]. Only
+     * The [template] output script of the key at `branch/index` of the account at [path]. Only
      * P2WPKH is a Permafrost wallet's own; a transaction may pay the others.
      */
-    private fun walletScript(path: String, scriptType: ScriptType, branch: Long = 1, index: Long = 0): ByteArray {
+    private fun walletScript(path: String, template: Template, branch: Long = 1, index: Long = 0): ByteArray {
         val key = key(path, branch, index)
-        return when (scriptType) {
-            ScriptType.P2WPKH -> addressService.createScriptPubKey(key, scriptType)!!.toByteArray()
-            ScriptType.P2PKH -> Script.write(Script.pay2pkh(key))
-            ScriptType.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
-            ScriptType.P2TR -> error("use bip86Script")
+        return when (template) {
+            Template.P2WPKH -> addressService.createScriptPubKey(key, ScriptType.P2WPKH)!!.toByteArray()
+            Template.P2PKH -> Script.write(Script.pay2pkh(key))
+            Template.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
         }
     }
 
     /** The BIP-86 output script of [key]: Permafrost pays these, but makes none of its own. */
     private fun bip86Script(key: PublicKey): ByteArray =
-        Script.write(Script.pay2tr(XonlyPublicKey(key).outputKey(Crypto.TaprootTweak.NoScriptTweak).first))
+        Script.write(Script.pay2tr(XonlyPublicKey(key), Crypto.TaprootTweak.KeyPathTweak))
 
     /**
      * [script] with its direct push at [at] (a length byte below 0x4c) rewritten with [opcode]:
@@ -98,11 +100,11 @@ class NonStandardOutputScriptTest {
 
     /** Each case: the standard script, and the same script with a wider push. */
     private val cases: List<Triple<String, ByteArray, ByteArray>> by lazy {
-        val p2wpkh = walletScript("m/84'/0'/0'", ScriptType.P2WPKH)
+        val p2wpkh = walletScript("m/84'/0'/0'", Template.P2WPKH)
         val p2wsh = Script.write(Script.pay2wsh(ByteArray(10) { 7 }))
         val p2tr = bip86Script(key("m/86'/0'/0'", 1, 0))
-        val p2pkh = walletScript("m/44'/0'/0'", ScriptType.P2PKH)
-        val p2sh = walletScript("m/49'/0'/0'", ScriptType.P2SH_P2WPKH)
+        val p2pkh = walletScript("m/44'/0'/0'", Template.P2PKH)
+        val p2sh = walletScript("m/49'/0'/0'", Template.P2SH_P2WPKH)
         listOf(
             Triple("P2WPKH, OP_PUSHDATA1", p2wpkh, widenPush(p2wpkh, 1)),
             Triple("P2WPKH, OP_PUSHDATA2", p2wpkh, widenPush(p2wpkh, 1, 0x4d)),
@@ -116,18 +118,18 @@ class NonStandardOutputScriptTest {
 
     @Test
     fun standardScriptsAreShownWithTheirAddress() {
-        for ((path, scriptType) in listOf(
-            "m/84'/0'/0'" to ScriptType.P2WPKH,
-            "m/44'/0'/0'" to ScriptType.P2PKH,
-            "m/49'/0'/0'" to ScriptType.P2SH_P2WPKH,
+        for ((path, template) in listOf(
+            "m/84'/0'/0'" to Template.P2WPKH,
+            "m/44'/0'/0'" to Template.P2PKH,
+            "m/49'/0'/0'" to Template.P2SH_P2WPKH,
         )) {
             val key = key(path, 1, 0)
-            val expected = when (scriptType) {
-                ScriptType.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
-                ScriptType.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
-                else -> addressService.generateAddress(accountKey(path), 0, true, scriptType)!!.address
+            val expected = when (template) {
+                Template.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
+                Template.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
+                Template.P2WPKH -> addressService.generateAddress(accountKey(path), 0, true, ScriptType.P2WPKH)!!.address
             }
-            assertEquals(path, expected, shown(walletScript(path, scriptType)))
+            assertEquals(path, expected, shown(walletScript(path, template)))
         }
         // A Taproot output, which a transaction may pay
         val taprootKey = key("m/86'/0'/0'", 1, 0)
@@ -167,9 +169,7 @@ class NonStandardOutputScriptTest {
     // ========== The review, as ScanPSBTViewModel builds it ==========
 
     private val accountPath = KeyPath("m/84'/0'/0'")
-    private val account = SingleSigAccount(
-        BitcoinUtils.computeFingerprintLong(master.publicKey), accountPath, accountKey("m/84'/0'/0'"), ScriptType.P2WPKH
-    )
+    private val account = SingleSigAccount(BitcoinUtils.computeFingerprintLong(master.publicKey), accountPath, accountKey("m/84'/0'/0'"))
     private val changeKey = key("m/84'/0'/0'", 1, 0)
     private val changeClaim = mapOf(changeKey to KeyPathWithMaster(account.masterFingerprint, accountPath.append(listOf(1L, 0L))))
     private val payment = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
@@ -205,20 +205,20 @@ class NonStandardOutputScriptTest {
 
     @Test
     fun theWalletsRealChangeIsChange() {
-        val (ownership, sending) = review(psbt(walletScript("m/84'/0'/0'", ScriptType.P2WPKH), claim = false))
+        val (ownership, sending) = review(psbt(walletScript("m/84'/0'/0'", Template.P2WPKH), claim = false))
         assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true), PsbtOutputOwnership.External), ownership)
         assertEquals(10_000L, sending)
     }
 
     @Test
     fun aWidenedCopyOfTheChangeScriptIsNotChangeAndCountsAsSent() {
-        val widened = widenPush(walletScript("m/84'/0'/0'", ScriptType.P2WPKH), 1)
+        val widened = widenPush(walletScript("m/84'/0'/0'", Template.P2WPKH), 1)
 
         val (unclaimed, unclaimedSending) = review(psbt(widened, claim = false))
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unclaimed)
         assertEquals(99_000L, unclaimedSending)
 
-        // The change derivation entry does not derive this script: vaultovich says Mismatch, and
+        // The change derivation entry does not derive this script: verifyOutput says Mismatch, and
         // the scan must not overrule it with the standard script's address
         val (claimed, claimedSending) = review(psbt(widened, claim = true))
         assertEquals(listOf(PsbtOutputOwnership.ClaimMismatch, PsbtOutputOwnership.External), claimed)
@@ -227,7 +227,7 @@ class NonStandardOutputScriptTest {
 
     @Test
     fun anInputSpendingAWidenedScriptIsNotShownWithTheWalletsAddress() {
-        val standard = walletScript("m/84'/0'/0'", ScriptType.P2WPKH, branch = 0)
+        val standard = walletScript("m/84'/0'/0'", Template.P2WPKH, branch = 0)
         val spent = Input.WitnessInput.PartiallySignedWitnessInput(
             TxOut(Satoshi(100_000), widenPush(standard, 1)), null, null, emptyMap(), emptyMap(), null, null,
             emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()

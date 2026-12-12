@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.vaultovich.*
+import fr.acinq.bitcoin.*
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
-import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.domain.service.util.WalletConstants
 
@@ -104,23 +104,14 @@ class AddressService {
         return found
     }
 
-    /** Permafrost's wallets are BIP-84 only: any other script type is refused. */
-    private fun encodeAddress(publicKey: PublicKey, scriptType: ScriptType, chainHash: BlockHash): String {
-        require(scriptType == ScriptType.P2WPKH) { "Permafrost makes only native segwit (P2WPKH) addresses" }
-        return Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
+    /** Permafrost's wallets are BIP-84 only. */
+    private fun encodeAddress(publicKey: PublicKey, scriptType: ScriptType, chainHash: BlockHash): String = when (scriptType) {
+        ScriptType.P2WPKH -> Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
     }
 
-    /**
-     * The scriptPubKey the wallet makes for [publicKey]: P2WPKH. Null for any other script type,
-     * which no Permafrost wallet makes, so nothing compares equal to it.
-     */
-    fun createScriptPubKey(publicKey: PublicKey, scriptType: ScriptType): ByteVector? {
-        if (scriptType != ScriptType.P2WPKH) return null
-        return try {
-            Script.write(Script.pay2wpkh(publicKey)).byteVector()
-        } catch (_: Exception) {
-            null
-        }
+    /** The scriptPubKey the wallet makes for [publicKey]: P2WPKH. */
+    fun createScriptPubKey(publicKey: PublicKey, scriptType: ScriptType): ByteVector? = when (scriptType) {
+        ScriptType.P2WPKH -> runCatching { Script.write(Script.pay2wpkh(publicKey)).byteVector() }.getOrNull()
     }
 }
 

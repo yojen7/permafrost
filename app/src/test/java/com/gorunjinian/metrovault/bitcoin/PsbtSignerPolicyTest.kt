@@ -5,26 +5,26 @@ import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptFlags
-import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.ScriptFlags
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,7 +33,7 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * The previous-transaction rule for segwit v0 inputs as MetroVault applies it on top of
- * vaultovich's strict default signing policy.
+ * the strict default signing policy (`SignPolicy`, carried from vaultovich).
  *
  * The BIP-143 fee attack needs two or more inputs and two signing rounds, so a single-input
  * transaction signs without `PSBT_IN_NON_WITNESS_UTXO`. A multi-input transaction that omits it
@@ -190,8 +190,7 @@ class PsbtSignerPolicyTest {
                     .updateWitness(0, Script.witnessPay2wpkh(key(0).publicKey, sigA))
                     .updateWitness(1, Script.witnessPay2wpkh(key(1).publicKey, sigB))
                 val spendsBoth = runCatching {
-                    Transaction.correctlySpends(
-                        combined,
+                    combined.correctlySpends(
                         mapOf(a.outPoint to a.txOut, b.outPoint to b.txOut),
                         ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS
                     )

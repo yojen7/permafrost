@@ -29,7 +29,7 @@ class BuildVerification(private val context: Context) {
         Fact("Source commit", BuildConfig.SOURCE_COMMIT),
         Fact("Commit date", BuildConfig.SOURCE_COMMIT_DATE),
         Fact("Source tree", BuildConfig.SOURCE_TREE),
-        Fact("vaultovich", BuildConfig.VAULTOVICH_VERSION),
+        Fact("bitcoin-kmp", BuildConfig.BITCOIN_KMP_VERSION),
         Fact("secp256k1-kmp", BuildConfig.SECP256K1_KMP_VERSION),
     )
 

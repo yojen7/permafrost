@@ -1,10 +1,10 @@
 package com.gorunjinian.metrovault.domain.service.util
 
-import com.gorunjinian.vaultovich.Block
-import com.gorunjinian.vaultovich.BlockHash
-import com.gorunjinian.vaultovich.Crypto
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.PublicKey
+import fr.acinq.bitcoin.Block
+import fr.acinq.bitcoin.BlockHash
+import fr.acinq.bitcoin.Crypto
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.PublicKey
 
 // ==================== Bitcoin Utilities ====================
 

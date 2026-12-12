@@ -152,11 +152,16 @@ or (at your option) any later version (`GPL-3.0-or-later`). The full text is
 in [LICENSE.txt](./LICENSE.txt). It comes with no warranty, to the extent
 permitted by applicable law (sections 15 and 16 of the license).
 
+Permafrost's Bitcoin library is ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp),
+with [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) (Apache License 2.0). The few pieces of
+vaultovich it still uses are carried in `domain/bitcoin/carried` under vaultovich's Apache License
+2.0 ([LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt), [NOTICE](./NOTICE)).
+
 Permafrost's QR code encoder and decoder are ZXing's (release 3.5.4, by the
 ZXing authors), trimmed and changed for Permafrost, in
 `app/src/main/java/com/gorunjinian/metrovault/core/qr/zxing/`. They are under
 the Apache License, Version 2.0, in
-[LICENSE-Apache-2.0.txt](./LICENSE-Apache-2.0.txt); see [NOTICE](./NOTICE).
+[LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt); see [NOTICE](./NOTICE).
 
 MetroVault's license and acknowledgments, as MetroVault's README gives them:
 

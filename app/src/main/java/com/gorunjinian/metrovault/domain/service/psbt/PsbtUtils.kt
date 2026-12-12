@@ -1,8 +1,9 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
-import com.gorunjinian.vaultovich.*
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.*
+import fr.acinq.bitcoin.psbt.*
+import fr.acinq.bitcoin.utils.Either
 import java.io.ByteArrayOutputStream
 
 /**
@@ -11,7 +12,7 @@ import java.io.ByteArrayOutputStream
 internal object PsbtUtils {
 
     /**
-     * Parses a PSBT from Base64, with fallback to strip malformed global xpubs.
+     * Parses a PSBT from Base64, with fallback to strip malformed global xpubs ([readPsbt]).
      * @return Parsed Psbt or null if parsing fails
      */
     fun parsePsbt(psbtBase64: String): Psbt? {
@@ -20,19 +21,22 @@ internal object PsbtUtils {
         } catch (e: Exception) {
             return null
         }
-
-        return when (val psbtResult = Psbt.read(psbtBytes)) {
-            is Either.Right -> psbtResult.value
-            is Either.Left -> {
-                // Retry with stripped global xpubs
-                val strippedBytes = stripGlobalXpubs(psbtBytes) ?: return null
-                when (val retryResult = Psbt.read(strippedBytes)) {
-                    is Either.Right -> retryResult.value
-                    is Either.Left -> null
-                }
-            }
-        }
+        return readPsbt(psbtBytes)
     }
+
+    /**
+     * Reads a PSBT from [psbtBytes], or null when they hold none Permafrost can read: retried with
+     * the global xpubs stripped ([stripGlobalXpubs]) when it fails as it is. bitcoin-kmp reads
+     * PSBT version 0 only, and can throw on malformed input where it doesn't return a failure, so
+     * that is caught here: reading never throws.
+     */
+    fun readPsbt(psbtBytes: ByteArray): Psbt? {
+        read(psbtBytes)?.let { return it }
+        val strippedBytes = stripGlobalXpubs(psbtBytes) ?: return null
+        return read(strippedBytes)
+    }
+
+    private fun read(bytes: ByteArray): Psbt? = runCatching { (Psbt.read(bytes) as? Either.Right)?.value }.getOrNull()
 
     /**
      * Extracts the scriptPubKey from a PSBT input.

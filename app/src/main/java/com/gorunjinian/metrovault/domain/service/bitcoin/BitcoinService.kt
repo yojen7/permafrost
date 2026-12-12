@@ -1,17 +1,17 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.vaultovich.*
+import fr.acinq.bitcoin.*
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.data.model.DerivedWalletKeys
 import com.gorunjinian.metrovault.data.model.PsbtDetails
-import com.gorunjinian.vaultovich.ScriptType
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningResult
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtService
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.core.util.hexToByteArray
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.utils.Either
 
 /**
  * Facade service for all Bitcoin-related operations.

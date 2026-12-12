@@ -1,9 +1,9 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import com.gorunjinian.vaultovich.OP_RETURN
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
+import fr.acinq.bitcoin.OP_RETURN
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
 
 /**
  * The shape of a BIP-322 `to_sign` transaction, whose signature proves a message instead of

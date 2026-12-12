@@ -4,7 +4,7 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.feature.wallet.create.isValidBip39Mnemonic
 import com.gorunjinian.metrovault.feature.wallet.create.validateBip39Passphrase
-import com.gorunjinian.vaultovich.MnemonicCode
+import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

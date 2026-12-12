@@ -6,28 +6,27 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.OutputOwnership
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.PublicKey
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.ScriptType
-import com.gorunjinian.vaultovich.SingleSigAccount
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.verifyOutput
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.PublicKey
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,7 +50,7 @@ class PsbtOutputUntrackedIndexTest {
         assertEquals(PsbtOutputOwnership.UntrackedIndex, classifyOne(OutputOwnership.Ours(branch = 0, index = 1_000_000)))
         assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999)))
         // A script that does not derive from the wallet is still NOT YOURS
-        assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch("test")))
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch))
     }
 
     @Test
@@ -65,8 +64,8 @@ class PsbtOutputUntrackedIndexTest {
         val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
         val accountPath = KeyPath("m/84'/0'/0'")
         val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
-        val account = SingleSigAccount(fingerprint, accountPath, accountKey, ScriptType.P2WPKH)
-        val far = DeterministicWallet.maxChildIndex
+        val account = SingleSigAccount(fingerprint, accountPath, accountKey)
+        val far = DeterministicWallet.hardenedKeyIndex - 1  // the deepest unhardened index, 2^31 - 1
         val farKey: PublicKey = accountKey.derivePublicKey(listOf(1L, far)).publicKey
         val stranger: PublicKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
 

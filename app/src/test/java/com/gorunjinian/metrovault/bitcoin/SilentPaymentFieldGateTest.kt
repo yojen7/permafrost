@@ -1,23 +1,23 @@
 package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.DataEntry
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.PrivateKey
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.silentpayments.Bip374Fields
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.psbt.DataEntry
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.ParseFailure
+import fr.acinq.bitcoin.PrivateKey
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -49,7 +49,7 @@ class SilentPaymentFieldGateTest {
             null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, input
         )
         return Psbt(
-            Global(2, tx, emptyList(), global, fallbackLocktime = 0L),
+            Global(2, tx, emptyList(), global),
             listOf(psbtInput),
             listOf(Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), output))
         )
@@ -61,22 +61,14 @@ class SilentPaymentFieldGateTest {
 
     @Test
     fun theFieldTypesAreTheOnesBip375AndBip376Register() {
-        // The gate keeps its own copy, so it stays when vaultovich's silent payments go
-        assertEquals(
-            setOf(Bip374Fields.PSBT_GLOBAL_SP_ECDH_SHARE, Bip374Fields.PSBT_GLOBAL_SP_DLEQ).map { it.toLong() }.toSet(),
-            SilentPaymentFieldGate.GLOBAL_TYPES
-        )
-        assertEquals(
-            setOf(
-                Bip374Fields.PSBT_IN_SP_ECDH_SHARE, Bip374Fields.PSBT_IN_SP_DLEQ,
-                Bip374Fields.PSBT_IN_SP_SPEND_BIP32_DERIVATION, Bip374Fields.PSBT_IN_SP_TWEAK
-            ).map { it.toLong() }.toSet(),
-            SilentPaymentFieldGate.INPUT_TYPES
-        )
-        assertEquals(
-            setOf(Bip374Fields.PSBT_OUT_SP_V0_INFO, Bip374Fields.PSBT_OUT_SP_V0_LABEL).map { it.toLong() }.toSet(),
-            SilentPaymentFieldGate.OUTPUT_TYPES
-        )
+        // The gate keeps its own copy: vaultovich's, from its silent-payment code, was checked
+        // against it while vaultovich was the library (PSBT_GLOBAL_SP_ECDH_SHARE 0x07,
+        // PSBT_GLOBAL_SP_DLEQ 0x08; PSBT_IN_SP_ECDH_SHARE 0x1d, PSBT_IN_SP_DLEQ 0x1e,
+        // PSBT_IN_SP_SPEND_BIP32_DERIVATION 0x1f, PSBT_IN_SP_TWEAK 0x20; PSBT_OUT_SP_V0_INFO 0x09,
+        // PSBT_OUT_SP_V0_LABEL 0x0a)
+        assertEquals(setOf(0x07L, 0x08L), SilentPaymentFieldGate.GLOBAL_TYPES)
+        assertEquals(setOf(0x1dL, 0x1eL, 0x1fL, 0x20L), SilentPaymentFieldGate.INPUT_TYPES)
+        assertEquals(setOf(0x09L, 0x0aL), SilentPaymentFieldGate.OUTPUT_TYPES)
     }
 
     @Test
@@ -114,9 +106,14 @@ class SilentPaymentFieldGateTest {
 
     @Test
     fun aTweakReadFromTheWireIsRefused() {
-        // As a coordinator would send it: PSBT_IN_SP_TWEAK in a PSBT v2, written and read back
+        // As a coordinator would send it: PSBT_IN_SP_TWEAK in a PSBT, written and read back.
+        // bitcoin-kmp reads PSBT version 0 only, so a version 2 one is unreadable and refused as
+        // such before the gate; in version 0 the gate refuses it
         val tweak = DataEntry(ByteVector(byteArrayOf(0x20)), ByteVector(ByteArray(32) { 5 }))
-        val read = (Psbt.read(Psbt.write(psbt(input = listOf(tweak))).toByteArray()) as Either.Right).value
+        val v2 = psbt(input = listOf(tweak))
+        assertEquals(Either.Left(ParseFailure.UnsupportedPsbtVersion(2)), Psbt.read(Psbt.write(v2).toByteArray()))
+        val v0 = v2.copy(global = v2.global.copy(version = 0))
+        val read = (Psbt.read(Psbt.write(v0).toByteArray()) as Either.Right).value
         assertEquals(SilentPaymentFieldGate.REFUSAL, SilentPaymentFieldGate.refusal(read))
     }
 }

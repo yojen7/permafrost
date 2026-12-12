@@ -1,7 +1,8 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.MnemonicCode
+import fr.acinq.bitcoin.DeterministicWallet
+import com.gorunjinian.metrovault.domain.bitcoin.carried.Bip39
+import fr.acinq.bitcoin.MnemonicCode
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import java.security.SecureRandom
 
@@ -22,7 +23,7 @@ class MnemonicService {
      */
     fun generateMnemonic(wordCount: Int): List<String> {
         // Refuse rather than quietly hand back a phrase of a length the caller did not ask for
-        require(wordCount in MnemonicCode.VALID_WORD_COUNTS) { "Unsupported mnemonic word count: $wordCount" }
+        require(wordCount in Bip39.VALID_WORD_COUNTS) { "Unsupported mnemonic word count: $wordCount" }
         // 32 bits of entropy per 3 words: 12 → 16 bytes (128 bits) … 24 → 32 bytes (256 bits)
         val entropy = ByteArray(wordCount * 4 / 3)
         return try {

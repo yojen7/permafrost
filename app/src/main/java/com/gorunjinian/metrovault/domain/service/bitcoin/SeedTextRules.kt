@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.vaultovich.MnemonicCode
+import fr.acinq.bitcoin.MnemonicCode
 
 /**
  * What Permafrost accepts as the text of a seed. Seeds are made elsewhere and typed or scanned in,

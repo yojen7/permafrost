@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import com.gorunjinian.vaultovich.DescriptorExtensions
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.ScriptType
+import fr.acinq.bitcoin.DeterministicWallet
+import com.gorunjinian.metrovault.domain.bitcoin.carried.Descriptors
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 
 /**
  * Builds the account's public output descriptor, Permafrost's one export. It encodes no private
@@ -30,15 +30,11 @@ class KeyEncodingService {
         isTestnet: Boolean = false
     ): String {
         val fp = fingerprint.toLongOrNull(16) ?: 0L
-        val xpub = encodeBip32Public(accountPublicKey, isTestnet)
-        return DescriptorExtensions.getUnifiedDescriptor(fp, accountPath, xpub, scriptType)
+        return when (scriptType) {
+            ScriptType.P2WPKH -> Descriptors.wpkh(fp, accountPath, accountPublicKey, isTestnet)
+        }
     }
 
-    // vaultovich's descriptor builders refuse private keys by design, and Permafrost exports none:
-    // no xprv, no spending descriptor, no root key. Every encoder here is a public one.
-
-    // Descriptors always carry BIP32-format inner keys (xpub/tpub) regardless of
-    // script type — the wrapper (wpkh) conveys the script type.
-    private fun encodeBip32Public(key: DeterministicWallet.ExtendedPublicKey, isTestnet: Boolean): String =
-        key.encode(if (isTestnet) DeterministicWallet.tpub else DeterministicWallet.xpub)
+    // The descriptor builder takes an extended public key only (Descriptors), and Permafrost
+    // exports no private key: no xprv, no spending descriptor, no root key.
 }

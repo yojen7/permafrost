@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.data.model
 
-import com.gorunjinian.vaultovich.DeterministicWallet
+import fr.acinq.bitcoin.DeterministicWallet
 
 /**
  * Represents a Bitcoin wallet's in-memory runtime state.

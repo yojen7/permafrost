@@ -16,30 +16,30 @@ import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.vaultovich.Base58Check
-import com.gorunjinian.vaultovich.Bip322
-import com.gorunjinian.vaultovich.Block
-import com.gorunjinian.vaultovich.ByteVector
-import com.gorunjinian.vaultovich.ByteVector32
-import com.gorunjinian.vaultovich.DataEntry
-import com.gorunjinian.vaultovich.DeterministicWallet
-import com.gorunjinian.vaultovich.Global
-import com.gorunjinian.vaultovich.Input
-import com.gorunjinian.vaultovich.KeyPath
-import com.gorunjinian.vaultovich.KeyPathWithMaster
-import com.gorunjinian.vaultovich.MnemonicCode
-import com.gorunjinian.vaultovich.OutPoint
-import com.gorunjinian.vaultovich.Output
-import com.gorunjinian.vaultovich.Psbt
-import com.gorunjinian.vaultovich.Satoshi
-import com.gorunjinian.vaultovich.Script
-import com.gorunjinian.vaultovich.SigHash
-import com.gorunjinian.vaultovich.Transaction
-import com.gorunjinian.vaultovich.TxId
-import com.gorunjinian.vaultovich.TxIn
-import com.gorunjinian.vaultovich.TxOut
-import com.gorunjinian.vaultovich.byteVector
-import com.gorunjinian.vaultovich.utils.Either
+import fr.acinq.bitcoin.Base58Check
+import com.gorunjinian.metrovault.bitcoin.Bip322Fixture
+import fr.acinq.bitcoin.Block
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.psbt.DataEntry
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.SigHash
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.byteVector
+import fr.acinq.bitcoin.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +66,7 @@ class ScanPayloadClassifierTest {
     private val receiveKey = key("m/84'/0'/0'/0/0")
     private val mainnetAddress = receiveKey.publicKey.p2wpkhAddress(mainnet)
     private val accountKey = key("m/84'/0'/0'")
-    private val accountZpub = DeterministicWallet.publicKey(accountKey).encode(DeterministicWallet.zpub)
+    private val accountZpub = accountKey.extendedPublicKey.encode(DeterministicWallet.zpub)
 
     // ==================== Helpers ====================
 
@@ -129,7 +129,7 @@ class ScanPayloadClassifierTest {
     /** A BIP-322 message-signing PSBT for this seed's first receive address. */
     private fun messagePsbt(): ByteArray {
         val outputScript = Script.write(Script.pay2wpkh(receiveKey.publicKey)).byteVector()
-        val toSpend = Bip322.toSpend(outputScript, "Hello World")
+        val toSpend = Bip322Fixture.toSpend(outputScript, "Hello World")
         val input = Input.WitnessInput.PartiallySignedWitnessInput(
             toSpend.txOut[0], null, SigHash.SIGHASH_ALL, emptyMap(),
             mapOf(receiveKey.publicKey to KeyPathWithMaster(fingerprint, KeyPath("m/84'/0'/0'/0/0"))),
@@ -137,10 +137,10 @@ class ScanPayloadClassifierTest {
         )
         val output = Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList())
         val messageEntry = DataEntry(
-            ByteVector(byteArrayOf(Bip322.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)),
+            ByteVector(byteArrayOf(Bip322Fixture.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)),
             ByteVector("Hello World".encodeToByteArray())
         )
-        val psbt = Psbt(Global(0, Bip322.toSign(toSpend), emptyList(), listOf(messageEntry)), listOf(input), listOf(output))
+        val psbt = Psbt(Global(0, Bip322Fixture.toSign(toSpend), emptyList(), listOf(messageEntry)), listOf(input), listOf(output))
         return Psbt.write(psbt).toByteArray()
     }
 
@@ -153,7 +153,7 @@ class ScanPayloadClassifierTest {
 
     private fun hdKey() = CryptoHDKey(
         privateKey = false,
-        key = DeterministicWallet.publicKey(accountKey).publickeybytes.toByteArray(),
+        key = accountKey.extendedPublicKey.publickeybytes.toByteArray(),
         chainCode = accountKey.chaincode.toByteArray(),
         useInfo = CryptoCoinInfo(CryptoCoinInfo.Type.BITCOIN, CryptoCoinInfo.Network.MAINNET),
         origin = CryptoKeypath(
@@ -207,7 +207,7 @@ class ScanPayloadClassifierTest {
      */
     private fun withGlobalXpub(psbt: ByteArray, account: DeterministicWallet.ExtendedPrivateKey, path: List<Long>): ByteArray {
         val (prefix, payload) = Base58Check.decodeWithIntPrefix(
-            DeterministicWallet.publicKey(account).encode(DeterministicWallet.tpub)
+            account.extendedPublicKey.encode(DeterministicWallet.tpub)
         )
         val key = byteArrayOf(0x01) + ByteBuffer.allocate(4).putInt(prefix).array() + payload
         val value = fingerprintHex.hexToByteArray() +
@@ -224,7 +224,7 @@ class ScanPayloadClassifierTest {
         val bytes = withGlobalXpub(
             spendPsbt(), key("m/84'/1'/0'"), listOf(48 + hardened, 1 + hardened, hardened, 2 + hardened)
         )
-        assertTrue("vaultovich must refuse it, or this tests nothing", Psbt.read(bytes) is Either.Left)
+        assertTrue("bitcoin-kmp must refuse it, or this tests nothing", Psbt.read(bytes) is Either.Left)
 
         val psbt = text(Base64.getEncoder().encodeToString(bytes)).expect<ScannedPayload.Psbt>()
         // Signing reads the original again, as leniently
@@ -241,7 +241,7 @@ class ScanPayloadClassifierTest {
     }
 
     /**
-     * 15 bytes whose global map declares a negative key length. vaultovich rejects them, and the
+     * 15 bytes whose global map declares a negative key length. The library rejects them, and the
      * retry without global xpubs looped forever inside the scan session, so one QR code froze
      * every scanner in the app.
      */
