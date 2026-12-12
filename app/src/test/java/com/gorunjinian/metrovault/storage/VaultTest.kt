@@ -698,8 +698,14 @@ class VaultTest {
         threeVaults()
         t.pbkdf2Outputs.clear()
         val aborted = t.key.aborted.get()
-        // The unlock's coroutine is cancelled while the prompt shows (its screen went away)
-        t.prompt.during = { throw CancellationException("cancelled (test)") }
+        // The unlock's coroutine is cancelled while the prompt shows (its screen went away), once
+        // PBKDF2 has made its output: cancelled before it starts, it makes none, and there would be
+        // nothing to check
+        t.prompt.during = {
+            val deadline = System.nanoTime() + 10_000_000_000L
+            while (t.pbkdf2Outputs.isEmpty() && System.nanoTime() < deadline) Thread.sleep(1)
+            throw CancellationException("cancelled (test)")
+        }
         val thrown = runCatching { unlock(MAIN) }.exceptionOrNull()
         assertTrue("$thrown", thrown is CancellationException)
         assertEquals("the operation ended", aborted + 1, t.key.aborted.get())
