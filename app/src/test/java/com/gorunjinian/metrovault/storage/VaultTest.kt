@@ -492,6 +492,21 @@ class VaultTest {
     }
 
     @Test
+    fun `setup refuses while a vault exists and changes nothing (review R3)`() {
+        threeVaults()
+        assertEquals(Status.Ready, t.vault.status())
+        val before = t.bytes()
+        val creates = t.key.creates
+        t.resetCounts()
+        assertEquals(SetupResult.Exists, setup("test-other-pass-1"))
+        assertNull(t.sessions.current())
+        assertArrayEquals(before, t.bytes())
+        assertEquals("no new key", creates, t.key.creates)
+        assertEquals(0, t.prompt.shown)
+        assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
     fun `a key the secure element refuses leaves no key and no file`() {
         t.key.refuseCreate = true
         assertEquals(SetupResult.Unsupported(UnsupportedReason.KEY_REFUSED), setup(MAIN, DECOY))

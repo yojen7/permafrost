@@ -261,6 +261,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     _events.emit(AuthEvent.SetupInterrupted)
                     ""
                 }
+                // A vault is there already, untouched: to its unlock (or lost-key) screen
+                SetupResult.Exists -> {
+                    setupFields.forEach { it.wipe() }
+                    _events.emit(AuthEvent.Reroute)
+                    ""
+                }
                 is SetupResult.Unsupported -> {
                     setupFields.forEach { it.wipe() }
                     _events.emit(AuthEvent.Unsupported(result.reason))

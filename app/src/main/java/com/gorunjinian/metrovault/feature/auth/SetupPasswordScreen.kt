@@ -56,7 +56,8 @@ fun SetupPasswordScreen(
     viewModel: AuthViewModel = viewModel(),
     onPasswordSet: () -> Unit,
     onInterrupted: () -> Unit,
-    onUnsupported: (UnsupportedReason) -> Unit
+    onUnsupported: (UnsupportedReason) -> Unit,
+    onReroute: () -> Unit
 ) {
     val uiState by viewModel.setupState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -79,6 +80,7 @@ fun SetupPasswordScreen(
                 is AuthViewModel.AuthEvent.SetupComplete -> onPasswordSet()
                 is AuthViewModel.AuthEvent.SetupInterrupted -> onInterrupted()
                 is AuthViewModel.AuthEvent.Unsupported -> onUnsupported(event.reason)
+                is AuthViewModel.AuthEvent.Reroute -> onReroute()
                 else -> {}
             }
         }

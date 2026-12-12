@@ -77,6 +77,8 @@ class Vault(
         data class Done(val session: VaultSession) : SetupResult
         /** The vault was written, but the app was locked meanwhile: no session; unlock next. */
         data object Interrupted : SetupResult
+        /** A vault is there already: nothing changed. Where the app goes next is the [status]'s. */
+        data object Exists : SetupResult
         data object Cancelled : SetupResult
         data object LockedOut : SetupResult
         data class Unsupported(val reason: UnsupportedReason) : SetupResult
@@ -142,7 +144,8 @@ class Vault(
      * a cancel at any step leaves no key and no file. On success the main vault's session opens,
      * unless the app was locked since [generation].
      *
-     * The passwords must differ; [decoy] and [duress] are optional.
+     * The passwords must differ; [decoy] and [duress] are optional. Setup never replaces a vault: with
+     * a vault file present it changes nothing and answers [SetupResult.Exists].
      */
     suspend fun setUp(main: String, decoy: String?, duress: String?, generation: Long): SetupResult = gate.withLock {
         val passwords = listOfNotNull(
@@ -151,6 +154,8 @@ class Vault(
             duress?.let { Role.DURESS to it }
         )
         require(passwords.map { it.second }.distinct().size == passwords.size) { "The passwords must differ" }
+        // The setup screen with a vault behind it (a lost SetupInterrupted, a restored back stack)
+        if (synchronized(fileLock) { store.exists() }) return SetupResult.Exists
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
         synchronized(fileLock) { store.delete() }

@@ -165,7 +165,9 @@ fun AppNavigation(
                 },
                 // The vault was written but the app was locked meanwhile: unlock it
                 onInterrupted = { restartAt(Screen.Unlock.route) },
-                onUnsupported = { reason -> restartAt(Screen.Unsupported.createRoute(reason)) }
+                onUnsupported = { reason -> restartAt(Screen.Unsupported.createRoute(reason)) },
+                // A vault is there already, which setup refused to replace
+                onReroute = { scope.launch { moveForStatus() } }
             )
         }
 
