@@ -1,5 +1,6 @@
 // From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
-// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches; InvalidURException is an
+// IllegalArgumentException, as all malformed input is.
 
 package com.gorunjinian.bcur
 
@@ -47,5 +48,5 @@ class UR(
         return Cbor.unwrapByteString(cborData)
     }
 
-    class InvalidURException(message: String) : RuntimeException(message)
+    class InvalidURException(message: String) : IllegalArgumentException(message)
 }

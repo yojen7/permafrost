@@ -209,4 +209,24 @@ class UrMalformedTest {
         }
         println("two animations, one header: $seen")
     }
+
+    // ==================== U07-8 and U08-8: what a scan under way takes ====================
+
+    /**
+     * Mid-way through an animation, a single-part UR of the same type (another QR code in view)
+     * isn't part of it. bcur-kotlin took it as the whole scan.
+     */
+    @Test
+    fun aSinglePartUrIsNotTakenMidScan() {
+        val animation = PSBTQREncoder.urFrames(psbt, QRDensity.LOW).map { it.lowercase() }
+        val other = single("crypto-psbt", byteString(psbt.copyOf(40)))
+        val assembler = QRFrameAssembler()
+        assertTrue(assembler.receive(animation[0]) is FrameResult.Progress)
+        assertEquals(FrameResult.Ignored, assembler.receive(other))
+        var last: FrameResult = FrameResult.Ignored
+        for (frame in animation.drop(1)) last = assembler.receive(frame)
+        assertEquals(ScannedPayload.Psbt(psbtBase64), ScanPayloadClassifier.classify((last as FrameResult.Complete).payload))
+        // Alone, it is a scan
+        assertTrue(QRFrameAssembler().receive(other) is FrameResult.Complete)
+    }
 }

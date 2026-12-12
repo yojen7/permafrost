@@ -1,5 +1,6 @@
 // From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
-// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches; its exceptions are
+// IllegalArgumentExceptions, as all malformed input is.
 
 package com.gorunjinian.bcur
 
@@ -78,6 +79,6 @@ object Bytewords {
         return data
     }
 
-    class InvalidBytewordsException(message: String) : RuntimeException(message)
-    class InvalidChecksumException(message: String) : RuntimeException(message)
+    class InvalidBytewordsException(message: String) : IllegalArgumentException(message)
+    class InvalidChecksumException(message: String) : IllegalArgumentException(message)
 }

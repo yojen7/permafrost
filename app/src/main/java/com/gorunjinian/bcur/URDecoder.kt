@@ -1,5 +1,6 @@
 // From bcur-kotlin 1.1.0 (commit 126cbd192034c55907a1f84f9ef911ae6673bd8e, MIT License; see NOTICE).
-// Changed for Permafrost in 2026: trimmed to what Permafrost reaches.
+// Changed for Permafrost in 2026: trimmed to what Permafrost reaches; a frame is read or refused,
+// never thrown, and only a frame that is taken fixes the scan's type.
 
 package com.gorunjinian.bcur
 
@@ -34,22 +35,27 @@ class URDecoder {
 
     /**
      * Receive a UR string part (single or multi-part).
-     * Returns true if the part was accepted.
+     * Returns true if the part was accepted; false for anything else, malformed input included,
+     * which never throws.
      *
      * For single-part URs, [result] is set immediately after one call.
-     * For multi-part URs, call repeatedly until [result] is non-null.
+     * For multi-part URs, call repeatedly until [result] is non-null. Once a multi-part UR is under
+     * way, only its parts are accepted: another type, and any single-part UR, are not.
      */
     fun receivePart(string: String): Boolean {
         try {
             if (result != null) return false
 
             val parsed = parse(string)
-            if (!validatePart(parsed.type)) return false
+            // The type is fixed by the first part taken, not by one refused
+            if (expectedType != null && expectedType != parsed.type) return false
 
-            // Single-part UR
+            // Single-part UR: a scan of its own, never part of a multi-part one
             if (parsed.components.size == 1) {
+                if (fountainDecoder.expectedPartCount > 0) return false
                 val body = parsed.components[0]
                 result = Result(ResultType.SUCCESS, decode(parsed.type, body), null)
+                expectedType = parsed.type
                 return true
             }
 
@@ -76,6 +82,7 @@ class URDecoder {
                 if (!fountainDecoder.receivePart(part)) {
                     return false
                 }
+                expectedType = parsed.type
 
                 val decoderResult = fountainDecoder.result
                 if (decoderResult != null) {
@@ -97,21 +104,10 @@ class URDecoder {
             } else {
                 throw UR.InvalidURException("Invalid sequence component: $seq")
             }
-        } catch (_: UR.InvalidURException) {
-            return false
         } catch (_: IllegalArgumentException) {
+            // Every malformed input: InvalidURException, Bytewords' and the CBOR decoder's exceptions
             return false
         }
-    }
-
-    private fun validatePart(type: String): Boolean {
-        if (expectedType == null) {
-            if (!UR.isValidType(type)) return false
-            expectedType = type
-        } else {
-            return expectedType == type
-        }
-        return true
     }
 
     class Result(
@@ -129,6 +125,11 @@ class URDecoder {
         }
 
         internal fun parse(string: String): ParsedURString {
+            // A UR is ASCII: no other letter may stand in for one (U+212A, the Kelvin sign, is a k
+            // once lower-cased)
+            if (string.any { it.code > 0x7F }) {
+                throw UR.InvalidURException("A UR is ASCII only")
+            }
             val lowered = string.lowercase()
 
             if (!lowered.startsWith("ur:")) {
