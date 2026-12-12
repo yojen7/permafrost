@@ -1,8 +1,6 @@
 package com.gorunjinian.metrovault.core.qr
 
-import com.gorunjinian.bcur.ResultType
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.URDecoder
+import com.gorunjinian.metrovault.core.qr.ur.UrDecoder
 
 /**
  * A fully assembled scan, still in its transport form. Nothing here knows what the content means:
@@ -13,12 +11,12 @@ sealed interface AssembledQR {
     class Text(val text: String) : AssembledQR
 
     /** A BC-UR of any registry type, undecoded. [isMultipart] when it arrived fountain-coded. */
-    class Ur(val ur: UR, val isMultipart: Boolean) : AssembledQR
+    class Ur(val ur: com.gorunjinian.metrovault.core.qr.ur.Ur, val isMultipart: Boolean) : AssembledQR
 }
 
 /**
  * Joins scanned QR frames into one [AssembledQR]: a BC-UR, single-part or fountain-coded (via
- * bcur-kotlin), or a single plain QR. Permafrost reads no BBQr and no `p1/n` text animation; their
+ * [UrDecoder]), or a single plain QR. Permafrost reads no BBQr and no `p1/n` text animation; their
  * frames are plain QRs here, which the classifier refuses.
  *
  * The first frame fixes the transport. Frames that belong to something else (another UR type, a
@@ -48,16 +46,16 @@ class QRFrameAssembler {
     private var completed: AssembledQR? = null
 
     /** Set once the first frame was a UR: the scan joins UR parts from then on. */
-    private var urDecoder: URDecoder? = null
+    private var urDecoder: UrDecoder? = null
     private var urFramesAccepted = 0
 
     /** True once a second frame is needed: a multi-part UR scan in progress. */
     val isAnimated: Boolean
-        get() = urFramesAccepted > 1 || (urDecoder?.expectedPartCount ?: 0) > 1
+        get() = urFramesAccepted > 1 || (urDecoder?.partCount ?: 0) > 1
 
     /** Short progress text for the viewfinder, e.g. `42% BC-UR`. */
     val progressLabel: String
-        get() = urDecoder?.let { "${(it.estimatedPercentComplete * 100).toInt().coerceIn(0, 100)}% BC-UR" }
+        get() = urDecoder?.let { "${it.percent}% BC-UR" }
             ?: "Scanning..."
 
     /** Feed one decoded frame: the QR's text as ZXing decoded it. */
@@ -65,7 +63,7 @@ class QRFrameAssembler {
         if (completed != null || text.isEmpty()) return FrameResult.Ignored
         if (urDecoder != null) return receiveUr(text)
         if (!text.startsWith("ur:", ignoreCase = true)) return complete(AssembledQR.Text(text))
-        urDecoder = URDecoder()
+        urDecoder = UrDecoder()
         val result = receiveUr(text)
         // A malformed first UR frame shouldn't lock the scan into UR mode.
         if (result == FrameResult.Ignored) reset()
@@ -80,50 +78,28 @@ class QRFrameAssembler {
     }
 
     private fun receiveUr(text: String): FrameResult {
-        if (!text.startsWith("ur:", ignoreCase = true)) return FrameResult.Ignored
         val decoder = urDecoder ?: return FrameResult.Ignored
-        // bcur sizes its decoder by the part count the first frame declares, without a limit: one
-        // `ur:bytes/1-2000000000/…` frame would exhaust the memory. bcur checks that the count in
-        // the fragment matches this one, so bounding this one bounds both.
-        if (declaredUrPartCount(text) > MAX_UR_PARTS) {
-            return FrameResult.Failed("This BC-UR has too many parts.")
-        }
-        // False for a different UR type or a part that added nothing new; throws on bad bytewords.
-        val accepted = try {
-            decoder.receivePart(text)
-        } catch (_: Exception) {
-            false
-        }
-        if (!accepted) return FrameResult.Ignored
-        urFramesAccepted++
-
-        val result = decoder.result ?: return FrameResult.Progress(
-            (decoder.estimatedPercentComplete * 100).toInt().coerceIn(0, 99)
-        )
-        val ur = result.ur
-        return if (result.type == ResultType.SUCCESS && ur != null) {
-            complete(AssembledQR.Ur(ur, isMultipart = urFramesAccepted > 1 || decoder.expectedPartCount > 1))
-        } else {
-            FrameResult.Failed("The BC-UR frames couldn't be joined.")
+        return when (val result = decoder.receive(text)) {
+            UrDecoder.Result.Ignored -> FrameResult.Ignored
+            UrDecoder.Result.Taken -> {
+                urFramesAccepted++
+                FrameResult.Progress(decoder.percent)
+            }
+            is UrDecoder.Result.Complete -> {
+                urFramesAccepted++
+                complete(AssembledQR.Ur(result.ur, isMultipart = urFramesAccepted > 1 || decoder.partCount > 1))
+            }
+            // A part count that would size the decoder past its limit (one `ur:bytes/1-2000000000/…`
+            // frame), parts that contradict each other, or a joined message that isn't the one declared
+            is UrDecoder.Result.Failed -> FrameResult.Failed(
+                if (result.failure == UrDecoder.Failure.TOO_MANY_PARTS) "This BC-UR has too many parts."
+                else "The BC-UR frames couldn't be joined."
+            )
         }
     }
 
     private fun complete(payload: AssembledQR): FrameResult {
         completed = payload
         return FrameResult.Complete(payload)
-    }
-
-    /** The part count a multi-part UR frame declares (`ur:<type>/<seq>-<count>/…`); 1 when single-part. */
-    private fun declaredUrPartCount(text: String): Long {
-        val count = UR_SEQUENCE.find(text)?.groupValues?.get(1) ?: return 1
-        return count.toLongOrNull() ?: Long.MAX_VALUE
-    }
-
-    private companion object {
-        /** The sequence component of a multi-part UR. Group 1 is the part count. */
-        val UR_SEQUENCE = Regex("^ur:[^/]+/\\d+-(\\d+)/", RegexOption.IGNORE_CASE)
-
-        /** At 100 bytes a part (Sparrow's default) that is 1 MB, more than a camera scans in practice. */
-        const val MAX_UR_PARTS = 10_000
     }
 }

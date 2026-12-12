@@ -313,6 +313,6 @@ reproducibility comparison against `Binaries`).
 | MetroVault (this app) | GPL-3.0-or-later | — |
 | ACINQ secp256k1-kmp (wrapper) | Apache-2.0 | Yes |
 | bitcoin-core/secp256k1 (C library) | MIT | Yes |
-| bcur-kotlin | MIT | Yes |
+| bcur-kotlin (code carried in `core/qr/ur`; it derives from hummingbird, Apache-2.0) | MIT | Yes |
 | ACINQ bitcoin-kmp (Bitcoin library) | Apache-2.0 | Yes |
 | vaultovich (pieces carried in `domain/bitcoin/carried`) | Apache-2.0 | Yes |

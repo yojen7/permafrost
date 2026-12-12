@@ -1,12 +1,14 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/fountain/FountainEncoderTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
-// Trimmed with the code it tests: parts 10 to 20 come from TestUtils.fountainPart, and
+// Trimmed with the code it tests: parts 10 to 20 come from TestUtils' mixing encoder, and
 // testEncoderIsComplete goes with isComplete.
+// Moved into core/qr/ur and rewritten with the code: the parts, pure and mixed, from
+// TestUtils.MixingEncoder (which splits as UrEncoder does: Fountain.fragmentLength and
+// Fountain.fragments), and FountainPart in place of FountainEncoder.Part.
 
-package com.gorunjinian.bcur.fountain
+package com.gorunjinian.metrovault.core.qr.ur
 
-import com.gorunjinian.bcur.TestUtils
 import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,9 +17,8 @@ class FountainEncoderTest {
     @Test
     fun testEncoderCBOR() {
         val message = TestUtils.makeMessage(256, "Wolf")
-        val encoder = FountainEncoder(message, 30, 10)
-        val partsHex = (0 until 9).map { TestUtils.bytesToHex(encoder.nextPart().toCborBytes()) } +
-            (10L..20L).map { TestUtils.bytesToHex(TestUtils.fountainPart(encoder, it).toCborBytes()) }
+        val encoder = TestUtils.MixingEncoder(message, 30, 10)
+        val partsHex = (1L..20L).map { TestUtils.bytesToHex(encoder.part(it).toCbor()) }
         val expected = listOf(
             "8501091901001a0167aa07581d916ec65cf77cadf55cd7f9cda1a1030026ddd42e905b77adc36e4f2d3c",
             "8502091901001a0167aa07581dcba44f7f04f2de44f42d84c374a0e149136f25b01852545961d55f7f7a",
@@ -45,9 +46,9 @@ class FountainEncoderTest {
 
     @Test
     fun testCborRoundTrip() {
-        val part = FountainEncoder.Part(12, 8, 100, 0x12345678, byteArrayOf(1, 5, 3, 3, 5))
-        val cbor = part.toCborBytes()
-        val part2 = FountainEncoder.Part.fromCborBytes(cbor)
-        assertTrue(cbor.contentEquals(part2.toCborBytes()))
+        val part = FountainPart(12, 8, 100, 0x12345678, byteArrayOf(1, 5, 3, 3, 5))
+        val cbor = part.toCbor()
+        val part2 = FountainPart.fromCbor(cbor)
+        assertTrue(cbor.contentEquals(part2.toCbor()))
     }
 }

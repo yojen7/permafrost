@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.domain.service.scan
 
-import com.gorunjinian.bcur.UR
 import com.gorunjinian.metrovault.core.qr.AssembledQR
+import com.gorunjinian.metrovault.core.qr.ur.Ur
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import fr.acinq.bitcoin.psbt.Psbt
 import java.util.Base64
@@ -33,17 +33,15 @@ object ScanPayloadClassifier {
         return classifyPsbtBytes(bytes)
     }
 
-    private fun classifyUr(ur: UR): ScannedPayload {
-        val type = ur.type.lowercase()
+    private fun classifyUr(ur: Ur): ScannedPayload {
+        val type = ur.type
         if (type !in PSBT_UR_TYPES) {
             return ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, "This QR code holds a ur:$type, not a transaction to sign.")
         }
-        return try {
-            classifyPsbtBytes(ur.toBytes())
-        } catch (_: Throwable) {
-            // bcur's CBOR parser recurses without a depth limit: deep nesting overflows the stack
-            ScannedPayload.Invalid(InvalidKind.UNREADABLE, "The ur:$type QR code couldn't be decoded.")
-        }
+        // Each of these types is one CBOR byte string, and nothing else
+        val bytes = ur.bytes()
+            ?: return ScannedPayload.Invalid(InvalidKind.UNREADABLE, "The ur:$type QR code couldn't be decoded.")
+        return classifyPsbtBytes(bytes)
     }
 
     private fun classifyPsbtBytes(bytes: ByteArray): ScannedPayload {

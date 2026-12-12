@@ -1,23 +1,22 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/URTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
-// JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
-// Trimmed with the code it tests: parts past seqLen (testEncode's 10 to 20, and every part of
-// testMultipartUR, which starts at 101) come from TestUtils.fountainPart, and a decoded UR is compared
-// by its type and CBOR, since UR has no equals.
+// JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have. Trimmed and
+// rewritten with the code it tests: parts past seqLen (testEncode's 10 to 20, and every part of
+// testMultipartUR, which starts at 101) come from TestUtils.MixingEncoder; UrEncoder and UrDecoder
+// in place of UREncoder and URDecoder; a decoded UR is compared by its type and CBOR; the
+// duplicate count is the progress, the fragments known of 9.
 
-package com.gorunjinian.bcur
+package com.gorunjinian.metrovault.core.qr.ur
 
-import com.gorunjinian.bcur.fountain.FountainEncoder
-import org.junit.Test
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class URTest {
     @Test
     fun testSinglePartUR() {
-        val ur = TestUtils.makeMessageUR(50, "Wolf")
-        val encoded = UREncoder.encode(ur)
+        val encoded = UrEncoder.encode("bytes", TestUtils.makeMessage(50, "Wolf"), 1000, 10).single()
         assertEquals(
             "ur:bytes/hdeymejtswhhylkepmykhhtsytsnoyoyaxaedsuttydmmhhpktpmsrjtgwdpfnsboxgwlbaawzuefywkdplrsrjynbvygabwjldapfcsdwkbrkch",
             encoded
@@ -26,11 +25,9 @@ class URTest {
 
     @Test
     fun testEncode() {
-        val ur = TestUtils.makeMessageUR(256, "Wolf")
-        val urEncoder = UREncoder(ur, 30, 10)
-        val fountain = FountainEncoder(ur.cborData, 30, 10)
-        val parts = (0 until 9).map { urEncoder.nextPart() } +
-            (10L..20L).map { TestUtils.urPart("bytes", TestUtils.fountainPart(fountain, it)) }
+        val message = TestUtils.makeMessage(256, "Wolf")
+        val mixing = TestUtils.MixingEncoder(Cbor.byteString(message), 30, 10)
+        val parts = UrEncoder.encode("bytes", message, 30, 10) + (10L..20L).map { mixing.urPart("bytes", it) }
         val expected = listOf(
             "ur:bytes/1-9/lpadascfadaxcywenbpljkhdcahkadaemejtswhhylkepmykhhtsytsnoyoyaxaedsuttydmmhhpktpmsrjtdkgslpgh",
             "ur:bytes/2-9/lpaoascfadaxcywenbpljkhdcagwdpfnsboxgwlbaawzuefywkdplrsrjynbvygabwjldapfcsgmghhkhstlrdcxaefz",
@@ -58,20 +55,19 @@ class URTest {
 
     @Test
     fun testMultipartUR() {
-        val ur = TestUtils.makeMessageUR(32767, "Wolf")
-        val fountain = FountainEncoder(ur.cborData, 1000, 10)
-        val urDecoder = URDecoder()
+        val cbor = TestUtils.makeMessageCbor(32767, "Wolf")
+        val mixing = TestUtils.MixingEncoder(cbor, 1000, 10)
+        val urDecoder = UrDecoder()
 
         var seqNum = 100L
+        var result: UrDecoder.Result
         do {
-            val part = TestUtils.urPart("bytes", TestUtils.fountainPart(fountain, ++seqNum))
-            urDecoder.receivePart(part)
-        } while (urDecoder.result == null)
+            result = urDecoder.receive(mixing.urPart("bytes", ++seqNum))
+        } while (result == UrDecoder.Result.Taken)
 
-        assertEquals(ResultType.SUCCESS, urDecoder.result!!.type)
-        val decodedUR = urDecoder.result!!.ur!!
-        assertEquals(ur.type, decodedUR.type)
-        assertArrayEquals(ur.cborData, decodedUR.cborData)
+        val decodedUR = (result as UrDecoder.Result.Complete).ur
+        assertEquals("bytes", decodedUR.type)
+        assertArrayEquals(cbor, decodedUR.cbor)
     }
 
     @Test
@@ -82,17 +78,17 @@ class URTest {
             "ur:bytes/3-9/lpaxascfadaxcywenbpljkhdcahelbknlkuejnbadmssfhfrdpsbiegecpasvssovlgeykssjykklronvsjksopdzmol"
         )
 
-        val urDecoder = URDecoder()
-        assertEquals(0, urDecoder.processedPartsCount)
-        urDecoder.receivePart(parts[0])
-        assertEquals(1, urDecoder.processedPartsCount)
-        urDecoder.receivePart(parts[0])
-        assertEquals(1, urDecoder.processedPartsCount)
-        urDecoder.receivePart(parts[1])
-        assertEquals(2, urDecoder.processedPartsCount)
-        urDecoder.receivePart(parts[0])
-        assertEquals(2, urDecoder.processedPartsCount)
-        urDecoder.receivePart(parts[2])
-        assertEquals(3, urDecoder.processedPartsCount)
+        val urDecoder = UrDecoder()
+        assertEquals(0, urDecoder.percent)
+        urDecoder.receive(parts[0])
+        assertEquals(1 * 100 / 9, urDecoder.percent)
+        urDecoder.receive(parts[0])
+        assertEquals(1 * 100 / 9, urDecoder.percent)
+        urDecoder.receive(parts[1])
+        assertEquals(2 * 100 / 9, urDecoder.percent)
+        urDecoder.receive(parts[0])
+        assertEquals(2 * 100 / 9, urDecoder.percent)
+        urDecoder.receive(parts[2])
+        assertEquals(3 * 100 / 9, urDecoder.percent)
     }
 }

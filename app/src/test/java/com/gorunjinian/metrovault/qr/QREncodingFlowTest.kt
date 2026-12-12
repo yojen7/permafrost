@@ -1,10 +1,9 @@
 package com.gorunjinian.metrovault.qr
 
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.UREncoder
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
+import com.gorunjinian.metrovault.core.qr.ur.UrEncoder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,20 +41,18 @@ class QREncodingFlowTest {
         throw AssertionError("the frames never completed")
     }
 
-    /** The frames the encoders show for a UR: the first [UREncoder.seqLen] parts, on a loop. */
-    private fun urFrames(ur: UR): List<String> {
-        val encoder = UREncoder(ur, UR_MAX_FRAG_MEDIUM, UR_MIN_FRAG_MEDIUM)
-        return List(encoder.seqLen) { encoder.nextPart() }
-    }
+    /** The frames the encoder shows for [data] as a UR of [type]: one, or parts 1 to seqLen on a loop. */
+    private fun urFrames(type: String, data: ByteArray): List<String> =
+        UrEncoder.encode(type, data, UR_MAX_FRAG_MEDIUM, UR_MIN_FRAG_MEDIUM)
 
     private fun assertUr(type: String, data: ByteArray, isMultipart: Boolean) {
-        val frames = urFrames(UR.fromBytes(data, type))
+        val frames = urFrames(type, data)
         assertEquals("frame count", isMultipart, frames.size > 1)
         assertTrue(frames.all { it.startsWith("ur:$type/") })
 
         val ur = assemble(frames + frames) as AssembledQR.Ur
         assertEquals(type, ur.ur.type)
-        assertArrayEquals(data, ur.ur.toBytes())
+        assertArrayEquals(data, ur.ur.bytes())
         assertEquals(isMultipart, ur.isMultipart)
     }
 

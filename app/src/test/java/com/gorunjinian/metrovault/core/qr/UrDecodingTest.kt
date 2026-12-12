@@ -29,7 +29,7 @@ class UrDecodingTest {
     private val kat06Signed = Base64.getDecoder().decode(QrEncoderIdentityTest.KAT06_SIGNED)
 
     /** The bytes a UR scan carries. */
-    private fun AssembledQR.bytes(): ByteArray = (this as AssembledQR.Ur).ur.toBytes()
+    private fun AssembledQR.bytes(): ByteArray? = (this as AssembledQR.Ur).ur.bytes()
 
     /** Feeds [frames] in order and returns the scan they complete, or null; fails on a [FrameResult.Failed]. */
     private fun join(frames: List<String>, assembler: QRFrameAssembler = QRFrameAssembler()): AssembledQR? {

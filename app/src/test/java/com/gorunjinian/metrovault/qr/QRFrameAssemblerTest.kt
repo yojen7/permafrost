@@ -1,10 +1,9 @@
 package com.gorunjinian.metrovault.qr
 
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.UREncoder
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
+import com.gorunjinian.metrovault.core.qr.ur.UrEncoder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,9 +33,10 @@ class QRFrameAssemblerTest {
         throw AssertionError("no frame completed the scan within $limit frames")
     }
 
+    /** The frames shown for [data] as a UR of [type], on a loop. */
     private fun urFrames(type: String, data: ByteArray): Sequence<String> {
-        val encoder = UREncoder(UR.fromBytes(data, type), maxFragmentLen = 120, minFragmentLen = 10)
-        return generateSequence { encoder.nextPart() }
+        val frames = UrEncoder.encode(type, data, maxFragmentLen = 120, minFragmentLen = 10)
+        return generateSequence(0) { it + 1 }.map { frames[it % frames.size] }
     }
 
     // ==================== Single frames ====================
@@ -72,12 +72,12 @@ class QRFrameAssemblerTest {
 
     @Test
     fun singlePartUrOfAnyTypeCompletesImmediately() {
-        val encoded = UREncoder.encode(UR.fromBytes(byteArrayOf(1, 2, 3), "bytes"))
+        val encoded = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 120, 10).single()
         val assembler = QRFrameAssembler()
 
         val ur = (assembler.receive(encoded) as FrameResult.Complete).payload.asUr()
         assertEquals("bytes", ur.ur.type)
-        assertArrayEquals(byteArrayOf(1, 2, 3), ur.ur.toBytes())
+        assertArrayEquals(byteArrayOf(1, 2, 3), ur.ur.bytes())
         assertFalse(ur.isMultipart)
         assertFalse(assembler.isAnimated)
     }
@@ -85,10 +85,10 @@ class QRFrameAssemblerTest {
     @Test
     fun upperCaseUrIsAccepted() {
         // QR alphanumeric mode upper-cases UR strings.
-        val encoded = UREncoder.encode(UR.fromBytes(byteArrayOf(9, 8, 7), "bytes")).uppercase()
+        val encoded = UrEncoder.encode("bytes", byteArrayOf(9, 8, 7), 120, 10).single().uppercase()
         val result = QRFrameAssembler().receive(encoded)
 
-        assertArrayEquals(byteArrayOf(9, 8, 7), (result as FrameResult.Complete).payload.asUr().ur.toBytes())
+        assertArrayEquals(byteArrayOf(9, 8, 7), (result as FrameResult.Complete).payload.asUr().ur.bytes())
     }
 
     @Test
@@ -97,7 +97,7 @@ class QRFrameAssemblerTest {
         val ur = assembler.feedUntilComplete(urFrames("crypto-psbt", payload)).asUr()
 
         assertEquals("crypto-psbt", ur.ur.type)
-        assertArrayEquals(payload, ur.ur.toBytes())
+        assertArrayEquals(payload, ur.ur.bytes())
         assertTrue(ur.isMultipart)
         assertTrue(assembler.isAnimated)
     }
@@ -129,7 +129,7 @@ class QRFrameAssemblerTest {
             val result = assembler.receive(frames.next())
             if (result is FrameResult.Complete) completed = result.payload
         }
-        assertArrayEquals(payload, completed.asUr().ur.toBytes())
+        assertArrayEquals(payload, completed.asUr().ur.bytes())
     }
 
     @Test
@@ -145,16 +145,15 @@ class QRFrameAssemblerTest {
     // ==================== Oversized input ====================
 
     /**
-     * bcur sizes its fountain decoder by the part count the first frame declares, with no limit: a
-     * single `ur:bytes/1-2000000000/…` frame makes it build a set of two billion part indexes and run
-     * out of memory, which crashes the app. A frame declaring more than 10,000 parts is refused
-     * before bcur sees it.
+     * A fountain decoder is sized by the part count the first frame declares: without a limit, a
+     * single `ur:bytes/1-2000000000/…` frame made bcur-kotlin build a set of two billion part
+     * indexes and run out of memory, which crashed the app. A frame declaring more than 10,000 parts
+     * fails the scan before its part is read.
      */
     @Test
     fun urDeclaringMoreThanTenThousandPartsIsRefused() {
         // 100,000 bytes in fragments of at most 10 bytes: 10,001 parts
-        val encoder = UREncoder(UR.fromBytes(ByteArray(100_000), "bytes"), maxFragmentLen = 10, minFragmentLen = 1)
-        val first = encoder.nextPart()
+        val first = UrEncoder.encode("bytes", ByteArray(100_000), maxFragmentLen = 10, minFragmentLen = 1).first()
         assertTrue(first, first.startsWith("ur:bytes/1-10001/"))
 
         assertEquals(FrameResult.Failed("This BC-UR has too many parts."), QRFrameAssembler().receive(first))

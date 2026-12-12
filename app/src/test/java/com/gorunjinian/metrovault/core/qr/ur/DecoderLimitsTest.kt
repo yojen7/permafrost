@@ -3,16 +3,13 @@
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have. The two CBOR nesting cases
 // go with CborItem, the general CBOR codec, which Permafrost does not import.
 // Trimmed with the code it tests: the decoder's limit is the fixed one, so the two cases of a
-// caller's limit go.
+// caller's limit go. Moved into core/qr/ur and rewritten with the code: UrDecoder in place of
+// URDecoder, and a part count past the limit fails the scan rather than being ignored.
 
-package com.gorunjinian.bcur
+package com.gorunjinian.metrovault.core.qr.ur
 
-import com.gorunjinian.bcur.fountain.FountainDecoder
-import com.gorunjinian.bcur.fountain.FountainEncoder
 import org.junit.Test
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 
 /**
  * A UR comes from whoever shows the QR code, so what it declares must not decide how much memory
@@ -20,27 +17,31 @@ import org.junit.Assert.assertTrue
  */
 class DecoderLimitsTest {
 
-    /** A multi-part UR part whose CBOR agrees with its `seqNum-seqLen` text, as bcur requires. */
+    /** A multi-part UR part whose CBOR agrees with its `seqNum-seqLen` text, as the decoder requires. */
     private fun urPart(seqLen: Int, messageLen: Int, data: ByteArray = ByteArray(10) { 1 }, seqNum: Long = 1): String {
-        val part = FountainEncoder.Part(seqNum, seqLen, messageLen, 0L, data)
-        return "ur:bytes/$seqNum-$seqLen/" + Bytewords.encode(part.toCborBytes())
+        val part = FountainPart(seqNum, seqLen, messageLen, 0L, data)
+        return "ur:bytes/$seqNum-$seqLen/" + Bytewords.encode(part.toCbor())
     }
+
+    private val taken = UrDecoder.Result.Taken
+    private val ignored = UrDecoder.Result.Ignored
+    private val tooMany = UrDecoder.Result.Failed(UrDecoder.Failure.TOO_MANY_PARTS)
 
     // ========== Fragment counts ==========
 
     /** One frame used to make the decoder build a set of two billion indexes. */
     @Test
     fun aPartDeclaringTwoBillionFragmentsIsRefusedBeforeAnythingIsAllocated() {
-        val decoder = URDecoder()
-        assertFalse(decoder.receivePart(urPart(seqLen = 2_000_000_000, messageLen = 10)))
-        assertEquals(0, decoder.expectedPartCount)
+        val decoder = UrDecoder()
+        assertEquals(tooMany, decoder.receive(urPart(seqLen = 2_000_000_000, messageLen = 10)))
+        assertEquals(0, decoder.partCount)
     }
 
     @Test
     fun theDefaultLimitAcceptsTenThousandFragmentsAndNoMore() {
-        assertEquals(10_000, FountainDecoder.MAX_PART_COUNT)
-        assertTrue(URDecoder().receivePart(urPart(seqLen = 10_000, messageLen = 99_995)))
-        assertFalse(URDecoder().receivePart(urPart(seqLen = 10_001, messageLen = 99_995)))
+        assertEquals(10_000, UrDecoder.MAX_PART_COUNT)
+        assertEquals(taken, UrDecoder().receive(urPart(seqLen = 10_000, messageLen = 99_995)))
+        assertEquals(tooMany, UrDecoder().receive(urPart(seqLen = 10_001, messageLen = 99_995)))
     }
 
     // ========== Parts that contradict themselves ==========
@@ -51,21 +52,21 @@ class DecoderLimitsTest {
      */
     @Test
     fun aMessageLongerThanItsFragmentsCanHoldIsRefused() {
-        assertFalse(URDecoder().receivePart(urPart(seqLen = 1, messageLen = 11)))
-        assertFalse(URDecoder().receivePart(urPart(seqLen = 3, messageLen = 31)))
+        assertEquals(ignored, UrDecoder().receive(urPart(seqLen = 1, messageLen = 11)))
+        assertEquals(ignored, UrDecoder().receive(urPart(seqLen = 3, messageLen = 31)))
         // A message that fills its fragments exactly is fine
-        assertTrue(URDecoder().receivePart(urPart(seqLen = 3, messageLen = 30)))
+        assertEquals(taken, UrDecoder().receive(urPart(seqLen = 3, messageLen = 30)))
     }
 
     @Test
     fun anEmptyFragmentOrMessageIsRefused() {
-        assertFalse(URDecoder().receivePart(urPart(seqLen = 2, messageLen = 0)))
-        assertFalse(URDecoder().receivePart(urPart(seqLen = 2, messageLen = 1, data = ByteArray(0))))
+        assertEquals(ignored, UrDecoder().receive(urPart(seqLen = 2, messageLen = 0)))
+        assertEquals(ignored, UrDecoder().receive(urPart(seqLen = 2, messageLen = 1, data = ByteArray(0))))
     }
 
     @Test
     fun sequenceNumberZeroIsRefused() {
         // Sequence numbers start at 1; 0 named fragment -1
-        assertFalse(URDecoder().receivePart(urPart(seqLen = 3, messageLen = 30, seqNum = 0)))
+        assertEquals(ignored, UrDecoder().receive(urPart(seqLen = 3, messageLen = 30, seqNum = 0)))
     }
 }

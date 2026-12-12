@@ -1,12 +1,12 @@
 package com.gorunjinian.metrovault.qr
 
-import com.gorunjinian.bcur.ResultType
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.URDecoder
-import com.gorunjinian.bcur.UREncoder
+import com.gorunjinian.metrovault.core.qr.ur.Ur
+import com.gorunjinian.metrovault.core.qr.ur.UrDecoder
+import com.gorunjinian.metrovault.core.qr.ur.UrEncoder
 import org.junit.Assert.*
 import org.junit.Test
 
+/** Permafrost's BC-UR code (core/qr/ur) as the app uses it: UrEncoder out, UrDecoder in. */
 class BCURLibraryTest {
 
     companion object {
@@ -16,143 +16,113 @@ class BCURLibraryTest {
         val largeData = ByteArray(5000) { (it % 256).toByte() }
     }
 
+    /** [data] as one single-part UR of [type]. */
+    private fun single(data: ByteArray, type: String): String = UrEncoder.encode(type, data, 1000, 10).single()
+
+    /** What [frames] decode to, in order. */
+    private fun decode(frames: List<String>): Ur {
+        val decoder = UrDecoder()
+        for (frame in frames) {
+            val result = decoder.receive(frame)
+            if (result is UrDecoder.Result.Complete) return result.ur
+        }
+        throw AssertionError("the frames never completed")
+    }
+
     @Test
     fun testFromBytesWithCryptoPsbtType() {
-        val ur = UR.fromBytes(samplePsbtBytes, "crypto-psbt")
+        val ur = decode(listOf(single(samplePsbtBytes, "crypto-psbt")))
         assertEquals("crypto-psbt", ur.type)
-        assertTrue(ur.cborData.isNotEmpty())
+        assertTrue(ur.cbor.isNotEmpty())
     }
 
     @Test
     fun testFromBytesWithPsbtType() {
-        val ur = UR.fromBytes(samplePsbtBytes, "psbt")
-        assertEquals("psbt", ur.type)
+        assertEquals("psbt", decode(listOf(single(samplePsbtBytes, "psbt"))).type)
     }
 
     @Test
     fun testFromBytesToBytesRoundtrip() {
-        val ur = UR.fromBytes(samplePsbtBytes, "crypto-psbt")
-        val decoded = ur.toBytes()
-        assertArrayEquals(samplePsbtBytes, decoded)
+        assertArrayEquals(samplePsbtBytes, decode(listOf(single(samplePsbtBytes, "crypto-psbt"))).bytes())
     }
 
     @Test
     fun testSinglePartEncodeDecodeRoundtrip() {
-        val ur = UR.fromBytes(smallData, "bytes")
-        val encoded = UREncoder.encode(ur)
-        val decoder = URDecoder()
-        assertTrue(decoder.receivePart(encoded))
-        assertArrayEquals(smallData, decoder.result!!.ur!!.toBytes())
+        assertArrayEquals(smallData, decode(listOf(single(smallData, "bytes"))).bytes())
     }
 
     @Test
     fun testSinglePartURStringFormat() {
-        val ur = UR.fromBytes(smallData, "bytes")
-        val encoded = UREncoder.encode(ur)
+        val encoded = single(smallData, "bytes")
         assertTrue("UR string should start with ur:bytes/, got: $encoded", encoded.startsWith("ur:bytes/"))
     }
 
     @Test
     fun testSinglePartCryptoPsbtFormat() {
         val small = PSBT_MAGIC + ByteArray(20) { it.toByte() }
-        val ur = UR.fromBytes(small, "crypto-psbt")
-        val encoded = UREncoder.encode(ur)
+        val encoded = single(small, "crypto-psbt")
         assertTrue("Should start with ur:crypto-psbt/, got: $encoded", encoded.startsWith("ur:crypto-psbt/"))
     }
 
     @Test
     fun testUREncoderSinglePart() {
-        val ur = UR.fromBytes(smallData, "bytes")
-        val encoder = UREncoder(ur, 1000, 10)
-        assertTrue(encoder.isSinglePart())
-        val part = encoder.nextPart()
-        assertTrue(part.startsWith("ur:bytes/"))
+        val frames = UrEncoder.encode("bytes", smallData, 1000, 10)
+        assertEquals(1, frames.size)
+        assertTrue(frames[0].startsWith("ur:bytes/"))
     }
 
     @Test
     fun testUREncoderMultiPart() {
         val data = ByteArray(256) { (it % 256).toByte() }
-        val ur = UR.fromBytes(data, "bytes")
-        val encoder = UREncoder(ur, 30, 10)
-        assertFalse(encoder.isSinglePart())
-        assertTrue("seqLen should be > 1, got ${encoder.seqLen}", encoder.seqLen > 1)
-
-        val parts = mutableListOf<String>()
-        repeat(encoder.seqLen) {
-            parts.add(encoder.nextPart())
-        }
+        val parts = UrEncoder.encode("bytes", data, 30, 10)
+        assertTrue("seqLen should be > 1, got ${parts.size}", parts.size > 1)
         // All parts should have type and sequence info
-        for (part in parts) {
-            assertTrue("Multi-part should start with ur:bytes/, got: $part", part.startsWith("ur:bytes/"))
-            assertTrue("Multi-part should contain seq-len separator", part.contains("/"))
+        parts.forEachIndexed { i, part ->
+            assertTrue("Multi-part should start with ur:bytes/${i + 1}-${parts.size}/, got: $part", part.startsWith("ur:bytes/${i + 1}-${parts.size}/"))
         }
     }
 
     @Test
     fun testURDecoderSinglePart() {
-        val ur = UR.fromBytes(smallData, "bytes")
-        val encoded = UREncoder.encode(ur)
-
-        val decoder = URDecoder()
-        decoder.receivePart(encoded)
-        val result = decoder.result
-        assertNotNull(result)
-        assertEquals(ResultType.SUCCESS, result!!.type)
-        assertArrayEquals(smallData, result.ur!!.toBytes())
+        val result = UrDecoder().receive(single(smallData, "bytes"))
+        assertArrayEquals(smallData, (result as UrDecoder.Result.Complete).ur.bytes())
     }
 
     @Test
     fun testURDecoderMultiPartFountainCodes() {
-        val ur = UR.fromBytes(largeData, "bytes")
-        val encoder = UREncoder(ur, 100, 10)
-        val decoder = URDecoder()
-
-        val maxIterations = encoder.seqLen * 3
-        var iterations = 0
-        while (decoder.result == null && iterations < maxIterations) {
-            decoder.receivePart(encoder.nextPart())
-            iterations++
-        }
-
-        val result = decoder.result
-        assertNotNull("Decoder should complete within ${maxIterations} iterations", result)
-        assertEquals(ResultType.SUCCESS, result!!.type)
-        assertArrayEquals(largeData, result.ur!!.toBytes())
+        val frames = UrEncoder.encode("bytes", largeData, 100, 10)
+        assertArrayEquals(largeData, decode(frames).bytes())
     }
 
     @Test
     fun testURDecoderProgressTracking() {
-        val ur = UR.fromBytes(largeData, "bytes")
-        val encoder = UREncoder(ur, 100, 10)
-        val decoder = URDecoder()
+        val frames = UrEncoder.encode("bytes", largeData, 100, 10)
+        val decoder = UrDecoder()
 
         // Feed first part
-        decoder.receivePart(encoder.nextPart())
-        assertTrue("Expected part count should be > 0", decoder.expectedPartCount > 0)
+        decoder.receive(frames[0])
+        assertTrue("Expected part count should be > 0", decoder.partCount > 0)
 
         // Feed a few more parts
-        repeat(3) { decoder.receivePart(encoder.nextPart()) }
-        assertTrue("Progress should be > 0 after parts", decoder.estimatedPercentComplete > 0.0)
-        assertTrue("Processed count should be > 0", decoder.processedPartsCount > 0)
+        frames.subList(1, 4).forEach { decoder.receive(it) }
+        assertTrue("Progress should be > 0 after parts", decoder.percent > 0)
     }
 
     @Test
     fun testURDecoderDuplicatePartHandling() {
-        val ur = UR.fromBytes(largeData, "bytes")
-        val encoder = UREncoder(ur, 100, 10)
-        val decoder = URDecoder()
+        val frames = UrEncoder.encode("bytes", largeData, 100, 10)
+        val decoder = UrDecoder()
 
-        val firstPart = encoder.nextPart()
-        decoder.receivePart(firstPart)
-        val countAfterFirst = decoder.processedPartsCount
+        decoder.receive(frames[0])
+        val afterFirst = decoder.percent
 
         // Feed same part again
-        decoder.receivePart(firstPart)
-        assertEquals("Duplicate part should not increment count", countAfterFirst, decoder.processedPartsCount)
+        assertEquals(UrDecoder.Result.Taken, decoder.receive(frames[0]))
+        assertEquals("Duplicate part should not add progress", afterFirst, decoder.percent)
     }
 
     @Test
     fun testInvalidURIsNotAccepted() {
-        assertFalse(URDecoder().receivePart("not-a-ur-string"))
+        assertEquals(UrDecoder.Result.Ignored, UrDecoder().receive("not-a-ur-string"))
     }
 }

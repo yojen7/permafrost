@@ -39,8 +39,8 @@ class ScanSession {
         }
     } catch (e: Throwable) {
         // Nothing should get here, but an exception would end the camera's frame loop for good,
-        // and an OutOfMemoryError or StackOverflowError (an oversized or deeply nested UR or CBOR
-        // payload inside bcur) would crash the app. Either becomes an unreadable scan.
+        // and an Error (say, an OutOfMemoryError) would crash the app. Either becomes an
+        // unreadable scan.
         unreadable("This QR code couldn't be read.")
     }
 

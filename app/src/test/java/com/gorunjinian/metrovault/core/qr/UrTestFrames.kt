@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.core.qr
 
-import com.gorunjinian.bcur.Bytewords
+import com.gorunjinian.metrovault.core.qr.ur.Bytewords
 import java.util.zip.CRC32
 
 /**

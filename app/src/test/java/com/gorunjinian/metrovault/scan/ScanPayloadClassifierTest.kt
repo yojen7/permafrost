@@ -1,10 +1,9 @@
 package com.gorunjinian.metrovault.scan
 
-import com.gorunjinian.bcur.Cbor
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.UREncoder
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
+import com.gorunjinian.metrovault.core.qr.UrTestFrames
+import com.gorunjinian.metrovault.core.qr.ur.Ur
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
@@ -75,7 +74,8 @@ class ScanPayloadClassifierTest {
         throw AssertionError("frames did not complete")
     }
 
-    private fun ur(type: String, data: ByteArray) = UREncoder.encode(UR.fromBytes(data, type))
+    /** [data] as a single-part UR of [type]. */
+    private fun ur(type: String, data: ByteArray) = UrTestFrames.single(type, UrTestFrames.byteString(data))
 
     private inline fun <reified T : ScannedPayload> ScannedPayload.expect(): T {
         assertTrue("expected ${T::class.simpleName}, got $this", this is T)
@@ -282,7 +282,7 @@ class ScanPayloadClassifierTest {
         for (frame in listOf(
             seedUr,
             accountKeyUr,
-            UREncoder.encode(UR("crypto-sskr", Cbor.encodeByteString(byteArrayOf(1, 2, 3)))),
+            ur("crypto-sskr", byteArrayOf(1, 2, 3)),
         )) {
             val refused = scan(frame).expect<ScannedPayload.Invalid>()
             assertEquals(InvalidKind.NOT_A_PSBT, refused.kind)
@@ -305,7 +305,7 @@ class ScanPayloadClassifierTest {
                 if (bytes.size > 5) bytes[5 + random.nextInt(bytes.size - 5)] = random.nextInt(256).toByte()
             }
             text(Base64.getEncoder().encodeToString(bytes))
-            ScanPayloadClassifier.classify(AssembledQR.Ur(UR.fromBytes(bytes, "crypto-psbt"), isMultipart = false))
+            ScanPayloadClassifier.classify(AssembledQR.Ur(Ur("crypto-psbt", UrTestFrames.byteString(bytes)), isMultipart = false))
         }
     }
 }

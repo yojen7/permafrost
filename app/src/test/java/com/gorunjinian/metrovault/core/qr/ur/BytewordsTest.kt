@@ -1,9 +1,10 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/BytewordsTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
-// Trimmed with the code it tests: the standard and URI styles, which UR doesn't use, go.
+// Trimmed with the code it tests: the standard and URI styles, which UR doesn't use, go. Moved
+// into core/qr/ur with the code.
 
-package com.gorunjinian.bcur
+package com.gorunjinian.metrovault.core.qr.ur
 
 import org.junit.Test
 import org.junit.Assert.assertEquals

@@ -163,6 +163,14 @@ ZXing authors), trimmed and changed for Permafrost, in
 the Apache License, Version 2.0, in
 [LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt); see [NOTICE](./NOTICE).
 
+Permafrost's BC-UR (Uniform Resources) encoder and decoder, which carry PSBTs in
+animated QR codes, come from bcur-kotlin (release 1.1.0, by gorunjinian),
+trimmed, made strict and rewritten for Permafrost, in
+`app/src/main/java/com/gorunjinian/metrovault/core/qr/ur/`. They are under the
+MIT License, in [LICENSE-MIT-bcur-kotlin.txt](./LICENSE-MIT-bcur-kotlin.txt);
+bcur-kotlin ports them from Sparrow's hummingbird (Apache License 2.0). See
+[NOTICE](./NOTICE).
+
 MetroVault's license and acknowledgments, as MetroVault's README gives them:
 
 > MetroVault is free software, licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). You are free to use, study, share, and modify it; any distributed derivative must remain free software under the same license. See [LICENSE.txt](./LICENSE.txt) for the full text.

@@ -2,8 +2,7 @@ package com.gorunjinian.metrovault.core.qr
 
 import android.graphics.Color
 import android.util.Base64
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.UREncoder
+import com.gorunjinian.metrovault.core.qr.ur.UrEncoder
 
 /**
  * Encodes a signed PSBT as BC-UR `ur:crypto-psbt`, the one format Sparrow reads back.
@@ -30,16 +29,13 @@ object PSBTQREncoder {
      * seqLen, which the animation loops.
      */
     internal fun urFrames(psbt: ByteArray, density: QRDensity): List<String> {
-        val ur = UR.fromBytes(psbt, "crypto-psbt")
         val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
-        val encoder = UREncoder(ur, maxFragmentLen, minFragmentLen)
-        return List(if (encoder.isSinglePart()) 1 else encoder.seqLen) { encoder.nextPart().uppercase() }
+        return UrEncoder.encode("crypto-psbt", psbt, maxFragmentLen, minFragmentLen).map { it.uppercase() }
     }
 
     /**
-     * Generate QR code(s) in BC-UR v1 format (ur:crypto-psbt/) using URTools library.
-     * Uses proper fountain codes for multi-frame encoding.
-     * This is the legacy format for wider compatibility with BlueWallet, Sparrow, etc.
+     * Generate QR code(s) in BC-UR v1 format (ur:crypto-psbt/), fountain-coded when the PSBT takes
+     * several frames: the format Sparrow and other wallets read.
      */
     private fun generateURPsbtQRv1(
         psbt: String,

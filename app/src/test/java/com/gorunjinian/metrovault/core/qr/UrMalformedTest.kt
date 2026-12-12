@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.core.qr
 
-import com.gorunjinian.bcur.fountain.FountainUtils
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
 import com.gorunjinian.metrovault.core.qr.UrTestFrames.byteString
 import com.gorunjinian.metrovault.core.qr.UrTestFrames.crc32
@@ -10,6 +9,7 @@ import com.gorunjinian.metrovault.core.qr.UrTestFrames.part
 import com.gorunjinian.metrovault.core.qr.UrTestFrames.partCbor
 import com.gorunjinian.metrovault.core.qr.UrTestFrames.single
 import com.gorunjinian.metrovault.core.qr.UrTestFrames.uint
+import com.gorunjinian.metrovault.core.qr.ur.FragmentChooser
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
@@ -138,7 +138,9 @@ class UrMalformedTest {
             check(cbor.size == 30)
         }
 
-        fun indexes(seqNum: Long) = FountainUtils.chooseFragments(seqNum, 3, crc)
+        private val chooser = FragmentChooser(3)
+
+        fun indexes(seqNum: Long) = chooser.choose(seqNum, crc).toList()
 
         fun seqNumFor(set: Set<Int>) = (4L..200_000L).first { indexes(it).toSet() == set }
 
@@ -148,7 +150,7 @@ class UrMalformedTest {
         fun frame(seqNum: Long) = frame(seqNum, indexes(seqNum).map { parts[it] }.reduce(UrTestFrames::xor))
     }
 
-    private fun AssembledQR.bytes(): ByteArray = (this as AssembledQR.Ur).ur.toBytes()
+    private fun AssembledQR.bytes(): ByteArray = (this as AssembledQR.Ur).ur.bytes()!!
 
     /** What [frames] complete to, through the assembler: their bytes, "failed", or "incomplete". */
     private fun outcome(frames: List<String>): String {

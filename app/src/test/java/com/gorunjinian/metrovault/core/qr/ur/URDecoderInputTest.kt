@@ -1,7 +1,6 @@
-package com.gorunjinian.bcur
+package com.gorunjinian.metrovault.core.qr.ur
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
@@ -24,7 +23,7 @@ class URDecoderInputTest {
     fun theAuditsMalformedFramesAreRefused() {
         val shortFountain = Bytewords.encode(byteArrayOf(0x85.toByte(), 0x01))
         for (frame in listOf("ur:bytes/1-2/zzzz", "ur:bytes/aaaaaaaa", "ur:bytes/1-2/$shortFountain", "ur:", "ur:/", "", "ur:bytes/1-2/", "ur:bytes/99999999999999999999-2/aaaa")) {
-            assertFalse(frame, URDecoder().receivePart(frame))
+            assertEquals(frame, UrDecoder.Result.Ignored, UrDecoder().receive(frame))
         }
     }
 
@@ -46,26 +45,26 @@ class URDecoderInputTest {
                 }
             }
             // Alone, and in the middle of a scan
-            URDecoder().receivePart(frame.toString())
-            URDecoder().apply { receivePart(frames[2]) }.receivePart(frame.toString())
+            UrDecoder().receive(frame.toString())
+            UrDecoder().apply { receive(frames[2]) }.receive(frame.toString())
         }
     }
 
     @Test
     fun aRefusedFirstFrameDoesNotFixTheType() {
-        val good = UREncoder.encode(UR.fromBytes(byteArrayOf(1, 2, 3), "bytes"))
-        val decoder = URDecoder()
-        assertFalse(decoder.receivePart("ur:psbt/1-2/zzzz"))
-        assertTrue(decoder.receivePart(good))
-        assertEquals("bytes", decoder.result?.ur?.type)
+        val good = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 1000, 10).single()
+        val decoder = UrDecoder()
+        assertEquals(UrDecoder.Result.Ignored, decoder.receive("ur:psbt/1-2/zzzz"))
+        val result = decoder.receive(good)
+        assertEquals("bytes", (result as UrDecoder.Result.Complete).ur.type)
     }
 
     /** U+212A, the Kelvin sign, lower-cases to k: bcur-kotlin read a frame holding it as one with k. */
     @Test
     fun aUrIsAsciiOnly() {
         val frame = frames.first { it.startsWith("UR:CRYPTO-PSBT/1-") && 'K' in it.substringAfterLast('/') }
-        assertTrue(URDecoder().receivePart(frame))
+        assertTrue(UrDecoder().receive(frame) == UrDecoder.Result.Taken)
         val i = frame.lastIndexOf('/') + 1 + frame.substringAfterLast('/').indexOf('K')
-        assertFalse(URDecoder().receivePart(frame.replaceRange(i, i + 1, "K")))
+        assertEquals(UrDecoder.Result.Ignored, UrDecoder().receive(frame.replaceRange(i, i + 1, "K")))
     }
 }

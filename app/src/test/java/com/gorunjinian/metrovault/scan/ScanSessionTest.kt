@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.scan
 
-import com.gorunjinian.bcur.UR
-import com.gorunjinian.bcur.UREncoder
+import com.gorunjinian.metrovault.core.qr.UrTestFrames
+import com.gorunjinian.metrovault.core.qr.ur.UrEncoder
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession.Update
@@ -38,16 +38,14 @@ class ScanSessionTest {
 
     @Test
     fun anAnimatedQrReportsProgressThenItsPayload() {
-        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10)
-        val first = receive(encoder.nextPart())
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10).iterator()
+        val first = receive(frames.next())
         assertTrue("$first", first is Update.Progress)
         assertTrue((first as Update.Progress).label.endsWith("% BC-UR"))
 
         var update: Update = first
-        var frames = 1
-        while (update !is Update.Complete && frames < 2_000) {
-            update = receive(encoder.nextPart())
-            frames++
+        while (update !is Update.Complete && frames.hasNext()) {
+            update = receive(frames.next())
         }
         val payload = (update as Update.Complete).payload
         // The bytes join, and then are read as a PSBT (these random ones can't be)
@@ -62,8 +60,8 @@ class ScanSessionTest {
 
     @Test
     fun resetForgetsThePartsReceivedSoFar() {
-        val encoder = UREncoder(UR.fromBytes(psbtLikeBytes, "crypto-psbt"), 100, 10)
-        assertTrue(receive(encoder.nextPart()) is Update.Progress)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        assertTrue(receive(frames[0]) is Update.Progress)
         session.reset()
 
         assertEquals(notAPsbt, complete("plain"))
@@ -77,17 +75,17 @@ class ScanSessionTest {
     }
 
     /**
-     * bcur's CBOR parser recurses once per nesting level, with no limit, so deeply nested CBOR
-     * overflowed the stack. The StackOverflowError escaped every `catch (Exception)` on the way and
-     * ended the camera's frame loop, crashing the app. Only PSBT UR types are decoded now, and a
-     * PSBT's bytes are read without CBOR nesting, but the session still turns such an error into
-     * an unreadable scan, and the scanner keeps working.
+     * bcur-kotlin's general CBOR parser recursed once per nesting level, with no limit, so deeply
+     * nested CBOR overflowed the stack, and the StackOverflowError ended the camera's frame loop,
+     * crashing the app. Only PSBT UR types are decoded now, as exactly one byte string, without
+     * recursion: 200,000 nested arrays are no byte string, so an unreadable scan, and the scanner
+     * keeps working.
      */
     @Test
     fun aUrThatCantBeDecodedIsAnUnreadableScanNotACrash() {
         val nested = ByteArray(200_000) { 0x81.toByte() } + byteArrayOf(0x00)  // [[[ … [0] … ]]]
 
-        val payload = complete(UREncoder.encode(UR("crypto-psbt", nested)))
+        val payload = complete(UrTestFrames.single("crypto-psbt", nested))
 
         assertTrue("$payload", payload is ScannedPayload.Invalid)
         assertEquals(notAPsbt, complete("plain"))

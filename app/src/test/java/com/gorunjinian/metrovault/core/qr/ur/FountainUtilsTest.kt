@@ -3,10 +3,13 @@
 // JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have.
 // Trimmed with the code it tests: the PRNG is seeded with the string's bytes, and nextData is
 // TestUtils'.
+// Moved into core/qr/ur and rewritten with the code: FragmentChooser.shuffled takes the first
+// picks of the shuffle (all ten here); the XOR is the test's own, as the decoder's is private;
+// Fountain.fragmentLength and Fountain.fragments split the message, and joining is concatenating.
 
-package com.gorunjinian.bcur.fountain
+package com.gorunjinian.metrovault.core.qr.ur
 
-import com.gorunjinian.bcur.TestUtils
+import com.gorunjinian.metrovault.core.qr.UrTestFrames
 import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertArrayEquals
@@ -15,8 +18,7 @@ class FountainUtilsTest {
     @Test
     fun testShuffle() {
         val rng = Xoshiro256StarStar("Wolf".encodeToByteArray())
-        val numbers = (1..10).toMutableList()
-        val shuffled = FountainUtils.shuffled(numbers, rng)
+        val shuffled = FragmentChooser.shuffled(rng, 10, 10).map { it + 1 }
         assertEquals(listOf(6, 4, 9, 3, 10, 5, 7, 8, 1, 2), shuffled)
     }
 
@@ -31,15 +33,15 @@ class FountainUtilsTest {
         TestUtils.nextData(rng, data2)
         assertEquals("f9cda1a1030026ddd42e", TestUtils.bytesToHex(data2))
 
-        val data3 = FountainEncoder.xor(data1, data2)
+        val data3 = UrTestFrames.xor(data1, data2)
         assertEquals("68a367fdf47c8b2888f9", TestUtils.bytesToHex(data3))
     }
 
     @Test
     fun testPartitionAndJoin() {
         val message = TestUtils.makeMessage(1024, "Wolf")
-        val fragmentLen = FountainEncoder.findNominalFragmentLength(message.size, 10, 100)
-        val fragments = FountainEncoder.partitionMessage(message, fragmentLen)
+        val fragmentLen = Fountain.fragmentLength(message.size, 10, 100)
+        val fragments = Fountain.fragments(message, fragmentLen)
         val fragmentsHex = fragments.map { TestUtils.bytesToHex(it) }
 
         val expected = listOf(
@@ -57,7 +59,7 @@ class FountainUtilsTest {
         )
         assertEquals(expected, fragmentsHex)
 
-        val rejoined = FountainDecoder.joinFragments(fragments, message.size)
+        val rejoined = fragments.reduce { a, b -> a + b }.copyOf(message.size)
         assertArrayEquals(message, rejoined)
     }
 }
