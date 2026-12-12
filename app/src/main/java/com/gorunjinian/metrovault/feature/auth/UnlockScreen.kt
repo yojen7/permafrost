@@ -95,7 +95,7 @@ fun UnlockScreen(
         ) {
             // App Logo
             Icon(
-                painter = painterResource(R.drawable.ic_metrovault),
+                painter = painterResource(R.drawable.ic_logo),
                 contentDescription = "Permafrost Logo",
                 modifier = Modifier.size(100.dp),
                 tint = MaterialTheme.colorScheme.primary

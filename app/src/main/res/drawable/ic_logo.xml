@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three stacked bars, narrowing downward: layers of frozen ground. Drawn for Permafrost. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group
+        android:translateX="-28"
+        android:translateY="-28">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M36,36H72A5,5 0,0 1,77,41V41A5,5 0,0 1,72,46H36A5,5 0,0 1,31,41V41A5,5 0,0 1,36,36ZM42,49H66A5,5 0,0 1,71,54V54A5,5 0,0 1,66,59H42A5,5 0,0 1,37,54V54A5,5 0,0 1,42,49ZM48,62H60A5,5 0,0 1,65,67V67A5,5 0,0 1,60,72H48A5,5 0,0 1,43,67V67A5,5 0,0 1,48,62Z" />
+    </group>
+</vector>

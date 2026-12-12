@@ -169,7 +169,7 @@ fun HomeScreen(
                 },
                 navigationIcon = {
                     Icon(
-                        painter = painterResource(R.drawable.ic_metrovault),
+                        painter = painterResource(R.drawable.ic_logo),
                         contentDescription = "Permafrost",
                         modifier = Modifier
                             .padding(start = 12.dp)

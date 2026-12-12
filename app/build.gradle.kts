@@ -22,9 +22,9 @@ android {
         applicationId = "io.github.yojen7.permafrost"
         minSdk = minSdkValue
         targetSdk = targetSdkValue
-        versionCode = 10
+        versionCode = 1
 
-        versionName = "4.1.0"
+        versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
