@@ -59,17 +59,19 @@ class NonStandardOutputScriptTest {
     private fun key(path: String, branch: Long, index: Long): PublicKey =
         accountKey(path).derivePublicKey(listOf(branch, index)).publicKey
 
+    /** The output script types built here: Permafrost's own, and two a transaction may pay. */
+    private enum class Template { P2WPKH, P2PKH, P2SH_P2WPKH }
+
     /**
-     * The [scriptType] output script of the key at `branch/index` of the account at [path]. Only
+     * The [template] output script of the key at `branch/index` of the account at [path]. Only
      * P2WPKH is a Permafrost wallet's own; a transaction may pay the others.
      */
-    private fun walletScript(path: String, scriptType: ScriptType, branch: Long = 1, index: Long = 0): ByteArray {
+    private fun walletScript(path: String, template: Template, branch: Long = 1, index: Long = 0): ByteArray {
         val key = key(path, branch, index)
-        return when (scriptType) {
-            ScriptType.P2WPKH -> addressService.createScriptPubKey(key, scriptType)!!.toByteArray()
-            ScriptType.P2PKH -> Script.write(Script.pay2pkh(key))
-            ScriptType.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
-            ScriptType.P2TR -> error("use bip86Script")
+        return when (template) {
+            Template.P2WPKH -> addressService.createScriptPubKey(key, ScriptType.P2WPKH)!!.toByteArray()
+            Template.P2PKH -> Script.write(Script.pay2pkh(key))
+            Template.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
         }
     }
 
@@ -98,11 +100,11 @@ class NonStandardOutputScriptTest {
 
     /** Each case: the standard script, and the same script with a wider push. */
     private val cases: List<Triple<String, ByteArray, ByteArray>> by lazy {
-        val p2wpkh = walletScript("m/84'/0'/0'", ScriptType.P2WPKH)
+        val p2wpkh = walletScript("m/84'/0'/0'", Template.P2WPKH)
         val p2wsh = Script.write(Script.pay2wsh(ByteArray(10) { 7 }))
         val p2tr = bip86Script(key("m/86'/0'/0'", 1, 0))
-        val p2pkh = walletScript("m/44'/0'/0'", ScriptType.P2PKH)
-        val p2sh = walletScript("m/49'/0'/0'", ScriptType.P2SH_P2WPKH)
+        val p2pkh = walletScript("m/44'/0'/0'", Template.P2PKH)
+        val p2sh = walletScript("m/49'/0'/0'", Template.P2SH_P2WPKH)
         listOf(
             Triple("P2WPKH, OP_PUSHDATA1", p2wpkh, widenPush(p2wpkh, 1)),
             Triple("P2WPKH, OP_PUSHDATA2", p2wpkh, widenPush(p2wpkh, 1, 0x4d)),
@@ -116,18 +118,18 @@ class NonStandardOutputScriptTest {
 
     @Test
     fun standardScriptsAreShownWithTheirAddress() {
-        for ((path, scriptType) in listOf(
-            "m/84'/0'/0'" to ScriptType.P2WPKH,
-            "m/44'/0'/0'" to ScriptType.P2PKH,
-            "m/49'/0'/0'" to ScriptType.P2SH_P2WPKH,
+        for ((path, template) in listOf(
+            "m/84'/0'/0'" to Template.P2WPKH,
+            "m/44'/0'/0'" to Template.P2PKH,
+            "m/49'/0'/0'" to Template.P2SH_P2WPKH,
         )) {
             val key = key(path, 1, 0)
-            val expected = when (scriptType) {
-                ScriptType.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
-                ScriptType.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
-                else -> addressService.generateAddress(accountKey(path), 0, true, scriptType)!!.address
+            val expected = when (template) {
+                Template.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
+                Template.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
+                Template.P2WPKH -> addressService.generateAddress(accountKey(path), 0, true, ScriptType.P2WPKH)!!.address
             }
-            assertEquals(path, expected, shown(walletScript(path, scriptType)))
+            assertEquals(path, expected, shown(walletScript(path, template)))
         }
         // A Taproot output, which a transaction may pay
         val taprootKey = key("m/86'/0'/0'", 1, 0)
@@ -167,9 +169,7 @@ class NonStandardOutputScriptTest {
     // ========== The review, as ScanPSBTViewModel builds it ==========
 
     private val accountPath = KeyPath("m/84'/0'/0'")
-    private val account = SingleSigAccount(
-        BitcoinUtils.computeFingerprintLong(master.publicKey), accountPath, accountKey("m/84'/0'/0'"), ScriptType.P2WPKH
-    )
+    private val account = SingleSigAccount(BitcoinUtils.computeFingerprintLong(master.publicKey), accountPath, accountKey("m/84'/0'/0'"))
     private val changeKey = key("m/84'/0'/0'", 1, 0)
     private val changeClaim = mapOf(changeKey to KeyPathWithMaster(account.masterFingerprint, accountPath.append(listOf(1L, 0L))))
     private val payment = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
@@ -205,14 +205,14 @@ class NonStandardOutputScriptTest {
 
     @Test
     fun theWalletsRealChangeIsChange() {
-        val (ownership, sending) = review(psbt(walletScript("m/84'/0'/0'", ScriptType.P2WPKH), claim = false))
+        val (ownership, sending) = review(psbt(walletScript("m/84'/0'/0'", Template.P2WPKH), claim = false))
         assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true), PsbtOutputOwnership.External), ownership)
         assertEquals(10_000L, sending)
     }
 
     @Test
     fun aWidenedCopyOfTheChangeScriptIsNotChangeAndCountsAsSent() {
-        val widened = widenPush(walletScript("m/84'/0'/0'", ScriptType.P2WPKH), 1)
+        val widened = widenPush(walletScript("m/84'/0'/0'", Template.P2WPKH), 1)
 
         val (unclaimed, unclaimedSending) = review(psbt(widened, claim = false))
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unclaimed)
@@ -227,7 +227,7 @@ class NonStandardOutputScriptTest {
 
     @Test
     fun anInputSpendingAWidenedScriptIsNotShownWithTheWalletsAddress() {
-        val standard = walletScript("m/84'/0'/0'", ScriptType.P2WPKH, branch = 0)
+        val standard = walletScript("m/84'/0'/0'", Template.P2WPKH, branch = 0)
         val spent = Input.WitnessInput.PartiallySignedWitnessInput(
             TxOut(Satoshi(100_000), widenPush(standard, 1)), null, null, emptyMap(), emptyMap(), null, null,
             emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()

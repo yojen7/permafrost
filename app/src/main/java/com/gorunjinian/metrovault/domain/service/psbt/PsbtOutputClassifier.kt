@@ -44,10 +44,7 @@ internal object PsbtOutputClassifier {
         val scanned = scan(address)
         when {
             scanned?.belongs == true -> PsbtOutputOwnership.Ours(scanned.isChange == true)
-            verdict is OutputOwnership.Mismatch -> {
-                // The reason is diagnostic text from verifyOutput, never shown to the user
-                PsbtOutputOwnership.ClaimMismatch
-            }
+            verdict is OutputOwnership.Mismatch -> PsbtOutputOwnership.ClaimMismatch
             else -> PsbtOutputOwnership.External
         }
     }

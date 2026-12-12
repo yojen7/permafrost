@@ -30,15 +30,11 @@ class KeyEncodingService {
         isTestnet: Boolean = false
     ): String {
         val fp = fingerprint.toLongOrNull(16) ?: 0L
-        val xpub = encodeBip32Public(accountPublicKey, isTestnet)
-        return Descriptors.getUnifiedDescriptor(fp, accountPath, xpub, scriptType)
+        return when (scriptType) {
+            ScriptType.P2WPKH -> Descriptors.wpkh(fp, accountPath, accountPublicKey, isTestnet)
+        }
     }
 
-    // The descriptor builder refuses private keys by design (Descriptors), and Permafrost exports none:
-    // no xprv, no spending descriptor, no root key. Every encoder here is a public one.
-
-    // Descriptors always carry BIP32-format inner keys (xpub/tpub) regardless of
-    // script type — the wrapper (wpkh) conveys the script type.
-    private fun encodeBip32Public(key: DeterministicWallet.ExtendedPublicKey, isTestnet: Boolean): String =
-        key.encode(if (isTestnet) DeterministicWallet.tpub else DeterministicWallet.xpub)
+    // The descriptor builder takes an extended public key only (Descriptors), and Permafrost
+    // exports no private key: no xprv, no spending descriptor, no root key.
 }

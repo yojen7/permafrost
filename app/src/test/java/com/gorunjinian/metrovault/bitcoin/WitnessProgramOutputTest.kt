@@ -201,7 +201,7 @@ class WitnessProgramOutputTest {
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath)
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
-    private val account = SingleSigAccount(fingerprint, accountPath, accountKey.extendedPublicKey, ScriptType.P2WPKH)
+    private val account = SingleSigAccount(fingerprint, accountPath, accountKey.extendedPublicKey)
     private val addressService = AddressService()
     private val payee = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
 

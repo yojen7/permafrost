@@ -396,7 +396,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
                 masterFingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey),
                 accountPath = KeyPath(state.derivationPath),
                 accountKey = accountKey,
-                scriptType = getScriptType(state.derivationPath),
             )
         }.getOrNull() ?: return null
         return { index -> psbt.verifyOutput(index, account) }

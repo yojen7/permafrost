@@ -15,17 +15,10 @@
  *
  * Carried from vaultovich 0.3.1 (commit bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1),
  * src/main/kotlin/com/gorunjinian/vaultovich/ScriptType.kt. vaultovich's files carry no header of
- * their own; this one restates its LICENSE (Apache-2.0) and NOTICE. Changed for Permafrost:
- * package name only.
+ * their own; this one restates its LICENSE (Apache-2.0) and NOTICE. Changed for Permafrost: native
+ * segwit only, the one script type the app makes.
  */
 package com.gorunjinian.metrovault.domain.bitcoin.carried
 
-/**
- * Address script types for Bitcoin transactions.
- */
-enum class ScriptType {
-    P2PKH,          // Legacy (1...)
-    P2SH_P2WPKH,    // Nested SegWit (3...)
-    P2WPKH,         // Native SegWit (bc1...)
-    P2TR            // Taproot (bc1p...)
-}
+/** A wallet's address script type: native segwit (P2WPKH, `bc1q…`), the only one Permafrost has. */
+enum class ScriptType { P2WPKH }

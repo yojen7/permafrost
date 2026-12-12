@@ -80,21 +80,18 @@ internal object PsbtSigner {
             is Either.Right -> gate.value
         }
         // bitcoin-kmp's Psbt.sign takes no policy, so the one vaultovich applied inside it is checked
-        // first (SignPolicy): a native segwit input, a sighash type of SIGHASH_ALL, a key its
-        // script names, and its previous transaction. That default refuses a segwit v0 input that
-        // lacks PSBT_IN_NON_WITNESS_UTXO: without the previous transaction the *other* inputs'
-        // amounts, and so the fee, cannot be verified (the BIP-143 fee attack, CVE-2020-14199).
-        // That attack needs two or more inputs and two signing rounds; with a single input the one
-        // signature commits to the only amount there is. Sparrow omits previous transactions for
-        // segwit wallets over QR, so demanding them for single-input spends would refuse every
-        // ordinary transaction for no gain. A multi-input spend must carry them (the gate has
-        // checked); Permafrost has no override.
-        val policy = SignPolicy(trustWitnessUtxo = psbt.inputs.size == 1)
+        // first (SignPolicy): a P2WPKH input paying the key, SIGHASH_ALL, and its previous
+        // transaction. That last refuses a segwit v0 input that lacks PSBT_IN_NON_WITNESS_UTXO:
+        // without the previous transaction the *other* inputs' amounts, and so the fee, cannot be
+        // verified (the BIP-143 fee attack, CVE-2020-14199). That attack needs two or more inputs
+        // and two signing rounds; with a single input the one signature commits to the only amount
+        // there is. Sparrow omits previous transactions for segwit wallets over QR, so demanding
+        // them for single-input spends would refuse every ordinary transaction for no gain. A
+        // multi-input spend must carry them (the gate has checked); Permafrost has no override.
+        val trustWitnessUtxo = psbt.inputs.size == 1
         var signed = psbt
         keys.forEachIndexed { index, key ->
-            policy.refusal(signed, key, index)?.let {
-                return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, it))))
-            }
+            SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
             signed = when (val result = signed.sign(key, index)) {
                 is Either.Right -> result.value.psbt
                 is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))

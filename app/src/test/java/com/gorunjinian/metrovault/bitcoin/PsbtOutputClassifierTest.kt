@@ -20,7 +20,6 @@ import fr.acinq.bitcoin.PublicKey
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
 import fr.acinq.bitcoin.ScriptElt
-import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.TxId
@@ -66,13 +65,13 @@ class PsbtOutputClassifierTest {
 
     @Test
     fun mismatchTheScanCannotPlaceIsFlagged() {
-        assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch("test"), notFound))
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch, notFound))
     }
 
     @Test
     fun mismatchThatTheScanFindsIsStillOurs() {
         // The declared path was wrong, but the script provably pays this wallet
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(OutputOwnership.Mismatch("test"), found(true)))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(OutputOwnership.Mismatch, found(true)))
     }
 
     @Test
@@ -106,7 +105,7 @@ class PsbtOutputClassifierTest {
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
-    private val account = SingleSigAccount(fingerprint, accountPath, accountKey, ScriptType.P2WPKH)
+    private val account = SingleSigAccount(fingerprint, accountPath, accountKey)
     private fun ourKey(branch: Long, index: Long): PublicKey = accountKey.derivePublicKey(listOf(branch, index)).publicKey
     private val attackerKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
 

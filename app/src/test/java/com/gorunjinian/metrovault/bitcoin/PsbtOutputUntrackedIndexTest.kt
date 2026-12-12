@@ -21,7 +21,6 @@ import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.PublicKey
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
-import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.TxId
@@ -51,7 +50,7 @@ class PsbtOutputUntrackedIndexTest {
         assertEquals(PsbtOutputOwnership.UntrackedIndex, classifyOne(OutputOwnership.Ours(branch = 0, index = 1_000_000)))
         assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999)))
         // A script that does not derive from the wallet is still NOT YOURS
-        assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch("test")))
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch))
     }
 
     @Test
@@ -65,7 +64,7 @@ class PsbtOutputUntrackedIndexTest {
         val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
         val accountPath = KeyPath("m/84'/0'/0'")
         val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
-        val account = SingleSigAccount(fingerprint, accountPath, accountKey, ScriptType.P2WPKH)
+        val account = SingleSigAccount(fingerprint, accountPath, accountKey)
         val far = DeterministicWallet.hardenedKeyIndex - 1  // the deepest unhardened index, 2^31 - 1
         val farKey: PublicKey = accountKey.derivePublicKey(listOf(1L, far)).publicKey
         val stranger: PublicKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey

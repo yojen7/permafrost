@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.bitcoin
 
+import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SignPolicy
-import com.gorunjinian.metrovault.domain.bitcoin.carried.SignRefusal
 import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.DeterministicWallet
@@ -28,7 +28,7 @@ import org.junit.Test
 /**
  * The signing policy Permafrost carries from vaultovich ([SignPolicy]), on its own: bitcoin-kmp's
  * `Psbt.sign` would sign each of these inputs, and the policy refuses it before it is asked. The
- * signing gate (`SigningGate`) refuses them all first; these are the second line.
+ * signing gate (`SigningGate`) refuses them all first; this is the second line.
  */
 class SignPolicyTest {
 
@@ -62,64 +62,66 @@ class SignPolicyTest {
         return Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), List(outputs) { Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList()) })
     }
 
-    private val strict = SignPolicy()
+    private fun refusal(psbt: Psbt, key: fr.acinq.bitcoin.PrivateKey = this.key, trustWitnessUtxo: Boolean = false) =
+        SignPolicy.refusal(psbt, key, 0, trustWitnessUtxo)
 
     /** The premise of each case: bitcoin-kmp itself signs it. */
     private fun librarySigns(psbt: Psbt, priv: fr.acinq.bitcoin.PrivateKey = key) = psbt.sign(priv, 0) is Either.Right
 
+    private fun other(reason: String) = InputSigningRefusal.Other(0, reason)
+
     @Test
     fun anOrdinaryInputPasses() {
-        assertNull(strict.refusal(psbt(), key, 0))
-        assertNull(SignPolicy(trustWitnessUtxo = true).refusal(psbt(previous = null), key, 0))
+        assertNull(refusal(psbt()))
+        assertNull(refusal(psbt(previous = null), trustWitnessUtxo = true))
+        assertNull(refusal(psbt(sighash = SigHash.SIGHASH_ALL)))
         assertTrue(librarySigns(psbt()))
     }
 
     @Test
     fun aSegwitInputWithoutItsPreviousTransactionIsRefusedUnlessTrusted() {
         assertTrue(librarySigns(psbt(previous = null)))
-        assertEquals(SignRefusal.MissingNonWitnessUtxo(0), strict.refusal(psbt(previous = null), key, 0))
+        assertEquals(InputSigningRefusal.MissingPreviousTransaction(0), refusal(psbt(previous = null)))
     }
 
     @Test
-    fun aWitnessUtxoThatDisagreesWithThePreviousTransactionIsRefused() {
+    fun aPreviousTransactionThatDisagreesWithTheInputIsRefused() {
         // Built in memory: the reader refuses such bytes, an Input constructor does not
         val lie = TxOut(Satoshi(5_000_000), coin.publicKeyScript)
         assertTrue(librarySigns(psbt(utxo = lie)))
-        assertEquals(
-            SignRefusal.InvalidNonWitnessUtxo("non-witness utxo output does not match witness utxo"),
-            strict.refusal(psbt(utxo = lie), key, 0)
-        )
+        assertEquals(other(SignPolicy.PREVIOUS_TRANSACTION_MISMATCH), refusal(psbt(utxo = lie)))
+        val another = prevTx.copy(lockTime = 1)
+        assertEquals(other(SignPolicy.PREVIOUS_TRANSACTION_MISMATCH), refusal(psbt(previous = another)))
     }
 
     @Test
-    fun sighashTypesOtherThanAllAreRefused() {
+    fun everySighashTypeButAllIsRefused() {
+        // Defined for ECDSA but not SIGHASH_ALL, and not defined at all: SIGHASH_DEFAULT is Taproot's,
+        // 0x101 has SIGHASH_ALL's low byte but the digest commits to all 32 bits, and the signed-parse
+        // artefacts of PSBT_IN_SIGHASH_TYPE
+        val types = listOf(0x02, 0x03, 0x81, 0x82, 0x83) +
+            listOf(0x00, 0x80, 0x41, 0x84, 0x101, 0xFF, -1, Int.MIN_VALUE, Int.MAX_VALUE)
+        for (type in types) {
+            assertEquals("0x${type.toUInt().toString(16)}", InputSigningRefusal.SighashNotAllowed(0, type), refusal(psbt(sighash = type)))
+        }
         for (type in listOf(SigHash.SIGHASH_NONE, SigHash.SIGHASH_SINGLE, SigHash.SIGHASH_ALL or SigHash.SIGHASH_ANYONECANPAY)) {
             assertTrue(librarySigns(psbt(sighash = type)))
-            assertEquals(SignRefusal.SighashTypeNotAllowed(0, type), strict.refusal(psbt(sighash = type), key, 0))
         }
-        // Undefined for ECDSA: SIGHASH_DEFAULT is Taproot's, the rest are no type at all
-        for (type in listOf(SigHash.SIGHASH_DEFAULT, 0x41, 0x101, -1)) {
-            assertEquals(SignRefusal.UnsupportedSighashType(0, type), strict.refusal(psbt(sighash = type), key, 0))
-        }
-        // SIGHASH_SINGLE with no output of its index, were it allowed
-        val single = SignPolicy(allowedSighashTypes = setOf(SigHash.SIGHASH_SINGLE))
-        assertEquals(SignRefusal.SighashSingleWithoutMatchingOutput(0), single.refusal(psbt(sighash = SigHash.SIGHASH_SINGLE, outputs = 0), key, 0))
     }
 
     @Test
-    fun aKeyTheScriptDoesNotNameIsRefused() {
+    fun aKeyTheInputDoesNotPayIsRefused() {
         assertTrue(librarySigns(psbt(), stranger))
-        assertEquals(SignRefusal.KeyDoesNotMatchInput(0), strict.refusal(psbt(), stranger, 0))
+        assertEquals(other(SignPolicy.NOT_THIS_KEYS_P2WPKH), refusal(psbt(), stranger))
     }
 
     @Test
     fun anythingButANativeSegwitInputIsRefused() {
         val p2wsh = TxOut(Satoshi(50_000), Script.pay2wsh(Script.pay2pkh(key.publicKey())))
         val p2sh = TxOut(Satoshi(50_000), Script.pay2sh(Script.pay2wpkh(key.publicKey())))
-        val witnessV2 = TxOut(Satoshi(50_000), ByteVector("5214" + "11".repeat(20)))
+        val witnessV2 = TxOut(Satoshi(50_000), ByteVector("5214" + key.publicKey().hash160().joinToString("") { "%02x".format(it) }))
         for (utxo in listOf(p2wsh, p2sh, witnessV2)) {
-            val refusal = SignPolicy(trustWitnessUtxo = true).refusal(psbt(utxo = utxo, previous = null), key, 0)
-            assertTrue("$utxo: $refusal", refusal is SignRefusal.CannotSignInput)
+            assertEquals("$utxo", other(SignPolicy.NOT_THIS_KEYS_P2WPKH), refusal(psbt(utxo = utxo, previous = null), trustWitnessUtxo = true))
         }
         // bitcoin-kmp signs a version 2 witness program with BIP-143 over its own script
         assertTrue(librarySigns(psbt(utxo = witnessV2, previous = null)))

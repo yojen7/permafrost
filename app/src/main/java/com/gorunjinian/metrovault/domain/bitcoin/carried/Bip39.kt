@@ -28,15 +28,10 @@ object Bip39 {
     /** BIP-39: ENT is 128..256 bits in 32-bit steps, i.e. 12, 15, 18, 21 or 24 words. */
     val VALID_WORD_COUNTS: Set<Int> = setOf(12, 15, 18, 21, 24)
 
-    /**
-     * Gets words that match a given prefix (useful for autocomplete).
-     *
-     * @param prefix Word prefix to match
-     * @return List of matching words
-     */
+    /** The English words that start with [prefix], in any case; none for an empty prefix. */
     fun getWordsWithPrefix(prefix: String): List<String> {
         if (prefix.isEmpty()) return emptyList()
-        val lowercasePrefix = prefix.lowercase()
-        return MnemonicCode.englishWordlist.filter { it.startsWith(lowercasePrefix) }
+        val lowercase = prefix.lowercase()
+        return MnemonicCode.englishWordlist.filter { it.startsWith(lowercase) }
     }
 }
