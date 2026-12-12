@@ -16,7 +16,9 @@ import com.gorunjinian.metrovault.core.storage.VaultStore
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import java.io.File
+import java.io.IOException
 import java.security.SecureRandom
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -123,7 +125,19 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     var appWipes = 0
     var standInsMade = 0
     val file = File(dir, "vault")
-    val store = VaultStore(file)
+
+    /** The counter in the file at each directory sync, in order (null: no file). */
+    val syncedFailures = CopyOnWriteArrayList<Int?>()
+
+    /** Makes every directory sync fail, after the rename it follows. */
+    @Volatile
+    var failSync = false
+
+    val store = VaultStore(file) { d ->
+        if (failSync) throw IOException("directory sync refused (test)")
+        VaultStore.fsyncDirectory(d)
+        syncedFailures += if (file.isFile) failures() else null
+    }
 
     val vault = Vault(
         store = store,

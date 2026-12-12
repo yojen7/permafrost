@@ -3,8 +3,10 @@ package com.gorunjinian.metrovault.core.storage
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 
 /**
  * The vault file: one fixed-size header and three fixed-size slots, the same size whatever is set up.
@@ -90,10 +92,16 @@ internal class VaultFile(
 
 /**
  * Where the vault file lives. Every write replaces the whole file at once: the bytes go to a
- * temporary file, which is synced to disk and then renamed over the old one, so a crash leaves either
- * the old file or the new one, never a mix. Callers serialise access.
+ * temporary file, which is synced to disk and then renamed over the old one, and then the directory
+ * is synced, so a crash or a power cut leaves either the old file or the new one, never a mix, and
+ * once [write] has returned, the new one. Callers serialise access.
+ *
+ * @param syncDirectory makes a change to the directory's entries durable; tests watch it
  */
-class VaultStore(private val file: File) {
+class VaultStore(
+    private val file: File,
+    private val syncDirectory: (File) -> Unit = ::fsyncDirectory,
+) {
     private val pending = File(file.path + ".new")
 
     fun exists(): Boolean = file.isFile
@@ -104,18 +112,31 @@ class VaultStore(private val file: File) {
         return if (file.isFile) file.readBytes() else null
     }
 
+    /** Replaces the file with [bytes]; on disk, power cut or not, when this returns. Throws when it fails. */
     fun write(bytes: ByteArray) {
-        file.parentFile?.mkdirs()
+        val dir = file.absoluteFile.parentFile!!
+        dir.mkdirs()
         FileOutputStream(pending).use { out ->
             out.write(bytes)
             out.flush()
             out.fd.sync()
         }
         Files.move(pending.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        // The rename is a change to the directory, and the sync of the file does not cover it: until
+        // the directory is synced too, a power cut can bring the old file back, and the wrong-password
+        // count in it
+        syncDirectory(dir)
     }
 
     fun delete() {
         pending.delete()
         file.delete()
+    }
+
+    companion object {
+        /** fsync of [dir] itself (a directory opened read-only). */
+        fun fsyncDirectory(dir: File) {
+            FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) }
+        }
     }
 }

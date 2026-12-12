@@ -204,6 +204,30 @@ class VaultTest {
         assertEquals(1, t.failures())
     }
 
+    @Test
+    fun `the guess survives a power cut, the directory synced after the counter's rename and before finish`() {
+        threeVaults()
+        t.syncedFailures.clear()
+        var syncedAtFinish: List<Int?>? = null
+        t.key.onFinish = { syncedAtFinish = t.syncedFailures.toList() }
+        assertEquals(UnlockResult.Wrong, unlock(WRONG))
+        assertEquals("the directory synced with the count of 1 in place", listOf<Int?>(1), syncedAtFinish)
+    }
+
+    @Test
+    fun `a count that can't be made durable stops the unlock before the key operation`() {
+        threeVaults()
+        t.resetCounts()
+        val aborted = t.key.aborted.get()
+        t.failSync = true
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertEquals("no key operation finished", 0, t.key.finished.get())
+        assertEquals(aborted + 1, t.key.aborted.get())
+        assertNull(t.sessions.current())
+        t.failSync = false
+        assertEquals("main", nameIn(opened(MAIN)))
+    }
+
     // ---- 4. U02-1: a decoy session's Change Password is no oracle ------------------------------
 
     @Test
