@@ -14,18 +14,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.gorunjinian.metrovault.BuildConfig
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
+import com.gorunjinian.metrovault.core.util.BuildVerification
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** Name, version, what the app is, and its origin and licence (GPL-3.0-or-later, section 5(a)). */
+/**
+ * Name, what the app is, what is needed to verify the installed build ([BuildVerification]), and
+ * its origin and licence (GPL-3.0-or-later, section 5(a)).
+ */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val verification = remember(context) { BuildVerification(context.applicationContext) }
+    val certificates = remember(verification) {
+        runCatching { verification.signingCertificateSha256() }.getOrNull()
+    }
+    // Reading the whole APK takes a moment, so it is hashed off the main thread
+    val apkHash by produceState<String?>(initialValue = null, verification) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { verification.apkSha256() }.getOrElse { "Couldn't read the installed APK" }
+        }
+    }
+
     Scaffold(
         topBar = {
             MetroTopBar(
@@ -54,11 +76,6 @@ fun AboutScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = "A bare Bitcoin cold signer. Permafrost asks for no network permission. " +
@@ -67,7 +84,22 @@ fun AboutScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = "This build",
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            verification.buildFacts().forEach { BuildFactRow(it) }
+            BuildFactRow(
+                BuildVerification.Fact(
+                    "Signing certificate SHA-256",
+                    certificates?.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: "Couldn't read the signing certificate"
+                )
+            )
+            BuildFactRow(BuildVerification.Fact("APK SHA-256", apkHash ?: "Computing…"))
+            Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = "Permafrost is a modified version of MetroVault by Gorun Jinian. yojen7 " +
                     "changed it, starting on 2026-12-11.",
@@ -84,5 +116,22 @@ fun AboutScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+/** A label, and under it its value in a fixed-width font, so hashes can be compared character by character. */
+@Composable
+private fun BuildFactRow(fact: BuildVerification.Fact) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text(
+            text = fact.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = fact.value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontFamily = FontFamily.Monospace
+        )
     }
 }

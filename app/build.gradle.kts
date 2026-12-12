@@ -9,6 +9,24 @@ plugins {
 val targetSdkValue = 37
 val minSdkValue = 35
 
+/**
+ * The source a build is made from, for the About screen to show: passed in by the build script
+ * (`-Ppermafrost.sourceCommit=<full hash>`, `-Ppermafrost.sourceCommitDate=<commit date, UTC,
+ * yyyy-MM-ddTHH:mm:ssZ>`, `-Ppermafrost.sourceTree=clean|dirty`), "unknown" when it passes none.
+ * The commit date rather than the clock keeps two builds of one commit the same. No git is run
+ * here. A value of another shape stops the build.
+ */
+val sourceProperty = { name: String, shape: Regex ->
+    val value = providers.gradleProperty("permafrost.$name").getOrElse("unknown")
+    if (value != "unknown" && !shape.matches(value)) {
+        throw GradleException("permafrost.$name must match ${shape.pattern} or be unknown, not \"$value\"")
+    }
+    value
+}
+val sourceCommit = sourceProperty("sourceCommit", Regex("[0-9a-f]{40}"))
+val sourceCommitDate = sourceProperty("sourceCommitDate", Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z"))
+val sourceTree = sourceProperty("sourceTree", Regex("clean|dirty"))
+
 android {
     namespace = "com.gorunjinian.metrovault"
     // Android 37.1: a minor level can only be given through this block.
@@ -26,6 +44,13 @@ android {
 
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Shown on the About screen (core/util/BuildVerification.kt)
+        buildConfigField("String", "SOURCE_COMMIT", "\"$sourceCommit\"")
+        buildConfigField("String", "SOURCE_COMMIT_DATE", "\"$sourceCommitDate\"")
+        buildConfigField("String", "SOURCE_TREE", "\"$sourceTree\"")
+        buildConfigField("String", "VAULTOVICH_VERSION", "\"${libs.versions.vaultovich.get()}\"")
+        buildConfigField("String", "SECP256K1_KMP_VERSION", "\"${libs.versions.secp256k1.get()}\"")
     }
 
     // drop AGP's "Dependency metadata" APK signing block. The F-Droid
