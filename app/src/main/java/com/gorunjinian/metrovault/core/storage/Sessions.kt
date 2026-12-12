@@ -28,7 +28,8 @@ class Sessions {
 
     /**
      * Makes [session] the open one, unless the app was locked since [generation] was read: then
-     * [session] is closed and false returned.
+     * [session] is closed and false returned. A session it replaces ends as at a [close]: closed,
+     * and the listeners told, so nothing of it stays in memory.
      */
     fun open(session: VaultSession, generation: Long): Boolean {
         var replaced: VaultSession? = null
@@ -44,7 +45,10 @@ class Sessions {
         }
         // Closed outside the lock: a session's close waits for a write in progress
         if (!opened) session.close()
-        replaced?.takeIf { it !== session }?.close()
+        replaced?.takeIf { it !== session }?.let { old ->
+            old.close()
+            listeners.forEach { it() }
+        }
         return opened
     }
 

@@ -65,6 +65,23 @@ class SessionsTest {
     }
 
     @Test
+    fun `a session replaced by another is closed and the listeners are told`() {
+        val first = Recorder()
+        assertTrue(sessions.open(first, sessions.generation()))
+        var told = 0
+        sessions.onClose { told++ }
+        val second = Recorder()
+        assertTrue(sessions.open(second, sessions.generation()))
+        assertTrue(first.closed)
+        assertFalse(second.closed)
+        assertSame(second, sessions.current())
+        assertEquals("what the first left in memory goes", 1, told)
+        // The same session opened again replaces nothing
+        assertTrue(sessions.open(second, sessions.generation()))
+        assertEquals(1, told)
+    }
+
+    @Test
     fun `a lock closes the session, moves the generation and tells the listeners`() {
         val s = Recorder()
         sessions.open(s, sessions.generation())
