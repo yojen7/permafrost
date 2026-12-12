@@ -91,8 +91,13 @@ class Vault(
         data object Wrong : UnlockResult
         /** The last allowed wrong password: everything was wiped. */
         data object Wiped : UnlockResult
-        /** The prompt was cancelled or failed: nothing counted, nothing opened. */
+        /** The prompt was cancelled, by the user or by the app leaving the foreground: nothing tried. */
         data object Cancelled : UnlockResult
+        /**
+         * The prompt could not be shown, or the system reported an error (FAILED): nothing counted,
+         * nothing opened, as for a cancel, but the user is told.
+         */
+        data object PromptFailed : UnlockResult
         /** The system refuses device credentials for now: nothing counted. */
         data object LockedOut : UnlockResult
         /** The app was locked meanwhile: nothing opened. */
@@ -261,6 +266,7 @@ class Vault(
             is Confirmation.Ok -> c
             is Confirmation.No -> return when (c.answer) {
                 CredentialPrompt.Result.LOCKED_OUT -> UnlockResult.LockedOut
+                CredentialPrompt.Result.FAILED -> UnlockResult.PromptFailed
                 else -> UnlockResult.Cancelled
             }
             Confirmation.Lost -> return UnlockResult.KeyLost

@@ -602,7 +602,7 @@ class VaultTest {
         threeVaults()
         for ((answer, expected) in listOf(
             CredentialPrompt.Result.CANCELLED to UnlockResult.Cancelled,
-            CredentialPrompt.Result.FAILED to UnlockResult.Cancelled,
+            CredentialPrompt.Result.FAILED to UnlockResult.PromptFailed,
             CredentialPrompt.Result.LOCKED_OUT to UnlockResult.LockedOut,
         )) {
             for (password in listOf(MAIN, WRONG, DURESS)) {

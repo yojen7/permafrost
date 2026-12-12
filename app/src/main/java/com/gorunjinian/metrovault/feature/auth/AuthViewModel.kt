@@ -191,6 +191,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 // Nothing was tried: the prompt was cancelled
                 UnlockResult.Cancelled -> ""
+                // Nothing was tried either, but the prompt never came up or ended in an error
+                UnlockResult.PromptFailed -> "The screen lock prompt could not be shown. Try again"
                 // Nothing opened: the app was locked meanwhile, or there is no vault any more. A
                 // duress unlock wipes even when it is cut short, and then setup is next, not Unlock
                 UnlockResult.Interrupted, UnlockResult.NoVault -> {
