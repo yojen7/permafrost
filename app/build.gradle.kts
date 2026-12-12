@@ -183,9 +183,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.navigation.compose)
 
-    // Crypto & Security
-    implementation(libs.security.crypto)
-
     // QR Code
     implementation(libs.zxing.core)
     implementation(libs.zxing.embedded)
