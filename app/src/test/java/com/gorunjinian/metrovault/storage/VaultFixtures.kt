@@ -1,0 +1,179 @@
+package com.gorunjinian.metrovault.storage
+
+import android.hardware.biometrics.BiometricPrompt
+import com.gorunjinian.metrovault.core.crypto.KeyDerivation
+import com.gorunjinian.metrovault.core.storage.AppData
+import com.gorunjinian.metrovault.core.storage.CredentialPrompt
+import com.gorunjinian.metrovault.core.storage.DeviceKey
+import com.gorunjinian.metrovault.core.storage.DeviceKeyException
+import com.gorunjinian.metrovault.core.storage.KeyLostException
+import com.gorunjinian.metrovault.core.storage.KeyRefusedException
+import com.gorunjinian.metrovault.core.storage.StoredWallet
+import com.gorunjinian.metrovault.core.storage.Vault
+import com.gorunjinian.metrovault.core.storage.VaultCrypto
+import com.gorunjinian.metrovault.core.storage.VaultFile
+import com.gorunjinian.metrovault.core.storage.VaultStore
+import com.gorunjinian.metrovault.data.model.WalletKeys
+import com.gorunjinian.metrovault.data.model.WalletMetadata
+import java.io.File
+import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicInteger
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * The JVM stand-in for the secure element: an HMAC-SHA256 key in memory. Its state can be set, and
+ * it counts what is done with it.
+ */
+class FakeDeviceKey : DeviceKey {
+    var unavailable: DeviceKey.Unavailable? = null
+    var refuseCreate = false
+    var invalidated = false
+    var failFinish = false
+    var key: ByteArray? = null
+        private set
+
+    val begun = AtomicInteger()
+    val finished = AtomicInteger()
+    val aborted = AtomicInteger()
+    var creates = 0
+    var deletes = 0
+
+    /** Runs inside finish, before the result is computed. */
+    var onFinish: (() -> Unit)? = null
+
+    /** Runs inside delete, before the key goes. */
+    var onDelete: (() -> Unit)? = null
+
+    override fun unavailable() = unavailable
+
+    override fun state() = when {
+        key == null -> DeviceKey.State.ABSENT
+        invalidated -> DeviceKey.State.INVALIDATED
+        else -> DeviceKey.State.PRESENT
+    }
+
+    override fun create() {
+        creates++
+        key = null
+        if (refuseCreate) throw KeyRefusedException("refused")
+        key = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        invalidated = false
+    }
+
+    override fun delete() {
+        deletes++
+        onDelete?.invoke()
+        key = null
+        invalidated = false
+    }
+
+    /** Removes the key the way the platform does when the screen lock goes. */
+    fun lose() {
+        key = null
+    }
+
+    override fun begin(): DeviceKey.Operation {
+        val k = key ?: throw KeyLostException()
+        if (invalidated) throw KeyLostException()
+        begun.incrementAndGet()
+        return object : DeviceKey.Operation {
+            override val cryptoObject: BiometricPrompt.CryptoObject? = null
+            override fun finish(input: ByteArray): ByteArray {
+                onFinish?.invoke()
+                if (failFinish) throw DeviceKeyException("refused")
+                finished.incrementAndGet()
+                return hmac(k, input)
+            }
+            override fun abort() {
+                aborted.incrementAndGet()
+            }
+        }
+    }
+
+    companion object {
+        fun hmac(key: ByteArray, data: ByteArray): ByteArray =
+            Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
+    }
+}
+
+/** The credential prompt, answering as told. */
+class FakePrompt : CredentialPrompt {
+    val answers = ArrayDeque<CredentialPrompt.Result>()
+    val subtitles = mutableListOf<String?>()
+    var shown = 0
+
+    /** Runs while the prompt "shows". */
+    var during: (() -> Unit)? = null
+
+    override suspend fun confirm(crypto: BiometricPrompt.CryptoObject?, subtitle: String?): CredentialPrompt.Result {
+        shown++
+        subtitles += subtitle
+        during?.invoke()
+        return answers.removeFirstOrNull() ?: CredentialPrompt.Result.CONFIRMED
+    }
+}
+
+/** A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. */
+class TestVault(val dir: File, val iterations: Int = 1000) {
+    val key = FakeDeviceKey()
+    val prompt = FakePrompt()
+    val pbkdf2Calls = AtomicInteger()
+    val slotTrials = AtomicInteger()
+    var appWipes = 0
+    var standInsMade = 0
+    val file = File(dir, "vault")
+    val store = VaultStore(file)
+
+    val vault = Vault(
+        store = store,
+        deviceKey = key,
+        prompt = prompt,
+        appData = AppData { appWipes++ },
+        standInWallet = { standInsMade++; wallet("stand-in") },
+        iterations = iterations,
+        pbkdf2 = { password, salt, n -> pbkdf2Calls.incrementAndGet(); KeyDerivation.pbkdf2(password, salt, n) },
+        openSlot = { k, aad, slot -> slotTrials.incrementAndGet(); VaultCrypto.open(k, aad, slot) },
+    )
+
+    val sessions get() = vault.sessions
+
+    fun bytes(): ByteArray = file.readBytes()
+
+    fun failures(): Int = bytes()[VaultFile.HEADER_SIZE - 1].toInt() and 0xFF
+
+    fun slotBytes(index: Int): ByteArray =
+        bytes().copyOfRange(VaultFile.HEADER_SIZE + index * VaultFile.SLOT_SIZE, VaultFile.HEADER_SIZE + (index + 1) * VaultFile.SLOT_SIZE)
+
+    /** Which slot [password] opens, computed here from the fake key: what the vault itself never says. */
+    fun slotOf(password: String): Int? {
+        val f = VaultFile.parse(bytes()) ?: return null
+        val pre = KeyDerivation.pbkdf2(password, f.salt, f.iterations)
+        val slotKey = VaultCrypto.slotKey(FakeDeviceKey.hmac(key.key ?: return null, pre))
+        return (0 until VaultFile.SLOTS).firstOrNull { VaultCrypto.open(slotKey, f.aad(it), f.slot(it)) != null }
+    }
+
+    fun resetCounts() {
+        pbkdf2Calls.set(0)
+        slotTrials.set(0)
+        key.begun.set(0)
+        key.finished.set(0)
+        prompt.shown = 0
+    }
+}
+
+const val MAIN = "test-main-pass-1"
+const val DECOY = "test-decoy-pass-1"
+const val DURESS = "test-duress-pass-1"
+const val WRONG = "test-wrong-pass-1"
+
+private val TEST_MNEMONIC = (List(11) { "abandon" } + "about").joinToString(" ")
+
+/** A made-up wallet record (the test mnemonic; the seed bytes are filler). */
+fun wallet(name: String, id: String = "id-$name"): StoredWallet = StoredWallet(
+    WalletKeys(keyId = "key-$name", mnemonic = TEST_MNEMONIC, bip39Seed = "00".repeat(64), fingerprint = "73c5da0a", label = "Key 1"),
+    WalletMetadata(
+        id = id, name = name, derivationPath = "m/84'/0'/0'", masterFingerprint = "73c5da0a",
+        hasPassphrase = false, createdAt = 1L, keyIds = listOf("key-$name")
+    )
+)

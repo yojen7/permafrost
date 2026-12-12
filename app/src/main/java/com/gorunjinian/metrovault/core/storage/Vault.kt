@@ -1,0 +1,574 @@
+package com.gorunjinian.metrovault.core.storage
+
+import com.gorunjinian.metrovault.core.crypto.KeyDerivation
+import com.gorunjinian.metrovault.data.model.WalletMetadata
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
+import java.security.SecureRandom
+
+/** What a wipe destroys besides the key and the vault file: every other file of the app. */
+fun interface AppData {
+    fun wipe()
+}
+
+/** Why this device can't hold a vault. */
+enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED }
+
+/**
+ * The app's one vault file and the one device key behind it, process-wide (it owns the file lock).
+ *
+ * A password opens a slot like this, the same work whichever slot opens, or none:
+ * ```
+ * pre       = PBKDF2-HMAC-SHA256(password, salt, iterations)        the file's one salt
+ * stretched = device key operation on pre                           one credential prompt
+ * slot key  = HKDF(stretched)                                       tried on all three slots
+ * ```
+ * Nothing derived from a password is stored, so a copy of the file can't be searched offline, and
+ * every guess costs a device-credential prompt and one operation of this device's secure element.
+ *
+ * Up to three vaults, set only at first setup: the main one, a decoy and a duress password. When one
+ * password opens several slots, the duress slot wins, then the decoy, then the main one. One counter
+ * in the file counts wrong passwords since the last main unlock; the [MAX_FAILURES]th wipes.
+ *
+ * A wipe deletes the device key first: from then on no slot can be opened by anyone, from this file
+ * or any copy of it.
+ *
+ * @param standInWallet the wallet a duress unlock shows, in a session with nothing on disk
+ */
+class Vault(
+    private val store: VaultStore,
+    private val deviceKey: DeviceKey,
+    private val prompt: CredentialPrompt,
+    private val appData: AppData,
+    private val standInWallet: () -> StoredWallet?,
+    private val iterations: Int = PBKDF2_ITERATIONS,
+    private val pbkdf2: (String, ByteArray, Int) -> ByteArray = KeyDerivation::pbkdf2,
+    private val openSlot: (ByteArray, ByteArray, ByteArray) -> ByteArray? = VaultCrypto::open,
+    private val random: SecureRandom = SecureRandom(),
+) {
+    companion object {
+        /** PBKDF2-HMAC-SHA256 iterations for a new vault (OWASP's figure). */
+        const val PBKDF2_ITERATIONS = 600_000
+
+        /** Wrong app passwords since the last main unlock at which everything is wiped. */
+        const val MAX_FAILURES = 10
+
+        /** What a refused new password says, in every session alike. */
+        const val PASSWORD_UNAVAILABLE = "This password is unavailable — choose a different one"
+    }
+
+    sealed interface Status {
+        data class Unsupported(val reason: UnsupportedReason) : Status
+        /** No vault: first-time setup. */
+        data object Fresh : Status
+        /** A vault and its key: unlock. */
+        data object Ready : Status
+        /** A vault whose key is gone: it can never be opened again. */
+        data object KeyLost : Status
+    }
+
+    sealed interface SetupResult {
+        data class Done(val session: VaultSession) : SetupResult
+        /** The vault was written, but the app was locked meanwhile: no session; unlock next. */
+        data object Interrupted : SetupResult
+        data object Cancelled : SetupResult
+        data object LockedOut : SetupResult
+        data class Unsupported(val reason: UnsupportedReason) : SetupResult
+        data object Failed : SetupResult
+    }
+
+    sealed interface UnlockResult {
+        /** A session opened. It has no role: which vault it is can't be asked. */
+        data class Opened(val session: VaultSession) : UnlockResult
+        data object Wrong : UnlockResult
+        /** The last allowed wrong password: everything was wiped. */
+        data object Wiped : UnlockResult
+        /** The prompt was cancelled or failed: nothing counted, nothing opened. */
+        data object Cancelled : UnlockResult
+        /** The system refuses device credentials for now: nothing counted. */
+        data object LockedOut : UnlockResult
+        /** The app was locked meanwhile: nothing opened. */
+        data object Interrupted : UnlockResult
+        data object KeyLost : UnlockResult
+        /** The device key or the file could not be used: nothing counted. */
+        data object Failed : UnlockResult
+    }
+
+    /** The open session and the lock generation. */
+    val sessions = Sessions()
+
+    // Every read and write of the file, and every session's close
+    private val fileLock = Any()
+
+    // Setup, unlock and password changes, one at a time
+    private val gate = Mutex()
+
+    // ============================================================================================
+    // Status
+    // ============================================================================================
+
+    /** Where the app stands, at launch and after every session. */
+    fun status(): Status {
+        if (synchronized(fileLock) { store.exists() }) {
+            return if (deviceKey.state() == DeviceKey.State.PRESENT) Status.Ready else Status.KeyLost
+        }
+        // No vault. A key, or any other file, is left over from a setup or wipe cut short, or was
+        // written by a session that had no file (the one after a duress unlock): it goes before setup
+        if (!gate.isLocked && sessions.current() == null) {
+            runCatching { if (deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete() }
+            runCatching { appData.wipe() }
+        }
+        return deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
+    }
+
+    // ============================================================================================
+    // Setup
+    // ============================================================================================
+
+    /**
+     * First setup: a new device key, then one credential prompt per password, then the file written
+     * once, with each password's slot in a random position and the unused slots random. A failure or
+     * a cancel at any step leaves no key and no file. On success the main vault's session opens,
+     * unless the app was locked since [generation].
+     *
+     * The passwords must differ; [decoy] and [duress] are optional.
+     */
+    suspend fun setUp(main: String, decoy: String?, duress: String?, generation: Long): SetupResult = gate.withLock {
+        val passwords = listOfNotNull(
+            Role.MAIN to main,
+            decoy?.let { Role.DECOY to it },
+            duress?.let { Role.DURESS to it }
+        )
+        require(passwords.map { it.second }.distinct().size == passwords.size) { "The passwords must differ" }
+        deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
+
+        synchronized(fileLock) { store.delete() }
+        try {
+            deviceKey.create()
+        } catch (e: KeyRefusedException) {
+            runCatching { deviceKey.delete() }
+            return SetupResult.Unsupported(UnsupportedReason.KEY_REFUSED)
+        } catch (e: Exception) {
+            runCatching { deviceKey.delete() }
+            return SetupResult.Failed
+        }
+
+        val salt = ByteArray(VaultFile.SALT_SIZE).also(random::nextBytes)
+        val slotKeys = ArrayList<ByteArray>()
+        var mainTag: ByteArray? = null
+        var written = false
+        var handedOver = false
+        try {
+            for ((i, entry) in passwords.withIndex()) {
+                val subtitle = if (passwords.size > 1) "${i + 1} of ${passwords.size}" else null
+                val confirmed = when (val c = confirm(entry.second, salt, iterations, subtitle)) {
+                    is Confirmation.Ok -> c
+                    is Confirmation.No -> return when (c.answer) {
+                        CredentialPrompt.Result.LOCKED_OUT -> SetupResult.LockedOut
+                        CredentialPrompt.Result.FAILED -> SetupResult.Failed
+                        else -> SetupResult.Cancelled
+                    }
+                    Confirmation.Lost, Confirmation.Broken -> return SetupResult.Failed
+                }
+                val stretched = try {
+                    confirmed.op.finish(confirmed.pre)
+                } catch (e: Exception) {
+                    confirmed.pre.fill(0)
+                    return SetupResult.Failed
+                }
+                slotKeys += VaultCrypto.slotKey(stretched)
+                stretched.fill(0)
+                if (i == 0) mainTag = VaultCrypto.checkTag(confirmed.pre)
+                confirmed.pre.fill(0)
+            }
+
+            // Roles in random positions; every slot starts as random bytes
+            val positions = (0 until VaultFile.SLOTS).shuffled(random)
+            var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) })
+            passwords.forEachIndexed { k, (role, _) ->
+                val payload = VaultCrypto.payload(role, ByteArray(0))!!
+                file = file.withSlot(positions[k], VaultCrypto.seal(slotKeys[k], file.aad(positions[k]), payload))
+            }
+            synchronized(fileLock) { store.write(file.toBytes()) }
+            written = true
+
+            val session = Open(positions[0], slotKeys[0], mainTag!!, Role.MAIN, ByteArray(0), salt, iterations)
+            handedOver = true
+            return if (sessions.open(session, generation)) SetupResult.Done(session) else SetupResult.Interrupted
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return SetupResult.Failed
+        } finally {
+            slotKeys.forEachIndexed { k, key -> if (!(handedOver && k == 0)) key.fill(0) }
+            if (!handedOver) mainTag?.fill(0)
+            if (!written) {
+                runCatching { synchronized(fileLock) { store.delete() } }
+                runCatching { deviceKey.delete() }
+            }
+        }
+    }
+
+    // ============================================================================================
+    // Unlock
+    // ============================================================================================
+
+    /**
+     * Unlock with [password]: the credential prompt, then one device key operation and a trial of all
+     * three slots. [generation] is [Sessions.generation] read when the user acted: if the app is locked
+     * after that, no session opens (a duress match still wipes).
+     *
+     * The wrong-password counter goes up before the operation's result is used, and is put back for a
+     * decoy unlock and zeroed for a main one. A cancelled prompt counts nothing.
+     */
+    suspend fun unlock(password: String, generation: Long): UnlockResult = gate.withLock {
+        val file = readFile() ?: return UnlockResult.KeyLost
+        if (deviceKey.state() != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
+
+        val confirmed = when (val c = confirm(password, file.salt, file.iterations, null)) {
+            is Confirmation.Ok -> c
+            is Confirmation.No -> return when (c.answer) {
+                CredentialPrompt.Result.LOCKED_OUT -> UnlockResult.LockedOut
+                else -> UnlockResult.Cancelled
+            }
+            Confirmation.Lost -> return UnlockResult.KeyLost
+            Confirmation.Broken -> return UnlockResult.Failed
+        }
+        val pre = confirmed.pre
+        var slotKey: ByteArray? = null
+        var checkTag: ByteArray? = null
+        val bodies = arrayOfNulls<ByteArray>(VaultFile.SLOTS)
+        var handedOver = false
+        try {
+            val before = file.failures
+            // Counted first, as Gatekeeper does: from here on a crash still counts the guess
+            if (!writeFile(file.withFailures(before + 1))) {
+                confirmed.op.abort()
+                return UnlockResult.Failed
+            }
+            val stretched = try {
+                confirmed.op.finish(pre)
+            } catch (e: Exception) {
+                // No result came back, so no password was tried
+                writeFile(file.withFailures(before))
+                return UnlockResult.Failed
+            }
+            slotKey = VaultCrypto.slotKey(stretched)
+            stretched.fill(0)
+            checkTag = VaultCrypto.checkTag(pre)
+
+            // All three slots, always
+            val roles = arrayOfNulls<Role>(VaultFile.SLOTS)
+            for (i in 0 until VaultFile.SLOTS) {
+                val payload = openSlot(slotKey, file.aad(i), file.slot(i)) ?: continue
+                VaultCrypto.parsePayload(payload)?.let { (role, body) ->
+                    roles[i] = role
+                    bodies[i] = body
+                }
+                payload.fill(0)
+            }
+            fun slotOf(role: Role) = roles.indexOf(role).takeIf { it >= 0 }
+            val duress = slotOf(Role.DURESS)
+            val decoy = slotOf(Role.DECOY)
+            val main = slotOf(Role.MAIN)
+
+            return when {
+                duress != null -> {
+                    val interrupted = generation != sessions.generation()
+                    wipe()
+                    if (interrupted) {
+                        UnlockResult.Interrupted
+                    } else {
+                        // Nothing on disk behind it. It keeps the duress password's check tag, so the
+                        // prompts in the session take the password that was just typed
+                        val stored = runCatching { standInWallet() }.getOrNull()
+                        val session = Open(-1, ByteArray(0), checkTag, Role.DURESS, VaultCrypto.body(stored), file.salt, file.iterations)
+                        handedOver = true
+                        if (sessions.open(session, sessions.generation())) UnlockResult.Opened(session) else UnlockResult.Interrupted
+                    }
+                }
+                decoy != null -> {
+                    writeFile(file.withFailures(before))
+                    openSession(decoy, Role.DECOY, slotKey, checkTag, bodies[decoy]!!, file, generation).also { handedOver = true }
+                }
+                main != null -> {
+                    writeFile(file.withFailures(0))
+                    openSession(main, Role.MAIN, slotKey, checkTag, bodies[main]!!, file, generation).also { handedOver = true }
+                }
+                before + 1 >= MAX_FAILURES -> {
+                    wipe()
+                    UnlockResult.Wiped
+                }
+                else -> UnlockResult.Wrong
+            }
+        } finally {
+            pre.fill(0)
+            bodies.forEach { it?.fill(0) }
+            if (!handedOver) {
+                slotKey?.fill(0)
+                checkTag?.fill(0)
+            }
+        }
+    }
+
+    private fun openSession(
+        index: Int, role: Role, slotKey: ByteArray, checkTag: ByteArray, body: ByteArray, file: VaultFile, generation: Long
+    ): UnlockResult {
+        val session = Open(index, slotKey, checkTag, role, body.copyOf(), file.salt, file.iterations)
+        return if (sessions.open(session, generation)) UnlockResult.Opened(session) else UnlockResult.Interrupted
+    }
+
+    // ============================================================================================
+    // Wipe
+    // ============================================================================================
+
+    /**
+     * Destroys everything, each step tried even when one before it failed: the device key first,
+     * then the session, then the vault file and every other file of the app.
+     */
+    fun wipe() {
+        runCatching { deviceKey.delete() }
+        runCatching { sessions.close() }
+        runCatching { synchronized(fileLock) { store.delete() } }
+        runCatching { appData.wipe() }
+    }
+
+    // ============================================================================================
+    // Shared steps
+    // ============================================================================================
+
+    private sealed interface Confirmation {
+        class Ok(val pre: ByteArray, val op: DeviceKey.Operation) : Confirmation
+        class No(val answer: CredentialPrompt.Result) : Confirmation
+        data object Lost : Confirmation
+        data object Broken : Confirmation
+    }
+
+    /**
+     * Starts a device key operation and shows the credential prompt bound to it, while PBKDF2 of
+     * [password] runs. Ok means the operation may finish, with `pre` as its input.
+     */
+    private suspend fun confirm(password: String, salt: ByteArray, iterations: Int, subtitle: String?): Confirmation {
+        val op = try {
+            deviceKey.begin()
+        } catch (e: KeyLostException) {
+            return Confirmation.Lost
+        } catch (e: Exception) {
+            return Confirmation.Broken
+        }
+        return coroutineScope {
+            val pre = async(Dispatchers.Default) { pbkdf2(password, salt, iterations) }
+            val answer = try {
+                prompt.confirm(op.cryptoObject, subtitle)
+            } catch (e: Throwable) {
+                op.abort()
+                pre.cancel()
+                throw e
+            }
+            if (answer == CredentialPrompt.Result.CONFIRMED) {
+                Confirmation.Ok(pre.await(), op)
+            } else {
+                op.abort()
+                pre.await().fill(0)
+                Confirmation.No(answer)
+            }
+        }
+    }
+
+    private fun readFile(): VaultFile? = synchronized(fileLock) {
+        try {
+            store.read()?.let(VaultFile::parse)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun writeFile(file: VaultFile): Boolean = synchronized(fileLock) {
+        try {
+            store.write(file.toBytes())
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
+
+    private fun DeviceKey.Unavailable.reason() = when (this) {
+        DeviceKey.Unavailable.NO_STRONGBOX -> UnsupportedReason.NO_STRONGBOX
+        DeviceKey.Unavailable.NO_SCREEN_LOCK -> UnsupportedReason.NO_SCREEN_LOCK
+    }
+
+    // ============================================================================================
+    // The session
+    // ============================================================================================
+
+    /**
+     * An open vault. [index] is its slot, or -1 for the session after a duress unlock, which has no
+     * file behind it and keeps everything in RAM. [role] stays in here: [VaultSession] has no way to it.
+     */
+    private inner class Open(
+        private val index: Int,
+        private var slotKey: ByteArray,
+        private var checkTag: ByteArray,
+        private val role: Role,
+        private var body: ByteArray,
+        private val salt: ByteArray,
+        private val iterations: Int,
+    ) : VaultSession {
+        @Volatile
+        private var open = true
+        private var stored: StoredWallet? = VaultCrypto.wallet(body)
+
+        override val isOpen: Boolean get() = open
+
+        override fun wallet(): StoredWallet? = synchronized(fileLock) { if (open) stored else null }
+
+        override fun hasWallet(): Boolean = synchronized(fileLock) { open && body.isNotEmpty() }
+
+        override fun saveWallet(wallet: StoredWallet): Boolean = synchronized(fileLock) {
+            open && body.isEmpty() && persist(VaultCrypto.body(wallet))
+        }
+
+        override fun updateMetadata(metadata: WalletMetadata): Boolean = synchronized(fileLock) {
+            val current = stored
+            open && current != null && current.metadata.id == metadata.id &&
+                persist(VaultCrypto.body(current.copy(metadata = metadata)))
+        }
+
+        override fun deleteWallet(): Boolean = synchronized(fileLock) { open && persist(ByteArray(0)) }
+
+        /** Seals [next] into this session's slot and keeps it. Holding fileLock. False changes nothing. */
+        private fun persist(next: ByteArray): Boolean {
+            val payload = VaultCrypto.payload(role, next)
+            if (payload == null) {
+                next.fill(0)
+                return false
+            }
+            try {
+                if (index >= 0) {
+                    val file = try {
+                        store.read()?.let(VaultFile::parse)
+                    } catch (e: Exception) {
+                        null
+                    } ?: return false.also { next.fill(0) }
+                    try {
+                        store.write(file.withSlot(index, VaultCrypto.seal(slotKey, file.aad(index), payload)).toBytes())
+                    } catch (e: Exception) {
+                        next.fill(0)
+                        return false
+                    }
+                }
+            } finally {
+                payload.fill(0)
+            }
+            body.fill(0)
+            body = next
+            stored = VaultCrypto.wallet(next)
+            return true
+        }
+
+        override fun checkPassword(password: String): Boolean {
+            val tag = synchronized(fileLock) { if (!open) return false else checkTag.copyOf() }
+            val pre = pbkdf2(password, salt, iterations)
+            val typed = VaultCrypto.checkTag(pre)
+            pre.fill(0)
+            val same = MessageDigest.isEqual(typed, tag)
+            typed.fill(0)
+            tag.fill(0)
+            return same && open
+        }
+
+        override suspend fun changePassword(old: String, new: String): ChangeResult = gate.withLock {
+            if (!withContext(Dispatchers.Default) { checkPassword(old) }) return ChangeResult.WrongPassword
+            if (index < 0 && deviceKey.state() != DeviceKey.State.PRESENT) {
+                // After a duress unlock the wipe took the key; the change still shows the prompt
+                try {
+                    deviceKey.create()
+                } catch (e: Exception) {
+                    return ChangeResult.Failed
+                }
+            }
+            val confirmed = when (val c = confirm(new, salt, iterations, null)) {
+                is Confirmation.Ok -> c
+                is Confirmation.No -> return when (c.answer) {
+                    CredentialPrompt.Result.LOCKED_OUT -> ChangeResult.LockedOut
+                    CredentialPrompt.Result.FAILED -> ChangeResult.Failed
+                    else -> ChangeResult.Cancelled
+                }
+                Confirmation.Lost, Confirmation.Broken -> return ChangeResult.Failed
+            }
+            val stretched = try {
+                confirmed.op.finish(confirmed.pre)
+            } catch (e: Exception) {
+                confirmed.pre.fill(0)
+                return ChangeResult.Failed
+            }
+            val newKey = VaultCrypto.slotKey(stretched)
+            val newTag = VaultCrypto.checkTag(confirmed.pre)
+            stretched.fill(0)
+            confirmed.pre.fill(0)
+            var kept = false
+            try {
+                synchronized(fileLock) {
+                    if (!open) return ChangeResult.Failed
+                    if (index >= 0) {
+                        val file = readFileLocked() ?: return ChangeResult.Failed
+                        // The main vault only: a new password that opens another slot is another
+                        // vault's, refused so the owner can't lock a vault away or arm a wipe by
+                        // accident. A decoy session tests nothing against other slots: its outcome
+                        // must not depend on them.
+                        if (role == Role.MAIN) {
+                            for (i in 0 until VaultFile.SLOTS) {
+                                if (i == index) continue
+                                val other = openSlot(newKey, file.aad(i), file.slot(i)) ?: continue
+                                other.fill(0)
+                                return ChangeResult.Unavailable
+                            }
+                        }
+                        val payload = VaultCrypto.payload(role, body) ?: return ChangeResult.Failed
+                        try {
+                            store.write(file.withSlot(index, VaultCrypto.seal(newKey, file.aad(index), payload)).toBytes())
+                        } catch (e: Exception) {
+                            return ChangeResult.Failed
+                        } finally {
+                            payload.fill(0)
+                        }
+                    }
+                    slotKey.fill(0)
+                    checkTag.fill(0)
+                    slotKey = newKey
+                    checkTag = newTag
+                    kept = true
+                }
+                ChangeResult.Changed
+            } finally {
+                if (!kept) {
+                    newKey.fill(0)
+                    newTag.fill(0)
+                }
+            }
+        }
+
+        private fun readFileLocked(): VaultFile? = try {
+            store.read()?.let(VaultFile::parse)
+        } catch (e: Exception) {
+            null
+        }
+
+        override fun close() = synchronized(fileLock) {
+            open = false
+            slotKey.fill(0)
+            checkTag.fill(0)
+            body.fill(0)
+            body = ByteArray(0)
+            stored = null
+        }
+    }
+}

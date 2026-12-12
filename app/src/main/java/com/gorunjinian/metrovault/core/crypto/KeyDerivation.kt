@@ -90,12 +90,30 @@ object KeyDerivation {
      * AES-256-GCM decryption of [encryptAesGcm] output.
      * @throws javax.crypto.AEADBadTagException on wrong key or tampered data
      */
-    fun decryptAesGcm(encrypted: ByteArray, key: ByteArray): ByteArray {
+    fun decryptAesGcm(encrypted: ByteArray, key: ByteArray): ByteArray = decryptAesGcm(encrypted, key, null)
+
+    /**
+     * AES-256-GCM encryption with additional authenticated data [aad], which the tag covers but the
+     * output does not carry. Output layout as [encryptAesGcm]: IV (12 bytes) + ciphertext + tag.
+     */
+    fun encryptAesGcm(plaintext: ByteArray, key: ByteArray, aad: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        cipher.updateAAD(aad)
+        return cipher.iv + cipher.doFinal(plaintext)
+    }
+
+    /**
+     * AES-256-GCM decryption of [encryptAesGcm] output made with the same [aad] (none when null).
+     * @throws javax.crypto.AEADBadTagException on a wrong key, other AAD or tampered data
+     */
+    fun decryptAesGcm(encrypted: ByteArray, key: ByteArray, aad: ByteArray?): ByteArray {
         require(encrypted.size > GCM_IV_SIZE) { "Ciphertext too short" }
         val iv = encrypted.copyOfRange(0, GCM_IV_SIZE)
         val ciphertext = encrypted.copyOfRange(GCM_IV_SIZE, encrypted.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+        if (aad != null) cipher.updateAAD(aad)
         return cipher.doFinal(ciphertext)
     }
 }
