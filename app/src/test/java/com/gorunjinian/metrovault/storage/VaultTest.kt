@@ -25,6 +25,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -203,6 +204,45 @@ class VaultTest {
         assertEquals(0, t.failures())
         unlock(WRONG)
         assertEquals(1, t.failures())
+    }
+
+    /** From the next write on, every write of the file fails: the temporary file can't be made. */
+    private fun blockWrites(): File = File(t.dir, "vault.new").also { it.mkdir(); File(it, "block").writeText("") }
+
+    @Test
+    fun `a main or decoy unlock whose count can't be put right opens no session, and says so`() {
+        for (password in listOf(MAIN, DECOY)) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            assertEquals(UnlockResult.Wrong, unlock(WRONG))
+            var blocker: File? = null
+            // After the guess is counted, before its result is used
+            t.key.onFinish = { blocker = blockWrites() }
+            assertEquals(password, UnlockResult.Failed, unlock(password))
+            assertNull(t.sessions.current())
+            assertEquals("$password: the guess stays counted, not spent unseen", 2, t.failures())
+            t.key.onFinish = null
+            blocker!!.deleteRecursively()
+            assertTrue(unlock(password) is UnlockResult.Opened)
+            lock()
+            assertEquals(if (password == MAIN) 0 else 2, t.failures())
+        }
+    }
+
+    @Test
+    fun `a finish that fails, and whose put-back fails too, leaves the guess counted`() {
+        threeVaults()
+        var blocker: File? = null
+        t.key.onFinish = { blocker = blockWrites() }
+        t.key.failFinish = true
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertEquals("the safe side", 1, t.failures())
+        t.key.onFinish = null
+        t.key.failFinish = false
+        blocker!!.deleteRecursively()
+        opened(MAIN)
+        lock()
+        assertEquals(0, t.failures())
     }
 
     @Test

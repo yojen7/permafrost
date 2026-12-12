@@ -295,7 +295,9 @@ class Vault(
             val stretched = try {
                 confirmed.op.finish(pre)
             } catch (e: Exception) {
-                // No result came back, so no password was tried
+                // No result came back, so no password was tried: the count goes back. Should that
+                // write fail too, the guess stays counted, the safe side, and the user is told that
+                // the unlock failed; the next main unlock clears it
                 writeFile(file.withFailures(before))
                 return UnlockResult.Failed
             }
@@ -336,12 +338,14 @@ class Vault(
                         if (sessions.open(session, afterWipe)) UnlockResult.Opened(session) else UnlockResult.Interrupted
                     }
                 }
-                decoy != null -> {
-                    writeFile(file.withFailures(before))
+                // A decoy unlock puts the count back, a main one clears it, and the session opens only
+                // once that is on disk. Should the write fail, nothing opens and the user is told
+                // (Failed), the guess still counted: never a session over a count that was not put
+                // back or cleared, which would spend the owner's guesses unseen. Main and decoy alike
+                decoy != null -> if (!writeFile(file.withFailures(before))) UnlockResult.Failed else {
                     openSession(decoy, Role.DECOY, slotKey, checkTag, bodies[decoy]!!, file, generation).also { handedOver = true }
                 }
-                main != null -> {
-                    writeFile(file.withFailures(0))
+                main != null -> if (!writeFile(file.withFailures(0))) UnlockResult.Failed else {
                     openSession(main, Role.MAIN, slotKey, checkTag, bodies[main]!!, file, generation).also { handedOver = true }
                 }
                 before + 1 >= MAX_FAILURES -> {
