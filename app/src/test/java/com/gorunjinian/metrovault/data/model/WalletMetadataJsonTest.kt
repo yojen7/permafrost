@@ -155,51 +155,20 @@ class WalletMetadataJsonTest {
         assertEquals(fullyPopulated(), WalletMetadata.fromJson(json))
     }
 
-    // ==================== v1.x legacy migration ====================
-    // Migration formula: new.hasPassphrase = old.hasPassphrase && !old.savePassphraseLocally
-    // The three rows below are the migration table in the WalletMetadata KDoc.
-
-    private fun legacyJson(hasPassphrase: Boolean, saveLocally: Boolean) = """
-        {"id":"w1","name":"Legacy","derivationPath":"m/84'/0'/0'",
-         "masterFingerprint":"1a2b3c4d","createdAt":1,
-         "hasPassphrase":$hasPassphrase,"savePassphraseLocally":$saveLocally}
-    """.trimIndent()
+    // ==================== Records of an older app ====================
 
     @Test
-    fun `legacy no passphrase saved locally migrates to opens-directly`() {
-        assertFalse(WalletMetadata.fromJson(legacyJson(false, true)).hasPassphrase)
-    }
-
-    @Test
-    fun `legacy passphrase saved locally migrates to opens-directly`() {
-        assertFalse(WalletMetadata.fromJson(legacyJson(true, true)).hasPassphrase)
-    }
-
-    @Test
-    fun `legacy passphrase not saved locally migrates to prompts-for-passphrase`() {
-        assertTrue(WalletMetadata.fromJson(legacyJson(true, false)).hasPassphrase)
-    }
-
-    @Test
-    fun `legacy record with an absent savePassphraseLocally value defaults to saved locally`() {
-        // optBoolean("savePassphraseLocally", true) — a null value present in the record reads as
-        // the safe default (treated as saved locally, i.e. no prompt).
-        val json = """
-            {"id":"w1","name":"Legacy","derivationPath":"m/84'/0'/0'",
-             "masterFingerprint":"1a2b3c4d","createdAt":1,
-             "hasPassphrase":true,"savePassphraseLocally":null}
-        """.trimIndent()
-        assertFalse(WalletMetadata.fromJson(json).hasPassphrase)
-    }
-
-    @Test
-    fun `re-saving a migrated legacy record drops the legacy field`() {
-        // The migration is one-way: once re-saved, the record is in the new format and the
-        // savePassphraseLocally sniff in SecureStorage must stop matching it.
-        val migrated = WalletMetadata.fromJson(legacyJson(true, false))
-        val resaved = migrated.toJson()
-        assertFalse(JSONObject(resaved).has("savePassphraseLocally"))
-        assertTrue(WalletMetadata.fromJson(resaved).hasPassphrase)
+    fun `a record of an older app that could save the passphrase is refused`() {
+        // An older app wrote savePassphraseLocally and read hasPassphrase through it; Permafrost
+        // never writes it, so such a record is refused rather than read either way
+        for (saveLocally in listOf("true", "false", "null")) {
+            val json = """
+                {"id":"w1","name":"Legacy","derivationPath":"m/84'/0'/0'",
+                 "masterFingerprint":"1a2b3c4d","createdAt":1,
+                 "hasPassphrase":true,"savePassphraseLocally":$saveLocally}
+            """.trimIndent()
+            assertTrue(saveLocally, runCatching { WalletMetadata.fromJson(json) }.isFailure)
+        }
     }
 
     // ==================== Values that need escaping ====================

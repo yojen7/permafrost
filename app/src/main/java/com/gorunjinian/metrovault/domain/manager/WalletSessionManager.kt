@@ -2,8 +2,6 @@ package com.gorunjinian.metrovault.domain.manager
 
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.core.storage.SecureStorage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Manages wallet session lifecycle.
@@ -24,15 +22,11 @@ class WalletSessionManager(
 
     /**
      * Sets the session after successful login.
-     * Runs migration silently if needed.
      *
      * @param isDecoy Whether this is a decoy vault session
      */
-    suspend fun setSession(isDecoy: Boolean) {
+    fun setSession(isDecoy: Boolean) {
         this.isDecoyMode = isDecoy
-        withContext(Dispatchers.IO) {
-            secureStorage.runMigrationIfNeeded(isDecoy)
-        }
         AppLog.d(TAG) { "Session set" }
     }
 

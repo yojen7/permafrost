@@ -18,7 +18,6 @@ import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
 import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import com.gorunjinian.metrovault.data.model.WalletSecrets
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import org.json.JSONArray
 import java.io.File
@@ -27,14 +26,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Secure password record with per-user salt.
- * Stored format: salt:hash:iterations[:version] (Base64 encoded)
+ * Stored format: salt:hash:iterations:version (Base64 encoded)
  *
- * Version semantics for [hash]:
- * - [VERSION_LEGACY] (3-part records): hash is the raw PBKDF2 master key.
- *   Insecure at rest — the same bytes derive the wallet encryption key — so
- *   legacy records are upgraded in place on the first successful verification.
- * - [VERSION_VERIFIER]: hash = HKDF(masterKey, "password-verification"), which
- *   is one-way with respect to the master key and safe to store.
+ * [hash] = HKDF(masterKey, "password-verification") ([VERSION_VERIFIER]), which
+ * is one-way with respect to the master key and safe to store. Any other record
+ * (an older app's 3-part one held the raw master key) is refused.
  */
 data class PasswordHash(
     val hash: ByteArray,
@@ -49,17 +45,17 @@ data class PasswordHash(
     }
 
     companion object {
-        const val VERSION_LEGACY = 1
         const val VERSION_VERIFIER = 2
 
         fun fromStorageString(str: String): PasswordHash {
             val parts = str.split(":")
-            require(parts.size == 3 || parts.size == 4) { "Invalid password hash format" }
+            require(parts.size == 4) { "Invalid password hash format" }
+            require(parts[3].toInt() == VERSION_VERIFIER) { "Unsupported password record version" }
             return PasswordHash(
                 salt = java.util.Base64.getDecoder().decode(parts[0]),
                 hash = java.util.Base64.getDecoder().decode(parts[1]),
                 iterations = parts[2].toInt(),
-                version = if (parts.size == 4) parts[3].toInt() else VERSION_LEGACY
+                version = VERSION_VERIFIER
             )
         }
     }
@@ -162,8 +158,6 @@ class SecureStorage(private val context: Context) {
         private const val KEY_WALLET_IDS = "wallet_ids"
         private const val KEY_WALLET_ORDER = "wallet_order"
         private const val KEY_KEY_IDS = "wallet_key_ids"       // Index of all WalletKeys IDs
-        private const val KEY_MIGRATION_VERSION = "migration_version"
-        private const val CURRENT_MIGRATION_VERSION = 2        // v2 = WalletKeys refactoring
 
         // Iteration count for NEWLY created password records (OWASP figure for
         // PBKDF2-HMAC-SHA256). Existing records keep their stored count until
@@ -172,7 +166,6 @@ class SecureStorage(private val context: Context) {
 
         // Storage prefixes for blobs encrypted with the session key
         private const val PREFIX_WALLET_KEY = "wallet_key_"
-        private const val PREFIX_WALLET_SECRETS = "wallet_secrets_"
 
         // Padding runs one pass at a time across every SecureStorage instance,
         // and never while a wipe is in progress (see padVaultFiles)
@@ -346,25 +339,6 @@ class SecureStorage(private val context: Context) {
     }
 
     /**
-     * Rewrites a matched legacy record, which stored the raw master key, in the
-     * one-way verifier format. The master key (and thus the wallet encryption
-     * key) is unchanged, so no data re-encryption is needed.
-     */
-    private fun upgradeLegacyRecord(
-        prefs: SharedPreferences,
-        key: String,
-        stored: PasswordHash,
-        masterKey: ByteArray
-    ) {
-        if (stored.version >= PasswordHash.VERSION_VERIFIER) return
-        val upgraded = PasswordHash(
-            KeyDerivation.deriveVerifier(masterKey), stored.salt, stored.iterations
-        )
-        prefs.edit { putString(key, upgraded.toStorageString()) }
-        AppLog.d(TAG) { "Upgraded password record to verifier format" }
-    }
-
-    /**
      * Verifies password with rate limiting.
      * On success, initializes the session key for subsequent operations.
      *
@@ -420,12 +394,9 @@ class SecureStorage(private val context: Context) {
             )
             for ((isDecoy, record, masterKey) in vaults) {
                 if (record == null || masterKey == null) continue
-                val prefs = if (isDecoy) decoyPrefs else mainPrefs
-                val key = if (isDecoy) KEY_DECOY_PASSWORD_HASH else KEY_PASSWORD_HASH
                 if (!sessionKeyManager.initializeSessionWithMasterKey(masterKey, generation)) {
                     return PasswordVerification(success = false, interrupted = true)
                 }
-                upgradeLegacyRecord(prefs, key, record, masterKey)
                 loginAttemptManager.resetAttempts()
                 AppLog.d(TAG) { "Password verified, session initialized" }
                 return PasswordVerification(success = true, isDecoy = isDecoy)
@@ -458,31 +429,20 @@ class SecureStorage(private val context: Context) {
      * unlock screen. Checking one record at a time and stopping at a match made
      * those prompts a tell too: in a main session a wrong password took twice
      * as long as the right one, in a decoy session both took as long, and in a
-     * duress session the answer came at once. A legacy record that matched is
-     * upgraded, as at unlock.
+     * duress session the answer came at once.
      *
      * Reads through [mainPrefs] and [decoyPrefs], so a duress session checks
      * its RAM records, missing ones costing a derivation like anywhere else.
      */
     private fun matchPasswordRecords(password: String): RecordMatch {
-        val records = listOf(
-            Triple(mainPrefs, KEY_PASSWORD_HASH, readPasswordRecord(mainPrefs, KEY_PASSWORD_HASH)),
-            Triple(decoyPrefs, KEY_DECOY_PASSWORD_HASH, readPasswordRecord(decoyPrefs, KEY_DECOY_PASSWORD_HASH)),
-            Triple(mainPrefs, KEY_DURESS_PASSWORD_HASH, readPasswordRecord(mainPrefs, KEY_DURESS_PASSWORD_HASH))
-        )
         val matches = UnlockRecordCheck.check(
             password,
-            main = records[0].third,
-            decoy = records[1].third,
-            duress = records[2].third,
+            main = readPasswordRecord(mainPrefs, KEY_PASSWORD_HASH),
+            decoy = readPasswordRecord(decoyPrefs, KEY_DECOY_PASSWORD_HASH),
+            duress = readPasswordRecord(mainPrefs, KEY_DURESS_PASSWORD_HASH),
             iterations = PBKDF2_ITERATIONS
         )
         try {
-            val keys = listOf(matches.main, matches.decoy, matches.duress)
-            for ((index, masterKey) in keys.withIndex()) {
-                val (prefs, key, record) = records[index]
-                if (record != null && masterKey != null) upgradeLegacyRecord(prefs, key, record, masterKey)
-            }
             return RecordMatch(
                 main = matches.main != null,
                 decoy = matches.decoy != null,
@@ -640,12 +600,12 @@ class SecureStorage(private val context: Context) {
         try {
             // PHASE 1: Derive and verify the old vault key (independent of session)
             oldMasterKey = KeyDerivation.pbkdf2(oldPassword, stored.salt, stored.iterations)
-            val expected = if (stored.version >= PasswordHash.VERSION_VERIFIER) {
-                KeyDerivation.deriveVerifier(oldMasterKey)
-            } else {
-                oldMasterKey
+            val expected = KeyDerivation.deriveVerifier(oldMasterKey)
+            if (!MessageDigest.isEqual(expected, stored.hash)) {
+                expected.fill(0)
+                return false
             }
-            if (!MessageDigest.isEqual(expected, stored.hash)) return false
+            expected.fill(0)
             oldEncKey = KeyDerivation.deriveWalletEncryptionKey(oldMasterKey)
 
             // PHASE 2: Generate new credentials
@@ -657,17 +617,14 @@ class SecureStorage(private val context: Context) {
             )
 
             // PHASE 3: Decrypt every encrypted blob in this vault with the old
-            // key and re-encrypt with the new key (in memory only). This covers
-            // WalletKeys and any legacy WalletSecrets left by old versions.
+            // key and re-encrypt with the new key (in memory only): the WalletKeys.
             val reEncrypted = mutableMapOf<String, String>()
             var totalBlobs = 0
             var unreadableBlobs = 0
             for ((prefKey, value) in prefs.all) {
                 if (value !is String) continue  // also skips the "wallet_key_ids" StringSet index
                 if (prefKey == KEY_KEY_IDS) continue
-                val isKeyBlob = prefKey.startsWith(PREFIX_WALLET_KEY)
-                val isSecretsBlob = prefKey.startsWith(PREFIX_WALLET_SECRETS)
-                if (!isKeyBlob && !isSecretsBlob) continue
+                if (!prefKey.startsWith(PREFIX_WALLET_KEY)) continue
 
                 totalBlobs++
                 val plaintext = try {
@@ -749,21 +706,12 @@ class SecureStorage(private val context: Context) {
 
     /**
      * Loads wallet metadata by ID.
-     * Automatically migrates old format to new format and persists the change.
      */
     fun loadWalletMetadata(walletId: String, isDecoy: Boolean): WalletMetadata? {
         return try {
             val prefs = if (isDecoy) decoyPrefs else mainPrefs
             val json = prefs.getString("wallet_meta_$walletId", null) ?: return null
-            val metadata = WalletMetadata.fromJson(json)
-
-            // Auto-migrate: if old format (has savePassphraseLocally), re-save in new format
-            if (json.contains("\"savePassphraseLocally\"")) {
-                saveWalletMetadata(metadata, isDecoy)
-                AppLog.d(TAG) { "Migrated a wallet record to new metadata format" }
-            }
-
-            metadata
+            WalletMetadata.fromJson(json)
         } catch (e: Exception) {
             AppLog.e(TAG, e) { "Failed to load metadata: ${e.message}" }
             null
@@ -804,79 +752,6 @@ class SecureStorage(private val context: Context) {
      */
     fun updateWalletMetadata(metadata: WalletMetadata, isDecoy: Boolean): Boolean {
         return saveWalletMetadata(metadata, isDecoy)
-    }
-
-    // ============================================================================
-    // WALLET SECRETS (DEPRECATED - Only for migration from old versions)
-    // All new code should use WalletKeys instead.
-    // These methods are kept only for the one-time migration (migrateWalletSecretsToKeys).
-    // ============================================================================
-
-    /**
-     * @deprecated Use WalletKeys instead. This is only for migration support.
-     */
-    @Deprecated("Use WalletKeys instead - kept for migration only")
-    fun saveWalletSecrets(walletId: String, secrets: WalletSecrets, isDecoy: Boolean): Boolean {
-        check(sessionKeyManager.isSessionActive.value) { "Session not active" }
-
-        var plaintext: ByteArray? = null
-        return try {
-            val prefs = if (isDecoy) decoyPrefs else mainPrefs
-            plaintext = secrets.toJson().toByteArray()
-            val encrypted = sessionKeyManager.encrypt(plaintext)
-            val encoded = Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            prefs.edit { putString("wallet_secrets_$walletId", encoded) }
-            AppLog.d(TAG) { "Saved wallet secrets" }
-            true
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to save secrets: ${e.message}" }
-            false
-        } finally {
-            plaintext?.fill(0)  // Wipe sensitive plaintext from memory
-        }
-    }
-
-    /**
-     * Loads wallet secrets, decrypting with the session key.
-     * Automatically migrates old format (passphrase) to new format (bip39Seed) and persists.
-     *
-     * @deprecated Use WalletKeys instead. This is only for migration support.
-     */
-    @Suppress("DEPRECATION")
-    @Deprecated("Use WalletKeys instead - kept for migration only")
-    fun loadWalletSecrets(walletId: String, isDecoy: Boolean): WalletSecrets? {
-        check(sessionKeyManager.isSessionActive.value) { "Session not active" }
-
-        return try {
-            val prefs = if (isDecoy) decoyPrefs else mainPrefs
-            val encoded = prefs.getString("wallet_secrets_$walletId", null) ?: return null
-            val encrypted = Base64.decode(encoded, Base64.NO_WRAP)
-            val decrypted = sessionKeyManager.decrypt(encrypted)
-            val json = String(decrypted)
-            val secrets = WalletSecrets.fromJson(json)
-
-            // Auto-migrate: if old format (has passphrase, no bip39Seed), re-save in new format
-            val isOldFormat = json.contains("\"passphrase\"") && !json.contains("\"bip39Seed\"")
-            if (isOldFormat) {
-                saveWalletSecrets(walletId, secrets, isDecoy)
-                AppLog.d(TAG) { "Migrated a wallet record to new secrets format" }
-            }
-
-            secrets
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to load secrets: ${e.message}" }
-            null
-        }
-    }
-
-    /**
-     * Deletes wallet secrets from storage.
-     * Called after successful migration to WalletKeys to remove redundant data.
-     */
-    private fun deleteWalletSecrets(walletId: String, isDecoy: Boolean) {
-        val prefs = if (isDecoy) decoyPrefs else mainPrefs
-        prefs.edit { remove("wallet_secrets_$walletId") }
-        AppLog.d(TAG) { "Deleted old wallet secrets" }
     }
 
     // ============================================================================
@@ -1051,16 +926,13 @@ class SecureStorage(private val context: Context) {
     // ============================================================================
 
     /**
-     * Deletes a wallet (metadata, secrets, and index entry).
+     * Deletes a wallet (metadata and index entry).
      */
     fun deleteWallet(walletId: String, isDecoy: Boolean): Boolean {
         return try {
             val prefs = if (isDecoy) decoyPrefs else mainPrefs
 
-            prefs.edit {
-                remove("wallet_meta_$walletId")
-                remove("wallet_secrets_$walletId")
-            }
+            prefs.edit { remove("wallet_meta_$walletId") }
 
             // Update index
             val currentIds = getWalletIds(isDecoy).toMutableSet()
@@ -1080,187 +952,6 @@ class SecureStorage(private val context: Context) {
             AppLog.e(TAG, e) { "Failed to delete wallet: ${e.message}" }
             false
         }
-    }
-
-    // ============================================================================
-    // MIGRATION (One-time, silent, after login)
-    // ============================================================================
-
-    /**
-     * Runs migration if needed. Call after login to ensure data is in new format.
-     * Migration is idempotent - safe to call multiple times.
-     */
-    fun runMigrationIfNeeded(isDecoy: Boolean): Boolean {
-        val prefs = if (isDecoy) decoyPrefs else mainPrefs
-        val currentVersion = prefs.getInt(KEY_MIGRATION_VERSION, 1)
-
-        if (currentVersion >= CURRENT_MIGRATION_VERSION) {
-            return true  // Already migrated
-        }
-
-        AppLog.d(TAG) { "Starting migration from v$currentVersion to v$CURRENT_MIGRATION_VERSION" }
-
-        return try {
-            // v1 -> v2: WalletSecrets to WalletKeys migration
-            migrateWalletSecretsToKeys(isDecoy)
-
-            // Update version
-            prefs.edit { putInt(KEY_MIGRATION_VERSION, CURRENT_MIGRATION_VERSION) }
-            AppLog.d(TAG) { "Migration complete to v$CURRENT_MIGRATION_VERSION" }
-            true
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Migration failed: ${e.message}" }
-            false
-        }
-    }
-
-    /**
-     * Migrates WalletSecrets to WalletKeys format.
-     *
-     * SAFETY GUARANTEES:
-     * - WalletSecrets is NEVER deleted until WalletKeys is verified readable
-     * - Each step is verified before proceeding
-     * - Partial migrations are cleaned up on subsequent runs
-     * - Idempotent: safe to run multiple times
-     *
-     * For each wallet with WalletSecrets:
-     * 1. Check if a WalletKey with same fingerprint already exists (deduplication)
-     * 2. If not, create a new WalletKey with auto-generated label
-     * 3. VERIFY WalletKeys can be loaded back (critical safety check)
-     * 4. Update WalletMetadata with keyIds reference
-     * 5. VERIFY metadata has keyIds
-     * 6. Only then delete old WalletSecrets
-     */
-    @Suppress("DEPRECATION")
-    private fun migrateWalletSecretsToKeys(isDecoy: Boolean) {
-        val prefs = if (isDecoy) decoyPrefs else mainPrefs
-        val walletIds = getWalletIds(isDecoy)
-        val fingerprintToKeyId = mutableMapOf<String, String>()
-        var keyCounter = 1
-        var migratedCount = 0
-        var cleanedUpCount = 0
-
-        AppLog.d(TAG) { "Migrating ${walletIds.size} wallets from WalletSecrets to WalletKeys" }
-
-        for (walletId in walletIds) {
-            try {
-                val metadata = loadWalletMetadata(walletId, isDecoy) ?: continue
-
-                // Check if already migrated (has keyIds)
-                if (metadata.keyIds.isNotEmpty()) {
-                    // Already migrated - but check if old secrets still exist (from crashed migration)
-                    if (prefs.contains("wallet_secrets_$walletId")) {
-                        // Verify the WalletKey exists and is readable before deleting secrets
-                        val keyId = metadata.keyIds.first()
-                        val verifyKey = loadWalletKey(keyId, isDecoy)
-                        if (verifyKey != null) {
-                            deleteWalletSecrets(walletId, isDecoy)
-                            cleanedUpCount++
-                            AppLog.d(TAG) { "Cleaned up leftover secrets for already-migrated wallet" }
-                        } else {
-                            AppLog.w(TAG) { "Wallet has keyIds but key not found - keeping secrets as backup" }
-                        }
-                    }
-                    continue
-                }
-
-                // Load old WalletSecrets
-                val secrets = loadWalletSecrets(walletId, isDecoy)
-                if (secrets == null) {
-                    AppLog.w(TAG) { "No secrets found, skipping" }
-                    continue
-                }
-
-                // Use metadata fingerprint
-                val fingerprint = metadata.masterFingerprint.lowercase()
-
-                // Check if we already have a key with this fingerprint (deduplication)
-                val existingKeyId = fingerprintToKeyId[fingerprint]
-                val keyId: String
-
-                if (existingKeyId != null) {
-                    // Reuse existing key - but verify it exists
-                    val verifyKey = loadWalletKey(existingKeyId, isDecoy)
-                    if (verifyKey == null) {
-                        AppLog.e(TAG) { "Cached keyId not found, skipping wallet" }
-                        continue
-                    }
-                    // This wallet opens straight from the stored seed. If the key holds another
-                    // seed for the same mnemonic (the base seed of a wallet that asks for its
-                    // passphrase), it takes this wallet's full one; that wallet still asks
-                    if (!metadata.hasPassphrase && verifyKey.mnemonic == secrets.mnemonic &&
-                        verifyKey.bip39Seed != secrets.bip39Seed
-                    ) {
-                        val upgraded = saveWalletKey(verifyKey.copy(bip39Seed = secrets.bip39Seed), isDecoy) &&
-                            loadWalletKey(existingKeyId, isDecoy)?.bip39Seed == secrets.bip39Seed
-                        if (!upgraded) {
-                            AppLog.e(TAG) { "Failed to store the full seed in the shared key - secrets preserved" }
-                            continue
-                        }
-                    }
-                    keyId = existingKeyId
-                    AppLog.d(TAG) { "Reusing existing key" }
-                } else {
-                    // Create new WalletKey
-                    keyId = java.util.UUID.randomUUID().toString()
-                    val label = "Key $keyCounter"
-                    keyCounter++
-
-                    val walletKeys = WalletKeys(
-                        keyId = keyId,
-                        mnemonic = secrets.mnemonic,
-                        bip39Seed = secrets.bip39Seed,
-                        fingerprint = fingerprint,
-                        label = label
-                    )
-
-                    // Step 1: Save the new WalletKey
-                    if (!saveWalletKey(walletKeys, isDecoy)) {
-                        AppLog.e(TAG) { "Failed to save wallet key - secrets preserved" }
-                        continue
-                    }
-
-                    // Step 2: CRITICAL - Verify we can read it back before proceeding
-                    val verifyKey = loadWalletKey(keyId, isDecoy)
-                    if (verifyKey == null) {
-                        AppLog.e(TAG) { "CRITICAL: Saved key but cannot load it back - secrets preserved" }
-                        continue
-                    }
-                    if (verifyKey.mnemonic != secrets.mnemonic || verifyKey.bip39Seed != secrets.bip39Seed) {
-                        AppLog.e(TAG) { "CRITICAL: Key data mismatch after save - secrets preserved" }
-                        continue
-                    }
-
-                    fingerprintToKeyId[fingerprint] = keyId
-                    AppLog.d(TAG) { "Created and verified new key" }
-                }
-
-                // Step 3: Update metadata with keyIds
-                val updatedMetadata = metadata.copy(keyIds = listOf(keyId))
-                if (!saveWalletMetadata(updatedMetadata, isDecoy)) {
-                    AppLog.e(TAG) { "Failed to update metadata - secrets preserved" }
-                    continue
-                }
-
-                // Step 4: Verify metadata was updated correctly
-                val verifyMetadata = loadWalletMetadata(walletId, isDecoy)
-                if (verifyMetadata?.keyIds?.firstOrNull() != keyId) {
-                    AppLog.e(TAG) { "Metadata verification failed - secrets preserved" }
-                    continue
-                }
-
-                // Step 5: ALL VERIFIED - Safe to delete old WalletSecrets
-                deleteWalletSecrets(walletId, isDecoy)
-                migratedCount++
-                AppLog.d(TAG) { "Successfully migrated wallet" }
-
-            } catch (e: Exception) {
-                // Any exception = keep secrets, skip this wallet
-                AppLog.e(TAG, e) { "Error migrating wallet (secrets preserved): ${e.message}" }
-            }
-        }
-
-        AppLog.d(TAG) { "Migration complete: $migratedCount wallets migrated, ${fingerprintToKeyId.size} unique keys, $cleanedUpCount leftover secrets cleaned" }
     }
 
     /**

@@ -35,14 +35,10 @@ class UnlockRecordCheckTest {
             password.toByteArray() + salt + ByteBuffer.allocate(4).putInt(count).array()
         )
 
-    private fun record(password: String, count: Int = iterations, legacy: Boolean = false): PasswordHash {
+    private fun record(password: String, count: Int = iterations): PasswordHash {
         val salt = Random.nextBytes(32)
         val masterKey = fakeKey(password, salt, count)
-        return if (legacy) {
-            PasswordHash(masterKey, salt, count, PasswordHash.VERSION_LEGACY)
-        } else {
-            PasswordHash(KeyDerivation.deriveVerifier(masterKey), salt, count)
-        }
+        return PasswordHash(KeyDerivation.deriveVerifier(masterKey), salt, count)
     }
 
     private fun check(password: String, main: PasswordHash?, decoy: PasswordHash?, duress: PasswordHash?) =
@@ -76,15 +72,6 @@ class UnlockRecordCheckTest {
     }
 
     @Test
-    fun `a legacy record still matches`() {
-        val main = record("old password", count = 210, legacy = true)
-        assertArrayEquals(
-            fakeKey("old password", main.salt, 210),
-            check("old password", main, null, null).main
-        )
-    }
-
-    @Test
     fun `every attempt costs the same whatever the setup and outcome`() {
         val setups = listOf(
             Triple(record("m"), null, null),
@@ -92,7 +79,7 @@ class UnlockRecordCheckTest {
             Triple(record("m"), null, record("x")),
             Triple(record("m"), record("d"), record("x")),
             // Records from older releases, with fewer iterations
-            Triple(record("m", count = 210, legacy = true), record("d", count = 210), null),
+            Triple(record("m", count = 210), record("d", count = 210), null),
             Triple(record("m", count = 100), record("d", count = 599), record("x", count = 1)),
             // No records at all
             Triple(null, null, null)

@@ -92,15 +92,11 @@ internal object UnlockRecordCheck {
             derive(password, randomSalt(), iterations - record.iterations).fill(0)
         }
 
-        val matches = if (record.version >= PasswordHash.VERSION_VERIFIER) {
-            val verifier = KeyDerivation.deriveVerifier(masterKey)
-            try {
-                MessageDigest.isEqual(verifier, record.hash)
-            } finally {
-                verifier.fill(0)
-            }
-        } else {
-            MessageDigest.isEqual(masterKey, record.hash)
+        val verifier = KeyDerivation.deriveVerifier(masterKey)
+        val matches = try {
+            MessageDigest.isEqual(verifier, record.hash)
+        } finally {
+            verifier.fill(0)
         }
         if (!matches) {
             masterKey.fill(0)

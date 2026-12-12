@@ -21,22 +21,14 @@ class PasswordHashTest {
     }
 
     @Test
-    fun `legacy 3-part record parses as version 1`() {
-        // Format written by app versions before the verifier migration
+    fun `an older app's record is refused`() {
+        // 3-part records held the raw master key; version 1 is the same record with its version
         val b64Salt = java.util.Base64.getEncoder().encodeToString(salt)
         val b64Hash = java.util.Base64.getEncoder().encodeToString(hash)
-        val parsed = PasswordHash.fromStorageString("$b64Salt:$b64Hash:210000")
-        assertEquals(PasswordHash.VERSION_LEGACY, parsed.version)
-        assertEquals(210_000, parsed.iterations)
-        assertArrayEquals(salt, parsed.salt)
-        assertArrayEquals(hash, parsed.hash)
-    }
-
-    @Test
-    fun `explicit version field is preserved`() {
-        val record = PasswordHash(hash, salt, 210_000, PasswordHash.VERSION_LEGACY)
-        val parsed = PasswordHash.fromStorageString(record.toStorageString())
-        assertEquals(PasswordHash.VERSION_LEGACY, parsed.version)
+        for (old in listOf("$b64Salt:$b64Hash:210000", "$b64Salt:$b64Hash:210000:1")) {
+            assertTrue(old, runCatching { PasswordHash.fromStorageString(old) }.isFailure)
+        }
+        assertArrayEquals(salt, PasswordHash.fromStorageString("$b64Salt:$b64Hash:210000:2").salt)
     }
 
     @Test

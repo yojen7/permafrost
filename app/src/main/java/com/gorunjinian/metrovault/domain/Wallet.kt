@@ -115,9 +115,8 @@ class   Wallet(context: Context) : WalletPassphrases {
     /**
      * Sets the session after successful login.
      * Called by the login screen after SecureStorage.verifyPassword() succeeds.
-     * Runs migration silently on background thread if needed.
      */
-    suspend fun setSession(isDecoy: Boolean) {
+    fun setSession(isDecoy: Boolean) {
         sessionManager.setSession(isDecoy)
     }
 
