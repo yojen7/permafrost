@@ -51,6 +51,6 @@ class BuildVerificationTest {
         // The unit tests run against the debug build and, in the release check, the release build
         assertEquals(if (BuildConfig.DEBUG) "debug" else "release", facts.getValue("Build type"))
         assertEquals("0.3.1", facts.getValue("vaultovich"))
-        assertEquals("0.25.0", facts.getValue("secp256k1-kmp"))
+        assertEquals("0.26.0", facts.getValue("secp256k1-kmp"))
     }
 }
