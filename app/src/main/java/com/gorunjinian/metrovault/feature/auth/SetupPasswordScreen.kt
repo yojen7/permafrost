@@ -26,7 +26,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
@@ -61,9 +64,12 @@ fun SetupPasswordScreen(
     // Setup asks for the camera, once the warning is read: no session is open yet, so the system's
     // dialog, which pauses the activity, locks nothing (the scanner never asks)
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(uiState.step) {
-        if (uiState.step == SetupStep.PASSWORDS && viewModel.shouldAskForCamera(context)) {
-            cameraPermission.launch(Manifest.permission.CAMERA)
+        if (uiState.step != SetupStep.PASSWORDS) return@LaunchedEffect
+        // Only while the activity is resumed, so the dialog never pulls the app forward
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (viewModel.shouldAskForCamera(context)) cameraPermission.launch(Manifest.permission.CAMERA)
         }
     }
 

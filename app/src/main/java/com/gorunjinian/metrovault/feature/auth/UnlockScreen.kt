@@ -21,7 +21,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gorunjinian.metrovault.BuildConfig
 import com.gorunjinian.metrovault.R
@@ -40,10 +43,14 @@ fun UnlockScreen(
     val context = LocalContext.current
 
     // Asked here, before any session is open: the system's dialog pauses the activity, which would
-    // lock an open session (the scanner never asks)
+    // lock an open session (the scanner never asks). Only once the activity is resumed: a lock by
+    // Home brings this screen up in the background, and the dialog must not pull the app forward
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
-        if (viewModel.shouldAskForCamera(context)) cameraPermission.launch(Manifest.permission.CAMERA)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (viewModel.shouldAskForCamera(context)) cameraPermission.launch(Manifest.permission.CAMERA)
+        }
     }
 
     // Collect state from ViewModel
