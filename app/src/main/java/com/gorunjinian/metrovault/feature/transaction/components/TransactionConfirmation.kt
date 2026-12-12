@@ -26,9 +26,9 @@ private const val OUT_OF_RANGE = "Out of range"
  *
  * Displays:
  * - Inputs with addresses/UTXOs and amounts
- * - Outputs labeled CHANGE or RECEIVE when the address belongs to this wallet, NOT YOURS when
- *   the PSBT claims an output for this wallet that does not derive from its keys, and UNTRACKED
- *   when it does, at an address index no wallet scans
+ * - Outputs labeled CHANGE or RECEIVE with their address index ("CHANGE #57") when the address
+ *   belongs to this wallet, NOT YOURS when the PSBT claims an output for this wallet that does not
+ *   derive from its keys, and UNTRACKED when it does, at an address index no wallet scans
  * - Transaction Summary (net amount sent externally, tx size, fee rate, structure)
  * - Network fee, marked unverified (or unknown) in the warning colours when it cannot be proven
  * - Total amount — excludes any output returning to this wallet (change AND receive self-spends)
@@ -296,34 +296,17 @@ fun TransactionConfirmation(
                                     when {
                                         outputWithType.claimMismatch -> ClaimMismatchBadge()
                                         outputWithType.untrackedIndex -> UntrackedIndexBadge()
-                                        outputWithType.isChangeAddress == true -> {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "CHANGE",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier
-                                                    .background(
-                                                        MaterialTheme.colorScheme.secondaryContainer,
-                                                        RoundedCornerShape(4.dp)
-                                                    )
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                        outputWithType.isOurAddress -> {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "RECEIVE",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                modifier = Modifier
-                                                    .background(
-                                                        MaterialTheme.colorScheme.tertiaryContainer,
-                                                        RoundedCornerShape(4.dp)
-                                                    )
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        // "CHANGE #57", "RECEIVE #3": the address of this wallet it pays
+                                        outputWithType.isChangeAddress == true -> OutputBadge(
+                                            text = outputWithType.addressLabel ?: "CHANGE",
+                                            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            background = MaterialTheme.colorScheme.secondaryContainer
+                                        )
+                                        outputWithType.isOurAddress -> OutputBadge(
+                                            text = outputWithType.addressLabel ?: "RECEIVE",
+                                            textColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            background = MaterialTheme.colorScheme.tertiaryContainer
+                                        )
                                     }
                                 }
                                 if (outputWithType.claimMismatch) ClaimMismatchNote()

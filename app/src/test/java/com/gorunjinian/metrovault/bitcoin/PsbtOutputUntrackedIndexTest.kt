@@ -46,9 +46,9 @@ class PsbtOutputUntrackedIndexTest {
 
     @Test
     fun oursAtOrPastTheIndexLimitIsUntrackedNotChange() {
-        assertEquals(PsbtOutputOwnership.UntrackedIndex, classifyOne(OutputOwnership.Ours(branch = 1, index = 1_000_000)))
-        assertEquals(PsbtOutputOwnership.UntrackedIndex, classifyOne(OutputOwnership.Ours(branch = 0, index = 1_000_000)))
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999)))
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 1_000_000), classifyOne(OutputOwnership.Ours(branch = 1, index = 1_000_000)))
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = false, index = 1_000_000), classifyOne(OutputOwnership.Ours(branch = 0, index = 1_000_000)))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 999_999), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999)))
         // A script that does not derive from the wallet is still NOT YOURS
         assertEquals(PsbtOutputOwnership.ClaimMismatch, classifyOne(OutputOwnership.Mismatch))
     }
@@ -95,15 +95,15 @@ class PsbtOutputUntrackedIndexTest {
             { notFound }
         )
 
-        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex), result)
+        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }
 
     @Test
     fun theReviewCountsItAsSentAndFlagsItAsUntracked() {
-        val shown = OutputWithType.of(PsbtOutput("bc1q…", 900_000), PsbtOutputOwnership.UntrackedIndex)
+        val shown = OutputWithType.of(PsbtOutput("bc1q…", 900_000), PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 1_000_000))
 
         assertFalse("left out of Sending", shown.isOurAddress)
-        assertEquals(false, shown.isChangeAddress)
+        assertEquals("CHANGE #1000000", shown.addressLabel)
         assertTrue(shown.untrackedIndex)
         assertFalse("not the NOT YOURS flag", shown.claimMismatch)
     }

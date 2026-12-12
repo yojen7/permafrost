@@ -35,15 +35,16 @@ internal object PsbtOutputClassifier {
     ): List<PsbtOutputOwnership> = outputAddresses.mapIndexed { index, address ->
         val verdict = verify?.let { runCatching { it(index) }.getOrNull() }
         // Ours past the address index bound: shown as a payment, never as change
-        if (verdict != null && AddressIndexBound.isPastLimit(verdict)) {
-            return@mapIndexed PsbtOutputOwnership.UntrackedIndex
+        if (verdict is OutputOwnership.Ours && AddressIndexBound.isPastLimit(verdict)) {
+            return@mapIndexed PsbtOutputOwnership.UntrackedIndex(verdict.isChange, verdict.index)
         }
         if (verdict is OutputOwnership.Ours) {
-            return@mapIndexed PsbtOutputOwnership.Ours(verdict.isChange)
+            return@mapIndexed PsbtOutputOwnership.Ours(verdict.isChange, verdict.index)
         }
-        val scanned = scan(address)
+        val scanned = scan(address)?.takeIf { it.belongs }
+        val scannedIndex = scanned?.index
         when {
-            scanned?.belongs == true -> PsbtOutputOwnership.Ours(scanned.isChange == true)
+            scannedIndex != null -> PsbtOutputOwnership.Ours(scanned.isChange == true, scannedIndex.toLong())
             verdict is OutputOwnership.Mismatch -> PsbtOutputOwnership.ClaimMismatch
             else -> PsbtOutputOwnership.External
         }

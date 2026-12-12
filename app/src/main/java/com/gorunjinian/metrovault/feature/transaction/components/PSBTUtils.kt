@@ -42,23 +42,34 @@ fun formatFeeRate(satsPerVbyte: Double): String = String.format(Locale.US, "%.2f
  *   derive from the wallet's keys; it is counted as sent and flagged
  * @property untrackedIndex the output pays the wallet, but at an address index no wallet scans;
  *   it is counted as sent and flagged
+ * @property addressIndex the index of this wallet's address the output pays, on the change branch
+ *   when [isChangeAddress], else on the receive branch; null when it pays no address of this wallet
  */
 data class OutputWithType(
     val output: PsbtOutput,
     val isOurAddress: Boolean,
     val isChangeAddress: Boolean?,
     val claimMismatch: Boolean = false,
-    val untrackedIndex: Boolean = false
+    val untrackedIndex: Boolean = false,
+    val addressIndex: Long? = null,
 ) {
+    /** The badge of an output that pays this wallet, with its address index: "CHANGE #57", "RECEIVE #3". */
+    val addressLabel: String?
+        get() = addressIndex?.let { "${if (isChangeAddress == true) "CHANGE" else "RECEIVE"} #$it" }
+
     companion object {
         fun of(output: PsbtOutput, ownership: PsbtOutputOwnership): OutputWithType = when (ownership) {
-            is PsbtOutputOwnership.Ours -> OutputWithType(output, isOurAddress = true, isChangeAddress = ownership.isChange)
+            is PsbtOutputOwnership.Ours -> OutputWithType(
+                output, isOurAddress = true, isChangeAddress = ownership.isChange, addressIndex = ownership.index
+            )
             PsbtOutputOwnership.External -> OutputWithType(output, isOurAddress = false, isChangeAddress = false)
             PsbtOutputOwnership.ClaimMismatch ->
                 OutputWithType(output, isOurAddress = false, isChangeAddress = false, claimMismatch = true)
             // Counted in "Sending": coins no wallet will find are as good as gone until searched for
-            PsbtOutputOwnership.UntrackedIndex ->
-                OutputWithType(output, isOurAddress = false, isChangeAddress = false, untrackedIndex = true)
+            is PsbtOutputOwnership.UntrackedIndex -> OutputWithType(
+                output, isOurAddress = false, isChangeAddress = ownership.isChange, untrackedIndex = true,
+                addressIndex = ownership.index
+            )
         }
     }
 }

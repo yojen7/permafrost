@@ -266,7 +266,7 @@ class WitnessProgramOutputTest {
     fun noneIsTheWalletsChangeAndEachCountsAsSent() {
         // Control: the wallet's real change is change, and only the payment counts as sent
         val (ours, oursSending) = review(signingPsbt(payee, change))
-        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true)), ours)
+        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 0)), ours)
         assertEquals(10_000L, oursSending)
 
         for ((label, script) in notTheWallets) {

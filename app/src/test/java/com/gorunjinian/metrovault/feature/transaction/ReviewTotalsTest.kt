@@ -39,7 +39,7 @@ class ReviewTotalsTest {
     fun sendingIsWhatLeavesTheWallet() {
         val outputs = listOf(
             output(30_000, PsbtOutputOwnership.External),
-            output(19_800, PsbtOutputOwnership.Ours(isChange = true)),
+            output(19_800, PsbtOutputOwnership.Ours(isChange = true, index = 0)),
             output(5_000, PsbtOutputOwnership.ClaimMismatch),
         )
 
@@ -52,8 +52,8 @@ class ReviewTotalsTest {
         // ordinary 30,000 sat, but beside an impossible transaction they would look normal
         val ownOverflow = listOf(
             output(30_000, PsbtOutputOwnership.External),
-            output(maxMoney, PsbtOutputOwnership.Ours(isChange = true)),
-            output(maxMoney, PsbtOutputOwnership.Ours(isChange = true)),
+            output(maxMoney, PsbtOutputOwnership.Ours(isChange = true, index = 0)),
+            output(maxMoney, PsbtOutputOwnership.Ours(isChange = true, index = 0)),
         )
         assertNull(sendingTotal(details(ownOverflow, fee = null, amountsInRange = false), ownOverflow))
 
@@ -70,7 +70,7 @@ class ReviewTotalsTest {
 
     @Test
     fun aSelfSendPaysAVerifiedFee() {
-        val outputs = listOf(output(49_800, PsbtOutputOwnership.Ours(isChange = false)))
+        val outputs = listOf(output(49_800, PsbtOutputOwnership.Ours(isChange = false, index = 0)))
         val selfSend = details(outputs, fee = 200)
 
         assertTrue(isSelfSend(selfSend, sendingTotal(selfSend, outputs)))

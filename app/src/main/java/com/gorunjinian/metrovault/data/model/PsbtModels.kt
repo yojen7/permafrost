@@ -45,8 +45,8 @@ data class PsbtOutput(
  * rather than by trusting the PSBT's derivation hints.
  */
 sealed interface PsbtOutputOwnership {
-    /** Pays this wallet, on the change branch when [isChange]. */
-    data class Ours(val isChange: Boolean) : PsbtOutputOwnership
+    /** Pays this wallet's address [index] on its change branch when [isChange], else its receive branch. */
+    data class Ours(val isChange: Boolean, val index: Long) : PsbtOutputOwnership
 
     /** Pays someone else. */
     data object External : PsbtOutputOwnership
@@ -59,11 +59,12 @@ sealed interface PsbtOutputOwnership {
     data object ClaimMismatch : PsbtOutputOwnership
 
     /**
-     * Provably pays this wallet, but at an address index too deep for any wallet to scan (see
-     * `AddressIndexBound`), so the user's wallets would not find the coins. Shown as a payment with
-     * a warning that says so, never folded into change.
+     * Provably pays this wallet's address [index] on its change branch when [isChange], else its
+     * receive branch, but at an index too deep for any wallet to scan (see `AddressIndexBound`), so
+     * the user's wallets would not find the coins. Shown as a payment with a warning that says so,
+     * never folded into change.
      */
-    data object UntrackedIndex : PsbtOutputOwnership
+    data class UntrackedIndex(val isChange: Boolean, val index: Long) : PsbtOutputOwnership
 }
 
 /** A PSBT signed by this wallet: every input carries this wallet's signature. */

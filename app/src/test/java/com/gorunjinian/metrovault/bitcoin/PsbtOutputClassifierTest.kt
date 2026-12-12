@@ -52,14 +52,14 @@ class PsbtOutputClassifierTest {
             { OutputOwnership.Ours(branch = 1, index = 7) },
             { scanned = true; notFound }
         )
-        assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true)), result)
+        assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true, index = 7)), result)
         assertTrue("an Ours verdict is proof; the scan must not run", !scanned)
     }
 
     @Test
     fun externalFallsBackToTheScan() {
         // Coordinators leave derivation entries off outputs they don't recognize as the wallet's
-        assertEquals(PsbtOutputOwnership.Ours(isChange = false), classifyOne(OutputOwnership.External, found(false)))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = false, index = 3), classifyOne(OutputOwnership.External, found(false)))
         assertEquals(PsbtOutputOwnership.External, classifyOne(OutputOwnership.External, notFound))
     }
 
@@ -71,12 +71,12 @@ class PsbtOutputClassifierTest {
     @Test
     fun mismatchThatTheScanFindsIsStillOurs() {
         // The declared path was wrong, but the script provably pays this wallet
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(OutputOwnership.Mismatch, found(true)))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 3), classifyOne(OutputOwnership.Mismatch, found(true)))
     }
 
     @Test
     fun withoutAnAccountOnlyTheScanDecides() {
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(null, found(true)))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 3), classifyOne(null, found(true)))
         assertEquals(PsbtOutputOwnership.External, classifyOne(null, null))
     }
 
@@ -84,14 +84,14 @@ class PsbtOutputClassifierTest {
     fun oursAtAnIndexNoWalletScansIsNotChange() {
         // Coins sent that deep would get the CHANGE badge, stay out of "Sending", and never be
         // found by the coordinator again
-        assertEquals(PsbtOutputOwnership.UntrackedIndex, classifyOne(OutputOwnership.Ours(branch = 1, index = 1_000_000), notFound))
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999), notFound))
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 1_000_000), classifyOne(OutputOwnership.Ours(branch = 1, index = 1_000_000), notFound))
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 999_999), classifyOne(OutputOwnership.Ours(branch = 1, index = 999_999), notFound))
     }
 
     @Test
     fun aThrowingVerifierFallsBackToTheScan() {
         val result = PsbtOutputClassifier.classify(listOf("addr"), { error("boom") }, { found(false) })
-        assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = false)), result)
+        assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = false, index = 3)), result)
     }
 
     // ========== End to end with a real PSBT ==========
@@ -145,7 +145,7 @@ class PsbtOutputClassifierTest {
             listOf(
                 PsbtOutputOwnership.External,
                 PsbtOutputOwnership.ClaimMismatch,
-                PsbtOutputOwnership.Ours(isChange = true),
+                PsbtOutputOwnership.Ours(isChange = true, index = 4),
             ),
             result
         )
@@ -167,6 +167,6 @@ class PsbtOutputClassifierTest {
             { notFound }
         )
 
-        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex), result)
+        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }
 }

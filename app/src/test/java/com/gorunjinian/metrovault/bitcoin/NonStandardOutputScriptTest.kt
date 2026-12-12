@@ -206,7 +206,7 @@ class NonStandardOutputScriptTest {
     @Test
     fun theWalletsRealChangeIsChange() {
         val (ownership, sending) = review(psbt(walletScript("m/84'/0'/0'", Template.P2WPKH), claim = false))
-        assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true), PsbtOutputOwnership.External), ownership)
+        assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true, index = 0), PsbtOutputOwnership.External), ownership)
         assertEquals(10_000L, sending)
     }
 
