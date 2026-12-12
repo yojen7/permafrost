@@ -225,6 +225,43 @@ class ScanPayloadClassifierTest {
         scan(ur("crypto-psbt", "not a psbt".toByteArray())).expectInvalid(InvalidKind.NOT_A_PSBT)
     }
 
+    private fun ScannedPayload.expectDamagedEncoding(case: String) {
+        val invalid = expect<ScannedPayload.Invalid>()
+        assertEquals(case, InvalidKind.PSBT, invalid.kind)
+        assertEquals(case, "This PSBT's encoding is damaged.", invalid.reason)
+    }
+
+    @Test
+    fun aCharacterOutsideBase64IsDamageNotSkipped() {
+        val base64 = Base64.getEncoder().encodeToString(spendPsbt())
+        // An extra character: the lenient MIME decoder skipped it and read the PSBT as if intact
+        for (bad in listOf('!', '*', '.', '-', '_', '\u00a0', '\u00e9', '\u0000')) {
+            text(base64.substring(0, 40) + bad + base64.substring(40)).expectDamagedEncoding("inserted U+%04X".format(bad.code))
+        }
+        // One character changed into another outside base64
+        for (bad in listOf('!', '-', '\u00a0')) {
+            text(base64.substring(0, 40) + bad + base64.substring(41)).expectDamagedEncoding("replaced by U+%04X".format(bad.code))
+        }
+        // Padding in the middle
+        text(base64.substring(0, 40) + "=" + base64.substring(40)).expectDamagedEncoding("padding")
+    }
+
+    @Test
+    fun aWrappedBase64PsbtStillReads() {
+        val bytes = spendPsbt()
+        val base64 = Base64.getEncoder().encodeToString(bytes)
+        val wrapped = listOf(
+            Base64.getMimeEncoder().encodeToString(bytes),                       // 76 columns, CRLF
+            base64.chunked(64).joinToString("\n"),                               // 64 columns, LF
+            "  " + base64.chunked(40).joinToString("\n\t") + "\n",                 // indented, a final newline
+            base64.chunked(10).joinToString(" "),                                // spaces
+        )
+        for (scanned in wrapped) {
+            assertTrue(scanned, scanned.lines().size > 1 || ' ' in scanned)
+            assertEquals(scanned, base64, text(scanned).expect<ScannedPayload.Psbt>().base64)
+        }
+    }
+
     /**
      * 15 bytes whose global map declares a negative key length. The library rejects them, and the
      * retry without global xpubs looped forever inside the scan session, so one QR code froze

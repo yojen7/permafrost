@@ -25,8 +25,10 @@ object ScanPayloadClassifier {
     fun classifyText(text: String): ScannedPayload {
         val trimmed = text.trim()
         val bytes = when {
+            // Strict: a line-wrapped PSBT still reads, but a character outside base64 is damage,
+            // not something to skip (the MIME decoder skips it)
             trimmed.startsWith(PSBT_BASE64_PREFIX) ->
-                runCatching { Base64.getMimeDecoder().decode(trimmed) }.getOrNull()
+                runCatching { Base64.getDecoder().decode(trimmed.filterNot { it in ASCII_WHITESPACE }) }.getOrNull()
             trimmed.startsWith(PSBT_HEX_PREFIX, ignoreCase = true) -> hexToBytes(trimmed)
             else -> return notAPsbt()
         } ?: return ScannedPayload.Invalid(InvalidKind.PSBT, "This PSBT's encoding is damaged.")
@@ -87,6 +89,9 @@ object ScanPayloadClassifier {
     private const val PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE: Byte = 0x09
 
     private const val PSBT_BASE64_PREFIX = "cHNidP"
+
+    /** Space, tab, line feed, vertical tab, form feed and carriage return: what wraps base64 text. */
+    private const val ASCII_WHITESPACE = " \t\n\u000B\u000C\r"
     private const val PSBT_HEX_PREFIX = "70736274ff"
     private val PSBT_MAGIC = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte())
     private val HEX = Regex("^[0-9a-fA-F]+$")
