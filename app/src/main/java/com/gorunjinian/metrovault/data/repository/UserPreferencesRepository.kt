@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.Stable
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.gorunjinian.metrovault.core.util.KeepAwake
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,12 @@ class UserPreferencesRepository(context: Context) {
     private val _wipeOnFailedAttempts = preference { getBoolean(KEY_WIPE_ON_FAILED_ATTEMPTS, false) }
     val wipeOnFailedAttempts: StateFlow<Boolean> = _wipeOnFailedAttempts.asStateFlow()
 
+    // Minutes the screen stays on without a touch while unlocked (see KeepAwake)
+    private val _keepAwakeMinutes = preference {
+        KeepAwake.sanitize(getInt(KEY_KEEP_AWAKE_MINUTES, KeepAwake.DEFAULT_MINUTES))
+    }
+    val keepAwakeMinutes: StateFlow<Int> = _keepAwakeMinutes.asStateFlow()
+
     /**
      * Re-reads every preference from storage, discarding in-memory state.
      *
@@ -64,9 +71,16 @@ class UserPreferencesRepository(context: Context) {
         _wipeOnFailedAttempts.value = enabled
     }
 
+    fun setKeepAwakeMinutes(minutes: Int) {
+        val value = KeepAwake.sanitize(minutes)
+        prefs.edit { putInt(KEY_KEEP_AWAKE_MINUTES, value) }
+        _keepAwakeMinutes.value = value
+    }
+
     companion object {
         /** EncryptedSharedPreferences file name; the security wipe clears it by name. */
         internal const val PREFS_NAME = "metrovault_settings"
         private const val KEY_WIPE_ON_FAILED_ATTEMPTS = "wipe_on_failed_attempts"
+        private const val KEY_KEEP_AWAKE_MINUTES = "keep_awake_minutes"
     }
 }

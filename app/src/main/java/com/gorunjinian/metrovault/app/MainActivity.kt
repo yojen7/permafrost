@@ -1,6 +1,9 @@
 package com.gorunjinian.metrovault.app
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +19,18 @@ import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import com.gorunjinian.metrovault.core.crypto.SessionKeyManager
+import com.gorunjinian.metrovault.core.util.KeepAwake
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.feature.settings.SettingsViewModel
@@ -25,6 +40,9 @@ import com.gorunjinian.metrovault.feature.settings.SettingsViewModel
 class MainActivity : ComponentActivity() {
 
     private lateinit var settingsViewModel: SettingsViewModel
+
+    // When the screen was last touched, on the elapsed-realtime clock (see keepScreenOnWhileUnlocked)
+    private val lastTouch = MutableStateFlow(SystemClock.elapsedRealtime())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +64,8 @@ class MainActivity : ComponentActivity() {
         // Disable screenshots
         SecurityUtils.disableScreenshots(this)
 
+        keepScreenOnWhileUnlocked()
+
         setContent {
             val userPreferencesRepository by settingsViewModel.UserPreferencesRepository.collectAsState()
 
@@ -61,6 +81,47 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        lastTouch.value = SystemClock.elapsedRealtime()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * Keeps the screen on while a session is open, until the idle time set in Settings passes
+     * without a touch ([KeepAwake]). The flag goes as soon as the session ends, and comes back
+     * with the next touch while it lasts.
+     */
+    private fun keepScreenOnWhileUnlocked() {
+        lifecycleScope.launch {
+            val prefs = settingsViewModel.UserPreferencesRepository.filterNotNull().first()
+            val sessionStart = SessionKeyManager.getInstance().isSessionActive
+                .map { active -> if (active) SystemClock.elapsedRealtime() else null }
+            combine(sessionStart, prefs.keepAwakeMinutes, lastTouch) { start, minutes, touch ->
+                Triple(start, minutes, touch)
+            }.collectLatest { (start, minutes, touch) ->
+                while (true) {
+                    val remaining = KeepAwake.remainingMs(start, touch, minutes, SystemClock.elapsedRealtime())
+                    setKeepScreenOn(remaining > 0)
+                    if (remaining == 0L) break
+                    delay(remaining.milliseconds)
+                }
+            }
+        }
+    }
+
+    // Touches arrive many times a second; the window is only updated when the flag changes
+    private var keepingScreenOn = false
+
+    private fun setKeepScreenOn(on: Boolean) {
+        if (on == keepingScreenOn) return
+        keepingScreenOn = on
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 

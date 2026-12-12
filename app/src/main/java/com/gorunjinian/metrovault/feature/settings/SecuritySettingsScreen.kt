@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.feature.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 import com.gorunjinian.metrovault.core.storage.SecureStorage
 import com.gorunjinian.metrovault.core.ui.components.SettingsInfoCard
 import com.gorunjinian.metrovault.core.ui.components.SettingsItem
+import com.gorunjinian.metrovault.core.util.KeepAwake
 import com.gorunjinian.metrovault.core.ui.dialogs.AddDecoyPasswordDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.ChangePasswordDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.SetDuressPasswordDialog
@@ -43,6 +45,8 @@ fun SecuritySettingsScreen(
     var isChangingPassword by remember { mutableStateOf(false) }
     var isChangingDecoyPassword by remember { mutableStateOf(false) }
     var showWipeConfirmDialog by remember { mutableStateOf(false) }
+    var showKeepAwakeDialog by remember { mutableStateOf(false) }
+    val keepAwakeMinutes by userPreferencesRepository.keepAwakeMinutes.collectAsState()
     var isSavingDecoyPassword by remember { mutableStateOf(false) }
     var decoyPasswordError by remember { mutableStateOf("") }
     var showDuressDialog by remember { mutableStateOf(false) }
@@ -146,6 +150,14 @@ fun SecuritySettingsScreen(
                     )
                 }
             }
+
+            // How long the screen stays on without a touch while unlocked
+            SettingsItem(
+                icon = R.drawable.ic_lock,
+                title = "Keep Screen On",
+                description = "While unlocked, for ${KeepAwake.label(keepAwakeMinutes)} after the last touch",
+                onClick = { showKeepAwakeDialog = true }
+            )
 
             // Wipe on Failed Attempts Toggle
             Row(
@@ -363,6 +375,44 @@ fun SecuritySettingsScreen(
                         isChangingDecoyPassword = false
                         android.widget.Toast.makeText(context, changeError ?: "Password change failed", android.widget.Toast.LENGTH_SHORT).show()
                     }
+                }
+            }
+        )
+    }
+
+    if (showKeepAwakeDialog) {
+        AlertDialog(
+            onDismissRequest = { showKeepAwakeDialog = false },
+            title = { Text("Keep Screen On") },
+            text = {
+                Column {
+                    Text(
+                        text = "While the app is unlocked, the screen stays on until this long " +
+                            "passes without a touch. Leaving the app locks it.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    KeepAwake.PRESETS.forEach { minutes ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    userPreferencesRepository.setKeepAwakeMinutes(minutes)
+                                    showKeepAwakeDialog = false
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = minutes == keepAwakeMinutes, onClick = null)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(KeepAwake.label(minutes))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showKeepAwakeDialog = false }) {
+                    Text("Cancel")
                 }
             }
         )
