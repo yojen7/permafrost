@@ -68,17 +68,21 @@ class WalletCreationManager(
     }
 
     companion object {
-        // The throwaway wallet a duress unlock shows so Home is not empty
-        private const val STAND_IN_NAME = "My Wallet"
+        /** The name every import gets (the import wizard's), and the stand-in wallet too. */
+        const val IMPORTED_WALLET_NAME = "Imported Wallet"
+
+        // The import wizard's default length
         private const val STAND_IN_WORDS = 12
 
         /**
-         * The wallet the session after a duress unlock holds, in RAM only: a new mnemonic from system
-         * randomness that nobody knows, on the account an import makes by default.
+         * The wallet the session after a duress unlock holds, in RAM only, so Home is not empty: a new
+         * mnemonic from system randomness that nobody knows. Everything else is what an import with
+         * the wizard's defaults records (name, mainnet account 0, no passphrase), so nothing on
+         * screen sets it apart from an ordinary import.
          */
         fun standInWallet(bitcoinService: BitcoinService): StoredWallet? = buildWallet(
-            bitcoinService, STAND_IN_NAME, bitcoinService.generateMnemonic(STAND_IN_WORDS),
-            DerivationPaths.NATIVE_SEGWIT, passphrase = "", accountNumber = 0
+            bitcoinService, IMPORTED_WALLET_NAME, bitcoinService.generateMnemonic(STAND_IN_WORDS),
+            DerivationPaths.forNetwork(testnet = false), passphrase = "", accountNumber = 0
         )
 
         /**

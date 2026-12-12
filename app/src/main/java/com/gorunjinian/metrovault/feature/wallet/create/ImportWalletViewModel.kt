@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
+import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.Wallet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -202,7 +203,7 @@ class ImportWalletViewModel(application: Application) : AndroidViewModel(applica
 
         viewModelScope.launch {
             val result = wallet.createWallet(
-                name = "Imported Wallet",
+                name = WalletCreationManager.IMPORTED_WALLET_NAME,
                 mnemonic = state.mnemonicWords,
                 derivationPath = DerivationPaths.forNetwork(state.isTestnet),
                 passphrase = finalPassphrase,
