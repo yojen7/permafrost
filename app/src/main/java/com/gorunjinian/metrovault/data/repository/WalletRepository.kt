@@ -183,32 +183,6 @@ class WalletRepository(
         }
 
     /**
-     * Swaps the order of two wallets in the list.
-     * Does not persist - call saveWalletListOrder() to persist.
-     */
-    fun swapWallets(index1: Int, index2: Int) {
-        if (walletList.swap(index1, index2)) {
-            AppLog.d(TAG) { "Wallets swapped: index $index1 <-> $index2" }
-        }
-    }
-
-    /**
-     * Persists the current wallet order to storage.
-     * Call after swapping wallets to save the new order.
-     */
-    suspend fun saveWalletListOrder(): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val orderedIds = walletList.current.map { it.id }
-            val success = secureStorage.saveWalletOrder(orderedIds, getIsDecoyMode())
-            if (success) AppLog.d(TAG) { "Wallet order saved" }
-            success
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to save wallet order: ${e.message}" }
-            false
-        }
-    }
-
-    /**
      * Unloads a single wallet from memory.
      * Wipes sensitive data (keys, mnemonic).
      * Clears active wallet if this was the active wallet.

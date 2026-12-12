@@ -43,20 +43,6 @@ class WalletListStore {
         _wallets.update { list -> list.filterNot { it.id == walletId } }
     }
 
-    /** Swaps two positions. Returns false, changing nothing, when either index is out of range. */
-    fun swap(index1: Int, index2: Int): Boolean {
-        var swapped = false
-        _wallets.update { list ->
-            swapped = index1 in list.indices && index2 in list.indices
-            if (!swapped) return@update list
-            list.toMutableList().apply {
-                this[index1] = list[index2]
-                this[index2] = list[index1]
-            }
-        }
-        return swapped
-    }
-
     fun clear() {
         _wallets.value = emptyList()
     }

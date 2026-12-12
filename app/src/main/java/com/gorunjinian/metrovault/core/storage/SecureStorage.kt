@@ -19,7 +19,6 @@ import com.gorunjinian.metrovault.core.logging.AppLog
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
-import org.json.JSONArray
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -156,7 +155,6 @@ class SecureStorage(private val context: Context) {
         // survive clear(), so they never count as user data.
         private const val ESP_RESERVED_KEY_PREFIX = "__androidx_security_crypto_encrypted_prefs"
         private const val KEY_WALLET_IDS = "wallet_ids"
-        private const val KEY_WALLET_ORDER = "wallet_order"
         private const val KEY_KEY_IDS = "wallet_key_ids"       // Index of all WalletKeys IDs
 
         // Iteration count for NEWLY created password records (OWASP figure for
@@ -719,7 +717,7 @@ class SecureStorage(private val context: Context) {
     }
 
     /**
-     * Loads all wallet metadata, respecting saved order.
+     * Loads all wallet metadata, oldest first.
      */
     fun loadAllWalletMetadata(isDecoy: Boolean): List<WalletMetadata> {
         val prefs = if (isDecoy) decoyPrefs else mainPrefs
@@ -735,16 +733,7 @@ class SecureStorage(private val context: Context) {
             }
         }.toMap()
 
-        // Respect saved order
-        val savedOrder = loadWalletOrder(isDecoy)
-        return if (savedOrder != null) {
-            val ordered = savedOrder.mapNotNull { metadataMap[it] }.toMutableList()
-            // Add any not in order
-            metadataMap.values.filter { it !in ordered }.forEach { ordered.add(it) }
-            ordered
-        } else {
-            metadataMap.values.sortedBy { it.createdAt }
-        }
+        return metadataMap.values.sortedBy { it.createdAt }
     }
 
     /**
@@ -898,29 +887,6 @@ class SecureStorage(private val context: Context) {
         prefs.edit { putStringSet(KEY_WALLET_IDS, currentIds) }
     }
 
-    fun saveWalletOrder(orderedIds: List<String>, isDecoy: Boolean): Boolean {
-        return try {
-            val prefs = if (isDecoy) decoyPrefs else mainPrefs
-            prefs.edit { putString(KEY_WALLET_ORDER, JSONArray(orderedIds).toString()) }
-            true
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to save wallet order: ${e.message}" }
-            false
-        }
-    }
-
-    fun loadWalletOrder(isDecoy: Boolean): List<String>? {
-        return try {
-            val prefs = if (isDecoy) decoyPrefs else mainPrefs
-            val json = prefs.getString(KEY_WALLET_ORDER, null) ?: return null
-            val array = JSONArray(json)
-            (0 until array.length()).map { array.getString(it) }
-        } catch (e: Exception) {
-            AppLog.e(TAG, e) { "Failed to load wallet order: ${e.message}" }
-            null
-        }
-    }
-
     // ============================================================================
     // WALLET DELETION
     // ============================================================================
@@ -938,13 +904,6 @@ class SecureStorage(private val context: Context) {
             val currentIds = getWalletIds(isDecoy).toMutableSet()
             currentIds.remove(walletId)
             prefs.edit { putStringSet(KEY_WALLET_IDS, currentIds) }
-
-            // Update order
-            val currentOrder = loadWalletOrder(isDecoy)?.toMutableList()
-            if (currentOrder != null) {
-                currentOrder.remove(walletId)
-                saveWalletOrder(currentOrder, isDecoy)
-            }
 
             AppLog.d(TAG) { "Deleted wallet" }
             true

@@ -48,8 +48,7 @@ class VaultPaddingTest {
         val keyIds = List(count) { UUID.randomUUID().toString() }
         val entries = mutableListOf<Pair<String, Any>>(
             "wallet_ids" to ids.toSet(),
-            "wallet_key_ids" to keyIds.toSet(),
-            "wallet_order" to ids.joinToString(",", "[", "]") { "\"$it\"" }
+            "wallet_key_ids" to keyIds.toSet()
         )
         ids.forEach { entries += "wallet_meta_$it" to """{"id":"$it","name":"${"w".repeat(nameLength)}"}""" }
         keyIds.forEach { entries += "wallet_key_$it" to Base64.getEncoder().encodeToString(Random.nextBytes(180)) }
@@ -245,8 +244,8 @@ class VaultPaddingTest {
         val decoy = file()
         val plan = VaultPadding.plan(main.all, decoy.all, baseline)
         assertTrue(plan.decoy.put.keys.all(VaultPadding::isFiller))
-        // The heartbeat, one for each of the main file's 44 entries, and the two other record shapes
-        assertEquals(1 + 44 + 2, plan.decoy.put.size)
+        // The heartbeat, one for each of the main file's 43 entries, and the two other record shapes
+        assertEquals(1 + 43 + 2, plan.decoy.put.size)
         assertEquals(plan.decoy.put.size, plan.decoy.put.keys.toSet().size)
         assertFalse(VaultPadding.isFiller("wallet_meta_x"))
         assertFalse(VaultPadding.isFiller(mainRecordKey))

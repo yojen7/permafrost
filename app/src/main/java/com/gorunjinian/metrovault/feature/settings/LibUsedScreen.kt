@@ -40,7 +40,6 @@ fun LibUsedScreen(
         Library("Compose Material 3", "UI & Design", "Material Design 3 components for Compose", "1.5.0"),
         Library("Jetpack Compose", "UI & Design", "Modern declarative UI toolkit", "BOM 2026.12.00"),
         Library("Navigation Compose", "UI & Design", "Navigation for Compose apps", "2.10.2"),
-        Library("Reorderable", "UI & Design", "Drag-and-drop reordering for Compose lists", "3.1.0"),
 
         // Security & Crypto
         Library("AndroidX Security Crypto", "Security", "Encrypted SharedPreferences", "1.1.0"),

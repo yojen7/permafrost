@@ -2,9 +2,7 @@ package com.gorunjinian.metrovault.data.repository
 
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
@@ -84,26 +82,6 @@ class WalletListStoreTest {
         store.remove("b")
 
         assertEquals(listOf("a", "c"), ids())
-    }
-
-    @Test
-    fun swapExchangesTwoPositions() {
-        store.replaceAll(listOf(wallet("a"), wallet("b"), wallet("c")))
-
-        assertTrue(store.swap(0, 2))
-
-        assertEquals(listOf("c", "b", "a"), ids())
-    }
-
-    @Test
-    fun swapOutOfRangeReportsFalseAndChangesNothing() {
-        store.replaceAll(listOf(wallet("a"), wallet("b")))
-        val before = store.wallets.value
-
-        assertFalse(store.swap(0, 2))
-        assertFalse(store.swap(-1, 0))
-
-        assertSame(before, store.wallets.value)
     }
 
     @Test

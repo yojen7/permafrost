@@ -309,12 +309,9 @@ fun HomeScreen(
                             ) {
                                 Text(
                                     text = buildAnnotatedString {
+                                        append("Tap the ")
                                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                            append("Drag")
-                                        }
-                                        append(" the handle to rearrange or ")
-                                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                            append("tap on wallet")
+                                            append("wallet")
                                         }
                                         append(" card to rename")
                                     },

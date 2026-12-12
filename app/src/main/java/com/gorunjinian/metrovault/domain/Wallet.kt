@@ -224,10 +224,6 @@ class   Wallet(context: Context) : WalletPassphrases {
     suspend fun renameWallet(walletId: String, newName: String): Boolean =
         walletRepository.renameWallet(walletId, newName)
 
-    fun swapWallets(index1: Int, index2: Int) = walletRepository.swapWallets(index1, index2)
-
-    suspend fun saveWalletListOrder(): Boolean = walletRepository.saveWalletListOrder()
-
     // ==================== Account Management (delegated to WalletAccountManager) ====================
 
     /** Add a new account number to a wallet. Returns false if already exists. */

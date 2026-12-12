@@ -1,13 +1,10 @@
 package com.gorunjinian.metrovault.feature.wallet.list
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,19 +28,11 @@ import com.gorunjinian.metrovault.core.ui.dialogs.rememberPassphrasePromptState
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
-
-/** Smallest wallet count that shows the "N wallets" line under the last card. */
-private const val WALLET_COUNT_FOOTER_THRESHOLD = 5
-
-/** Footer key; wallet ids are UUIDs, so it can't collide with a card's key. */
-private const val WALLET_COUNT_FOOTER_KEY = "wallet_count_footer"
 
 /**
- * The vault's wallet list. The number of wallets is unbounded, so the list scrolls in every mode,
- * edit mode included. [contentPadding] is applied inside the list so cards can scroll out from
- * under any overlay at the bottom (the Home screen's floating nav) instead of being cut off by it.
+ * The vault's wallet list (a vault holds one wallet). [contentPadding] is applied inside the list
+ * so the card can scroll out from under any overlay at the bottom (the Home screen's floating
+ * nav) instead of being cut off by it.
  */
 @Composable
 fun WalletsListContent(
@@ -98,26 +86,7 @@ fun WalletsListContent(
             }
         }
     } else {
-        // Wallet List with Drag and Drop using LazyColumn for better performance
-        val lazyListState = rememberLazyListState()
-        // The padding doubles as the auto-scroll threshold, so dragging a card toward the
-        // floating nav scrolls the list before the card disappears behind it
-        val reorderableState = rememberReorderableLazyListState(
-            lazyListState = lazyListState,
-            scrollThresholdPadding = contentPadding
-        ) { from, to ->
-            val fromIndex = wallets.indexOfFirst { it.id == from.key }
-            val toIndex = wallets.indexOfFirst { it.id == to.key }
-            if (fromIndex != -1 && toIndex != -1) {
-                wallet.swapWallets(fromIndex, toIndex)
-            }
-        }
-
-        // Scrolling stays enabled in edit mode: with any number of wallets, cards below the fold
-        // must stay reachable to rename or reorder. A drag on the handle is consumed by the
-        // reorderable modifier, so it never fights the list's own scroll gesture.
         LazyColumn(
-            state = lazyListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -126,73 +95,32 @@ fun WalletsListContent(
                 items = wallets,
                 key = { walletItem -> walletItem.id }
             ) { walletItem ->
-                ReorderableItem(reorderableState, key = walletItem.id) { isDragging ->
-                    val baseScale = if (isEditMode) 0.97f else 1f
-                    val scale by animateFloatAsState(
-                        if (isDragging) baseScale * 1.05f else baseScale, label = "dragScale"
-                    )
-                    val shadow by animateDpAsState(
-                        if (isDragging) 8.dp else 2.dp, label = "dragShadow"
-                    )
+                val isWalletTestnet = remember(walletItem.derivationPath) {
+                    DerivationPaths.isTestnet(walletItem.derivationPath)
+                }
 
-                    Box(modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-                        // Compute wallet type and testnet status
-                        val isWalletTestnet = remember(walletItem.derivationPath) {
-                            DerivationPaths.isTestnet(walletItem.derivationPath)
+                WalletCard(
+                    name = walletItem.name,
+                    masterFingerprint = walletItem.masterFingerprint.uppercase(),
+                    isTestnet = isWalletTestnet,
+                    isEditMode = isEditMode,
+                    onClick = {
+                        if (isEditMode) {
+                            // In edit mode, tapping card opens rename dialog
+                            showRenameDialog = walletItem.id to walletItem.name
+                        } else {
+                            // Normal mode: navigate to wallet details
+                            passphrasePrompt.open(walletItem) { onWalletClick(walletItem.id) }
                         }
-
-                        WalletCard(
-                            name = walletItem.name,
-                            masterFingerprint = walletItem.masterFingerprint.uppercase(),
-                            isTestnet = isWalletTestnet,
-                            elevation = shadow,
-                            isEditMode = isEditMode,
-                            onClick = {
-                                if (!isDragging) {
-                                    if (isEditMode) {
-                                        // In edit mode, tapping card opens rename dialog
-                                        showRenameDialog = walletItem.id to walletItem.name
-                                    } else {
-                                        // Normal mode: navigate to wallet details
-                                        passphrasePrompt.open(walletItem) { onWalletClick(walletItem.id) }
-                                    }
-                                }
-                            },
-                            onLongPress = {
-                                // Long press to delete wallet (only when not in edit mode)
-                                if (!isEditMode && !isDragging) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                    walletToDelete = walletItem
-                                }
-                            },
-                            modifier = if (isEditMode) {
-                                Modifier.draggableHandle(
-                                    onDragStopped = {
-                                        scope.launch { wallet.saveWalletListOrder() }
-                                    }
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
+                    },
+                    onLongPress = {
+                        // Long press to delete wallet (only when not in edit mode)
+                        if (!isEditMode) {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            walletToDelete = walletItem
+                        }
                     }
-                }
-            }
-
-            // Wallet count under the last card, once the list is long enough that counting the
-            // cards is a chore. Not a ReorderableItem, so cards can't be dragged past it.
-            if (wallets.size >= WALLET_COUNT_FOOTER_THRESHOLD) {
-                item(key = WALLET_COUNT_FOOTER_KEY) {
-                    Text(
-                        text = "${wallets.size} wallets",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                )
             }
         }
     }
@@ -236,7 +164,6 @@ fun WalletsListContent(
 
 @Composable
 fun WalletCard(
-    modifier: Modifier = Modifier,
     name: String,
     masterFingerprint: String = "",
     isTestnet: Boolean = false,
@@ -271,16 +198,6 @@ fun WalletCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    // Drag Handle - only visible in edit mode
-                    if (isEditMode) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_drag_handle),
-                            contentDescription = "Drag to reorder",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = modifier
-                        )
-                    }
-
                     Column {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

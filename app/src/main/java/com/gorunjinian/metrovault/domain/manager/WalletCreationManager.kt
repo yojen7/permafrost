@@ -130,13 +130,11 @@ class WalletCreationManager(
     }
 
     /**
-     * Saves a new wallet's metadata, appends it to the stored display order and publishes it to
-     * the in-memory list. Returns false, publishing nothing, when the metadata write fails.
+     * Saves a new wallet's metadata and publishes it to the in-memory list. Returns false,
+     * publishing nothing, when the metadata write fails.
      */
     private fun persistNewWallet(metadata: WalletMetadata, isDecoyMode: Boolean): Boolean {
         if (!secureStorage.saveWalletMetadata(metadata, isDecoyMode)) return false
-        val order = secureStorage.loadWalletOrder(isDecoyMode).orEmpty() + metadata.id
-        secureStorage.saveWalletOrder(order, isDecoyMode)
         walletList.add(metadata)
         return true
     }
