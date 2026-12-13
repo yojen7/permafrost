@@ -2,6 +2,7 @@ package com.gorunjinian.metrovault.feature.transaction
 
 import android.app.Application
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
@@ -39,6 +40,24 @@ class ScanPSBTViewModelTest {
 
         viewModel.scanAgain()
         assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
+    }
+
+    @Test
+    fun aSecondSignWhileSigningStartsNothing() {
+        val signing = Stage.Reviewing(
+            psbt = "cHNidP8=",
+            details = PsbtDetails(emptyList(), emptyList(), fee = null, feeVerified = false, virtualSize = null),
+            outputs = emptyList(),
+            signBlockedReason = null,
+            isSigning = true,
+        )
+        val viewModel = ScanPSBTViewModel(Application(), ScanPSBTViewModel.UiState(signing))
+
+        // Starting a signing needs the main thread and the wallet, and a JVM test has neither: a
+        // second one would throw here
+        viewModel.sign()
+
+        assertEquals(signing, viewModel.uiState.value.stage)
     }
 
     private fun failure(vararg refusals: InputSigningRefusal) = Wallet.PsbtSigningResult.Failure(

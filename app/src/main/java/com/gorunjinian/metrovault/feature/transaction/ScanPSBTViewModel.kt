@@ -57,7 +57,9 @@ private fun withPreviousTransactionsNote(message: String, refusals: List<InputSi
  *
  * A plain class, owned by the Sign screen, which calls [close] when it leaves the stack.
  */
-class ScanPSBTViewModel(application: Application) {
+class ScanPSBTViewModel internal constructor(application: Application, initial: UiState) {
+
+    constructor(application: Application) : this(application, UiState())
 
     private val wallet: Wallet by lazy { Wallet.getInstance(application.applicationContext) }
 
@@ -97,7 +99,7 @@ class ScanPSBTViewModel(application: Application) {
         val density: QRDensity = QRDensity.HIGH
     )
 
-    private val _uiState = MutableStateFlow(UiState())
+    private val _uiState = MutableStateFlow(initial)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     /** Parsing, signing or drawing in progress; replaced by the next one, cancelled on scanning again. */
@@ -141,11 +143,16 @@ class ScanPSBTViewModel(application: Application) {
         }
     }
 
-    /** Signs the PSBT under review. */
+    /**
+     * Signs the PSBT under review. Nothing while it is being signed already: a second press (the
+     * button is disabled then, but an accessibility action or a fast double tap can still arrive)
+     * starts no second signing.
+     */
     fun sign() {
+        val current = _uiState.value.stage as? Stage.Reviewing ?: return
+        if (current.isSigning) return
         // What every outcome builds on: the previous attempt's error is gone
-        val review = (_uiState.value.stage as? Stage.Reviewing ?: return)
-            .copy(isSigning = false, error = "")
+        val review = current.copy(error = "")
         // Blocked by the signing gates (the button is disabled too)
         if (review.signBlockedReason != null) return
         work?.cancel()
