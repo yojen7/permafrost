@@ -127,16 +127,17 @@ class FeeWarningTest {
         for (locale in listOf(Locale.US, Locale.GERMANY)) {
             Locale.setDefault(locale)
             val (share, rate) = feeWarnings(details(211_500), 70_000)
-            assertEquals("The fee is 302.1% of the amount sent, over the 10% limit by 204,500 sats.", share.text(showInSats = true))
-            assertEquals("The fee is 302.1% of the amount sent, over the 10% limit by 0.002045 BTC.", share.text(showInSats = false))
+            // 211,500 / 70,000 is 302.14...%, rounded up
+            assertEquals("The fee is 302.2% of the amount sent, 204,500 sats more than the 10% limit allows.", share.text(showInSats = true))
+            assertEquals("The fee is 302.2% of the amount sent, 0.002045 BTC more than the 10% limit allows.", share.text(showInSats = false))
             assertEquals("The fee rate is 1,500.00 sats/vB, over the 1,000 sats/vB limit by 70,500 sats.", rate.text(showInSats = true))
         }
         assertEquals(
-            "The fee is 10.0% of the amount sent, over the 10% limit by 1 sats.",
+            "The fee is 10.1% of the amount sent, 1 sat more than the 10% limit allows.",
             FeeWarning.Share(1_001, 10_000, ofOutputs = false).text(showInSats = true)
         )
         assertEquals(
-            "The fee is 10.0% of the total of the outputs, over the 10% limit by 1 sats.",
+            "The fee is 10.1% of the total of the outputs, 1 sat more than the 10% limit allows.",
             FeeWarning.Share(2_901, 29_000, ofOutputs = true).text(showInSats = true)
         )
         assertEquals(
@@ -144,8 +145,27 @@ class FeeWarningTest {
             FeeWarning.Share(500, 0, ofOutputs = true).text(showInSats = true)
         )
         assertEquals(
-            "The fee is 21,000,000,000,000,000.0% of the amount sent, over the 10% limit by 2,099,999,999,999,999 sats.",
+            "The fee is 21,000,000,000,000,000.0% of the amount sent, 2,099,999,999,999,999 sats more than the 10% limit allows.",
             FeeWarning.Share(maxMoney, 10, ofOutputs = false).text(showInSats = true)
+        )
+    }
+
+    @Test
+    fun aWarningNeverReadsAsWithinTheLimit() {
+        // 10% of 10,005 is 1,000.5 sats, so the largest fee the limit allows is 1,000 sats, and
+        // 1,001 is 10.004...% of it: shown 10.1%, 1 sat more than the limit allows
+        val (share) = feeWarnings(details(1_001, virtualSize = 1_000_000), 10_005)
+        assertEquals("The fee is 10.1% of the amount sent, 1 sat more than the 10% limit allows.", share.text(showInSats = true))
+        assertEquals("The fee is 10.1% of the amount sent, 0.00000001 BTC more than the 10% limit allows.", share.text(showInSats = false))
+
+        // 141,001 sats over 141 vB is 1,000.007... sats/vB
+        val (rate) = feeWarnings(details(141_001), 100_000_000)
+        assertEquals("The fee rate is 1,000.01 sats/vB, over the 1,000 sats/vB limit by 1 sat.", rate.text(showInSats = true))
+
+        // A share of exactly 10.0x% is never written 10.0%, however close
+        assertEquals(
+            "The fee is 10.1% of the amount sent, 1 sat more than the 10% limit allows.",
+            FeeWarning.Share(100_000_001, 1_000_000_000, ofOutputs = false).text(showInSats = true)
         )
     }
 

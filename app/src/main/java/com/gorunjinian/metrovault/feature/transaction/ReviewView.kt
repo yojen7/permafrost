@@ -178,7 +178,7 @@ class ReviewView(
         val outputCount = details.outputs.size
         val virtualSize = details.virtualSize
         val feeRate = if (details.fee != null && virtualSize != null && virtualSize > 0) {
-            details.fee.toDouble() / virtualSize
+            formatFeeRate(details.fee, virtualSize)
         } else {
             null
         }
@@ -193,7 +193,7 @@ class ReviewView(
             if (feeRate != null) {
                 row(
                     string(if (feeVerified) R.string.review_fee_rate else R.string.review_fee_rate_unverified),
-                    formatFeeRate(feeRate),
+                    feeRate,
                     redLabel = !feeVerified,
                     redValue = !feeVerified,
                 )

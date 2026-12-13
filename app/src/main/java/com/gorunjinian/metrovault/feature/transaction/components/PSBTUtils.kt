@@ -4,7 +4,10 @@ import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.psbt.TransactionValidity
+import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.Satoshi
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -16,15 +19,16 @@ private const val SATS_PER_BTC = 100_000_000L
 
 /**
  * An amount as the review shows it, in English (US) whatever the phone's region: in sats with a
- * comma between thousands ("1,234,567 sats"), or in BTC with a point before up to eight decimals and
- * no trailing zeros ("0.0012 BTC"). BTC is worked out in whole numbers, so no amount is rounded.
+ * comma between thousands ("1,234,567 sats", "1 sat": [BitcoinUtils.formatSats]), or in BTC with a
+ * point before up to eight decimals and no trailing zeros ("0.0012 BTC"). BTC is worked out in
+ * whole numbers, so no amount is rounded.
  *
  * @param satoshis The amount in satoshis
  * @param showInSats If true, display as sats with comma separators; if false, display as BTC
  * @return Formatted string with appropriate unit suffix
  */
 fun formatAmount(satoshis: Long, showInSats: Boolean): String =
-    if (showInSats) String.format(Locale.US, "%,d sats", satoshis) else "${formatBtc(satoshis)} BTC"
+    if (showInSats) BitcoinUtils.formatSats(satoshis) else "${formatBtc(satoshis)} BTC"
 
 /** [satoshis] in BTC, as [formatAmount] writes it, without the unit. */
 private fun formatBtc(satoshis: Long): String {
@@ -37,10 +41,15 @@ private fun formatBtc(satoshis: Long): String {
 }
 
 /**
- * A fee rate as the review shows it, in English (US) whatever the phone's region: "1.00 sats/vB",
- * and from 1,000 on grouped as amounts are, "1,520.50 sats/vB".
+ * The rate of [fee] sats over [virtualSize] vbytes as the review shows it, in English (US) whatever
+ * the phone's region: "1.00 sats/vB", and from 1,000 on grouped as amounts are, "1,520.50 sats/vB".
+ * Worked out in decimal, not through a Double, and rounded up at the second decimal, so a rate is
+ * never shown lower than it is: one just over 1,000 sats/vB reads "1,000.01", never "1,000.00".
  */
-fun formatFeeRate(satsPerVbyte: Double): String = String.format(Locale.US, "%,.2f sats/vB", satsPerVbyte)
+fun formatFeeRate(fee: Long, virtualSize: Int): String {
+    val rate = BigDecimal.valueOf(fee).divide(BigDecimal.valueOf(virtualSize.toLong()), 2, RoundingMode.CEILING)
+    return String.format(Locale.US, "%,.2f sats/vB", rate)
+}
 
 /**
  * Helper data class to track output type during display
@@ -161,7 +170,7 @@ sealed interface FeeWarning {
  * which the fee section already says.
  *
  * Decided in whole numbers: the fee and the amounts it is compared with are within 21 million BTC
- * (2.1 * 10^15 sats), so `fee * 10` and `1000 * virtualSize` cannot overflow.
+ * (2.1 * 10^15 sats), so `fee * 100`, `base * 10` and `1000 * virtualSize` cannot overflow.
  */
 internal fun feeWarnings(details: PsbtDetails, sending: Long?): List<FeeWarning> {
     val fee = details.fee ?: return emptyList()
@@ -178,29 +187,32 @@ internal fun feeWarnings(details: PsbtDetails, sending: Long?): List<FeeWarning>
 
 /**
  * What the review says in red for this warning: the limit crossed and by how much, in sats or BTC
- * as [showInSats]. "By how much" is in sats, which is exact: the fee less what the limit allows.
+ * as [showInSats]. Neither number reads as within the limit: the share and the rate are rounded
+ * up at their last digit, so a fee just over 10% reads "10.1%" and a rate just over 1,000 sats/vB
+ * "1,000.01". "By how much" is exact, in whole sats: for the share, how far the fee is above the
+ * largest fee the limit allows (10% of the base, rounded down to a whole sat, as a fee is), which
+ * the sentence says; for the rate, how far it is above 1,000 sats for each vbyte.
  */
 fun FeeWarning.text(showInSats: Boolean): String = when (this) {
     is FeeWarning.Share -> {
-        // The most the limit allows, in whole sats: 10% of the base, rounded down
+        // The largest fee the limit allows, in whole sats: 10% of the base, rounded down
         val over = formatAmount(fee - base * FEE_SHARE_LIMIT_PERCENT / 100, showInSats)
         if (base == 0L) {
             "The outputs pay nothing, so the whole fee is over the $FEE_SHARE_LIMIT_PERCENT% limit, by $over."
         } else {
             val of = if (ofOutputs) "the total of the outputs" else "the amount sent"
-            "The fee is ${percent(fee, base)} of $of, over the $FEE_SHARE_LIMIT_PERCENT% limit by $over."
+            "The fee is ${percent(fee, base)} of $of, $over more than the $FEE_SHARE_LIMIT_PERCENT% limit allows."
         }
     }
     is FeeWarning.Rate -> {
         val over = formatAmount(fee - FEE_RATE_LIMIT * virtualSize, showInSats)
-        "The fee rate is ${formatFeeRate(fee.toDouble() / virtualSize)}, over the " +
+        "The fee rate is ${formatFeeRate(fee, virtualSize)}, over the " +
             "${String.format(Locale.US, "%,d", FEE_RATE_LIMIT)} sats/vB limit by $over."
     }
 }
 
-/** [part] as a percentage of [whole], to a tenth, rounded down: "25.3%", "1,234.5%". */
+/** [part] as a percentage of [whole], to a tenth, rounded up: "25.3%", "1,234.5%". */
 private fun percent(part: Long, whole: Long): String {
-    // Both within 21 million BTC, so part * 1000 is at most 2.1 * 10^18
-    val tenths = part * 1000 / whole
-    return String.format(Locale.US, "%,d.%d%%", tenths / 10, tenths % 10)
+    val share = BigDecimal.valueOf(part).multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(whole), 1, RoundingMode.CEILING)
+    return String.format(Locale.US, "%,.1f%%", share)
 }

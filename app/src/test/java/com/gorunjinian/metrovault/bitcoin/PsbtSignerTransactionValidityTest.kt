@@ -92,7 +92,7 @@ class PsbtSignerTransactionValidityTest {
         val refusal = refusalsWithNothingSigned(result).single()
         assertTrue("$refusal", refusal is InputSigningRefusal.Other)
         assertEquals(
-            "the outputs (150000 sat) are worth more than the inputs (100000 sat)",
+            "the outputs (150,000 sats) are worth more than the inputs (100,000 sats)",
             (refusal as InputSigningRefusal.Other).reason
         )
     }

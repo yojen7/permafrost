@@ -15,6 +15,13 @@ import java.util.Locale
 object BitcoinUtils {
 
     /**
+     * [satoshis] as Permafrost writes an amount in sats, in English (US) whatever the phone's
+     * region: with a comma between thousands, "1,234,567 sats", and "1 sat" for one.
+     */
+    fun formatSats(satoshis: Long): String =
+        if (satoshis == 1L) "1 sat" else String.format(Locale.US, "%,d sats", satoshis)
+
+    /**
      * Gets the appropriate chain hash (genesis block hash) based on network type.
      * Used for address generation and PSBT parsing.
      */

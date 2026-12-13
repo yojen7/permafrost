@@ -1,6 +1,7 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
+import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.Satoshi
 
@@ -45,7 +46,7 @@ internal object TransactionValidity {
         val amountsIn = runCatching { psbt.inputs.map { PsbtUtils.getInputValue(it) } }.getOrNull() ?: return null
         val totalIn = moneyTotal(amountsIn) ?: return "the inputs add up to more than 21 million BTC"
         return if (totalOut > totalIn) {
-            "the outputs ($totalOut sat) are worth more than the inputs ($totalIn sat)"
+            "the outputs (${BitcoinUtils.formatSats(totalOut)}) are worth more than the inputs (${BitcoinUtils.formatSats(totalIn)})"
         } else {
             null
         }

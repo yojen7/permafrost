@@ -10,7 +10,8 @@ import java.util.Locale
 /**
  * How the review writes an amount, in sats and in BTC, and a fee rate: as English (US) writes them,
  * whatever the phone's region. The English (US) amounts were pinned before the formatting stopped
- * following the phone's region, so the change is seen not to alter what English (US) shows.
+ * following the phone's region, so the change is seen not to alter what English (US) shows; since
+ * then only one has changed, "1 sat" for "1 sats".
  */
 class AmountFormatTest {
 
@@ -22,7 +23,7 @@ class AmountFormatTest {
     /** Amount in sats, as sats and as BTC. */
     private val englishUs = listOf(
         Triple(0L, "0 sats", "0 BTC"),
-        Triple(1L, "1 sats", "0.00000001 BTC"),
+        Triple(1L, "1 sat", "0.00000001 BTC"),
         Triple(10L, "10 sats", "0.0000001 BTC"),
         Triple(141L, "141 sats", "0.00000141 BTC"),
         Triple(1_000L, "1,000 sats", "0.00001 BTC"),
@@ -86,16 +87,40 @@ class AmountFormatTest {
     }
 
     @Test
+    fun oneSatIsSingularAndNoOtherAmountChanged() {
+        assertEquals("1 sat", formatAmount(1, showInSats = true))
+        assertEquals("-1 sats", formatAmount(-1, showInSats = true))
+        assertEquals("0 sats", formatAmount(0, showInSats = true))
+        assertEquals("2 sats", formatAmount(2, showInSats = true))
+        assertEquals("1,001 sats", formatAmount(1_001, showInSats = true))
+    }
+
+    @Test
     fun feeRatesReadAsInEnglishUsEverywhere() {
         for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
             Locale.setDefault(locale)
-            assertEquals("$locale", "1.00 sats/vB", formatFeeRate(141.0 / 141))
-            assertEquals("$locale", "2.50 sats/vB", formatFeeRate(352.5 / 141))
-            assertEquals("$locale", "12.35 sats/vB", formatFeeRate(12.3456))
-            assertEquals("$locale", "0.33 sats/vB", formatFeeRate(1.0 / 3))
-            assertEquals("$locale", "999.99 sats/vB", formatFeeRate(999.99))
+            assertEquals("$locale", "1.00 sats/vB", formatFeeRate(141, 141))
+            assertEquals("$locale", "2.50 sats/vB", formatFeeRate(705, 282))
+            assertEquals("$locale", "12.35 sats/vB", formatFeeRate(123_456, 10_000))
+            assertEquals("$locale", "999.99 sats/vB", formatFeeRate(99_999, 100))
             // Grouped from 1,000 on, as amounts are: only a fee the review warns about is that high
-            assertEquals("$locale", "1,520.50 sats/vB", formatFeeRate(1_520.5))
+            assertEquals("$locale", "1,520.50 sats/vB", formatFeeRate(152_050, 100))
         }
+    }
+
+    @Test
+    fun aFeeRateIsRoundedUpNeverDown() {
+        // A rate is never shown lower than it is: 1/3 reads 0.34 (it read 0.33, rounded half up)
+        assertEquals("0.34 sats/vB", formatFeeRate(1, 3))
+        assertEquals("0.01 sats/vB", formatFeeRate(1, 1_000))
+        // Just over the 1,000 sats/vB the review warns at: never "1,000.00"
+        assertEquals("1,000.01 sats/vB", formatFeeRate(141_001, 141))
+        assertEquals("1,000.01 sats/vB", formatFeeRate(1_000_000_001, 1_000_000))
+        assertEquals("1,000.00 sats/vB", formatFeeRate(141_000, 141))
+        // Exact in decimal: 110 / 100 is 1.10, where a Double rounded up would give 1.11
+        assertEquals("1.10 sats/vB", formatFeeRate(110, 100))
+        // The largest fee over one vbyte, and a fee below 0 (never signed): rounded towards +infinity
+        assertEquals("2,100,000,000,000,000.00 sats/vB", formatFeeRate(2_100_000_000_000_000, 1))
+        assertEquals("-0.33 sats/vB", formatFeeRate(-1, 3))
     }
 }
