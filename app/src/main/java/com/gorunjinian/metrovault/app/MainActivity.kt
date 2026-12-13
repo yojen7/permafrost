@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.app
 
+import android.app.Activity
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -9,22 +10,22 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import androidx.activity.ComponentActivity
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
 import com.gorunjinian.metrovault.core.storage.SystemCredentialPrompt
 import com.gorunjinian.metrovault.core.util.KeepAwake
 import com.gorunjinian.metrovault.core.util.SecurityUtils
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.navigation.AppScreens
-import com.gorunjinian.metrovault.navigation.AppSessionViewModel
+import com.gorunjinian.metrovault.navigation.AppSession
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
 import com.gorunjinian.metrovault.navigation.ScreenStack
 import com.gorunjinian.metrovault.navigation.moveAfterSessionEnd
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -47,13 +48,18 @@ import kotlin.time.Duration.Companion.milliseconds
  * instance's screens are dropped with it. Either way no screen state is ever saved, and nothing
  * a screen holds goes near the saved instance state.
  *
- * ComponentActivity only while Compose screens remain: they need its lifecycle and view-model
- * owners. With the last of them it becomes a plain android.app.Activity.
+ * A plain framework activity: no library stands between it and the platform.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
+
+    // Everything the activity itself runs: the wait for the first screen, the move after a session
+    // ends, the keep-awake timer, and what AppScreens starts between screens. On the main thread,
+    // run at once when started from it; one job failing stops no other. It ends in onDestroy, and
+    // a new activity has a new one.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var startup: Startup
-    private lateinit var sessionViewModel: AppSessionViewModel
+    private lateinit var session: AppSession
     private lateinit var container: FrameLayout
     private lateinit var stack: ScreenStack
 
@@ -67,8 +73,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Nothing is restored: the app starts at the screen for the vault's status
         super.onCreate(null)
-        startup = Startup(this, lifecycleScope)
-        sessionViewModel = ViewModelProvider(this)[AppSessionViewModel::class.java]
+        startup = Startup(this, scope)
+        session = AppSession(applicationContext)
 
         // The platform splash screen stays up until the first frame is drawn: hold that frame
         // back until the preferences are loaded
@@ -99,10 +105,10 @@ class MainActivity : ComponentActivity() {
             display = ::display,
         )
 
-        lifecycleScope.launch {
+        scope.launch {
             val prefs = startup.preferences.filterNotNull().first()
             preferences = prefs
-            val all = AppScreens(this@MainActivity, stack, prefs, sessionViewModel, ::moveForStatus)
+            val all = AppScreens(this@MainActivity, scope, stack, prefs, session, ::moveForStatus)
             screens = all
             // The first screen, from the vault's status (Startup read it off the main
             // thread, and with no vault it also cleared what was left on disk)
@@ -148,10 +154,10 @@ class MainActivity : ComponentActivity() {
     private fun moveForStatus() {
         val all = screens ?: return
         move?.cancel()
-        move = lifecycleScope.launch {
-            val target = sessionViewModel.entryAfterSessionEnd()
+        move = scope.launch {
+            val target = session.entryAfterSessionEnd()
             // A session opened meanwhile: its own move stands
-            if (sessionViewModel.isSessionActive.value) return@launch
+            if (session.isSessionActive.value) return@launch
             // Setup follows a wipe; this instance feeds every settings screen, so its cached values go too
             if (target.route == Route.SETUP_PASSWORD) preferences?.reload()
             if (moveAfterSessionEnd(target.route, stack.top?.route) != null) stack.resetTo(all.entry(target))
@@ -188,7 +194,7 @@ class MainActivity : ComponentActivity() {
      * with the next touch while it lasts.
      */
     private fun keepScreenOnWhileUnlocked() {
-        lifecycleScope.launch {
+        scope.launch {
             val prefs = startup.preferences.filterNotNull().first()
             val sessionStart = AppVault.get(applicationContext).sessions.isActive
                 .map { active -> if (active) SystemClock.elapsedRealtime() else null }
@@ -241,6 +247,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Nothing the activity started outlives it: no job of it moves a screen, touches the
+        // window or reads the vault's status for an activity that is gone
+        scope.cancel()
         super.onDestroy()
         // Only clear sensitive data when the activity is actually being destroyed
         // This happens when:

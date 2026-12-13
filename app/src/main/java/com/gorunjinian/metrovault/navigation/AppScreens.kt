@@ -1,8 +1,7 @@
 package com.gorunjinian.metrovault.navigation
 
+import android.app.Activity
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordConfirmDialog
@@ -25,6 +24,7 @@ import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.ExportScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletRow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -33,17 +33,18 @@ import kotlinx.coroutines.launch
  *
  * Each function below makes one screen.
  *
+ * @param scope the activity's own, for what runs between two screens; it ends with the activity
  * @param moveForStatus moves to the screen for the vault's status when no session is open
  */
 class AppScreens(
-    private val activity: ComponentActivity,
+    private val activity: Activity,
+    private val scope: CoroutineScope,
     private val stack: ScreenStack,
     private val preferences: UserPreferencesRepository,
-    private val session: AppSessionViewModel,
+    private val session: AppSession,
     private val moveForStatus: () -> Unit,
 ) {
     private val wallet = Wallet.getInstance(activity.applicationContext)
-    private val scope get() = activity.lifecycleScope
 
     /** The screen for [entry], one of those shown while no session is open. */
     fun entry(entry: Entry): Screen = when (entry.route) {

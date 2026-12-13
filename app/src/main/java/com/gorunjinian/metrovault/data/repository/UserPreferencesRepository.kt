@@ -2,8 +2,6 @@ package com.gorunjinian.metrovault.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.runtime.Stable
-import androidx.core.content.edit
 import com.gorunjinian.metrovault.core.util.KeepAwake
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,9 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * The app's one setting: how long the screen stays on while unlocked. It is not secret and is the
  * same in every session, so it lives in a plain preferences file, outside the vault.
- * Marked as @Stable for Compose: identity doesn't change, prevents unnecessary recomposition.
  */
-@Stable
 class UserPreferencesRepository(context: Context) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -36,7 +32,7 @@ class UserPreferencesRepository(context: Context) {
 
     fun setKeepAwakeMinutes(minutes: Int) {
         val value = KeepAwake.sanitize(minutes)
-        prefs.edit { putInt(KEY_KEEP_AWAKE_MINUTES, value) }
+        prefs.edit().putInt(KEY_KEEP_AWAKE_MINUTES, value).apply()
         _keepAwakeMinutes.value = value
     }
 

@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.domain
 
 import android.content.Context
-import androidx.compose.runtime.Stable
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
@@ -43,12 +42,7 @@ private const val WALLET_NOT_LOADED = "Wallet is not loaded. Please open the wal
  *
  * Every storage call goes through the open session, taken once per call; there is no notion here
  * of which vault is open. When the session ends, everything this holds in memory goes.
- *
- * Marked as @Stable for Compose: although this class contains mutable internal state,
- * it's a singleton whose identity doesn't change, so Compose shouldn't recompose just
- * because this instance is passed as a parameter.
  */
-@Stable
 class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     private val bitcoinService = BitcoinService()

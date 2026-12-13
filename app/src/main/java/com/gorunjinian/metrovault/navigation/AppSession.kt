@@ -1,7 +1,6 @@
 package com.gorunjinian.metrovault.navigation
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import android.content.Context
 import com.gorunjinian.metrovault.app.AppVault
 import com.gorunjinian.metrovault.domain.Wallet
 import kotlinx.coroutines.Dispatchers
@@ -9,11 +8,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 /**
- * App-level session orchestration: what follows the end of a session.
+ * App-level session orchestration: what follows the end of a session. It holds no state of its
+ * own, only the app's one vault and wallet, so each activity makes its own.
+ *
+ * @param application the application context
  */
-class AppSessionViewModel(application: Application) : AndroidViewModel(application) {
+class AppSession(application: Context) {
 
-    private val wallet: Wallet by lazy { Wallet.getInstance(application.applicationContext) }
+    private val wallet: Wallet by lazy { Wallet.getInstance(application) }
     private val vault = AppVault.get(application)
 
     /**

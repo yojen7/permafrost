@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.core.util
 
 import android.content.Context
 import android.content.pm.PackageManager
-import androidx.annotation.WorkerThread
 import com.gorunjinian.metrovault.BuildConfig
 import java.io.File
 import java.io.InputStream
@@ -47,8 +46,10 @@ class BuildVerification(private val context: Context) {
         return signers.map { sha256Hex(it.toByteArray().inputStream()) }
     }
 
-    /** The SHA-256 of the installed APK file, as `sha256sum` prints it. Reads the whole file. */
-    @WorkerThread
+    /**
+     * The SHA-256 of the installed APK file, as `sha256sum` prints it. Reads the whole file: call
+     * it off the main thread.
+     */
     fun apkSha256(): String = File(context.applicationInfo.sourceDir).inputStream().use { sha256Hex(it) }
 
     companion object {

@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.core.qr
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import androidx.core.graphics.createBitmap
 import com.gorunjinian.metrovault.core.qr.zxing.common.ErrorCorrectionLevel
 import com.gorunjinian.metrovault.core.qr.zxing.encoder.QrEncoder
 
@@ -47,7 +46,7 @@ object QRCodeGenerator {
             val drawn = draw(content, size)
             val pixels = IntArray(size * size) { if (drawn[it]) foregroundColor else backgroundColor }
 
-            val bitmap = createBitmap(size, size, Bitmap.Config.RGB_565)
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
             bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
             bitmap
         } catch (_: Exception) {
