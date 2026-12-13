@@ -59,6 +59,13 @@ class ModulesNotBuiltTest {
     }
 
     @Test
+    fun `Schnorr signatures are not built`() {
+        notBuilt("Schnorr signature") { Secp256k1.signSchnorr(message, key, null) }
+        notBuilt("Schnorr signature") { Secp256k1.signSchnorr(message, key, ByteArray(32)) }
+        notBuilt("Schnorr signature") { Secp256k1.verifySchnorr(ByteArray(64), message, publicKey.copyOfRange(1, 33)) }
+    }
+
+    @Test
     fun `what is built still works beside them`() {
         assertTrue(Secp256k1.verify(Secp256k1.sign(message, key), message, publicKey))
     }

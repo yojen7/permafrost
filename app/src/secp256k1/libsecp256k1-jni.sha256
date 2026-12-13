@@ -11,5 +11,5 @@
 # d14aa705ad479f21652962b53e2d0aeb3e6dbcdb314a32c91f3596a635b28d6b): the library was ACINQ's but
 # for the build id. Each change to the glue or to the modules built has moved them since; this
 # file's history has every step.
-a58accc1d9489c1ab2481f1f1e74d685087b56b14b224d74140d41ac1e770bc6  arm64-v8a
-df63085f1319064d4dcb85276c0a0d619ff9be9220e71d99bb9da447b76204f8  x86_64
+23a07ccd69f34c61ecfd0204c278f035c866a85d5c6a34f3587cd5c79c514c9c  arm64-v8a
+c596ba33df06e541c7ecbd03b1a179311b1d9bf87f623c108ae9f6db1435eae4  x86_64

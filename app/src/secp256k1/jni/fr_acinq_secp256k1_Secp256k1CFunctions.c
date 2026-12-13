@@ -27,7 +27,9 @@
 #ifndef PF_SECP256K1_NO_RECOVERY
 #include "include/secp256k1_recovery.h"
 #endif
+#ifndef PF_SECP256K1_NO_SCHNORRSIG
 #include "include/secp256k1_schnorrsig.h"
+#endif
 
 #ifndef PF_SECP256K1_NO_MUSIG
 /*
@@ -778,6 +780,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1schnorrsig_1sign(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jmsg, jbyteArray jseckey, jbyteArray jauxrand32)
 {
+#ifdef PF_SECP256K1_NO_SCHNORRSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("Schnorr signature"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32], msg[32], auxrand32[32];
     secp256k1_keypair keypair;
@@ -799,6 +805,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_schnorrsig_sign failed");
 
     return copy_bytes_to_java(penv, signature, 64);
+#endif
 }
 
 /*
@@ -808,6 +815,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1schnorrsig_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig, jbyteArray jmsg, jbyteArray jpubkey)
 {
+#ifdef PF_SECP256K1_NO_SCHNORRSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("Schnorr signature"));
+    return 0;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char pub[32], msg[32], sig[64];
     secp256k1_xonly_pubkey pubkey;
@@ -823,6 +834,7 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1sc
 
     result = secp256k1_schnorrsig_verify(ctx, sig, msg, 32, &pubkey);
     return result;
+#endif
 }
 
 // session_id32: ByteArray, seckey: ByteArray?, pubkey: ByteArray, msg32: ByteArray?, keyagg_cache: ByteArray?, extra_input32: ByteArray?
