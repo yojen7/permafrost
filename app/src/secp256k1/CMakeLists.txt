@@ -9,6 +9,11 @@
 # released and with the modules it builds, the library is the file in secp256k1-kmp-jni-android
 # 0.26.0 on Maven Central but for the linker's build id. libsecp256k1-jni.sha256 pins what the
 # build must make, and its history has each change since that first build.
+#
+# Without the Android toolchain file the same two sources make the library for the build machine,
+# which JVM unit tests load (the buildSecp256k1Host task in app/build.gradle.kts, standing in for
+# secp256k1-kmp's native/build.sh and jni/jvm/build.sh). PF_JNI_INCLUDE is then the include
+# directory of a JDK, for jni.h.
 
 cmake_minimum_required(VERSION 3.10.0)
 
@@ -22,6 +27,15 @@ if(ANDROID)
     if(NOT ANDROID_PLATFORM_LEVEL EQUAL 21)
         message(FATAL_ERROR "libsecp256k1-jni is built for API level 21 only, not \"${ANDROID_PLATFORM_LEVEL}\"")
     endif()
+else()
+    if(NOT PF_JNI_INCLUDE OR NOT EXISTS "${PF_JNI_INCLUDE}/jni.h")
+        message(FATAL_ERROR "PF_JNI_INCLUDE must be a JDK's include directory, not \"${PF_JNI_INCLUDE}\"")
+    endif()
+    if(NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE RelWithDebInfo)
+    endif()
+    # A static libsecp256k1 that goes into a shared library (the Android toolchain file sets this itself)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
 # secp256k1-kmp's options (CMAKE_DEFAULT_OPTS in its native/build.gradle.kts). The modules it does
@@ -49,6 +63,13 @@ target_include_directories( secp256k1-jni
     PUBLIC ${CMAKE_CURRENT_LIST_DIR}/libsecp256k1
     PUBLIC ${CMAKE_CURRENT_LIST_DIR}/jni
 )
+
+if(NOT ANDROID)
+    target_include_directories( secp256k1-jni
+        PRIVATE ${PF_JNI_INCLUDE}
+        PRIVATE ${PF_JNI_INCLUDE}/linux
+    )
+endif()
 
 target_link_libraries( secp256k1-jni
     secp256k1

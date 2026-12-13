@@ -206,6 +206,38 @@ kotlin {
 
 base.archivesName.set("Permafrost-${android.defaultConfig.versionName}")
 
+// JVM unit tests run the same native code as the app: libsecp256k1 and the JNI glue
+// (src/secp256k1), built for the build machine by the same CMakeLists.txt, with the SDK's CMake
+// and Ninja and the machine's C compiler. Linux only, as the build is. System.loadLibrary finds
+// the library through java.library.path.
+val secp256k1HostDir = layout.buildDirectory.dir("secp256k1-host")
+val buildSecp256k1Host = tasks.register<Exec>("buildSecp256k1Host") {
+    val source = layout.projectDirectory.dir("src/secp256k1")
+    inputs.file(source.file("CMakeLists.txt"))
+    inputs.dir(source.dir("jni"))
+    inputs.dir(source.dir("libsecp256k1"))
+    outputs.dir(secp256k1HostDir)
+    val cmakeBin = androidComponents.sdkComponents.sdkDirectory.map { it.dir("cmake/3.31.5/bin").asFile.absolutePath }
+    val jniInclude = File(System.getProperty("java.home"), "include").absolutePath
+    val sourcePath = source.asFile.absolutePath
+    val buildPath = secp256k1HostDir.map { it.asFile.absolutePath }
+    executable = "sh"
+    argumentProviders.add(CommandLineArgumentProvider {
+        val cmake = "${cmakeBin.get()}/cmake"
+        listOf(
+            "-c",
+            "set -e; '$cmake' -S '$sourcePath' -B '${buildPath.get()}' -G Ninja " +
+                "-DCMAKE_MAKE_PROGRAM='${cmakeBin.get()}/ninja' -DCMAKE_C_COMPILER=cc " +
+                "-DPF_JNI_INCLUDE='$jniInclude' -DCMAKE_LIBRARY_OUTPUT_DIRECTORY='${buildPath.get()}'; " +
+                "'$cmake' --build '${buildPath.get()}' --target secp256k1-jni",
+        )
+    })
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(buildSecp256k1Host)
+    systemProperty("java.library.path", secp256k1HostDir.get().asFile.absolutePath)
+}
+
 // org.jetbrains:annotations (@NotNull and the like) is asked for by kotlin-stdlib's and
 // kotlinx-coroutines' POMs. Nothing reads those annotations when the app runs, and R8 kept no
 // class of the jar, so it is taken off every runtime classpath (the APK's and the unit tests');
@@ -235,11 +267,5 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
-    // JVM unit tests have no Android library to load: this jar holds ACINQ's build of the same
-    // JNI library for desktop systems, which the absorbed desktop loader extracts. Its classes
-    // (secp256k1-kmp-jvm) are left out, as above.
-    testImplementation(libs.secp256k1.jvm.test) {
-        exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jvm")
-    }
     testImplementation(libs.json)
 }

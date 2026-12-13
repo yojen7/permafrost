@@ -2,6 +2,7 @@
 agp = "9.5.3"
 kotlin = "2.5.0"
 coroutines = "1.11.0"
+# The secp256k1-kmp release the wrapper in app/src/secp256k1 was taken from (the About screen shows it)
 secp256k1 = "0.26.0"
 bitcoin-kmp = "0.34.1"
 junit = "4.13.2"
@@ -16,8 +17,6 @@ coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutin
 coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 
 # Bitcoin
-# Test only: ACINQ's desktop build of the JNI library, for JVM unit tests
-secp256k1-jvm-test = { group = "fr.acinq.secp256k1", name = "secp256k1-kmp-jni-jvm", version.ref = "secp256k1" }
 bitcoin-kmp = { group = "fr.acinq.bitcoin", name = "bitcoin-kmp", version.ref = "bitcoin-kmp" }
 
 # Testing
