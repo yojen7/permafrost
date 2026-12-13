@@ -1,0 +1,171 @@
+package com.gorunjinian.metrovault.core.ui.views
+
+import android.content.Context
+import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.gorunjinian.metrovault.R
+
+/*
+ * The parts every ported screen is built from. The rest are styles, used on framework widgets:
+ * - buttons: a plain Button is the primary one (the theme's default); the others take
+ *   style="@style/Widget.Permafrost.Button.Secondary", ".Danger", ".Text" or ".Text.Danger";
+ * - badge: a TextView with style="@style/Widget.Permafrost.Badge";
+ * - progress: a plain ProgressBar is the accent ring; the determinate bar takes
+ *   style="@style/Widget.Permafrost.Progress.Horizontal";
+ * - text: android:textAppearance="@style/TextAppearance.Permafrost.Body" and its siblings.
+ */
+
+/** The header of a screen: a back arrow when [onBack] is set, the title, and actions at the end. */
+class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
+    LinearLayout(context, attrs) {
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = resources.getDimensionPixelSize(R.dimen.top_bar_height)
+        val side = resources.getDimensionPixelSize(R.dimen.space_2)
+        setPadding(side, 0, side, 0)
+        LayoutInflater.from(context).inflate(R.layout.top_bar, this)
+    }
+
+    private val backButton: ImageButton = findViewById(R.id.top_bar_back)
+    private val titleView: TextView = findViewById(R.id.top_bar_title)
+
+    var title: CharSequence
+        get() = titleView.text
+        set(value) {
+            titleView.text = value
+        }
+
+    /** What the back arrow does; null (as on Home, Setup and Unlock) hides it. */
+    var onBack: (() -> Unit)? = null
+        set(value) {
+            field = value
+            backButton.visibility = if (value == null) View.GONE else View.VISIBLE
+            backButton.setOnClickListener { value?.invoke() }
+        }
+
+    /** Adds an icon button at the end; [label] is what accessibility tools say for it. */
+    fun addAction(icon: Int, label: CharSequence, onClick: () -> Unit): ImageButton {
+        val size = resources.getDimensionPixelSize(R.dimen.touch_min)
+        return ImageButton(context).also {
+            it.setImageResource(icon)
+            it.imageTintList = context.getColorStateList(R.color.text_primary)
+            it.setBackgroundResource(
+                TypedValue().also { value ->
+                    context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
+                }.resourceId
+            )
+            it.contentDescription = label
+            it.setOnClickListener { onClick() }
+            addView(it, LayoutParams(size, size))
+        }
+    }
+}
+
+/** A card of rows with hairlines between them; any other view can be added to it as well. */
+class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
+    LinearLayout(context, attrs) {
+
+    init {
+        orientation = VERTICAL
+        setBackgroundResource(R.drawable.bg_card)
+        // The rows' pressed state stays inside the rounded corners
+        clipToOutline = true
+        dividerDrawable = context.getDrawable(R.drawable.divider)
+        showDividers = SHOW_DIVIDER_MIDDLE
+    }
+
+    /**
+     * Adds a row: [title], an optional [subtitle] under it and [value] at the end. With [onClick]
+     * the row can be pressed and shows a chevron; [danger] colours the title for a destructive row.
+     */
+    fun addRow(
+        title: CharSequence,
+        subtitle: CharSequence? = null,
+        value: CharSequence? = null,
+        danger: Boolean = false,
+        onClick: (() -> Unit)? = null,
+    ): View {
+        val row = LayoutInflater.from(context).inflate(R.layout.row, this, false)
+        row.findViewById<TextView>(R.id.row_title).apply {
+            text = title
+            if (danger) setTextColor(context.getColor(R.color.danger))
+        }
+        row.optional(R.id.row_subtitle, subtitle)
+        row.optional(R.id.row_value, value)
+        if (onClick != null) {
+            row.findViewById<View>(R.id.row_chevron).visibility = View.VISIBLE
+            row.setOnClickListener { onClick() }
+        }
+        addView(row)
+        return row
+    }
+
+    private fun View.optional(id: Int, text: CharSequence?) {
+        if (text == null) return
+        findViewById<TextView>(id).apply {
+            this.text = text
+            visibility = View.VISIBLE
+        }
+    }
+}
+
+/** A notice card for a refusal or a warning: [title] in red over [text]. Added to [parent]'s end. */
+fun addNotice(parent: ViewGroup, title: CharSequence, text: CharSequence): View {
+    val notice = LayoutInflater.from(parent.context).inflate(R.layout.notice, parent, false)
+    notice.findViewById<TextView>(R.id.notice_title).text = title
+    notice.findViewById<TextView>(R.id.notice_text).text = text
+    parent.addView(notice)
+    return notice
+}
+
+/** A row of options of which one is selected ("Receive | Change", "12 | 24 words"). */
+class SegmentedControl @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
+    LinearLayout(context, attrs) {
+
+    /** Called with the index of an option when the user picks another one. */
+    var onSelect: ((Int) -> Unit)? = null
+
+    var selectedIndex: Int = 0
+        set(value) {
+            field = value
+            for (i in 0 until childCount) getChildAt(i).isSelected = i == value
+        }
+
+    init {
+        orientation = HORIZONTAL
+        setBackgroundResource(R.drawable.bg_segment_track)
+        val inset = resources.getDimensionPixelSize(R.dimen.stroke_focus)
+        setPadding(inset, inset, inset, inset)
+    }
+
+    fun setOptions(labels: List<CharSequence>) {
+        removeAllViews()
+        val height = resources.getDimensionPixelSize(R.dimen.segment_height)
+        labels.forEachIndexed { index, label ->
+            val segment = TextView(context).apply {
+                text = label
+                gravity = Gravity.CENTER
+                setTextAppearance(R.style.TextAppearance_Permafrost_BodyStrong)
+                setTextColor(context.getColorStateList(R.color.segment_text))
+                setBackgroundResource(R.drawable.bg_segment)
+                setOnClickListener {
+                    if (selectedIndex != index) {
+                        selectedIndex = index
+                        onSelect?.invoke(index)
+                    }
+                }
+            }
+            addView(segment, LayoutParams(0, height, 1f))
+        }
+        selectedIndex = selectedIndex.coerceIn(0, maxOf(labels.size - 1, 0))
+    }
+}
