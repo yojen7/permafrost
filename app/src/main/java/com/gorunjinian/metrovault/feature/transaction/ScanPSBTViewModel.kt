@@ -26,12 +26,13 @@ import kotlinx.coroutines.withContext
 
 /**
  * Appended to a refusal for missing previous transactions. Permafrost has no override: the way on
- * is a PSBT that carries them, which Sparrow exports for a keystore it knows as a Krux.
+ * is a PSBT that carries them, which Sparrow exports for a keystore it knows as a Jade (or a Krux,
+ * but its Krux pane can't read Permafrost's export: it wraps the text, checksum and all, in sh()).
  */
 private const val PREVIOUS_TRANSACTIONS_NOTE =
     "Permafrost signs a transaction with more than one input only when the PSBT carries the " +
         "previous transaction of every input. In Sparrow, import this wallet's keystore through the " +
-        "Krux pane (Airgapped Hardware Wallet, then Krux), so the PSBTs it exports include them, and " +
+        "Jade pane (Airgapped Hardware Wallet, then Jade), so the PSBTs it exports include them, and " +
         "export this PSBT again."
 
 private const val QR_FAILED = "Couldn't draw that QR code. The previous one is still shown."

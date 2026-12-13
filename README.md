@@ -41,7 +41,7 @@ same.
 - Sign Anyway: a transaction with more than one segwit v0 input whose PSBT
   leaves out the previous transactions is refused, with no override. The
   refusal says how to get them from Sparrow (import the keystore through its
-  Krux pane).
+  Jade pane).
 - Multisig: no multisig wallets, cosigners, setup imports or exports, and no
   saved-keys manager. A stored multisig record is refused, and so is a PSBT
   with an input that needs several signatures.
@@ -68,7 +68,7 @@ same.
   PSBT is shown as `ur:crypto-psbt` only.
 - Address tools: no Check Address. Addresses are a plain list and a detail
   view, and the one export is the account's `wpkh` descriptor as a QR code for
-  Sparrow's Krux pane.
+  Sparrow's Jade pane (Sparrow then labels the keystore "Jade").
 - Biometric unlock, with its biometric duress wipe, and auto-open of the only
   wallet. Unlocking takes the password, then the screen lock.
 - MetroVault's storage: EncryptedSharedPreferences (and with it

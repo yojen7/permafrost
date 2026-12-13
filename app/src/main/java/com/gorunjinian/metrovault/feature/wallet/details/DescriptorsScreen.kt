@@ -51,8 +51,9 @@ fun DescriptorsScreen(
             )
 
             InfoCard(
-                text = "In Sparrow, add this account as a watch-only wallet: Airgapped Hardware " +
-                    "Wallet, then Krux, and scan this QR code.",
+                text = "In Sparrow, add this account as a watch-only wallet: New Wallet, then " +
+                    "Airgapped Hardware Wallet, then Jade, and scan this QR code. Sparrow then " +
+                    "labels the keystore \"Jade\": that is expected.",
                 tone = InfoTone.Neutral,
                 textStyle = MaterialTheme.typography.bodyMedium
             )

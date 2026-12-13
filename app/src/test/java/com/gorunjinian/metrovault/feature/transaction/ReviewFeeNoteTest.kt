@@ -133,7 +133,7 @@ class ReviewFeeNoteTest {
             listOf(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.MissingPreviousTransaction(1)),
             refusal!!.inputs
         )
-        assertTrue(refusal.reviewMessage, "In Sparrow, import this wallet's keystore through the Krux pane" in refusal.reviewMessage)
+        assertTrue(refusal.reviewMessage, "In Sparrow, import this wallet's keystore through the Jade pane" in refusal.reviewMessage)
     }
 
     @Test

@@ -67,11 +67,11 @@ class ScanPSBTViewModelTest {
     )
 
     @Test
-    fun missingPreviousTransactionsPointToSparrowsKruxImport() {
+    fun missingPreviousTransactionsPointToSparrowsJadeImport() {
         val missing = failure(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.NotThisWallet(1))
         assertTrue(missing.missesPreviousTransactions)
         assertTrue(missing.reviewMessage.startsWith("Refused.\n\n"))
-        assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Krux pane" in missing.reviewMessage)
+        assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Jade pane" in missing.reviewMessage)
         assertFalse("offers no override", "anyway" in missing.reviewMessage.lowercase())
 
         for (other in listOf(failure(InputSigningRefusal.NotThisWallet(0)), failure())) {
@@ -85,7 +85,7 @@ class ScanPSBTViewModelTest {
         // The signing gate's refusal, as the review shows it with Sign disabled
         val missing = SigningRefusal.of(listOf(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.MissingPreviousTransaction(1)))
         assertEquals(failure(*missing.inputs.toTypedArray()).copy(message = missing.message).reviewMessage, missing.reviewMessage)
-        assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Krux pane" in missing.reviewMessage)
+        assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Jade pane" in missing.reviewMessage)
         for (other in listOf(SigningRefusal("Refused."), SigningRefusal.of(listOf(InputSigningRefusal.NotThisWallet(0))))) {
             assertEquals(other.message, other.reviewMessage)
         }

@@ -29,7 +29,7 @@ class KeyEncodingServiceDescriptorTest {
 
     @Test
     fun theSparrowExportIsAMultipathWpkhDescriptorOfTheAccountKey() {
-        // What Sparrow's Krux pane reads: wpkh() around the origin-qualified account xpub, both
+        // What Sparrow's Jade pane reads: wpkh() around the origin-qualified account xpub, both
         // branches as <0;1>/*, and the BIP-380 checksum
         val account = master.derivePrivateKey(KeyPath("m/84'/0'/0'"))
         val xpub = account.extendedPublicKey.encode(DeterministicWallet.xpub)
