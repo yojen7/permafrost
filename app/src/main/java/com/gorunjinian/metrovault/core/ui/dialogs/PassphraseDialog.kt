@@ -69,6 +69,8 @@ class PassphraseDialog(
         setCanceledOnTouchOutside(false)
         setOnCancelListener { state.cancel() }
         window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        // The keyboard comes up only for a field that has the focus when the window gets it
+        field.requestFocus()
 
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
