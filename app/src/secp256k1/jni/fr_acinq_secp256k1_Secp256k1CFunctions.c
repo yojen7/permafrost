@@ -1,3 +1,10 @@
+/*
+ * secp256k1-kmp 0.26.0's JNI glue (jni/c/src, commit 9f6c8564), Apache License 2.0.
+ * Changed for Permafrost by yojen7, 2026: every copy of a secret this file makes (a secret key,
+ * a keypair, a tweak, an ECDH output, a MuSig secret nonce or session randomness) is wiped with
+ * wipe() before the function returns, on the error paths too. A function reads its secret
+ * arguments after its public ones, so that nothing secret is held when a public one is refused.
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,6 +90,26 @@ static void JNI_ThrowSize(JNIEnv* penv, const char* name, int size)
             return 0;                                                                \
         }                                                                            \
     }
+
+/*
+ * Overwrites memory that held a secret with zeros, so that it doesn't stay on the stack after the
+ * call. A plain memset of a buffer that is never read again is a dead store, which a compiler may
+ * remove; this one it can't. The method is libsecp256k1's own (secp256k1_memzero_explicit in its
+ * src/util.h, which is not part of its API): after the memset, an empty assembly statement that
+ * is declared to read memory through the pointer, so the compiler must assume the zeros are used;
+ * without GCC's or Clang's inline assembly, a call through a volatile function pointer, which it
+ * can't see through.
+ */
+static void wipe(void* ptr, size_t len)
+{
+#if defined(__GNUC__)
+    memset(ptr, 0, len);
+    __asm__ __volatile__("" : : "r"(ptr) : "memory");
+#else
+    void* (*volatile const volatile_memset)(void*, int, size_t) = memset;
+    volatile_memset(ptr, 0, len);
+#endif
+}
 
 /* Buffers are `unsigned char` everywhere below: the jbyte <-> unsigned char conversion
  * is confined to get_bytes() and copy_bytes_to_java(), the two JNI boundary helpers. */
@@ -188,10 +215,13 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32];
+    int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
     if (!get_bytes32(penv, jseckey, seckey, "secret key")) return 0;
-    return secp256k1_ec_seckey_verify(ctx, seckey);
+    result = secp256k1_ec_seckey_verify(ctx, seckey);
+    wipe(seckey, sizeof(seckey));
+    return result;
 }
 
 /*
@@ -232,6 +262,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
     if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
     result = secp256k1_ec_pubkey_create(ctx, &pub, seckey);
+    wipe(seckey, sizeof(seckey));
     CHECKRESULT(!result, "secp256k1_ec_pubkey_create failed");
 
     len = 65;
@@ -254,13 +285,14 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
     if (!get_bytes32(penv, jmsg, msg, "message")) return NULL;
     if (jndata != NULL) {
         if (!get_bytes32(penv, jndata, ndata, "auxiliary data")) return NULL;
     }
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
 
     result = secp256k1_ecdsa_sign(ctx, &signature, msg, seckey, NULL, jndata != NULL ? ndata : NULL);
+    wipe(seckey, sizeof(seckey));
     CHECKRESULT(!result, "secp256k1_ecdsa_sign failed");
 
     result = secp256k1_ecdsa_signature_serialize_compact(ctx, sig, &signature);
@@ -333,14 +365,17 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32];
+    jbyteArray jresult = NULL;
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
     if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
     result = secp256k1_ec_seckey_negate(ctx, seckey);
+    if (result) jresult = copy_bytes_to_java(penv, seckey, 32);
+    wipe(seckey, sizeof(seckey));
     CHECKRESULT(!result, "secp256k1_ec_seckey_negate failed");
 
-    return copy_bytes_to_java(penv, seckey, 32);
+    return jresult;
 }
 
 /*
@@ -378,16 +413,23 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32], tweak[32];
+    jbyteArray jresult = NULL;
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
     if (!get_bytes32(penv, jtweak, tweak, "tweak")) return NULL;
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) {
+        wipe(tweak, sizeof(tweak));
+        return NULL;
+    }
 
     result = secp256k1_ec_seckey_tweak_add(ctx, seckey, tweak);
+    if (result) jresult = copy_bytes_to_java(penv, seckey, 32);
+    wipe(seckey, sizeof(seckey));
+    wipe(tweak, sizeof(tweak));
     CHECKRESULT(!result, "secp256k1_ec_seckey_tweak_add failed");
 
-    return copy_bytes_to_java(penv, seckey, 32);
+    return jresult;
 }
 
 /*
@@ -408,6 +450,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     if (!get_bytes32(penv, jtweak, tweak, "tweak")) return NULL;
 
     result = secp256k1_ec_pubkey_tweak_add(ctx, &pubkey, tweak);
+    wipe(tweak, sizeof(tweak));
     CHECKRESULT(!result, "secp256k1_ec_pubkey_tweak_add failed");
 
     size = 65;
@@ -426,16 +469,23 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32], tweak[32];
+    jbyteArray jresult = NULL;
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
     if (!get_bytes32(penv, jtweak, tweak, "tweak")) return NULL;
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) {
+        wipe(tweak, sizeof(tweak));
+        return NULL;
+    }
 
     result = secp256k1_ec_seckey_tweak_mul(ctx, seckey, tweak);
+    if (result) jresult = copy_bytes_to_java(penv, seckey, 32);
+    wipe(seckey, sizeof(seckey));
+    wipe(tweak, sizeof(tweak));
     CHECKRESULT(!result, "secp256k1_ec_seckey_tweak_mul failed");
 
-    return copy_bytes_to_java(penv, seckey, 32);
+    return jresult;
 }
 
 /*
@@ -456,6 +506,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     if (!get_bytes32(penv, jtweak, tweak, "tweak")) return NULL;
 
     result = secp256k1_ec_pubkey_tweak_mul(ctx, &pubkey, tweak);
+    wipe(tweak, sizeof(tweak));
     CHECKRESULT(!result, "secp256k1_ec_pubkey_tweak_mul failed");
 
     size = 65;
@@ -524,16 +575,20 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckeyBytes[32], output[32];
     secp256k1_pubkey pubkey;
+    jbyteArray jresult = NULL;
     int result;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckeyBytes, "secret key")) return NULL;
     if (!get_pubkey(penv, ctx, jpubkey, &pubkey)) return NULL;
+    if (!get_bytes32(penv, jseckey, seckeyBytes, "secret key")) return NULL;
 
     result = secp256k1_ecdh(ctx, output, &pubkey, seckeyBytes, NULL, NULL);
+    wipe(seckeyBytes, sizeof(seckeyBytes));
+    if (result) jresult = copy_bytes_to_java(penv, output, 32);
+    wipe(output, sizeof(output));
     CHECKRESULT(!result, "secp256k1_ecdh failed");
 
-    return copy_bytes_to_java(penv, output, 32);
+    return jresult;
 }
 
 /* secp256k1_ecdh hash function that returns the x coordinate of the shared point, unhashed. */
@@ -555,16 +610,20 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckeyBytes[32], output[32];
     secp256k1_pubkey pubkey;
+    jbyteArray jresult = NULL;
     int result;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckeyBytes, "secret key")) return NULL;
     if (!get_pubkey(penv, ctx, jpubkey, &pubkey)) return NULL;
+    if (!get_bytes32(penv, jseckey, seckeyBytes, "secret key")) return NULL;
 
     result = secp256k1_ecdh(ctx, output, &pubkey, seckeyBytes, ecdh_hash_function_rawx, NULL);
+    wipe(seckeyBytes, sizeof(seckeyBytes));
+    if (result) jresult = copy_bytes_to_java(penv, output, 32);
+    wipe(output, sizeof(output));
     CHECKRESULT(!result, "secp256k1_ecdh failed");
 
-    return copy_bytes_to_java(penv, output, 32);
+    return jresult;
 }
 
 /*
@@ -668,14 +727,16 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
     if (!get_bytes32(penv, jmsg, msg, "message")) return NULL;
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
     if (jauxrand32 != NULL) {
         if (!get_bytes32(penv, jauxrand32, auxrand32, "auxiliary random data")) return NULL;
     }
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
     result = secp256k1_keypair_create(ctx, &keypair, seckey);
-    CHECKRESULT(!result, "secp256k1_keypair_create failed");
+    wipe(seckey, sizeof(seckey));
+    CHECKRESULT1(!result, "secp256k1_keypair_create failed", wipe(&keypair, sizeof(keypair)));
 
     result = secp256k1_schnorrsig_sign32(ctx, signature, msg, &keypair, jauxrand32 != NULL ? auxrand32 : NULL);
+    wipe(&keypair, sizeof(keypair));
     CHECKRESULT(!result, "secp256k1_schnorrsig_sign failed");
 
     return copy_bytes_to_java(penv, signature, 64);
@@ -715,6 +776,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     int result = 0;
+    jbyteArray jresult = NULL;
     secp256k1_musig_pubnonce pubnonce;
     secp256k1_musig_secnonce secnonce;
     unsigned char session_id32[32];
@@ -726,12 +788,6 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     unsigned char nonce[fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE + fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_PUBLIC_NONCE_SIZE];
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jsession_id32, session_id32, "session id")) return NULL;
-
-    if (jseckey != NULL) {
-        if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
-    }
-
     if (!get_pubkey(penv, ctx, jpubkey, &pubkey)) return NULL;
 
     if (jmsg32 != NULL) {
@@ -747,22 +803,38 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
         if (!get_bytes32(penv, jextra_input32, extra_input32, "extra input")) return NULL;
     }
 
+    /* The secrets last: the session's randomness and the secret key */
+    if (!get_bytes32(penv, jsession_id32, session_id32, "session id")) return NULL;
+
+    if (jseckey != NULL) {
+        if (!get_bytes32(penv, jseckey, seckey, "secret key")) {
+            wipe(session_id32, sizeof(session_id32));
+            return NULL;
+        }
+    }
+
     result = secp256k1_musig_nonce_gen(ctx, &secnonce, &pubnonce, session_id32,
                                        jseckey == NULL ? NULL : seckey, &pubkey,
                                        jmsg32 == NULL ? NULL : msg32, jkeyaggcache == NULL ? NULL : &keyaggcache, jextra_input32 == NULL ? NULL : extra_input32);
-    CHECKRESULT(!result, "secp256k1_musig_nonce_gen failed");
+    wipe(session_id32, sizeof(session_id32));
+    wipe(seckey, sizeof(seckey));
+    CHECKRESULT1(!result, "secp256k1_musig_nonce_gen failed", wipe(&secnonce, sizeof(secnonce)));
 
     memcpy(nonce, secnonce.data, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE);
+    wipe(&secnonce, sizeof(secnonce));
     result = secp256k1_musig_pubnonce_serialize(ctx, nonce + fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE, &pubnonce);
+    if (result) jresult = copy_bytes_to_java(penv, nonce, sizeof(nonce));
+    wipe(nonce, sizeof(nonce));
     CHECKRESULT(!result, "secp256k1_musig_pubnonce_serialize failed");
 
-    return copy_bytes_to_java(penv, nonce, sizeof(nonce));
+    return jresult;
 }
 
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1nonce_1gen_1counter(JNIEnv* penv, jclass clazz, jlong jctx, jlong jcounter, jbyteArray jseckey, jbyteArray jmsg32, jbyteArray jkeyaggcache, jbyteArray jextra_input32)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     int result = 0;
+    jbyteArray jresult = NULL;
     secp256k1_musig_pubnonce pubnonce;
     secp256k1_musig_secnonce secnonce;
     unsigned char seckey[32];
@@ -773,10 +845,6 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     unsigned char nonce[fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE + fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_PUBLIC_NONCE_SIZE];
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
-    result = secp256k1_keypair_create(ctx, &keypair, seckey);
-    CHECKRESULT(!result, "secp256k1_keypair_create failed");
-
     if (jmsg32 != NULL) {
         if (!get_bytes32(penv, jmsg32, msg32, "message")) return NULL;
     }
@@ -790,16 +858,26 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
         if (!get_bytes32(penv, jextra_input32, extra_input32, "extra input")) return NULL;
     }
 
+    /* The secret last */
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
+    result = secp256k1_keypair_create(ctx, &keypair, seckey);
+    wipe(seckey, sizeof(seckey));
+    CHECKRESULT1(!result, "secp256k1_keypair_create failed", wipe(&keypair, sizeof(keypair)));
+
     result = secp256k1_musig_nonce_gen_counter(ctx, &secnonce, &pubnonce, jcounter,
                                                &keypair,
                                                jmsg32 == NULL ? NULL : msg32, jkeyaggcache == NULL ? NULL : &keyaggcache, jextra_input32 == NULL ? NULL : extra_input32);
-    CHECKRESULT(!result, "secp256k1_musig_nonce_gen failed");
+    wipe(&keypair, sizeof(keypair));
+    CHECKRESULT1(!result, "secp256k1_musig_nonce_gen failed", wipe(&secnonce, sizeof(secnonce)));
 
     memcpy(nonce, secnonce.data, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE);
+    wipe(&secnonce, sizeof(secnonce));
     result = secp256k1_musig_pubnonce_serialize(ctx, nonce + fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE, &pubnonce);
+    if (result) jresult = copy_bytes_to_java(penv, nonce, sizeof(nonce));
+    wipe(nonce, sizeof(nonce));
     CHECKRESULT(!result, "secp256k1_musig_pubnonce_serialize failed");
 
-    return copy_bytes_to_java(penv, nonce, sizeof(nonce));
+    return jresult;
 }
 
 /*
@@ -1032,17 +1110,25 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jprivkey, seckey, "secret key")) return NULL;
-    result = secp256k1_keypair_create(ctx, &keypair, seckey);
-    CHECKRESULT(!result, "secp256k1_keypair_create failed");
-    if (!get_bytes(penv, jsecnonce, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE, secnonce.data, "secret nonce")) return NULL;
-    CHECKMAGIC(secnonce.data, MUSIG_SECNONCE_MAGIC, "invalid secret nonce");
     if (!get_bytes(penv, jkeyaggcache, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_KEYAGG_CACHE_SIZE, keyaggcache.data, "keyagg cache")) return NULL;
     CHECKMAGIC(keyaggcache.data, MUSIG_KEYAGG_CACHE_MAGIC, "invalid keyagg cache");
     if (!get_bytes(penv, jsession, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SESSION_SIZE, session.data, "session")) return NULL;
     CHECKMAGIC(session.data, MUSIG_SESSION_MAGIC, "invalid session");
 
+    /* The secrets last: the secret nonce and the secret key */
+    if (!get_bytes(penv, jsecnonce, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SECRET_NONCE_SIZE, secnonce.data, "secret nonce")) return NULL;
+    CHECKRESULT1(memcmp(secnonce.data, MUSIG_SECNONCE_MAGIC, 4) != 0, "invalid secret nonce", wipe(&secnonce, sizeof(secnonce)));
+    if (!get_bytes32(penv, jprivkey, seckey, "secret key")) {
+        wipe(&secnonce, sizeof(secnonce));
+        return NULL;
+    }
+    result = secp256k1_keypair_create(ctx, &keypair, seckey);
+    wipe(seckey, sizeof(seckey));
+    CHECKRESULT1(!result, "secp256k1_keypair_create failed", wipe(&keypair, sizeof(keypair)); wipe(&secnonce, sizeof(secnonce)));
+
     result = secp256k1_musig_partial_sign(ctx, &psig, &secnonce, &keypair, &keyaggcache, &session);
+    wipe(&keypair, sizeof(keypair));
+    wipe(&secnonce, sizeof(secnonce));
     CHECKRESULT(!result, "secp256k1_musig_partial_sign failed");
 
     result = secp256k1_musig_partial_sig_serialize(ctx, sig, &psig);
