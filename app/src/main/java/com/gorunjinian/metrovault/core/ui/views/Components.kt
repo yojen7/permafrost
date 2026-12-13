@@ -13,7 +13,7 @@ import android.widget.TextView
 import com.gorunjinian.metrovault.R
 
 /*
- * The parts every ported screen is built from. The rest are styles, used on framework widgets:
+ * The parts every screen is built from. The rest are styles, used on framework widgets:
  * - buttons: a plain Button is the primary one (the theme's default); the others take
  *   style="@style/Widget.Permafrost.Button.Secondary", ".Danger", ".Text" or ".Text.Danger";
  * - badge: a TextView with style="@style/Widget.Permafrost.Badge";
