@@ -3,6 +3,7 @@ package com.gorunjinian.metrovault.feature.transaction
 import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -75,6 +76,10 @@ class ReviewView(
         noticeText = findViewById(R.id.review_notice_text)
         sign = findViewById(R.id.review_sign)
         sign.setOnClickListener { onSign() }
+        // With filterTouchesWhenObscured (the layout), which drops only a touch that came through
+        // another app's window: one that arrives while such a window covers any part of this one
+        // is dropped too
+        sign.setOnTouchListener { _, event -> isObscuredTouch(event.flags) }
         findViewById<Button>(R.id.review_cancel).setOnClickListener { onCancel() }
         fill(findViewById(R.id.review_cards), review.details, review.outputs)
         update(review)
@@ -277,6 +282,13 @@ class ReviewView(
         addView(row)
     }
 }
+
+/**
+ * Whether a touch with these [flags] (MotionEvent.getFlags) arrived while another app's window
+ * covered this one, where the touch landed or anywhere else: such a touch must not press Sign.
+ */
+internal fun isObscuredTouch(flags: Int): Boolean =
+    flags and (MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
 
 /**
  * The scroll view of the review's pinned notice: at most 45% as tall as the room it is given, so

@@ -57,7 +57,8 @@
                 android:orientation="vertical" />
 
             <!-- filterTouchesWhenObscured: a tap that reaches Sign through another app's window
-                 is dropped -->
+                 is dropped. One that arrives while such a window covers another part of this
+                 one is dropped by ReviewView -->
             <Button
                 android:id="@+id/review_sign"
                 android:layout_width="match_parent"
