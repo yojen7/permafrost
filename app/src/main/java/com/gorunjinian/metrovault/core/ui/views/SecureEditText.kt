@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import android.view.textclassifier.TextClassifier
 import android.widget.EditText
 import com.gorunjinian.metrovault.R
 
@@ -60,7 +61,9 @@ object SecureInput {
  * - The keyboard is told not to learn, suggest or correct, and not to open its full-screen editor
  *   ([SecureInput]).
  * - Autofill never sees the field, and its text is never written to the saved state.
- * - Nothing can be copied, cut, shared or dragged out of it, shown or not; pasting works.
+ * - Nothing can be copied, cut, shared or dragged out of it, shown or not; pasting works. No
+ *   undo history is kept (allowUndo is off in the style of every text field), and no text goes
+ *   to the text classifier.
  * - Accessibility services that are not accessibility tools do not get the view.
  * - Masked text shows no last-typed character. A reveal control is there only when [revealable];
  *   the text is masked again when the field empties and on [wipe].
@@ -68,8 +71,9 @@ object SecureInput {
  * The keyboard is not asked for when the screen turns: the activity is not recreated, and nothing
  * here requests it.
  *
- * Limit: an Editable can't be zeroed in place. [wipe] empties it and drops the undo history; the
- * old buffer is left to the garbage collector.
+ * Limit: [wipe] writes over the characters the Editable holds now, then empties it. It can't reach
+ * what the Editable set aside earlier (a buffer it outgrew, characters moved aside by an edit in
+ * the middle); those are left to the garbage collector.
  */
 class SecureEditText @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     EditText(context, attrs) {
@@ -95,6 +99,8 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         isSaveEnabled = false
         setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)
+        // Selected text is never handed to the system's text classifier, which is another process
+        setTextClassifier(TextClassifier.NO_OP)
         imeOptions = imeOptions
         isSingleLine = true
         // No selection menu at all: it is where copy, cut, share and "process text" live
@@ -127,8 +133,24 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     /** A copy of the text for the caller, who wipes it. */
     fun chars(): CharArray = CharArray(length()).also { TextUtils.getChars(text, 0, length(), it, 0) }
 
-    /** Empties the field, drops its undo history and masks it again. */
+    /** True while [wipe] writes over the text: a change made then is not the user typing. */
+    var wiping: Boolean = false
+        private set
+
+    /**
+     * Empties the field and masks it again. The characters are first written over where they
+     * lie, with as many of a filler, so that the buffer the field keeps does not go on holding
+     * them once it is empty.
+     */
     fun wipe() {
+        if (length() > 0) {
+            wiping = true
+            try {
+                text.replace(0, length(), FILLER.toString().repeat(length()))
+            } finally {
+                wiping = false
+            }
+        }
         text.clear()
         // setText starts a new text, which forgets what could be undone
         setText("")
@@ -210,6 +232,9 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     }
 
     companion object {
+        // A character every kind of field takes, so no input filter drops it
+        private const val FILLER = '0'
+
         /** Wipes every secret field under [root]: a screen or dialog does this as it goes. */
         fun wipeAll(root: View?) {
             if (root is SecureEditText) root.wipe()

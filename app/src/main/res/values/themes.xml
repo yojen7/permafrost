@@ -126,8 +126,9 @@
         <item name="android:textColor">@color/text_button_danger</item>
     </style>
 
-    <!-- Every text field. Nothing typed is offered to autofill or written to the saved state;
-         a field that takes a secret is a SecureEditText, which adds the rest -->
+    <!-- Every text field. Nothing typed is offered to autofill, written to the saved state or
+         kept in an undo history; a field that takes a secret is a SecureEditText, which adds
+         the rest -->
     <style name="Widget.Permafrost.EditText" parent="@android:style/Widget.Material.EditText">
         <item name="android:background">@drawable/bg_field</item>
         <item name="android:minHeight">@dimen/field_min_height</item>
@@ -137,6 +138,7 @@
         <item name="android:textCursorDrawable">@drawable/cursor</item>
         <item name="android:importantForAutofill">noExcludeDescendants</item>
         <item name="android:saveEnabled">false</item>
+        <item name="android:allowUndo">false</item>
     </style>
 
     <style name="Widget.Permafrost.Switch" parent="@android:style/Widget.Material.CompoundButton.Switch">

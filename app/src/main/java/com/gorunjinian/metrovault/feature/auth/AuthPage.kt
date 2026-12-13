@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.storage.DeviceKeyFactory
+import com.gorunjinian.metrovault.core.ui.views.SecureEditText
 import com.gorunjinian.metrovault.core.ui.views.padForSystemBars
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,13 +52,14 @@ internal fun TextView.showMessage(message: String) {
 
 /**
  * Calls [typed] after every change that leaves text in the field. A change that empties it does
- * not count: that is also what wiping the field looks like.
+ * not count: that is also what wiping the field looks like, and neither does what a wipe writes
+ * over the text first.
  */
 internal fun EditText.onTyped(typed: () -> Unit) = addTextChangedListener(object : TextWatcher {
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
     override fun afterTextChanged(s: Editable) {
-        if (s.isNotEmpty()) typed()
+        if (s.isNotEmpty() && (this@onTyped as? SecureEditText)?.wiping != true) typed()
     }
 })
 
