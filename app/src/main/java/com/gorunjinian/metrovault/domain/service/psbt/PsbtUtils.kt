@@ -12,13 +12,19 @@ import java.io.ByteArrayOutputStream
 internal object PsbtUtils {
 
     /**
-     * Parses a PSBT from Base64, with fallback to strip malformed global xpubs ([readPsbt]).
+     * Parses a PSBT from base64, with fallback to strip malformed global xpubs ([readPsbt]).
+     *
+     * Every PSBT the app reviews and signs reaches here as `ScanPayloadClassifier` hands it on:
+     * the scanned bytes, encoded again as canonical base64. So it is decoded strictly, as the
+     * classifier decodes what was scanned (`java.util.Base64`'s basic decoder): a character outside
+     * the base64 alphabet, whitespace included, makes the text unreadable, where
+     * `android.util.Base64` skipped it.
      * @return Parsed Psbt or null if parsing fails
      */
     fun parsePsbt(psbtBase64: String): Psbt? {
         val psbtBytes = try {
-            android.util.Base64.decode(psbtBase64, android.util.Base64.NO_WRAP)
-        } catch (e: Exception) {
+            java.util.Base64.getDecoder().decode(psbtBase64)
+        } catch (_: IllegalArgumentException) {
             return null
         }
         return readPsbt(psbtBytes)

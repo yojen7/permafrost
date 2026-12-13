@@ -34,7 +34,7 @@ internal object PsbtAnalyzer {
         return getPsbtDetails(psbt, isTestnet)
     }
 
-    /** [getPsbtDetails] once decoded: what runs after `android.util.Base64`, which JVM tests lack. */
+    /** [getPsbtDetails] once decoded ([PsbtUtils.parsePsbt]). */
     internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {
             val chainHash = BitcoinUtils.getChainHash(isTestnet)
