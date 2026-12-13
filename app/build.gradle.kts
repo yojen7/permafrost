@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
 }
 
 val targetSdkValue = 37
@@ -43,7 +42,6 @@ android {
         versionCode = 1
 
         versionName = "0.1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Shown on the About screen (core/util/BuildVerification.kt)
         buildConfigField("String", "SOURCE_COMMIT", "\"$sourceCommit\"")
@@ -116,12 +114,10 @@ android {
     }
 
     buildFeatures {
-        compose = true
         buildConfig = true
     }
 
-    // English-only app: keep just "en" so the dozens of unused transitive
-    // AndroidX/Material translations are stripped from the APK.
+    // English-only app: no resource of another language is packaged.
     @Suppress("UnstableApiUsage")
     androidResources {
         localeFilters += listOf("en")
@@ -151,10 +147,6 @@ android {
                 "META-INF/notice.txt",
                 "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
 
-                // Per-artifact license copies AndroidX ships under
-                // META-INF/androidx/**; ~22 KB compressed, none of it read at
-                // runtime.
-                "META-INF/androidx/**",
                 "META-INF/*.version",
                 "META-INF/*.kotlin_module",
                 "META-INF/com/android/build/gradle/**",
@@ -179,46 +171,14 @@ kotlin {
     }
 }
 
-composeCompiler {
-    // Per-composable stability + recomposition reports under build/compose_compiler/.
-    metricsDestination = layout.buildDirectory.dir("compose_compiler")
-    reportsDestination = layout.buildDirectory.dir("compose_compiler")
-}
-
 base.archivesName.set("Permafrost-${android.defaultConfig.versionName}")
 
 dependencies {
-    // Core Android
-    implementation(libs.core.ktx)
-    implementation(libs.activity.ktx)
+    // The app is written against the platform alone: no AndroidX, Compose or Material library.
 
-    // Not used directly. fragment 1.9.1, removed with biometric unlock, asked for 2.0.0;
-    // without it core and activity ask for 1.2.0. Pinned to the version already resolved.
-    implementation(libs.tracing)
-
-    // NOTE: com.google.android.material (View-based Material Components) is
-    // deliberately absent. It was only ever the parent of Theme.MetroVault, and
-    // it dragged in cardview, constraintlayout, coordinatorlayout,
-    // dynamicanimation, recyclerview, transition and viewpager2 — all unused by
-    // a Compose-only app. Compose Material 3 (below) is a separate artifact.
-
-    // Jetpack Compose (BOM manages all Compose artifact versions)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.ui.graphics)
-    implementation(libs.compose.material3)
-    implementation(libs.activity.compose)
-    implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.navigation.compose)
-
-    // Coroutines
+    // Coroutines; the android artifact is what gives Dispatchers.Main
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.core)
-
-    // Lifecycle
-    implementation(libs.lifecycle.runtime.ktx)
-    implementation(libs.lifecycle.viewmodel.ktx)
-    implementation(libs.lifecycle.process)
 
     // Bitcoin
     // ACINQ's bitcoin-kmp, pinned. It brings secp256k1-kmp along as an `api` dependency; the
@@ -228,17 +188,8 @@ dependencies {
     implementation(kotlin("stdlib"))
     implementation(libs.secp256k1.android)
 
-    implementation(libs.compose.ui.text)
-
-    // Removed as unused and not needed transitively by anything else:
-    //  - androidx.compose.ui:ui-tooling-preview — no @Preview in main source
-    //    (add it back as debugImplementation if previews are reintroduced)
-    //  - androidx.window — no WindowMetrics/WindowInfoTracker usage
-
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.secp256k1.jvm.test)
     testImplementation(libs.json)
-    androidTestImplementation(libs.junit.ext)
-    androidTestImplementation(libs.espresso.core)
 }
