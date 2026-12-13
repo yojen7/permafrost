@@ -81,7 +81,8 @@ internal object PsbtAnalyzer {
                 fee = fee,
                 feeVerified = feeVerified,
                 amountsInRange = totalInput != null && totalOutput != null,
-                virtualSize = PsbtSizeCalculator.calculateVirtualSize(psbt, tx)
+                virtualSize = PsbtSizeCalculator.calculateVirtualSize(psbt, tx),
+                lockTime = tx.lockTime
             )
         } catch (_: Exception) {
             null

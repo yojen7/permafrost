@@ -5,7 +5,10 @@ import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.psbt.TransactionValidity
 import fr.acinq.bitcoin.Satoshi
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.absoluteValue
 
 /** Satoshis in one bitcoin. */
@@ -98,6 +101,36 @@ internal fun sendingTotal(details: PsbtDetails, outputs: List<OutputWithType>): 
 internal fun isSelfSend(details: PsbtDetails, sending: Long?): Boolean {
     val fee = details.fee ?: return false
     return sending == 0L && details.feeVerified && fee > 0
+}
+
+/**
+ * Why the fee of [details] is not shown as fact, for the line under it; null when it is verified.
+ *
+ * The last line is still reached: a transaction of several inputs, one without its previous
+ * transaction, opens the review with its declared fee. The signing gate refuses it there, with
+ * Sign disabled, so that fee is never signed for; the line says why it is marked unverified.
+ */
+internal fun unverifiedFeeNote(details: PsbtDetails): String? = when {
+    details.fee != null && details.feeVerified -> null
+    !details.amountsInRange ->
+        "The amounts add up to more than 21 million BTC, so this transaction can never be valid."
+    details.fee == null -> "An input does not state its amount, so the fee cannot be worked out."
+    else -> "Previous transactions missing; correct only if you sign these inputs once."
+}
+
+/** From this value on, a transaction's lock time is a Unix time in seconds; below it, a block height. */
+private const val LOCK_TIME_THRESHOLD = 500_000_000L
+
+/**
+ * A transaction's lock time as the review shows it, in English (US) and UTC whatever the phone's
+ * settings: "Block 884,123", or "2027-01-31 18:05 UTC" for a time. Null for 0, which locks nothing.
+ */
+internal fun lockTimeText(lockTime: Long): String? = when {
+    lockTime == 0L -> null
+    lockTime < LOCK_TIME_THRESHOLD -> String.format(Locale.US, "Block %,d", lockTime)
+    else -> SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US)
+        .apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .format(Date(lockTime * 1000))
 }
 
 /** The review warns when the fee is more than this percentage of what is sent. */

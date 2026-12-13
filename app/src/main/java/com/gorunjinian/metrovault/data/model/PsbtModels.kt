@@ -18,7 +18,10 @@ data class PsbtDetails(
     val amountsInRange: Boolean = true,
     // Transaction size in virtual bytes (vBytes); null when an input isn't native segwit and so
     // can't be sized (PsbtSizeCalculator), in which case signing is refused, not guessed
-    val virtualSize: Int?
+    val virtualSize: Int?,
+    // The transaction's nLockTime: 0 for none, a block height below 500,000,000, else a Unix time.
+    // The review shows it when it isn't 0: the transaction can't be mined before it
+    val lockTime: Long = 0
 )
 
 /**
