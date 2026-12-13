@@ -1,13 +1,5 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
 import kotlinx.coroutines.CompletableDeferred
@@ -16,14 +8,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Asks for the passphrase a wallet needs before it can be opened. Show [PassphrasePrompt] on the
- * same screen.
+ * Asks for the passphrase a wallet needs before it can be opened. The screen shows a
+ * [PassphraseDialog] for each prompt [onChange] gives it.
  *
  * A passphrase that doesn't give the wallet's master fingerprint is refused: the wallet doesn't
  * open, and the prompt asks again showing both fingerprints. One wallet is asked about at a time:
  * a new request drops the one before it.
  */
-@Stable
 class PassphrasePromptState(
     private val wallet: WalletPassphrases,
     private val scope: CoroutineScope
@@ -48,8 +39,17 @@ class PassphrasePromptState(
     }
 
     /** The passphrase being asked for; null when there is none. */
-    var current: Prompt? by mutableStateOf(null)
-        private set
+    var current: Prompt? = null
+        private set(value) {
+            field = value
+            onChange?.invoke(value)
+        }
+
+    /**
+     * Told whenever [current] changes: the prompt to show now, each in a dialog of its own so that
+     * nothing typed for one carries over to the next, or null to take the dialog down.
+     */
+    var onChange: ((Prompt?) -> Unit)? = null
 
     private var request: Job? = null
 
@@ -110,28 +110,5 @@ class PassphrasePromptState(
         return Prompt(metadata.name, metadata.masterFingerprint, null, mnemonic) { passphrase ->
             wallet.setSessionPassphrase(metadata.id, passphrase)
         }
-    }
-}
-
-@Composable
-fun rememberPassphrasePromptState(wallet: WalletPassphrases): PassphrasePromptState {
-    val scope = rememberCoroutineScope()
-    return remember(wallet, scope) { PassphrasePromptState(wallet, scope) }
-}
-
-/** The dialog for whatever [state] is asking for; nothing when it isn't. */
-@Composable
-fun PassphrasePrompt(state: PassphrasePromptState) {
-    val prompt = state.current ?: return
-    // Each prompt is its own dialog, so nothing typed for one carries over to the next
-    key(prompt) {
-        PassphraseEntryDialog(
-            label = prompt.label,
-            originalFingerprint = prompt.fingerprint,
-            onDismiss = { state.cancel() },
-            onConfirm = { passphrase, _ -> state.confirm(passphrase) },
-            calculateFingerprint = { passphrase -> state.fingerprint(prompt, passphrase) },
-            error = prompt.error
-        )
     }
 }

@@ -12,35 +12,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * A card component for navigating to settings sub-screens.
- * Matches the design pattern of WalletCard for consistent sizing.
- *
- * Structurally identical to [ActionCard]; the settings menus use roomier padding,
- * a raised elevation and a slightly stronger container than the wallet menus.
- */
-@Composable
-fun SettingsSectionCard(
-    icon: Int,
-    title: String,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    ActionCard(
-        icon = icon,
-        title = title,
-        description = description,
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = 20.dp,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
-    )
-}
-
-/**
  * An information card displayed at the bottom of settings sub-screens.
  * Matches the design pattern of the "Offline Security" card in AboutScreen.
  */

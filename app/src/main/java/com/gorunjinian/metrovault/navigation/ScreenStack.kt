@@ -24,6 +24,7 @@ enum class Route(val opensSession: Boolean = false) {
     SCAN_PSBT,
     COMPLETE_MNEMONIC,
     ABOUT,
+    SETTINGS,
     SETTINGS_SECURITY,
     SETTINGS_ADVANCED,
     DIFFERENT_ACCOUNTS,

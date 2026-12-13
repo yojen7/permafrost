@@ -28,8 +28,6 @@ import androidx.compose.ui.unit.dp
  * export and settings menus. Destructive entries (delete, reveal seed) pass
  * `iconTint = MaterialTheme.colorScheme.error`, optionally with a matching
  * [descriptionColor].
- *
- * [SettingsSectionCard] is the same card with the roomier settings styling.
  */
 @Composable
 fun ActionCard(

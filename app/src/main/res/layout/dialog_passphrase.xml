@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The body of a PassphraseDialog: why the last passphrase was refused, the field, what is wrong
+     with what is typed, and the fingerprint it gives -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/passphrase_refusal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/space_4"
+        android:textAppearance="@style/TextAppearance.Permafrost.Error"
+        android:visibility="gone" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/space_1"
+        android:labelFor="@+id/passphrase_field"
+        android:text="@string/passphrase"
+        android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+        android:id="@+id/passphrase_field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:imeOptions="actionDone" />
+
+    <TextView
+        android:id="@+id/passphrase_problem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="@style/TextAppearance.Permafrost.Error"
+        android:visibility="gone" />
+
+    <!-- Kept in the layout while hidden, so the dialog does not jump as typing starts -->
+    <LinearLayout
+        android:id="@+id/passphrase_fingerprint_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_3"
+        android:orientation="horizontal"
+        android:visibility="invisible">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/fingerprint"
+            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+        <TextView
+            android:id="@+id/passphrase_fingerprint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Permafrost.MonoStrong" />
+    </LinearLayout>
+</LinearLayout>

@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.navigation
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.lifecycleScope
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
@@ -15,6 +14,7 @@ import com.gorunjinian.metrovault.feature.home.HomeScreen
 import com.gorunjinian.metrovault.feature.settings.AboutScreen
 import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
 import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
+import com.gorunjinian.metrovault.feature.settings.SettingsScreen
 import com.gorunjinian.metrovault.feature.transaction.SignScreen
 import com.gorunjinian.metrovault.feature.wallet.create.CompleteMnemonicScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
@@ -105,24 +105,29 @@ class AppScreens(
         }
     )
 
-    private fun home(): Screen = compose(Route.HOME) {
+    private fun home(): Screen = HomeScreen(
+        wallet = wallet,
+        dialogs = stack.dialogs,
         // Wipe wallet keys from memory when returning to Home (security)
-        LaunchedEffect(Unit) {
-            session.onHomeOpened()
-        }
-        HomeScreen(
-            wallet = wallet,
-            userPreferencesRepository = preferences,
-            onWalletOpened = { stack.push(walletDetails()) },
-            onImportWallet = { stack.push(importWallet()) },
-            // The lock button has ended the session; Unlock is opened here, not by the gate
-            onLock = { stack.resetTo(unlock()) },
-            onCompleteMnemonic = { stack.push(completeMnemonic()) },
-            onSecuritySettings = { stack.push(securitySettings()) },
-            onAdvancedSettings = { stack.push(advancedSettings()) },
-            onAbout = { stack.push(about()) }
-        )
-    }
+        onHomeOpened = session::onHomeOpened,
+        onWalletOpened = { stack.push(walletDetails()) },
+        onImportWallet = { stack.push(importWallet()) },
+        onSettings = { stack.push(settings()) },
+        // The lock button has ended the session; Unlock is opened here, not by the gate
+        onLock = { stack.resetTo(unlock()) },
+    )
+
+    // Change password, Keep screen on and Delete all wallets open the screens that hold them until
+    // they are dialogs of this one
+    private fun settings(): Screen = SettingsScreen(
+        preferences = preferences,
+        onBack = ::back,
+        onChangePassword = { stack.push(securitySettings()) },
+        onKeepScreenOn = { stack.push(securitySettings()) },
+        onCalculateLastWord = { stack.push(completeMnemonic()) },
+        onDeleteAllWallets = { stack.push(advancedSettings()) },
+        onAbout = { stack.push(about()) },
+    )
 
     private fun importWallet(): Screen = compose(Route.IMPORT_WALLET) {
         ImportWalletScreen(

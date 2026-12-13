@@ -1,436 +1,131 @@
 package com.gorunjinian.metrovault.feature.home
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.launch
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalView
+import android.content.Context
 import android.view.HapticFeedbackConstants
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.togetherWith
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.TextView
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
+import com.gorunjinian.metrovault.core.ui.dialogs.BusyDialog
+import com.gorunjinian.metrovault.core.ui.dialogs.PassphraseDialog
+import com.gorunjinian.metrovault.core.ui.dialogs.PassphrasePromptState
+import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
+import com.gorunjinian.metrovault.core.ui.views.SecureDialog
+import com.gorunjinian.metrovault.core.ui.views.TopBar
+import com.gorunjinian.metrovault.core.ui.views.padForSystemBars
+import com.gorunjinian.metrovault.data.model.DerivationPaths
+import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.feature.settings.SettingsContent
-import com.gorunjinian.metrovault.feature.wallet.list.WalletsListContent
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-
-
-enum class BottomNavTab {
-    WALLETS, SETTINGS
-}
-
-@SuppressLint("LocalContextResourcesRead")
-
-@Composable
-fun HomeScreen(
-    wallet: Wallet,
-    userPreferencesRepository: UserPreferencesRepository,
-    onWalletOpened: () -> Unit,
-    onImportWallet: () -> Unit,
-    onLock: () -> Unit,
-    onCompleteMnemonic: () -> Unit,
-    onSecuritySettings: () -> Unit,
-    onAdvancedSettings: () -> Unit,
-    onAbout: () -> Unit
-) {
-    var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.WALLETS) }
-
-    // Height of the floating FAB + nav bar overlay (including the system navigation bar inset),
-    // measured so page content can scroll fully clear of it
-    var floatingBarHeightPx by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val floatingBarHeight = if (floatingBarHeightPx > 0) {
-        with(density) { floatingBarHeightPx.toDp() }
-    } else {
-        160.dp // Until the first measurement
-    }
-    // Content scrolls behind the floating bar, so the padding goes inside the lists
-    // (contentPadding) rather than shrinking their viewport
-    val pageContentPadding = PaddingValues(
-        start = 16.dp,
-        end = 16.dp,
-        top = 8.dp,
-        bottom = floatingBarHeight + 16.dp
-    )
-
-    // FIX: Observe loading state for UI feedback (Bug #3 & #4)
-    val isLoading by wallet.isLoading.collectAsState()
-    
-    // Edit mode state for wallet list
-    var isEditMode by remember { mutableStateOf(false) }
-
-    val pagerState = rememberPagerState(
-        pageCount = { 2 },
-        initialPage = when (selectedTab) {
-            BottomNavTab.WALLETS -> 0
-            BottomNavTab.SETTINGS -> 1
-        }
-    )
-
-    // Coroutine scope for tab navigation
-    val scope = rememberCoroutineScope()
-    
-    // View for haptic feedback
-    val view = LocalView.current
-
-    // OPTIMIZATION: Cache lambda callbacks to prevent recreation during swipe
-    // These lambdas capture stable references and don't change during normal operation
-    val onWalletClickCallback = remember<(String) -> Unit>(wallet, onWalletOpened, scope) {
-        { walletId ->
-            scope.launch {
-                val loaded = wallet.openWallet(walletId)
-                if (loaded) {
-                    onWalletOpened()
-                }
-            }
-        }
-    }
-
-
-    // Sync pager to selectedTab on configuration change/rotation
-    // This ensures the pager shows the correct page even if rememberPagerState
-    // couldn't restore its state properly
-    LaunchedEffect(Unit) {
-        val expectedPage = when (selectedTab) {
-            BottomNavTab.WALLETS -> 0
-            BottomNavTab.SETTINGS -> 1
-        }
-        if (pagerState.currentPage != expectedPage) {
-            pagerState.scrollToPage(expectedPage)
-        }
-    }
-
-    // Sync tab selection with pager - use settledPage to avoid recomposition during swipe
-    // settledPage only updates after the swipe animation completes, preventing mid-animation jank
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }.collect { page ->
-            val targetTab = when (page) {
-                0 -> BottomNavTab.WALLETS
-                1 -> BottomNavTab.SETTINGS
-                else -> BottomNavTab.WALLETS
-            }
-            if (selectedTab != targetTab) {
-                selectedTab = targetTab
-            }
-        }
-    }
-
-    // Show loading dialog when wallet is being opened
-    if (isLoading) {
-        LoadingDialog()
-    }
-    
-    // Handle back gesture/button to exit edit mode
-    BackHandler(enabled = isEditMode) {
-        isEditMode = false
-    }
-    
-    // Exit edit mode when switching away from Wallets tab
-    LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage != 0 && isEditMode) {
-            isEditMode = false
-        }
-    }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background, // Use normal background
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = "Permafrost",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = "Permafrost",
-                        modifier = Modifier
-                            .padding(start = 12.dp)
-                            .size(28.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                },
-                actions = {
-                    // Edit button - only on Wallets tab
-                    if (pagerState.currentPage == 0) {
-                        IconButton(onClick = { isEditMode = !isEditMode }) {
-                            Icon(
-                                painter = painterResource(
-                                    if (isEditMode) R.drawable.ic_check else R.drawable.ic_edit
-                                ),
-                                contentDescription = if (isEditMode) "Done Editing" else "Edit Wallets",
-                                modifier = if (isEditMode) Modifier.size(28.dp) else Modifier
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                )
-            )
-        }
-        // No bottomBar or floatingActionButton - we overlay them together
-    ) { padding ->
-        Box(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            // Main content with top padding only, extending to bottom
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = padding.calculateTopPadding()),
-                key = { it },
-                beyondViewportPageCount = 1,
-                // Disable swiping in edit mode to prevent accidental page changes
-                userScrollEnabled = !isEditMode
-            ) { page ->
-                // Pages fill the screen down to the bottom edge; each list clears the floating
-                // nav through pageContentPadding
-                Box(modifier = Modifier.fillMaxSize()) {
-                    when (page) {
-                        0 -> WalletsListContent(
-                            wallet = wallet,
-                            isEditMode = isEditMode,
-                            contentPadding = pageContentPadding,
-                            onWalletClick = onWalletClickCallback
-                        )
-                        1 -> SettingsContent(
-                            contentPadding = pageContentPadding,
-                            onSecuritySettings = onSecuritySettings,
-                            onAdvancedSettings = onAdvancedSettings,
-                            onCompleteMnemonic = onCompleteMnemonic,
-                            onAbout = onAbout
-                        )
-                    }
-                }
-            }
-            
-            // Floating bottom area: FAB + Navigation bar stacked vertically
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .onSizeChanged { floatingBarHeightPx = it.height }
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Add pill above the nav bar - centered over lock button (hidden in edit mode). A
-                // vault holds one wallet, so it shows only while the vault is empty
-                val vaultWallets by wallet.wallets.collectAsState()
-                val canShowFab = pagerState.currentPage == 0 && vaultWallets.isEmpty()
-
-                // Determine what to show: FAB, Info message, or nothing
-                // Using a sealed approach with AnimatedContent for smooth crossfade
-                val fabState = when {
-                    isEditMode && pagerState.currentPage == 0 -> "edit_info"
-                    canShowFab && !isEditMode -> "fab"
-                    else -> "none"
-                }
-                
-                androidx.compose.animation.AnimatedContent(
-                    targetState = fabState,
-                    transitionSpec = {
-                        androidx.compose.animation.fadeIn(
-                            animationSpec = androidx.compose.animation.core.tween(200)
-                        ) togetherWith androidx.compose.animation.fadeOut(
-                            animationSpec = androidx.compose.animation.core.tween(200)
-                        ) using androidx.compose.animation.SizeTransform(clip = false)
-                    },
-                    label = "fab_edit_crossfade"
-                ) { state ->
-                    when (state) {
-                        "edit_info" -> {
-                            Surface(
-                                modifier = Modifier
-                                    .padding(bottom = 12.dp)
-                                    .padding(horizontal = 8.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                tonalElevation = 2.dp
-                            ) {
-                                Text(
-                                    text = buildAnnotatedString {
-                                        append("Tap the ")
-                                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                            append("wallet")
-                                        }
-                                        append(" card to rename")
-                                    },
-                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                            }
-                        }
-                        "fab" -> {
-                            HomeActionPill(
-                                onAdd = onImportWallet,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-                        }
-                        else -> {
-                            // Empty spacer the pill's height, so page padding doesn't change
-                            Spacer(modifier = Modifier.height(HomeActionPillHeight + 12.dp))
-                        }
-                    }
-                }
-                
-                // Floating pill-shaped bottom navigation bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Wallets Tab
-                    NavigationBarItem(
-                        selected = selectedTab == BottomNavTab.WALLETS,
-                        onClick = {
-                            if (pagerState.currentPage != 0) {
-                                selectedTab = BottomNavTab.WALLETS
-                                scope.launch { pagerState.animateScrollToPage(0) }
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_wallet),
-                                contentDescription = "Wallets"
-                            )
-                        },
-                        label = { Text("Wallets") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    
-                    // Left divider
-                    VerticalDivider(
-                        modifier = Modifier.height(32.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    
-                    // Lock button in center
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .size(56.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .pointerInput(Unit) {
-                                detectTapGestures(
-                                    onTap = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                        wallet.emergencyWipe()
-                                        onLock()
-                                    }
-                                )
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_lock),
-                            contentDescription = "Lock",
-                            modifier = Modifier.size(28.dp),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                    
-                    // Right divider
-                    VerticalDivider(
-                        modifier = Modifier.height(32.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    
-                    // Settings Tab
-                    NavigationBarItem(
-                        selected = selectedTab == BottomNavTab.SETTINGS,
-                        onClick = {
-                            if (pagerState.currentPage != 1) {
-                                selectedTab = BottomNavTab.SETTINGS
-                                scope.launch { pagerState.animateScrollToPage(1) }
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_settings),
-                                contentDescription = "Settings"
-                            )
-                        },
-                        label = { Text("Settings") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
+import com.gorunjinian.metrovault.feature.auth.screenScope
+import com.gorunjinian.metrovault.navigation.Route
+import com.gorunjinian.metrovault.navigation.Screen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
- * Loading dialog shown while wallet is being decrypted and loaded.
- * Provides visual feedback during the PBKDF2 key derivation process.
+ * Home: the vault's one wallet as a card, or the way to import one while the vault is empty, under
+ * a bar with Settings and Lock. The same in every session: nothing on it depends on which vault
+ * is open.
+ *
+ * Tapping the card opens the wallet: its passphrase is asked for first when it has one
+ * ([PassphraseDialog]), then its keys are loaded, behind "Opening wallet…" ([BusyDialog]).
+ *
+ * Home works only while it is the screen on display: what it watches, what it has asked for and
+ * its dialogs all go when another screen covers it or it leaves the stack.
+ *
+ * @param onHomeOpened Home is on display: nothing of an opened wallet is to stay in memory
+ * @param onLock the lock button has ended the session; Unlock is next
  */
-@Composable
-fun LoadingDialog() {
-    Dialog(
-        onDismissRequest = { /* Cannot dismiss */ },
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false
-        )
-    ) {
-        Card(
-            modifier = Modifier
-                .padding(16.dp),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(48.dp),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Loading wallet...",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+class HomeScreen(
+    private val wallet: Wallet,
+    private val dialogs: DialogRegistry,
+    private val onHomeOpened: () -> Unit,
+    private val onWalletOpened: () -> Unit,
+    private val onImportWallet: () -> Unit,
+    private val onSettings: () -> Unit,
+    private val onLock: () -> Unit,
+) : Screen(Route.HOME) {
+
+    private lateinit var page: View
+
+    // Set while Home is on display
+    private var scope: CoroutineScope? = null
+    private var passphrase: PassphrasePromptState? = null
+    private var prompt: SecureDialog? = null
+    private var busy: SecureDialog? = null
+    private var opening: Job? = null
+
+    override fun createView(context: Context): View {
+        page = LayoutInflater.from(context).inflate(R.layout.screen_home, null)
+        page.findViewById<TopBar>(R.id.home_bar).apply {
+            title = context.getString(R.string.app_name)
+            addAction(R.drawable.ic_settings, context.getString(R.string.settings), onSettings)
+            addAction(R.drawable.ic_lock, context.getString(R.string.lock)) {
+                page.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                wallet.emergencyWipe()
+                onLock()
             }
         }
+        page.findViewById<View>(R.id.home_import).setOnClickListener { onImportWallet() }
+        page.padForSystemBars()
+        return page
+    }
+
+    override fun onShow() {
+        onHomeOpened()
+        val context = page.context
+        val scope = screenScope().also { scope = it }
+        passphrase = PassphrasePromptState(wallet, scope).also { state ->
+            // Each prompt is its own dialog, so nothing typed for one carries over to the next
+            state.onChange = { asked ->
+                prompt?.dismiss()
+                prompt = asked?.let { PassphraseDialog(context, dialogs, state, it).apply { show() } }
+            }
+        }
+        scope.launch { wallet.wallets.collect { show(it.firstOrNull()) } }
+        scope.launch {
+            wallet.isLoading.collect { loading ->
+                busy?.dismiss()
+                busy = if (loading) {
+                    BusyDialog(context, dialogs, context.getString(R.string.opening_wallet)).apply { show() }
+                } else null
+            }
+        }
+    }
+
+    /** The vault's wallet (a vault holds one), or the empty state when there is none. */
+    private fun show(item: WalletMetadata?) {
+        val card = page.findViewById<View>(R.id.home_wallet)
+        card.visibility = if (item == null) View.GONE else View.VISIBLE
+        page.findViewById<View>(R.id.home_empty).visibility = if (item == null) View.VISIBLE else View.GONE
+        if (item == null) return
+        page.findViewById<TextView>(R.id.home_wallet_name).text = item.name
+        page.findViewById<TextView>(R.id.home_wallet_fingerprint).text = item.masterFingerprint.uppercase()
+        page.findViewById<View>(R.id.home_wallet_testnet).visibility =
+            if (DerivationPaths.isTestnet(item.derivationPath)) View.VISIBLE else View.GONE
+        card.setOnClickListener { open(item) }
+    }
+
+    /** Asks for the passphrase when the wallet needs one, then loads the keys and moves on. */
+    private fun open(item: WalletMetadata) {
+        val scope = scope ?: return
+        // One opening at a time: a second tap while the keys load opens nothing more
+        if (opening?.isActive == true) return
+        passphrase?.open(item) {
+            opening = scope.launch { if (wallet.openWallet(item.id)) onWalletOpened() }
+        }
+    }
+
+    override fun onHide() {
+        scope?.cancel()
+        scope = null
+        passphrase = null
+        opening = null
+        prompt?.dismiss()
+        prompt = null
+        busy?.dismiss()
+        busy = null
     }
 }
