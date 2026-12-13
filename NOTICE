@@ -111,3 +111,19 @@ with its own copyright line. bcur-kotlin's NOTICE:
   By David Blackman and Sebastiano Vigna
   Released to the public domain
   http://xoshiro.di.unimi.it/
+
+Permafrost contains code from secp256k1-kmp, by ACINQ
+(https://github.com/ACINQ/secp256k1-kmp): the Kotlin and Java wrapper and the
+JNI C glue of release 0.26.0 (tag v0.26.0, commit
+9f6c8564828e9e6df560bf874ed70fe0bd2c6dc2) for libsecp256k1, in
+app/src/secp256k1/. secp256k1-kmp is licensed under the Apache License,
+Version 2.0; its text is in LICENSE-APACHE-2.0.txt. Each file that has a
+copyright and license header keeps it. The history of this repository has the
+release's files as they were and each change since.
+
+Permafrost's native library holds libsecp256k1, by Pieter Wuille and the
+libsecp256k1 contributors (https://github.com/bitcoin-core/secp256k1), at
+commit a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544, the commit secp256k1-kmp
+0.26.0 builds. libsecp256k1 is licensed under the MIT License; its text, with
+libsecp256k1's copyright notice, is in LICENSE-MIT-libsecp256k1.txt (the
+commit's COPYING file).

@@ -1,2 +1,4 @@
 # Shell scripts must stay LF so they run in Linux CI containers.
 *.sh text eol=lf
+# Imported third-party source (secp256k1-kmp, libsecp256k1) is kept byte for byte.
+app/src/secp256k1/** -text
