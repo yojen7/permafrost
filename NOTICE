@@ -124,6 +124,8 @@ release's files as they were and each change since.
 Permafrost's native library holds libsecp256k1, by Pieter Wuille and the
 libsecp256k1 contributors (https://github.com/bitcoin-core/secp256k1), at
 commit a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544, the commit secp256k1-kmp
-0.26.0 builds. libsecp256k1 is licensed under the MIT License; its text, with
+0.26.0 builds. The whole tree of that commit is in
+app/src/secp256k1/libsecp256k1/, unmodified: no file of it is changed, added
+or left out. libsecp256k1 is licensed under the MIT License; its text, with
 libsecp256k1's copyright notice, is in LICENSE-MIT-libsecp256k1.txt (the
 commit's COPYING file).
