@@ -1,9 +1,12 @@
 package com.gorunjinian.metrovault.bitcoin
 
+import com.gorunjinian.metrovault.data.model.OutputSigningRefusal
 import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
 import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.PublicKey
+import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
 import fr.acinq.bitcoin.psbt.KeyPathWithMaster
 import fr.acinq.bitcoin.psbt.Psbt
@@ -17,8 +20,9 @@ import org.junit.Test
  * An output the PSBT passes off as this wallet's (M1), or one that pays this wallet at address
  * index 2000 or more (M2), stops the whole transaction, at review (the signing gate, as
  * `Wallet.signingRefusal` asks it) and again at signing (`PsbtSigner`, which then signs nothing),
- * and the review flags that same output. On copies of KAT kat-06 ([Kat06]) for the testnet wallet
- * of the test mnemonic; kat-06 itself signs.
+ * and the review flags that same output (`PsbtOutputClassifier.classify`, as
+ * `Wallet.classifyPsbtOutputs` calls it, from the same master key and scope). On copies of KAT
+ * kat-06 ([Kat06]) for the testnet wallet of the test mnemonic; kat-06 itself signs.
  */
 class OutputRefusalGateTest {
 
@@ -154,5 +158,159 @@ class OutputRefusalGateTest {
         val row = Kat06.review(deep)[1]
         assertTrue(!row.isOurAddress && !row.untrackedIndex && !row.claimMismatch)
         assertNull(row.addressLabel)
+    }
+
+    // ==================== Entries a coordinator can write ====================
+
+    /**
+     * The review flags exactly the outputs the gate refuses, as the gate refuses them: "NOT YOURS"
+     * for a false claim, the untracked flag for an index past the bound.
+     */
+    private fun assertReviewAgrees(psbt: Psbt) {
+        val refused = Kat06.gate(psbt)?.outputs.orEmpty()
+        Kat06.review(psbt).forEachIndexed { index, row ->
+            val claim = refused.any { it is OutputSigningRefusal.ClaimMismatch && it.outputIndex == index }
+            val untracked = refused.any { it is OutputSigningRefusal.UntrackedIndex && it.outputIndex == index }
+            assertEquals("output #$index: NOT YOURS", claim, row.claimMismatch)
+            assertEquals("output #$index: untracked", untracked, row.untrackedIndex)
+        }
+    }
+
+    /** An entry naming this seed's [key] at [path] (any path), under this seed's fingerprint. */
+    private fun entry(key: PublicKey, path: KeyPath): Pair<PublicKey, KeyPathWithMaster> = key to KeyPathWithMaster(Kat06.fingerprint, path)
+
+    private fun path(vararg below: Long): KeyPath = Kat06.accountPath.append(below.toList())
+
+    @Test
+    fun aTrueEntryBesideAFalseOneProvesTheOutput() {
+        // Change #5, declared twice: truly, and as change key 1/0, which it doesn't pay; in either order
+        val key = Kat06.key(1, 5)
+        val falseEntry = entry(Kat06.key(1, 0), path(1, 0))
+        val trueEntry = entry(key, path(1, 5))
+        for (entries in listOf(mapOf(falseEntry, trueEntry), mapOf(trueEntry, falseEntry))) {
+            val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), entries)
+            assertNull(refusal(psbt))
+            assertEquals("CHANGE #5", Kat06.review(psbt)[1].addressLabel)
+            assertReviewAgrees(psbt)
+        }
+    }
+
+    @Test
+    fun aTrueEntryBesideAFalseOneProvesAnIndexTheScanCannotReach() {
+        // Change #2500: only the true entry can place it, so a false entry read first must not
+        // decide; the output is then refused as untracked, not as a false claim
+        val key = Kat06.key(1, 2_500)
+        val falseEntry = entry(Kat06.key(1, 0), path(1, 0))
+        val trueEntry = entry(key, path(1, 2_500))
+        for (entries in listOf(mapOf(falseEntry, trueEntry), mapOf(trueEntry, falseEntry))) {
+            val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), entries)
+            assertEquals(untracked("change address #2500"), refusal(psbt))
+            assertEquals("CHANGE #2500", Kat06.review(psbt)[1].addressLabel)
+            assertReviewAgrees(psbt)
+        }
+    }
+
+    @Test
+    fun twoFalseEntriesOnOneOutputAreAFalseClaim() {
+        val psbt = Kat06.withOutput(
+            1, Script.pay2wpkh(Kat06.stranger), mapOf(entry(Kat06.key(1, 0), path(1, 0)), entry(Kat06.key(1, 1), path(1, 1)))
+        )
+        assertEquals(falseClaim, refusal(psbt))
+        assertTrue(Kat06.review(psbt)[1].claimMismatch)
+        assertReviewAgrees(psbt)
+    }
+
+    @Test
+    fun aHardenedIndexOrBranchIsAFalseClaim() {
+        // The key really is this seed's at that path, but only a private key derives it: no address
+        for (hardened in listOf(path(1, DeterministicWallet.hardened(5)), path(DeterministicWallet.hardened(1), 5))) {
+            val key = Kat06.master.derivePrivateKey(hardened).publicKey
+            val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, hardened)))
+            assertEquals("$hardened", falseClaim, refusal(psbt))
+            assertTrue("$hardened", Kat06.review(psbt)[1].claimMismatch)
+            assertReviewAgrees(psbt)
+        }
+    }
+
+    @Test
+    fun theLargestPathElementIsAFalseClaim() {
+        // m/84'/1'/0'/1/0xFFFFFFFF, the hardened index 2^31 - 1 (PathElementFactsTest)
+        val largest = path(1, 0xFFFF_FFFFL)
+        val key = Kat06.master.derivePrivateKey(largest).publicKey
+        val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, largest)))
+        assertEquals(falseClaim, refusal(psbt))
+        assertReviewAgrees(psbt)
+    }
+
+    @Test
+    fun aPathOneElementShortIsAFalseClaim() {
+        // m/84'/1'/0'/1: the change branch's own key, a true entry, but no address
+        val key = Kat06.accountKey.derivePublicKey(1L).publicKey
+        val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, path(1))))
+        assertEquals(falseClaim, refusal(psbt))
+        assertTrue(Kat06.review(psbt)[1].claimMismatch)
+        assertReviewAgrees(psbt)
+    }
+
+    @Test
+    fun aPathOneElementLongIsAFalseClaim() {
+        // m/84'/1'/0'/1/5/0, a true entry for a key no address has
+        val deeper = Kat06.accountKey.derivePublicKey(listOf(1L, 5L, 0L)).publicKey
+        val consistent = Kat06.withOutput(1, Script.pay2wpkh(deeper), mapOf(entry(deeper, path(1, 5, 0))))
+        assertEquals(falseClaim, refusal(consistent))
+        assertReviewAgrees(consistent)
+
+        // Change #2500's key, declared one element deeper than it is: the path is no address
+        // path, so the entry proves nothing, and the scan doesn't reach #2500
+        val key = Kat06.key(1, 2_500)
+        val misplaced = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, path(1, 2_500, 0))))
+        assertEquals(falseClaim, refusal(misplaced))
+        assertTrue(Kat06.review(misplaced)[1].claimMismatch)
+        assertReviewAgrees(misplaced)
+    }
+
+    @Test
+    fun branch2IsAFalseClaim() {
+        // m/84'/1'/0'/2/5: the account's key there, a true entry, but on neither branch
+        val key = Kat06.accountKey.derivePublicKey(listOf(2L, 5L)).publicKey
+        val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, path(2, 5))))
+        assertEquals(falseClaim, refusal(psbt))
+        assertReviewAgrees(psbt)
+    }
+
+    @Test
+    fun theSameScriptTwiceWithATrueEntryAndAFalseOne() {
+        // Both outputs pay change #5; one says so, the other names change key 1/0. The false one is
+        // placed by the scan, which keys what it finds by script: both are this wallet's #5
+        val key = Kat06.key(1, 5)
+        val trueEntry = mapOf(entry(key, path(1, 5)))
+        val falseEntry = mapOf(entry(Kat06.key(1, 0), path(1, 0)))
+        for ((first, second) in listOf(trueEntry to falseEntry, falseEntry to trueEntry)) {
+            val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), second, base = Kat06.withOutput(0, Script.pay2wpkh(key), first))
+            assertNull(refusal(psbt))
+            assertEquals(listOf("CHANGE #5", "CHANGE #5"), Kat06.review(psbt).map { it.addressLabel })
+            assertReviewAgrees(psbt)
+        }
+    }
+
+    @Test
+    fun ourKeyInAScriptTheWalletDoesNotMakeIsAFalseClaim() {
+        // A true entry for change #5, but the output pays that key as P2PKH or P2SH-P2WPKH: no
+        // address of this wallet, whose scan looks for P2WPKH only
+        val key = Kat06.key(1, 5)
+        for (script in listOf(Script.pay2pkh(key), Script.pay2sh(Script.pay2wpkh(key)))) {
+            val psbt = Kat06.withOutput(1, script, Kat06.claim(key, 1, 5))
+            assertEquals(falseClaim, refusal(psbt))
+            assertTrue(Kat06.review(psbt)[1].claimMismatch)
+            assertReviewAgrees(psbt)
+        }
+    }
+
+    @Test
+    fun aZeroValueOutputWithAFalseEntryIsAFalseClaim() {
+        val psbt = Kat06.withOutput(1, Script.pay2wpkh(Kat06.stranger), Kat06.claim(Kat06.key(1, 0), 1, 0), amount = Satoshi(0))
+        assertEquals(falseClaim, refusal(psbt))
+        assertTrue(Kat06.review(psbt)[1].claimMismatch)
+        assertReviewAgrees(psbt)
     }
 }
