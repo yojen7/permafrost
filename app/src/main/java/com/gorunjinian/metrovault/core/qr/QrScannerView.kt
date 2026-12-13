@@ -38,8 +38,9 @@ import kotlin.math.min
  *
  * [onCode] gets the text of each code decoded while the camera runs, on the main thread. A code
  * held in view is reported again with each frame that reads it. [onUnavailable] is called, on the
- * main thread, when the camera can't be opened, whatever it threw (no permission, a camera in use
- * or disabled, a driver's own error): nothing is shown then, and the screen says so.
+ * main thread, when the camera can't be opened: there is no back camera, or it threw (no
+ * permission, a camera in use or disabled, a driver's own error). Nothing is shown then, and the
+ * screen says so.
  */
 class QrScannerView(
     context: Context,
@@ -91,14 +92,15 @@ class QrScannerView(
             val id = manager.cameraIdList.firstOrNull {
                 manager.getCameraCharacteristics(it)[CameraCharacteristics.LENS_FACING] ==
                     CameraMetadata.LENS_FACING_BACK
-            } ?: return
+            } ?: throw IllegalStateException("no back camera")
             val camera = manager.getCameraCharacteristics(id)
-            val formats = camera[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP] ?: return
+            val formats = camera[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]
+                ?: throw IllegalStateException("no stream configurations")
             val previewSizes = formats.getOutputSizes(SurfaceTexture::class.java).toSet()
             // The preview and the analysed frames are one size, so they show the same field of view
             val size = formats.getOutputSizes(ImageFormat.YUV_420_888)
                 .filter { it in previewSizes && it.width <= 1920 && it.height <= 1080 }
-                .maxByOrNull { it.width * it.height } ?: return
+                .maxByOrNull { it.width * it.height } ?: throw IllegalStateException("no frame size")
             val autofocus = CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE in
                 (camera[CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES] ?: IntArray(0))
             val orientation = camera[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0
@@ -107,7 +109,8 @@ class QrScannerView(
             fit(size, orientation)
             scan = Scan(Surface(texture), size, orientation, autofocus).also { it.open(manager, id) }
         } catch (_: Exception) {
-            // Whatever the camera threw, it is not a reason to stop the app
+            // Whatever the camera threw, it is not a reason to stop the app. A device with no back
+            // camera, or one that offers no frames to read, ends here too
             close()
             wanted = false
             context.mainExecutor.execute(onUnavailable)
