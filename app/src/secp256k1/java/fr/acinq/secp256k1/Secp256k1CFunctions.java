@@ -1,3 +1,6 @@
+// Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): one native
+// method more, secp256k1_context_randomize.
+
 package fr.acinq.secp256k1;
 
 public class Secp256k1CFunctions {
@@ -52,6 +55,13 @@ public class Secp256k1CFunctions {
     public static native long secp256k1_context_create(int flags);
 
     public static native void secp256k1_context_destroy(long ctx);
+
+    /**
+     * Permafrost's addition: libsecp256k1's secp256k1_context_randomize, which blinds the context's
+     * secret-key multiplications with a 32-byte seed. Call it on a context no other thread uses
+     * yet. Returns 1, or 0 if the context could not be randomized.
+     */
+    public static native int secp256k1_context_randomize(long ctx, byte[] seed32);
 
     public static native int secp256k1_ec_seckey_verify(long ctx, byte[] seckey);
 

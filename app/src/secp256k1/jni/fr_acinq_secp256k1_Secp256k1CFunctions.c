@@ -4,6 +4,8 @@
  * a keypair, a tweak, an ECDH output, a MuSig secret nonce or session randomness) is wiped with
  * wipe() before the function returns, on the error paths too. A function reads its secret
  * arguments after its public ones, so that nothing secret is held when a public one is refused.
+ * One function more, secp256k1_context_randomize, which Secp256k1Context calls once on the
+ * context it creates.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -204,6 +206,28 @@ static inline int get_signature(JNIEnv* penv, const secp256k1_context* ctx, jbyt
         return 0;
     }
     return 1;
+}
+
+/*
+ * Class:     fr_acinq_secp256k1_Secp256k1CFunctions
+ * Method:    secp256k1_context_randomize
+ * Signature: (J[B)I
+ *
+ * Blinds the context with the caller's 32 random bytes (secp256k1_context_randomize). It needs
+ * exclusive access to the context, like secp256k1_context_set_illegal_callback above: the caller
+ * runs it before the context is shared. Returns libsecp256k1's result, 1 or 0.
+ */
+JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1context_1randomize(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseed32)
+{
+    secp256k1_context* ctx = (secp256k1_context*)jctx;
+    unsigned char seed32[32];
+    int result = 0;
+
+    CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
+    if (!get_bytes32(penv, jseed32, seed32, "seed")) return 0;
+    result = secp256k1_context_randomize(ctx, seed32);
+    wipe(seed32, sizeof(seed32));
+    return result;
 }
 
 /*

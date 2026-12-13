@@ -13,7 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): the context
+// is randomized when it is created.
+
 package fr.acinq.secp256k1
+
+import java.security.SecureRandom
 
 /**
  * This class holds the secp256k1 context reference used in JNI code
@@ -21,7 +26,33 @@ package fr.acinq.secp256k1
 public object Secp256k1Context {
     //static initializer
     @JvmStatic
-    private val context: Long = Secp256k1CFunctions.secp256k1_context_create(Secp256k1CFunctions.SECP256K1_CONTEXT_SIGN or Secp256k1CFunctions.SECP256K1_CONTEXT_VERIFY)
+    private val context: Long = createRandomized()
+
+    /**
+     * The one context, created and then randomized as libsecp256k1's header recommends
+     * (secp256k1_context_randomize): every secret-key multiplication (public key from secret key,
+     * signing) then runs on values blinded by a secret this process alone holds, which protects
+     * the key against side-channel analysis. The results are the same bytes as without it.
+     *
+     * The seed is 32 bytes from the platform's secure random generator ([SecureRandom]). It goes
+     * to C as a JNI byte array; the glue copies it to its stack, gives it to libsecp256k1 and
+     * wipes its copy, and the array is zeroed here. This runs once, in this object's initializer,
+     * before any other thread can have the context. A context that can't be randomized is not
+     * used: 0 comes back, and [getContext] throws.
+     */
+    private fun createRandomized(): Long {
+        val ctx = Secp256k1CFunctions.secp256k1_context_create(Secp256k1CFunctions.SECP256K1_CONTEXT_SIGN or Secp256k1CFunctions.SECP256K1_CONTEXT_VERIFY)
+        if (ctx == 0L) return 0L
+        val seed = ByteArray(32)
+        try {
+            SecureRandom().nextBytes(seed)
+            if (Secp256k1CFunctions.secp256k1_context_randomize(ctx, seed) == 1) return ctx
+        } finally {
+            seed.fill(0)
+        }
+        Secp256k1CFunctions.secp256k1_context_destroy(ctx)
+        return 0L
+    }
 
     @JvmStatic
     public fun getContext(): Long = if (context != 0L) context else throw Secp256k1Exception("cannot create secp256k1 context") // context can be NULL if there is no memory available
