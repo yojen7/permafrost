@@ -1,244 +1,110 @@
 package com.gorunjinian.metrovault.feature.wallet.details
 
-import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.core.ui.components.ActionCard
-import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
+import com.gorunjinian.metrovault.core.ui.views.Card
+import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
+import com.gorunjinian.metrovault.core.ui.views.TopBar
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.data.model.WalletFeature
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
+import com.gorunjinian.metrovault.navigation.Route
+import com.gorunjinian.metrovault.navigation.Screen
 
-@Composable
-fun WalletDetailsScreen(
-    wallet: Wallet,
-    userPreferencesRepository: UserPreferencesRepository,
-    onOpenFeature: (WalletFeature) -> Unit,
-    onLock: () -> Unit,
-    onBack: () -> Unit
-) {
-    val view = LocalView.current
-    
-    // Collect wallets to get the active wallet metadata
-    val wallets by wallet.wallets.collectAsState()
-    val activeWalletId = wallet.getActiveWalletId()
-    val activeWalletMetadata = wallets.find { it.id == activeWalletId }
-    
-    val activeAccountNumber = wallet.getActiveAccountNumber()
-    
-    // Calculate isTestnet early for app bar badge. Both read the open wallet, if there still is one:
-    // the screen can be composed once more after the wallet has gone
-    val derivationPath = wallet.getActiveWalletDerivationPath()
-    val isTestnet = wallet.isActiveWalletTestnet()
+/** The screens Wallet details opens over itself. Renaming is a dialog of its own, not one of them. */
+enum class WalletRow { SIGN, ADDRESSES, EXPORT, ACCOUNTS }
 
-    val scrollState = rememberScrollState()
+/**
+ * Wallet details: the open wallet's facts (address type, the account's path, the master
+ * fingerprint in upper case), the one primary button, "Sign a transaction", and rows for its
+ * addresses, the export, its accounts and its name.
+ *
+ * The keys are in memory while this screen is on the stack; Back goes to Home, which unloads them.
+ * There is no lock button here: Home has it.
+ *
+ * What is shown is read each time the screen comes up, since the screens above it change it (the
+ * account in use, and so the path), and after a rename.
+ */
+class WalletDetailsScreen(
+    private val wallet: Wallet,
+    private val dialogs: DialogRegistry,
+    private val onOpen: (WalletRow) -> Unit,
+    private val onBack: () -> Unit,
+) : Screen(Route.WALLET_DETAILS) {
 
-    Scaffold(
-        topBar = {
-            MetroTopBar(
-                title = wallet.getActiveWalletName(),
-                onBack = onBack,
-                actions = {
-                    // Testnet badge
-                    if (isTestnet) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = "Testnet",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    // Circular container mirrors the home screen's lock button
-                    IconButton(
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            wallet.emergencyWipe()
-                            onLock()
-                        }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_lock),
-                                contentDescription = "Lock",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
-                }
-            )
+    private lateinit var bar: TopBar
+    private lateinit var testnet: View
+    private lateinit var type: TextView
+    private lateinit var path: TextView
+    private lateinit var fingerprint: TextView
+    private lateinit var mismatch: TextView
+    private lateinit var account: TextView
+
+    override fun createView(context: Context): View {
+        bar = topBar(context, "", onBack)
+        testnet = TextView(context, null, 0, R.style.Widget_Permafrost_Badge).apply { setText(R.string.testnet) }
+        bar.addView(testnet, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = context.resources.getDimensionPixelSize(R.dimen.space_2)
+        })
+
+        fun Card.fact(label: Int, appearance: Int): View = addRow(context.getString(label), value = "").also {
+            it.findViewById<TextView>(R.id.row_value).setTextAppearance(appearance)
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Wallet Info Card
-            val walletType = if (isTestnet) "Native SegWit (tb1q...)" else "Native SegWit (bc1...)"
-            val fingerprint = wallet.getMasterFingerprint()
-            
-            // Check for fingerprint mismatch (different passphrase entered)
-            val originalFingerprint = activeWalletMetadata?.masterFingerprint
-            val fingerprintMismatch = fingerprint != null && 
-                                      originalFingerprint != null && 
-                                      fingerprint != originalFingerprint
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Address Type",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        )
-                        Text(
-                            text = walletType,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Derivation Path",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        )
-
-                        // Scroll a long value on a single line.
-                        // padding(start) before horizontalScroll keeps a fixed gap from the label.
-                        Row(
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .padding(start = 16.dp)
-                                .horizontalScroll(rememberScrollState())
-                        ) {
-                            Text(
-                                text = derivationPath,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                    // Master fingerprint, red when it differs from the stored one
-                    if (fingerprint != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Master Fingerprint",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                            )
-
-                            Text(
-                                text = fingerprint.uppercase(),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (fingerprintMismatch)
-                                    MaterialTheme.colorScheme.error  // RED when mismatch
-                                else
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = "Wallet Operations",
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            ActionCard(
-                icon = R.drawable.ic_qr_code_scanner,
-                title = "Sign PSBT",
-                description = "Scan and sign a transaction",
-                onClick = { onOpenFeature(WalletFeature.SIGN_PSBT) }
-            )
-
-            ActionCard(
-                icon = R.drawable.ic_addresses,
-                title = "View Addresses",
-                description = "Generate and view public addresses",
-                onClick = { onOpenFeature(WalletFeature.VIEW_ADDRESSES) }
-            )
-
-            ActionCard(
-                icon = R.drawable.ic_upload,
-                title = "Export",
-                description = "This account's watch-only descriptor, for Sparrow",
-                onClick = { onOpenFeature(WalletFeature.EXPORT) }
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Advanced",
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            ActionCard(
-                icon = R.drawable.ic_accounts,
-                title = "Different Accounts",
-                description = "Manage BIP-84 account numbers (current: $activeAccountNumber)",
-                onClick = { onOpenFeature(WalletFeature.DIFFERENT_ACCOUNTS) }
-            )
+        val facts = Card(context)
+        type = facts.fact(R.string.wallet_address_type, R.style.TextAppearance_Permafrost_Small).findViewById(R.id.row_value)
+        path = facts.fact(R.string.wallet_path, R.style.TextAppearance_Permafrost_Mono).findViewById(R.id.row_value)
+        val fingerprintRow = facts.fact(R.string.wallet_fingerprint, R.style.TextAppearance_Permafrost_MonoStrong)
+        fingerprint = fingerprintRow.findViewById(R.id.row_value)
+        mismatch = fingerprintRow.findViewById<TextView>(R.id.row_subtitle).apply {
+            setText(R.string.wallet_fingerprint_mismatch)
+            setTextColor(context.getColor(R.color.danger))
         }
+
+        val rows = Card(context)
+        rows.addRow(context.getString(R.string.wallet_addresses)) { onOpen(WalletRow.ADDRESSES) }
+        rows.addRow(context.getString(R.string.wallet_export)) { onOpen(WalletRow.EXPORT) }
+        account = rows.addRow(context.getString(R.string.wallet_accounts), value = "") { onOpen(WalletRow.ACCOUNTS) }
+            .findViewById(R.id.row_value)
+        rows.addRow(context.getString(R.string.wallet_rename)) { rename(context) }
+
+        val column = column(context)
+        column.add(facts, above = R.dimen.space_2)
+        column.add(Button(context).apply {
+            setText(R.string.wallet_sign)
+            setOnClickListener { onOpen(WalletRow.SIGN) }
+        }, above = R.dimen.space_4)
+        column.add(rows, above = R.dimen.space_4)
+        return page(context, bar, scrolling(column))
+    }
+
+    override fun onShow() = refresh()
+
+    private fun refresh() {
+        val context = bar.context
+        val onTestnet = wallet.isActiveWalletTestnet()
+        bar.title = wallet.getActiveWalletName()
+        testnet.visibility = if (onTestnet) View.VISIBLE else View.GONE
+        type.setText(if (onTestnet) R.string.wallet_type_testnet else R.string.wallet_type_mainnet)
+        path.text = wallet.getActiveWalletDerivationPath()
+        account.text = context.getString(R.string.accounts_account, wallet.getActiveAccountNumber())
+
+        // The fingerprint of the keys in memory, red when the stored wallet's is another
+        val shown = wallet.getMasterFingerprint()
+        val stored = wallet.wallets.value.find { it.id == wallet.getActiveWalletId() }?.masterFingerprint
+        val differs = shown != null && stored != null && shown != stored
+        fingerprint.text = shown?.uppercase()
+        fingerprint.setTextColor(context.getColor(if (differs) R.color.danger else R.color.text_primary))
+        mismatch.visibility = if (differs) View.VISIBLE else View.GONE
+    }
+
+    private fun rename(context: Context) {
+        val id = wallet.getActiveWalletId() ?: return
+        RenameWalletDialog(
+            context, dialogs, wallet.getActiveWalletName(),
+            rename = { name -> wallet.renameWallet(id, name) },
+            onRenamed = ::refresh,
+        ).show()
     }
 }

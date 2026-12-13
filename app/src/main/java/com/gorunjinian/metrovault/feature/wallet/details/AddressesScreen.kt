@@ -1,198 +1,166 @@
 package com.gorunjinian.metrovault.feature.wallet.details
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
 import com.gorunjinian.metrovault.R
-import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
-import com.gorunjinian.metrovault.core.ui.util.AddressFormatter
+import com.gorunjinian.metrovault.core.ui.views.SegmentedControl
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.util.WalletConstants
+import com.gorunjinian.metrovault.navigation.Route
+import com.gorunjinian.metrovault.navigation.Screen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Addresses loaded per "Show More" step. */
-private const val BATCH_SIZE = 20
+/** Addresses loaded per "Show 20 more". */
+internal const val ADDRESS_BATCH = 20
 
 /**
- * The loaded part of one chain's address list: indices `0 until addresses.size`. The screen grows
- * it one [BATCH_SIZE] batch at a time.
+ * How many addresses "Show 20 more" adds to a branch that shows [loaded]: a batch, less at the
+ * end, and none once the list has reached the bound. The list ends where the review starts
+ * refusing to pay the wallet (`AddressIndexBound`, index 2,000), so it never offers an address
+ * the app would refuse.
  */
-private data class AddressWindow(val addresses: List<BitcoinAddress> = emptyList()) {
-    val loadedEnd: Int get() = addresses.size
-    val isLoaded: Boolean get() = addresses.isNotEmpty()
+internal fun nextAddressCount(loaded: Int): Int =
+    minOf(ADDRESS_BATCH, WalletConstants.SINGLE_SIG_ADDRESS_GAP - loaded).coerceAtLeast(0)
 
-    /**
-     * Whether "Show More" has anything left to load. The list ends where the review starts refusing
-     * to pay the wallet (`AddressIndexBound`), so it never offers an address the app would refuse.
-     */
-    val canLoadMore: Boolean get() = isLoaded && loadedEnd < WalletConstants.SINGLE_SIG_ADDRESS_GAP
+/**
+ * The open account's addresses: its receive branch or its change branch, twenty at first and
+ * twenty more for each "Show 20 more". Each row is the index and the whole address, in monospace;
+ * tapping one opens it.
+ *
+ * The screen keeps its view while an address covers it, so the branch and the place in the list
+ * are there on the way back.
+ */
+class AddressesScreen(
+    private val wallet: Wallet,
+    private val onBack: () -> Unit,
+    private val onAddress: (BitcoinAddress) -> Unit,
+) : Screen(Route.ADDRESSES) {
 
-    /** Tab-label suffix: the inclusive index range currently loaded, e.g. "0-39". */
-    val rangeLabel: String get() = if (isLoaded) "0-${loadedEnd - 1}" else "…"
-}
+    // Receive (0) and change (1), each as far as it has been loaded
+    private val branches = listOf(ArrayList<BitcoinAddress>(), ArrayList<BitcoinAddress>())
+    private var branch = 0
+    private var scope: CoroutineScope? = null
+    private var loading: Job? = null
+    private lateinit var more: Button
 
-
-@Composable
-fun AddressesScreen(
-    wallet: Wallet,
-    initialTabIndex: Int = 0,
-    onBack: () -> Unit,
-    onAddressSelected: (address: String, index: Int, isChange: Boolean) -> Unit,
-) {
-    var selectedTabIndex by remember { mutableIntStateOf(initialTabIndex) }
-
-    // Sync selectedTabIndex when initialTabIndex changes (e.g., returning from back stack)
-    LaunchedEffect(initialTabIndex) {
-        selectedTabIndex = initialTabIndex
+    private val adapter = object : BaseAdapter() {
+        override fun getCount() = branches[branch].size
+        override fun getItem(position: Int) = branches[branch][position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val row = convertView as? LinearLayout ?: row(parent.context)
+            val address = getItem(position)
+            (row.getChildAt(0) as TextView).text = parent.context.getString(R.string.addresses_index, address.index)
+            (row.getChildAt(1) as TextView).text = address.address
+            return row
+        }
     }
 
-    // Separate windows for receive and change addresses
-    var receiveWindow by remember { mutableStateOf(AddressWindow()) }
-    var changeWindow by remember { mutableStateOf(AddressWindow()) }
-
-    val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
-
-    // Show FAB when scrolled down
-    val showScrollToTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 5 }
+    private fun row(context: Context) = LinearLayout(context, null, 0, R.style.Widget_Permafrost_Row).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        val index = text(context, R.style.TextAppearance_Permafrost_Caption)
+        addView(index, LinearLayout.LayoutParams(resources.getDimensionPixelSize(R.dimen.touch_min), LinearLayout.LayoutParams.WRAP_CONTENT))
+        addView(text(context, R.style.TextAppearance_Permafrost_Mono), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     }
 
-    fun AddressWindow.withMore(isChange: Boolean): AddressWindow {
-        if (isLoaded && !canLoadMore) return this
-        val result = wallet.generateAddresses(
-            count = minOf(BATCH_SIZE, WalletConstants.SINGLE_SIG_ADDRESS_GAP - loadedEnd),
-            offset = loadedEnd,
-            isChange = isChange
-        ) ?: return this
-        return copy(addresses = addresses + result)
-    }
+    override fun createView(context: Context): View {
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val margin = context.resources.getDimensionPixelSize(R.dimen.screen_margin)
+        val gap = context.resources.getDimensionPixelSize(R.dimen.space_2)
+        val list = ListView(context).apply {
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = gap
+            // Each row shows its own pressed state
+            selector = ColorDrawable(Color.TRANSPARENT)
+            setPadding(margin, gap, margin, margin)
+            clipToPadding = false
+            scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
+        }
+        more = Button(context, null, 0, R.style.Widget_Permafrost_Button_Text).apply {
+            setText(R.string.addresses_more)
+            setOnClickListener { loadMore() }
+        }
+        // In a frame, so that the footer takes no room while the button is gone
+        list.addFooterView(FrameLayout(context).apply { addView(more) }, null, false)
+        list.adapter = adapter
+        list.setOnItemClickListener { _, _, position, _ -> branches[branch].getOrNull(position)?.let(onAddress) }
 
-    // The first batch of each chain
-    LaunchedEffect(Unit) {
-        receiveWindow = receiveWindow.withMore(isChange = false)
-        changeWindow = changeWindow.withMore(isChange = true)
-    }
-
-    Scaffold(
-        topBar = {
-            MetroTopBar(
-                title = "Addresses",
-                onBack = onBack
-            )
-        },
-        floatingActionButton = {
-            if (showScrollToTop) {
-                FloatingActionButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            listState.animateScrollToItem(0)
-                        }
-                    }
-                ) {
-                    Icon(painter = painterResource(R.drawable.ic_keyboard_arrow_up), contentDescription = "Scroll to top")
-                }
+        val tabs = SegmentedControl(context).apply {
+            setOptions(listOf(context.getString(R.string.addresses_receive), context.getString(R.string.addresses_change)))
+            onSelect = { index ->
+                branch = index
+                adapter.notifyDataSetChanged()
+                list.setSelection(0)
+                loadFirst()
             }
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            SecondaryTabRow(
-                selectedTabIndex = selectedTabIndex,
-                containerColor = Color.Transparent
-            ) {
-                Tab(
-                    selected = selectedTabIndex == 0,
-                    onClick = { selectedTabIndex = 0 },
-                    text = { Text("Receive (${receiveWindow.rangeLabel})") }
-                )
-                Tab(
-                    selected = selectedTabIndex == 1,
-                    onClick = { selectedTabIndex = 1 },
-                    text = { Text("Change (${changeWindow.rangeLabel})") }
-                )
-            }
-
-            val isChangeTab = selectedTabIndex == 1
-            val window = if (isChangeTab) changeWindow else receiveWindow
-            val loadMore: () -> Unit = {
-                if (isChangeTab) changeWindow = changeWindow.withMore(true)
-                else receiveWindow = receiveWindow.withMore(false)
-            }
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(window.addresses, key = { it.index }) { addressInfo ->
-                    ElevatedCard(
-                        onClick = {
-                            onAddressSelected(addressInfo.address, addressInfo.index, addressInfo.isChange)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.align(Alignment.CenterVertically)
-                            ) {
-                                Text(
-                                    text = "${addressInfo.index}",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = AddressFormatter.formatTruncatedAddress(addressInfo.address),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Not shown until the window is loaded: otherwise it is the sole item on
-                // first composition, and when the addresses arrive above it the keyed
-                // list would keep it in view and open the screen scrolled to the bottom.
-                if (window.canLoadMore) {
-                    item(key = "show_more") {
-                        Button(
-                            onClick = loadMore,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Text("Show More")
-                        }
-                    }
-                }
-            }
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(tabs, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(margin, 0, margin, 0)
+            })
+            addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
+        loadFirst()
+        return page(context, topBar(context, context.getString(R.string.wallet_addresses), onBack), content)
+    }
+
+    /** The first batch of the branch on display, when it has none yet. */
+    private fun loadFirst() {
+        showMore()
+        if (branches[branch].isEmpty()) loadMore()
+    }
+
+    /** Derives the next batch of the branch on display, off the main thread. One batch at a time. */
+    private fun loadMore() {
+        val scope = scope ?: return
+        if (loading?.isActive == true) return
+        val isChange = branch == 1
+        val into = branches[branch]
+        val count = nextAddressCount(into.size)
+        if (count == 0) return
+        loading = scope.launch {
+            more.isEnabled = false
+            val next = withContext(Dispatchers.Default) { wallet.generateAddresses(count, offset = into.size, isChange = isChange) }
+            loading = null
+            if (next.isNullOrEmpty()) {
+                // No wallet is open any more: nothing to show, and nothing to ask again
+                showMore()
+                return@launch
+            }
+            into += next
+            adapter.notifyDataSetChanged()
+            // The other branch may have been chosen meanwhile, and be empty still
+            loadFirst()
+        }
+    }
+
+    /** "Show 20 more" is there while the branch on display has addresses and more to come. */
+    private fun showMore() {
+        val loaded = branches[branch].size
+        more.visibility = if (loaded > 0 && nextAddressCount(loaded) > 0) View.VISIBLE else View.GONE
+        more.isEnabled = loading?.isActive != true
+    }
+
+    override fun onRemoved() {
+        scope?.cancel()
+        scope = null
     }
 }

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wallet screens (step 4 of the Views port): Wallet details, Addresses, an address, Export
+     to Sparrow, Accounts, and their dialogs -->
+<resources>
+    <!-- Wallet details -->
+    <string name="wallet_address_type">Address type</string>
+    <string name="wallet_type_mainnet">Native SegWit (bc1q…)</string>
+    <string name="wallet_type_testnet">Native SegWit (tb1q…)</string>
+    <string name="wallet_path">Path</string>
+    <string name="wallet_fingerprint">Master fingerprint</string>
+    <string name="wallet_fingerprint_mismatch">Doesn\'t match the stored fingerprint</string>
+    <string name="wallet_sign">Sign a transaction</string>
+    <string name="wallet_addresses">Addresses</string>
+    <string name="wallet_export">Export to Sparrow</string>
+    <string name="wallet_accounts">Accounts</string>
+    <string name="wallet_rename">Rename wallet</string>
+    <string name="wallet_name">Name</string>
+    <string name="wallet_rename_save">Save</string>
+    <string name="wallet_rename_failed">Couldn\'t rename the wallet.</string>
+    <!-- Addresses, and one address -->
+    <string name="addresses_receive">Receive</string>
+    <string name="addresses_change">Change</string>
+    <string name="addresses_index">#%1$d</string>
+    <string name="addresses_more">Show 20 more</string>
+    <string name="address_receive_title">Receive address #%1$d</string>
+    <string name="address_change_title">Change address #%1$d</string>
+    <string name="address_qr">Address QR code</string>
+    <!-- Export to Sparrow -->
+    <string name="export_hint">In Sparrow, add this account as a watch-only wallet: New Wallet, then Airgapped Hardware Wallet, then Jade, and scan this QR code. Sparrow then labels the keystore \"Jade\": that is expected.</string>
+    <string name="export_qr">Watch-only wallet QR code</string>
+    <string name="export_failed">The export can\'t be made. Open the wallet again.</string>
+    <string name="export_descriptor">The same as text (output descriptor)</string>
+    <!-- Accounts -->
+    <string name="accounts_hint">All accounts come from the same seed.</string>
+    <string name="accounts_account">Account %1$d</string>
+    <string name="accounts_in_use">In use</string>
+    <string name="accounts_add">Add account</string>
+    <string name="accounts_add_action">Add</string>
+    <string name="accounts_number">Account number (0-99)</string>
+    <string name="accounts_number_invalid">Use a number from 0 to 99</string>
+    <string name="accounts_exists">Account %1$d already exists</string>
+    <string name="accounts_add_failed">Couldn\'t add the account.</string>
+    <string name="accounts_remove">Remove</string>
+    <string name="accounts_remove_title">Remove Account %1$d?</string>
+    <string name="accounts_remove_text">This removes Account %1$d from this wallet. You can add the same account number again later, and any coins on it come back with it.</string>
+    <string name="accounts_remove_failed">Couldn\'t remove the account.</string>
+    <!-- Confirming with the app password -->
+    <string name="confirm_password_title">Enter your password</string>
+    <string name="confirm_password_wrong">Incorrect password</string>
+    <string name="confirm_password_action">Confirm</string>
+</resources>

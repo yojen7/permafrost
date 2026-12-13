@@ -18,11 +18,12 @@ import com.gorunjinian.metrovault.feature.settings.SettingsScreen
 import com.gorunjinian.metrovault.feature.transaction.SignScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
 import com.gorunjinian.metrovault.feature.wallet.create.LastWordScreen
+import com.gorunjinian.metrovault.feature.wallet.details.AccountsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
-import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
-import com.gorunjinian.metrovault.feature.wallet.details.DifferentAccountsScreen
+import com.gorunjinian.metrovault.feature.wallet.details.ExportScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
+import com.gorunjinian.metrovault.feature.wallet.details.WalletRow
 import kotlinx.coroutines.launch
 
 /**
@@ -138,61 +139,36 @@ class AppScreens(
         onImported = { stack.resetTo(home()) }
     )
 
-    private fun walletDetails(): Screen = compose(Route.WALLET_DETAILS) {
-        WalletDetailsScreen(
-            wallet = wallet,
-            userPreferencesRepository = preferences,
-            // Nothing opens when no wallet is open, or for a feature that is no screen
-            onOpenFeature = { feature ->
-                val route = feature.route()
-                if (wallet.getActiveWalletId() != null && route != null) stack.push(walletFeature(route))
-            },
-            onLock = { stack.resetTo(unlock()) },
-            onBack = ::back
-        )
+    private fun walletDetails(): Screen = WalletDetailsScreen(
+        wallet = wallet,
+        dialogs = stack.dialogs,
+        // Nothing opens when no wallet is open
+        onOpen = { row -> if (wallet.getActiveWalletId() != null) stack.push(walletScreen(row)) },
+        onBack = ::back,
+    )
+
+    /** The screen a row of Wallet details opens. */
+    private fun walletScreen(row: WalletRow): Screen = when (row) {
+        WalletRow.SIGN -> scanPsbt()
+        WalletRow.ADDRESSES -> addresses()
+        WalletRow.EXPORT -> export()
+        WalletRow.ACCOUNTS -> accounts()
     }
 
-    /** The screen of a wallet feature, by the route its WalletFeature gives. */
-    private fun walletFeature(route: Route): Screen = when (route) {
-        Route.ADDRESSES -> addresses()
-        Route.SCAN_PSBT -> scanPsbt()
-        Route.DESCRIPTORS -> descriptors()
-        Route.DIFFERENT_ACCOUNTS -> differentAccounts()
-        else -> error("$route is no wallet feature")
-    }
-
-    private fun addresses(): Screen {
-        // The tab to come back to from an address: receive (0) or change (1)
-        var tab = 0
-        return compose(Route.ADDRESSES) {
-            AddressesScreen(
-                wallet = wallet,
-                initialTabIndex = tab,
-                onBack = ::back,
-                onAddressSelected = { address, index, isChange ->
-                    tab = if (isChange) 1 else 0
-                    stack.push(addressDetail(address, index, isChange))
-                }
-            )
-        }
-    }
-
-    private fun addressDetail(address: String, index: Int, isChange: Boolean): Screen = compose(Route.ADDRESS_DETAIL) {
-        AddressDetailScreen(
-            wallet = wallet,
-            address = address,
-            addressIndex = index,
-            isChange = isChange,
-            onBack = ::back
-        )
-    }
+    // The screen keeps its view while an address covers it: the branch chosen is there on the way back
+    private fun addresses(): Screen = AddressesScreen(
+        wallet = wallet,
+        onBack = ::back,
+        onAddress = { address ->
+            wallet.getActiveDerivationPath()?.let { path -> stack.push(AddressDetailScreen(address, path, onBack = ::back)) }
+        },
+    )
 
     private fun scanPsbt(): Screen = SignScreen(activity.application, onBack = ::back)
 
-    private fun descriptors(): Screen = compose(Route.DESCRIPTORS) { DescriptorsScreen(wallet = wallet, onBack = ::back) }
+    private fun export(): Screen = ExportScreen(wallet = wallet, onBack = ::back)
 
-    private fun differentAccounts(): Screen =
-        compose(Route.DIFFERENT_ACCOUNTS) { DifferentAccountsScreen(wallet = wallet, onBack = ::back) }
+    private fun accounts(): Screen = AccountsScreen(wallet = wallet, dialogs = stack.dialogs, onBack = ::back)
 
     private fun completeMnemonic(): Screen = LastWordScreen(stack.dialogs, onBack = ::back)
 

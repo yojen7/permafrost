@@ -67,8 +67,10 @@ same.
   `ur:crypto-bip39` import, no BBQr, no `p1/n` parts, no Key Check. A signed
   PSBT is shown as `ur:crypto-psbt` only.
 - Address tools: no Check Address. Addresses are a plain list and a detail
-  view, and the one export is the account's `wpkh` descriptor as a QR code for
-  Sparrow's Jade pane (Sparrow then labels the keystore "Jade").
+  view, and the one export is the account's `wpkh` descriptor for Sparrow's
+  Jade pane (Sparrow then labels the keystore "Jade"): a `ur:crypto-output` QR
+  code, with the descriptor and its checksum as text under it. Accounts have
+  numbers only, no names.
 - Biometric unlock, with its biometric duress wipe, and auto-open of the only
   wallet. Unlocking takes the password, then the screen lock.
 - MetroVault's storage: EncryptedSharedPreferences (and with it

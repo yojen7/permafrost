@@ -1,0 +1,122 @@
+package com.gorunjinian.metrovault.feature.wallet.details
+
+import com.gorunjinian.metrovault.core.storage.Sessions
+import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
+import com.gorunjinian.metrovault.data.model.BitcoinAddress
+import com.gorunjinian.metrovault.data.model.WalletMetadata
+import com.gorunjinian.metrovault.domain.Wallet
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
+import com.gorunjinian.metrovault.domain.service.util.WalletConstants
+import com.gorunjinian.metrovault.navigation.Route
+import com.gorunjinian.metrovault.navigation.Screen
+import com.gorunjinian.metrovault.navigation.ScreenStack
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The wallet screens on the stack (Wallet details and the four it opens), and what they decide
+ * themselves: where the address list ends, which account can be removed, which account number can
+ * be added. What they draw is checked on the emulator.
+ */
+class WalletScreensTest {
+
+    private val wallet = Wallet(Sessions())
+    private val dialogs = DialogRegistry()
+    private val address = BitcoinAddress("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", "m/84'/0'/0'/0/0", 0, false, "", ScriptType.P2WPKH)
+
+    /** The five screens as AppScreens makes them, by the route each sits under. */
+    private fun screens(): Map<Route, Screen> = listOf(
+        WalletDetailsScreen(wallet, dialogs, onOpen = {}, onBack = {}),
+        AddressesScreen(wallet, onBack = {}, onAddress = {}),
+        AddressDetailScreen(address, "m/84'/0'/0'", onBack = {}),
+        ExportScreen(wallet, onBack = {}),
+        AccountsScreen(wallet, dialogs, onBack = {}),
+    ).associateBy { it.route }
+
+    // ==================== The stack ====================
+
+    @Test
+    fun `each wallet screen has its own route, and each needs a session`() {
+        assertEquals(
+            setOf(Route.WALLET_DETAILS, Route.ADDRESSES, Route.ADDRESS_DETAIL, Route.DESCRIPTORS, Route.DIFFERENT_ACCOUNTS),
+            screens().keys
+        )
+        for (route in screens().keys) assertFalse("$route", route.opensSession)
+    }
+
+    @Test
+    fun `Wallet details opens the scanner, the addresses, the export and the accounts, and nothing else`() {
+        assertEquals(listOf(WalletRow.SIGN, WalletRow.ADDRESSES, WalletRow.EXPORT, WalletRow.ACCOUNTS), WalletRow.entries)
+    }
+
+    @Test
+    fun `none of them can be put up, or made, without a session`() {
+        val displayed = ArrayList<Screen?>()
+        val stack = ScreenStack(sessionActive = { false }, display = { displayed += it })
+        for (screen in screens().values) {
+            // The gate removes it before it is shown: its view is never made
+            stack.push(screen)
+            assertEquals("${screen.route}", 0, stack.depth)
+            assertNull(stack.top)
+        }
+        assertEquals(emptyList<Screen?>(), displayed)
+    }
+
+    // ==================== Addresses: where the list ends ====================
+
+    @Test
+    fun `the address list grows by twenty and ends at the index the review refuses`() {
+        assertEquals(20, nextAddressCount(0))
+        assertEquals(20, nextAddressCount(20))
+        assertEquals(20, nextAddressCount(1_980))
+        // A list that is not a whole number of batches still ends on the bound
+        assertEquals(7, nextAddressCount(1_993))
+        assertEquals(0, nextAddressCount(2_000))
+        assertEquals(0, nextAddressCount(2_020))
+        // The last address shown is #1999: the review refuses an output of the wallet's from #2000 on
+        var loaded = 0
+        while (nextAddressCount(loaded) > 0) loaded += nextAddressCount(loaded)
+        assertEquals(2_000, loaded)
+        assertEquals(WalletConstants.SINGLE_SIG_ADDRESS_GAP, loaded)
+    }
+
+    // ==================== Accounts ====================
+
+    private fun metadata(accounts: List<Int>, active: Int) = WalletMetadata(
+        id = "w", name = "Wallet", derivationPath = "m/84'/0'/$active'", masterFingerprint = "73c5da0a",
+        hasPassphrase = false, createdAt = 1, accounts = accounts, activeAccountNumber = active
+    )
+
+    @Test
+    fun `an account can be removed unless it is in use or the last one`() {
+        val two = metadata(listOf(0, 1), active = 0)
+        assertFalse(canRemoveAccount(two, 0))
+        assertTrue(canRemoveAccount(two, 1))
+        assertFalse(canRemoveAccount(two, 2))
+        assertFalse(canRemoveAccount(metadata(listOf(3), active = 3), 3))
+        val three = metadata(listOf(0, 1, 7), active = 7)
+        assertEquals(listOf(0, 1), three.accounts.filter { canRemoveAccount(three, it) })
+    }
+
+    @Test
+    fun `an account number to add is 0 to 99 and not one the wallet has`() {
+        val existing = listOf(0, 5)
+        assertEquals(AccountNumberAnswer.Add(1), accountNumberAnswer("1", existing))
+        assertEquals(AccountNumberAnswer.Add(99), accountNumberAnswer("99", existing))
+        assertEquals(AccountNumberAnswer.Add(7), accountNumberAnswer("07", existing))
+        assertEquals(AccountNumberAnswer.Exists(0), accountNumberAnswer("0", existing))
+        assertEquals(AccountNumberAnswer.Exists(5), accountNumberAnswer("05", existing))
+        for (typed in listOf("", " ", "100", "-1", "1.5", "1 ", "x", "99999999999999999999", "١")) {
+            assertEquals("\"$typed\"", AccountNumberAnswer.OutOfRange, accountNumberAnswer(typed, existing))
+        }
+    }
+
+    @Test
+    fun `a wallet name is at most 25 characters`() {
+        assertEquals(25, MAX_WALLET_NAME_LENGTH)
+        assertEquals(99, MAX_ACCOUNT_NUMBER)
+    }
+}

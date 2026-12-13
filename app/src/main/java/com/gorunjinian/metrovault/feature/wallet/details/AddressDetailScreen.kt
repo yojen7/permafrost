@@ -1,123 +1,57 @@
 package com.gorunjinian.metrovault.feature.wallet.details
 
-import android.graphics.Bitmap
-import com.gorunjinian.metrovault.core.ui.components.MetroTopBar
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
-import com.gorunjinian.metrovault.domain.Wallet
+import com.gorunjinian.metrovault.data.model.BitcoinAddress
+import com.gorunjinian.metrovault.navigation.Route
+import com.gorunjinian.metrovault.navigation.Screen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/**
+ * One address of the open account: its QR code (a `bitcoin:` URI, drawn off the main thread), the
+ * address in monospace, and its full path.
+ *
+ * @param accountPath the path of the account the address is in, such as `m/84'/0'/0'`
+ */
+class AddressDetailScreen(
+    private val address: BitcoinAddress,
+    private val accountPath: String,
+    private val onBack: () -> Unit,
+) : Screen(Route.ADDRESS_DETAIL) {
 
-@Composable
-fun AddressDetailScreen(
-    wallet: Wallet,
-    address: String,
-    addressIndex: Int,
-    isChange: Boolean,
-    onBack: () -> Unit
-) {
-    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    private var scope: CoroutineScope? = null
 
-
-    // Generate QR code on background thread to avoid blocking UI animation
-    LaunchedEffect(address) {
-        withContext(Dispatchers.IO) {
-            val bitmap = QRCodeUtils.generateAddressQRCode(address)
-            qrBitmap = bitmap
+    override fun createView(context: Context): View {
+        val title = context.getString(
+            if (address.isChange) R.string.address_change_title else R.string.address_receive_title, address.index
+        )
+        val qr = QrFrame(context, context.getString(R.string.address_qr))
+        val column = column(context)
+        column.add(qr, above = R.dimen.space_2, width = LinearLayout.LayoutParams.WRAP_CONTENT)
+        column.add(text(context, R.style.TextAppearance_Permafrost_Mono, address.address).apply { gravity = Gravity.CENTER }, above = R.dimen.space_6)
+        column.add(text(context, R.style.TextAppearance_Permafrost_Caption, context.getString(R.string.wallet_path)).apply { gravity = Gravity.CENTER }, above = R.dimen.space_6)
+        column.add(
+            text(context, R.style.TextAppearance_Permafrost_Mono, "$accountPath/${if (address.isChange) 1 else 0}/${address.index}")
+                .apply { gravity = Gravity.CENTER },
+            above = R.dimen.space_1
+        )
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also {
+            it.launch { qr.show(withContext(Dispatchers.Default) { QRCodeUtils.generateAddressQRCode(address.address) }) }
         }
+        return page(context, topBar(context, title, onBack), scrolling(column))
     }
 
-    Scaffold(
-        topBar = {
-            MetroTopBar(
-                title = "Address Details",
-                onBack = onBack
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .padding(top = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Top
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(320.dp)
-            ) {
-                if (qrBitmap != null) {
-                    Card(modifier = Modifier.fillMaxSize()) {
-                        Image(
-                            bitmap = qrBitmap!!.asImageBitmap(),
-                            contentDescription = "Address QR code",
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                } else {
-                    CircularProgressIndicator()
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = buildAnnotatedString {
-                    // Normal text for all but last 5 characters
-                    if (address.length > 5) {
-                        append(address.dropLast(5))
-                    }
-                    // Bold style for the last 5 characters
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append(address.takeLast(5))
-                    }
-                },
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Back to Addresses button
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Back to Addresses")
-            }
-            
-            // Address information
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            val derivationPath = wallet.getActiveDerivationPath()?.let { basePath ->
-                val changeIndex = if (isChange) 1 else 0
-                "$basePath/$changeIndex/$addressIndex"
-            } ?: "Unknown"
-            
-            Text(
-                text = "Derivation Path: $derivationPath",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "Type: ${if (isChange) "Change" else "Receive"}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    override fun onRemoved() {
+        scope?.cancel()
+        scope = null
     }
 }
