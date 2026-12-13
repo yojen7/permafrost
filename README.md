@@ -160,7 +160,7 @@ the code carried in the app, named below, they are all under the Apache License,
 Version 2.0, as their published POMs say: AndroidX with Jetpack Compose and
 Material 3, the Kotlin standard library, kotlinx.coroutines and
 kotlinx.serialization, ACINQ's bitcoin-kmp and secp256k1-kmp, Guava's
-listenablefuture, JetBrains annotations and JSpecify. secp256k1-kmp's Android
+listenablefuture and JSpecify. secp256k1-kmp's Android
 library holds libsecp256k1 (bitcoin-core/secp256k1, MIT License). The app shows
 no list of them: this section and [NOTICE](./NOTICE) are the notices.
 

@@ -173,6 +173,16 @@ kotlin {
 
 base.archivesName.set("Permafrost-${android.defaultConfig.versionName}")
 
+// org.jetbrains:annotations (@NotNull and the like) is asked for by kotlin-stdlib's and
+// kotlinx-coroutines' POMs. Nothing reads those annotations when the app runs, and R8 kept no
+// class of the jar, so it is taken off every runtime classpath (the APK's and the unit tests');
+// the compile classpaths keep it.
+configurations.configureEach {
+    if (name.endsWith("RuntimeClasspath")) {
+        exclude(group = "org.jetbrains", module = "annotations")
+    }
+}
+
 dependencies {
     // The app is written against the platform alone: no AndroidX, Compose or Material library.
 
