@@ -43,8 +43,12 @@
         android:theme="@style/Theme.Permafrost"
         tools:targetApi="33">
 
-        <!-- configChanges: the activity is not recreated when the screen turns or resizes, so no
-             screen is ever rebuilt from saved state -->
+        <!-- configChanges: the activity is not recreated when the screen turns or resizes, when a
+             keyboard is attached, or when the display size or the dark mode changes. The kinds
+             not listed (language, font size and weight, layout direction and the like) do
+             recreate it, so that every view is made again for them: it is paused first, which
+             ends the session, and it restores nothing (MainActivity.onCreate), so it starts
+             again at the screen for the vault's status -->
         <activity
             android:name=".app.MainActivity"
             android:exported="true"

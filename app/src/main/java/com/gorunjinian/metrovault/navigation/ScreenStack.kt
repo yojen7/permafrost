@@ -33,8 +33,8 @@ enum class Route(val opensSession: Boolean = false) {
 
 /**
  * One screen on the [ScreenStack]. Its arguments are its constructor's: nothing is saved or
- * restored (the activity is not recreated when the screen turns, and a new process starts at the
- * screen for the vault's status), so they need no encoding.
+ * restored (the activity is not recreated when the screen turns, and a new activity or process
+ * starts at the screen for the vault's status), so they need no encoding.
  *
  * The view is made when the screen is first shown and kept while the screen is on the stack, so a
  * screen comes back as it was left. It is dropped, with every secret field in it wiped, when the

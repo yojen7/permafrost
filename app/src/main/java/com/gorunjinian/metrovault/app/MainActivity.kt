@@ -40,8 +40,13 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * The one activity: a stack of screens ([ScreenStack]) in one frame, with the session gate.
  *
- * It is not recreated when the screen turns or resizes (configChanges in the manifest), so no
- * screen state is ever saved, and nothing a screen holds goes near the saved instance state.
+ * It is not recreated when the screen turns or resizes (configChanges in the manifest). A change
+ * the manifest does not list does recreate it: the system language, the font size or weight, the
+ * layout direction. An activity is paused before it is destroyed, so the session has ended and
+ * every secret field is wiped by then ([onPause]); the new instance restores nothing and starts
+ * at the screen for the vault's status, with new views for the new configuration, and the old
+ * instance's screens are dropped with it. Either way no screen state is ever saved, and nothing
+ * a screen holds goes near the saved instance state.
  *
  * ComponentActivity only while Compose screens remain: they need its lifecycle and view-model
  * owners. With the last of them it becomes a plain android.app.Activity.
