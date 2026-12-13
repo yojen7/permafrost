@@ -110,8 +110,9 @@ internal object SigningGate {
      * not scanned; a Sparrow PSBT has no output of the other kind, and so costs no scan here.
      */
     internal fun outputRefusals(psbt: Psbt, account: SingleSigAccount, scope: SingleSigSigningScope): List<OutputSigningRefusal> {
-        val proofs = psbt.outputs.indices.map { psbt.verifyOutput(it, account) }
+        // The transaction's outputs, the list the review walks, not the PSBT's output maps
         val scripts = psbt.global.tx.txOut.map { it.publicKeyScript }
+        val proofs = scripts.indices.map { psbt.verifyOutput(it, account) }
         val claimed = proofs.indices.filter { proofs[it] is OutputOwnership.Mismatch }.map { scripts[it] }.toSet()
         val placed = if (claimed.isEmpty()) emptyMap() else scope.place(claimed, account)
         return proofs.mapIndexedNotNull { index, proof ->
