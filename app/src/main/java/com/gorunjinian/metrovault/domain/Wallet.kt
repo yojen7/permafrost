@@ -14,7 +14,9 @@ import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
+import com.gorunjinian.metrovault.domain.service.bitcoin.AccountExport
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
+import com.gorunjinian.metrovault.domain.service.bitcoin.ExportFormat
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
@@ -408,6 +410,18 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
                 state.fingerprint, state.derivationPath, accountPublicKey,
                 getScriptType(state.derivationPath), isActiveWalletTestnet()
             )
+        }.getOrNull()
+    }
+
+    /**
+     * The same descriptor as the text of the export QR: a single-part UR in the app's export
+     * format ([ExportFormat.DEFAULT]), lower case. Null when no wallet is open or it can't be made.
+     */
+    fun getExportUr(): String? {
+        val state = getActiveWalletState() ?: return null
+        val accountPublicKey = state.getAccountPublicKey() ?: return null
+        return runCatching {
+            AccountExport.ur(ExportFormat.DEFAULT, state.fingerprint.toLong(16), accountPublicKey, isActiveWalletTestnet())
         }.getOrNull()
     }
 

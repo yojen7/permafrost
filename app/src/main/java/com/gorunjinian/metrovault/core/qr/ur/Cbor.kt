@@ -4,18 +4,25 @@
 package com.gorunjinian.metrovault.core.qr.ur
 
 /**
- * The CBOR (RFC 8949) a BC-UR needs: unsigned integers, byte strings and arrays. Heads are written
- * in their shortest form. [Reader] takes an item only as the major type asked for, with a definite
+ * The CBOR (RFC 8949) a BC-UR needs. Read: unsigned integers, byte strings and arrays. Written:
+ * those, and what the account export adds (text strings, maps with unsigned keys, tags and the two
+ * booleans), which nothing here reads. Heads are written in their shortest form, and a map's keys
+ * in ascending order, so one value has one encoding (RFC 8949 section 4.2.1).
+ * [Reader] takes an item only as the major type asked for, with a definite
  * length that ends within the data, so no two readers take the same bytes for different things;
  * anything else is an [IllegalArgumentException]. A longer head than needed still reads as its value.
  */
 internal object Cbor {
     const val UNSIGNED = 0
     const val BYTES = 2
+    const val TEXT = 3
     const val ARRAY = 4
+    const val MAP = 5
+    const val TAG = 6
 
     /** The shortest head of an item of [majorType] whose argument is [value], 0 or more. */
     fun head(majorType: Int, value: Long): ByteArray {
+        require(value >= 0) { "A CBOR head takes 0 or more" }
         val m = majorType shl 5
         val size = when {
             value < 24 -> return byteArrayOf((m or value.toInt()).toByte())
@@ -29,6 +36,24 @@ internal object Cbor {
     }
 
     fun byteString(bytes: ByteArray): ByteArray = head(BYTES, bytes.size.toLong()) + bytes
+
+    fun unsigned(value: Long): ByteArray = head(UNSIGNED, value)
+
+    fun text(text: String): ByteArray = text.toByteArray(Charsets.UTF_8).let { head(TEXT, it.size.toLong()) + it }
+
+    fun bool(value: Boolean): ByteArray = byteArrayOf((if (value) 0xF5 else 0xF4).toByte())
+
+    /** An array of [items], each a whole CBOR item already. */
+    fun array(vararg items: ByteArray): ByteArray = items.fold(head(ARRAY, items.size.toLong())) { all, item -> all + item }
+
+    /** A map from unsigned keys to whole CBOR items. The keys must be given in ascending order. */
+    fun map(vararg entries: Pair<Long, ByteArray>): ByteArray {
+        require(entries.asList().zipWithNext().all { (a, b) -> a.first < b.first }) { "CBOR map keys out of order" }
+        return entries.fold(head(MAP, entries.size.toLong())) { all, (key, item) -> all + unsigned(key) + item }
+    }
+
+    /** [item], a whole CBOR item, under [tag]. */
+    fun tagged(tag: Long, item: ByteArray): ByteArray = head(TAG, tag) + item
 
     /** The bytes of [cbor] if it is exactly one byte string, else null. */
     fun bytesOf(cbor: ByteArray): ByteArray? = try {

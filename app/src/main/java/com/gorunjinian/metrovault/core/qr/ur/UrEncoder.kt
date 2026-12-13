@@ -16,14 +16,20 @@ object UrEncoder {
      * fragments are as short as that count allows, and no more than [minFragmentLen]-byte fragments
      * would make. Lower case.
      */
-    fun encode(type: String, bytes: ByteArray, maxFragmentLen: Int, minFragmentLen: Int): List<String> {
-        val message = Cbor.byteString(bytes)
+    fun encode(type: String, bytes: ByteArray, maxFragmentLen: Int, minFragmentLen: Int): List<String> =
+        encodeCbor(type, Cbor.byteString(bytes), maxFragmentLen, minFragmentLen)
+
+    /** As [encode], for a UR whose CBOR is [message] as it stands: one whole CBOR item of the type's own shape. */
+    fun encodeCbor(type: String, message: ByteArray, maxFragmentLen: Int, minFragmentLen: Int): List<String> {
         val fragments = Fountain.fragments(message, Fountain.fragmentLength(message.size, minFragmentLen, maxFragmentLen))
-        if (fragments.size == 1) return listOf("ur:$type/" + Bytewords.encode(message))
+        if (fragments.size == 1) return listOf(single(type, message))
         val checksum = CRC32().apply { update(message) }.value
         return fragments.mapIndexed { i, fragment ->
             val part = FountainPart(i + 1L, fragments.size, message.size, checksum, fragment)
             "ur:$type/${i + 1}-${fragments.size}/" + Bytewords.encode(part.toCbor())
         }
     }
+
+    /** [message], one whole CBOR item, as the one single-part UR of [type], whatever its length. Lower case. */
+    fun single(type: String, message: ByteArray): String = "ur:$type/" + Bytewords.encode(message)
 }

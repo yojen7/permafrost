@@ -3,9 +3,11 @@ package com.gorunjinian.metrovault.core.qr
 import android.graphics.Color
 import android.util.Base64
 import com.gorunjinian.metrovault.core.qr.ur.UrEncoder
+import com.gorunjinian.metrovault.core.qr.ur.UrTypes
 
 /**
- * Encodes a signed PSBT as BC-UR `ur:crypto-psbt`, the one format Sparrow reads back.
+ * Encodes a signed PSBT as BC-UR `ur:crypto-psbt` ([UrTypes.SIGNED_PSBT]), the one format Sparrow
+ * reads back.
  */
 object PSBTQREncoder {
 
@@ -30,7 +32,7 @@ object PSBTQREncoder {
      */
     internal fun urFrames(psbt: ByteArray, density: QRDensity): List<String> {
         val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
-        return UrEncoder.encode("crypto-psbt", psbt, maxFragmentLen, minFragmentLen).map { it.uppercase() }
+        return UrEncoder.encode(UrTypes.SIGNED_PSBT, psbt, maxFragmentLen, minFragmentLen).map { it.uppercase() }
     }
 
     /**
