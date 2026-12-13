@@ -5,7 +5,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.text.InputType
 import android.text.TextUtils
-import android.text.method.TransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.util.AttributeSet
 import android.view.ActionMode
 import android.view.Menu
@@ -183,8 +183,13 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
         return true
     }
 
-    /** Every character drawn as a dot, the one just typed included. */
-    private object Dots : TransformationMethod {
+    /**
+     * Every character drawn as a dot, the one just typed included. It is a password method by
+     * class, which is how the framework knows the field for a password: accessibility tools are
+     * told so, and get the dots. Its parent's own drawing, which can show the last typed character
+     * for a moment, is replaced whole.
+     */
+    private object Dots : PasswordTransformationMethod() {
         override fun getTransformation(source: CharSequence, view: View?): CharSequence =
             object : CharSequence {
                 override val length: Int get() = source.length
@@ -193,6 +198,9 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
                     DOT.toString().repeat(endIndex - startIndex)
                 override fun toString(): String = DOT.toString().repeat(source.length)
             }
+
+        // The parent marks the last typed character here, to show it
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
 
         override fun onFocusChanged(
             view: View?, sourceText: CharSequence?, focused: Boolean, direction: Int, previouslyFocusedRect: Rect?
