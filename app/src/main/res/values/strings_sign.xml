@@ -29,7 +29,6 @@
     <string name="review_inputs">Inputs (%1$d)</string>
     <string name="review_details">Details</string>
     <string name="review_size">Size</string>
-    <string name="review_size_value">%1$d vBytes</string>
     <string name="review_fee_rate">Fee rate</string>
     <string name="review_fee_rate_unverified">Fee rate (unverified)</string>
     <string name="review_structure">Structure</string>

@@ -2,6 +2,7 @@ package com.gorunjinian.metrovault.feature.transaction
 
 import com.gorunjinian.metrovault.feature.transaction.components.formatAmount
 import com.gorunjinian.metrovault.feature.transaction.components.formatFeeRate
+import com.gorunjinian.metrovault.feature.transaction.components.formatVirtualSize
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -122,5 +123,17 @@ class AmountFormatTest {
         // The largest fee over one vbyte, and a fee below 0 (never signed): rounded towards +infinity
         assertEquals("2,100,000,000,000,000.00 sats/vB", formatFeeRate(2_100_000_000_000_000, 1))
         assertEquals("-0.33 sats/vB", formatFeeRate(-1, 3))
+    }
+
+    @Test
+    fun sizesAreGroupedAsAmountsAreEverywhere() {
+        for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
+            Locale.setDefault(locale)
+            assertEquals("$locale", "141 vBytes", formatVirtualSize(141))
+            assertEquals("$locale", "999 vBytes", formatVirtualSize(999))
+            // It read "1234 vBytes"
+            assertEquals("$locale", "1,234 vBytes", formatVirtualSize(1_234))
+            assertEquals("$locale", "100,000 vBytes", formatVirtualSize(100_000))
+        }
     }
 }

@@ -52,6 +52,12 @@ fun formatFeeRate(fee: Long, virtualSize: Int): String {
 }
 
 /**
+ * A transaction's size as the review shows it, in English (US) whatever the phone's region, with a
+ * comma between thousands as amounts have: "141 vBytes", "1,234 vBytes".
+ */
+fun formatVirtualSize(virtualSize: Int): String = String.format(Locale.US, "%,d vBytes", virtualSize)
+
+/**
  * Helper data class to track output type during display
  *
  * @property claimMismatch the PSBT claims this output for the wallet but its script does not

@@ -20,6 +20,7 @@ import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import com.gorunjinian.metrovault.feature.transaction.components.feeWarnings
 import com.gorunjinian.metrovault.feature.transaction.components.formatAmount
 import com.gorunjinian.metrovault.feature.transaction.components.formatFeeRate
+import com.gorunjinian.metrovault.feature.transaction.components.formatVirtualSize
 import com.gorunjinian.metrovault.feature.transaction.components.isSelfSend
 import com.gorunjinian.metrovault.feature.transaction.components.lockTimeText
 import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
@@ -192,7 +193,7 @@ class ReviewView(
             // Unknown when an input isn't native segwit, and signing is then refused
             row(
                 string(R.string.review_size),
-                virtualSize?.let { string(R.string.review_size_value, it) } ?: unknown,
+                virtualSize?.let(::formatVirtualSize) ?: unknown,
                 redValue = virtualSize == null,
             )
             if (feeRate != null) {
