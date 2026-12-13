@@ -1,0 +1,210 @@
+package com.gorunjinian.metrovault.feature.auth
+
+import com.gorunjinian.metrovault.core.storage.CredentialPrompt
+import com.gorunjinian.metrovault.feature.auth.AuthViewModel.AuthEvent
+import com.gorunjinian.metrovault.feature.auth.AuthViewModel.SetupStep
+import com.gorunjinian.metrovault.storage.DECOY
+import com.gorunjinian.metrovault.storage.DURESS
+import com.gorunjinian.metrovault.storage.MAIN
+import com.gorunjinian.metrovault.storage.TestVault
+import com.gorunjinian.metrovault.storage.WRONG
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * What setup and unlock do with the passwords they are handed. The screens give copies of their
+ * fields (`SecureEditText.chars()`): every copy must be zeroed by the time the call returns,
+ * whatever comes of it, and the vault must still get the password that was typed. Over the JVM
+ * vault of the storage tests: an in-memory device key and a credential prompt that answers as told.
+ */
+class AuthViewModelTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private lateinit var t: TestVault
+    private val events = ArrayList<AuthEvent>()
+
+    @Before
+    fun setUp() {
+        t = TestVault(tmp.newFolder())
+    }
+
+    /** Runs [act] on a view model and returns it once everything it started has finished. */
+    private fun model(act: (AuthViewModel) -> Unit): AuthViewModel = runBlocking {
+        AuthViewModel(t.vault, { true }, this) { events += it }.also(act)
+    }
+
+    private fun CharArray.zeroed() = all { it == '\u0000' }
+
+    private val none get() = CharArray(0)
+
+    // ---- setup --------------------------------------------------------------------------------
+
+    @Test
+    fun `setup zeroes every copy when a check fails, and nothing is asked or written`() {
+        val typed = listOf("short", "short", DECOY, DECOY, DURESS, DURESS).map { it.toCharArray() }
+
+        val m = model { it.setupPassword(typed[0], typed[1], typed[2], typed[3], typed[4], typed[5]) }
+
+        assertTrue(typed.all { it.zeroed() })
+        assertEquals("Password must be at least 8 characters", m.setupState.value.errorMessage)
+        assertEquals(0, t.prompt.shown)
+        assertFalse(t.file.exists())
+        assertEquals(emptyList<AuthEvent>(), events)
+    }
+
+    @Test
+    fun `setup zeroes every copy, and the vault opens with the passwords that were typed`() {
+        val typed = listOf(MAIN, MAIN, DECOY, DECOY, DURESS, DURESS).map { it.toCharArray() }
+
+        val m = model {
+            it.setUseDecoy(true)
+            it.setUseDuress(true)
+            it.setupPassword(typed[0], typed[1], typed[2], typed[3], typed[4], typed[5])
+        }
+
+        assertTrue(typed.all { it.zeroed() })
+        assertEquals(listOf<AuthEvent>(AuthEvent.SetupComplete), events)
+        assertEquals("", m.setupState.value.errorMessage)
+        assertEquals("one screen lock prompt for each password", 3, t.prompt.shown)
+        val slots = listOf(MAIN, DECOY, DURESS).map { t.slotOf(it) }
+        assertTrue("$slots", slots.all { it != null })
+        assertEquals("each password has its own slot", 3, slots.distinct().size)
+    }
+
+    @Test
+    fun `a password whose switch is off is not set, and is zeroed all the same`() {
+        // The decoy fields hold the main password: refused if they counted
+        val typed = listOf(MAIN, MAIN, MAIN, MAIN, DURESS, "x").map { it.toCharArray() }
+
+        model { it.setupPassword(typed[0], typed[1], typed[2], typed[3], typed[4], typed[5]) }
+
+        assertTrue(typed.all { it.zeroed() })
+        assertEquals(listOf<AuthEvent>(AuthEvent.SetupComplete), events)
+        assertEquals(1, t.prompt.shown)
+        assertNotNull(t.slotOf(MAIN))
+        assertEquals(null, t.slotOf(DURESS))
+    }
+
+    @Test
+    fun `a cancelled screen lock prompt leaves nothing on disk, and says so`() {
+        t.prompt.answers += CredentialPrompt.Result.CANCELLED
+        val typed = listOf(MAIN, MAIN).map { it.toCharArray() }
+
+        val m = model { it.setupPassword(typed[0], typed[1], none, none, none, none) }
+
+        assertTrue(typed.all { it.zeroed() })
+        assertEquals("Setup was cancelled. Nothing was saved", m.setupState.value.errorMessage)
+        assertFalse(m.setupState.value.isProcessing)
+        assertEquals(emptyList<AuthEvent>(), events)
+        assertFalse("no vault file", t.file.exists())
+        assertEquals("no device key", null, t.key.key)
+    }
+
+    @Test
+    fun `typing takes the setup error away, and so does the next try that passes the checks`() {
+        val m = model { it.setupPassword("short".toCharArray(), "short".toCharArray(), none, none, none, none) }
+        assertNotEquals("", m.setupState.value.errorMessage)
+        m.setupTyped()
+        assertEquals("", m.setupState.value.errorMessage)
+
+        // The next try passes the checks and fails later, at the prompt: only the new message shows
+        t.prompt.answers += CredentialPrompt.Result.CANCELLED
+        val again = model {
+            it.setupPassword("short".toCharArray(), "other".toCharArray(), none, none, none, none)
+            assertEquals("Password must be at least 8 characters", it.setupState.value.errorMessage)
+            it.setupPassword(MAIN.toCharArray(), MAIN.toCharArray(), none, none, none, none)
+        }
+        assertEquals("Setup was cancelled. Nothing was saved", again.setupState.value.errorMessage)
+    }
+
+    @Test
+    fun `back from the passwords returns to the warning with the optional passwords off`() {
+        val m = model {
+            assertFalse("nothing to go back to on the warning", it.backToWarning())
+            it.confirmWarning()
+            it.setUseDecoy(true)
+        }
+        assertEquals(SetupStep.PASSWORDS, m.setupState.value.step)
+
+        assertTrue(m.backToWarning())
+
+        assertEquals(AuthViewModel.SetupUiState(), m.setupState.value)
+    }
+
+    // ---- unlock -------------------------------------------------------------------------------
+
+    private fun vault() {
+        runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) }
+        t.sessions.close()
+    }
+
+    @Test
+    fun `unlock zeroes the copy for a wrong password and for the right one`() {
+        vault()
+        val wrong = WRONG.toCharArray()
+        val right = MAIN.toCharArray()
+
+        val m = model { it.unlockWithPassword(wrong) }
+        assertTrue(wrong.zeroed())
+        assertEquals("Incorrect password", m.unlockState.value.errorMessage)
+        assertFalse(m.unlockState.value.isAuthenticating)
+        assertEquals(emptyList<AuthEvent>(), events)
+
+        model { it.unlockWithPassword(right) }
+        assertTrue(right.zeroed())
+        assertEquals(listOf<AuthEvent>(AuthEvent.UnlockSuccess), events)
+        assertNotNull(t.sessions.current())
+    }
+
+    @Test
+    fun `an empty password is not tried, and typing takes the error away`() {
+        vault()
+        val prompts = t.prompt.shown
+        val m = model { it.unlockWithPassword(none) }
+        assertEquals("Password cannot be empty", m.unlockState.value.errorMessage)
+        assertEquals(prompts, t.prompt.shown)
+
+        m.unlockTyped()
+        assertEquals("", m.unlockState.value.errorMessage)
+    }
+
+    @Test
+    fun `a cancelled prompt at unlock says nothing and counts nothing`() {
+        vault()
+        t.prompt.answers += CredentialPrompt.Result.CANCELLED
+        val typed = MAIN.toCharArray()
+
+        val m = model { it.unlockWithPassword(typed) }
+
+        assertTrue(typed.zeroed())
+        assertEquals(AuthViewModel.UnlockUiState(), m.unlockState.value)
+        assertEquals(0, t.failures())
+        assertEquals(emptyList<AuthEvent>(), events)
+    }
+
+    @Test
+    fun `the tenth wrong password wipes, and the screen is told`() {
+        vault()
+        repeat(9) { i ->
+            val m = model { it.unlockWithPassword("$WRONG-$i".toCharArray()) }
+            assertEquals("Incorrect password", m.unlockState.value.errorMessage)
+        }
+        assertEquals(emptyList<AuthEvent>(), events)
+        assertEquals(9, t.failures())
+
+        model { it.unlockWithPassword("$WRONG-9".toCharArray()) }
+
+        assertEquals(listOf<AuthEvent>(AuthEvent.DataWiped), events)
+        assertFalse(t.file.exists())
+    }
+}

@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Setup, inside auth_page: the warning, then (in its place) the passwords -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout
+        android:id="@+id/setup_warning"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/setup_title"
+            android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/setup_warning_1"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/setup_warning_2"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/setup_warning_3"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+
+        <Button
+            android:id="@+id/setup_continue"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_6"
+            android:text="@string/setup_have_seed" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/setup_passwords"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/setup_password_title"
+            android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_1"
+            android:text="@string/setup_password_hint"
+            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:layout_marginBottom="@dimen/space_1"
+            android:labelFor="@+id/setup_password"
+            android:text="@string/password"
+            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+        <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+            android:id="@+id/setup_password"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionNext" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:layout_marginBottom="@dimen/space_1"
+            android:labelFor="@+id/setup_confirm"
+            android:text="@string/confirm_password"
+            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+        <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+            android:id="@+id/setup_confirm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionDone" />
+
+        <Switch
+            android:id="@+id/setup_use_decoy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:minHeight="@dimen/touch_min"
+            android:text="@string/decoy_password"
+            android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/decoy_hint"
+            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+        <LinearLayout
+            android:id="@+id/setup_decoy_fields"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:layout_marginBottom="@dimen/space_1"
+                android:labelFor="@+id/setup_decoy"
+                android:text="@string/decoy_password"
+                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                android:id="@+id/setup_decoy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionNext" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:layout_marginBottom="@dimen/space_1"
+                android:labelFor="@+id/setup_decoy_confirm"
+                android:text="@string/confirm_decoy_password"
+                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                android:id="@+id/setup_decoy_confirm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionDone" />
+        </LinearLayout>
+
+        <Switch
+            android:id="@+id/setup_use_duress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:minHeight="@dimen/touch_min"
+            android:text="@string/duress_password"
+            android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/duress_hint"
+            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+        <LinearLayout
+            android:id="@+id/setup_duress_fields"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:layout_marginBottom="@dimen/space_1"
+                android:labelFor="@+id/setup_duress"
+                android:text="@string/duress_password"
+                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                android:id="@+id/setup_duress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionNext" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:layout_marginBottom="@dimen/space_1"
+                android:labelFor="@+id/setup_duress_confirm"
+                android:text="@string/confirm_duress_password"
+                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                android:id="@+id/setup_duress_confirm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionDone" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/setup_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="@style/TextAppearance.Permafrost.Error"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:text="@string/setup_lock_note"
+            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+        <!-- While setup runs the button is disabled and shows the ring in place of its label.
+             Room under it: at the end of the form it sits clear of the navigation bar -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:layout_marginBottom="@dimen/space_6">
+
+            <Button
+                android:id="@+id/setup_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <ProgressBar
+                android:id="@+id/setup_progress"
+                android:layout_width="@dimen/icon"
+                android:layout_height="@dimen/icon"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</merge>

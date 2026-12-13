@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unlock, inside auth_page: the form, and in its place while the vault opens, the ring -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:text="@string/unlock_prompt"
+        android:textAppearance="@style/TextAppearance.Permafrost.Body"
+        android:textColor="@color/text_secondary" />
+
+    <LinearLayout
+        android:id="@+id/unlock_form"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_6"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_1"
+            android:labelFor="@+id/unlock_password"
+            android:text="@string/password"
+            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+        <!-- No reveal control here: the screen is the one a bystander sees most -->
+        <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+            android:id="@+id/unlock_password"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionDone" />
+
+        <TextView
+            android:id="@+id/unlock_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="@style/TextAppearance.Permafrost.Error"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/unlock_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_6"
+            android:text="@string/unlock" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/unlock_busy"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_8"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:text="@string/unlocking"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body"
+            android:textColor="@color/text_secondary" />
+    </LinearLayout>
+</merge>

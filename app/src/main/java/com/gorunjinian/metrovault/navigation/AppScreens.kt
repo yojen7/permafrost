@@ -59,56 +59,51 @@ class AppScreens(
         stack.pop()
     }
 
-    private fun setupPassword(): Screen = compose(Route.SETUP_PASSWORD) {
-        SetupPasswordScreen(
-            onPasswordSet = { stack.resetTo(home()) },
-            // The vault was written but the app was locked meanwhile: unlock it
-            onInterrupted = { stack.resetTo(unlock()) },
-            onUnsupported = { reason -> stack.resetTo(unsupported(reason)) },
-            // A vault is there already, which setup refused to replace
-            onReroute = moveForStatus
-        )
-    }
+    private fun setupPassword(): Screen = SetupPasswordScreen(
+        activity,
+        onPasswordSet = { stack.resetTo(home()) },
+        // The vault was written but the app was locked meanwhile: unlock it
+        onInterrupted = { stack.resetTo(unlock()) },
+        onUnsupported = { reason -> stack.resetTo(unsupported(reason)) },
+        // A vault is there already, which setup refused to replace
+        onReroute = moveForStatus
+    )
 
-    private fun unlock(): Screen = compose(Route.UNLOCK) {
-        UnlockScreen(
-            // Home, where a wallet is opened by tapping it
-            onUnlockSuccess = { stack.resetTo(home()) },
-            onDataWiped = {
-                // The last allowed wrong password wiped everything: setup
+    private fun unlock(): Screen = UnlockScreen(
+        activity,
+        // Home, where a wallet is opened by tapping it
+        onUnlockSuccess = { stack.resetTo(home()) },
+        onDataWiped = {
+            // The last allowed wrong password wiped everything: setup
+            preferences.reload()
+            stack.resetTo(setupPassword())
+        },
+        onKeyLost = { stack.resetTo(keyLost()) },
+        // Nothing opened and the vault may be gone (a duress unlock cut short by a lock)
+        onReroute = moveForStatus
+    )
+
+    private fun keyLost(): Screen = KeyLostScreen(
+        stack.dialogs,
+        onStartOver = {
+            scope.launch {
+                val next = session.startOver()
                 preferences.reload()
-                stack.resetTo(setupPassword())
-            },
-            onKeyLost = { stack.resetTo(keyLost()) },
-            // Nothing opened and the vault may be gone (a duress unlock cut short by a lock)
-            onReroute = moveForStatus
-        )
-    }
-
-    private fun keyLost(): Screen = compose(Route.KEY_LOST) {
-        KeyLostScreen(
-            onStartOver = {
-                scope.launch {
-                    val next = session.startOver()
-                    preferences.reload()
-                    stack.resetTo(entry(next))
-                }
+                stack.resetTo(entry(next))
             }
-        )
-    }
+        }
+    )
 
-    private fun unsupported(reason: UnsupportedReason): Screen = compose(Route.UNSUPPORTED) {
-        UnsupportedScreen(
-            reason = reason,
-            // Back from the system settings, say, with a screen lock set now
-            onResumed = {
-                scope.launch {
-                    val next = session.entryAfterSessionEnd()
-                    if (next != Entry(Route.UNSUPPORTED, reason)) stack.resetTo(entry(next))
-                }
+    private fun unsupported(reason: UnsupportedReason): Screen = UnsupportedScreen(
+        reason = reason,
+        // Back from the system settings, say, with a screen lock set now
+        onResumed = {
+            scope.launch {
+                val next = session.entryAfterSessionEnd()
+                if (next != Entry(Route.UNSUPPORTED, reason)) stack.resetTo(entry(next))
             }
-        )
-    }
+        }
+    )
 
     private fun home(): Screen = compose(Route.HOME) {
         // Wipe wallet keys from memory when returning to Home (security)

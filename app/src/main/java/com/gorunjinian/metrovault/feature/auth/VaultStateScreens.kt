@@ -1,27 +1,15 @@
 package com.gorunjinian.metrovault.feature.auth
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import android.content.Context
+import android.view.View
+import android.widget.Button
+import android.widget.TextView
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
-import com.gorunjinian.metrovault.core.ui.dialogs.WarningDialog
+import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
+import com.gorunjinian.metrovault.core.ui.views.SecureDialog
+import com.gorunjinian.metrovault.navigation.Route
+import com.gorunjinian.metrovault.navigation.Screen
 
 /** What the unsupported screen says for each [UnsupportedReason]. */
 fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
@@ -35,7 +23,7 @@ fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
 
 /**
  * Tells a resume that follows a pause from the resume that comes as a screen is first shown (a
- * lifecycle observer added to a resumed activity is told ON_RESUME at once).
+ * screen shown while the app is in the foreground is told onResume at once).
  */
 internal class ResumeAfterPause {
     private var paused = false
@@ -54,13 +42,21 @@ internal class ResumeAfterPause {
  * after a pause, not as the screen is shown. The status can't know of a key the secure element
  * refused, so asking it at once would send the app straight back to setup, the reason unread.
  */
-@Composable
-fun UnsupportedScreen(reason: UnsupportedReason, onResumed: () -> Unit) {
-    val resumes = remember { ResumeAfterPause() }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { resumes.onPause() }
+class UnsupportedScreen(
+    private val reason: UnsupportedReason,
+    private val onResumed: () -> Unit,
+) : Screen(Route.UNSUPPORTED) {
+    private val resumes = ResumeAfterPause()
+
+    override fun createView(context: Context): View =
+        messagePage(context, context.getString(R.string.unsupported_title), unsupportedReasonText(reason))
+
+    override fun onPause() = resumes.onPause()
+
     // Coming back with a screen lock set, say, the reason may be gone
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (resumes.onResume()) onResumed() }
-    MessageScreen(title = "This device can't run Permafrost.", lines = listOf(unsupportedReasonText(reason)))
+    override fun onResume() {
+        if (resumes.onResume()) onResumed()
+    }
 }
 
 /** What "Start over" asks before it erases: the same whatever vaults existed. */
@@ -72,95 +68,45 @@ const val START_OVER_TEXT = "Start over erases the stored wallet from this devic
  * The vault's key is gone, whatever vaults existed. "Start over" asks first, then wipes what is left
  * (only if the key is still found lost).
  */
-@Composable
-fun KeyLostScreen(onStartOver: () -> Unit) {
-    var started by remember { mutableStateOf(false) }
-    var confirming by rememberSaveable { mutableStateOf(false) }
-    MessageScreen(
-        title = "The stored wallet can't be opened any more.",
-        lines = listOf(
-            "The key that protected it is gone. This happens when the screen lock was removed or " +
-                "reset, the system was downgraded, or the device was reset. Nothing on this device " +
-                "can recover it.",
-            "Restore from your paper seed."
-        ),
-        action = "Start over",
-        actionEnabled = !started,
-        onAction = { confirming = true }
-    )
-    if (confirming && !started) {
-        WarningDialog(
-            title = START_OVER_TITLE,
-            message = START_OVER_TEXT,
-            confirmLabel = "Erase",
-            onConfirm = {
-                confirming = false
-                started = true
-                onStartOver()
-            },
-            onDismiss = { confirming = false }
-        )
+class KeyLostScreen(
+    private val dialogs: DialogRegistry,
+    private val onStartOver: () -> Unit,
+) : Screen(Route.KEY_LOST) {
+    private var confirm: SecureDialog? = null
+
+    override fun createView(context: Context): View = messagePage(
+        context,
+        context.getString(R.string.key_lost_title),
+        context.getString(R.string.key_lost_body) + "\n\n" + context.getString(R.string.key_lost_restore),
+    ).also { page ->
+        val startOver = page.findViewById<Button>(R.id.message_action)
+        startOver.setText(R.string.start_over)
+        startOver.visibility = View.VISIBLE
+        startOver.setOnClickListener {
+            if (confirm?.isShowing == true) return@setOnClickListener
+            confirm = SecureDialog(context, dialogs).apply {
+                setTitle(START_OVER_TITLE)
+                setMessage(START_OVER_TEXT)
+                setNegative()
+                setPositive(context.getString(R.string.erase), danger = true) {
+                    dismiss()
+                    // Once: the move to setup follows
+                    startOver.isEnabled = false
+                    onStartOver()
+                }
+                show()
+            }
+        }
+    }
+
+    override fun onRemoved() {
+        confirm = null
     }
 }
 
-@Composable
-private fun MessageScreen(
-    title: String,
-    lines: List<String>,
-    action: String? = null,
-    actionEnabled: Boolean = true,
-    onAction: () -> Unit = {}
-) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(24.dp)
-                .padding(top = 48.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = "Permafrost Logo",
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(32.dp))
-            AuthFormCard {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                lines.forEach { line ->
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                    )
-                }
-                if (action != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = onAction,
-                        enabled = actionEnabled,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text(text = action, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-        DebugBuildBanner(Modifier.align(Alignment.TopCenter).statusBarsPadding())
+/** A page that only says something: [title], [text] under it, and room for one action. */
+private fun messagePage(context: Context, title: String, text: String): View =
+    authPage(context, R.layout.screen_message).also { page ->
+        page.findViewById<TextView>(R.id.message_title).text = title
+        page.findViewById<TextView>(R.id.message_text).text = text
     }
-}
