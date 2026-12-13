@@ -8,6 +8,10 @@
          requires it; no fingerprint or face is ever used. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- Lets the app's windows hide other apps' overlay windows while they show
+         (Window.setHideOverlayWindows); it grants nothing else. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
@@ -23,6 +27,8 @@
          The networkSecurityConfig below provides additional protection by
          refusing to trust any network connections even if permissions were added. -->
 
+    <!-- intentMatchingFlags: an intent that names the activity must still match its filter, and
+         one with no action matches nothing: only the launcher's intent starts the app. -->
     <application
         android:name=".app.MetroVaultApplication"
         android:allowBackup="false"
@@ -33,7 +39,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:enableOnBackInvokedCallback="true"
+        android:intentMatchingFlags="enforceIntentFilter"
         android:theme="@style/Theme.Permafrost"
         tools:targetApi="33">
 

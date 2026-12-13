@@ -60,6 +60,10 @@ class MainActivity : ComponentActivity() {
 
         // Disable screenshots
         SecurityUtils.disableScreenshots(this)
+        // No picture of the app in the app switcher either
+        setRecentsScreenshotEnabled(false)
+        // No other app's overlay window is shown over this one (HIDE_OVERLAY_WINDOWS)
+        window.setHideOverlayWindows(true)
 
         keepScreenOnWhileUnlocked()
 
