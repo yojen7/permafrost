@@ -38,13 +38,18 @@ else()
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
-# secp256k1-kmp's options (CMAKE_DEFAULT_OPTS in its native/build.gradle.kts). The modules it does
-# not name keep libsecp256k1's defaults: extrakeys, ElligatorSwift and silent payments are built.
+# secp256k1-kmp's options (CMAKE_DEFAULT_OPTS in its native/build.gradle.kts), but for the modules:
+# Permafrost builds only the ones its signer uses. Turning a module off is a build option of
+# libsecp256k1; none of its files is changed.
+#  - ElligatorSwift and silent payments: off. The JNI glue never bound them; they were in the
+#    library because libsecp256k1 builds them by default.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_ECDH ON CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_MUSIG ON CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_RECOVERY ON CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_SCHNORRSIG ON CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_ELLSWIFT OFF CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_SILENTPAYMENTS OFF CACHE BOOL "" FORCE)
 set(SECP256K1_BUILD_BENCHMARK OFF CACHE BOOL "" FORCE)
 set(SECP256K1_BUILD_CTIME_TESTS OFF CACHE BOOL "" FORCE)
 set(SECP256K1_BUILD_EXHAUSTIVE_TESTS OFF CACHE BOOL "" FORCE)
