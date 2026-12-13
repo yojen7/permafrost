@@ -22,7 +22,9 @@
 #include "include/secp256k1_ecdh.h"
 #endif
 #include "include/secp256k1_musig.h"
+#ifndef PF_SECP256K1_NO_RECOVERY
 #include "include/secp256k1_recovery.h"
+#endif
 #include "include/secp256k1_schnorrsig.h"
 
 /*
@@ -681,6 +683,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1recover(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig, jbyteArray jmsg, jint recid)
 {
+#ifdef PF_SECP256K1_NO_RECOVERY
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("recovery"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char sig[64], msg[32], pub[65];
     secp256k1_pubkey pubkey;
@@ -704,6 +710,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_ec_pubkey_serialize failed");
 
     return copy_bytes_to_java(penv, pub, 65);
+#endif
 }
 
 /*

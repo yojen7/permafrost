@@ -30,6 +30,12 @@ class ModulesNotBuiltTest {
     }
 
     @Test
+    fun `public key recovery is not built`() {
+        val signature = Secp256k1.sign(message, key)
+        notBuilt("recovery") { Secp256k1.ecdsaRecover(signature, message, 0) }
+    }
+
+    @Test
     fun `what is built still works beside them`() {
         assertTrue(Secp256k1.verify(Secp256k1.sign(message, key), message, publicKey))
     }

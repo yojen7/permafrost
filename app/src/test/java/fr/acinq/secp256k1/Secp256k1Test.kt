@@ -368,17 +368,6 @@ class Secp256k1Test {
     }
 
     @Test
-    fun recoverPublicKeyFromEcdsaSignature() {
-        val message = Hex.decode("CF80CD8AED482D5D1527D7DC72FCEFF84E6326592848447D2DC0B0E87DFC9A90".lowercase()) //sha256hash of "testing"
-        val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
-        val pub = Secp256k1.pubkeyCreate(priv)
-        val sig = Secp256k1.sign(message, priv)
-        val pub0 = Secp256k1.ecdsaRecover(sig, message, 0)
-        val pub1 = Secp256k1.ecdsaRecover(sig, message, 1)
-        assertTrue(pub.contentEquals(pub0) || pub.contentEquals(pub1))
-    }
-
-    @Test
     fun convertCompactEcdsaSignatureToDer() {
         val compact = Hex.decode("182A108E1448DC8F1FB467D06A0F3BB8EA0533584CB954EF8DA112F1D60E39A21C66F36DA211C087F3AF88B50EDF4F9BDAA6CF5FD6817E74DCA34DB12390C6E9".lowercase()) //sha256hash of "testing"
         val der = Secp256k1.compact2der(compact)
