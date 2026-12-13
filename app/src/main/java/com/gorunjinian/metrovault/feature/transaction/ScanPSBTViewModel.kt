@@ -49,6 +49,52 @@ internal val Wallet.PsbtSigningResult.Failure.reviewMessage: String
 internal val SigningRefusal.reviewMessage: String
     get() = withPreviousTransactionsNote(message, inputs)
 
+/**
+ * Why Sign is off when the wallet couldn't be asked about a PSBT that reads well: its keys were
+ * wiped as the session ended, between reading the PSBT and checking it, say. The PSBT is not at
+ * fault, and nothing is signed.
+ */
+internal const val WALLET_CHECK_FAILED =
+    "This transaction couldn't be checked against the wallet, so it can't be signed. Open the " +
+        "wallet again and scan it once more."
+
+/**
+ * The review of [psbt], whose [details] were read: each output with what the wallet says of it
+ * ([ownership]: null without a wallet's keys, and no output is then shown as its own), and why the
+ * signing gate refuses it ([refusal]).
+ *
+ * Either answer may throw instead: a wallet state wiped meanwhile does. That is no fault of the
+ * PSBT, so the review is still shown, and it stays closed: an output that couldn't be judged is
+ * shown as someone else's, and Sign is off with the gate's own reason when it gave one, else with
+ * [WALLET_CHECK_FAILED]. A gate that answers "no refusal" after the outputs couldn't be judged is
+ * not taken at its word.
+ */
+internal fun reviewOf(
+    psbt: String,
+    details: PsbtDetails,
+    ownership: () -> List<PsbtOutputOwnership>?,
+    refusal: () -> SigningRefusal?,
+): ScanPSBTViewModel.Stage.Reviewing {
+    var unchecked = false
+    val owners = try {
+        ownership()
+    } catch (_: Exception) {
+        unchecked = true
+        null
+    } ?: details.outputs.map { PsbtOutputOwnership.External }
+    val refused = try {
+        refusal()?.reviewMessage
+    } catch (_: Exception) {
+        WALLET_CHECK_FAILED
+    }
+    return ScanPSBTViewModel.Stage.Reviewing(
+        psbt = psbt,
+        details = details,
+        outputs = details.outputs.zip(owners) { output, owner -> OutputWithType.of(output, owner) },
+        signBlockedReason = refused ?: WALLET_CHECK_FAILED.takeIf { unchecked }
+    )
+}
+
 private fun withPreviousTransactionsNote(message: String, refusals: List<InputSigningRefusal>): String =
     if (refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
 
@@ -132,13 +178,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
             val review = inBackground {
                 val details = wallet.getPsbtDetails(psbt) ?: return@inBackground null
                 // Without the wallet's keys no output can be shown as its own; the gate refuses then
-                val ownership = wallet.classifyPsbtOutputs(psbt) ?: details.outputs.map { PsbtOutputOwnership.External }
-                Stage.Reviewing(
-                    psbt = psbt,
-                    details = details,
-                    outputs = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) },
-                    signBlockedReason = wallet.signingRefusal(psbt)?.reviewMessage
-                )
+                reviewOf(psbt, details, { wallet.classifyPsbtOutputs(psbt) }, { wallet.signingRefusal(psbt) })
             }
             setStage(review ?: Stage.Scanning("Failed to parse PSBT. Invalid format or unsupported transaction type."))
         }
