@@ -152,17 +152,33 @@ internal const val FEE_RATE_LIMIT = 1_000L
  * A limit an unusually high fee crosses, for the review's red warning in the fee section. Signing
  * stays allowed: the warning is there so a fee that drains the coins to miners is not signed
  * unread.
+ *
+ * One can be made only for amounts within 21 million BTC and a size above zero.
  */
 sealed interface FeeWarning {
     /**
      * [fee] is more than [FEE_SHARE_LIMIT_PERCENT]% of [base]: what is sent ("Sending"), or, when
      * nothing leaves the wallet ([ofOutputs]), the total of the outputs.
      */
-    data class Share(val fee: Long, val base: Long, val ofOutputs: Boolean) : FeeWarning
+    data class Share(val fee: Long, val base: Long, val ofOutputs: Boolean) : FeeWarning {
+        init {
+            require(fee in MONEY && base in MONEY) { "A fee warning for amounts out of range" }
+        }
+    }
 
     /** [fee] is more than [FEE_RATE_LIMIT] sats for each of the transaction's [virtualSize] vbytes. */
-    data class Rate(val fee: Long, val virtualSize: Int) : FeeWarning
+    data class Rate(val fee: Long, val virtualSize: Int) : FeeWarning {
+        init {
+            require(fee in MONEY && virtualSize > 0) { "A fee warning for amounts out of range" }
+        }
+    }
 }
+
+/**
+ * The amounts a [FeeWarning] is made for, which are all [feeWarnings] makes one of: within them
+ * `base * 10` and `1000 * virtualSize` can't overflow in [text], and no rate divides by zero.
+ */
+private val MONEY = 0..Satoshi.MAX_MONEY.sat
 
 /**
  * The limits the fee of [details] crosses, given [sending], what the review shows as "Sending"
