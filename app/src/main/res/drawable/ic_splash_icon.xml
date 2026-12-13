@@ -6,6 +6,6 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="@color/splash_icon_tint"
+        android:fillColor="@color/text_primary"
         android:pathData="M36,36H72A5,5 0,0 1,77,41V41A5,5 0,0 1,72,46H36A5,5 0,0 1,31,41V41A5,5 0,0 1,36,36ZM42,49H66A5,5 0,0 1,71,54V54A5,5 0,0 1,66,59H42A5,5 0,0 1,37,54V54A5,5 0,0 1,42,49ZM48,62H60A5,5 0,0 1,65,67V67A5,5 0,0 1,60,72H48A5,5 0,0 1,43,67V67A5,5 0,0 1,48,62Z" />
 </vector>

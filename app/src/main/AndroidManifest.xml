@@ -34,7 +34,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
-        android:theme="@style/Theme.MetroVault"
+        android:theme="@style/Theme.Permafrost"
         tools:targetApi="33">
 
         <activity

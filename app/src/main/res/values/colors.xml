@@ -1,10 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Every colour of the app: one fixed dark theme on pure black. Change the palette here only. -->
 <resources>
-    <!-- Splash Screen Colors (Light Theme) -->
-    <color name="splash_background">#F5F7F8</color>
-    <color name="splash_icon_tint">#37474F</color>
-
-    <!-- Window colors before Compose draws (themes.xml) -->
-    <color name="dark_background">#19120C</color>
-    <color name="md_theme_dark_background">#19120C</color>
+    <color name="bg">#FF000000</color>
+    <color name="surface">#FF121212</color>
+    <color name="surface_high">#FF1C1C1C</color>
+    <color name="surface_pressed">#FF262626</color>
+    <color name="text_primary">#FFEDEDED</color>
+    <color name="text_secondary">#FFA3A3A3</color>
+    <color name="text_disabled">#FF5E5E5E</color>
+    <color name="accent">#FF5B9BFF</color>
+    <color name="accent_pressed">#FF4A8AF4</color>
+    <color name="accent_surface">#FF0F1A2E</color>
+    <color name="on_accent">#FF000000</color>
+    <color name="danger">#FFFF6B6B</color>
+    <color name="danger_pressed">#FFF25A5A</color>
+    <color name="danger_surface">#FF2A1414</color>
+    <color name="on_danger">#FF000000</color>
+    <color name="divider">#FF262626</color>
+    <color name="outline">#FF737373</color>
+    <color name="focus">#FF8AB4FF</color>
+    <color name="qr_light">#FFFFFFFF</color>
+    <color name="qr_dark">#FF000000</color>
 </resources>
