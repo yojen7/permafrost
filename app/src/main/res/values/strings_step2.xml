@@ -18,7 +18,6 @@
     <string name="group_tools">Tools</string>
     <string name="calculate_last_word">Calculate last word</string>
     <string name="group_danger">Danger zone</string>
-    <string name="delete_all_wallets">Delete all wallets</string>
     <string name="group_about">About</string>
     <string name="about">About Permafrost</string>
     <!-- The passphrase prompt -->

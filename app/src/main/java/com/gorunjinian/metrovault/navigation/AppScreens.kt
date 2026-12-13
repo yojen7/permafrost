@@ -1,9 +1,11 @@
 package com.gorunjinian.metrovault.navigation
 
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.Composable
 import androidx.lifecycle.lifecycleScope
+import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
+import com.gorunjinian.metrovault.core.ui.dialogs.PasswordConfirmDialog
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.feature.auth.KeyLostScreen
@@ -12,8 +14,7 @@ import com.gorunjinian.metrovault.feature.auth.UnlockScreen
 import com.gorunjinian.metrovault.feature.auth.UnsupportedScreen
 import com.gorunjinian.metrovault.feature.home.HomeScreen
 import com.gorunjinian.metrovault.feature.settings.AboutScreen
-import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
-import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
+import com.gorunjinian.metrovault.feature.settings.ChangePasswordDialog
 import com.gorunjinian.metrovault.feature.settings.SettingsScreen
 import com.gorunjinian.metrovault.feature.transaction.SignScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
@@ -30,8 +31,7 @@ import kotlinx.coroutines.launch
  * Every screen of the app and where each one leads: the one place that makes screens and moves
  * between them on the [stack]. A screen gets its moves as callbacks and never sees the stack.
  *
- * Each function below makes one screen. While the port runs, those not ported yet wrap their
- * Compose screen ([ComposeScreen]); porting a screen replaces the body of its function.
+ * Each function below makes one screen.
  *
  * @param moveForStatus moves to the screen for the vault's status when no session is open
  */
@@ -52,9 +52,6 @@ class AppScreens(
         Route.KEY_LOST -> keyLost()
         else -> unsupported(entry.reason ?: UnsupportedReason.NO_STRONGBOX)
     }
-
-    private fun compose(route: Route, content: @Composable () -> Unit): Screen =
-        ComposeScreen(route, activity, content)
 
     private fun back() {
         stack.pop()
@@ -118,17 +115,36 @@ class AppScreens(
         onLock = { stack.resetTo(unlock()) },
     )
 
-    // Change password, Keep screen on and Delete all wallets open the screens that hold them until
-    // they are dialogs of this one
+    // The two dialogs that need the open vault are made here, so the screen itself takes no
+    // wallet and no session: its rows can't show which vault is open
     private fun settings(): Screen = SettingsScreen(
         preferences = preferences,
+        dialogs = stack.dialogs,
         onBack = ::back,
-        onChangePassword = { stack.push(securitySettings()) },
-        onKeepScreenOn = { stack.push(securitySettings()) },
+        onChangePassword = { ChangePasswordDialog(activity, stack.dialogs, wallet::changePassword).show() },
         onCalculateLastWord = { stack.push(completeMnemonic()) },
-        onDeleteAllWallets = { stack.push(advancedSettings()) },
+        onDeleteWallet = ::deleteWallet,
         onAbout = { stack.push(about()) },
     )
+
+    /**
+     * Delete wallet: the question, then the app password. It empties the vault that is open, and
+     * only that one: its wallet goes, the vault and its password stay. Nothing here says whether
+     * another password opens another vault.
+     */
+    private fun deleteWallet() = PasswordConfirmDialog(
+        activity, stack.dialogs,
+        title = activity.getString(R.string.delete_wallet_title),
+        message = activity.getString(R.string.delete_wallet_body),
+        action = activity.getString(R.string.delete_wallet_action),
+        failure = activity.getString(R.string.delete_wallet_failed),
+        check = wallet::checkPassword,
+        confirmed = {
+            wallet.deleteVaultWallet().also { deleted ->
+                if (deleted) Toast.makeText(activity, R.string.wallet_deleted, Toast.LENGTH_SHORT).show()
+            }
+        },
+    ).show()
 
     private fun importWallet(): Screen = ImportWalletScreen(
         activity.application,
@@ -172,13 +188,5 @@ class AppScreens(
 
     private fun completeMnemonic(): Screen = LastWordScreen(stack.dialogs, onBack = ::back)
 
-    private fun about(): Screen = compose(Route.ABOUT) { AboutScreen(onBack = ::back) }
-
-    private fun securitySettings(): Screen = compose(Route.SETTINGS_SECURITY) {
-        SecuritySettingsScreen(wallet = wallet, userPreferencesRepository = preferences, onBack = ::back)
-    }
-
-    private fun advancedSettings(): Screen = compose(Route.SETTINGS_ADVANCED) {
-        AdvancedSettingsScreen(wallet = wallet, userPreferencesRepository = preferences, onBack = ::back)
-    }
+    private fun about(): Screen = AboutScreen(onBack = ::back)
 }

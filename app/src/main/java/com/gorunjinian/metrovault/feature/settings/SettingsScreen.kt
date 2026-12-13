@@ -8,6 +8,7 @@ import android.widget.TextView
 import com.gorunjinian.metrovault.BuildConfig
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.views.Card
+import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.core.ui.views.TopBar
 import com.gorunjinian.metrovault.core.ui.views.padForSystemBars
 import com.gorunjinian.metrovault.core.util.KeepAwake
@@ -19,16 +20,17 @@ import com.gorunjinian.metrovault.navigation.Screen
  * Settings: one list of everything that is not the wallet, in groups. The rows are the same in
  * every session: they take no session and no wallet, so they can't show which vault is open.
  *
- * Each row only says where it leads; [onChangePassword], [onKeepScreenOn] and [onDeleteAllWallets]
- * are for the three that will be dialogs.
+ * Each row only says where it leads. Change password and Delete wallet are dialogs that need the
+ * open vault, so whoever makes the screen opens them ([onChangePassword], [onDeleteWallet]); Keep
+ * screen on needs only the preferences, and is opened here.
  */
 class SettingsScreen(
     private val preferences: UserPreferencesRepository,
+    private val dialogs: DialogRegistry,
     private val onBack: () -> Unit,
     private val onChangePassword: () -> Unit,
-    private val onKeepScreenOn: () -> Unit,
     private val onCalculateLastWord: () -> Unit,
-    private val onDeleteAllWallets: () -> Unit,
+    private val onDeleteWallet: () -> Unit,
     private val onAbout: () -> Unit,
 ) : Screen(Route.SETTINGS) {
 
@@ -51,14 +53,14 @@ class SettingsScreen(
         }
         group(R.string.group_security) {
             addRow(context.getString(R.string.change_password), onClick = onChangePassword)
-            idleTime = addRow(context.getString(R.string.keep_screen_on), value = "", onClick = onKeepScreenOn)
+            idleTime = addRow(context.getString(R.string.keep_screen_on), value = "") { keepScreenOn(context) }
                 .findViewById<TextView>(R.id.row_value)
         }
         group(R.string.group_tools) {
             addRow(context.getString(R.string.calculate_last_word), onClick = onCalculateLastWord)
         }
         group(R.string.group_danger) {
-            addRow(context.getString(R.string.delete_all_wallets), danger = true, onClick = onDeleteAllWallets)
+            addRow(context.getString(R.string.delete_wallet), danger = true, onClick = onDeleteWallet)
         }
         group(R.string.group_about) {
             addRow(context.getString(R.string.about), value = BuildConfig.VERSION_NAME, onClick = onAbout)
@@ -74,7 +76,12 @@ class SettingsScreen(
         }
     }
 
-    /** The idle time may have been changed on the way back here. */
+    /** The time chosen is stored at once, and the row says it as the dialog closes. */
+    private fun keepScreenOn(context: Context) = KeepScreenOnDialog(context, dialogs, preferences.keepAwakeMinutes.value) { minutes ->
+        preferences.setKeepAwakeMinutes(minutes)
+        onShow()
+    }.show()
+
     override fun onShow() {
         idleTime?.text = KeepAwake.label(preferences.keepAwakeMinutes.value)
     }

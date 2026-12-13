@@ -21,10 +21,13 @@
         android:textAppearance="@style/TextAppearance.Permafrost.Body"
         android:visibility="gone" />
 
+    <!-- As tall as what it holds, and the one part that gives way when the dialog has less room
+         than it wants (the keyboard is up, the screen is on its side): a long body scrolls -->
     <FrameLayout
         android:id="@+id/dialog_content"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:layout_marginTop="@dimen/space_4"
         android:visibility="gone" />
 

@@ -81,7 +81,8 @@ same.
 - Setting, changing or removing a decoy or duress password after setup.
   Both are set at first setup or never; a session can change its own
   password.
-- Delete Wallet: Delete All Wallets (Settings, Advanced) empties the vault.
+- Delete Wallet on a wallet's own screen: "Delete wallet" (Settings, Danger zone)
+  empties the vault.
 - Clipboard copy: nothing is ever copied.
 - Extras: no appearance settings (the app follows the system's light or dark
   mode), no wallet-card shortcuts, no drag-reorder, no White Paper, library

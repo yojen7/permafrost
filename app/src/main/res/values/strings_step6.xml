@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings' dialogs and About (step 6 of the Views port). What a refused password change says
+     is in feature/settings/ChangePasswordDialog.kt, next to the code that chooses it. -->
+<resources>
+    <!-- Change password -->
+    <string name="current_password">Current password</string>
+    <string name="new_password">New password</string>
+    <string name="new_password_again">Type it again</string>
+    <string name="change">Change</string>
+    <string name="changing_password">Changing password…</string>
+    <string name="changing_password_detail">This may take a moment</string>
+    <string name="password_changed">Password changed</string>
+    <!-- Keep screen on -->
+    <string name="keep_screen_on_body">While Permafrost is unlocked, the screen stays on until this long passes without a touch. Leaving the app locks it.</string>
+    <!-- Delete wallet -->
+    <string name="delete_wallet">Delete wallet</string>
+    <string name="delete_wallet_title">Delete wallet?</string>
+    <string name="delete_wallet_body">This removes the wallet from this device, with its keys. You can restore it only from your seed words, and its passphrase if it has one.</string>
+    <string name="delete_wallet_action">Delete</string>
+    <string name="wallet_deleted">Wallet deleted</string>
+    <string name="delete_wallet_failed">Couldn\'t delete the wallet.</string>
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_line">An offline Bitcoin signer. It has no network permission. It reads transactions from QR codes and returns the signatures as QR codes.</string>
+    <string name="this_build">This build</string>
+    <string name="build_cert">Signing certificate SHA-256</string>
+    <string name="build_cert_unreadable">Couldn\'t read the signing certificate</string>
+    <string name="build_apk">APK SHA-256</string>
+    <string name="build_apk_unreadable">Couldn\'t read the installed APK</string>
+    <string name="working">Working…</string>
+    <string name="about_origin">Permafrost is a modified version of MetroVault by Gorun Jinian. The changes began on 2026-12-11.</string>
+    <string name="about_licence">It is free software under the GNU General Public License, version 3 or any later version (GPL-3.0-or-later), and comes with no warranty, to the extent permitted by law.</string>
+</resources>

@@ -1,0 +1,106 @@
+package com.gorunjinian.metrovault.feature.settings
+
+import com.gorunjinian.metrovault.core.storage.ChangeResult
+import com.gorunjinian.metrovault.core.storage.Vault
+import com.gorunjinian.metrovault.core.storage.VaultSession
+import com.gorunjinian.metrovault.domain.Wallet
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Change password: what it refuses before the vault is asked, what the vault's answers say, and
+ * which fields each message is about (it goes when one of them changes).
+ *
+ * U10b-1: Settings must not show which vault is open. Its screen takes no wallet and no session,
+ * so its rows are the same in every session, and no message names a decoy or a duress password.
+ */
+class ChangePasswordTest {
+
+    private val results = listOf(
+        ChangeResult.Changed, ChangeResult.WrongPassword, ChangeResult.Unavailable,
+        ChangeResult.Cancelled, ChangeResult.LockedOut, ChangeResult.Failed
+    )
+
+    private fun chars(text: String) = text.toCharArray()
+
+    @Test
+    fun `a new password under 8 characters is refused, and that is about the new password`() {
+        for (short in listOf("", "short", "1234567")) {
+            val error = newPasswordError(chars(short), chars(short))!!
+            assertEquals("New password must be at least 8 characters", error.message)
+            assertEquals(setOf(PasswordField.NEW), error.about)
+        }
+        assertNull(newPasswordError(chars("12345678"), chars("12345678")))
+    }
+
+    @Test
+    fun `new passwords that differ are refused, and that is about both of them`() {
+        for ((new, again) in listOf("test-pass-2" to "test-pass-3", "test-pass-2" to "", "test-pass-2" to "test-pass-22", "test-pass-2" to "Test-pass-2")) {
+            val error = newPasswordError(chars(new), chars(again))!!
+            assertEquals("New passwords do not match", error.message)
+            assertEquals(setOf(PasswordField.NEW, PasswordField.AGAIN), error.about)
+        }
+        // Too short is said first, as before the port
+        assertEquals(setOf(PasswordField.NEW), newPasswordError(chars("short"), chars("other"))!!.about)
+    }
+
+    @Test
+    fun `an error goes when a field it is about changes, and not before`() {
+        // The stale error of the "before" set: "do not match" stayed after the fields were fixed
+        val mismatch = newPasswordError(chars("test-pass-2"), chars("test-pass-3"))!!
+        assertFalse(PasswordField.CURRENT in mismatch.about)
+        assertTrue(PasswordField.NEW in mismatch.about)
+        assertTrue(PasswordField.AGAIN in mismatch.about)
+
+        assertEquals(setOf(PasswordField.CURRENT), changePasswordError(ChangeResult.WrongPassword)!!.about)
+        assertEquals(setOf(PasswordField.NEW, PasswordField.AGAIN), changePasswordError(ChangeResult.Unavailable)!!.about)
+        // About no field in particular: any change starts another try
+        for (result in listOf(ChangeResult.Cancelled, ChangeResult.LockedOut, ChangeResult.Failed)) {
+            assertEquals("$result", PasswordField.entries.toSet(), changePasswordError(result)!!.about)
+        }
+    }
+
+    @Test
+    fun `every answer of the vault but success is an error with the wording from before the port`() {
+        assertNull(changePasswordError(ChangeResult.Changed))
+        assertNull(changePasswordMessage(ChangeResult.Changed))
+        val said = results.filter { it != ChangeResult.Changed }.associateWith { changePasswordError(it)!!.message }
+        assertEquals(
+            mapOf(
+                ChangeResult.WrongPassword to "Current password is incorrect",
+                ChangeResult.Unavailable to "This password is unavailable — choose a different one",
+                ChangeResult.Cancelled to "Cancelled. The password was not changed",
+                ChangeResult.LockedOut to "Too many wrong screen lock attempts. Try again later",
+                ChangeResult.Failed to "Password change failed — no data was modified",
+            ),
+            said
+        )
+    }
+
+    @Test
+    fun `a refused new password says only that it is unavailable`() {
+        assertEquals(Vault.PASSWORD_UNAVAILABLE, changePasswordMessage(ChangeResult.Unavailable))
+    }
+
+    @Test
+    fun `no message names a decoy or a duress password`() {
+        val texts = results.mapNotNull(::changePasswordMessage) +
+            newPasswordError(chars("short"), chars("short"))!!.message +
+            newPasswordError(chars("test-pass-2"), chars("test-pass-3"))!!.message
+        for (text in texts) for (word in listOf("decoy", "duress", "main", "wipe")) {
+            assertFalse("\"$text\" says $word", text.lowercase().contains(word))
+        }
+    }
+
+    @Test
+    fun `the settings screen is given no wallet and no session`() {
+        val constructor = SettingsScreen::class.java.constructors.single()
+        for (type in constructor.parameterTypes) {
+            assertFalse("$type", Wallet::class.java.isAssignableFrom(type))
+            assertFalse("$type", VaultSession::class.java.isAssignableFrom(type))
+        }
+    }
+}

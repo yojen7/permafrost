@@ -206,7 +206,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     // ==================== Wallet Operations ====================
 
-    /** Empties the open vault (Delete All Wallets): its one wallet goes, the vault and its password stay. */
+    /** Empties the open vault (Delete wallet, in Settings): its one wallet goes, the vault and its password stay. */
     suspend fun deleteVaultWallet(): Boolean = walletRepository.deleteVaultWallet().also { deleted ->
         if (deleted) activeWalletId = null
     }
@@ -270,7 +270,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     /**
      * Whether the active wallet is a testnet wallet; false when there is none. The wallet can go
-     * while a screen still asks (the session ends, Delete All Wallets): that is no wallet, not a
+     * while a screen still asks (the session ends, Delete wallet): that is no wallet, not a
      * malformed path.
      */
     fun isActiveWalletTestnet(): Boolean {
