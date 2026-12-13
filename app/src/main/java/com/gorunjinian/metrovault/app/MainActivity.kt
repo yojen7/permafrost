@@ -17,7 +17,6 @@ import com.gorunjinian.metrovault.core.util.KeepAwake
 import com.gorunjinian.metrovault.core.util.SecurityUtils
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.feature.settings.SettingsViewModel
 import com.gorunjinian.metrovault.navigation.AppScreens
 import com.gorunjinian.metrovault.navigation.AppSessionViewModel
 import com.gorunjinian.metrovault.navigation.Route
@@ -53,7 +52,7 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 class MainActivity : ComponentActivity() {
 
-    private lateinit var settingsViewModel: SettingsViewModel
+    private lateinit var startup: Startup
     private lateinit var sessionViewModel: AppSessionViewModel
     private lateinit var container: FrameLayout
     private lateinit var stack: ScreenStack
@@ -68,7 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Nothing is restored: the app starts at the screen for the vault's status
         super.onCreate(null)
-        settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
+        startup = Startup(this, lifecycleScope)
         sessionViewModel = ViewModelProvider(this)[AppSessionViewModel::class.java]
 
         // The platform splash screen stays up until the first frame is drawn: hold that frame
@@ -76,7 +75,7 @@ class MainActivity : ComponentActivity() {
         val content = findViewById<View>(android.R.id.content)
         content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (settingsViewModel.UserPreferencesRepository.value == null) return false
+                if (startup.preferences.value == null) return false
                 content.viewTreeObserver.removeOnPreDrawListener(this)
                 return true
             }
@@ -101,13 +100,13 @@ class MainActivity : ComponentActivity() {
         )
 
         lifecycleScope.launch {
-            val prefs = settingsViewModel.UserPreferencesRepository.filterNotNull().first()
+            val prefs = startup.preferences.filterNotNull().first()
             preferences = prefs
             val all = AppScreens(this@MainActivity, stack, prefs, sessionViewModel, ::moveForStatus)
             screens = all
-            // The first screen, from the vault's status (SettingsViewModel read it off the main
+            // The first screen, from the vault's status (Startup read it off the main
             // thread, and with no vault it also cleared what was left on disk)
-            stack.resetTo(all.entry(checkNotNull(settingsViewModel.startEntry)))
+            stack.resetTo(all.entry(checkNotNull(startup.startEntry)))
             // Whenever a session ends, however it ends (a pause, a lock button, a wipe): close the
             // gate, then move to the screen for the vault's status. Posted to the main thread, not
             // run inside the call that ended the session; onPause closes the gate itself, at once
@@ -190,7 +189,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun keepScreenOnWhileUnlocked() {
         lifecycleScope.launch {
-            val prefs = settingsViewModel.UserPreferencesRepository.filterNotNull().first()
+            val prefs = startup.preferences.filterNotNull().first()
             val sessionStart = AppVault.get(applicationContext).sessions.isActive
                 .map { active -> if (active) SystemClock.elapsedRealtime() else null }
             combine(sessionStart, prefs.keepAwakeMinutes, lastTouch) { start, minutes, touch ->
