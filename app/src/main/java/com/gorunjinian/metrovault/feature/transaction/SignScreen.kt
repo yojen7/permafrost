@@ -44,6 +44,9 @@ class SignScreen(application: Application, private val onBack: () -> Unit) : Scr
     private var content: View? = null
     private var contentKey: Any? = null
 
+    // The camera couldn't be opened: the scanner's place says so, for as long as the screen lasts
+    private var cameraUnavailable = false
+
     override fun createView(context: Context): View {
         topBar = TopBar(context).also { it.onBack = onBack }
         body = FrameLayout(context)
@@ -73,8 +76,14 @@ class SignScreen(application: Application, private val onBack: () -> Unit) : Scr
     private fun show(state: ScanPSBTViewModel.UiState) {
         val context = body.context
         when (val stage = state.stage) {
-            is Stage.Scanning -> if (hasCamera(context)) {
-                val scanner = content(Stage.Scanning::class, R.string.sign_title) { ScannerHost(context, viewModel::onScan) }
+            is Stage.Scanning -> if (cameraUnavailable) {
+                content(CAMERA_UNAVAILABLE, R.string.sign_title) {
+                    message(context, R.string.camera_unavailable_text, title = R.string.camera_unavailable_title)
+                }
+            } else if (hasCamera(context)) {
+                val scanner = content(Stage.Scanning::class, R.string.sign_title) {
+                    ScannerHost(context, ::onCameraUnavailable, viewModel::onScan)
+                }
                 // The camera runs for as long as this stage lasts: also after a scan that was taken
                 // and then couldn't be read
                 if (!scanner.isScanning) scanner.start(scope)
@@ -97,6 +106,12 @@ class SignScreen(application: Application, private val onBack: () -> Unit) : Scr
                 SignedView(context, scope, viewModel::setDensity, onSignAnother = viewModel::scanAgain, onDone = onBack)
             }.update(stage, state.density)
         }
+    }
+
+    /** The scanner's camera couldn't be opened: its place says so, as it does without the permission. */
+    private fun onCameraUnavailable() {
+        cameraUnavailable = true
+        if (following?.isActive == true) show(viewModel.uiState.value)
     }
 
     /** The body's view for [key]: the one on display when it was made for [key], else a new one. */
@@ -127,6 +142,11 @@ class SignScreen(application: Application, private val onBack: () -> Unit) : Scr
      */
     private fun hasCamera(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private companion object {
+        /** The body's key for the message shown in the scanner's place when the camera can't be opened. */
+        const val CAMERA_UNAVAILABLE = "camera unavailable"
+    }
 
     /** A line in the middle of the body, under a [title] or the progress ring ([busy]). */
     private fun message(context: Context, text: Int, title: Int? = null, busy: Boolean = false): View =

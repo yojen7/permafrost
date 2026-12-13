@@ -30,10 +30,15 @@ import java.util.Locale
  *
  * The camera runs from [start] until a scan is accepted or [stop].
  *
+ * @param onCameraUnavailable Called on the main thread when the camera can't be opened
  * @param onScan Called on the main thread with each finished scan. Return true to accept it, which
  *   stops the camera, or false to keep scanning (and say why with [showError])
  */
-class ScannerHost(context: Context, private val onScan: (ScannedPayload) -> Boolean) : LinearLayout(context) {
+class ScannerHost(
+    context: Context,
+    onCameraUnavailable: () -> Unit,
+    private val onScan: (ScannedPayload) -> Boolean,
+) : LinearLayout(context) {
 
     private val session = ScanSession()
     private var loop: Job? = null
@@ -48,7 +53,7 @@ class ScannerHost(context: Context, private val onScan: (ScannedPayload) -> Bool
 
     // The camera decodes the code it is held at many times over
     private var lastFrame: String? = null
-    private val camera = QrScannerView(context) { text ->
+    private val camera = QrScannerView(context, onCameraUnavailable) { text ->
         if (text != lastFrame) {
             lastFrame = text
             frames.trySend(text)

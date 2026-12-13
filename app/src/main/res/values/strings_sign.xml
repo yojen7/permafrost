@@ -10,6 +10,9 @@
     <string name="camera_off_title">Camera access is off</string>
     <string name="camera_off_text">To scan a transaction, allow the camera for Permafrost in the system settings: Settings, Apps, Permafrost, Permissions, Camera. Leaving the app locks it; unlock again when you are back.</string>
 
+    <string name="camera_unavailable_title">The camera can\'t be used</string>
+    <string name="camera_unavailable_text">Permafrost couldn\'t open the back camera. Close any other app that is using it, then open Sign again. If it stays this way, restart the phone.</string>
+
     <string name="review_title">Review transaction</string>
     <string name="review_refused_title">Permafrost won\'t sign this</string>
     <string name="review_failed_title">Signing failed</string>

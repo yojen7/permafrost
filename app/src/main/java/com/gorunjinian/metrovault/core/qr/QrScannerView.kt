@@ -34,13 +34,18 @@ import kotlin.math.min
  * at most 1080 by 1080.
  *
  * It draws the preview only: no viewfinder and no text, so a screen puts its own around it. It
- * never asks for the camera permission; without it, nothing is shown.
+ * never asks for the camera permission.
  *
  * [onCode] gets the text of each code decoded while the camera runs, on the main thread. A code
- * held in view is reported again with each frame that reads it.
+ * held in view is reported again with each frame that reads it. [onUnavailable] is called, on the
+ * main thread, when the camera can't be opened, whatever it threw (no permission, a camera in use
+ * or disabled, a driver's own error): nothing is shown then, and the screen says so.
  */
-class QrScannerView(context: Context, private val onCode: (String) -> Unit) :
-    TextureView(context), TextureView.SurfaceTextureListener {
+class QrScannerView(
+    context: Context,
+    private val onUnavailable: () -> Unit,
+    private val onCode: (String) -> Unit,
+) : TextureView(context), TextureView.SurfaceTextureListener {
 
     private var wanted = false
     private var scan: Scan? = null
@@ -101,9 +106,11 @@ class QrScannerView(context: Context, private val onCode: (String) -> Unit) :
             texture.setDefaultBufferSize(size.width, size.height)
             fit(size, orientation)
             scan = Scan(Surface(texture), size, orientation, autofocus).also { it.open(manager, id) }
-        } catch (_: CameraAccessException) {
-        } catch (_: SecurityException) {
-            // No camera permission: nothing to show
+        } catch (_: Exception) {
+            // Whatever the camera threw, it is not a reason to stop the app
+            close()
+            wanted = false
+            context.mainExecutor.execute(onUnavailable)
         }
     }
 
