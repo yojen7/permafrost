@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The accessibility action of a secret field's reveal control -->
+    <item name="action_reveal" type="id" />
+</resources>
