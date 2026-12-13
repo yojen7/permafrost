@@ -89,7 +89,11 @@ class MainActivity : ComponentActivity() {
         container = FrameLayout(this)
         setContentView(container)
         val sessions = AppVault.get(applicationContext).sessions
-        stack = ScreenStack(sessionActive = { sessions.isActive.value }, display = ::display)
+        stack = ScreenStack(
+            sessionActive = { sessions.isActive.value },
+            backChanged = { handleBack(stack.handlesBack) },
+            display = ::display,
+        )
 
         lifecycleScope.launch {
             val prefs = settingsViewModel.UserPreferencesRepository.filterNotNull().first()
@@ -124,7 +128,7 @@ class MainActivity : ComponentActivity() {
             // The gate has left nothing on display: the black window shows until the move is made
             moveForStatus()
         }
-        handleBack(stack.depth > 1)
+        handleBack(stack.handlesBack)
     }
 
     private var move: Job? = null
@@ -155,7 +159,10 @@ class MainActivity : ComponentActivity() {
     private val onBack = OnBackInvokedCallback { stack.back() }
     private var handlingBack = false
 
-    /** On the last screen the callback is off, and the system's own Back leaves the app. */
+    /**
+     * On the last screen the callback is off, and the system's own Back leaves the app, unless
+     * that screen wants Back for itself ([Screen.wantsBack]).
+     */
     private fun handleBack(handle: Boolean) {
         if (handle == handlingBack) return
         handlingBack = handle
@@ -211,6 +218,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // The device credential prompt shows over this activity while it is resumed
         SystemCredentialPrompt.attach(this)
+        stack.resume()
     }
 
     override fun onPause() {
@@ -223,8 +231,9 @@ class MainActivity : ComponentActivity() {
         // User will need to re-authenticate when returning to the app
         Wallet.getInstance(applicationContext).emergencyWipe()
         // Session gate: before this returns, every screen that needed the session is off the
-        // window and every dialog dismissed, so none of them is drawn when the app comes back
-        stack.endSession()
+        // window and every dialog dismissed, so none of them is drawn when the app comes back;
+        // and whatever was typed into a secret field of a screen that stays is gone
+        stack.pause()
     }
 
     override fun onDestroy() {

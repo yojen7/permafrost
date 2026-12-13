@@ -24,6 +24,8 @@ class ScreenStackTest {
         override fun createView(context: Context): View = error("no view in a JVM test")
         override fun onShow() { log += "show $name" }
         override fun onHide() { log += "hide $name" }
+        override fun onResume() { log += "resume $name" }
+        override fun onPause() { log += "pause $name" }
         override fun onRemoved() { log += "removed $name" }
     }
 
@@ -118,6 +120,85 @@ class ScreenStackTest {
         assertTrue(stack.back())
         assertEquals(Route.HOME, stack.top?.route)
         assertFalse(stack.back())
+    }
+
+    @Test
+    fun `a first screen that wants Back gets it, and says when that changes`() {
+        var backChanges = 0
+        val stack = ScreenStack(sessionActive = { true }, backChanged = { backChanges++ }, display = {})
+        // Setup: Back on its second step returns to the first, and on the first leaves the app
+        val setup = object : TestScreen(Route.SETUP_PASSWORD) {
+            var step = 1
+                set(value) {
+                    field = value
+                    backChanged()
+                }
+            override val wantsBack get() = step == 2
+            override fun onBack(): Boolean = wantsBack && run { step = 1; true }
+        }
+        stack.resetTo(setup)
+        assertFalse("the first step: Back is the system's", stack.handlesBack)
+
+        setup.step = 2
+        assertEquals(1, backChanges)
+        assertTrue(stack.handlesBack)
+
+        assertTrue(stack.back())
+        assertEquals(1, setup.step)
+        assertEquals(2, backChanges)
+        assertFalse(stack.handlesBack)
+        assertFalse(stack.back())
+        assertSame(setup, stack.top)
+    }
+
+    @Test
+    fun `with a screen under it, Back is the app's whatever the top screen wants`() {
+        stack.resetTo(TestScreen(Route.HOME))
+        assertFalse(stack.handlesBack)
+        stack.push(TestScreen(Route.ABOUT))
+        assertTrue(stack.handlesBack)
+    }
+
+    @Test
+    fun `a screen that is not on display, or has left the stack, changes nothing by wanting Back`() {
+        var backChanges = 0
+        val stack = ScreenStack(sessionActive = { true }, backChanged = { backChanges++ }, display = {})
+        class Wanting(route: Route) : TestScreen(route) {
+            fun change() = backChanged()
+        }
+        val under = Wanting(Route.HOME)
+        val top = Wanting(Route.ABOUT)
+        stack.resetTo(under)
+        stack.push(top)
+
+        under.change()
+        assertEquals(0, backChanges)
+        top.change()
+        assertEquals(1, backChanges)
+        stack.pop()
+        top.change()
+        assertEquals(1, backChanges)
+    }
+
+    @Test
+    fun `the screen on display is told when the app is in the foreground, and when it leaves`() {
+        val home = TestScreen(Route.HOME)
+        stack.resetTo(home)
+        assertEquals("shown before the activity is resumed", listOf("display HOME", "show HOME"), log)
+        log.clear()
+
+        stack.resume()
+        stack.push(TestScreen(Route.ABOUT))
+        stack.pause()
+        stack.resume()
+
+        assertEquals(
+            listOf(
+                "resume HOME", "hide HOME", "display ABOUT", "show ABOUT", "resume ABOUT",
+                "pause ABOUT", "resume ABOUT"
+            ),
+            log
+        )
     }
 
     @Test

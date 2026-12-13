@@ -110,6 +110,25 @@ class SessionGateTest {
     }
 
     @Test
+    fun `leaving the foreground closes the gate, after the screen on display is told`() {
+        val order = ArrayList<String>()
+        val screen = object : Screen(Route.SCAN_PSBT) {
+            override fun createView(context: Context): View = error("no view in a JVM test")
+            override fun onPause() { order += "paused" }
+            override fun onRemoved() { order += "removed" }
+        }
+        stack.resetTo(screen)
+        stack.dialogs.add { order += "dialog dismissed" }
+
+        // As MainActivity.onPause: the session is ended first
+        sessionActive = false
+        stack.pause()
+
+        assertEquals(listOf("paused", "dialog dismissed", "removed"), order)
+        assertNull(stack.top)
+    }
+
+    @Test
     fun `without a session a screen that needs one can't be put up`() {
         sessionActive = false
         val unlock = TestScreen(Route.UNLOCK)

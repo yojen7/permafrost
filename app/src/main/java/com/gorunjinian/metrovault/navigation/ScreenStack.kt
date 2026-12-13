@@ -53,15 +53,43 @@ abstract class Screen(val route: Route) {
     /** Another screen covers this one, or it is leaving the stack (then [onRemoved] follows). */
     open fun onHide() {}
 
+    /**
+     * The screen is on display with the app in the foreground: called when it is shown there, and
+     * each time the app comes back to it.
+     */
+    open fun onResume() {}
+
+    /** The app is leaving the foreground with this screen on display. */
+    open fun onPause() {}
+
     /** Back was pressed on this screen; true when the screen used it itself. */
     open fun onBack(): Boolean = false
+
+    /**
+     * Whether Back is this screen's own even with no screen under it: a first screen with a step
+     * of its own to go back to. Without it, Back on the last screen is the system's and leaves the
+     * app. A screen whose answer changes says so with [backChanged].
+     */
+    open val wantsBack: Boolean get() = false
+
+    /** [wantsBack] has changed. */
+    protected fun backChanged() {
+        onBackChanged?.invoke()
+    }
+
+    // Set by the stack while the screen is on it
+    internal var onBackChanged: (() -> Unit)? = null
 
     /** The screen has left the stack for good: stop its work and drop what it holds. */
     protected open fun onRemoved() {}
 
+    /** Empties every secret field of the screen. */
+    internal fun wipeSecrets() = SecureEditText.wipeAll(view)
+
     internal fun removed() {
+        onBackChanged = null
         onRemoved()
-        SecureEditText.wipeAll(view)
+        wipeSecrets()
         view = null
     }
 }
@@ -75,12 +103,17 @@ abstract class Screen(val route: Route) {
  * when the window comes back. The same rule is applied after every push and reset, so a screen
  * that needs a session can't be put up without one either.
  *
+ * Leaving the foreground ([pause]) also empties every secret field of the screens that stay: a
+ * password typed on Unlock or setup does not wait there for whoever opens the app next.
+ *
  * @param sessionActive whether a session is open, read on the main thread
  * @param display shows the given screen in place of the last one, or nothing for null. Called
  *        only when the top screen changes, and after the stack has changed
+ * @param backChanged [handlesBack] may have changed while the same screen stays on display
  */
 class ScreenStack(
     private val sessionActive: () -> Boolean,
+    private val backChanged: () -> Unit = {},
     private val display: (Screen?) -> Unit,
 ) {
     private val screens = ArrayList<Screen>()
@@ -91,9 +124,18 @@ class ScreenStack(
     val top: Screen? get() = screens.lastOrNull()
     val depth: Int get() = screens.size
 
+    /**
+     * Whether Back is the app's: there is a screen to go back to, or the one on display wants Back
+     * for itself. When false, Back is left to the system, which leaves the app.
+     */
+    val handlesBack: Boolean get() = screens.size > 1 || top?.wantsBack == true
+
+    // Whether the app is in the foreground (between the activity's onResume and onPause)
+    private var resumed = false
+
     /** Opens [screen] over the one on display. */
     fun push(screen: Screen) = change {
-        screens += screen
+        screens += added(screen)
         emptyList()
     }
 
@@ -101,8 +143,13 @@ class ScreenStack(
     fun resetTo(screen: Screen) = change {
         val old = screens.toList()
         screens.clear()
-        screens += screen
+        screens += added(screen)
         old
+    }
+
+    private fun added(screen: Screen): Screen {
+        screen.onBackChanged = { if (screen === top) backChanged() }
+        return screen
     }
 
     /** Leaves the screen on display for the one under it. False when there is none under it. */
@@ -114,6 +161,23 @@ class ScreenStack(
 
     /** Back: the screen on display uses it, or is left. False when neither (the last screen). */
     fun back(): Boolean = top?.onBack() == true || pop()
+
+    /** The app is in the foreground: from the activity's onResume. */
+    fun resume() {
+        resumed = true
+        top?.onResume()
+    }
+
+    /**
+     * The app is leaving the foreground, from the activity's onPause, after the session was ended:
+     * closes the gate, and empties every secret field of the screens that stay, before it returns.
+     */
+    fun pause() {
+        resumed = false
+        top?.onPause()
+        endSession()
+        screens.forEach { it.wipeSecrets() }
+    }
 
     /** The session has ended: closes the gate now. Safe to call again. */
     fun endSession() {
@@ -139,6 +203,7 @@ class ScreenStack(
         if (before !== after) {
             display(after)
             after?.onShow()
+            if (resumed) after?.onResume()
         }
     }
 }
