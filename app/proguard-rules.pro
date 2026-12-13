@@ -6,15 +6,24 @@
 # reflection/JNI they exist to protect.
 
 # =====================================
-# Secp256k1 native JNI library (Bitcoin crypto)
+# libsecp256k1's JNI glue (app/src/secp256k1)
 # =====================================
-# Deliberately left broad. The native side resolves Secp256k1CFunctions,
-# NativeSecp256k1Util$AssertFailException and Secp256k1Context by name, and the
-# whole package is only ~10 KB of dex — not worth trading a name-lookup crash in
-# the signing path for. Do not narrow this to save bytes.
--keep class fr.acinq.secp256k1.** { *; }
--keepclassmembers class fr.acinq.secp256k1.** { *; }
--dontwarn fr.acinq.secp256k1.**
+# The native library reaches into the dex by name in two places only, and each has its rule:
+#  - it throws fr.acinq.secp256k1.Secp256k1Exception: FindClass by that name, then ThrowNew, which
+#    calls the constructor that takes a String. Nothing in the dex has to create one for a catch of
+#    it to be live, so the class and that constructor are kept as they are.
+#  - the VM binds each `native` method of Secp256k1CFunctions to the C function named after the
+#    class and the method (Java_fr_acinq_secp256k1_Secp256k1CFunctions_<method>): the class and
+#    its native methods keep their names. A native method nothing calls may still be removed.
+# Everything else in the package is ordinary Kotlin that bitcoin-kmp calls directly, in this same
+# dex, and R8 may shrink and rename it with the rest. Nothing is found by reflection any more:
+# the loader that was (Secp256k1JniAndroidLoader) is gone.
+-keep class fr.acinq.secp256k1.Secp256k1Exception {
+    public <init>(java.lang.String);
+}
+-keepclasseswithmembernames class fr.acinq.secp256k1.Secp256k1CFunctions {
+    native <methods>;
+}
 
 # Keep native method declarations (JNI name-based lookup) app-wide.
 -keepclasseswithmembernames class * {

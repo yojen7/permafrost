@@ -15,24 +15,20 @@
  */
 
 // Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564):
-// getSecpk256k1 is a plain function, no longer the `actual` of a multiplatform `expect`.
+// getSecpk256k1 is a plain function, no longer the `actual` of a multiplatform `expect`, and it
+// loads the library itself. The loaders it used to try are gone: Secp256k1JniAndroidLoader, found
+// by reflection, and the desktop loader behind it (Secp256k1JniJvmLoader and OSInfo, which ran
+// `uname` and loaded a library extracted from the jar into a temporary directory).
 
 package fr.acinq.secp256k1
 
-import fr.acinq.secp256k1.jni.Secp256k1JniJvmLoader
-
 /**
- * On Android, the native library is shipped and loaded by the secp256k1-kmp-jni-android artifact, which we cannot depend on.
- * On other JVM platforms, the native library is embedded in the secp256k1-kmp-jni-jvm-<os> artifacts and extracted by [Secp256k1JniJvmLoader].
+ * Loads libsecp256k1-jni, the library the app builds from src/secp256k1 and packages, and nothing
+ * else: there is no second place to look. A library that can't be loaded is an
+ * [UnsatisfiedLinkError] at the first use of [Secp256k1]. (JVM unit tests find their build of the
+ * same sources through java.library.path.)
  */
-private fun tryLoadAndroid(): Secp256k1? {
-    return try {
-        val cls = Class.forName("fr.acinq.secp256k1.jni.Secp256k1JniAndroidLoader")
-        val load = cls.getMethod("load")
-        load.invoke(null) as Secp256k1
-    } catch (ex: ClassNotFoundException) {
-        null
-    }
+internal fun getSecpk256k1(): Secp256k1 {
+    System.loadLibrary("secp256k1-jni")
+    return Secp256k1Jni
 }
-
-internal fun getSecpk256k1(): Secp256k1 = tryLoadAndroid() ?: Secp256k1JniJvmLoader.load()
