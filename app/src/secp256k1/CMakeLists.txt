@@ -43,8 +43,9 @@ endif()
 # libsecp256k1; none of its files is changed.
 #  - ElligatorSwift and silent payments: off. The JNI glue never bound them; they were in the
 #    library because libsecp256k1 builds them by default.
+#  - ECDH: off. Nothing in the app derives a shared secret.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-set(SECP256K1_ENABLE_MODULE_ECDH ON CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_ECDH OFF CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_MUSIG ON CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_RECOVERY ON CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_SCHNORRSIG ON CACHE BOOL "" FORCE)
@@ -75,6 +76,13 @@ if(NOT ANDROID)
         PRIVATE ${PF_JNI_INCLUDE}/linux
     )
 endif()
+
+# The glue is told which modules are not there: its JNI functions for them throw (MODULE_NOT_BUILT).
+foreach(module ECDH RECOVERY MUSIG SCHNORRSIG)
+    if(NOT SECP256K1_ENABLE_MODULE_${module})
+        target_compile_definitions( secp256k1-jni PRIVATE PF_SECP256K1_NO_${module}=1 )
+    endif()
+endforeach()
 
 target_link_libraries( secp256k1-jni
     secp256k1

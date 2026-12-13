@@ -4,6 +4,8 @@
  * a keypair, a tweak, an ECDH output, a MuSig secret nonce or session randomness) is wiped with
  * wipe() before the function returns, on the error paths too. A function reads its secret
  * arguments after its public ones, so that nothing secret is held when a public one is refused.
+ * A JNI function whose libsecp256k1 module Permafrost doesn't build throws instead of calling it
+ * (MODULE_NOT_BUILT below).
  * One function more, secp256k1_context_randomize, which Secp256k1Context calls once on the
  * context it creates.
  */
@@ -16,7 +18,9 @@
 #endif
 #include "fr_acinq_secp256k1_Secp256k1CFunctions.h"
 #include "include/secp256k1.h"
+#ifndef PF_SECP256K1_NO_ECDH
 #include "include/secp256k1_ecdh.h"
+#endif
 #include "include/secp256k1_musig.h"
 #include "include/secp256k1_recovery.h"
 #include "include/secp256k1_schnorrsig.h"
@@ -75,6 +79,14 @@ static void JNI_ThrowSize(JNIEnv* penv, const char* name, int size)
     snprintf(msg, sizeof(msg), "%s must be %d bytes", name, size);
     JNI_ThrowSecp256k1(penv, msg);
 }
+
+/*
+ * Permafrost builds libsecp256k1 without the modules its signer doesn't use: CMakeLists.txt
+ * defines PF_SECP256K1_NO_<MODULE> for each module it leaves out. The JNI functions of such a
+ * module stay, so that every native method of Secp256k1CFunctions still binds, and they throw a
+ * Secp256k1Exception with this message instead of calling a function the library doesn't have.
+ */
+#define MODULE_NOT_BUILT(module) "libsecp256k1's " module " module is not built into Permafrost"
 
 #define CHECKRESULT(errorcheck, message)                                             \
     {                                                                                \
@@ -596,6 +608,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ecdh(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey, jbyteArray jpubkey)
 {
+#ifdef PF_SECP256K1_NO_ECDH
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("ECDH"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckeyBytes[32], output[32];
     secp256k1_pubkey pubkey;
@@ -613,8 +629,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_ecdh failed");
 
     return jresult;
+#endif
 }
 
+#ifndef PF_SECP256K1_NO_ECDH
 /* secp256k1_ecdh hash function that returns the x coordinate of the shared point, unhashed. */
 static int ecdh_hash_function_rawx(unsigned char* output, const unsigned char* x32, const unsigned char* y32, void* data)
 {
@@ -623,6 +641,7 @@ static int ecdh_hash_function_rawx(unsigned char* output, const unsigned char* x
     memcpy(output, x32, 32);
     return 1;
 }
+#endif
 
 /*
  * Class:     fr_acinq_secp256k1_Secp256k1CFunctions
@@ -631,6 +650,10 @@ static int ecdh_hash_function_rawx(unsigned char* output, const unsigned char* x
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ecdh_1raw(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey, jbyteArray jpubkey)
 {
+#ifdef PF_SECP256K1_NO_ECDH
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("ECDH"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckeyBytes[32], output[32];
     secp256k1_pubkey pubkey;
@@ -648,6 +671,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_ecdh failed");
 
     return jresult;
+#endif
 }
 
 /*
