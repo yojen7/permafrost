@@ -6,6 +6,7 @@ import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.PsbtDetails
+import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
@@ -127,7 +128,8 @@ class ScanPSBTViewModel(application: Application) {
             // Classifying outputs can scan the wallet's addresses, so both run off the main thread
             val review = inBackground {
                 val details = wallet.getPsbtDetails(psbt) ?: return@inBackground null
-                val ownership = wallet.classifyPsbtOutputs(psbt, details.outputs.map { it.address })
+                // Without the wallet's keys no output can be shown as its own; the gate refuses then
+                val ownership = wallet.classifyPsbtOutputs(psbt) ?: details.outputs.map { PsbtOutputOwnership.External }
                 Stage.Reviewing(
                     psbt = psbt,
                     details = details,

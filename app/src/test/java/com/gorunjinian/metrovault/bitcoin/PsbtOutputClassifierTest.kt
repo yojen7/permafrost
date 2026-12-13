@@ -3,6 +3,8 @@ package com.gorunjinian.metrovault.bitcoin
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.ByteVector32
@@ -20,37 +22,45 @@ import fr.acinq.bitcoin.PublicKey
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
 import fr.acinq.bitcoin.ScriptElt
-import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.TxId
 import fr.acinq.bitcoin.TxIn
 import fr.acinq.bitcoin.TxOut
-import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * How the review screen decides which outputs are the wallet's: `Psbt.verifyOutput` (carried)
- * first, the PSBT-blind address scan for anything it does not prove ours.
+ * first, then the gap scan, once, for everything it does not prove ours. The decision table on
+ * given verdicts and scan results ([PsbtOutputClassifier.classifyScripts]), then end to end on
+ * real PSBTs ([PsbtOutputClassifier.classify], as `Wallet.classifyPsbtOutputs` calls it).
  */
 class PsbtOutputClassifierTest {
 
     private val notFound = AddressCheckResult(false, null, null, null)
     private fun found(isChange: Boolean) = AddressCheckResult(true, "m/84'/0'/0'/${if (isChange) 1 else 0}/3", 3, isChange)
 
+    /** An output script; the decision table never looks into it. */
+    private fun script(n: Int) = ByteVector(byteArrayOf(0x00, 0x14) + ByteArray(20) { n.toByte() })
+
+    /** The scan, finding [result] (when it is one) for every script it is given. */
+    private fun scanFinding(result: AddressCheckResult?): (Set<ByteVector>) -> Map<ByteVector, AddressCheckResult> =
+        { scripts -> if (result == null) emptyMap() else scripts.associateWith { result } }
+
+    /** One output, with [verdict] (none: the check threw) and what the scan finds for it. */
     private fun classifyOne(verdict: OutputOwnership?, scanResult: AddressCheckResult?): PsbtOutputOwnership =
-        PsbtOutputClassifier.classify(listOf("addr"), verdict?.let { v -> { _: Int -> v } }, { scanResult }).single()
+        PsbtOutputClassifier.classifyScripts(listOf(script(1)), { verdict ?: error("no verdict") }, scanFinding(scanResult)).single()
 
     // ========== Decision table ==========
 
     @Test
     fun provenOursSkipsTheScan() {
         var scanned = false
-        val result = PsbtOutputClassifier.classify(
-            listOf("addr"),
+        val result = PsbtOutputClassifier.classifyScripts(
+            listOf(script(1)),
             { OutputOwnership.Ours(branch = 1, index = 7) },
-            { scanned = true; notFound }
+            { scanned = true; emptyMap() }
         )
         assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true, index = 7)), result)
         assertTrue("an Ours verdict is proof; the scan must not run", !scanned)
@@ -75,7 +85,7 @@ class PsbtOutputClassifierTest {
     }
 
     @Test
-    fun withoutAnAccountOnlyTheScanDecides() {
+    fun withoutAVerdictOnlyTheScanDecides() {
         assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 3), classifyOne(null, found(true)))
         assertEquals(PsbtOutputOwnership.External, classifyOne(null, null))
     }
@@ -90,8 +100,32 @@ class PsbtOutputClassifierTest {
 
     @Test
     fun aThrowingVerifierFallsBackToTheScan() {
-        val result = PsbtOutputClassifier.classify(listOf("addr"), { error("boom") }, { found(false) })
+        val result = PsbtOutputClassifier.classifyScripts(listOf(script(1)), { error("boom") }, scanFinding(found(false)))
         assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = false, index = 3)), result)
+    }
+
+    @Test
+    fun theScanRunsOnceForEveryOutputNotProvenOurs() {
+        // A payout of several outputs costs one pass over the wallet's addresses, not one each
+        val scripts = (0..4).map { script(it) }
+        val verdicts = listOf(OutputOwnership.Ours(branch = 1, index = 2), OutputOwnership.External, OutputOwnership.Mismatch, OutputOwnership.External)
+        val scans = mutableListOf<Set<ByteVector>>()
+        val result = PsbtOutputClassifier.classifyScripts(
+            scripts,
+            { index -> verdicts.getOrNull(index) ?: error("boom") },
+            { asked -> scans += asked; mapOf(scripts[1] to found(false)) }
+        )
+        assertEquals("one scan, of every script not proven ours", listOf(scripts.drop(1).toSet()), scans)
+        assertEquals(
+            listOf(
+                PsbtOutputOwnership.Ours(isChange = true, index = 2),
+                PsbtOutputOwnership.Ours(isChange = false, index = 3),
+                PsbtOutputOwnership.ClaimMismatch,
+                PsbtOutputOwnership.External,
+                PsbtOutputOwnership.External,
+            ),
+            result
+        )
     }
 
     // ========== End to end with a real PSBT ==========
@@ -105,7 +139,7 @@ class PsbtOutputClassifierTest {
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
-    private val account = SingleSigAccount(fingerprint, accountPath, accountKey)
+    private val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
     private fun ourKey(branch: Long, index: Long): PublicKey = accountKey.derivePublicKey(listOf(branch, index)).publicKey
     private val attackerKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
 
@@ -135,11 +169,7 @@ class PsbtOutputClassifierTest {
             Script.pay2wpkh(ourKey(1, 4)) to changeClaim,   // our real change
         )
 
-        val result = PsbtOutputClassifier.classify(
-            listOf("payment", "fake change", "change"),
-            { index -> parsed.verifyOutput(index, account) },
-            { notFound }
-        )
+        val result = PsbtOutputClassifier.classify(parsed, master, scope)
 
         assertEquals(
             listOf(
@@ -161,11 +191,7 @@ class PsbtOutputClassifierTest {
             Script.pay2wpkh(ourKey(1, far)) to farClaim,
         )
 
-        val result = PsbtOutputClassifier.classify(
-            listOf("payment", "far change"),
-            { index -> parsed.verifyOutput(index, account) },
-            { notFound }
-        )
+        val result = PsbtOutputClassifier.classify(parsed, master, scope)
 
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }

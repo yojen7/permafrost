@@ -4,6 +4,8 @@ import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
+import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import fr.acinq.bitcoin.ByteVector
@@ -21,12 +23,10 @@ import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.PublicKey
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
-import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.TxId
 import fr.acinq.bitcoin.TxIn
 import fr.acinq.bitcoin.TxOut
-import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,8 +42,11 @@ class PsbtOutputUntrackedIndexTest {
 
     private val notFound = AddressCheckResult(false, null, null, null)
 
-    private fun classifyOne(verdict: OutputOwnership): PsbtOutputOwnership =
-        PsbtOutputClassifier.classify(listOf("addr"), { verdict }, { notFound }).single()
+    /** One output, with [verdict], which the scan doesn't find. */
+    private fun classifyOne(verdict: OutputOwnership): PsbtOutputOwnership {
+        val script = ByteVector(byteArrayOf(0x00, 0x14) + ByteArray(20))
+        return PsbtOutputClassifier.classifyScripts(listOf(script), { verdict }, { asked -> asked.associateWith { notFound } }).single()
+    }
 
     @Test
     fun oursAtOrPastTheIndexLimitIsUntrackedNotChange() {
@@ -66,7 +69,6 @@ class PsbtOutputUntrackedIndexTest {
         val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
         val accountPath = KeyPath("m/84'/0'/0'")
         val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
-        val account = SingleSigAccount(fingerprint, accountPath, accountKey)
         val far = DeterministicWallet.hardenedKeyIndex - 1  // the deepest unhardened index, 2^31 - 1
         val farKey: PublicKey = accountKey.derivePublicKey(listOf(1L, far)).publicKey
         val stranger: PublicKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
@@ -91,11 +93,7 @@ class PsbtOutputUntrackedIndexTest {
             outputs.map { (_, claims) -> Output.WitnessOutput(null, null, claims, null, emptyMap(), emptyList()) }
         )
 
-        val result = PsbtOutputClassifier.classify(
-            listOf("payment", "far change"),
-            { index -> psbt.verifyOutput(index, account) },
-            { notFound }
-        )
+        val result = PsbtOutputClassifier.classify(psbt, master, SingleSigSigningScope(accountPath, ScriptType.P2WPKH))
 
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }

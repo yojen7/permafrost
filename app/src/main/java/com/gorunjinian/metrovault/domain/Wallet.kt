@@ -14,7 +14,6 @@ import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
-import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
 import com.gorunjinian.metrovault.data.model.SigningRefusal
@@ -26,10 +25,6 @@ import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
-import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
-import fr.acinq.bitcoin.psbt.Psbt
-import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -363,36 +358,18 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    fun checkAddressBelongsToWallet(address: String): AddressCheckResult? {
-        val isTestnet = isActiveWalletTestnet()
-        val state = getActiveWalletState() ?: return null
-        val accountPublicKey = state.getAccountPublicKey() ?: return null
-        val scriptType = getScriptType(state.derivationPath)
-        return bitcoinService.checkAddressBelongsToWallet(address, accountPublicKey, scriptType, isTestnet)
-    }
-
     /**
-     * Decides which outputs of [psbtString] pay the active wallet; see [PsbtOutputClassifier].
-     * [outputAddresses] are the addresses shown for each output, in output order.
+     * Which outputs of [psbtString] pay the active wallet, in output order, as the review shows
+     * them ([PsbtOutputClassifier.classify]). Worked out from the master key and the signing scope
+     * that [signingRefusal]'s gate is given, so the review and the gate check the outputs against
+     * one account key, with one scan. Null when no wallet is open or the PSBT can't be read; the
+     * gate refuses it then too.
      */
-    fun classifyPsbtOutputs(psbtString: String, outputAddresses: List<String>): List<PsbtOutputOwnership> {
-        val verify = PsbtUtils.parsePsbt(psbtString)?.let { outputOwnershipCheck(it) }
-        return PsbtOutputClassifier.classify(outputAddresses, verify, ::checkAddressBelongsToWallet)
-    }
-
-    /**
-     * `Psbt.verifyOutput` (carried from vaultovich) bound to the active wallet's account, as the
-     * signing gate binds it (`SingleSigSigningScope.account`). Null when there is no account to
-     * verify against.
-     */
-    private fun outputOwnershipCheck(psbt: Psbt): ((Int) -> OutputOwnership)? {
+    fun classifyPsbtOutputs(psbtString: String): List<PsbtOutputOwnership>? {
+        val psbt = PsbtUtils.parsePsbt(psbtString) ?: return null
         val state = getActiveWalletState() ?: return null
         val master = state.getMasterPrivateKey() ?: return null
-        val account = runCatching {
-            WalletSigningService.singleSigScope(state.derivationPath)
-                .account(master, BitcoinUtils.computeFingerprintLong(master.publicKey))
-        }.getOrNull() ?: return null
-        return { index -> psbt.verifyOutput(index, account) }
+        return PsbtOutputClassifier.classify(psbt, master, WalletSigningService.singleSigScope(state.derivationPath))
     }
 
     // ==================== Wallet Info ====================

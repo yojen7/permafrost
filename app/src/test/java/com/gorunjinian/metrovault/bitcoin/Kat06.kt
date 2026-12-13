@@ -1,11 +1,7 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.data.model.SigningRefusal
-import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
-import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
-import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
@@ -95,14 +91,14 @@ internal object Kat06 {
     /** What the signer does with [psbt] for that wallet. */
     fun sign(psbt: Psbt): Either<SigningRefusal, Psbt> = PsbtSigner.signParsedPsbt(psbt, master, isTestnet = true, scope = scope)
 
-    /** The review's rows for [psbt], as `Wallet.classifyPsbtOutputs` and the view model work them out. */
+    /**
+     * The review's rows for [psbt], as the view model builds them: `Wallet.classifyPsbtOutputs`'s
+     * classification ([PsbtOutputClassifier.classify]), from the master key and signing scope the
+     * gate is given ([gate]).
+     */
     fun review(psbt: Psbt): List<OutputWithType> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = true)!!
-        val ownership: List<PsbtOutputOwnership> = PsbtOutputClassifier.classify(
-            details.outputs.map { it.address },
-            { index -> psbt.verifyOutput(index, account) },
-            { address -> AddressService().checkAddressBelongsToWallet(address, accountKey, ScriptType.P2WPKH, isTestnet = true) }
-        )
+        val ownership = PsbtOutputClassifier.classify(psbt, master, scope)
         return details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
     }
 }

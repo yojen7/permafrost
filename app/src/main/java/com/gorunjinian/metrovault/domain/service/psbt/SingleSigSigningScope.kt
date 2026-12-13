@@ -32,15 +32,16 @@ class SingleSigSigningScope(
     /**
      * The wallet's account, as `Psbt.verifyOutput` checks an output against it: its account key,
      * derived from [master] at [accountPath], under the seed's [fingerprint]. The review
-     * (`Wallet.classifyPsbtOutputs`) and the signing gate ([SigningGate]) both take it from here.
+     * ([PsbtOutputClassifier.classify]) and the signing gate ([SigningGate]) both take it from here.
      */
     internal fun account(master: DeterministicWallet.ExtendedPrivateKey, fingerprint: Long): SingleSigAccount =
         SingleSigAccount(fingerprint, accountPath, master.derivePrivateKey(accountPath).extendedPublicKey)
 
     /**
-     * The gap scan the review runs for an output, for the signing gate: which of [scripts] are among
-     * the first `WalletConstants.SINGLE_SIG_ADDRESS_GAP` receive and change addresses of [account],
-     * in the wallet's script type, compared byte for byte, in one pass.
+     * The gap scan of the review ([PsbtOutputClassifier.classify]) and of the signing gate
+     * ([SigningGate]): which of [scripts] are among the first `WalletConstants.SINGLE_SIG_ADDRESS_GAP`
+     * receive and change addresses of [account], in the wallet's script type, compared byte for
+     * byte, in one pass.
      */
     internal fun place(scripts: Set<ByteVector>, account: SingleSigAccount): Map<ByteVector, AddressCheckResult> =
         addressService.findScripts(scripts, account.accountKey, scriptType)

@@ -10,7 +10,6 @@ import com.gorunjinian.metrovault.data.model.SigningResult
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtService
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.metrovault.domain.service.util.WalletConstants
 import com.gorunjinian.metrovault.core.util.hexToByteArray
 import fr.acinq.bitcoin.utils.Either
 
@@ -134,14 +133,6 @@ class BitcoinService {
         scriptType: ScriptType,
         isTestnet: Boolean = false
     ): BitcoinAddress? = addressService.generateAddress(accountPublicKey, index, isChange, scriptType, isTestnet)
-
-    fun checkAddressBelongsToWallet(
-        address: String,
-        accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-        scriptType: ScriptType,
-        isTestnet: Boolean = false,
-        scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP
-    ): AddressCheckResult? = addressService.checkAddressBelongsToWallet(address, accountPublicKey, scriptType, isTestnet, scanRange)
 
     // ==================== PSBT Operations (delegated to PsbtService) ====================
 

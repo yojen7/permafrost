@@ -2,7 +2,18 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
+import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
+import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.Bitcoin
 import fr.acinq.bitcoin.Block
 import fr.acinq.bitcoin.DeterministicWallet
@@ -62,11 +73,13 @@ class AddressOwnershipByScriptTest {
             assertNotEquals(address, variant)
             for (candidate in listOf(address, variant)) {
                 assertFalse(candidate, belongs(candidate, path, ScriptType.P2WPKH))
-                val ownership = PsbtOutputClassifier.classify(listOf(candidate), null) {
-                    addressService.checkAddressBelongsToWallet(it, accountKey(path), ScriptType.P2WPKH, scanRange = range)
-                }
-                assertEquals(candidate, listOf(PsbtOutputOwnership.External), ownership)
             }
+            // The review reads no address text: it compares the output's script, the key's in a
+            // script the wallet doesn't make
+            val payment = TxOut(Satoshi(10_000), OutputScripts.scriptOf(address, chain)!!)
+            val psbt = Psbt(Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0L), ByteVector.empty, 0xfffffffdL)), listOf(payment), 0))
+            val ownership = PsbtOutputClassifier.classify(psbt, master(abandon), SingleSigSigningScope(KeyPath(path), ScriptType.P2WPKH))
+            assertEquals(address, listOf(PsbtOutputOwnership.External), ownership)
         }
     }
 

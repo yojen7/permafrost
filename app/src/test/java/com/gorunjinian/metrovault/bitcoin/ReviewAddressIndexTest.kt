@@ -3,6 +3,12 @@ package com.gorunjinian.metrovault.bitcoin
 import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -38,6 +44,36 @@ class ReviewAddressIndexTest {
         assertEquals(57L, rows[1].addressIndex)
         assertEquals("CHANGE #57", rows[1].addressLabel)
         assertEquals("RECEIVE #1999", Kat06.review(Kat06.changeAt(0, 1999, declared = false))[1].addressLabel)
+    }
+
+    @Test
+    fun aHundredPaymentsBesideOutputsOfThisWallet() {
+        // A payout: 100 payments to other people's addresses, none of which the scan can place,
+        // and three outputs of this wallet, two without an entry. The scan looks for all of them
+        // at once, so 100 payments cost one pass over the wallet's addresses, not 100
+        val payments = (1..100).map { Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { _ -> it.toByte() }).publicKey) }
+        val receive3 = Script.pay2wpkh(Kat06.key(0, 3))
+        val change57 = Script.pay2wpkh(Kat06.key(1, 57))
+        val base = Kat06.changeAt(1, 1_999)
+        val tx = base.global.tx
+        val extra = (payments + listOf(receive3, change57)).map { TxOut(Satoshi(1), it) }
+        val bare = Output.WitnessOutput(null, null, emptyMap(), null, emptyMap(), emptyList())
+        val psbt = Psbt(
+            base.global.copy(tx = tx.copy(txOut = tx.txOut + extra)),
+            base.inputs,
+            base.outputs + List(extra.size) { bare },
+        )
+
+        val started = System.nanoTime()
+        val rows = Kat06.review(psbt)
+        println("L-4: review of ${rows.size} outputs, 100 of them payments, in ${(System.nanoTime() - started) / 1_000_000} ms")
+
+        assertEquals(104, rows.size)
+        assertNull(rows[0].addressLabel)
+        assertEquals("CHANGE #1999", rows[1].addressLabel)
+        for (row in rows.subList(2, 102)) assertNull(row.addressLabel)
+        assertEquals("RECEIVE #3", rows[102].addressLabel)
+        assertEquals("CHANGE #57", rows[103].addressLabel)
     }
 
     @Test

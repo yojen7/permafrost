@@ -73,8 +73,9 @@ class AddressService {
 
     /**
      * Finds each of [scripts] among the output scripts of the wallet's first [scanRange] receive
-     * and change addresses, comparing bytes, in one pass that stops once all are found. The review's
-     * gap scan ([checkAddressBelongsToWallet]) and the signing gate's (`SingleSigSigningScope.place`).
+     * and change addresses, comparing bytes, in one pass that stops once all are found. The gap scan
+     * of the review and of the signing gate (`SingleSigSigningScope.place`), and
+     * [checkAddressBelongsToWallet]'s.
      */
     internal fun findScripts(
         scripts: Set<ByteVector>,
