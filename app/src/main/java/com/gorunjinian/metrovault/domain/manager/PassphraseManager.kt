@@ -30,6 +30,9 @@ class PassphraseManager(
         /** What a passphrase entry says when the wallet's key can't be read. */
         private const val UNREADABLE = "This wallet's key couldn't be read."
 
+        /** What a passphrase entry says when the app locked while it was checked: nothing was kept. */
+        internal const val LOCKED_MEANWHILE = "The app locked while this passphrase was checked, so it wasn't kept."
+
         /**
          * Why a passphrase that gives master fingerprint [entered] doesn't open the wallet whose
          * fingerprint is [expected]; null when they are the same. A mistyped passphrase opens
@@ -60,6 +63,9 @@ class PassphraseManager(
      * ([fingerprintMismatch]), so a mistyped passphrase never opens another wallet under this
      * wallet's name.
      *
+     * The seed is not kept either when the session ends while it is derived (every pause locks
+     * the app); that is refused too ([LOCKED_MEANWHILE]), so no caller goes on as if it were set.
+     *
      * @param walletId Wallet ID
      * @param passphrase User-entered passphrase
      * @return null when the seed is set; why not otherwise
@@ -80,9 +86,8 @@ class PassphraseManager(
                 val entered = bitcoinService.calculateFingerprintFromSeed(seedHex)
                     ?: return@withContext UNREADABLE
                 fingerprintMismatch(entered, metadata.masterFingerprint)?.let { return@withContext it }
-                // Not kept when the session ended meanwhile: the wallet then asks again
-                sessionSeeds.store(keyId, seedHex, since)
-                null
+                // Not kept when the session ended meanwhile, and then not reported as set
+                if (sessionSeeds.store(keyId, seedHex, since)) null else LOCKED_MEANWHILE
             } finally {
                 seedBytes.fill(0)
             }
