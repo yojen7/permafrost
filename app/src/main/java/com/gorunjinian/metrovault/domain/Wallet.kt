@@ -238,13 +238,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     /** Get active account number for active wallet. */
     fun getActiveAccountNumber(): Int = accountManager.getActiveAccountNumber(activeWalletId)
 
-    /**
-     * Rename an account's display name.
-     * Pass empty string or default name ("Account N") to remove custom name.
-     */
-    suspend fun renameAccount(walletId: String, accountNumber: Int, newName: String): Boolean =
-        accountManager.renameAccount(walletId, accountNumber, newName)
-
     // ==================== Memory Management ====================
 
     fun unloadWallet(walletId: String) {

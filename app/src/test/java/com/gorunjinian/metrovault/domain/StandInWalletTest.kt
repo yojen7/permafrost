@@ -25,7 +25,7 @@ class StandInWalletTest {
         )!!
         assertEquals("Imported Wallet", standIn.metadata.name)
         val same = { m: com.gorunjinian.metrovault.data.model.WalletMetadata ->
-            listOf(m.name, m.derivationPath, m.hasPassphrase, m.accounts, m.activeAccountNumber, m.accountNames)
+            listOf(m.name, m.derivationPath, m.hasPassphrase, m.accounts, m.activeAccountNumber)
         }
         assertEquals(same(import.metadata), same(standIn.metadata))
         assertEquals(import.keys.label, standIn.keys.label)

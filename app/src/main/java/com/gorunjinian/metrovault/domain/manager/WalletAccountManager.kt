@@ -8,7 +8,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Manages wallet account operations.
- * Handles adding, removing, switching, and renaming accounts within a wallet.
+ * Handles adding, removing and switching accounts within a wallet. An account is its number: it
+ * has no name of its own.
  *
  * Extracted from Wallet.kt to follow single responsibility principle.
  */
@@ -93,38 +94,6 @@ class WalletAccountManager(
             onUnloadWallet(walletId)
             val reloaded = onOpenWallet(walletId)
             reloaded
-        } else false
-    }
-
-    /**
-     * Rename an account's display name.
-     * Pass empty string or default name ("Account N") to remove custom name.
-     */
-    suspend fun renameAccount(
-        walletId: String,
-        accountNumber: Int,
-        newName: String
-    ): Boolean = withContext(Dispatchers.IO) {
-        val metadata = walletList.find(walletId) ?: return@withContext false
-
-        if (!metadata.accounts.contains(accountNumber)) return@withContext false
-
-        val defaultName = "Account $accountNumber"
-        val trimmedName = newName.trim()
-
-        val updatedNames = if (trimmedName.isEmpty() || trimmedName == defaultName) {
-            // Remove custom name, use default
-            metadata.accountNames - accountNumber
-        } else {
-            // Store custom name
-            metadata.accountNames + (accountNumber to trimmedName)
-        }
-
-        val updated = metadata.copy(accountNames = updatedNames)
-
-        if (save(updated)) {
-            walletList.replace(updated)
-            true
         } else false
     }
 

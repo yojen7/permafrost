@@ -19,17 +19,9 @@ data class WalletMetadata(
     val createdAt: Long,
     val accounts: List<Int> = listOf(0),      // Account numbers under this wallet
     val activeAccountNumber: Int = 0,          // Currently active account number
-    val accountNames: Map<Int, String> = emptyMap(),  // Custom display names (empty = use default)
     val keyIds: List<String> = emptyList()     // Reference to the wallet's WalletKey entry
 ) {
 
-    /**
-     * Get the display name for an account.
-     * Returns custom name if set, otherwise default "Account N" format.
-     */
-    fun getAccountDisplayName(accountNumber: Int): String {
-        return accountNames[accountNumber] ?: "Account $accountNumber"
-    }
     /**
      * Get the derivation path for the active account.
      * If activeAccountNumber differs from the stored path's account, builds a new path.
@@ -53,12 +45,6 @@ data class WalletMetadata(
             put("createdAt", createdAt)
             put("accounts", org.json.JSONArray(accounts))
             put("activeAccountNumber", activeAccountNumber)
-            // Serialize accountNames map
-            if (accountNames.isNotEmpty()) {
-                put("accountNames", org.json.JSONObject().apply {
-                    accountNames.forEach { (k, v) -> put(k.toString(), v) }
-                })
-            }
             // Serialize keyIds
             if (keyIds.isNotEmpty()) {
                 put("keyIds", org.json.JSONArray(keyIds))
@@ -95,16 +81,10 @@ data class WalletMetadata(
             }
             val activeAccountNumber = obj.optInt("activeAccountNumber", 0)
             
-            // accountNames and keyIds are written only when not empty
-            val accountNames = if (obj.has("accountNames")) {
-                val namesObj = obj.getJSONObject("accountNames")
-                namesObj.keys().asSequence().associate { key ->
-                    key.toInt() to namesObj.getString(key)
-                }
-            } else {
-                emptyMap()
-            }
-            
+            // Accounts have numbers only. A record that still holds "accountNames" (names were
+            // stored until the Views port) reads without them, and loses them at its next write.
+
+            // keyIds are written only when not empty
             val keyIds = if (obj.has("keyIds")) {
                 val arr = obj.getJSONArray("keyIds")
                 (0 until arr.length()).map { arr.getString(it) }
@@ -121,7 +101,6 @@ data class WalletMetadata(
                 createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                 accounts = accounts,
                 activeAccountNumber = activeAccountNumber,
-                accountNames = accountNames,
                 keyIds = keyIds
             )
         }

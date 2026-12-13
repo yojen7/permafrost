@@ -800,7 +800,7 @@ class VaultTest {
 
     // ---- 14. payload bound ------------------------------------------------------------------
 
-    /** The largest record the screens allow: 100 accounts, every name 25 characters JSON escapes to 6 bytes each. */
+    /** The largest record the screens allow: 100 accounts, and a name of 25 characters JSON escapes to 6 bytes each. */
     private fun largestWallet(): StoredWallet {
         val worst = "\u0001".repeat(25)
         val longWords = List(24) { "abstract" }.joinToString(" ")
@@ -809,7 +809,7 @@ class VaultTest {
             WalletMetadata(
                 id = "i".repeat(36), name = worst, derivationPath = "m/84'/1'/99'", masterFingerprint = "ffffffff",
                 hasPassphrase = true, createdAt = Long.MAX_VALUE, accounts = (0..99).toList(), activeAccountNumber = 99,
-                accountNames = (0..99).associateWith { worst }, keyIds = listOf("k".repeat(36))
+                keyIds = listOf("k".repeat(36))
             )
         )
     }

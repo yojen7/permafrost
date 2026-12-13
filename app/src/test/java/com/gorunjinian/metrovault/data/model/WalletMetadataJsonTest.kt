@@ -30,7 +30,6 @@ class WalletMetadataJsonTest {
         createdAt = 1_700_000_000_000L,
         accounts = listOf(0, 1, 5),
         activeAccountNumber = 5,
-        accountNames = mapOf(0 to "Primary", 5 to "Savings"),
         keyIds = listOf("key-a")
     )
 
@@ -70,10 +69,20 @@ class WalletMetadataJsonTest {
     // ==================== Conditional-write rules ====================
 
     @Test
-    fun `empty accountNames is omitted from the JSON and reads back empty`() {
-        val m = fullyPopulated().copy(accountNames = emptyMap())
-        assertFalse(JSONObject(m.toJson()).has("accountNames"))
-        assertEquals(emptyMap<Int, String>(), roundTrip(m).accountNames)
+    fun `accounts have numbers only, and names an earlier build stored are dropped`() {
+        // Never written
+        assertFalse(JSONObject(fullyPopulated().toJson()).has("accountNames"))
+        // A record that holds them reads as the same wallet without them, and is written back without
+        val withNames = JSONObject(fullyPopulated().toJson())
+            .put("accountNames", JSONObject().put("0", "Primary").put("5", "Savings"))
+        val parsed = WalletMetadata.fromJson(withNames.toString())
+        assertEquals(fullyPopulated(), parsed)
+        assertFalse(JSONObject(parsed.toJson()).has("accountNames"))
+        // The fields a record has: nothing else is written
+        assertEquals(
+            setOf("id", "name", "derivationPath", "masterFingerprint", "hasPassphrase", "createdAt", "accounts", "activeAccountNumber", "keyIds"),
+            JSONObject(fullyPopulated().toJson()).keys().asSequence().toSet()
+        )
     }
 
     @Test
@@ -127,7 +136,6 @@ class WalletMetadataJsonTest {
         val parsed = WalletMetadata.fromJson(legacy)
         assertEquals(listOf(0), parsed.accounts)
         assertEquals(0, parsed.activeAccountNumber)
-        assertEquals(emptyMap<Int, String>(), parsed.accountNames)
         assertEquals(emptyList<String>(), parsed.keyIds)
     }
 
@@ -175,11 +183,11 @@ class WalletMetadataJsonTest {
 
     @Test
     fun `names with JSON metacharacters survive a round-trip`() {
-        // Wallet and account names are free text; they must not be able to corrupt the record.
+        // A wallet's name is free text; it must not be able to corrupt the record.
         val nasty = """He said "hi" \ {"id":"injected"} 日本語 	tab"""
-        val m = fullyPopulated().copy(name = nasty, accountNames = mapOf(0 to nasty))
+        val m = fullyPopulated().copy(name = nasty)
         val parsed = roundTrip(m)
         assertEquals(nasty, parsed.name)
-        assertEquals(nasty, parsed.accountNames[0])
+        assertEquals(m, parsed)
     }
 }
