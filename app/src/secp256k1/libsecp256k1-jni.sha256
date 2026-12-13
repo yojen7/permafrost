@@ -1,0 +1,14 @@
+# libsecp256k1-jni.so as the build packages it, per ABI: the SHA-256 of the stripped library with
+# the 20 bytes of its GNU build id set to zero. The build id is the linker's hash of everything
+# it wrote, debug information and its directory names included, so it changes with the place of
+# the build; no other byte does. The release check compares every library in the release and
+# debug APKs with these (pf-release-check.sh, soid.py). A commit that changes the native code
+# or how it is built changes its line here.
+#
+# These two are also the hashes, masked the same way, of the libraries in ACINQ's
+# fr.acinq.secp256k1:secp256k1-kmp-jni-android:0.26.0 on Maven Central (the AAR's SHA-256 is
+# 8ab465d698cb3bed314179bc8771bc25b0df2f652c9f17d098e96429905d1dc6; its arm64-v8a library's is
+# f0f110f831ab94ec338723355620bf4917c05c76b780febbf521261eb2e3279f): built from this source, the
+# library is ACINQ's but for the build id.
+c9ef68187ca4a423b67088ef800f60aa96ccf82fcbc8cbe7168fabdf6569ab36  arm64-v8a
+d14aa705ad479f21652962b53e2d0aeb3e6dbcdb314a32c91f3596a635b28d6b  x86_64

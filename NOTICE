@@ -16,8 +16,7 @@ There is no warranty, to the extent permitted by applicable law. See sections
 The libraries Permafrost uses are separate works under their own licenses.
 README.md lists them, in its License section; the app shows no list.
 
-The Bitcoin library is ACINQ's bitcoin-kmp, with secp256k1-kmp, under the
-Apache License 2.0. The files in
+The Bitcoin library is ACINQ's bitcoin-kmp, under the Apache License 2.0. The files in
 app/src/main/java/com/gorunjinian/metrovault/domain/bitcoin/carried/ hold
 code carried from vaultovich 0.3.1 (commit
 bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), a fork of bitcoin-kmp, under the
@@ -118,8 +117,9 @@ JNI C glue of release 0.26.0 (tag v0.26.0, commit
 9f6c8564828e9e6df560bf874ed70fe0bd2c6dc2) for libsecp256k1, in
 app/src/secp256k1/. secp256k1-kmp is licensed under the Apache License,
 Version 2.0; its text is in LICENSE-APACHE-2.0.txt. Each file that has a
-copyright and license header keeps it. The history of this repository has the
-release's files as they were and each change since.
+copyright and license header keeps it. yojen7 changed the files for Permafrost
+in 2026, and each changed file says so at its top. The history of this
+repository has the release's files as they were and each change since.
 
 Permafrost's native library holds libsecp256k1, by Pieter Wuille and the
 libsecp256k1 contributors (https://github.com/bitcoin-core/secp256k1), at

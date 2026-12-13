@@ -159,13 +159,16 @@ The libraries in the app are separate works under their own licenses. Besides
 the code carried in the app, named below, they are all under the Apache License,
 Version 2.0, as their published POMs say: AndroidX with Jetpack Compose and
 Material 3, the Kotlin standard library, kotlinx.coroutines and
-kotlinx.serialization, ACINQ's bitcoin-kmp and secp256k1-kmp, Guava's
-listenablefuture and JSpecify. secp256k1-kmp's Android
-library holds libsecp256k1 (bitcoin-core/secp256k1, MIT License). The app shows
+kotlinx.serialization, ACINQ's bitcoin-kmp, Guava's
+listenablefuture and JSpecify. The app shows
 no list of them: this section and [NOTICE](./NOTICE) are the notices.
 
-Permafrost's Bitcoin library is ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp),
-with [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) (Apache License 2.0). The few pieces of
+Permafrost's Bitcoin library is ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp)
+(Apache License 2.0). The wrapper it calls for elliptic-curve operations, ACINQ's
+[secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) 0.26.0 (Apache License 2.0), is carried
+in `app/src/secp256k1` and built with the app, together with Bitcoin Core's
+[libsecp256k1](https://github.com/bitcoin-core/secp256k1) (MIT License,
+[LICENSE-MIT-libsecp256k1.txt](./LICENSE-MIT-libsecp256k1.txt)), whose source is there unmodified. The few pieces of
 vaultovich it still uses are carried in `domain/bitcoin/carried` under vaultovich's Apache License
 2.0 ([LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt), [NOTICE](./NOTICE)).
 

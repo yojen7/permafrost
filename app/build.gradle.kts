@@ -49,6 +49,39 @@ android {
         buildConfigField("String", "SOURCE_TREE", "\"$sourceTree\"")
         buildConfigField("String", "BITCOIN_KMP_VERSION", "\"${libs.versions.bitcoin.kmp.get()}\"")
         buildConfigField("String", "SECP256K1_KMP_VERSION", "\"${libs.versions.secp256k1.get()}\"")
+
+        // The native library is built the way ACINQ built the one in secp256k1-kmp-jni-android
+        // 0.26.0, whatever the build type or the app's minSdk, so that it comes out the same
+        // file as theirs but for the linker's build id: optimized with debug information
+        // (which packaging strips), for API level 21. src/secp256k1/CMakeLists.txt refuses
+        // anything else.
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DANDROID_PLATFORM=android-21",
+                    "-DCMAKE_SYSTEM_VERSION=21",
+                    "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+                )
+            }
+        }
+    }
+
+    // libsecp256k1 and its JNI glue (src/secp256k1), built here from source with the NDK and
+    // CMake versions secp256k1-kmp 0.26.0 names (its gradle/libs.versions.toml).
+    ndkVersion = "30.0.16248370"
+    externalNativeBuild {
+        cmake {
+            path = file("src/secp256k1/CMakeLists.txt")
+            version = "3.31.5"
+        }
+    }
+
+    // secp256k1-kmp's Kotlin and Java, absorbed: compiled with the app, in its own source root.
+    sourceSets {
+        getByName("main") {
+            java.srcDir("src/secp256k1/java")
+            kotlin.srcDir("src/secp256k1/java")
+        }
     }
 
     // drop AGP's "Dependency metadata" APK signing block. The F-Droid
@@ -84,8 +117,8 @@ android {
     }
 
     buildTypes {
-        // Native code (secp256k1's JNI library) for arm64-v8a phones only in release; debug
-        // builds add x86_64 for the emulator.
+        // Native code (libsecp256k1 and its JNI glue, src/secp256k1) is built for arm64-v8a
+        // phones only in release; debug builds add x86_64 for the emulator.
         debug {
             // A debug build can never update, or read the data of, a release install. Its device
             // key may be the emulator's (src/debug), and setup and unlock say so in a banner.
@@ -191,15 +224,22 @@ dependencies {
     implementation(libs.coroutines.core)
 
     // Bitcoin
-    // ACINQ's bitcoin-kmp, pinned. It brings secp256k1-kmp along as an `api` dependency; the
-    // JNI binding below is what supplies the native code that library links against. The few
-    // vaultovich additions Permafrost uses are carried in domain/bitcoin/carried.
-    implementation(libs.bitcoin.kmp)
+    // ACINQ's bitcoin-kmp, pinned. It asks for secp256k1-kmp as an `api` dependency, which is
+    // left out: the classes it links to by name (fr.acinq.secp256k1.Secp256k1 and Hex) are
+    // compiled from src/secp256k1/java, and the native code from src/secp256k1 by CMake. The
+    // few vaultovich additions Permafrost uses are carried in domain/bitcoin/carried.
+    implementation(libs.bitcoin.kmp) {
+        exclude(group = "fr.acinq.secp256k1")
+    }
     implementation(kotlin("stdlib"))
-    implementation(libs.secp256k1.android)
 
     // Testing
     testImplementation(libs.junit)
-    testImplementation(libs.secp256k1.jvm.test)
+    // JVM unit tests have no Android library to load: this jar holds ACINQ's build of the same
+    // JNI library for desktop systems, which the absorbed desktop loader extracts. Its classes
+    // (secp256k1-kmp-jvm) are left out, as above.
+    testImplementation(libs.secp256k1.jvm.test) {
+        exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jvm")
+    }
     testImplementation(libs.json)
 }

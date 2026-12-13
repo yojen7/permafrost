@@ -1,0 +1,55 @@
+# libsecp256k1-jni.so: Bitcoin Core's libsecp256k1 (libsecp256k1/, the unmodified tree of commit
+# a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544) and the JNI glue that binds it to
+# fr.acinq.secp256k1.Secp256k1CFunctions (jni/), from secp256k1-kmp 0.26.0.
+#
+# This file stands in for three of secp256k1-kmp's: native/build.gradle.kts (the options),
+# native/build-android.sh (libsecp256k1 as a static library, for API level 21, in its own default
+# build type, RelWithDebInfo) and jni/android/src/main/CMakeLists.txt (the glue, linked with it
+# into one shared library). Built this way with NDK 30.0.16248370, from secp256k1-kmp's glue as
+# released and with the modules it builds, the library is the file in secp256k1-kmp-jni-android
+# 0.26.0 on Maven Central but for the linker's build id. libsecp256k1-jni.sha256 pins what the
+# build must make, and its history has each change since that first build.
+
+cmake_minimum_required(VERSION 3.10.0)
+
+project(secp256k1jni)
+
+if(ANDROID)
+    # Whatever the app's build type or minSdk, the library is built one way (app/build.gradle.kts).
+    if(NOT CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+        message(FATAL_ERROR "libsecp256k1-jni is built as RelWithDebInfo only, not \"${CMAKE_BUILD_TYPE}\"")
+    endif()
+    if(NOT ANDROID_PLATFORM_LEVEL EQUAL 21)
+        message(FATAL_ERROR "libsecp256k1-jni is built for API level 21 only, not \"${ANDROID_PLATFORM_LEVEL}\"")
+    endif()
+endif()
+
+# secp256k1-kmp's options (CMAKE_DEFAULT_OPTS in its native/build.gradle.kts). The modules it does
+# not name keep libsecp256k1's defaults: extrakeys, ElligatorSwift and silent payments are built.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_ECDH ON CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_MUSIG ON CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_RECOVERY ON CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_SCHNORRSIG ON CACHE BOOL "" FORCE)
+set(SECP256K1_BUILD_BENCHMARK OFF CACHE BOOL "" FORCE)
+set(SECP256K1_BUILD_CTIME_TESTS OFF CACHE BOOL "" FORCE)
+set(SECP256K1_BUILD_EXHAUSTIVE_TESTS OFF CACHE BOOL "" FORCE)
+set(SECP256K1_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+# libsecp256k1's own build file, unchanged, makes the static library "secp256k1".
+add_subdirectory(libsecp256k1 EXCLUDE_FROM_ALL)
+
+add_library( secp256k1-jni SHARED
+    ${CMAKE_CURRENT_LIST_DIR}/jni/fr_acinq_secp256k1_Secp256k1CFunctions.c
+)
+
+# The glue includes "include/secp256k1.h" and the like, from libsecp256k1's root, and its own
+# javac -h header.
+target_include_directories( secp256k1-jni
+    PUBLIC ${CMAKE_CURRENT_LIST_DIR}/libsecp256k1
+    PUBLIC ${CMAKE_CURRENT_LIST_DIR}/jni
+)
+
+target_link_libraries( secp256k1-jni
+    secp256k1
+)

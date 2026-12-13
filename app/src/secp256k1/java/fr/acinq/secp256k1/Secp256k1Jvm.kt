@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564):
+// getSecpk256k1 is a plain function, no longer the `actual` of a multiplatform `expect`.
+
 package fr.acinq.secp256k1
 
 import fr.acinq.secp256k1.jni.Secp256k1JniJvmLoader
@@ -32,4 +35,4 @@ private fun tryLoadAndroid(): Secp256k1? {
     }
 }
 
-internal actual fun getSecpk256k1(): Secp256k1 = tryLoadAndroid() ?: Secp256k1JniJvmLoader.load()
+internal fun getSecpk256k1(): Secp256k1 = tryLoadAndroid() ?: Secp256k1JniJvmLoader.load()
