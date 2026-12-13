@@ -1,0 +1,132 @@
+package com.gorunjinian.metrovault.core.ui.views
+
+import android.content.Context
+import android.util.AttributeSet
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.gorunjinian.metrovault.R
+import java.util.Locale
+
+/**
+ * The in-app keyboard for seed words, so that they never pass through the system keyboard: a row
+ * of suggestions from the wordlist, the letters, backspace, and a bar that adds the first
+ * suggestion. No text field is involved, and the system keyboard is never asked for.
+ *
+ * It holds nothing typed. The screen tells it what to offer with [show] and takes the keys through
+ * [onLetter], [onBackspace] and [onWord]. A key says its letter to accessibility tools; a
+ * suggestion says only its place ("Suggestion 1 of 8"), since a suggestion narrows a word down.
+ */
+class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
+    LinearLayout(context, attrs) {
+
+    var onLetter: (Char) -> Unit = {}
+    var onBackspace: () -> Unit = {}
+
+    /** A suggestion was picked, or the add-word bar pressed (the first suggestion). */
+    var onWord: (String) -> Unit = {}
+
+    private val suggestionRow = LinearLayout(context)
+    private val noMatch = TextView(context)
+    private val add = Button(context, null, 0, R.style.Widget_Permafrost_Button_Secondary)
+    private var suggestions = emptyList<String>()
+
+    private val space = resources.getDimensionPixelSize(R.dimen.space_1)
+    private val keyHeight = resources.getDimensionPixelSize(R.dimen.key_height)
+
+    init {
+        orientation = VERTICAL
+        isSaveFromParentEnabled = false
+        setBackgroundResource(R.color.surface)
+        setPadding(space, space, space, space * 2)
+
+        // The suggestions scroll sideways; their row keeps its height when it is empty
+        val margin = resources.getDimensionPixelSize(R.dimen.screen_margin)
+        suggestionRow.gravity = Gravity.CENTER_VERTICAL
+        suggestionRow.setPadding(space, 0, margin, 0)
+        noMatch.setText(R.string.seed_no_match)
+        noMatch.setTextAppearance(R.style.TextAppearance_Permafrost_Small)
+        noMatch.gravity = Gravity.CENTER
+        val scroller = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(suggestionRow, LayoutParams(WRAP_CONTENT, MATCH_PARENT))
+        }
+        addView(FrameLayout(context).apply {
+            addView(scroller)
+            addView(noMatch)
+        }, LayoutParams(MATCH_PARENT, resources.getDimensionPixelSize(R.dimen.touch_min)))
+
+        addView(row { letters("qwertyuiop") })
+        addView(row {
+            gap(0.5f)
+            letters("asdfghjkl")
+            gap(0.5f)
+        })
+        addView(row {
+            gap(1.25f)
+            letters("zxcvbnm")
+            gap(0.25f)
+            val backspace = ImageButton(context).apply {
+                setImageResource(R.drawable.ic_backspace)
+                imageTintList = context.getColorStateList(R.color.text_secondary)
+                contentDescription = context.getString(R.string.seed_backspace)
+                setOnClickListener { tapped { onBackspace() } }
+            }
+            addKey(backspace, 1.5f)
+        })
+
+        add.setText(R.string.seed_add_word)
+        add.setOnClickListener { tapped { suggestions.firstOrNull()?.let(onWord) } }
+        addView(add, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(margin, space, margin, 0) })
+        show(emptyList(), typing = false)
+    }
+
+    /** Offers [suggestions] for the letters typed; [typing] says whether any are. */
+    fun show(suggestions: List<String>, typing: Boolean) {
+        this.suggestions = suggestions
+        suggestionRow.removeAllViews()
+        suggestions.forEachIndexed { index, word ->
+            val chip = WordView(context).apply {
+                show(null, word)
+                contentDescription =
+                    String.format(Locale.US, context.getString(R.string.seed_suggestion), index + 1, suggestions.size)
+                setOnClickListener { tapped { onWord(word) } }
+            }
+            suggestionRow.addView(chip, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = space * 2 })
+        }
+        noMatch.visibility = if (typing && suggestions.isEmpty()) VISIBLE else GONE
+        add.isEnabled = suggestions.isNotEmpty()
+    }
+
+    private fun tapped(act: () -> Unit) {
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        act()
+    }
+
+    private fun row(fill: LinearLayout.() -> Unit) = LinearLayout(context).apply(fill)
+
+    private fun LinearLayout.letters(letters: String) = letters.forEach { letter ->
+        val key = TextView(context).apply {
+            text = letter.uppercase()
+            gravity = Gravity.CENTER
+            setTextAppearance(R.style.TextAppearance_Permafrost_Key)
+            setOnClickListener { tapped { onLetter(letter) } }
+        }
+        addKey(key, 1f)
+    }
+
+    private fun LinearLayout.addKey(view: View, weight: Float) {
+        view.setBackgroundResource(R.drawable.bg_key)
+        addView(view, LayoutParams(0, keyHeight, weight).apply { setMargins(space / 2, space / 2, space / 2, space / 2) })
+    }
+
+    private fun LinearLayout.gap(weight: Float) = addView(View(context), LayoutParams(0, 0, weight))
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The word area of a screen that takes seed words (SeedEntry): how many are in, "Clear all",
+     and the chips, which are WordViews added in code. No text field anywhere -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_card"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/space_3"
+    android:paddingBottom="@dimen/space_3">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/touch_min"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/seed_count"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+        <Button
+            android:id="@+id/seed_clear_all"
+            style="@style/Widget.Permafrost.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/seed_clear_all" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/seed_placeholder"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingVertical="@dimen/space_6"
+        android:text="@string/seed_placeholder"
+        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+    <com.gorunjinian.metrovault.core.ui.views.FlowLayout
+        android:id="@+id/seed_chips"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

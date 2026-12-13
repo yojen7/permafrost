@@ -16,8 +16,8 @@ import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
 import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
 import com.gorunjinian.metrovault.feature.settings.SettingsScreen
 import com.gorunjinian.metrovault.feature.transaction.SignScreen
-import com.gorunjinian.metrovault.feature.wallet.create.CompleteMnemonicScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
+import com.gorunjinian.metrovault.feature.wallet.create.LastWordScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.DescriptorsScreen
@@ -129,17 +129,14 @@ class AppScreens(
         onAbout = { stack.push(about()) },
     )
 
-    private fun importWallet(): Screen = compose(Route.IMPORT_WALLET) {
-        ImportWalletScreen(
-            onBack = ::back,
-            onWalletImported = {
-                scope.launch {
-                    wallet.refreshWallets()
-                    stack.resetTo(home())
-                }
-            }
-        )
-    }
+    private fun importWallet(): Screen = ImportWalletScreen(
+        activity.application,
+        stack.dialogs,
+        onBack = ::back,
+        // Called from the screen's own scope, with the wallet list reloaded: an import that ends
+        // after the screen has left the stack (the session ended meanwhile) moves nothing
+        onImported = { stack.resetTo(home()) }
+    )
 
     private fun walletDetails(): Screen = compose(Route.WALLET_DETAILS) {
         WalletDetailsScreen(
@@ -197,7 +194,7 @@ class AppScreens(
     private fun differentAccounts(): Screen =
         compose(Route.DIFFERENT_ACCOUNTS) { DifferentAccountsScreen(wallet = wallet, onBack = ::back) }
 
-    private fun completeMnemonic(): Screen = compose(Route.COMPLETE_MNEMONIC) { CompleteMnemonicScreen(onBack = ::back) }
+    private fun completeMnemonic(): Screen = LastWordScreen(stack.dialogs, onBack = ::back)
 
     private fun about(): Screen = compose(Route.ABOUT) { AboutScreen(onBack = ::back) }
 

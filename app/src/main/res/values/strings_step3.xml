@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The import wizard, the in-app seed keyboard and Calculate last word (step 3 of the Views
+     port). What an import is refused for is written by the domain code, not here. -->
+<resources>
+    <!-- Import, the options -->
+    <string name="import_title">Import wallet</string>
+    <string name="import_how_many_words">How many words?</string>
+    <string name="import_12_words">12 words</string>
+    <string name="import_24_words">24 words</string>
+    <string name="import_more_options">More options</string>
+    <string name="import_testnet">Testnet</string>
+    <string name="import_testnet_hint">For testing only. Coins on testnet have no value.</string>
+    <string name="import_account">Account number</string>
+    <string name="import_account_hint">Most wallets use account 0.</string>
+    <string name="import_next">Next</string>
+    <!-- The seed words and the in-app keyboard -->
+    <string name="import_seed_title">Enter your seed words</string>
+    <string name="seed_count">%1$d of %2$d</string>
+    <string name="seed_clear_all">Clear all</string>
+    <string name="seed_clear_title">Clear all words?</string>
+    <string name="seed_clear_text">Every word typed here is removed.</string>
+    <string name="seed_clear">Clear</string>
+    <string name="seed_placeholder">Tap the letters below to type your first word</string>
+    <string name="seed_add_word">Add word</string>
+    <string name="seed_no_match">No matching words</string>
+    <string name="seed_backspace">Backspace</string>
+    <string name="seed_word">Word %1$d</string>
+    <string name="seed_remove_word">Remove word %1$d</string>
+    <string name="seed_suggestion">Suggestion %1$d of %2$d</string>
+    <string name="import_seed_invalid">These words don\'t form a valid seed. Check each word.</string>
+    <!-- Import, the passphrase -->
+    <string name="import_passphrase_title">Passphrase (optional)</string>
+    <string name="import_has_passphrase">This seed has a passphrase</string>
+    <string name="import_passphrase">Passphrase</string>
+    <string name="import_passphrase_again">Type it again</string>
+    <string name="import_fingerprint">Fingerprint %1$s</string>
+    <string name="import_passphrase_note">Permafrost never saves the passphrase. You type it each time you open this wallet, and a passphrase that gives a different fingerprint is refused.</string>
+    <string name="import_button">Import wallet</string>
+    <!-- Calculate last word -->
+    <string name="last_word_title">Calculate last word</string>
+    <string name="last_word_11">11 words</string>
+    <string name="last_word_23">23 words</string>
+    <string name="last_word_hint">Type the first words of a seed. Permafrost lists every word that can end it.</string>
+    <string name="last_word_calculate">Calculate</string>
+    <string name="last_word_results">Possible last words (%1$d)</string>
+    <string name="last_word_candidate">Last word %1$d of %2$d</string>
+    <string name="last_word_none">No valid last word. Check the words.</string>
+</resources>

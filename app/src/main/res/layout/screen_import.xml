@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Import: one screen, three steps, each a scrolling column shown in the others' place. The
+     in-app keyboard is docked under the seed words step -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.gorunjinian.metrovault.core.ui.views.TopBar
+        android:id="@+id/import_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- Step 1: how many words, and behind "More options" the network and the account -->
+        <ScrollView
+            android:id="@+id/import_step_options"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/screen_margin">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/import_how_many_words"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+
+                <com.gorunjinian.metrovault.core.ui.views.SegmentedControl
+                    android:id="@+id/import_word_count"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4" />
+
+                <Button
+                    android:id="@+id/import_more"
+                    style="@style/Widget.Permafrost.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:paddingStart="0dp"
+                    android:text="@string/import_more_options" />
+
+                <LinearLayout
+                    android:id="@+id/import_options"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <Switch
+                        android:id="@+id/import_testnet"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/touch_min"
+                        android:text="@string/import_testnet"
+                        android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/import_testnet_hint"
+                        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_5"
+                        android:layout_marginBottom="@dimen/space_1"
+                        android:labelFor="@+id/import_account"
+                        android:text="@string/import_account"
+                        android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+                    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                        android:id="@+id/import_account"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="0"
+                        android:imeOptions="actionDone"
+                        android:maxLength="2" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_1"
+                        android:text="@string/import_account_hint"
+                        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/import_options_next"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_6"
+                    android:text="@string/import_next" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Step 2: the seed words, typed on the in-app keyboard -->
+        <ScrollView
+            android:id="@+id/import_step_words"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/screen_margin">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_4"
+                    android:text="@string/import_seed_title"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+
+                <include layout="@layout/seed_area" />
+
+                <TextView
+                    android:id="@+id/import_seed_error"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="@string/import_seed_invalid"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Error"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/import_words_next"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_6"
+                    android:text="@string/import_next" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Step 3: the passphrase, masked until its reveal control is pressed -->
+        <ScrollView
+            android:id="@+id/import_step_passphrase"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/screen_margin">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/import_passphrase_title"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+
+                <Switch
+                    android:id="@+id/import_use_passphrase"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:minHeight="@dimen/touch_min"
+                    android:text="@string/import_has_passphrase"
+                    android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
+
+                <LinearLayout
+                    android:id="@+id/import_passphrase_fields"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:layout_marginBottom="@dimen/space_1"
+                        android:labelFor="@+id/import_passphrase"
+                        android:text="@string/import_passphrase"
+                        android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+                    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                        android:id="@+id/import_passphrase"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext" />
+
+                    <TextView
+                        android:id="@+id/import_passphrase_problem"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:accessibilityLiveRegion="polite"
+                        android:textAppearance="@style/TextAppearance.Permafrost.Error"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:layout_marginBottom="@dimen/space_1"
+                        android:labelFor="@+id/import_passphrase_confirm"
+                        android:text="@string/import_passphrase_again"
+                        android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+                    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                        android:id="@+id/import_passphrase_confirm"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionDone" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/import_fingerprint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:textAppearance="@style/TextAppearance.Permafrost.MonoStrong"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:text="@string/import_passphrase_note"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+                <TextView
+                    android:id="@+id/import_error"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:accessibilityLiveRegion="polite"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Error"
+                    android:visibility="gone" />
+
+                <!-- While the import runs the button is disabled and shows the ring in place of its label -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_6">
+
+                    <Button
+                        android:id="@+id/import_button"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <ProgressBar
+                        android:id="@+id/import_progress"
+                        android:layout_width="@dimen/icon"
+                        android:layout_height="@dimen/icon"
+                        android:layout_gravity="center"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <com.gorunjinian.metrovault.core.ui.views.MnemonicKeyboardView
+        android:id="@+id/seed_keyboard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

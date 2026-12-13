@@ -1,0 +1,287 @@
+package com.gorunjinian.metrovault.feature.wallet.create
+
+import com.gorunjinian.metrovault.data.model.DerivationPaths
+import com.gorunjinian.metrovault.data.model.WalletCreationError
+import com.gorunjinian.metrovault.data.model.WalletCreationResult
+import com.gorunjinian.metrovault.data.model.WalletMetadata
+import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
+import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The import wizard's decisions: when Next is offered, when an error goes, what becomes of the
+ * secrets it is handed, and what an import that ends after the screen has gone may still do.
+ */
+class ImportWalletViewModelTest {
+
+    private data class Import(val words: List<String>, val path: String, val passphrase: String, val account: Int)
+
+    private val imports = ArrayList<Import>()
+    private var result = CompletableDeferred<WalletCreationResult>()
+    private var imported = 0
+    private var left = 0
+
+    private val model = ImportWalletViewModel(
+        fingerprintOf = MnemonicService()::calculateFingerprint,
+        create = { words, path, passphrase, account ->
+            imports += Import(words, path, passphrase, account)
+            // As the vault's own work: it runs to its end whatever becomes of the caller
+            withContext(NonCancellable) { result.await() }
+        },
+        scope = lazy { CoroutineScope(Dispatchers.Unconfined) },
+    ).also {
+        it.onImported = { imported++ }
+        it.onLeave = { left++ }
+    }
+
+    private val state get() = model.uiState.value
+    private val success = WalletCreationResult.Success(
+        WalletMetadata(
+            id = "id", name = "Imported Wallet", derivationPath = "m/84'/0'/0'", masterFingerprint = "73c5da0a",
+            hasPassphrase = false, createdAt = 0
+        )
+    )
+
+    private fun CharArray.zeroed() = all { it == '\u0000' }
+    private fun chars(text: String) = text.toCharArray()
+
+    private fun toWords(last: String = "about") {
+        model.goToNextStep()
+        repeat(11) { model.addWord("abandon") }
+        model.addWord(last)
+    }
+
+    private fun toPassphrase() {
+        toWords()
+        model.goToNextStep()
+        assertEquals(3, state.currentStep)
+    }
+
+    /** Waits for the fingerprint, which comes from another thread after a pause. */
+    private fun fingerprint(): String {
+        val deadline = System.nanoTime() + 20_000_000_000
+        while (state.realtimeFingerprint.isEmpty() && System.nanoTime() < deadline) Thread.sleep(20)
+        return state.realtimeFingerprint
+    }
+
+    // ---- the words ----------------------------------------------------------------------------
+
+    @Test
+    fun `Next is offered only for all the words with a valid checksum`() {
+        model.goToNextStep()
+        repeat(11) { model.addWord("abandon") }
+        assertFalse(state.isMnemonicComplete)
+        assertFalse(state.isMnemonicValid)
+
+        model.addWord("abandon")
+        assertTrue(state.isMnemonicComplete)
+        assertFalse("twelve times abandon has no valid checksum", state.isMnemonicValid)
+        model.goToNextStep()
+        assertEquals("an invalid seed goes no further", 2, state.currentStep)
+    }
+
+    @Test
+    fun `an invalid seed stops being one the moment a word is taken out, and the fixed seed goes on`() {
+        toWords(last = "abandon")
+        assertTrue(state.isMnemonicComplete && !state.isMnemonicValid)
+
+        model.seed.remove(11)
+        assertFalse("nothing is wrong with eleven words", state.isMnemonicComplete)
+
+        model.addWord("about")
+        assertTrue(state.isMnemonicValid)
+        model.goToNextStep()
+        assertEquals(3, state.currentStep)
+    }
+
+    @Test
+    fun `typing a letter is a change of the state the screen shows`() {
+        model.goToNextStep()
+        model.seed.type('a')
+        assertEquals(1, state.typedLength)
+        model.seed.backspace()
+        assertEquals(0, state.typedLength)
+    }
+
+    @Test
+    fun `Back from the words zeroes them, Back from the passphrase keeps them, Back from the options leaves`() {
+        toPassphrase()
+        val held = state.mnemonicWords
+
+        model.goToPreviousStep()
+        assertEquals(2, state.currentStep)
+        assertEquals(12, state.mnemonicWords.size)
+        assertFalse(held.any { it.zeroed() })
+
+        model.goToPreviousStep()
+        assertEquals(1, state.currentStep)
+        assertTrue(state.mnemonicWords.isEmpty())
+        assertTrue(held.all { it.zeroed() })
+        assertEquals(0, left)
+
+        model.goToPreviousStep()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `24 words are asked for when chosen`() {
+        model.setWordCount(24)
+        model.goToNextStep()
+        repeat(23) { model.addWord("abandon") }
+        assertFalse(state.isMnemonicComplete)
+        model.addWord("art")
+        assertTrue(state.isMnemonicValid)
+    }
+
+    // ---- the passphrase -----------------------------------------------------------------------
+
+    @Test
+    fun `the fingerprint of the words alone shows without a passphrase`() {
+        toPassphrase()
+        assertEquals("73C5DA0A", fingerprint())
+    }
+
+    @Test
+    fun `with a passphrase the fingerprint is the passphrase's, and none while it is empty or refused`() {
+        toPassphrase()
+        assertEquals("73C5DA0A", fingerprint())
+
+        model.setUseBip39Passphrase(true)
+        assertEquals("the plain seed's is gone at once", "", state.realtimeFingerprint)
+
+        val typed = chars("TREZOR")
+        model.passphraseChanged(typed)
+        assertTrue(typed.zeroed())
+        assertNull(state.passphraseProblem)
+        val withPassphrase = fingerprint()
+        assertEquals(MnemonicService().calculateFingerprint(List(11) { "abandon" } + "about", "TREZOR")!!.uppercase(), withPassphrase)
+        assertFalse(withPassphrase == "73C5DA0A")
+
+        model.passphraseChanged(chars(" TREZOR"))
+        assertEquals(SeedTextRules.PASSPHRASE_EDGE_SPACE, state.passphraseProblem)
+        assertEquals("", state.realtimeFingerprint)
+        Thread.sleep(600)
+        assertEquals("a refused passphrase gives none", "", state.realtimeFingerprint)
+
+        model.passphraseChanged(chars(""))
+        assertNull(state.passphraseProblem)
+        Thread.sleep(600)
+        assertEquals("", state.realtimeFingerprint)
+
+        model.setUseBip39Passphrase(false)
+        assertEquals("73C5DA0A", fingerprint())
+    }
+
+    @Test
+    fun `a refused import zeroes its copies, says why, and the error goes when its cause changes`() {
+        toPassphrase()
+        model.setUseBip39Passphrase(true)
+
+        fun refused(passphrase: String, confirmation: String): String {
+            val copies = listOf(chars(passphrase), chars(confirmation))
+            model.importWallet(copies[0], copies[1])
+            assertTrue(copies.all { it.zeroed() })
+            assertFalse(state.isImportingWallet)
+            return state.errorMessage
+        }
+
+        assertEquals(
+            "Please enter a BIP39 passphrase or turn off the toggle to continue without one", refused("", "")
+        )
+        model.passphraseChanged(chars("secret"))
+        assertEquals("typing the passphrase answers it", "", state.errorMessage)
+
+        assertEquals("BIP39 passphrases do not match", refused("secret", "secreT"))
+        model.confirmationChanged()
+        assertEquals("", state.errorMessage)
+
+        assertEquals("BIP39 passphrases do not match", refused("secret", "other"))
+        model.setUseBip39Passphrase(false)
+        assertEquals("", state.errorMessage)
+        assertEquals(emptyList<Import>(), imports)
+    }
+
+    @Test
+    fun `an import the vault refuses says why, and the words stay for another try`() {
+        toPassphrase()
+        model.importWallet(chars(""), chars(""))
+        assertTrue(state.isImportingWallet)
+
+        result.complete(WalletCreationResult.Error(WalletCreationError.VAULT_HAS_WALLET))
+
+        assertFalse(state.isImportingWallet)
+        assertEquals(WalletCreationError.VAULT_HAS_WALLET.message, state.errorMessage)
+        assertEquals(12, state.mnemonicWords.size)
+        assertEquals(0, imported)
+    }
+
+    @Test
+    fun `an import gets the words, the network's path, the passphrase and the account, then zeroes the words`() {
+        model.setTestnetMode(true)
+        model.setAccountNumber(7)
+        toPassphrase()
+        val held = state.mnemonicWords
+        model.setUseBip39Passphrase(true)
+        val copies = listOf(chars("two words"), chars("two words"))
+
+        model.importWallet(copies[0], copies[1])
+        model.importWallet(chars("two words"), chars("two words"))
+
+        assertTrue(copies.all { it.zeroed() })
+        assertEquals(
+            listOf(Import(List(11) { "abandon" } + "about", DerivationPaths.forNetwork(true), "two words", 7)),
+            imports
+        )
+        assertEquals(0, imported)
+        result.complete(success)
+        assertEquals(1, imported)
+        assertTrue(held.all { it.zeroed() })
+        assertTrue(state.mnemonicWords.isEmpty())
+    }
+
+    @Test
+    fun `a passphrase typed and then switched off is not used`() {
+        toPassphrase()
+        model.setUseBip39Passphrase(true)
+        model.passphraseChanged(chars("secret"))
+        model.setUseBip39Passphrase(false)
+
+        model.importWallet(chars("secret"), chars("other"))
+
+        assertEquals("", imports.single().passphrase)
+    }
+
+    // ---- the session ended meanwhile ----------------------------------------------------------
+
+    @Test
+    fun `an import that ends after the screen has gone moves nothing`() {
+        toPassphrase()
+        val held = state.mnemonicWords
+        model.importWallet(chars(""), chars(""))
+        assertEquals(1, imports.size)
+
+        // The app was left: the session ended, the gate took the screen off the stack
+        model.close()
+        assertTrue("the words are zeroed with the screen", held.all { it.zeroed() })
+        result.complete(success)
+
+        assertEquals("no move to Home under the Unlock screen", 0, imported)
+    }
+
+    @Test
+    fun `closing a wizard that started nothing zeroes its words`() {
+        toWords()
+        val held = state.mnemonicWords
+        model.close()
+        assertTrue(held.all { it.zeroed() })
+    }
+}

@@ -1,0 +1,99 @@
+package com.gorunjinian.metrovault.feature.wallet.create
+
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.ui.views.ConfirmDialog
+import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
+import com.gorunjinian.metrovault.core.ui.views.FlowLayout
+import com.gorunjinian.metrovault.core.ui.views.MnemonicKeyboardView
+import com.gorunjinian.metrovault.core.ui.views.SecureDialog
+import com.gorunjinian.metrovault.core.ui.views.WordView
+import java.util.Locale
+
+/**
+ * The word area (layout/seed_area.xml) and the in-app keyboard of a screen that takes seed words,
+ * the import wizard and Calculate last word: they show [seed], and what is typed goes to it.
+ *
+ * The words are secrets. No view here holds one as text: each chip is a [WordView], which draws
+ * from [seed]'s own arrays and tells accessibility tools only "Word 3". There is no text field and
+ * the system keyboard is never asked for.
+ *
+ * @param page the screen's view, holding the word area and the keyboard
+ */
+internal class SeedEntry(page: View, private val seed: SeedWords, private val dialogs: DialogRegistry) {
+
+    private val context = page.context
+    private val count: TextView = page.findViewById(R.id.seed_count)
+    private val clearAll: View = page.findViewById(R.id.seed_clear_all)
+    private val placeholder: View = page.findViewById(R.id.seed_placeholder)
+    private val chips: FlowLayout = page.findViewById(R.id.seed_chips)
+    private val keyboard: MnemonicKeyboardView = page.findViewById(R.id.seed_keyboard)
+    private var confirm: SecureDialog? = null
+
+    init {
+        keyboard.onLetter = seed::type
+        keyboard.onBackspace = seed::backspace
+        keyboard.onWord = seed::add
+        // It throws away what was typed, so it asks first
+        clearAll.setOnClickListener {
+            if (confirm?.isShowing == true) return@setOnClickListener
+            confirm = ConfirmDialog(
+                context, dialogs,
+                title = context.getString(R.string.seed_clear_title),
+                message = context.getString(R.string.seed_clear_text),
+                action = context.getString(R.string.seed_clear),
+                danger = true,
+                onConfirm = seed::wipe,
+            ).also { it.show() }
+        }
+    }
+
+    /**
+     * Shows the words as they are now. The keyboard is up while words are missing and [typing]
+     * (the screen is on its seed step); it goes when they are complete.
+     */
+    fun show(typing: Boolean = true) {
+        val words = seed.words
+        val empty = words.isEmpty() && seed.typedLength == 0
+        count.text = text(R.string.seed_count, words.size, seed.expected)
+        clearAll.visibility = if (words.isEmpty()) View.INVISIBLE else View.VISIBLE
+        placeholder.visibility = if (empty) View.VISIBLE else View.GONE
+        chips.removeAllViews()
+        if (!empty) {
+            words.forEachIndexed { index, word -> chips.addView(chip(index, word)) }
+            // The word being typed, or the place of the next one
+            if (!seed.isComplete) {
+                chips.addView(word(words.size).apply { show(words.size + 1, seed.typed, seed.typedLength, cursor = true) })
+            }
+        }
+        keyboard.visibility = if (typing && !seed.isComplete) View.VISIBLE else View.GONE
+        keyboard.show(seed.suggestions(), typing = seed.typedLength > 0)
+    }
+
+    private fun text(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
+
+    private fun word(index: Int) = WordView(context).apply { contentDescription = text(R.string.seed_word, index + 1) }
+
+    /** A word taken, with its number and the cross that removes it. */
+    private fun chip(index: Int, letters: CharArray): View = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundResource(R.drawable.bg_key)
+        addView(word(index).apply {
+            background = null
+            show(index + 1, letters)
+        })
+        val side = resources.getDimensionPixelSize(R.dimen.space_8)
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_close)
+            imageTintList = context.getColorStateList(R.color.text_secondary)
+            val inset = resources.getDimensionPixelSize(R.dimen.space_2)
+            setPadding(inset, inset, inset, inset)
+            contentDescription = text(R.string.seed_remove_word, index + 1)
+            setOnClickListener { seed.remove(index) }
+        }, LinearLayout.LayoutParams(side, side))
+    }
+}
