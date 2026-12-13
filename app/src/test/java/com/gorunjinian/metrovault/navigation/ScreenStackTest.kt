@@ -1,0 +1,135 @@
+package com.gorunjinian.metrovault.navigation
+
+import android.content.Context
+import android.view.View
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The screen stack: arguments, push and pop, reset, Back. The session gate is in [SessionGateTest].
+ */
+class ScreenStackTest {
+
+    private val log = ArrayList<String>()
+    private val stack = ScreenStack(sessionActive = { true }, display = { log += "display ${it?.name()}" })
+
+    private fun Screen.name() = (this as Named).name
+
+    private interface Named { val name: String }
+
+    private open inner class TestScreen(route: Route, override val name: String = route.name) : Screen(route), Named {
+        override fun createView(context: Context): View = error("no view in a JVM test")
+        override fun onShow() { log += "show $name" }
+        override fun onHide() { log += "hide $name" }
+        override fun onRemoved() { log += "removed $name" }
+    }
+
+    /** A screen with arguments: they are its constructor's. */
+    private inner class AddressScreen(val address: String, val index: Int, val isChange: Boolean) :
+        TestScreen(Route.ADDRESS_DETAIL, "address $index")
+
+    @Test
+    fun `a screen keeps the arguments it was made with`() {
+        stack.resetTo(TestScreen(Route.HOME))
+        stack.push(AddressScreen("tb1qexample", 7, isChange = true))
+        stack.push(AddressScreen("tb1qother", 8, isChange = false))
+
+        val top = stack.top as AddressScreen
+        assertEquals(Triple("tb1qother", 8, false), Triple(top.address, top.index, top.isChange))
+        stack.pop()
+        val under = stack.top as AddressScreen
+        assertEquals(Triple("tb1qexample", 7, true), Triple(under.address, under.index, under.isChange))
+    }
+
+    @Test
+    fun `a pushed screen covers the one under it, which stays on the stack`() {
+        val home = TestScreen(Route.HOME)
+        stack.resetTo(home)
+        log.clear()
+
+        stack.push(TestScreen(Route.ABOUT))
+
+        assertEquals(listOf("hide HOME", "display ABOUT", "show ABOUT"), log)
+        assertEquals(2, stack.depth)
+    }
+
+    @Test
+    fun `pop leaves the top screen for the same screen object under it`() {
+        val home = TestScreen(Route.HOME)
+        stack.resetTo(home)
+        stack.push(TestScreen(Route.ABOUT))
+        log.clear()
+
+        assertTrue(stack.pop())
+
+        assertSame(home, stack.top)
+        assertEquals(listOf("hide ABOUT", "removed ABOUT", "display HOME", "show HOME"), log)
+    }
+
+    @Test
+    fun `the last screen is not popped`() {
+        val home = TestScreen(Route.HOME)
+        stack.resetTo(home)
+        log.clear()
+
+        assertFalse(stack.pop())
+        assertFalse("Back is left to the system, which leaves the app", stack.back())
+
+        assertSame(home, stack.top)
+        assertEquals(emptyList<String>(), log)
+    }
+
+    @Test
+    fun `reset removes every screen and shows the new one alone`() {
+        stack.resetTo(TestScreen(Route.HOME))
+        stack.push(TestScreen(Route.WALLET_DETAILS))
+        stack.push(TestScreen(Route.ADDRESSES))
+        log.clear()
+
+        stack.resetTo(TestScreen(Route.UNLOCK))
+
+        assertEquals(1, stack.depth)
+        assertEquals(
+            listOf(
+                "hide ADDRESSES", "removed HOME", "removed WALLET_DETAILS", "removed ADDRESSES",
+                "display UNLOCK", "show UNLOCK"
+            ),
+            log
+        )
+    }
+
+    @Test
+    fun `back goes to the screen first, and pops when the screen does not use it`() {
+        var steps = 2
+        val wizard = object : TestScreen(Route.IMPORT_WALLET) {
+            // A wizard goes back one step at a time
+            override fun onBack(): Boolean = steps > 0 && run { steps--; true }
+        }
+        stack.resetTo(TestScreen(Route.HOME))
+        stack.push(wizard)
+
+        assertTrue(stack.back())
+        assertTrue(stack.back())
+        assertSame("still on the wizard after two steps back", wizard, stack.top)
+
+        assertTrue(stack.back())
+        assertEquals(Route.HOME, stack.top?.route)
+        assertFalse(stack.back())
+    }
+
+    @Test
+    fun `a screen under the top one is not told when the top one changes`() {
+        val home = TestScreen(Route.HOME)
+        stack.resetTo(home)
+        stack.push(TestScreen(Route.WALLET_DETAILS))
+        log.clear()
+
+        stack.push(TestScreen(Route.ADDRESSES))
+        stack.pop()
+
+        assertFalse(log.any { it.endsWith(" HOME") })
+    }
+}

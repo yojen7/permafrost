@@ -3,24 +3,29 @@ package com.gorunjinian.metrovault.app
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.WindowManager
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
-import com.gorunjinian.metrovault.navigation.AppNavigation
-import com.gorunjinian.metrovault.core.ui.theme.MetroVaultTheme
-import com.gorunjinian.metrovault.core.util.SecurityUtils
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.gorunjinian.metrovault.core.storage.SystemCredentialPrompt
 import com.gorunjinian.metrovault.core.util.KeepAwake
+import com.gorunjinian.metrovault.core.util.SecurityUtils
+import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
+import com.gorunjinian.metrovault.domain.Wallet
+import com.gorunjinian.metrovault.feature.settings.SettingsViewModel
+import com.gorunjinian.metrovault.navigation.AppScreens
+import com.gorunjinian.metrovault.navigation.AppSessionViewModel
+import com.gorunjinian.metrovault.navigation.Route
+import com.gorunjinian.metrovault.navigation.Screen
+import com.gorunjinian.metrovault.navigation.ScreenStack
+import com.gorunjinian.metrovault.navigation.moveAfterSessionEnd
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -29,23 +34,37 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
-import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
-import com.gorunjinian.metrovault.domain.Wallet
-import com.gorunjinian.metrovault.feature.settings.SettingsViewModel
 
-// ComponentActivity: Compose does all the theming, and the device credential prompt is the
-// platform's (SystemCredentialPrompt), so neither appcompat nor fragments are needed.
+/**
+ * The one activity: a stack of screens ([ScreenStack]) in one frame, with the session gate.
+ *
+ * It is not recreated when the screen turns or resizes (configChanges in the manifest), so no
+ * screen state is ever saved, and nothing a screen holds goes near the saved instance state.
+ *
+ * ComponentActivity only while Compose screens remain: they need its lifecycle and view-model
+ * owners. With the last of them it becomes a plain android.app.Activity.
+ */
 class MainActivity : ComponentActivity() {
 
     private lateinit var settingsViewModel: SettingsViewModel
+    private lateinit var sessionViewModel: AppSessionViewModel
+    private lateinit var container: FrameLayout
+    private lateinit var stack: ScreenStack
+
+    // Set once the preferences are loaded; no screen exists before
+    private var screens: AppScreens? = null
+    private var preferences: UserPreferencesRepository? = null
 
     // When the screen was last touched, on the elapsed-realtime clock (see keepScreenOnWhileUnlocked)
     private val lastTouch = MutableStateFlow(SystemClock.elapsedRealtime())
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Nothing is restored: the app starts at the screen for the vault's status
+        super.onCreate(null)
         settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
+        sessionViewModel = ViewModelProvider(this)[AppSessionViewModel::class.java]
 
         // The platform splash screen stays up until the first frame is drawn: hold that frame
         // back until the preferences are loaded
@@ -67,22 +86,83 @@ class MainActivity : ComponentActivity() {
 
         keepScreenOnWhileUnlocked()
 
-        setContent {
-            val userPreferencesRepository by settingsViewModel.UserPreferencesRepository.collectAsState()
+        container = FrameLayout(this)
+        setContentView(container)
+        val sessions = AppVault.get(applicationContext).sessions
+        stack = ScreenStack(sessionActive = { sessions.isActive.value }, display = ::display)
 
-            // Nothing is drawn until the preferences and the first route are known (see above)
-            val prefs = userPreferencesRepository
-            val startRoute = settingsViewModel.startRoute
-            if (prefs != null && startRoute != null) {
-                MetroVaultTheme {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
-                        AppNavigation(userPreferencesRepository = prefs, startRoute = startRoute)
+        lifecycleScope.launch {
+            val prefs = settingsViewModel.UserPreferencesRepository.filterNotNull().first()
+            preferences = prefs
+            val all = AppScreens(this@MainActivity, stack, prefs, sessionViewModel, ::moveForStatus)
+            screens = all
+            // The first screen, from the vault's status (SettingsViewModel read it off the main
+            // thread, and with no vault it also cleared what was left on disk)
+            stack.resetTo(all.entry(checkNotNull(settingsViewModel.startEntry)))
+            // Whenever a session ends, however it ends (a pause, a lock button, a wipe): close the
+            // gate, then move to the screen for the vault's status. Posted to the main thread, not
+            // run inside the call that ended the session; onPause closes the gate itself, at once
+            withContext(Dispatchers.Main) {
+                sessions.isActive.collect { active ->
+                    if (!active) {
+                        stack.endSession()
+                        moveForStatus()
                     }
                 }
             }
+        }
+    }
+
+    /** Shows [screen] in place of the last one; the stack calls this when its top screen changes. */
+    private fun display(screen: Screen?) {
+        container.removeAllViews()
+        if (screen != null) {
+            container.addView(screen.view(this))
+            // A view added later is not sent the window insets until they are asked for
+            container.requestApplyInsets()
+        } else {
+            // The gate has left nothing on display: the black window shows until the move is made
+            moveForStatus()
+        }
+        handleBack(stack.depth > 1)
+    }
+
+    private var move: Job? = null
+
+    /**
+     * While no session is open: to the screen for the vault's status (Unlock, or setup when no
+     * vault is left, or the lost-key and unsupported screens), unless the app is on it already. It
+     * runs whenever the session ends and whenever the gate leaves nothing on display; a run that
+     * finds the app on the right screen (at startup, or after a lock button's own move) moves
+     * nothing. The status is read off the main thread, so the move comes after the gate has
+     * closed: the old screen is gone by then and is never shown on the way.
+     */
+    private fun moveForStatus() {
+        val all = screens ?: return
+        move?.cancel()
+        move = lifecycleScope.launch {
+            val target = sessionViewModel.entryAfterSessionEnd()
+            // A session opened meanwhile: its own move stands
+            if (sessionViewModel.isSessionActive.value) return@launch
+            // Setup follows a wipe; this instance feeds every settings screen, so its cached values go too
+            if (target.route == Route.SETUP_PASSWORD) preferences?.reload()
+            if (moveAfterSessionEnd(target.route, stack.top?.route) != null) stack.resetTo(all.entry(target))
+        }
+    }
+
+    // Back leaves the screen on display for the one under it, unless that screen uses it itself.
+    // There is no animation that follows the gesture (a plain callback, not an animation one).
+    private val onBack = OnBackInvokedCallback { stack.back() }
+    private var handlingBack = false
+
+    /** On the last screen the callback is off, and the system's own Back leaves the app. */
+    private fun handleBack(handle: Boolean) {
+        if (handle == handlingBack) return
+        handlingBack = handle
+        if (handle) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, onBack)
+        } else {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(onBack)
         }
     }
 
@@ -142,6 +222,9 @@ class MainActivity : ComponentActivity() {
         // Lock the app and wipe all sensitive keys from memory when backgrounded
         // User will need to re-authenticate when returning to the app
         Wallet.getInstance(applicationContext).emergencyWipe()
+        // Session gate: before this returns, every screen that needed the session is off the
+        // window and every dialog dismissed, so none of them is drawn when the app comes back
+        stack.endSession()
     }
 
     override fun onDestroy() {

@@ -26,11 +26,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.navigation.NavHostController
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
-import com.gorunjinian.metrovault.navigation.Screen
-import com.gorunjinian.metrovault.navigation.navigateToUnlockAfterManualLock
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.feature.settings.SettingsContent
 import com.gorunjinian.metrovault.feature.wallet.list.WalletsListContent
@@ -48,9 +45,11 @@ enum class BottomNavTab {
 
 @Composable
 fun HomeScreen(
-    navController: NavHostController,
     wallet: Wallet,
     userPreferencesRepository: UserPreferencesRepository,
+    onWalletOpened: () -> Unit,
+    onImportWallet: () -> Unit,
+    onLock: () -> Unit,
     onCompleteMnemonic: () -> Unit,
     onSecuritySettings: () -> Unit,
     onAdvancedSettings: () -> Unit,
@@ -98,12 +97,12 @@ fun HomeScreen(
 
     // OPTIMIZATION: Cache lambda callbacks to prevent recreation during swipe
     // These lambdas capture stable references and don't change during normal operation
-    val onWalletClickCallback = remember<(String) -> Unit>(wallet, navController, scope) {
+    val onWalletClickCallback = remember<(String) -> Unit>(wallet, onWalletOpened, scope) {
         { walletId ->
             scope.launch {
                 val loaded = wallet.openWallet(walletId)
                 if (loaded) {
-                    navController.navigate(Screen.WalletDetails.route)
+                    onWalletOpened()
                 }
             }
         }
@@ -293,7 +292,7 @@ fun HomeScreen(
                         }
                         "fab" -> {
                             HomeActionPill(
-                                onAdd = { navController.navigate(Screen.ImportWallet.route) },
+                                onAdd = onImportWallet,
                                 modifier = Modifier.padding(bottom = 12.dp)
                             )
                         }
@@ -351,7 +350,7 @@ fun HomeScreen(
                                     onTap = {
                                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                         wallet.emergencyWipe()
-                                        navController.navigateToUnlockAfterManualLock()
+                                        onLock()
                                     }
                                 )
                             },
