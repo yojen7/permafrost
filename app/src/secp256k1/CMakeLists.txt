@@ -45,9 +45,10 @@ endif()
 #    library because libsecp256k1 builds them by default.
 #  - ECDH: off. Nothing in the app derives a shared secret.
 #  - recovery (a public key from an ECDSA signature): off. Nothing in the app recovers a key.
+#  - MuSig: off. Permafrost signs for single-signature wallets only.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_ECDH OFF CACHE BOOL "" FORCE)
-set(SECP256K1_ENABLE_MODULE_MUSIG ON CACHE BOOL "" FORCE)
+set(SECP256K1_ENABLE_MODULE_MUSIG OFF CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_RECOVERY OFF CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_SCHNORRSIG ON CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_ELLSWIFT OFF CACHE BOOL "" FORCE)

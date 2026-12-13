@@ -21,12 +21,15 @@
 #ifndef PF_SECP256K1_NO_ECDH
 #include "include/secp256k1_ecdh.h"
 #endif
+#ifndef PF_SECP256K1_NO_MUSIG
 #include "include/secp256k1_musig.h"
+#endif
 #ifndef PF_SECP256K1_NO_RECOVERY
 #include "include/secp256k1_recovery.h"
 #endif
 #include "include/secp256k1_schnorrsig.h"
 
+#ifndef PF_SECP256K1_NO_MUSIG
 /*
  * libsecp256k1 tags each of its opaque musig2 objects with a 4-byte magic prefix and validates it
  * internally with ARG_CHECK, which invokes the context's illegal-argument callback. The default
@@ -41,6 +44,7 @@ static const unsigned char MUSIG_SECNONCE_MAGIC[4] = { 0x22, 0x0e, 0xdc, 0xf1 };
 static const unsigned char MUSIG_SESSION_MAGIC[4] = { 0x9d, 0xed, 0xe9, 0x17 };
 
 #define CHECKMAGIC(data, magic, message) CHECKRESULT(memcmp((data), (magic), 4) != 0, message)
+#endif
 
 /*
  * Installed on every context we create, replacing the default callback that aborts the process.
@@ -829,6 +833,10 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1sc
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1nonce_1gen(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsession_id32, jbyteArray jseckey, jbyteArray jpubkey, jbyteArray jmsg32, jbyteArray jkeyaggcache, jbyteArray jextra_input32)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     int result = 0;
     jbyteArray jresult = NULL;
@@ -883,10 +891,15 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_musig_pubnonce_serialize failed");
 
     return jresult;
+#endif
 }
 
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1nonce_1gen_1counter(JNIEnv* penv, jclass clazz, jlong jctx, jlong jcounter, jbyteArray jseckey, jbyteArray jmsg32, jbyteArray jkeyaggcache, jbyteArray jextra_input32)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     int result = 0;
     jbyteArray jresult = NULL;
@@ -933,6 +946,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_musig_pubnonce_serialize failed");
 
     return jresult;
+#endif
 }
 
 /*
@@ -942,6 +956,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1nonce_1agg(JNIEnv* penv, jclass clazz, jlong jctx, jobjectArray jnonces)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char in66[fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_PUBLIC_NONCE_SIZE];
     secp256k1_musig_pubnonce* pubnonces;
@@ -984,6 +1002,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_musig_aggnonce_serialize failed");
 
     return copy_bytes_to_java(penv, in66, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_PUBLIC_NONCE_SIZE);
+#endif
 }
 
 /*
@@ -993,6 +1012,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1pubkey_1agg(JNIEnv* penv, jclass clazz, jlong jctx, jobjectArray jpubkeys, jbyteArray jkeyaggcache)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char pub[65];
     secp256k1_pubkey* pubkeys;
@@ -1043,6 +1066,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
         (*penv)->SetByteArrayRegion(penv, jkeyaggcache, 0, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_KEYAGG_CACHE_SIZE, (const jbyte*)keyaggcache.data);
     }
     return jpubkey;
+#endif
 }
 
 /*
@@ -1052,6 +1076,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1pubkey_1ec_1tweak_1add(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jkeyaggcache, jbyteArray jtweak32)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char tweak32[32], pub[65];
     secp256k1_pubkey pubkey;
@@ -1080,6 +1108,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     (*penv)->SetByteArrayRegion(penv, jkeyaggcache, 0, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_KEYAGG_CACHE_SIZE, (const jbyte*)keyaggcache.data);
 
     return jpubkey;
+#endif
 }
 
 /*
@@ -1089,6 +1118,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1pubkey_1xonly_1tweak_1add(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jkeyaggcache, jbyteArray jtweak32)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char tweak32[32], pub[65];
     secp256k1_pubkey pubkey;
@@ -1116,6 +1149,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     (*penv)->SetByteArrayRegion(penv, jkeyaggcache, 0, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_KEYAGG_CACHE_SIZE, (const jbyte*)keyaggcache.data);
 
     return jpubkey;
+#endif
 }
 
 /*
@@ -1125,6 +1159,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1nonce_1process(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jaggnonce, jbyteArray jmsg32, jbyteArray jkeyaggcache)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     secp256k1_musig_keyagg_cache keyaggcache;
     secp256k1_musig_aggnonce aggnonce;
@@ -1146,6 +1184,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_musig_nonce_process failed");
 
     return copy_bytes_to_java(penv, session.data, fr_acinq_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SESSION_SIZE);
+#endif
 }
 
 /*
@@ -1155,6 +1194,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1partial_1sign(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsecnonce, jbyteArray jprivkey, jbyteArray jkeyaggcache, jbyteArray jsession)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     secp256k1_musig_partial_sig psig;
     secp256k1_musig_secnonce secnonce;
@@ -1190,6 +1233,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_musig_partial_sig_serialize failed");
 
     return copy_bytes_to_java(penv, sig, 32);
+#endif
 }
 
 /*
@@ -1199,6 +1243,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  */
 JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1partial_1sig_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jpsig, jbyteArray jpubnonce, jbyteArray jpubkey, jbyteArray jkeyaggcache, jbyteArray jsession)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return 0;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     secp256k1_musig_partial_sig psig;
     secp256k1_musig_pubnonce pubnonce;
@@ -1226,6 +1274,7 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1mu
 
     result = secp256k1_musig_partial_sig_verify(ctx, &psig, &pubnonce, &pubkey, &keyaggcache, &session);
     return result;
+#endif
 }
 
 
@@ -1236,6 +1285,10 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1mu
  */
 JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1musig_1partial_1sig_1agg(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsession, jobjectArray jpsigs)
 {
+#ifdef PF_SECP256K1_NO_MUSIG
+    JNI_ThrowSecp256k1(penv, MODULE_NOT_BUILT("MuSig"));
+    return NULL;
+#else
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     secp256k1_musig_session session;
     secp256k1_musig_partial_sig* psigs;
@@ -1277,4 +1330,5 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(!result, "secp256k1_musig_pubkey_agg failed");
 
     return copy_bytes_to_java(penv, sig64, 64);
+#endif
 }

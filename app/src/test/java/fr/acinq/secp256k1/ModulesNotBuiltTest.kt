@@ -36,6 +36,29 @@ class ModulesNotBuiltTest {
     }
 
     @Test
+    fun `MuSig is not built`() {
+        val cache = ByteArray(Secp256k1.MUSIG2_PUBLIC_KEYAGG_CACHE_SIZE)
+        val session = ByteArray(Secp256k1.MUSIG2_PUBLIC_SESSION_SIZE)
+        val publicNonce = ByteArray(Secp256k1.MUSIG2_PUBLIC_NONCE_SIZE)
+        // A secret nonce that passes the wrapper's own check (its marker, then the public key's coordinates)
+        val secretNonce = ByteArray(Secp256k1.MUSIG2_SECRET_NONCE_SIZE)
+        Hex.decode("220edcf1").copyInto(secretNonce)
+        publicKey.copyOfRange(1, 33).reversedArray().copyInto(secretNonce, 68)
+        publicKey.copyOfRange(33, 65).reversedArray().copyInto(secretNonce, 100)
+
+        notBuilt("MuSig") { Secp256k1.musigNonceGen(ByteArray(32), key, publicKey, null, null, null) }
+        notBuilt("MuSig") { Secp256k1.musigNonceGenCounter(1uL, key, null, null, null) }
+        notBuilt("MuSig") { Secp256k1.musigNonceAgg(arrayOf(publicNonce)) }
+        notBuilt("MuSig") { Secp256k1.musigPubkeyAgg(arrayOf(publicKey), null) }
+        notBuilt("MuSig") { Secp256k1.musigPubkeyTweakAdd(cache, ByteArray(32)) }
+        notBuilt("MuSig") { Secp256k1.musigPubkeyXonlyTweakAdd(cache, ByteArray(32)) }
+        notBuilt("MuSig") { Secp256k1.musigNonceProcess(publicNonce, message, cache) }
+        notBuilt("MuSig") { Secp256k1.musigPartialSign(secretNonce, key, cache, session) }
+        notBuilt("MuSig") { Secp256k1.musigPartialSigVerify(ByteArray(32), publicNonce, publicKey, cache, session) }
+        notBuilt("MuSig") { Secp256k1.musigPartialSigAgg(session, arrayOf(ByteArray(32))) }
+    }
+
+    @Test
     fun `what is built still works beside them`() {
         assertTrue(Secp256k1.verify(Secp256k1.sign(message, key), message, publicKey))
     }
