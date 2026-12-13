@@ -46,36 +46,15 @@ class AddressService {
             null
         }
     }
-    /**
-     * Checks if an address belongs to the wallet by scanning derived addresses.
-     *
-     * Compared as output scripts: [address] is decoded on the wallet's network and its script is
-     * matched byte for byte against the wallet's ([findScripts]). A string that is not a valid
-     * address there belongs to no wallet. Comparing the text would be wrong for Base58, which is
-     * case-sensitive: a string that differs from one of ours only in case is another address.
-     */
-    fun checkAddressBelongsToWallet(
-        address: String,
-        accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-        scriptType: ScriptType,
-        isTestnet: Boolean = false,
-        scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP
-    ): AddressCheckResult? {
-        return try {
-            val script = OutputScripts.scriptOf(address, BitcoinUtils.getChainHash(isTestnet))
-                ?: return AddressCheckResult(false, null, null, null)
-            findScripts(setOf(script), accountPublicKey, scriptType, scanRange)[script]
-                ?: AddressCheckResult(false, null, null, null)
-        } catch (_: Exception) {
-            null
-        }
-    }
 
     /**
      * Finds each of [scripts] among the output scripts of the wallet's first [scanRange] receive
      * and change addresses, comparing bytes, in one pass that stops once all are found. The gap scan
-     * of the review and of the signing gate (`SingleSigSigningScope.place`), and
-     * [checkAddressBelongsToWallet]'s.
+     * of the review and of the signing gate (`SingleSigSigningScope.place`).
+     *
+     * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and
+     * none is to come back: the tests' own helper (`checkAddressBelongsToWallet`, in the test
+     * sources) decodes the address to its script and calls this.
      */
     internal fun findScripts(
         scripts: Set<ByteVector>,
