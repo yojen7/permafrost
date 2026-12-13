@@ -270,14 +270,14 @@ sealed class InputSigningRefusal {
         override val detail: String
             get() = "This input needs $key. That key comes from this wallet's seed but is not one of " +
                 "$ownKeys, so Permafrost refused to sign it. If the coin is yours, switch this wallet " +
-                "to the account or address type that holds this key, and sign there."
+                "to the account that holds this key, and sign there."
 
         override val groupKey: String get() = "outside $accountPath"
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
             "These inputs need keys that come from this wallet's seed but are not $ownKeys, such as " +
                 "$key, so Permafrost refused to sign them. If the coins are yours, switch this wallet " +
-                "to the account or address type that holds those keys, and sign there."
+                "to the account that holds those keys, and sign there."
     }
 
     /**

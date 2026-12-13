@@ -60,4 +60,18 @@ class InputSigningRefusalDescribeTest {
 
         assertEquals("Input #4: Could not be signed: already finalized", refusal.message)
     }
+
+    @Test
+    fun aKeyOutsideTheWalletPointsToTheAccountThatHoldsIt() {
+        // Permafrost has accounts to switch between and one address type: nothing else is offered
+        val one = InputSigningRefusal.OutsideWallet(0, "m/84'/0'/3'/0/5", "m/84'/0'/0'")
+        val texts = listOf(
+            InputSigningRefusal.describe(listOf(one)),
+            InputSigningRefusal.describe(listOf(one, one.copy(inputIndex = 1))),
+        )
+
+        assertTrue(texts[0], texts[0].endsWith("switch this wallet to the account that holds this key, and sign there."))
+        assertTrue(texts[1], texts[1].endsWith("switch this wallet to the account that holds those keys, and sign there."))
+        texts.forEach { assertFalse(it, "address type" in it) }
+    }
 }
