@@ -17,7 +17,9 @@
  * src/main/kotlin/com/gorunjinian/vaultovich/OutputOwnership.kt. vaultovich's files carry no
  * header of their own; this one restates its LICENSE (Apache-2.0) and NOTICE. Changed for
  * Permafrost: on bitcoin-kmp's types; single-signature native segwit (P2WPKH) accounts only, with
- * their receive and change branches; no reason given for a mismatch, which the app doesn't show.
+ * their receive and change branches; no reason given for a mismatch, which the app doesn't show;
+ * the path check is a function of its own ([addressPath]), which takes an index from 0 to 2^31 − 1
+ * only.
  */
 package com.gorunjinian.metrovault.domain.bitcoin.carried
 
@@ -79,17 +81,30 @@ fun Psbt.verifyOutput(outputIndex: Int, account: SingleSigAccount): OutputOwners
     val script = global.tx.txOut[outputIndex].publicKeyScript
     val claims = output.derivationPaths.filterValues { it.masterKeyFingerprint == account.masterFingerprint }
     if (claims.isEmpty()) return OutputOwnership.External
-    val prefix = account.accountPath.path
     for ((claimedKey, derivation) in claims) {
-        val path = derivation.keyPath.path
-        if (path.size != prefix.size + 2 || path.subList(0, prefix.size) != prefix) continue
-        val branch = path[prefix.size]
-        val index = path[prefix.size + 1]
-        if (branch !in 0L..1L || DeterministicWallet.isHardened(index)) continue
+        val (branch, index) = addressPath(derivation.keyPath.path, account.accountPath.path) ?: continue
         val derived = runCatching { account.accountKey.derivePublicKey(listOf(branch, index)).publicKey }.getOrNull() ?: continue
         if (derived == claimedKey && Script.write(Script.pay2wpkh(derived)).byteVector() == script) {
             return OutputOwnership.Ours(branch, index)
         }
     }
     return OutputOwnership.Mismatch
+}
+
+/**
+ * The branch and address index [path] names below [prefix], the account's path: when it is
+ * `prefix/branch/index`, with branch 0 (receive) or 1 (change) and an unhardened index, 0 to
+ * 2^31 − 1; null for any other path.
+ *
+ * A path element is an unsigned 32-bit number (BIP-32, BIP-174). bitcoin-kmp reads it as one and
+ * holds it in a Long from 0 to 2^32 − 1, so an index past 2^31 − 1 is hardened and none is
+ * negative; the range is checked here all the same, so that no other reading (a sign-extended
+ * element, a Long past 2^32 − 1) can name an address.
+ */
+internal fun addressPath(path: List<Long>, prefix: List<Long>): Pair<Long, Long>? {
+    if (path.size != prefix.size + 2 || path.subList(0, prefix.size) != prefix) return null
+    val branch = path[prefix.size]
+    val index = path[prefix.size + 1]
+    if (branch !in 0L..1L || index !in 0L until DeterministicWallet.hardenedKeyIndex) return null
+    return branch to index
 }

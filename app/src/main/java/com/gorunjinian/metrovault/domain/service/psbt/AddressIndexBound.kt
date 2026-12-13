@@ -19,7 +19,12 @@ import com.gorunjinian.metrovault.domain.service.util.WalletConstants
  */
 internal object AddressIndexBound {
 
-    /** Whether [ownership] proves an output ours at [WalletConstants.SINGLE_SIG_ADDRESS_GAP] or beyond. */
+    /**
+     * Whether [ownership] proves an output ours at an index outside 0 to
+     * [WalletConstants.SINGLE_SIG_ADDRESS_GAP] − 1: at the bound or beyond, or below 0, where no
+     * address is. `Psbt.verifyOutput` proves none below 0 (`addressPath`), but this bound holds
+     * whatever it is given.
+     */
     fun isPastLimit(ownership: OutputOwnership): Boolean =
-        ownership is OutputOwnership.Ours && ownership.index >= WalletConstants.SINGLE_SIG_ADDRESS_GAP
+        ownership is OutputOwnership.Ours && ownership.index !in 0L until WalletConstants.SINGLE_SIG_ADDRESS_GAP
 }
