@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sign, signed: the signed transaction as a QR code for Sparrow, its playback when it has
+     several parts, and how dense it is drawn -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/screen_margin"
+        android:paddingEnd="@dimen/screen_margin"
+        android:paddingBottom="@dimen/screen_margin">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/signed_hint"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+
+        <TextView
+            android:id="@+id/signed_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:background="@drawable/bg_notice_danger"
+            android:padding="@dimen/space_3"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:background="@color/qr_light">
+
+            <com.gorunjinian.metrovault.core.ui.views.QrView
+                android:id="@+id/signed_qr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/signed_qr" />
+
+            <ProgressBar
+                android:id="@+id/signed_drawing"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/signed_playback"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/signed_previous"
+                android:layout_width="@dimen/touch_min"
+                android:layout_height="@dimen/touch_min"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/signed_previous"
+                android:src="@drawable/ic_chevron_left"
+                android:tint="@color/text_button" />
+
+            <ImageButton
+                android:id="@+id/signed_play"
+                android:layout_width="@dimen/touch_min"
+                android:layout_height="@dimen/touch_min"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:tint="@color/accent" />
+
+            <ImageButton
+                android:id="@+id/signed_next"
+                android:layout_width="@dimen/touch_min"
+                android:layout_height="@dimen/touch_min"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/signed_next"
+                android:src="@drawable/ic_chevron_right"
+                android:tint="@color/text_button" />
+
+            <TextView
+                android:id="@+id/signed_part"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_3"
+                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:text="@string/signed_density"
+            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+        <com.gorunjinian.metrovault.core.ui.views.SegmentedControl
+            android:id="@+id/signed_density"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_1" />
+
+        <Button
+            android:id="@+id/signed_another"
+            style="@style/Widget.Permafrost.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_6"
+            android:text="@string/signed_another" />
+
+        <Button
+            android:id="@+id/signed_done"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/signed_done" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The scanner's viewfinder: an outline, in the accent colour for a moment when a frame is taken -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="@dimen/radius_card" />
+    <stroke android:width="@dimen/stroke_focus" android:color="@color/viewfinder_stroke" />
+</shape>

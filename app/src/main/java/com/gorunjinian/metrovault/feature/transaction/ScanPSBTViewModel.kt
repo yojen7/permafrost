@@ -1,9 +1,6 @@
 package com.gorunjinian.metrovault.feature.transaction
 
-import android.annotation.SuppressLint
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
@@ -14,8 +11,11 @@ import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,13 +53,15 @@ private fun withPreviousTransactionsNote(message: String, refusals: List<InputSi
 /**
  * The Sign PSBT flow: a scanned PSBT is reviewed, signed, and shown as a QR again. Each [Stage]
  * holds only what it shows, so moving to another stage can't leave stale state behind.
+ *
+ * A plain class, owned by the Sign screen, which calls [close] when it leaves the stack.
  */
-class ScanPSBTViewModel(application: Application) : AndroidViewModel(application) {
+class ScanPSBTViewModel(application: Application) {
 
-    @SuppressLint("StaticFieldLeak")
-    private val context = application.applicationContext
+    private val wallet: Wallet by lazy { Wallet.getInstance(application.applicationContext) }
 
-    private val wallet: Wallet by lazy { Wallet.getInstance(context) }
+    // Made on first use: the flow's decisions that start no work need no main thread
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
 
     sealed interface Stage {
         /** The camera is up; [error] says why the last scan wasn't taken. */
@@ -112,7 +114,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Back to the camera, for Cancel on the review and "Sign Another Transaction". */
+    /** Back to the camera, for Cancel on the review and "Sign another". */
     fun scanAgain() {
         work?.cancel()
         setStage(Stage.Scanning())
@@ -121,7 +123,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     private fun open(psbt: String) {
         setStage(Stage.Parsing)
         work?.cancel()
-        work = viewModelScope.launch {
+        work = scope.launch {
             // Classifying outputs can scan the wallet's addresses, so both run off the main thread
             val review = inBackground {
                 val details = wallet.getPsbtDetails(psbt) ?: return@inBackground null
@@ -151,7 +153,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
     private fun signWith(review: Stage.Reviewing) {
         setStage(review.copy(isSigning = true))
         work?.cancel()
-        work = viewModelScope.launch {
+        work = scope.launch {
             val signing = inBackground { wallet.signPsbt(review.psbt) }
             setStage(outcome(review, signing))
         }
@@ -189,7 +191,7 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
         val signed = current.copy(isDrawingQr = false, error = "")
         setStage(signed.copy(isDrawingQr = true))
         work?.cancel()
-        work = viewModelScope.launch {
+        work = scope.launch {
             val qr = inBackground { drawQr(signed.signing.signedPsbt, density) }
             if (qr == null) {
                 setStage(signed.copy(error = QR_FAILED))
@@ -203,6 +205,12 @@ class ScanPSBTViewModel(application: Application) : AndroidViewModel(application
 
     private fun drawQr(content: String, density: QRDensity) =
         QRCodeUtils.generateSmartPSBTQR(content, density = density)
+
+    /** The screen is gone: stops any parsing, signing or drawing. Nothing is shown after it. */
+    fun close() {
+        work = null
+        scope.cancel()
+    }
 
     // ==================== Helpers ====================
 

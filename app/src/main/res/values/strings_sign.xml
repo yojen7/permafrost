@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sign: the scanner, the review and the signed QR. The refusals, the fee warnings and the
+     output badges are written by the domain code and the review's helpers, not here. -->
+<resources>
+    <string name="sign_title">Sign a transaction</string>
+    <string name="scan_hint">Point the camera at the transaction QR code in Sparrow.</string>
+    <string name="scan_progress_title">Reading animated code</string>
+    <string name="scan_progress_percent">%1$d%%</string>
+    <string name="scan_parsing">Reading the transaction…</string>
+    <string name="camera_off_title">Camera access is off</string>
+    <string name="camera_off_text">To scan a transaction, allow the camera for Permafrost in the system settings: Settings, Apps, Permafrost, Permissions, Camera. Leaving the app locks it; unlock again when you are back.</string>
+
+    <string name="review_title">Review transaction</string>
+    <string name="review_refused_title">Permafrost won\'t sign this</string>
+    <string name="review_failed_title">Signing failed</string>
+    <string name="review_sending">Sending</string>
+    <string name="review_fee">Network fee</string>
+    <string name="review_fee_unverified">Network fee (unverified)</string>
+    <string name="review_total">Total</string>
+    <string name="review_total_unverified">Total (unverified)</string>
+    <string name="review_total_without_fee">Total, without fee</string>
+    <string name="review_self_send">Only the fee leaves this wallet.</string>
+    <string name="review_out_of_range">Out of range</string>
+    <string name="review_unknown">Unknown</string>
+    <string name="review_outputs">Outputs (%1$d)</string>
+    <string name="review_inputs">Inputs (%1$d)</string>
+    <string name="review_details">Details</string>
+    <string name="review_size">Size</string>
+    <string name="review_size_value">%1$d vBytes</string>
+    <string name="review_fee_rate">Fee rate</string>
+    <string name="review_fee_rate_unverified">Fee rate (unverified)</string>
+    <string name="review_structure">Structure</string>
+    <string name="review_lock_time">Locktime</string>
+    <string name="review_sign">Sign</string>
+    <string name="review_signing">Signing…</string>
+    <string name="review_cancel">Cancel</string>
+
+    <string name="signed_title">Signed</string>
+    <string name="signed_hint">Scan this with Sparrow.</string>
+    <string name="signed_qr">Signed transaction QR code</string>
+    <string name="signed_part">Part %1$d of %2$d</string>
+    <string name="signed_play">Play</string>
+    <string name="signed_pause">Pause</string>
+    <string name="signed_previous">Previous part</string>
+    <string name="signed_next">Next part</string>
+    <string name="signed_density">QR density</string>
+    <string name="signed_another">Sign another</string>
+    <string name="signed_done">Done</string>
+</resources>

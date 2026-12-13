@@ -15,7 +15,7 @@ import com.gorunjinian.metrovault.feature.home.HomeScreen
 import com.gorunjinian.metrovault.feature.settings.AboutScreen
 import com.gorunjinian.metrovault.feature.settings.AdvancedSettingsScreen
 import com.gorunjinian.metrovault.feature.settings.SecuritySettingsScreen
-import com.gorunjinian.metrovault.feature.transaction.ScanPSBTScreen
+import com.gorunjinian.metrovault.feature.transaction.SignScreen
 import com.gorunjinian.metrovault.feature.wallet.create.CompleteMnemonicScreen
 import com.gorunjinian.metrovault.feature.wallet.create.ImportWalletScreen
 import com.gorunjinian.metrovault.feature.wallet.details.AddressDetailScreen
@@ -185,7 +185,7 @@ class AppScreens(
         )
     }
 
-    private fun scanPsbt(): Screen = compose(Route.SCAN_PSBT) { ScanPSBTScreen(onBack = ::back) }
+    private fun scanPsbt(): Screen = SignScreen(activity.application, onBack = ::back)
 
     private fun descriptors(): Screen = compose(Route.DESCRIPTORS) { DescriptorsScreen(wallet = wallet, onBack = ::back) }
 
