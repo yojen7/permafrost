@@ -24,12 +24,22 @@ class DialogRegistry {
         open -= entry
     }
 
-    /** Dismisses every open dialog, synchronously. A dialog that opens another while going is caught too. */
+    /**
+     * Dismisses every open dialog, synchronously. A dialog that opens another while going is caught
+     * too, and one that throws does not keep the rest up: the first such exception is thrown once
+     * every dialog has been told to go.
+     */
     fun dismissAll() {
+        var failure: Throwable? = null
         while (true) {
-            val entry = open.firstOrNull() ?: return
+            val entry = open.firstOrNull() ?: break
             open -= entry
-            entry.dismissNow()
+            try {
+                entry.dismissNow()
+            } catch (e: RuntimeException) {
+                if (failure == null) failure = e
+            }
         }
+        failure?.let { throw it }
     }
 }

@@ -1,6 +1,7 @@
 package com.gorunjinian.metrovault.core.ui.views
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,5 +35,23 @@ class DialogRegistryTest {
 
         assertTrue(late)
         assertEquals(0, registry.size)
+    }
+
+    @Test
+    fun `a dialog that throws as it is dismissed does not keep the others up`() {
+        val dismissed = ArrayList<String>()
+        registry.add { dismissed += "first" }
+        registry.add { throw IllegalStateException("second") }
+        registry.add { throw IllegalArgumentException("third") }
+        registry.add { dismissed += "fourth" }
+
+        // The first failure is reported, once all are down
+        val thrown = assertThrows(IllegalStateException::class.java) { registry.dismissAll() }
+
+        assertEquals("second", thrown.message)
+        assertEquals(listOf("first", "fourth"), dismissed)
+        assertEquals(0, registry.size)
+        // Nothing is left to dismiss, or to throw again
+        registry.dismissAll()
     }
 }
