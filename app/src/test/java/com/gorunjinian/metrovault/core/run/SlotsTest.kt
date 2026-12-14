@@ -1,0 +1,121 @@
+package com.gorunjinian.metrovault.core.run
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
+
+/** [OneShot], [LatestSlot] and [Work] (the coroutines design's tests O1 to O3). */
+class SlotsTest {
+
+    private val log = Collections.synchronizedList(ArrayList<String>())
+
+    @Test
+    fun `O1 await ends with the cancellation, awaitNonCancellable waits for the answer and returns it`() {
+        val loop = TestLoop()
+        val shot = OneShot<String?>()
+        var cancellable: Any? = "unset"
+        var uncancellable: Any? = "unset"
+        val a = Scope(loop).launch {
+            cancellable = try {
+                shot.await()
+            } catch (e: CancellationException) {
+                "cancelled"
+            }
+        }
+        val b = Scope(loop).launch {
+            uncancellable = shot.awaitNonCancellable()
+            ensureActive()
+            log += "not reached"
+        }
+        loop.runUntilIdle()
+        a.cancel()
+        b.cancel()
+        loop.runUntilIdle()
+        assertEquals("cancelled", cancellable)
+        assertEquals("still waiting", "unset", uncancellable)
+        assertTrue(shot.complete(null))
+        assertFalse("only the first answer counts", shot.complete("late"))
+        loop.runUntilIdle()
+        assertNull(uncancellable)
+        assertTrue(log.isEmpty())
+    }
+
+    @Test
+    fun `O2 the slot keeps only the newest value, and close wakes a waiting take with null`() {
+        val loop = TestLoop()
+        val slot = LatestSlot<String>()
+        slot.offer("frame 1")
+        slot.offer("frame 2")
+        val taken = ArrayList<String?>()
+        Scope(loop).launch {
+            while (true) {
+                val frame = slot.take()
+                taken += frame
+                if (frame == null) break
+            }
+        }
+        loop.runUntilIdle()
+        assertEquals(listOf<String?>("frame 2"), taken)
+        slot.offer("frame 3")
+        loop.runUntilIdle()
+        slot.close()
+        slot.offer("after close")
+        loop.runUntilIdle()
+        assertEquals(listOf("frame 2", "frame 3", null), taken)
+    }
+
+    @Test
+    fun `O3 join in a cancelled coroutine waits for the work to end, and the coroutine ends cancelled`() {
+        // Vault.confirm: whatever ends the prompt, PBKDF2's output is zeroed only once PBKDF2 has ended
+        val loop = TestLoop()
+        val release = CountDownLatch(1)
+        val output = ByteArray(32) { 1 }
+        val failures = ArrayList<Throwable>()
+        val work = Work.start {
+            release.await(10, TimeUnit.SECONDS)
+            log += "work ended"
+            output
+        }
+        val never = OneShot<Unit>()
+        val caller = Scope(loop) { failures += it }.launch {
+            try {
+                never.await()
+            } catch (e: Throwable) {
+                work.join()
+                log += "joined"
+                output.fill(0)
+                throw e
+            }
+        }
+        loop.runUntilIdle()
+        caller.cancel()
+        loop.runUntilIdle()
+        Thread.sleep(100)
+        loop.runUntilIdle()
+        assertTrue("join waits", log.isEmpty())
+        release.countDown()
+        loop.runUntil { caller.isCompleted }
+        assertEquals(listOf("work ended", "joined"), log)
+        assertTrue(output.all { it == 0.toByte() })
+        assertTrue("it ended by its cancellation", failures.isEmpty())
+    }
+
+    @Test
+    fun `O3 await gives the work's value, or rethrows what it threw`() {
+        val ok = Work.start { 7 }
+        val bad = Work.start<Int> { throw ArithmeticException("x") }
+        val got = runBlocking {
+            val value = ok.await()
+            val thrown = runCatching { bad.await() }.exceptionOrNull()
+            value to thrown
+        }
+        assertEquals(7, got.first)
+        assertTrue(got.second is ArithmeticException)
+    }
+}
