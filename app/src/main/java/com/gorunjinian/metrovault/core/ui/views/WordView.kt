@@ -63,6 +63,10 @@ class WordView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** The width in px of the widest chip of this font: a [digits]-digit number and the longest word, 8 letters. */
+    fun widest(digits: Int) =
+        (paddingLeft + paddingRight + gap + paint.measureText("0".repeat(digits) + "w".repeat(8))).toInt() + 1
+
     private fun numberWidth() = if (number.isEmpty()) 0f else paint.measureText(number) + gap
 
     private fun wordWidth() = word?.let { paint.measureText(it) } ?: paint.measureText(letters, 0, count)

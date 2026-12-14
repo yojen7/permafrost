@@ -8,7 +8,7 @@
     android:accessibilityDataSensitive="yes"
     android:background="@drawable/bg_card"
     android:orientation="vertical"
-    android:paddingHorizontal="@dimen/space_3"
+    android:paddingHorizontal="@dimen/space_2"
     android:paddingBottom="@dimen/space_3">
 
     <LinearLayout
@@ -42,7 +42,7 @@
         android:text="@string/seed_placeholder"
         android:textAppearance="@style/TextAppearance.Permafrost.Small" />
 
-    <com.gorunjinian.metrovault.core.ui.views.FlowLayout
+    <com.gorunjinian.metrovault.core.ui.views.ChipGrid
         android:id="@+id/seed_chips"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />

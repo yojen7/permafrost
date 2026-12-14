@@ -8,7 +8,7 @@ import android.widget.TextView
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.ui.views.ConfirmDialog
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
-import com.gorunjinian.metrovault.core.ui.views.FlowLayout
+import com.gorunjinian.metrovault.core.ui.views.ChipGrid
 import com.gorunjinian.metrovault.core.ui.views.MnemonicKeyboardView
 import com.gorunjinian.metrovault.core.ui.views.SecureDialog
 import com.gorunjinian.metrovault.core.ui.views.WordView
@@ -31,11 +31,13 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
     private val count: TextView = page.findViewById(R.id.seed_count)
     private val clearAll: View = page.findViewById(R.id.seed_clear_all)
     private val placeholder: View = page.findViewById(R.id.seed_placeholder)
-    private val chips: FlowLayout = page.findViewById(R.id.seed_chips)
+    private val chips: ChipGrid = page.findViewById(R.id.seed_chips)
     private val keyboard: MnemonicKeyboardView = page.findViewById(R.id.seed_keyboard)
     private var confirm: SecureDialog? = null
 
     init {
+        // Columns of the widest chip there can be: "24", 8 letters and the cross
+        chips.cell = { word(0, chip = true).widest(2) + context.resources.getDimensionPixelSize(R.dimen.touch_min) }
         keyboard.onLetter = seed::type
         keyboard.onBackspace = seed::backspace
         keyboard.onWord = seed::add
@@ -77,7 +79,11 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
 
     private fun text(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
 
-    private fun word(index: Int) = WordView(context).apply { contentDescription = text(R.string.seed_word, index + 1) }
+    // A little tighter than the keyboard's words, for two columns on a phone; in a chip the cross has its own room at the right
+    private fun word(index: Int, chip: Boolean = false) = WordView(context).apply {
+        contentDescription = text(R.string.seed_word, index + 1)
+        setPadding(paddingTop, paddingTop, if (chip) 0 else paddingRight, paddingBottom)
+    }
 
     /**
      * A word taken, with its number and the cross that removes it. The cross is a touch target of
@@ -87,10 +93,10 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
     private fun chip(index: Int, letters: CharArray): View = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setBackgroundResource(R.drawable.bg_key)
-        addView(word(index).apply {
+        addView(word(index, chip = true).apply {
             background = null
             show(index + 1, letters)
-        })
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val side = resources.getDimensionPixelSize(R.dimen.touch_min)
         addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_close)

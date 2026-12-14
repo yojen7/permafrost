@@ -10,7 +10,7 @@ import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.Job
 import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
-import com.gorunjinian.metrovault.core.ui.views.FlowLayout
+import com.gorunjinian.metrovault.core.ui.views.ChipGrid
 import com.gorunjinian.metrovault.core.ui.views.SegmentedControl
 import com.gorunjinian.metrovault.core.ui.views.TopBar
 import com.gorunjinian.metrovault.core.ui.views.WordView
@@ -81,7 +81,8 @@ class LastWordScreen(
         val button = page.findViewById<Button>(R.id.last_word_calculate)
         val progress = page.findViewById<View>(R.id.last_word_progress)
         val heading = page.findViewById<TextView>(R.id.last_word_results)
-        val chips = page.findViewById<FlowLayout>(R.id.last_word_candidates)
+        val chips = page.findViewById<ChipGrid>(R.id.last_word_candidates)
+        chips.cell = { WordView(context).widest(3) }
         button.setOnClickListener { calculate() }
         var shown = emptyList<String>()
         show = {
