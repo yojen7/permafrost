@@ -2,7 +2,10 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
+import com.gorunjinian.metrovault.feature.transaction.components.isSelfSend
+import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
@@ -10,7 +13,9 @@ import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.psbt.Output
 import fr.acinq.bitcoin.psbt.Psbt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -74,6 +79,33 @@ class ReviewAddressIndexTest {
         for (row in rows.subList(2, 102)) assertNull(row.addressLabel)
         assertEquals("RECEIVE #3", rows[102].addressLabel)
         assertEquals("CHANGE #57", rows[103].addressLabel)
+    }
+
+    @Test
+    fun aReceiveAddressOfThisWalletIsAPaymentToSelfNotChange() {
+        // kat-06 with its payment (output #0) sent to this wallet's receive address 0/5 instead,
+        // its change still at 1/0: a self-transfer. Proven by the output's entry, and placed by the
+        // scan when the coordinator wrote none (signer survey B7)
+        val receive5 = Kat06.key(0, 5)
+        for (claims in listOf(Kat06.claim(receive5, 0, 5), emptyMap())) {
+            val toSelf = Kat06.withOutput(0, Script.pay2wpkh(receive5), claims)
+            val rows = Kat06.review(toSelf)
+            val declared = claims.isNotEmpty()
+
+            assertEquals("declared=$declared", "RECEIVE #5", rows[0].addressLabel)
+            assertTrue("declared=$declared", rows[0].isOurAddress)
+            assertEquals("never shown as change; declared=$declared", false, rows[0].isChangeAddress)
+            assertFalse(rows[0].claimMismatch || rows[0].untrackedIndex)
+            assertEquals("CHANGE #0", rows[1].addressLabel)
+
+            // Nothing is counted as sent, and the review says only the fee leaves the wallet
+            val details = PsbtAnalyzer.getPsbtDetails(toSelf, isTestnet = true)!!
+            val sending = sendingTotal(details, rows)
+            assertEquals(0L, sending)
+            assertTrue(isSelfSend(details, sending))
+            assertEquals(141L, details.fee)
+            assertNull("the gate signs it as before", Kat06.gate(toSelf))
+        }
     }
 
     @Test
