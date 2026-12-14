@@ -115,6 +115,19 @@ class VaultBodyTest {
     }
 
     @Test
+    fun `only the metadata is decoded as text, also when the entropy holds UTF-8 of several bytes a character`() {
+        // Bytes that decode to fewer characters than there are bytes ("é" is 2 bytes, the key emoji
+        // 4 bytes and 2 chars): a reader that decodes the whole body and then skips 2 + n characters
+        // lands inside the metadata. Invalid bytes alone decode one character each, and don't show it
+        for (entropy in listOf("é".repeat(8).toByteArray(), "\uD83D\uDD11".repeat(8).toByteArray(),
+            ("é".repeat(4) + "\uD83D\uDD11".repeat(2)).toByteArray())) {
+            val b = body(entropy)
+            assertArrayEquals(entropy, VaultCrypto.entropy(b))
+            assertEquals(fullyPopulated, VaultCrypto.metadata(b))
+        }
+    }
+
+    @Test
     fun `a size BIP-39 doesn't allow is not written`() {
         for (size in listOf(0, 15, 17, 33)) {
             assertTrue(runCatching { body(ByteArray(size)) }.isFailure)
