@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
+import com.gorunjinian.metrovault.core.run.OneShot
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -32,7 +32,7 @@ class PassphrasePromptState(
         /** Applies the passphrase to the session: null when done, why not otherwise. */
         internal val enter: suspend (passphrase: String) -> String?
     ) {
-        internal val answer = CompletableDeferred<String?>()
+        internal val answer = OneShot<String?>()
 
         /** The same prompt again, saying why [error] refused the last passphrase. */
         internal fun again(error: String) = Prompt(label, fingerprint, error, mnemonic, enter)
