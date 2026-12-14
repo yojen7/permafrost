@@ -4,6 +4,7 @@ kotlin = "2.5.0"
 coroutines = "1.11.0"
 # The secp256k1-kmp release the wrapper in app/src/secp256k1 was taken from (the About screen shows it)
 secp256k1 = "0.26.0"
+# The bitcoin-kmp release vendored in app/src/bitcoin-kmp (the About screen shows it)
 bitcoin-kmp = "0.34.1"
 junit = "4.13.2"
 json = "20260814"
@@ -15,9 +16,6 @@ kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-p
 # Coroutines
 coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
-
-# Bitcoin
-bitcoin-kmp = { group = "fr.acinq.bitcoin", name = "bitcoin-kmp", version.ref = "bitcoin-kmp" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

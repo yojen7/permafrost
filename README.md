@@ -159,12 +159,14 @@ The libraries in the app are separate works under their own licenses. Besides
 the code carried in the app, named below, they are all under the Apache License,
 Version 2.0, as their published POMs say: AndroidX with Jetpack Compose and
 Material 3, the Kotlin standard library, kotlinx.coroutines and
-kotlinx.serialization, ACINQ's bitcoin-kmp, Guava's
+kotlinx.serialization, Guava's
 listenablefuture and JSpecify. The app shows
 no list of them: this section and [NOTICE](./NOTICE) are the notices.
 
 Permafrost's Bitcoin library is ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp)
-(Apache License 2.0). The wrapper it calls for elliptic-curve operations, ACINQ's
+0.34.1 (Apache License 2.0, [LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt)), whose source is
+carried unmodified in `app/src/bitcoin-kmp` and compiled with the app; no ACINQ binary is
+downloaded. The wrapper it calls for elliptic-curve operations, ACINQ's
 [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) 0.26.0 (Apache License 2.0), is carried
 in `app/src/secp256k1` and built with the app, together with Bitcoin Core's
 [libsecp256k1](https://github.com/bitcoin-core/secp256k1) (MIT License,

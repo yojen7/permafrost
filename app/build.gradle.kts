@@ -77,10 +77,14 @@ android {
     }
 
     // secp256k1-kmp's Kotlin and Java, absorbed: compiled with the app, in its own source root.
+    // bitcoin-kmp's Kotlin, vendored unmodified (BitcoinKmpTreeTest): compiled with the app, from
+    // the two source roots its JVM artifact is made of.
     sourceSets {
         getByName("main") {
             java.srcDir("src/secp256k1/java")
             kotlin.srcDir("src/secp256k1/java")
+            kotlin.srcDir("src/bitcoin-kmp/commonMain/kotlin")
+            kotlin.srcDir("src/bitcoin-kmp/jvmMain/kotlin")
         }
     }
 
@@ -204,6 +208,46 @@ kotlin {
     }
 }
 
+// bitcoin-kmp is a multiplatform library: its commonMain declares four things with `expect`
+// (crypto/Digest.kt: Sha1, Sha256, Sha512; crypto/Pbkdf2.kt: Pbkdf2) and its jvmMain gives their
+// `actual`s (Digest.jvm.kt, pbkdf2.jvm.kt). The compiler takes an `expect` and its `actual` only
+// in separate parts ("fragments") of one compilation, the later refining the earlier, which is
+// how the Kotlin multiplatform plugin compiles the library's own JVM artifact. So the app's
+// compilation names three fragments, and every Kotlin source file goes to one of them:
+//   secp256k1         the absorbed wrapper bitcoin-kmp calls (src/secp256k1/java)
+//   bitcoinKmpCommon  bitcoin-kmp's commonMain; refines secp256k1
+//   app               everything else: bitcoin-kmp's jvmMain and the app; refines bitcoinKmpCommon
+// No vendored file is changed for this. -Xexpect-actual-classes is the one compiler option
+// bitcoin-kmp's own build passes (its build.gradle.kts): it accepts the `expect object`.
+// The unit tests' compilation has no `expect` and stays as it was.
+val secp256k1Sources = layout.projectDirectory.dir("src/secp256k1/java").asFile
+val bitcoinKmpCommonSources = layout.projectDirectory.dir("src/bitcoin-kmp/commonMain/kotlin").asFile
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.contains("Test")) return@configureEach
+    val kotlinSources = sources
+    val secp256k1Root = secp256k1Sources
+    val commonRoot = bitcoinKmpCommonSources
+    compilerOptions.freeCompilerArgs.addAll(
+        "-Xmulti-platform",
+        "-Xexpect-actual-classes",
+        "-Xfragments=secp256k1,bitcoinKmpCommon,app",
+        "-Xfragment-refines=bitcoinKmpCommon:secp256k1,app:bitcoinKmpCommon",
+    )
+    compilerOptions.freeCompilerArgs.add(
+        kotlinSources.elements.map { files ->
+            val assigned = files.map { it.asFile }.filter { it.extension == "kt" }.sorted().map { file ->
+                val fragment = when {
+                    file.startsWith(secp256k1Root) -> "secp256k1"
+                    file.startsWith(commonRoot) -> "bitcoinKmpCommon"
+                    else -> "app"
+                }
+                "$fragment:${file.absolutePath}"
+            }
+            "-Xfragment-sources=" + assigned.joinToString(",")
+        }
+    )
+}
+
 base.archivesName.set("Permafrost-${android.defaultConfig.versionName}")
 
 // JVM unit tests run the same native code as the app: libsecp256k1 and the JNI glue
@@ -255,14 +299,10 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.core)
 
-    // Bitcoin
-    // ACINQ's bitcoin-kmp, pinned. It asks for secp256k1-kmp as an `api` dependency, which is
-    // left out: the classes it links to by name (fr.acinq.secp256k1.Secp256k1 and Hex) are
-    // compiled from src/secp256k1/java, and the native code from src/secp256k1 by CMake. The
-    // few vaultovich additions Permafrost uses are carried in domain/bitcoin/carried.
-    implementation(libs.bitcoin.kmp) {
-        exclude(group = "fr.acinq.secp256k1")
-    }
+    // Bitcoin: no library is downloaded. ACINQ's bitcoin-kmp is compiled from src/bitcoin-kmp,
+    // the wrapper it calls (fr.acinq.secp256k1) from src/secp256k1/java, and the native code
+    // from src/secp256k1 by CMake. The few vaultovich additions Permafrost uses are carried in
+    // domain/bitcoin/carried.
     implementation(kotlin("stdlib"))
 
     // Testing
