@@ -4,8 +4,12 @@ import android.app.Application
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
 import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.run.State
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
@@ -13,14 +17,7 @@ import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Appended to a refusal for missing previous transactions. Permafrost has no override: the way on
@@ -109,7 +106,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
     private val wallet: Wallet by lazy { Wallet.getInstance(application.applicationContext) }
 
     // Made on first use: the flow's decisions that start no work need no main thread
-    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    private val scope by lazy { Scope(Dispatch.mainImmediate) }
 
     sealed interface Stage {
         /** The camera is up; [error] says why the last scan wasn't taken. */
@@ -269,7 +266,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
      * screen (release builds rename classes, and it means nothing to the user anyway).
      */
     private suspend fun <T> inBackground(block: () -> T): T? = try {
-        withContext(Dispatchers.Default) { block() }
+        withContext(Dispatch.background) { block() }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
