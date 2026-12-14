@@ -8,20 +8,16 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.delay
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.core.ui.views.SecureDialog
 import com.gorunjinian.metrovault.core.ui.views.SecureEditText
 import com.gorunjinian.metrovault.core.ui.views.SecureInputKind
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Asks for a wallet's BIP-39 passphrase as the wallet is opened: Permafrost never saves one. One
@@ -45,7 +41,7 @@ class PassphraseDialog(
     private val prompt: PassphrasePromptState.Prompt,
 ) : SecureDialog(context, registry) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = Scope(Dispatch.mainImmediate)
     private var pending: Job? = null
 
     // What the field held when it was last checked, while "Open" may send it; null otherwise
@@ -97,13 +93,13 @@ class PassphraseDialog(
         positive.isEnabled = false
         if (field.length() == 0) fingerprintRow.visibility = View.INVISIBLE
         pending = scope.launch {
-            delay(150.milliseconds)
+            delay(150)
             val chars = field.chars()
             val refused = SeedTextRules.passphraseProblem(chars)
             val typed = if (refused == null) String(chars) else null
             chars.fill('\u0000')
             problem.show(refused)
-            val gives = typed?.let { withContext(Dispatchers.Default) { state.fingerprint(prompt, it) } }
+            val gives = typed?.let { withContext(Dispatch.background) { state.fingerprint(prompt, it) } }
             fingerprint.text = gives?.uppercase()
             fingerprintRow.visibility = if (gives != null && !typed.isNullOrEmpty()) View.VISIBLE else View.INVISIBLE
             if (gives != null) {
