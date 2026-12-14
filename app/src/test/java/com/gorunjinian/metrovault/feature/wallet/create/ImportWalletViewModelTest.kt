@@ -269,7 +269,7 @@ class ImportWalletViewModelTest {
 
         fun refused(passphrase: String, confirmation: String): String {
             val copies = listOf(chars(passphrase), chars(confirmation))
-            model.importWallet(copies[0], copies[1])
+            model.importWallet({ copies[0] }, { copies[1] })
             assertTrue(copies.all { it.zeroed() })
             assertFalse(state.isImportingWallet)
             return state.errorMessage
@@ -294,7 +294,7 @@ class ImportWalletViewModelTest {
     @Test
     fun `an import the vault refuses says why, and the words stay for another try`() {
         toPassphrase()
-        model.importWallet(chars(""), chars(""))
+        model.importWallet({ chars("") }, { chars("") })
         assertTrue(state.isImportingWallet)
 
         result.complete(WalletCreationResult.Error(WalletCreationError.VAULT_HAS_WALLET))
@@ -314,8 +314,8 @@ class ImportWalletViewModelTest {
         model.setUseBip39Passphrase(true)
         val copies = listOf(chars("two words"), chars("two words"))
 
-        model.importWallet(copies[0], copies[1])
-        model.importWallet(chars("two words"), chars("two words"))
+        model.importWallet({ copies[0] }, { copies[1] })
+        model.importWallet({ chars("two words") }, { chars("two words") })
 
         assertTrue(copies.all { it.zeroed() })
         assertEquals(
@@ -330,15 +330,47 @@ class ImportWalletViewModelTest {
     }
 
     @Test
+    fun `a second tap while the import runs copies neither field`() {
+        toPassphrase()
+        model.setUseBip39Passphrase(true)
+        val passphrase = Field().apply { text = chars("two words") }
+        val confirmation = Field().apply { text = chars("two words") }
+
+        model.importWallet(passphrase.read, confirmation.read)
+        assertTrue(state.isImportingWallet)
+        model.importWallet(passphrase.read, confirmation.read)
+        model.importWallet(passphrase.read, confirmation.read)
+
+        assertEquals("each field copied once, for the import that runs", 1, passphrase.copies.size)
+        assertEquals(1, confirmation.copies.size)
+        assertTrue((passphrase.copies + confirmation.copies).all { it.zeroed() })
+        assertEquals(1, imports.size)
+        result.complete(success)
+        assertEquals(1, imported)
+    }
+
+    @Test
+    fun `an invalid seed is refused before either field is copied`() {
+        toWords(last = "abandon")
+        val field = Field().apply { text = chars("secret") }
+        model.setUseBip39Passphrase(true)
+        model.importWallet(field.read, field.read)
+        assertEquals("Invalid mnemonic phrase", state.errorMessage)
+        assertEquals(0, field.copies.size)
+    }
+
+    @Test
     fun `a passphrase typed and then switched off is not used`() {
         toPassphrase()
         model.setUseBip39Passphrase(true)
         model.passphraseChanged { chars("secret") }
         model.setUseBip39Passphrase(false)
 
-        model.importWallet(chars("secret"), chars("other"))
+        val field = Field()
+        model.importWallet(field.read, field.read)
 
         assertEquals("", imports.single().passphrase)
+        assertEquals("a seed without a passphrase reads neither field", 0, field.copies.size)
     }
 
     // ---- the session ended meanwhile ----------------------------------------------------------
@@ -347,7 +379,7 @@ class ImportWalletViewModelTest {
     fun `an import that ends after the screen has gone moves nothing`() {
         toPassphrase()
         val held = state.mnemonicWords
-        model.importWallet(chars(""), chars(""))
+        model.importWallet({ chars("") }, { chars("") })
         assertEquals(1, imports.size)
 
         // The app was left: the session ended, the gate took the screen off the stack

@@ -115,7 +115,7 @@ class ImportWalletScreen(
         val progress = page.findViewById<View>(R.id.import_progress)
         button.setOnClickListener {
             page.hideKeyboard()
-            model.importWallet(passphrase.chars(), confirmation.chars())
+            model.importWallet(passphrase::chars, confirmation::chars)
         }
 
         val steps = listOf(R.id.import_step_options, R.id.import_step_words, R.id.import_step_passphrase)

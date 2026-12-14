@@ -226,16 +226,12 @@ class ImportWalletViewModel internal constructor(
     }
 
     /**
-     * Imports the wallet. [passphrase] and [confirmation] are copies of the fields, zeroed here;
-     * they are not read when the seed has no passphrase.
+     * Imports the wallet. [passphrase] and [confirmation] give copies of the fields, zeroed here.
+     * They are called only once nothing else stops the import first: not for a second tap while
+     * one runs, nor for an invalid seed, nor when the seed has no passphrase.
      */
-    fun importWallet(passphrase: CharArray, confirmation: CharArray) {
+    fun importWallet(passphrase: () -> CharArray, confirmation: () -> CharArray) {
         val state = _uiState.value
-        val use = state.useBip39Passphrase
-        val typed = if (use) String(passphrase) else ""
-        val again = if (use) String(confirmation) else ""
-        passphrase.fill('\u0000')
-        confirmation.fill('\u0000')
         if (state.isImportingWallet) return
 
         // Validate mnemonic
@@ -244,6 +240,9 @@ class ImportWalletViewModel internal constructor(
             return
         }
 
+        val use = state.useBip39Passphrase
+        val typed = if (use) text(passphrase) else ""
+        val again = if (use) text(confirmation) else ""
         val passphraseError = validateBip39Passphrase(use, typed, again)
         if (passphraseError != null) {
             _uiState.update { it.copy(errorMessage = passphraseError) }
@@ -268,6 +267,12 @@ class ImportWalletViewModel internal constructor(
                 }
             }
         }
+    }
+
+    /** The String the passphrase rules and the derivation take, of the copy [read] gives, zeroed here. */
+    private fun text(read: () -> CharArray): String {
+        val chars = read()
+        return String(chars).also { chars.fill('\u0000') }
     }
 
     /** The screen is gone: zeroes the words and stops the fingerprint and the import's follow-up. */
