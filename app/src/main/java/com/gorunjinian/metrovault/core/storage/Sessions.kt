@@ -1,8 +1,7 @@
 package com.gorunjinian.metrovault.core.storage
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.State
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -18,8 +17,8 @@ class Sessions {
     private var current: VaultSession? = null
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
-    private val _isActive = MutableStateFlow(false)
-    val isActive: StateFlow<Boolean> = _isActive.asStateFlow()
+    private val _isActive = State(false)
+    val isActive: ReadState<Boolean> = _isActive
 
     fun generation(): Long = synchronized(lock) { generation }
 

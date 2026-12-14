@@ -2,9 +2,9 @@ package com.gorunjinian.metrovault.navigation
 
 import android.content.Context
 import com.gorunjinian.metrovault.app.AppVault
+import com.gorunjinian.metrovault.core.run.ReadState
 import com.gorunjinian.metrovault.domain.Wallet
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -22,7 +22,7 @@ class AppSession(application: Context) {
      * Whether a session is open. It turns false the moment one ends, inside
      * MainActivity.onPause among other places; MainActivity closes the session gate on it.
      */
-    val isSessionActive: StateFlow<Boolean> = vault.sessions.isActive
+    val isSessionActive: ReadState<Boolean> = vault.sessions.isActive
 
     /**
      * Where the app goes while no session is open, from the vault's status: Unlock, setup when there

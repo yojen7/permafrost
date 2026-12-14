@@ -10,6 +10,9 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.storage.SystemCredentialPrompt
 import com.gorunjinian.metrovault.core.util.KeepAwake
 import com.gorunjinian.metrovault.core.util.SecurityUtils
@@ -34,7 +37,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -58,6 +60,10 @@ class MainActivity : Activity() {
     // a new activity has a new one.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    // The session gate's coroutines, on the app's own runtime (core/run), where the rest of the
+    // activity's will follow. It ends in onDestroy too.
+    private val sessionGate = Scope(Dispatch.mainImmediate)
+
     private lateinit var startup: Startup
     private lateinit var session: AppSession
     private lateinit var container: FrameLayout
@@ -69,6 +75,9 @@ class MainActivity : Activity() {
 
     // When the screen was last touched, on the elapsed-realtime clock (see keepScreenOnWhileUnlocked)
     private val lastTouch = MutableStateFlow(SystemClock.elapsedRealtime())
+
+    // Whether a session is open, for the keep-awake timer while it is still on kotlinx's flows
+    private val sessionOpen = MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Nothing is restored: the app starts at the screen for the vault's status
@@ -116,11 +125,13 @@ class MainActivity : Activity() {
             // Whenever a session ends, however it ends (a pause, a lock button, a wipe): close the
             // gate, then move to the screen for the vault's status. Posted to the main thread, not
             // run inside the call that ended the session; onPause closes the gate itself, at once
-            withContext(Dispatchers.Main) {
-                sessions.isActive.collect { active ->
-                    if (!active) {
-                        stack.endSession()
-                        moveForStatus()
+            sessionGate.launch {
+                withContext(Dispatch.main) {
+                    sessions.isActive.collect { active ->
+                        if (!active) {
+                            stack.endSession()
+                            moveForStatus()
+                        }
                     }
                 }
             }
@@ -194,10 +205,10 @@ class MainActivity : Activity() {
      * with the next touch while it lasts.
      */
     private fun keepScreenOnWhileUnlocked() {
+        sessionGate.launch { AppVault.get(applicationContext).sessions.isActive.collect { sessionOpen.value = it } }
         scope.launch {
             val prefs = startup.preferences.filterNotNull().first()
-            val sessionStart = AppVault.get(applicationContext).sessions.isActive
-                .map { active -> if (active) SystemClock.elapsedRealtime() else null }
+            val sessionStart = sessionOpen.map { active -> if (active) SystemClock.elapsedRealtime() else null }
             combine(sessionStart, prefs.keepAwakeMinutes, lastTouch) { start, minutes, touch ->
                 Triple(start, minutes, touch)
             }.collectLatest { (start, minutes, touch) ->
@@ -250,6 +261,7 @@ class MainActivity : Activity() {
         // Nothing the activity started outlives it: no job of it moves a screen, touches the
         // window or reads the vault's status for an activity that is gone
         scope.cancel()
+        sessionGate.cancel()
         super.onDestroy()
         // Only clear sensitive data when the activity is actually being destroyed
         // This happens when:
