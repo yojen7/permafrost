@@ -45,6 +45,17 @@ internal object PsbtUtils {
     private fun read(bytes: ByteArray): Psbt? = runCatching { (Psbt.read(bytes) as? Either.Right)?.value }.getOrNull()
 
     /**
+     * The version [psbtBytes] declare in their global version field (`PSBT_GLOBAL_VERSION`) when
+     * that is the reason bitcoin-kmp won't read them: any version but 0, such as the version 2
+     * (BIP-370) that Bitcoin Core writes by default. Null when they read, or fail for another
+     * reason. Telling the user which version it is changes nothing: such a PSBT is never read,
+     * so never signed.
+     */
+    fun unreadVersion(psbtBytes: ByteArray): Long? = runCatching {
+        ((Psbt.read(psbtBytes) as? Either.Left)?.value as? ParseFailure.UnsupportedPsbtVersion)?.version
+    }.getOrNull()
+
+    /**
      * Extracts the scriptPubKey from a PSBT input.
      */
     fun getInputScriptPubKey(input: Input): ByteVector? {

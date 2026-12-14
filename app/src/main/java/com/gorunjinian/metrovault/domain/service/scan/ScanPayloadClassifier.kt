@@ -50,7 +50,10 @@ object ScanPayloadClassifier {
         if (!bytes.hasPsbtMagic()) return notAPsbt()
         val psbt = readAsSigned(bytes) ?: return ScannedPayload.Invalid(
             InvalidKind.PSBT,
-            "This PSBT couldn't be read. It may be damaged or of an unsupported version."
+            // A PSBT of another version is named as such, with what to do: Bitcoin Core writes
+            // version 2 unless told otherwise
+            PsbtUtils.unreadVersion(bytes)?.let(::versionNotRead)
+                ?: "This PSBT couldn't be read. It may be damaged or of an unsupported version."
         )
 
         // Permafrost signs no messages: a BIP-322 message-signing PSBT is refused here, and one
@@ -98,6 +101,11 @@ object ScanPayloadClassifier {
 
     /** What any scan but a PSBT gets. It never says what the QR held: that could be a secret. */
     const val NOT_A_PSBT = "This QR code doesn't hold a transaction to sign."
+
+    /** What a PSBT of [version] (not 0, the one bitcoin-kmp reads) gets. */
+    fun versionNotRead(version: Long): String =
+        "This is a version $version PSBT. Permafrost reads version 0 only: export it as version 0 " +
+            "(in Bitcoin Core, psbt_version=0)."
 
     /** Permafrost signs no messages (BIP-137, BIP-322), so a message-signing PSBT is named and refused. */
     const val MESSAGE_SIGNING_UNSUPPORTED =
