@@ -6,15 +6,12 @@ import android.view.View
 import android.widget.LinearLayout
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * One address of the open account: its QR code (a `bitcoin:` URI, drawn off the main thread), the
@@ -28,7 +25,7 @@ class AddressDetailScreen(
     private val onBack: () -> Unit,
 ) : Screen(Route.ADDRESS_DETAIL) {
 
-    private var scope: CoroutineScope? = null
+    private var scope: Scope? = null
 
     override fun createView(context: Context): View {
         val title = context.getString(
@@ -44,8 +41,8 @@ class AddressDetailScreen(
                 .apply { gravity = Gravity.CENTER },
             above = R.dimen.space_1
         )
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also {
-            it.launch { qr.show(withContext(Dispatchers.Default) { QRCodeUtils.generateAddressQRCode(address.address) }) }
+        scope = Scope(Dispatch.mainImmediate).also {
+            it.launch { qr.show(withContext(Dispatch.background) { QRCodeUtils.generateAddressQRCode(address.address) }) }
         }
         return page(context, topBar(context, title, onBack), scrolling(column))
     }

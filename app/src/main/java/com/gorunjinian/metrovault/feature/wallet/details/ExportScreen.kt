@@ -5,16 +5,13 @@ import android.view.View
 import android.widget.LinearLayout
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.ui.views.addNotice
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The one export: the open account's public descriptor for Sparrow, `wpkh()` around the
@@ -35,7 +32,7 @@ class ExportScreen(
     private val onBack: () -> Unit,
 ) : Screen(Route.DESCRIPTORS) {
 
-    private var scope: CoroutineScope? = null
+    private var scope: Scope? = null
 
     override fun createView(context: Context): View {
         val column = column(context)
@@ -49,8 +46,8 @@ class ExportScreen(
             column.add(qr, above = R.dimen.space_4, width = LinearLayout.LayoutParams.WRAP_CONTENT)
             column.add(text(context, R.style.TextAppearance_Permafrost_Caption, context.getString(R.string.export_descriptor)), above = R.dimen.space_6)
             column.add(text(context, R.style.TextAppearance_Permafrost_Mono, descriptor), above = R.dimen.space_1)
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also {
-                it.launch { qr.show(withContext(Dispatchers.Default) { QRCodeUtils.generateQRCode(ur.uppercase()) }) }
+            scope = Scope(Dispatch.mainImmediate).also {
+                it.launch { qr.show(withContext(Dispatch.background) { QRCodeUtils.generateQRCode(ur.uppercase()) }) }
             }
         }
         return page(context, topBar(context, context.getString(R.string.wallet_export), onBack), scrolling(column))
