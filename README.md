@@ -27,8 +27,18 @@ same.
   review and again at signing.
 - Taproot wallets and Taproot signing: no Taproot (BIP-86) wallets, address
   type, `tr(` descriptors or exports, and no Taproot input or message is
-  signed (no Schnorr signatures). Transactions that pay to `bc1p` and other
-  segwit v1+ outputs are still read, shown and signed.
+  signed (no Schnorr signatures). A PSBT with an input that carries a Taproot
+  field is refused. Transactions that pay a Taproot address (`bc1p`, exactly
+  32 bytes) are still read, shown and signed.
+- Paying anything but an address: every output must be one of five address
+  types (P2PKH, P2SH, P2WPKH, P2WSH, or P2TR with exactly a 32-byte program),
+  or the transaction is refused at the review and again at signing, with a
+  reason naming the outputs. Refused: a segwit version 1 output that is not 32
+  bytes long and any output of segwit version 2 to 16 (anyone can spend
+  them, though they read as `bc1p…` or `bc1z…` addresses), `OP_RETURN` with
+  any amount, bare multisig, bare public keys and every other bare script.
+  The review shows such an output as a non-standard script or as unknown,
+  never as an address.
 - Seed generation: no Create Wallet flow, no coin or dice entropy screens and
   no BIP-85 child seeds. Seeds are made elsewhere and imported; BIP-39
   checksum validation and Calculate Last Word stay. The one mnemonic the app
@@ -59,7 +69,8 @@ same.
   every input is signed. Otherwise nothing is signed, and the review says why
   with Sign disabled, before anything is signed. A testnet PSBT shown to a
   mainnet wallet, or the reverse, is refused as one for the other network. No
-  payjoin or coinjoin, and no input already finalized elsewhere.
+  payjoin or coinjoin, and no input already finalized elsewhere. Every
+  signature is verified after it is made; if one fails, none is released.
 - Signing extras: no Finalize, no raw-transaction view and no message
   signing.
 - Scanning anything but a PSBT: the scanner reads PSBTs only (base64 or hex
