@@ -3,14 +3,11 @@ package com.gorunjinian.metrovault.core.ui.dialogs
 import android.content.Context
 import android.view.inputmethod.EditorInfo
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.core.ui.views.SecureDialog
 import com.gorunjinian.metrovault.core.ui.views.SecureEditText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * The confirm of a step that removes something, in two stages of one dialog: the question
@@ -34,7 +31,7 @@ class PasswordConfirmDialog(
     private val confirmed: suspend () -> Boolean,
 ) : SecureDialog(context, registry) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = Scope(Dispatch.mainImmediate)
     private val password = SecureEditText(context).apply { imeOptions = EditorInfo.IME_ACTION_DONE }
     private val body = DialogField(context, context.getString(R.string.password), password)
 
