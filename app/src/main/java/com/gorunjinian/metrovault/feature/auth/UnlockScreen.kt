@@ -9,8 +9,6 @@ import com.gorunjinian.metrovault.core.ui.views.SecureEditText
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.AuthEvent
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Unlock: the app password, then the system's screen lock prompt. The password is taken out of the

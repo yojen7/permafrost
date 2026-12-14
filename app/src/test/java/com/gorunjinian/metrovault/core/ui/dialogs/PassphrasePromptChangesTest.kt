@@ -1,9 +1,9 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.Unconfined
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -21,7 +21,7 @@ class PassphrasePromptChangesTest {
             if (passphrase == "right") null else "refused: $passphrase"
         override fun calculateFingerprint(mnemonic: List<String>, passphrase: String) = "fp"
     }
-    private val state = PassphrasePromptState(wallet, CoroutineScope(Dispatchers.Unconfined))
+    private val state = PassphrasePromptState(wallet, Scope(Unconfined))
 
     /** Each change: the prompt's refusal ("asked" on the first ask), or "closed". */
     private val changes = mutableListOf<String>()

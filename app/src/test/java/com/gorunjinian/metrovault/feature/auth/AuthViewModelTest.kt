@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.feature.auth
 
+import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.CredentialPrompt
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.AuthEvent
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.SetupStep
@@ -8,7 +9,6 @@ import com.gorunjinian.metrovault.storage.DURESS
 import com.gorunjinian.metrovault.storage.MAIN
 import com.gorunjinian.metrovault.storage.TestVault
 import com.gorunjinian.metrovault.storage.WRONG
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

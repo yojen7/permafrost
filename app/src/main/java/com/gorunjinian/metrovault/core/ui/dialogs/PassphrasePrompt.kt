@@ -1,11 +1,10 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
+import com.gorunjinian.metrovault.core.run.Job
 import com.gorunjinian.metrovault.core.run.OneShot
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /**
  * Asks for the passphrase a wallet needs before it can be opened. The screen shows a
@@ -17,7 +16,7 @@ import kotlinx.coroutines.launch
  */
 class PassphrasePromptState(
     private val wallet: WalletPassphrases,
-    private val scope: CoroutineScope
+    private val scope: Scope
 ) {
     /**
      * One passphrase to ask for.

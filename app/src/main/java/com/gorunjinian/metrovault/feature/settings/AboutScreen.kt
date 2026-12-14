@@ -7,6 +7,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.util.BuildVerification
 import com.gorunjinian.metrovault.feature.auth.screenScope
 import com.gorunjinian.metrovault.feature.wallet.details.add
@@ -17,10 +19,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.text
 import com.gorunjinian.metrovault.feature.wallet.details.topBar
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Name, what the app is, what is needed to verify the installed build ([BuildVerification]), and
@@ -65,7 +63,7 @@ class AboutScreen(private val onBack: () -> Unit) : Screen(Route.ABOUT) {
         // Reading the whole APK takes a moment, so it is hashed off the main thread
         val apk = fact(context.getString(R.string.build_apk), context.getString(R.string.working))
         scope.launch {
-            apk.text = withContext(Dispatchers.IO) { runCatching { verification.apkSha256() }.getOrNull() }
+            apk.text = withContext(Dispatch.background) { runCatching { verification.apkSha256() }.getOrNull() }
                 ?: context.getString(R.string.build_apk_unreadable)
         }
 

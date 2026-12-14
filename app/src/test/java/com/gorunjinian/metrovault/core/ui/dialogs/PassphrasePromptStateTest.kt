@@ -1,17 +1,15 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
+import com.gorunjinian.metrovault.core.run.Dispatcher
+import com.gorunjinian.metrovault.core.run.OneShot
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.Unconfined
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Runnable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.coroutines.CoroutineContext
 
 /** Which passphrases are asked for before a wallet opens, in what order, and when it doesn't open. */
 class PassphrasePromptStateTest {
@@ -23,7 +21,7 @@ class PassphrasePromptStateTest {
         val entered = mutableListOf<Pair<String, String>>()
 
         /** While set, applying a passphrase waits for it, like the key derivation does. */
-        var enterGate: CompletableDeferred<Unit>? = null
+        var enterGate: OneShot<Unit>? = null
 
         /** Passphrases that give another fingerprint than the wallet's, refused when entered. */
         val wrong = mutableSetOf<String>()
@@ -44,10 +42,10 @@ class PassphrasePromptStateTest {
     }
 
     /** Runs the newest work first, the order in which a dropped request cleans up last. */
-    private class NewestFirst : CoroutineDispatcher() {
+    private class NewestFirst : Dispatcher() {
         private val pending = ArrayDeque<Runnable>()
 
-        override fun dispatch(context: CoroutineContext, block: Runnable) = pending.addLast(block)
+        override fun dispatch(task: Runnable) = pending.addLast(task)
 
         fun runAll() {
             while (pending.isNotEmpty()) pending.removeLast().run()
@@ -55,7 +53,7 @@ class PassphrasePromptStateTest {
     }
 
     private val wallet = FakeWallet()
-    private val state = PassphrasePromptState(wallet, CoroutineScope(Dispatchers.Unconfined))
+    private val state = PassphrasePromptState(wallet, Scope(Unconfined))
 
     /** The wallets that became ready to open, in order. */
     private val ready = mutableListOf<String>()
@@ -138,7 +136,7 @@ class PassphrasePromptStateTest {
 
     @Test
     fun theWalletOpensOnlyOnceItsPassphraseIsInPlace() {
-        val gate = CompletableDeferred<Unit>().also { wallet.enterGate = it }
+        val gate = OneShot<Unit>().also { wallet.enterGate = it }
         open(passphraseWallet("a"))
 
         state.confirm("secret")
@@ -151,7 +149,7 @@ class PassphrasePromptStateTest {
 
     @Test
     fun aSecondTapOnConfirmChangesNothing() {
-        val gate = CompletableDeferred<Unit>().also { wallet.enterGate = it }
+        val gate = OneShot<Unit>().also { wallet.enterGate = it }
         open(passphraseWallet("a"))
 
         state.confirm("secret")
@@ -230,7 +228,7 @@ class PassphrasePromptStateTest {
     @Test
     fun aDroppedRequestDoesNotCloseThePromptThatReplacedIt() {
         val dispatcher = NewestFirst()
-        val state = PassphrasePromptState(wallet, CoroutineScope(dispatcher))
+        val state = PassphrasePromptState(wallet, Scope(dispatcher))
         state.open(passphraseWallet("a")) { ready += "a" }
         dispatcher.runAll()
         assertEquals("Wallet a", state.current!!.label)
@@ -243,7 +241,7 @@ class PassphrasePromptStateTest {
 
     @Test
     fun aRequestDroppedWhileApplyingAPassphraseNeverOpens() {
-        val gate = CompletableDeferred<Unit>().also { wallet.enterGate = it }
+        val gate = OneShot<Unit>().also { wallet.enterGate = it }
         open(passphraseWallet("a"))
         state.confirm("secret")
         open(metadata("plain"))

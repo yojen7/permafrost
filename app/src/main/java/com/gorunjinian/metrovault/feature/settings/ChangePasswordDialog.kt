@@ -10,6 +10,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
@@ -17,11 +19,6 @@ import com.gorunjinian.metrovault.core.ui.views.SecureDialog
 import com.gorunjinian.metrovault.core.ui.views.SecureEditText
 import com.gorunjinian.metrovault.feature.auth.hideKeyboard
 import com.gorunjinian.metrovault.feature.auth.onDone
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /** The shortest new password taken. */
 internal const val MIN_PASSWORD_LENGTH = 8
@@ -87,7 +84,7 @@ class ChangePasswordDialog(
     private val change: suspend (old: String, new: String) -> ChangeResult,
 ) : SecureDialog(context, registry) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = Scope(Dispatch.mainImmediate)
     private val body = layoutInflater.inflate(R.layout.dialog_change_password, null)
     private val form: View = body.findViewById(R.id.change_form)
     private val ring: View = body.findViewById(R.id.change_busy)

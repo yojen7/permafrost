@@ -6,6 +6,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.ui.dialogs.BusyDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.PassphraseDialog
 import com.gorunjinian.metrovault.core.ui.dialogs.PassphrasePromptState
@@ -19,10 +21,6 @@ import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.feature.auth.screenScope
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Home: the vault's one wallet as a card, or the way to import one while the vault is empty, under
@@ -51,7 +49,7 @@ class HomeScreen(
     private lateinit var page: View
 
     // Set while Home is on display
-    private var scope: CoroutineScope? = null
+    private var scope: Scope? = null
     private var passphrase: PassphrasePromptState? = null
     private var prompt: SecureDialog? = null
     private var busy: SecureDialog? = null

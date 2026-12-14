@@ -11,12 +11,11 @@ import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.storage.DeviceKeyFactory
 import com.gorunjinian.metrovault.core.ui.views.SecureEditText
 import com.gorunjinian.metrovault.core.ui.views.padForSystemBars
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 
 /*
  * What the screens shown while no session is open share: setup, unlock, key lost, unsupported.
@@ -42,7 +41,7 @@ internal fun authPage(context: Context, content: Int): View {
 }
 
 /** The scope of a screen's own work, on the main thread; the screen cancels it as it is removed. */
-internal fun screenScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+internal fun screenScope() = Scope(Dispatch.mainImmediate)
 
 /** Shows [message] in this view, or hides the view when there is none. */
 internal fun TextView.showMessage(message: String) {

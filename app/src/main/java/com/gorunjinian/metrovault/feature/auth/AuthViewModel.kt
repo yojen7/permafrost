@@ -4,17 +4,16 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import com.gorunjinian.metrovault.app.AppVault
+import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.run.State
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
 import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.storage.Vault.SetupResult
 import com.gorunjinian.metrovault.core.storage.Vault.UnlockResult
 import com.gorunjinian.metrovault.domain.Wallet
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.nio.CharBuffer
 
 /** The shortest app password setup takes, for every one of the three. */
@@ -61,10 +60,10 @@ fun setupPasswordError(
 class AuthViewModel(
     private val vault: Vault,
     private val loadWallets: suspend () -> Boolean,
-    private val scope: CoroutineScope,
+    private val scope: Scope,
     private val onEvent: (AuthEvent) -> Unit,
 ) {
-    constructor(context: Context, scope: CoroutineScope, onEvent: (AuthEvent) -> Unit) : this(
+    constructor(context: Context, scope: Scope, onEvent: (AuthEvent) -> Unit) : this(
         AppVault.get(context),
         Wallet.getInstance(context.applicationContext)::loadWalletList,
         scope,
@@ -161,10 +160,10 @@ class AuthViewModel(
         val generation = vault.sessions.generation()
         scope.launch {
             _unlockState.update { it.copy(isAuthenticating = true, errorMessage = "") }
-            val result = withContext(Dispatchers.IO) { vault.unlock(password, generation) }
+            val result = withContext(Dispatch.background) { vault.unlock(password, generation) }
             val error = when (result) {
                 is UnlockResult.Opened -> {
-                    if (withContext(Dispatchers.IO) { loadWallets() }) {
+                    if (withContext(Dispatch.background) { loadWallets() }) {
                         onEvent(AuthEvent.UnlockSuccess)
                         return@launch
                     }
@@ -270,12 +269,12 @@ class AuthViewModel(
         val generation = vault.sessions.generation()
         scope.launch {
             _setupState.update { it.copy(isProcessing = true, errorMessage = "") }
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatch.background) {
                 vault.setUp(mainPassword, decoyPassword, duressPassword, generation)
             }
             val message = when (result) {
                 is SetupResult.Done -> {
-                    withContext(Dispatchers.IO) { loadWallets() }
+                    withContext(Dispatch.background) { loadWallets() }
                     onEvent(AuthEvent.SetupComplete)
                     ""
                 }

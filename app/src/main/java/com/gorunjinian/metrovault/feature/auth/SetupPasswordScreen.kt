@@ -15,8 +15,6 @@ import com.gorunjinian.metrovault.feature.auth.AuthViewModel.SetupStep
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.SetupUiState
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * First-time setup: the warning, then the app password and, optionally, a decoy and a duress

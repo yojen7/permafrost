@@ -1,22 +1,19 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
 import android.app.Application
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
 import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.run.State
+import com.gorunjinian.metrovault.core.run.delay
+import com.gorunjinian.metrovault.core.run.ensureActive
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -45,7 +42,7 @@ import java.util.Locale
 class ImportWalletViewModel internal constructor(
     private val fingerprintOf: (List<String>, String) -> String?,
     private val create: suspend (List<String>, String, String, Int) -> WalletCreationResult,
-    scope: Lazy<CoroutineScope>,
+    scope: Lazy<Scope>,
 ) {
     constructor(application: Application) : this(lazy { Wallet.getInstance(application.applicationContext) })
 
@@ -56,7 +53,7 @@ class ImportWalletViewModel internal constructor(
             wallet.value.createWallet(WalletCreationManager.IMPORTED_WALLET_NAME, words, path, passphrase, account)
                 .also { if (it is WalletCreationResult.Success) wallet.value.refreshWallets() }
         },
-        scope = lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) },
+        scope = lazy { Scope(Dispatch.mainImmediate) },
     )
 
     private val lazyScope = scope
@@ -218,7 +215,7 @@ class ImportWalletViewModel internal constructor(
             } finally {
                 typed.fill('\u0000')
             }
-            val fingerprint = withContext(Dispatchers.Default) { fingerprintOf(words, passphrase) }
+            val fingerprint = withContext(Dispatch.background) { fingerprintOf(words, passphrase) }
             _uiState.update { it.copy(realtimeFingerprint = fingerprint?.uppercase(Locale.US) ?: "") }
         }
     }

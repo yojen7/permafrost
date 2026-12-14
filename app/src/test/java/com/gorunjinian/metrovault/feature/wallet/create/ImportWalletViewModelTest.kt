@@ -1,16 +1,14 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
+import com.gorunjinian.metrovault.core.run.OneShot
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.Unconfined
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationError
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,7 +24,7 @@ class ImportWalletViewModelTest {
     private data class Import(val words: List<String>, val path: String, val passphrase: String, val account: Int)
 
     private val imports = ArrayList<Import>()
-    private var result = CompletableDeferred<WalletCreationResult>()
+    private var result = OneShot<WalletCreationResult>()
     private var imported = 0
     private var left = 0
 
@@ -41,9 +39,9 @@ class ImportWalletViewModelTest {
         create = { words, path, passphrase, account ->
             imports += Import(words, path, passphrase, account)
             // As the vault's own work: it runs to its end whatever becomes of the caller
-            withContext(NonCancellable) { result.await() }
+            result.awaitNonCancellable()
         },
-        scope = lazy { CoroutineScope(Dispatchers.Unconfined) },
+        scope = lazy { Scope(Unconfined) },
     ).also {
         it.onImported = { imported++ }
         it.onLeave = { left++ }

@@ -6,6 +6,9 @@ import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.core.ui.views.FlowLayout
 import com.gorunjinian.metrovault.core.ui.views.SegmentedControl
@@ -15,11 +18,6 @@ import com.gorunjinian.metrovault.core.ui.views.padForSystemBars
 import com.gorunjinian.metrovault.feature.auth.screenScope
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -55,7 +53,7 @@ class LastWordScreen(
         if (work != null || !seed.isComplete) return
         val words = seed.strings()
         work = scope.launch {
-            val found = withContext(Dispatchers.Default) { possibleLastWords(words) }
+            val found = withContext(Dispatch.background) { possibleLastWords(words) }
             work = null
             candidates = found
             none = found.isEmpty()
