@@ -193,10 +193,7 @@ android {
                 // weight. Re-check if kotlin-reflect is ever added.
                 "kotlin/**",
                 "**/*.kotlin_builtins",
-                "**/*.kotlin_metadata",
-
-                // kotlinx-coroutines debug-agent probe table; debug tooling only.
-                "DebugProbesKt.bin"
+                "**/*.kotlin_metadata"
             )
         }
     }
@@ -295,8 +292,8 @@ tasks.withType<Test>().configureEach {
     bitcoinKmpTestsNotBuilt.get().forEach { filter.excludeTestsMatching(it) }
 }
 
-// org.jetbrains:annotations (@NotNull and the like) is asked for by kotlin-stdlib's and
-// kotlinx-coroutines' POMs. Nothing reads those annotations when the app runs, and R8 kept no
+// org.jetbrains:annotations (@NotNull and the like) is asked for by kotlin-stdlib's POM.
+// Nothing reads those annotations when the app runs, and R8 kept no
 // class of the jar, so it is taken off every runtime classpath (the APK's and the unit tests');
 // the compile classpaths keep it.
 configurations.configureEach {
@@ -307,10 +304,6 @@ configurations.configureEach {
 
 dependencies {
     // The app is written against the platform alone: no AndroidX, Compose or Material library.
-
-    // Coroutines; the android artifact is what gives Dispatchers.Main
-    implementation(libs.coroutines.android)
-    implementation(libs.coroutines.core)
 
     // Bitcoin: no library is downloaded. ACINQ's bitcoin-kmp is compiled from src/bitcoin-kmp,
     // the wrapper it calls (fr.acinq.secp256k1) from src/secp256k1/java, and the native code

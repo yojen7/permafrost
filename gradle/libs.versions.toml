@@ -1,7 +1,6 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
-coroutines = "1.11.0"
 # The secp256k1-kmp release the wrapper in app/src/secp256k1 was taken from (the About screen shows it)
 secp256k1 = "0.26.0"
 # The bitcoin-kmp release vendored in app/src/bitcoin-kmp (the About screen shows it)
@@ -12,10 +11,6 @@ json = "20260814"
 [libraries]
 # Build only: the Kotlin Gradle plugin the Android plugin runs (build.gradle.kts)
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
-
-# Coroutines
-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
