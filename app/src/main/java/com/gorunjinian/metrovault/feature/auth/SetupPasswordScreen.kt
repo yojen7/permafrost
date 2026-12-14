@@ -2,6 +2,7 @@ package com.gorunjinian.metrovault.feature.auth
 
 import android.app.Activity
 import android.content.Context
+import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
 import android.widget.Switch
@@ -73,12 +74,28 @@ class SetupPasswordScreen(
             askForCamera()
         }
         val button = page.findViewById<Button>(R.id.setup_button)
-        button.setOnClickListener {
+        val submit = {
             page.hideKeyboard()
             model.setupPassword(
                 fields[0].chars(), fields[1].chars(), fields[2].chars(), fields[3].chars(),
                 fields[4].chars(), fields[5].chars()
             )
+        }
+        button.setOnClickListener { submit() }
+        // The keyboard's action on the last field shown sets up, as the button does, which can be
+        // under the keyboard then: as the last field of Unlock and of each dialog sends its form.
+        // On a confirmation with more fields below it, the action only closes the keyboard
+        val confirmations = listOf(fields[1], fields[3], fields[5])
+        fun lastShown(): SecureEditText = model.setupState.value.let {
+            confirmations[if (it.useDuress) 2 else if (it.useDecoy) 1 else 0]
+        }
+        for (field in confirmations) {
+            field.setOnEditorActionListener { _, _, event ->
+                if (field !== lastShown()) return@setOnEditorActionListener false
+                // A hardware Enter comes here going down and coming up: once is enough
+                if (event == null || event.action == KeyEvent.ACTION_DOWN) submit()
+                true
+            }
         }
 
         val header = page.findViewById<View>(R.id.auth_header)
