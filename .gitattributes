@@ -2,3 +2,5 @@
 *.sh text eol=lf
 # Imported third-party source (secp256k1-kmp, libsecp256k1) is kept byte for byte.
 app/src/secp256k1/** -text
+# bitcoin-kmp, vendored unmodified: every file is the blob of ACINQ's tag.
+app/src/bitcoin-kmp/** -text

@@ -16,7 +16,17 @@ There is no warranty, to the extent permitted by applicable law. See sections
 The libraries Permafrost uses are separate works under their own licenses.
 README.md lists them, in its License section; the app shows no list.
 
-The Bitcoin library is ACINQ's bitcoin-kmp, under the Apache License 2.0. The files in
+Permafrost contains bitcoin-kmp, by ACINQ
+(https://github.com/ACINQ/bitcoin-kmp): the library's source of release 0.34.1
+(tag v0.34.1, commit ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f), in
+app/src/bitcoin-kmp/, unmodified: its directories src/commonMain and
+src/jvmMain, with no file of them changed, added or left out
+(app/src/bitcoin-kmp/bitcoin-kmp.tree lists them). bitcoin-kmp is licensed
+under the Apache License, Version 2.0; its text is in LICENSE-APACHE-2.0.txt.
+Each file that has a copyright and license header keeps it. bitcoin-kmp has no
+NOTICE file.
+
+The files in
 app/src/main/java/com/gorunjinian/metrovault/domain/bitcoin/carried/ hold
 code carried from vaultovich 0.3.1 (commit
 bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), a fork of bitcoin-kmp, under the
