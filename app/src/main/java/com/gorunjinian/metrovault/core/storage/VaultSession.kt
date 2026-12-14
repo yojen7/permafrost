@@ -15,13 +15,22 @@ import com.gorunjinian.metrovault.data.model.WalletMetadata
 interface VaultSession {
     val isOpen: Boolean
 
-    /** The vault's one wallet, or null when it has none (or the session is closed). */
-    fun wallet(): StoredWallet?
+    /** The metadata of the vault's one wallet, or null when it has none (or the session is closed). */
+    fun metadata(): WalletMetadata?
+
+    /**
+     * A copy of the BIP-39 entropy of the vault's wallet, in a new array the caller zeroes; null when
+     * it has none (or the session is closed).
+     */
+    fun entropy(): ByteArray?
 
     /** Whether the vault holds a wallet, a record that no longer reads included. */
     fun hasWallet(): Boolean
 
-    /** Stores [wallet] in an empty vault. False when the vault has one, it doesn't fit, or the write fails. */
+    /**
+     * Stores [wallet] in an empty vault: a copy of its entropy, which its maker zeroes. False when the
+     * vault has one, it doesn't fit, or the write fails.
+     */
     fun saveWallet(wallet: StoredWallet): Boolean
 
     /** Replaces the metadata of the vault's wallet, which must have the same id. */

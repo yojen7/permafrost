@@ -13,6 +13,9 @@ import com.gorunjinian.metrovault.domain.WalletPassphrases
  * A passphrase that doesn't give the wallet's master fingerprint is refused: the wallet doesn't
  * open, and the prompt asks again showing both fingerprints. One wallet is asked about at a time:
  * a new request drops the one before it.
+ *
+ * Passphrases are `CharArray`s, never `String`s. The one [confirm] is given is the prompt's from then
+ * on: it is zeroed once it has been applied, refused or not, or at once when nothing takes it.
  */
 class PassphrasePromptState(
     private val wallet: WalletPassphrases,
@@ -27,14 +30,17 @@ class PassphrasePromptState(
         val label: String,
         val fingerprint: String,
         val error: String?,
-        internal val mnemonic: List<String>,
+        internal val walletId: String,
         /** Applies the passphrase to the session: null when done, why not otherwise. */
-        internal val enter: suspend (passphrase: String) -> String?
+        internal val enter: suspend (passphrase: CharArray) -> String?
     ) {
-        internal val answer = OneShot<String?>()
+        internal val answer = OneShot<CharArray?>()
+
+        // What confirm handed over, zeroed by ask however it ends
+        internal var handed: CharArray? = null
 
         /** The same prompt again, saying why [error] refused the last passphrase. */
-        internal fun again(error: String) = Prompt(label, fingerprint, error, mnemonic, enter)
+        internal fun again(error: String) = Prompt(label, fingerprint, error, walletId, enter)
     }
 
     /** The passphrase being asked for; null when there is none. */
@@ -61,13 +67,26 @@ class PassphrasePromptState(
      */
     fun open(metadata: WalletMetadata, onCancel: () -> Unit = {}, onReady: () -> Unit) = start {
         if (!wallet.needsPassphraseInput(metadata.id)) return@start onReady()
-        val prompt = walletPrompt(metadata) ?: return@start onCancel()
+        if (!wallet.canReadKey(metadata.id)) return@start onCancel()
+        val prompt = Prompt(metadata.name, metadata.masterFingerprint, null, metadata.id) { passphrase ->
+            wallet.setSessionPassphrase(metadata.id, passphrase)
+        }
         if (ask(prompt)) onReady() else onCancel()
     }
 
-    /** The user entered [passphrase], which may be empty, for the [current] prompt. */
-    fun confirm(passphrase: String) {
-        current?.answer?.complete(passphrase)
+    /**
+     * The user entered [passphrase], which may be empty, for the [current] prompt. The array is the
+     * prompt's from here on, and zeroed by it; with no prompt to take it, it is zeroed now.
+     */
+    fun confirm(passphrase: CharArray) {
+        val prompt = current
+        // Recorded before the answer goes, so that however the wait ends, ask finds it
+        if (prompt != null && prompt.handed == null) {
+            prompt.handed = passphrase
+            if (prompt.answer.complete(passphrase)) return
+            prompt.handed = null
+        }
+        passphrase.fill('\u0000')
     }
 
     /** The user backed out. */
@@ -75,9 +94,9 @@ class PassphrasePromptState(
         current?.answer?.complete(null)
     }
 
-    /** The fingerprint [passphrase] gives the key behind [prompt]. */
-    fun fingerprint(prompt: Prompt, passphrase: String): String? =
-        wallet.calculateFingerprint(prompt.mnemonic, passphrase)
+    /** The fingerprint [passphrase] gives the key behind [prompt]; [passphrase] is only read. */
+    fun fingerprint(prompt: Prompt, passphrase: CharArray): String? =
+        wallet.passphraseFingerprint(prompt.walletId, passphrase)
 
     private fun start(block: suspend () -> Unit) {
         request?.cancel()
@@ -86,7 +105,7 @@ class PassphrasePromptState(
 
     /**
      * Asks for [first]'s passphrase until one is accepted. False when the user backs out; a
-     * refused passphrase asks again, saying why.
+     * refused passphrase asks again, saying why. Every passphrase it gets is zeroed.
      */
     private suspend fun ask(first: Prompt): Boolean {
         var prompt = first
@@ -94,20 +113,22 @@ class PassphrasePromptState(
             current = prompt
             val passphrase = try {
                 prompt.answer.await()
+            } catch (e: Throwable) {
+                // Dropped after an answer came, before it was taken
+                prompt.handed?.fill('\u0000')
+                throw e
             } finally {
                 // A dropped request must not close the prompt of the one that replaced it
                 if (current === prompt) current = null
             }
-            val refusal = prompt.enter(passphrase ?: return false) ?: return true
+            passphrase ?: return false
+            val refusal = try {
+                prompt.enter(passphrase)
+            } finally {
+                passphrase.fill('\u0000')
+            }
+            if (refusal == null) return true
             prompt = prompt.again(refusal)
-        }
-    }
-
-    /** Null when the wallet's key can't be read. */
-    private suspend fun walletPrompt(metadata: WalletMetadata): Prompt? {
-        val mnemonic = wallet.getMnemonicForWallet(metadata.id) ?: return null
-        return Prompt(metadata.name, metadata.masterFingerprint, null, mnemonic) { passphrase ->
-            wallet.setSessionPassphrase(metadata.id, passphrase)
         }
     }
 }

@@ -15,7 +15,7 @@ import java.nio.file.StandardOpenOption
  * magic "PFV1" (4) | version (1) | PBKDF2 iterations (4) | salt (32) | failures (1)   = 42 bytes
  * slot 0 | slot 1 | slot 2                                                each SLOT_SIZE bytes
  * slot    = IV (12) | AES-256-GCM ciphertext of a PAYLOAD_SIZE-byte payload | tag (16)
- * payload = role (1) | body length (2) | JSON body | zero padding
+ * payload = role (1) | body length (2) | body (VaultCrypto.body) | zero padding
  * ```
  *
  * A slot is a vault sealed under its password's slot key, or random bytes; nothing tells the two

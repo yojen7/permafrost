@@ -4,6 +4,7 @@ import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.core.storage.StoredWallet
+import com.gorunjinian.metrovault.testdata.TestEntropy
 import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletMetadata
@@ -26,17 +27,26 @@ class LateWalletLoadTest {
 
     private val bitcoin = BitcoinService()
     private val stored = WalletCreationManager.buildWallet(
-        bitcoin, WalletCreationManager.IMPORTED_WALLET_NAME, List(11) { "abandon" } + "about",
-        DerivationPaths.forNetwork(testnet = false), passphrase = "", accountNumber = 0
+        bitcoin, WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
+        DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
     )!!
 
     /** A session holding [stored], whose read can be the last thing before a lock. */
     private class Session(private val sessions: Sessions, private val stored: StoredWallet) : VaultSession {
         @Volatile
         private var open = true
+        /** Locks right after the key is read. */
         var lockAfterRead = false
+        /** Locks right after the wallet list (the metadata) is read. */
+        var lockAfterList = false
         override val isOpen get() = open
-        override fun wallet(): StoredWallet? = (if (open) stored else null).also {
+        override fun metadata(): WalletMetadata? = (if (open) stored.metadata else null).also {
+            if (lockAfterList) {
+                lockAfterList = false
+                sessions.close() // MainActivity.onPause -> emergencyWipe, as the wallet loads
+            }
+        }
+        override fun entropy(): ByteArray? = (if (open) stored.entropy.copyOf() else null).also {
             if (lockAfterRead) {
                 lockAfterRead = false
                 sessions.close() // MainActivity.onPause -> emergencyWipe, as the wallet loads
@@ -80,7 +90,7 @@ class LateWalletLoadTest {
         assertTrue(sessions.open(session, sessions.generation()))
         // The close comes after the list is read and before it is put in place: the close
         // listeners have emptied the list by then, and what is put there after them must go too
-        session.lockAfterRead = true
+        session.lockAfterList = true
         assertFalse(runBlocking { wallet.loadWalletList() })
         assertNull(sessions.current())
         assertTrue("no wallet listed after the session closed", wallet.wallets.value.isEmpty())

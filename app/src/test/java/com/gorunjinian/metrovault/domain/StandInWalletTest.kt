@@ -3,10 +3,10 @@ package com.gorunjinian.metrovault.domain
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
+import com.gorunjinian.metrovault.testdata.TestEntropy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -20,17 +20,18 @@ class StandInWalletTest {
     fun `the stand-in wallet is recorded as an import with the wizard's defaults`() {
         val standIn = WalletCreationManager.standInWallet(bitcoin)!!
         val import = WalletCreationManager.buildWallet(
-            bitcoin, WalletCreationManager.IMPORTED_WALLET_NAME, List(11) { "abandon" } + "about",
-            DerivationPaths.forNetwork(testnet = false), passphrase = "", accountNumber = 0
+            bitcoin, WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
+            DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
         )!!
         assertEquals("Imported Wallet", standIn.metadata.name)
         val same = { m: com.gorunjinian.metrovault.data.model.WalletMetadata ->
             listOf(m.name, m.derivationPath, m.hasPassphrase, m.accounts, m.activeAccountNumber)
         }
         assertEquals(same(import.metadata), same(standIn.metadata))
-        assertEquals(import.keys.label, standIn.keys.label)
-        assertEquals(12, standIn.keys.mnemonic.split(" ").size)
-        assertTrue(bitcoin.validateMnemonic(standIn.keys.mnemonic.split(" ")))
+        assertEquals(import.metadata.keyIds, standIn.metadata.keyIds)
+        // 12 words' entropy
+        assertEquals(16, standIn.entropy.size)
+        assertEquals(import.entropy.size, standIn.entropy.size)
         assertFalse(standIn.metadata.hasPassphrase)
     }
 
@@ -38,7 +39,7 @@ class StandInWalletTest {
     fun `each stand-in wallet has a new seed`() {
         val a = WalletCreationManager.standInWallet(bitcoin)!!
         val b = WalletCreationManager.standInWallet(bitcoin)!!
-        assertNotEquals(a.keys.mnemonic, b.keys.mnemonic)
+        assertFalse(a.entropy.contentEquals(b.entropy))
         assertNotEquals(a.metadata.masterFingerprint, b.metadata.masterFingerprint)
     }
 }

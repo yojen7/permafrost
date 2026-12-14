@@ -4,6 +4,7 @@ import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.core.storage.StoredWallet
+import com.gorunjinian.metrovault.testdata.TestEntropy
 import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
@@ -68,8 +69,8 @@ class PsbtBase64Test {
 
     /** The testnet wallet of kat-06's mnemonic, as imported. */
     private val stored = WalletCreationManager.buildWallet(
-        BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, KatKit.wallet("K1").mnemonic.split(" "),
-        DerivationPaths.forNetwork(testnet = true), passphrase = "", accountNumber = 0
+        BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(KatKit.wallet("K1").mnemonic),
+        DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0
     )!!
 
     /** A session holding [stored]. */
@@ -77,7 +78,8 @@ class PsbtBase64Test {
         @Volatile
         private var open = true
         override val isOpen get() = open
-        override fun wallet(): StoredWallet? = if (open) stored else null
+        override fun metadata(): WalletMetadata? = if (open) stored.metadata else null
+        override fun entropy(): ByteArray? = if (open) stored.entropy.copyOf() else null
         override fun hasWallet() = open
         override fun saveWallet(wallet: StoredWallet) = false
         override fun updateMetadata(metadata: WalletMetadata) = false

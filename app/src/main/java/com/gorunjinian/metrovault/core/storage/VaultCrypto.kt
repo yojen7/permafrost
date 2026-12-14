@@ -1,13 +1,15 @@
 package com.gorunjinian.metrovault.core.storage
 
 import com.gorunjinian.metrovault.core.crypto.KeyDerivation
-import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import org.json.JSONObject
 import java.nio.ByteBuffer
 
-/** A vault's contents: its one wallet's key material and metadata. */
-data class StoredWallet(val keys: WalletKeys, val metadata: WalletMetadata)
+/**
+ * A wallet to store: its BIP-39 entropy (16 to 32 bytes) and its metadata. [entropy] is its maker's
+ * array: the vault copies it into the body, and the maker zeroes it. A plain class, so that no
+ * generated `copy` or `toString` reaches the entropy.
+ */
+class StoredWallet(val entropy: ByteArray, val metadata: WalletMetadata)
 
 /** Which vault a slot holds. Inside the ciphertext only; nothing outside this package sees it. */
 internal enum class Role(val code: Byte) {
@@ -70,30 +72,57 @@ internal object VaultCrypto {
         return role to ByteArray(length).also { buf.get(it) }
     }
 
-    /** The body of a vault: empty for a vault without a wallet, else its key and metadata as JSON. */
+    /** The body's version (v1 was JSON text, which starts with '{'). */
+    const val BODY_VERSION: Byte = 2
+
+    /** The entropy sizes BIP-39 allows: 12 to 24 words. */
+    private val ENTROPY_SIZES = setOf(16, 20, 24, 28, 32)
+
+    /**
+     * The body of a vault: empty for a vault without a wallet, else
+     * ```
+     * version 0x02 (1) | entropy size n (1) | entropy (n) | metadata, UTF-8 JSON (to the end)
+     * ```
+     * The entropy is never part of any text: only the metadata, which is not secret, is JSON.
+     */
     fun body(wallet: StoredWallet?): ByteArray {
         if (wallet == null) return ByteArray(0)
-        return JSONObject()
-            .put("key", JSONObject(wallet.keys.toJson()))
-            .put("meta", JSONObject(wallet.metadata.toJson()))
-            .toString()
-            .toByteArray(Charsets.UTF_8)
+        val n = wallet.entropy.size
+        require(n in ENTROPY_SIZES) { "invalid entropy size $n" }
+        val meta = wallet.metadata.toJson().toByteArray(Charsets.UTF_8)
+        return ByteArray(2 + n + meta.size).also { body ->
+            body[0] = BODY_VERSION
+            body[1] = n.toByte()
+            wallet.entropy.copyInto(body, 2)
+            meta.copyInto(body, 2 + n)
+        }
+    }
+
+    /** The entropy size of a body this app reads, or null (an empty body, another version, a bad size). */
+    private fun entropySize(body: ByteArray): Int? {
+        if (body.size < 2 || body[0] != BODY_VERSION) return null
+        val n = body[1].toInt()
+        return n.takeIf { it in ENTROPY_SIZES && body.size >= 2 + it }
     }
 
     /**
-     * The wallet in [body], or null for an empty vault and for a body that does not read (a record
-     * this app no longer accepts). The session still counts the second as a wallet.
+     * The wallet's metadata in [body], or null for an empty vault and for a body that does not read
+     * (a record this app no longer accepts). The session still counts the second as a wallet. Only
+     * the metadata's bytes are decoded as text.
      */
-    fun wallet(body: ByteArray): StoredWallet? {
-        if (body.isEmpty()) return null
+    fun metadata(body: ByteArray): WalletMetadata? {
+        val n = entropySize(body) ?: return null
         return try {
-            val obj = JSONObject(String(body, Charsets.UTF_8))
-            StoredWallet(
-                WalletKeys.fromJson(obj.getJSONObject("key").toString()),
-                WalletMetadata.fromJson(obj.getJSONObject("meta").toString())
-            )
+            WalletMetadata.fromJson(String(body, 2 + n, body.size - 2 - n, Charsets.UTF_8))
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** A copy of the wallet's entropy in [body], which the caller zeroes; null as for [metadata]. */
+    fun entropy(body: ByteArray): ByteArray? {
+        val n = entropySize(body) ?: return null
+        if (metadata(body) == null) return null
+        return body.copyOfRange(2, 2 + n)
     }
 }

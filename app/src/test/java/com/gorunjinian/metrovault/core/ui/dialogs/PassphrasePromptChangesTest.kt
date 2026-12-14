@@ -16,10 +16,10 @@ class PassphrasePromptChangesTest {
     /** Refuses every passphrase but "right". */
     private val wallet = object : WalletPassphrases {
         override fun needsPassphraseInput(walletId: String) = walletId == "a"
-        override suspend fun getMnemonicForWallet(walletId: String) = listOf("seed")
-        override suspend fun setSessionPassphrase(walletId: String, passphrase: String) =
-            if (passphrase == "right") null else "refused: $passphrase"
-        override fun calculateFingerprint(mnemonic: List<String>, passphrase: String) = "fp"
+        override fun canReadKey(walletId: String) = true
+        override suspend fun setSessionPassphrase(walletId: String, passphrase: CharArray) =
+            String(passphrase).let { if (it == "right") null else "refused: $it" }
+        override fun passphraseFingerprint(walletId: String, passphrase: CharArray) = "fp"
     }
     private val state = PassphrasePromptState(wallet, Scope(Unconfined))
 
@@ -51,12 +51,12 @@ class PassphrasePromptChangesTest {
     @Test
     fun aRefusedPassphraseClosesTheDialogAndAsksAgainSayingWhy() {
         state.open(metadata("a")) { opened++ }
-        state.confirm("wrong")
+        state.confirm("wrong".toCharArray())
 
         assertEquals(listOf("asked", "closed", "refused: wrong"), changes)
         assertEquals(0, opened)
 
-        state.confirm("right")
+        state.confirm("right".toCharArray())
 
         assertEquals(listOf("asked", "closed", "refused: wrong", "closed"), changes)
         assertEquals(1, opened)

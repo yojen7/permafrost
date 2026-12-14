@@ -22,7 +22,8 @@ class SessionEndsTest {
     private class Plain : VaultSession {
         var closed = false
         override val isOpen get() = !closed
-        override fun wallet(): StoredWallet? = null
+        override fun metadata(): WalletMetadata? = null
+        override fun entropy(): ByteArray? = null
         override fun hasWallet() = false
         override fun saveWallet(wallet: StoredWallet) = false
         override fun updateMetadata(metadata: WalletMetadata) = false

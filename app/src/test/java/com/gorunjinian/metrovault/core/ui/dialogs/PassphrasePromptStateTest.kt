@@ -17,8 +17,15 @@ class PassphrasePromptStateTest {
     /** Records what was entered, in order. */
     private class FakeWallet : WalletPassphrases {
         val needing = mutableSetOf<String>()
+        /** The wallets whose key reads, with what the fake fingerprint starts with. */
         val mnemonics = mutableMapOf<String, List<String>>()
         val entered = mutableListOf<Pair<String, String>>()
+
+        /** Every passphrase array setSessionPassphrase was given, the arrays themselves. */
+        val given = mutableListOf<CharArray>()
+
+        /** Each passphrase as setSessionPassphrase read it: it must not have been zeroed before. */
+        val readAs = mutableListOf<String>()
 
         /** While set, applying a passphrase waits for it, like the key derivation does. */
         var enterGate: OneShot<Unit>? = null
@@ -28,17 +35,20 @@ class PassphrasePromptStateTest {
 
         override fun needsPassphraseInput(walletId: String) = walletId in needing
 
-        override suspend fun getMnemonicForWallet(walletId: String) = mnemonics[walletId]
+        override fun canReadKey(walletId: String) = walletId in mnemonics
 
-        override suspend fun setSessionPassphrase(walletId: String, passphrase: String): String? {
+        override suspend fun setSessionPassphrase(walletId: String, passphrase: CharArray): String? {
+            given += passphrase
             enterGate?.await()
-            if (passphrase in wrong) return "mismatch: $passphrase"
-            entered += walletId to passphrase
+            val typed = String(passphrase)
+            readAs += typed
+            if (typed in wrong) return "mismatch: $typed"
+            entered += walletId to typed
             return null
         }
 
-        override fun calculateFingerprint(mnemonic: List<String>, passphrase: String) =
-            "${mnemonic.first()}+$passphrase"
+        override fun passphraseFingerprint(walletId: String, passphrase: CharArray) =
+            "${mnemonics.getValue(walletId).first()}+${String(passphrase)}"
     }
 
     /** Runs the newest work first, the order in which a dropped request cleans up last. */
@@ -69,6 +79,10 @@ class PassphrasePromptStateTest {
         hasPassphrase = hasPassphrase,
         createdAt = 0L
     )
+
+    private fun PassphrasePromptState.confirm(passphrase: String) = confirm(passphrase.toCharArray())
+
+    private fun CharArray.zeroed() = all { it == '\u0000' }
 
     private fun open(metadata: WalletMetadata) =
         state.open(metadata, onCancel = { cancelled += metadata.id }) { ready += metadata.id }
@@ -101,7 +115,7 @@ class PassphrasePromptStateTest {
         assertEquals("Wallet a", prompt.label)
         assertEquals("fp-a", prompt.fingerprint)
         assertNull("nothing was refused yet", prompt.error)
-        assertEquals("seed-a+secret", state.fingerprint(prompt, "secret"))
+        assertEquals("seed-a+secret", state.fingerprint(prompt, "secret".toCharArray()))
         assertTrue(ready.isEmpty())
 
         state.confirm("secret")
@@ -261,5 +275,54 @@ class PassphrasePromptStateTest {
         state.confirm("secret")
 
         assertEquals(listOf("a"), ready)
+    }
+
+    // ==================== The passphrase arrays ====================
+
+    @Test
+    fun theAnswerIsZeroedOnceAppliedAcceptedOrRefused() {
+        wallet.wrong += "secrte"
+        open(passphraseWallet("a"))
+        val typo = "secrte".toCharArray()
+        state.confirm(typo)
+        val right = "secret".toCharArray()
+        state.confirm(right)
+
+        assertEquals("read intact by the wallet", listOf("secrte", "secret"), wallet.readAs)
+        assertEquals(listOf(typo, right), wallet.given.toList().let { listOf(it[0], it[1]) })
+        assertTrue(typo.zeroed())
+        assertTrue(right.zeroed())
+    }
+
+    @Test
+    fun anAnswerNothingTakesIsZeroedAtOnce() {
+        val nobody = "secret".toCharArray()
+        state.confirm(nobody)
+        assertTrue("no prompt", nobody.zeroed())
+
+        val gate = OneShot<Unit>().also { wallet.enterGate = it }
+        open(passphraseWallet("a"))
+        state.confirm("secret")
+        val second = "again".toCharArray()
+        state.confirm(second)
+        assertTrue("a second tap", second.zeroed())
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun anAnswerToADroppedRequestIsZeroed() {
+        val dispatcher = NewestFirst()
+        val state = PassphrasePromptState(wallet, Scope(dispatcher))
+        state.open(passphraseWallet("a")) { ready += "a" }
+        dispatcher.runAll()
+        val answer = "secret".toCharArray()
+        state.confirm(answer)
+        // Replaced before the answer is taken
+        state.open(metadata("plain")) { ready += "plain" }
+        dispatcher.runAll()
+
+        assertTrue(wallet.given.isEmpty())
+        assertTrue(answer.zeroed())
+        assertEquals(listOf("plain"), ready)
     }
 }

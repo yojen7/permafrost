@@ -127,7 +127,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     /** The metadata of [walletId] when it is the open vault's wallet. */
     private fun storedMetadata(walletId: String): WalletMetadata? =
-        walletList.find(walletId) ?: sessions.current()?.wallet()?.metadata?.takeIf { it.id == walletId }
+        walletList.find(walletId) ?: sessions.current()?.metadata()?.takeIf { it.id == walletId }
 
     // ==================== Wallet List Operations ====================
 
@@ -451,26 +451,25 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
      * Sets the session seed for a wallet from the entered passphrase, when it gives the wallet's
      * master fingerprint; returns why not otherwise, and nothing is kept
      * ([PassphraseManager.setWalletPassphrase]). A wallet already in memory is unloaded, so the
-     * next [openWallet] derives from the new seed.
+     * next [openWallet] derives from the new seed. [passphrase] is only read; the caller zeroes it.
      */
-    override suspend fun setSessionPassphrase(walletId: String, passphrase: String): String? {
+    override suspend fun setSessionPassphrase(walletId: String, passphrase: CharArray): String? {
         val refusal = passphraseManager.setWalletPassphrase(walletId, passphrase)
         if (refusal == null) unloadWallet(walletId)
         return refusal
     }
 
-    /**
-     * Calculates master fingerprint from mnemonic and passphrase.
-     * Used for real-time fingerprint preview in passphrase dialogs.
-     */
-    override fun calculateFingerprint(mnemonic: List<String>, passphrase: String): String? =
-        passphraseManager.calculateFingerprint(mnemonic, passphrase)
+    override fun canReadKey(walletId: String): Boolean = passphraseManager.canReadKey(walletId)
+
+    /** The master fingerprint the open vault's wallet [walletId] has with [passphrase], for the preview. */
+    override fun passphraseFingerprint(walletId: String, passphrase: CharArray): String? =
+        passphraseManager.fingerprint(walletId, passphrase)
 
     /**
-     * Gets the mnemonic for a wallet by ID (for passphrase re-entry dialog).
+     * Calculates master fingerprint from mnemonic and passphrase: the import wizard's preview.
      */
-    override suspend fun getMnemonicForWallet(walletId: String): List<String>? =
-        passphraseManager.getMnemonicForWallet(walletId)
+    fun calculateFingerprint(mnemonic: List<String>, passphrase: String): String? =
+        passphraseManager.calculateFingerprint(mnemonic, passphrase)
 
     private fun getScriptType(path: String): ScriptType = DerivationPaths.getScriptType(path)
 }

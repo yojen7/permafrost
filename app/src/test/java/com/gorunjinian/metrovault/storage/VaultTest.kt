@@ -14,7 +14,6 @@ import com.gorunjinian.metrovault.core.storage.Vault.UnlockResult
 import com.gorunjinian.metrovault.core.storage.VaultCrypto
 import com.gorunjinian.metrovault.core.storage.VaultFile
 import com.gorunjinian.metrovault.core.storage.VaultSession
-import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertArrayEquals
@@ -72,7 +71,7 @@ class VaultTest {
         lock()
     }
 
-    private fun nameIn(session: VaultSession) = session.wallet()?.metadata?.name
+    private fun nameIn(session: VaultSession) = session.metadata()?.name
 
     // ---- 1. file shape ------------------------------------------------------------------------
 
@@ -376,7 +375,8 @@ class VaultTest {
         lock()
         val before = t.bytes()
         assertFalse(session.isOpen)
-        assertNull(session.wallet())
+        assertNull(session.metadata())
+        assertNull(session.entropy())
         assertFalse(session.saveWallet(wallet("late")))
         assertFalse(session.updateMetadata(wallet("main").metadata.copy(name = "late")))
         assertFalse(session.deleteWallet())
@@ -598,7 +598,7 @@ class VaultTest {
     fun `after a duress unlock nothing reaches the disk, and Change Password still prompts`() {
         threeVaults()
         val session = opened(DURESS)
-        assertTrue(session.updateMetadata(session.wallet()!!.metadata.copy(name = "renamed")))
+        assertTrue(session.updateMetadata(session.metadata()!!.copy(name = "renamed")))
         assertEquals("renamed", nameIn(session))
         assertTrue(session.deleteWallet())
         assertTrue(session.saveWallet(wallet("again")))
@@ -863,9 +863,8 @@ class VaultTest {
     /** The largest record the screens allow: 100 accounts, and a name of 25 characters JSON escapes to 6 bytes each. */
     private fun largestWallet(): StoredWallet {
         val worst = "\u0001".repeat(25)
-        val longWords = List(24) { "abstract" }.joinToString(" ")
         return StoredWallet(
-            WalletKeys(keyId = "k".repeat(36), mnemonic = longWords, bip39Seed = "f".repeat(128), fingerprint = "ffffffff", label = "Key 1"),
+            ByteArray(32) { 0xFF.toByte() },
             WalletMetadata(
                 id = "i".repeat(36), name = worst, derivationPath = "m/84'/1'/99'", masterFingerprint = "ffffffff",
                 hasPassphrase = true, createdAt = Long.MAX_VALUE, accounts = (0..99).toList(), activeAccountNumber = 99,
@@ -881,7 +880,9 @@ class VaultTest {
         setup(MAIN)
         assertTrue(t.sessions.current()!!.saveWallet(largestWallet()))
         lock()
-        assertEquals(largestWallet(), opened(MAIN).wallet())
+        val session = opened(MAIN)
+        assertEquals(largestWallet().metadata, session.metadata())
+        assertArrayEquals(largestWallet().entropy, session.entropy())
     }
 
     @Test
@@ -891,17 +892,17 @@ class VaultTest {
         val base = wallet("w")
         assertTrue(s.saveWallet(base))
         fun named(length: Int) = base.metadata.copy(name = "a".repeat(length))
-        val emptyName = VaultCrypto.body(base.copy(metadata = named(0))).size
+        val emptyName = VaultCrypto.body(StoredWallet(ByteArray(16), named(0))).size
         val fits = VaultCrypto.MAX_BODY - emptyName
-        assertEquals(VaultCrypto.MAX_BODY, VaultCrypto.body(base.copy(metadata = named(fits))).size)
+        assertEquals(VaultCrypto.MAX_BODY, VaultCrypto.body(StoredWallet(ByteArray(16), named(fits))).size)
 
         val before = t.bytes()
         assertFalse(s.updateMetadata(named(fits + 1)))
         assertArrayEquals(before, t.bytes())
-        assertEquals(base, s.wallet())
+        assertEquals(base.metadata, s.metadata())
         assertTrue(s.updateMetadata(named(fits)))
         lock()
-        assertEquals(fits, opened(MAIN).wallet()!!.metadata.name.length)
+        assertEquals(fits, opened(MAIN).metadata()!!.name.length)
     }
 
     // ---- 15. slot binding ---------------------------------------------------------------------

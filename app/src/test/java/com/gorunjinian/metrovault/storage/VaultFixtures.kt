@@ -10,12 +10,12 @@ import com.gorunjinian.metrovault.core.storage.DeviceKey
 import com.gorunjinian.metrovault.core.storage.DeviceKeyException
 import com.gorunjinian.metrovault.core.storage.KeyLostException
 import com.gorunjinian.metrovault.core.storage.KeyRefusedException
+import com.gorunjinian.metrovault.core.storage.Role
 import com.gorunjinian.metrovault.core.storage.StoredWallet
 import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.storage.VaultCrypto
 import com.gorunjinian.metrovault.core.storage.VaultFile
 import com.gorunjinian.metrovault.core.storage.VaultStore
-import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import java.io.File
 import java.io.IOException
@@ -208,6 +208,19 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         return (0 until VaultFile.SLOTS).firstOrNull { VaultCrypto.open(slotKey, f.aad(it), f.slot(it)) != null }
     }
 
+    /**
+     * Seals [body] into the slot [password] opens, as the main vault's: how a body this app no longer
+     * writes (a v1 JSON record, say) is put in a vault for the tests.
+     */
+    fun writeBody(password: String, body: ByteArray) {
+        val f = VaultFile.parse(bytes())!!
+        val index = slotOf(password)!!
+        val pre = KeyDerivation.pbkdf2(password.toCharArray(), f.salt, f.iterations)
+        val slotKey = VaultCrypto.slotKey(FakeDeviceKey.hmac(key.key!!, pre))
+        val payload = VaultCrypto.payload(Role.MAIN, body)!!
+        file.writeBytes(f.withSlot(index, VaultCrypto.seal(slotKey, f.aad(index), payload)).toBytes())
+    }
+
     fun resetCounts() {
         pbkdf2Calls.set(0)
         slotTrials.set(0)
@@ -234,13 +247,11 @@ const val DECOY = "test-decoy-pass-1"
 const val DURESS = "test-duress-pass-1"
 const val WRONG = "test-wrong-pass-1"
 
-private val TEST_MNEMONIC = (List(11) { "abandon" } + "about").joinToString(" ")
-
-/** A made-up wallet record (the test mnemonic; the seed bytes are filler). */
+/** A made-up wallet record: the test mnemonic's entropy (all zero), in a new array each time. */
 fun wallet(name: String, id: String = "id-$name"): StoredWallet = StoredWallet(
-    WalletKeys(keyId = "key-$name", mnemonic = TEST_MNEMONIC, bip39Seed = "00".repeat(64), fingerprint = "73c5da0a", label = "Key 1"),
+    ByteArray(16),
     WalletMetadata(
         id = id, name = name, derivationPath = "m/84'/0'/0'", masterFingerprint = "73c5da0a",
-        hasPassphrase = false, createdAt = 1L, keyIds = listOf("key-$name")
+        hasPassphrase = false, createdAt = 1L
     )
 )

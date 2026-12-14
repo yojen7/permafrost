@@ -10,7 +10,6 @@ import com.gorunjinian.metrovault.data.model.SigningResult
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtService
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.metrovault.core.util.hexToByteArray
 import fr.acinq.bitcoin.utils.Either
 
 /**
@@ -44,26 +43,6 @@ class BitcoinService {
     fun calculateFingerprint(mnemonicWords: List<String>, passphrase: String): String? =
         mnemonicService.calculateFingerprint(mnemonicWords, passphrase)
 
-    /**
-     * Calculates master fingerprint from a hex-encoded BIP39 seed.
-     * Used for calculating fingerprints from session seeds (after passphrase derivation).
-     *
-     * @param seedHex Hex-encoded 64-byte BIP39 seed
-     * @return 8-character hex fingerprint or null on error
-     */
-    fun calculateFingerprintFromSeed(seedHex: String): String? {
-        val seedBytes = try {
-            seedHex.hexToByteArray()
-        } catch (e: Exception) {
-            return null
-        }
-        return try {
-            fingerprint(seedBytes)
-        } finally {
-            seedBytes.fill(0)
-        }
-    }
-
     /** The master fingerprint of the BIP-39 [seed], which is only read; null on error. */
     fun fingerprint(seed: ByteArray): String? = try {
         val master = MasterKey.of(seed)
@@ -92,22 +71,6 @@ class BitcoinService {
             walletFromSeed(seed, derivationPath)
         } finally {
             seed.fill(0)
-        }
-    }
-
-    fun createWalletFromSeed(
-        seedHex: String,
-        derivationPath: String
-    ): DerivedWalletKeys? {
-        val seedBytes = try {
-            seedHex.hexToByteArray()
-        } catch (e: Exception) {
-            return null
-        }
-        return try {
-            walletFromSeed(seedBytes, derivationPath)
-        } finally {
-            seedBytes.fill(0)
         }
     }
 

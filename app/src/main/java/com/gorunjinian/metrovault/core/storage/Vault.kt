@@ -354,7 +354,12 @@ class Vault(
                         // Nothing on disk behind it. It keeps the duress password's check tag, so the
                         // prompts in the session take the password that was just typed
                         val stored = runCatching { standInWallet() }.getOrNull()
-                        val session = Open(-1, ByteArray(0), checkTag, Role.DURESS, VaultCrypto.body(stored), file.salt, file.iterations)
+                        val body = try {
+                            VaultCrypto.body(stored)
+                        } finally {
+                            stored?.entropy?.fill(0)
+                        }
+                        val session = Open(-1, ByteArray(0), checkTag, Role.DURESS, body, file.salt, file.iterations)
                         handedOver = true
                         if (sessions.open(session, afterWipe)) UnlockResult.Opened(session) else UnlockResult.Interrupted
                     }
@@ -534,11 +539,13 @@ class Vault(
     ) : VaultSession {
         @Volatile
         private var open = true
-        private var stored: StoredWallet? = VaultCrypto.wallet(body)
+        private var meta: WalletMetadata? = VaultCrypto.metadata(body)
 
         override val isOpen: Boolean get() = open
 
-        override fun wallet(): StoredWallet? = synchronized(fileLock) { if (open) stored else null }
+        override fun metadata(): WalletMetadata? = synchronized(fileLock) { if (open) meta else null }
+
+        override fun entropy(): ByteArray? = synchronized(fileLock) { if (open) VaultCrypto.entropy(body) else null }
 
         override fun hasWallet(): Boolean = synchronized(fileLock) { open && body.isNotEmpty() }
 
@@ -547,9 +554,14 @@ class Vault(
         }
 
         override fun updateMetadata(metadata: WalletMetadata): Boolean = synchronized(fileLock) {
-            val current = stored
-            open && current != null && current.metadata.id == metadata.id &&
-                persist(VaultCrypto.body(current.copy(metadata = metadata)))
+            val current = meta
+            if (!open || current == null || current.id != metadata.id) return false
+            val entropy = VaultCrypto.entropy(body) ?: return false
+            try {
+                persist(VaultCrypto.body(StoredWallet(entropy, metadata)))
+            } finally {
+                entropy.fill(0)
+            }
         }
 
         override fun deleteWallet(): Boolean = synchronized(fileLock) { open && persist(ByteArray(0)) }
@@ -580,7 +592,7 @@ class Vault(
             }
             body.fill(0)
             body = next
-            stored = VaultCrypto.wallet(next)
+            meta = VaultCrypto.metadata(next)
             return true
         }
 
@@ -690,7 +702,7 @@ class Vault(
             checkTag.fill(0)
             body.fill(0)
             body = ByteArray(0)
-            stored = null
+            meta = null
         }
     }
 }

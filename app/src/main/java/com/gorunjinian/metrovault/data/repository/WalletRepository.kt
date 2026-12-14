@@ -6,6 +6,7 @@ import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -26,7 +27,7 @@ class WalletRepository(
     /** Loads the open vault's wallet list: its one wallet, or none. */
     suspend fun loadWalletList(): Boolean = withContext(Dispatch.background) {
         val session = sessions.current() ?: return@withContext false
-        walletList.replaceAll(listOfNotNull(session.wallet()?.metadata))
+        walletList.replaceAll(listOfNotNull(session.metadata()))
         // The session can end while the list is read. Its close comes before the close listeners
         // that empty the list: a list put here after they ran sees it closed here, and goes
         if (!session.isOpen) {
@@ -46,25 +47,31 @@ class WalletRepository(
         withContext(Dispatch.background) {
             try {
                 val session = sessions.current() ?: return@withContext Pair(false, null)
-                val stored = session.wallet()?.takeIf { it.metadata.id == walletId }
+                val metadata = session.metadata()?.takeIf { it.id == walletId }
                     ?: return@withContext Pair(false, null)
-                val metadata = stored.metadata
 
                 // Use active account's derivation path
                 val derivationPath = metadata.getActiveDerivationPath()
 
                 // Which BIP39 seed: a wallet with a passphrase opens only from the session seed
-                // (mnemonic + the passphrase entered this visit, a copy zeroed here); one without,
-                // from the stored seed
-                val walletResult = if (metadata.hasPassphrase) {
-                    val seed = passphraseManager.sessionSeed(walletId) ?: return@withContext Pair(false, null)
-                    try {
-                        bitcoinService.walletFromSeed(seed, derivationPath)
-                    } finally {
-                        seed.fill(0)
-                    }
+                // (the entropy with the passphrase entered this visit); one without, from the
+                // stored entropy alone, derived here. Either is a copy, zeroed once the master
+                // key is made
+                val seed = if (metadata.hasPassphrase) {
+                    passphraseManager.sessionSeed(walletId)
                 } else {
-                    bitcoinService.createWalletFromSeed(stored.keys.bip39Seed, derivationPath)
+                    session.entropy()?.let { entropy ->
+                        try {
+                            Bip39Seed.seed(entropy, CharArray(0))
+                        } finally {
+                            entropy.fill(0)
+                        }
+                    }
+                } ?: return@withContext Pair(false, null)
+                val walletResult = try {
+                    bitcoinService.walletFromSeed(seed, derivationPath)
+                } finally {
+                    seed.fill(0)
                 } ?: return@withContext Pair(false, null)
 
                 // The seed must be this wallet's: another one would show another wallet's keys

@@ -4,6 +4,7 @@ import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.core.storage.StoredWallet
+import com.gorunjinian.metrovault.testdata.TestEntropy
 import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletMetadata
@@ -25,17 +26,26 @@ class PassphraseLockedMeanwhileTest {
 
     private val passphrase = "made-up passphrase"
     private val stored = WalletCreationManager.buildWallet(
-        BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, List(11) { "abandon" } + "about",
-        DerivationPaths.forNetwork(testnet = false), passphrase = passphrase, accountNumber = 0
+        BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
+        DerivationPaths.forNetwork(testnet = false), passphrase = passphrase.toCharArray(), accountNumber = 0
     )!!
 
     /** A session holding [stored], whose read can be the last thing before a lock. */
     private class Session(private val sessions: Sessions, private val stored: StoredWallet) : VaultSession {
         @Volatile
         private var open = true
+        /** Locks right after the key is read. */
         var lockAfterRead = false
+        /** Locks right after the wallet list (the metadata) is read. */
+        var lockAfterList = false
         override val isOpen get() = open
-        override fun wallet(): StoredWallet? = (if (open) stored else null).also {
+        override fun metadata(): WalletMetadata? = (if (open) stored.metadata else null).also {
+            if (lockAfterList) {
+                lockAfterList = false
+                sessions.close() // MainActivity.onPause -> emergencyWipe, as the passphrase is checked
+            }
+        }
+        override fun entropy(): ByteArray? = (if (open) stored.entropy.copyOf() else null).also {
             if (lockAfterRead) {
                 lockAfterRead = false
                 sessions.close() // MainActivity.onPause -> emergencyWipe, as the passphrase is checked
@@ -67,7 +77,7 @@ class PassphraseLockedMeanwhileTest {
         session.lockAfterRead = true
         assertEquals(
             PassphraseManager.LOCKED_MEANWHILE,
-            runBlocking { wallet.setSessionPassphrase(stored.metadata.id, passphrase) }
+            runBlocking { wallet.setSessionPassphrase(stored.metadata.id, passphrase.toCharArray()) }
         )
         assertNull(sessions.current())
     }
@@ -75,7 +85,7 @@ class PassphraseLockedMeanwhileTest {
     @Test
     fun withTheSessionOpenToTheEndItIsKept() {
         val (_, wallet, _) = opened()
-        assertNull(runBlocking { wallet.setSessionPassphrase(stored.metadata.id, passphrase) })
+        assertNull(runBlocking { wallet.setSessionPassphrase(stored.metadata.id, passphrase.toCharArray()) })
         assertFalse("the seed is kept", wallet.needsPassphraseInput(stored.metadata.id))
     }
 }

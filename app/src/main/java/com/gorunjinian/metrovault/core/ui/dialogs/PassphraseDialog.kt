@@ -29,10 +29,10 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
  * case; "Open" works only then. The state refuses a passphrase that gives another fingerprint
  * than the wallet's, and its next prompt says so ([PassphrasePromptState.Prompt.error]).
  *
- * The passphrase is copied out of the field once per pause in the typing and checked against
- * the rules on that copy. Only a passphrase they accept is made into the one String the domain
- * code takes, and that String is what "Open" hands over. It is dropped at the next change, at
- * "Open", and as the dialog goes, when the field is wiped too ([SecureDialog]).
+ * The passphrase is copied out of the field once per pause in the typing, as a `CharArray`, and
+ * checked against the rules on that copy; no String is made of it. The copy whose fingerprint is
+ * shown is the one "Open" hands over, to the prompt, which zeroes it. Any other copy is zeroed at
+ * the next change, and as the dialog goes, when the field is wiped too ([SecureDialog]).
  */
 class PassphraseDialog(
     context: Context,
@@ -45,7 +45,7 @@ class PassphraseDialog(
     private var pending: Job? = null
 
     // What the field held when it was last checked, while "Open" may send it; null otherwise
-    private var checked: String? = null
+    private var checked: CharArray? = null
 
     private val body = layoutInflater.inflate(R.layout.dialog_passphrase, null)
     private val field: SecureEditText = body.findViewById(R.id.passphrase_field)
@@ -89,28 +89,39 @@ class PassphraseDialog(
      */
     private fun recheck() {
         pending?.cancel()
-        checked = null
+        forget()
         positive.isEnabled = false
         if (field.length() == 0) fingerprintRow.visibility = View.INVISIBLE
         pending = scope.launch {
             delay(150)
             val chars = field.chars()
-            val refused = SeedTextRules.passphraseProblem(chars)
-            val typed = if (refused == null) String(chars) else null
-            chars.fill('\u0000')
-            problem.show(refused)
-            val gives = typed?.let { withContext(Dispatch.background) { state.fingerprint(prompt, it) } }
-            fingerprint.text = gives?.uppercase()
-            fingerprintRow.visibility = if (gives != null && !typed.isNullOrEmpty()) View.VISIBLE else View.INVISIBLE
-            if (gives != null) {
-                checked = typed
-                positive.isEnabled = true
+            var kept = false
+            try {
+                val refused = SeedTextRules.passphraseProblem(chars)
+                problem.show(refused)
+                val gives = if (refused == null) withContext(Dispatch.background) { state.fingerprint(prompt, chars) } else null
+                fingerprint.text = gives?.uppercase()
+                fingerprintRow.visibility = if (gives != null && chars.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+                if (gives != null) {
+                    checked = chars
+                    kept = true
+                    positive.isEnabled = true
+                }
+            } finally {
+                if (!kept) chars.fill('\u0000')
             }
         }
     }
 
+    /** Zeroes and drops the copy "Open" would send. */
+    private fun forget() {
+        checked?.fill('\u0000')
+        checked = null
+    }
+
     private fun open() {
         val passphrase = checked ?: return
+        // The prompt's from here on: it zeroes it
         checked = null
         positive.isEnabled = false
         state.confirm(passphrase)
@@ -118,7 +129,7 @@ class PassphraseDialog(
 
     override fun onStop() {
         scope.cancel()
-        checked = null
+        forget()
         super.onStop()
     }
 
