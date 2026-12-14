@@ -1,9 +1,19 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SignPolicy
+import fr.acinq.bitcoin.ByteVector64
+import fr.acinq.bitcoin.Crypto
 import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.PrivateKey
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.SigHash
+import fr.acinq.bitcoin.SigVersion
+import fr.acinq.bitcoin.psbt.Input
 import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.psbt.SignPsbtResult
+import fr.acinq.bitcoin.psbt.UpdateFailure
 import fr.acinq.bitcoin.utils.Either
+import fr.acinq.secp256k1.Secp256k1
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningResult
@@ -65,15 +75,19 @@ internal object PsbtSigner {
      *
      * @param scope Which inputs this session may sign, and with which keys: the open wallet's
      *   (`WalletSigningService.signSingleSig`)
+     * @param signInput What makes one input's signature: bitcoin-kmp's `Psbt.sign`. Only a test
+     *   passes another, to hand back a faulty signature.
      * @return the psbt with every input signed, or why nothing was signed: [SigningGate]'s
-     *   refusal, or the signing policy's or bitcoin-kmp's for an input they then declined. No
-     *   signature leaves the device unless every input has one.
+     *   refusal, the signing policy's or bitcoin-kmp's for an input they then declined, or a
+     *   signature that failed its check ([signatureVerifies]). No signature leaves the device
+     *   unless every input has one, and every one verifies.
      */
     internal fun signParsedPsbt(
         psbt: Psbt,
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
+        signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
     ): Either<SigningRefusal, Psbt> {
         val keys = when (val gate = SigningGate.check(psbt, masterPrivateKey, isTestnet, scope)) {
             is Either.Left -> return Either.Left(gate.value)
@@ -92,11 +106,40 @@ internal object PsbtSigner {
         var signed = psbt
         keys.forEachIndexed { index, key ->
             SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
-            signed = when (val result = signed.sign(key, index)) {
+            signed = when (val result = signInput(signed, key, index)) {
                 is Either.Right -> result.value.psbt
                 is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))
             }
         }
+        // Every signature is verified before any is released, as Bitcoin Core does (CKey::Sign): a
+        // faulty one, from a bad computation or a bad library, could give the key away or be
+        // worthless, and nothing else on this device would notice
+        val unverified = keys.indices.filter { index -> !signatureVerifies(psbt, signed, index, keys[index]) }
+        if (unverified.isNotEmpty()) {
+            return Either.Left(SigningRefusal.of(unverified.map { InputSigningRefusal.SignatureNotVerified(it) }))
+        }
         return Either.Right(signed)
     }
+
+    /**
+     * Whether input [index] of [signed] carries a signature by [key] that libsecp256k1 verifies
+     * (`secp256k1_ecdsa_verify`, which takes a low-S signature only) for that input of [unsigned],
+     * the PSBT the gate passed: an ECDSA signature in strict DER followed by the SIGHASH_ALL byte,
+     * over the BIP-143 hash of [unsigned]'s transaction for this input, whose script code is the
+     * key's P2PKH script and whose amount is the one [unsigned] declares, against [key]'s public
+     * key. The hash is worked out here again, from the PSBT as it was before signing, so a
+     * signature over any other transaction, amount or sighash type fails. Anything that can't be
+     * checked is a failure.
+     */
+    internal fun signatureVerifies(unsigned: Psbt, signed: Psbt, index: Int, key: PrivateKey): Boolean = runCatching {
+        val reviewed = unsigned.inputs[index] as? Input.WitnessInput.PartiallySignedWitnessInput ?: return false
+        val publicKey = key.publicKey()
+        val signature = signed.inputs[index].partialSigs[publicKey]?.toByteArray() ?: return false
+        if (signature.isEmpty() || signature.last() != SigHash.SIGHASH_ALL.toByte()) return false
+        val compact = Secp256k1.der2compact(signature.copyOfRange(0, signature.size - 1))
+        val hash = unsigned.global.tx.hashForSigning(
+            index, Script.pay2pkh(publicKey), SigHash.SIGHASH_ALL, reviewed.amount, SigVersion.SIGVERSION_WITNESS_V0
+        )
+        Crypto.verifySignature(hash, ByteVector64(compact), publicKey)
+    }.getOrDefault(false)
 }

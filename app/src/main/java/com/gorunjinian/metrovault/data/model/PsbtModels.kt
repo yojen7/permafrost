@@ -443,6 +443,23 @@ sealed class InputSigningRefusal {
                 "only signs with SIGHASH_ALL, which commits to the whole transaction, so it refused."
     }
 
+    /**
+     * The signature made for this input failed the check every signature gets before any is
+     * released (`PsbtSigner.signatureVerifies`). The fault is in the device or the app, not in the
+     * transaction; nothing was released.
+     */
+    data class SignatureNotVerified(override val inputIndex: Int) : InputSigningRefusal() {
+        override val detail: String
+            get() = "The signature made for this input didn't verify, so nothing was signed. That " +
+                "is a fault in this device or in Permafrost, not in the transaction: don't sign " +
+                "with this device until the cause is known."
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "The signatures made for these inputs didn't verify, so nothing was signed. That is a " +
+                "fault in this device or in Permafrost, not in the transaction: don't sign with " +
+                "this device until the cause is known."
+    }
+
     data class Other(
         override val inputIndex: Int,
         val reason: String,

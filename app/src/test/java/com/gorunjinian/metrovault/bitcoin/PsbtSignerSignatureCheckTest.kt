@@ -1,0 +1,301 @@
+package com.gorunjinian.metrovault.bitcoin
+
+import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.SigningRefusal
+import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
+import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.PrivateKey
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.psbt.SignPsbtResult
+import fr.acinq.bitcoin.psbt.UpdateFailure
+import fr.acinq.bitcoin.utils.Either
+import fr.acinq.secp256k1.Secp256k1
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.math.BigInteger
+
+/**
+ * Every signature is verified after it is made and before any is released
+ * (`PsbtSigner.signatureVerifies`): ECDSA verification by libsecp256k1 against the input's BIP-143
+ * hash, worked out again from the PSBT as it was before signing, and the input's public key. One
+ * that fails means nothing is released, for any input.
+ *
+ * The faults are made here, by a signer that stands in for bitcoin-kmp's `Psbt.sign` and spoils
+ * what it returns; the app has no such signer. On KAT kat-06 ([Kat06]) and on a two-input spend of
+ * the test mnemonic's mainnet wallet. Public test data only.
+ */
+class PsbtSignerSignatureCheckTest {
+
+    private val notVerified =
+        "The signature made for this input didn't verify, so nothing was signed. That is a fault in this " +
+            "device or in Permafrost, not in the transaction: don't sign with this device until the cause is known."
+
+    /** kat-06's input 0: the kit's signature for the key at m/84'/1'/0'/0/0. */
+    private val kat06Signature = ByteVector(
+        "3045022100e59fe1fe685269f0001f14d0dd7750d651b160658490a2c2408d4649e347f23a02205c05ea8cdf5b199e9419ff0b95a4c7b7c65c9afcf27d215547a2efbe844fef3d01"
+    )
+
+    /** The order of the secp256k1 group. */
+    private val n = BigInteger("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141", 16)
+
+    /**
+     * A signer that signs as bitcoin-kmp does, then replaces the signature it made for input
+     * [onInput] (every input when null) with [spoil]'s answer: another signature, or none (null).
+     */
+    private fun faultySigner(
+        onInput: Int? = null,
+        spoil: (signature: ByteVector, unsigned: Psbt, key: PrivateKey, index: Int) -> ByteVector?,
+    ): (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index ->
+        unsigned.sign(key, index).map { result ->
+            if (onInput != null && onInput != index) return@map result
+            val input = result.psbt.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
+            val publicKey = key.publicKey()
+            val spoiled = spoil(input.partialSigs.getValue(publicKey), unsigned, key, index)
+            val signatures = if (spoiled == null) input.partialSigs - publicKey else input.partialSigs + (publicKey to spoiled)
+            val inputs = result.psbt.inputs.toMutableList().also { it[index] = input.copy(partialSigs = signatures) }
+            SignPsbtResult(result.psbt.copy(inputs = inputs), spoiled ?: ByteVector.empty)
+        }
+    }
+
+    private fun signKat06(signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>) =
+        PsbtSigner.signParsedPsbt(Kat06.psbt, Kat06.master, isTestnet = true, scope = Kat06.scope, signInput = signer)
+
+    private fun assertNothingReleased(label: String, result: Either<SigningRefusal, Psbt>, inputs: List<Int> = listOf(0)) {
+        assertTrue("$label: a signature was released: $result", result is Either.Left)
+        val refusal = (result as Either.Left).value
+        assertEquals(label, inputs.map { InputSigningRefusal.SignatureNotVerified(it) }, refusal.inputs)
+        if (inputs == listOf(0)) assertEquals(label, "Input #0: $notVerified", refusal.message)
+    }
+
+    /** [signature] (DER and a sighash byte) with its S replaced by the group order less S: the same signature, in its high-S form. */
+    private fun highS(signature: ByteVector): ByteVector {
+        val bytes = signature.toByteArray()
+        val compact = Secp256k1.der2compact(bytes.copyOfRange(0, bytes.size - 1))
+        val s = n.subtract(BigInteger(1, compact.copyOfRange(32, 64))).toByteArray()
+        val s32 = ByteArray(32)
+        val significant = s.dropWhile { it == 0.toByte() }.toByteArray()
+        significant.copyInto(s32, 32 - significant.size)
+        return ByteVector(Secp256k1.compact2der(compact.copyOfRange(0, 32) + s32) + bytes.last())
+    }
+
+    // ==================== A sound signature ====================
+
+    @Test
+    fun kat06StillSignsWithTheKitsSignature() {
+        val signed = (Kat06.sign(Kat06.psbt) as Either.Right).value
+        assertEquals(mapOf(Kat06.key(0, 0) to kat06Signature), signed.inputs[0].partialSigs)
+        assertEquals(KatKit.case("kat-06").signedPsbt, Kat06.write(signed))
+    }
+
+    @Test
+    fun theKitsSignatureVerifiesAndASignerThatSpoilsNothingSigns() {
+        val signed = (signKat06(faultySigner { signature, _, _, _ -> signature }) as Either.Right).value
+        assertEquals(mapOf(Kat06.key(0, 0) to kat06Signature), signed.inputs[0].partialSigs)
+        val key = Kat06.master.derivePrivateKey(Kat06.accountPath.append(listOf(0L, 0L))).privateKey
+        assertTrue(PsbtSigner.signatureVerifies(Kat06.psbt, signed, 0, key))
+        // Not with another key of the wallet, and not on the unsigned PSBT
+        val otherKey = Kat06.master.derivePrivateKey(Kat06.accountPath.append(listOf(0L, 1L))).privateKey
+        assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, signed, 0, otherKey))
+        assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, Kat06.psbt, 0, key))
+    }
+
+    // ==================== A faulty one ====================
+
+    @Test
+    fun aSignatureWithOneBitFlippedIsRefused() {
+        // Every bit of S's last byte and of R's: still DER, no longer this signature. The kit's
+        // signature is 30 45, 02 21 00 <R, 32 bytes>, 02 20 <S, 32 bytes>, then the sighash byte
+        assertEquals(72, kat06Signature.size())
+        for (at in listOf(70, 36)) {
+            for (bit in 0..7) {
+                val result = signKat06(faultySigner { signature, _, _, _ ->
+                    val bytes = signature.toByteArray()
+                    bytes[at] = (bytes[at].toInt() xor (1 shl bit)).toByte()
+                    ByteVector(bytes)
+                })
+                assertNothingReleased("byte $at, bit $bit", result)
+            }
+        }
+    }
+
+    @Test
+    fun aSignatureByAnotherKeyIsRefused() {
+        val otherKey = Kat06.master.derivePrivateKey(Kat06.accountPath.append(listOf(0L, 1L))).privateKey
+        val result = signKat06(faultySigner { _, unsigned, key, index ->
+            // A sound signature of the same hash by the wrong key, filed under the right one
+            val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
+            ByteVector(
+                unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 1, input.amount, 1, otherKey)
+            )
+        })
+        assertNothingReleased("another key", result)
+    }
+
+    @Test
+    fun aSignatureOverAnotherTransactionIsRefused() {
+        val result = signKat06(faultySigner { _, unsigned, key, index ->
+            // The same key and input, but the payment is 1 sat larger
+            val tx = unsigned.global.tx
+            val outputs = tx.txOut.toMutableList().also { it[0] = it[0].copy(amount = Satoshi(it[0].amount.toLong() + 1)) }
+            val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
+            ByteVector(tx.copy(txOut = outputs).signInput(index, Script.pay2pkh(key.publicKey()), 1, input.amount, 1, key))
+        })
+        assertNothingReleased("another transaction", result)
+    }
+
+    @Test
+    fun aSignatureOverAnotherAmountIsRefused() {
+        val result = signKat06(faultySigner { _, unsigned, key, index ->
+            val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
+            val amount = Satoshi(input.amount.toLong() + 1)
+            ByteVector(unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 1, amount, 1, key))
+        })
+        assertNothingReleased("another amount", result)
+    }
+
+    @Test
+    fun aSignatureWithAnotherSighashTypeIsRefused() {
+        // The right DER signature under a byte that says SIGHASH_ALL|ANYONECANPAY, and a sound
+        // signature that really is of that type
+        assertNothingReleased("the byte alone", signKat06(faultySigner { signature, _, _, _ ->
+            val bytes = signature.toByteArray()
+            bytes[bytes.size - 1] = 0x81.toByte()
+            ByteVector(bytes)
+        }))
+        assertNothingReleased("signed as ANYONECANPAY", signKat06(faultySigner { _, unsigned, key, index ->
+            val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
+            ByteVector(unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 0x81, input.amount, 1, key))
+        }))
+    }
+
+    @Test
+    fun theSameSignatureInItsHighSFormIsRefused() {
+        assertNothingReleased("high S", signKat06(faultySigner { signature, _, _, _ -> highS(signature) }))
+    }
+
+    @Test
+    fun aSignatureThatIsNotDerIsRefused() {
+        for ((label, spoiled) in listOf(
+            "empty" to ByteVector.empty,
+            "the sighash byte alone" to ByteVector("01"),
+            "64 raw bytes and the sighash byte" to ByteVector(ByteArray(64) { 0x11 } + byteArrayOf(1)),
+            "DER cut short" to ByteVector(kat06Signature.toByteArray().copyOfRange(0, 40) + byteArrayOf(1)),
+            "DER with a byte added" to ByteVector(kat06Signature.toByteArray().copyOfRange(0, 71) + byteArrayOf(0, 1)),
+        )) {
+            assertNothingReleased(label, signKat06(faultySigner { _, _, _, _ -> spoiled }))
+        }
+    }
+
+    @Test
+    fun aSignerThatReturnsNoSignatureIsRefused() {
+        assertNothingReleased("no signature", signKat06(faultySigner { _, _, _, _ -> null }))
+    }
+
+    // ==================== Several inputs: all or nothing ====================
+
+    private val master = DeterministicWallet.generate(
+        MnemonicCode.toSeed(
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
+            ""
+        )
+    )
+    private val path = "m/84'/0'/0'"
+    private val accountPath = KeyPath(path)
+    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+
+    private fun key(index: Long) = master.derivePrivateKey(accountPath.append(listOf(0L, index)))
+
+    /** Two coins of the mainnet wallet (receive addresses 0 and 1, 60,000 sat each, with their previous transactions) paying 100,000 sat. */
+    private val twoInputs: Psbt = run {
+        val prevTxs = listOf(0L, 1L).map { index ->
+            Transaction(
+                2,
+                listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0xffffffffL), ByteVector(byteArrayOf(index.toByte())), 0xffffffffL)),
+                listOf(TxOut(Satoshi(60_000), Script.pay2wpkh(key(index).publicKey))),
+                0
+            )
+        }
+        val inputs = prevTxs.mapIndexed { index, prevTx ->
+            Input.WitnessInput.PartiallySignedWitnessInput(
+                prevTx.txOut[0], prevTx, null, emptyMap(),
+                mapOf(key(index.toLong()).publicKey to KeyPathWithMaster(fingerprint, accountPath.append(listOf(0L, index.toLong())))),
+                null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+            )
+        }
+        val payee = Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey)
+        val tx = Transaction(2, prevTxs.map { TxIn(OutPoint(it, 0L), ByteVector.empty, 0xfffffffdL) }, listOf(TxOut(Satoshi(100_000), payee)), 0)
+        Psbt(Global(0, tx, emptyList(), emptyList()), inputs, listOf(Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList())))
+    }
+
+    private fun signTwoInputs(signer: ((Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>)? = null): Either<SigningRefusal, Psbt> {
+        val scope = WalletSigningService.singleSigScope(path)
+        return if (signer == null) {
+            PsbtSigner.signParsedPsbt(twoInputs, master, isTestnet = false, scope = scope)
+        } else {
+            PsbtSigner.signParsedPsbt(twoInputs, master, isTestnet = false, scope = scope, signInput = signer)
+        }
+    }
+
+    private val flipLastBit: (ByteVector, Psbt, PrivateKey, Int) -> ByteVector? = { signature, _, _, _ ->
+        val bytes = signature.toByteArray()
+        bytes[bytes.size - 2] = (bytes[bytes.size - 2].toInt() xor 1).toByte()
+        ByteVector(bytes)
+    }
+
+    @Test
+    fun twoSoundSignaturesAreReleased() {
+        val signed = (signTwoInputs() as Either.Right).value
+        assertEquals(listOf(1, 1), signed.inputs.map { it.partialSigs.size })
+    }
+
+    @Test
+    fun oneFaultySignatureOfTwoReleasesNeither() {
+        for (faulty in listOf(0, 1)) {
+            val result = signTwoInputs(faultySigner(onInput = faulty, spoil = flipLastBit))
+            assertNothingReleased("input $faulty", result, inputs = listOf(faulty))
+            assertEquals("Input #$faulty: $notVerified", (result as Either.Left).value.message)
+        }
+    }
+
+    @Test
+    fun twoFaultySignaturesAreNamedTogether() {
+        val result = signTwoInputs(faultySigner(spoil = flipLastBit))
+        assertNothingReleased("both", result, inputs = listOf(0, 1))
+        assertEquals(
+            "Inputs #0 and #1: The signatures made for these inputs didn't verify, so nothing was signed. That is a " +
+                "fault in this device or in Permafrost, not in the transaction: don't sign with this device until the " +
+                "cause is known.",
+            (result as Either.Left).value.message
+        )
+    }
+
+    @Test
+    fun theSignaturesOfTwoInputsSwappedAreRefused() {
+        // Each a sound signature by the right key, for the other input's hash
+        val result = signTwoInputs(faultySigner { _, unsigned, key, index ->
+            val other = 1 - index
+            val input = unsigned.inputs[other] as Input.WitnessInput.PartiallySignedWitnessInput
+            ByteVector(unsigned.global.tx.signInput(other, Script.pay2pkh(key.publicKey()), 1, input.amount, 1, key))
+        })
+        assertNothingReleased("swapped", result, inputs = listOf(0, 1))
+    }
+}
