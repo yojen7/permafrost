@@ -19,7 +19,8 @@ import org.junit.Test
 /**
  * Opening a wallet derives its keys from the session's record, and the session can end meanwhile
  * (every pause locks the app). The lock's listeners empty what Wallet holds; a wallet derived across
- * the lock must not be kept after them, with its keys, for the next session to find.
+ * the lock must not be kept after them, with its keys, for the next session to find, and neither
+ * must a wallet list read across it.
  */
 class LateWalletLoadTest {
 
@@ -69,6 +70,20 @@ class LateWalletLoadTest {
         assertNull(sessions.current())
         assertNull(wallet.getActiveWalletState())
         assertFalse("no state kept for the wallet", wallet.setActiveWallet(stored.metadata.id))
+    }
+
+    @Test
+    fun `a wallet list whose session ends while it loads is not kept`() {
+        val sessions = Sessions()
+        val wallet = Wallet(sessions)
+        val session = Session(sessions, stored)
+        assertTrue(sessions.open(session, sessions.generation()))
+        // The close comes after the list is read and before it is put in place: the close
+        // listeners have emptied the list by then, and what is put there after them must go too
+        session.lockAfterRead = true
+        assertFalse(runBlocking { wallet.loadWalletList() })
+        assertNull(sessions.current())
+        assertTrue("no wallet listed after the session closed", wallet.wallets.value.isEmpty())
     }
 
     @Test

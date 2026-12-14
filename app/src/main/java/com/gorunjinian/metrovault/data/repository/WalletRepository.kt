@@ -27,6 +27,12 @@ class WalletRepository(
     suspend fun loadWalletList(): Boolean = withContext(Dispatchers.IO) {
         val session = sessions.current() ?: return@withContext false
         walletList.replaceAll(listOfNotNull(session.wallet()?.metadata))
+        // The session can end while the list is read. Its close comes before the close listeners
+        // that empty the list: a list put here after they ran sees it closed here, and goes
+        if (!session.isOpen) {
+            walletList.clear()
+            return@withContext false
+        }
         true
     }
 
