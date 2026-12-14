@@ -119,11 +119,17 @@ private val BEYOND_THE_BOUND =
         "branch (#0 to #${WalletConstants.SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
         "far for these coins, so it refused."
 
+/** What every refusal of an output that is not an address ends with: what Permafrost does pay. */
+private const val ONLY_FIVE_ADDRESS_TYPES =
+    "Permafrost pays only the five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and P2TR), so it refused."
+
 /**
- * Why Permafrost won't sign a transaction because of one of its outputs: an output the PSBT passes
- * off as this wallet's, or one that pays this wallet where no wallet will look, decided as the
- * review decides it (`PsbtOutputClassifier`), so the review's flag on an output and the refusal
- * always agree.
+ * Why Permafrost won't sign a transaction because of one of its outputs:
+ * - an output that is not one of the five address types (`OutputAddressRule`): its coins could be
+ *   taken by anyone, or lost. The review shows no address for such an output;
+ * - an output the PSBT passes off as this wallet's, or one that pays this wallet where no wallet
+ *   will look, decided as the review decides it (`PsbtOutputClassifier`), so the review's flag on
+ *   an output and the refusal always agree.
  *
  * Like [InputSigningRefusal]: an index-free [detail], [message] for one output, and [describe] for
  * a list, one paragraph per distinct reason naming every output it applies to.
@@ -177,6 +183,109 @@ sealed class OutputSigningRefusal {
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
             "These outputs pay this wallet at addresses such as $address. $BEYOND_THE_BOUND"
+    }
+
+    /**
+     * A version 1 witness program that is not 32 bytes long: it has a Taproot output's version, and
+     * its bech32m encoding starts `bc1p` like a Taproot address, but only a 32-byte program is
+     * Taproot (BIP-341). No rule protects any other length, so anyone can spend it; miners have.
+     *
+     * @property programSize the program's length in bytes, 2 to 40 and not 32
+     */
+    data class TaprootWrongLength(
+        override val outputIndex: Int,
+        val programSize: Int,
+    ) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "This output is not a Taproot address, though it starts like one: it holds " +
+                "$programSize bytes where a Taproot address holds exactly 32. Anyone can take coins " +
+                "sent to it. $ONLY_FIVE_ADDRESS_TYPES"
+
+        override val groupKey: String get() = "taproot length"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs are not Taproot addresses, though they start like one: they don't hold " +
+                "exactly 32 bytes, as a Taproot address does. Anyone can take coins sent to them. " +
+                ONLY_FIVE_ADDRESS_TYPES
+    }
+
+    /**
+     * A witness program of [version] 2 to 16, whatever its length: no soft fork has given these
+     * versions rules, so anyone can spend it.
+     */
+    data class FutureSegwitVersion(
+        override val outputIndex: Int,
+        val version: Int,
+    ) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "This output pays a segwit version $version address, a kind Bitcoin has no rules " +
+                "for yet. Until it has, anyone can take coins sent to it. $ONLY_FIVE_ADDRESS_TYPES"
+
+        override val groupKey: String get() = "future segwit version"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs pay segwit addresses of versions Bitcoin has no rules for yet, such as " +
+                "version $version. Until it has, anyone can take coins sent to them. $ONLY_FIVE_ADDRESS_TYPES"
+    }
+
+    /**
+     * A version 0 witness program that is not 20 or 32 bytes long: BIP-141 makes it unspendable.
+     *
+     * @property programSize the program's length in bytes
+     */
+    data class SegwitWrongLength(
+        override val outputIndex: Int,
+        val programSize: Int,
+    ) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "This output looks like a native segwit address but is not one: it holds " +
+                "$programSize bytes where such an address holds 20 or 32. No one can ever spend " +
+                "coins sent to it, so they would be lost. $ONLY_FIVE_ADDRESS_TYPES"
+
+        override val groupKey: String get() = "segwit length"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs look like native segwit addresses but are not: they don't hold 20 or 32 " +
+                "bytes, as such an address does. No one can ever spend coins sent to them, so they " +
+                "would be lost. $ONLY_FIVE_ADDRESS_TYPES"
+    }
+
+    /**
+     * A script with the shape of an address's script but other bytes: a standard template written
+     * with a longer push than it needs. The address it resembles is not where its coins go.
+     */
+    data class AddressLookalike(override val outputIndex: Int) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "This output pays a script that looks like an address but is not one, so its " +
+                "coins would not go to that address: anyone could take them, or they could be lost. " +
+                ONLY_FIVE_ADDRESS_TYPES
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs pay scripts that look like addresses but are not, so their coins would " +
+                "not go to those addresses: anyone could take them, or they could be lost. " +
+                ONLY_FIVE_ADDRESS_TYPES
+    }
+
+    /** A data output: a script that starts with `OP_RETURN`, which nothing can spend, whatever its amount. */
+    data class DataOutput(override val outputIndex: Int) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "This output carries data (OP_RETURN) and pays no address. Any coins sent to it " +
+                "are lost. $ONLY_FIVE_ADDRESS_TYPES"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs carry data (OP_RETURN) and pay no address. Any coins sent to them are " +
+                "lost. $ONLY_FIVE_ADDRESS_TYPES"
+    }
+
+    /** Any other script with no address: a bare script, such as bare multisig, a bare public key or `OP_TRUE`. */
+    data class NoAddress(override val outputIndex: Int) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "This output pays a bare script, not an address. Its coins could be taken by " +
+                "anyone, or lost. $ONLY_FIVE_ADDRESS_TYPES"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs pay bare scripts, not addresses. Their coins could be taken by anyone, " +
+                "or lost. $ONLY_FIVE_ADDRESS_TYPES"
     }
 
     companion object {

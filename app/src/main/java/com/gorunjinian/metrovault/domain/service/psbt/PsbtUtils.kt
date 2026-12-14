@@ -84,12 +84,14 @@ internal object PsbtUtils {
         describeScript(txOut.publicKeyScript, chainHash)
 
     /**
-     * What the review shows for an output [script]: its address when that address pays exactly
-     * these bytes ([OutputScripts.addressOf]). Every witness program has one, except a version 0
-     * program that is not 20 or 32 bytes long. A script that would pass for an address but has none
-     * ([OutputScripts.isLookalike]), such as `OP_0 OP_PUSHDATA1 0x14 <20 bytes>` (not a witness
-     * program: anyone can spend it), is shown as a non-standard script with its bytes, never as the
-     * address it resembles. A script with no address at all is "Unknown".
+     * What the review shows for an output [script]: its address when it is one of the five address
+     * types and that address pays exactly these bytes ([OutputScripts.addressOf]). A script that
+     * would pass for an address but has none ([OutputScripts.isLookalike]) is shown as a
+     * non-standard script with its bytes, never as the address it resembles: a witness program
+     * that is not P2WPKH, P2WSH or P2TR, such as one of version 1 and 20 bytes (anyone can spend
+     * it), whose bech32 encoding would read `bc1p…`, and a template written with a longer push,
+     * such as `OP_0 OP_PUSHDATA1 0x14 <20 bytes>`. Any other script is "Unknown". The signing gate
+     * refuses a transaction with an output that has no address (`OutputAddressRule`).
      */
     fun describeScript(script: ByteVector, chainHash: BlockHash): String =
         OutputScripts.addressOf(script, chainHash)

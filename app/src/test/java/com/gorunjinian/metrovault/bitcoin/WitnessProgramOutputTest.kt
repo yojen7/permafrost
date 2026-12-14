@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.OutputSigningRefusal
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
@@ -41,12 +41,15 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 
 /**
  * A witness program is decided by its bytes, as BIP-141 defines it: `OP_0` or `OP_1`..`OP_16`,
- * then one direct push of 2 to 40 bytes, and nothing else. Each has its BIP-173/BIP-350 address,
- * including versions and lengths no soft fork defines yet, which BIP-350 has wallets accept as
- * recipients: those are shown with their address and signed, and are never the wallet's own. A
- * version 0 program that is not 20 or 32 bytes long has no address and can never be spent
- * (BIP-141), so it is refused. A script that is not exactly a witness program never gets one's
- * address. Addresses are BIP-350's test vectors where it has one.
+ * then one direct push of 2 to 40 bytes, and nothing else. Three kinds are addresses Permafrost
+ * shows and pays: P2WPKH and P2WSH (version 0, 20 and 32 bytes) and P2TR (version 1, exactly 32
+ * bytes). Every other one has a BIP-173/BIP-350 encoding too, which reads like an address, but no
+ * rule protects its coins: anyone can spend a version 1 program of another length or a program of
+ * version 2 to 16, and no one can ever spend a version 0 program that is not 20 or 32 bytes long
+ * (BIP-141). Those are shown as non-standard scripts, never as an address, and refused. Addresses
+ * are still read back for every version and length (`OutputScripts.scriptOf`). A script that is
+ * not exactly a witness program never gets one's address. Addresses are BIP-350's test vectors
+ * where it has one.
  */
 class WitnessProgramOutputTest {
 
@@ -108,10 +111,16 @@ class WitnessProgramOutputTest {
     private fun widened(script: ByteArray) = byteArrayOf(script[0], 0x4c) + script.copyOfRange(1, script.size)
 
     @Test
-    fun everyBip350AddressIsShownForItsScript() {
+    fun aBip350AddressIsShownForItsScriptOnlyWhenItIsOneOfTheAddressTypes() {
+        var addresses = 0
         for ((address, script) in bip350Valid) {
-            assertEquals(script, address.lowercase(), shown(bytes(script), networkOf(address)))
+            // P2WPKH, P2WSH and P2TR: version 0 with 20 or 32 bytes, version 1 with 32
+            val isAnAddressType = script.startsWith("0014") || script.startsWith("0020") || script.startsWith("5120")
+            val expected = if (isAnAddressType) address.lowercase() else "Non-standard script: $script"
+            assertEquals(script, expected, shown(bytes(script), networkOf(address)))
+            if (isAnAddressType) addresses++
         }
+        assertEquals(5, addresses)
     }
 
     @Test
@@ -127,19 +136,26 @@ class WitnessProgramOutputTest {
     }
 
     @Test
-    fun undefinedWitnessProgramsAreShownWithTheirAddress() {
+    fun undefinedWitnessProgramsAreNeverShownWithTheirAddress() {
         for ((address, script) in undefined) {
-            assertEquals(script, address, shown(bytes(script)))
-            assertEquals(script, address, OutputScripts.addressOf(ByteVector(script), mainnet))
+            assertEquals(address, "Non-standard script: $script", shown(bytes(script)))
+            assertNull(address, OutputScripts.addressOf(ByteVector(script), mainnet))
+            // The address still reads back to the script: it is a valid encoding, of no address type
+            assertEquals(address, ByteVector(script), OutputScripts.scriptOf(address, mainnet))
         }
     }
 
     @Test
-    fun undefinedWitnessProgramsAreSigned() {
-        for ((address, script) in undefined) {
-            val result = sign(signingPsbt(payee, change, bytes(script)))
-            assertTrue("$address: $result", result is Either.Right)
-            assertTrue(address, (result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
+    fun undefinedWitnessProgramsAreRefused() {
+        val expected = listOf(
+            OutputSigningRefusal.TaprootWrongLength(2, 40),
+            OutputSigningRefusal.FutureSegwitVersion(2, 16),
+            OutputSigningRefusal.TaprootWrongLength(2, 20),
+            OutputSigningRefusal.FutureSegwitVersion(2, 2),
+        )
+        for ((index, case) in undefined.withIndex()) {
+            val (address, script) = case
+            assertEquals(address, listOf(expected[index]), refusals(signingPsbt(payee, change, bytes(script))))
         }
     }
 
@@ -148,10 +164,15 @@ class WitnessProgramOutputTest {
         for (length in listOf(2, 16, 25, 40)) {
             val script = byteArrayOf(0x00, length.toByte()) + ByteArray(length) { 5 }
             assertEquals("$length bytes", "Non-standard script: ${script.hex()}", shown(script))
+            val refusal = refusals(signingPsbt(payee, script)).single()
+            assertEquals("$length bytes", OutputSigningRefusal.SegwitWrongLength(1, length), refusal)
             assertEquals(
                 "$length bytes",
-                "output #1 pays a version 0 witness program of the wrong length, which no one can ever spend",
-                (refusals(signingPsbt(payee, script)).single() as InputSigningRefusal.Other).reason
+                "Output #1: This output looks like a native segwit address but is not one: it holds $length bytes " +
+                    "where such an address holds 20 or 32. No one can ever spend coins sent to it, so they would be " +
+                    "lost. Permafrost pays only the five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and " +
+                    "P2TR), so it refused.",
+                refusal.message
             )
         }
     }
@@ -160,11 +181,7 @@ class WitnessProgramOutputTest {
     fun aWitnessProgramWithAWiderPushIsStillRefused() {
         for ((label, script) in listOf("v1, 40 bytes" to widened(v1Of40), "v16, 2 bytes" to widened(v16Of2))) {
             assertEquals(label, "Non-standard script: ${script.hex()}", shown(script))
-            assertEquals(
-                label,
-                "output #1 pays a script that looks like an address but is not one",
-                (refusals(signingPsbt(payee, script)).single() as InputSigningRefusal.Other).reason
-            )
+            assertEquals(label, listOf(OutputSigningRefusal.AddressLookalike(1)), refusals(signingPsbt(payee, script)))
         }
     }
 
@@ -243,10 +260,12 @@ class WitnessProgramOutputTest {
         psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
-    private fun refusals(psbt: Psbt): List<InputSigningRefusal> {
+    private fun refusals(psbt: Psbt): List<OutputSigningRefusal> {
         val result = sign(psbt)
         assertTrue("a signature was released: $result", result is Either.Left)
-        return (result as Either.Left).value.inputs
+        val refusal = (result as Either.Left).value
+        assertTrue("refused for its inputs: $refusal", refusal.inputs.isEmpty())
+        return refusal.outputs
     }
 
     /** The review's rows and "Sending" for [psbt], as `Wallet.classifyPsbtOutputs` and the view model work them out. */

@@ -26,8 +26,9 @@ import fr.acinq.bitcoin.utils.Either
  * 4. keys of this seed for the other network ([networkRefusal]);
  * 5. each input: already finalized, not a coin of this wallet, or a sighash type other than
  *    SIGHASH_ALL;
- * 6. each output: one the PSBT passes off as this wallet's, or one that pays this wallet past the
- *    address index bound ([outputRefusals]);
+ * 6. each output ([outputRefusals]): one that is not one of the five address types
+ *    ([OutputAddressRule]), one the PSBT passes off as this wallet's, or one that pays this wallet
+ *    past the address index bound;
  * 7. a transaction that can never be valid ([TransactionValidity]);
  * 8. a transaction of several inputs without every previous transaction ([FeeVerification]).
  *
@@ -98,25 +99,32 @@ internal object SigningGate {
     }
 
     /**
-     * The outputs of [psbt] that stop signing, decided as the review flags them
-     * ([PsbtOutputClassifier.ownership], with the same `Psbt.verifyOutput` against the same
-     * [account], and the same gap scan): an output whose derivation entry names this seed's key but
-     * which pays no address of this wallet, and one that pays this wallet at an address index at or
-     * past [AddressIndexBound].
+     * The outputs of [psbt] that stop signing, each with its one reason, in output order.
+     *
+     * First, an output that is not one of the five address types ([OutputAddressRule]): its coins
+     * could be taken by anyone, or lost. That is decided from the script's bytes alone, and it is
+     * the reason given for such an output whatever the PSBT says about it.
+     *
+     * Then, decided as the review flags them ([PsbtOutputClassifier.ownership], with the same
+     * `Psbt.verifyOutput` against the same [account], and the same gap scan): an output whose
+     * derivation entry names this seed's key but which pays no address of this wallet, and one that
+     * pays this wallet at an address index at or past [AddressIndexBound].
      *
      * The scan is run, in one pass, only for the outputs whose answer it can change: those whose
      * entry names a key of this seed that doesn't derive the output. An output with no such entry is
-     * never refused (the scan would place it below the address index bound, or not at all), so it is
-     * not scanned; a Sparrow PSBT has no output of the other kind, and so costs no scan here.
+     * never refused by it (the scan would place it below the address index bound, or not at all), so
+     * it is not scanned; a Sparrow PSBT has no output of the other kind, and so costs no scan here.
      */
     internal fun outputRefusals(psbt: Psbt, account: SingleSigAccount, scope: SingleSigSigningScope): List<OutputSigningRefusal> {
         // The transaction's outputs, the list the review walks, not the PSBT's output maps
         val scripts = psbt.global.tx.txOut.map { it.publicKeyScript }
+        val notAddresses = scripts.mapIndexed { index, script -> OutputAddressRule.refusal(index, script) }
         val proofs = scripts.indices.map { psbt.verifyOutput(it, account) }
         val claimed = proofs.indices.filter { proofs[it] is OutputOwnership.Mismatch }.map { scripts[it] }.toSet()
         val placed = if (claimed.isEmpty()) emptyMap() else scope.place(claimed, account)
         return proofs.mapIndexedNotNull { index, proof ->
-            PsbtOutputClassifier.refusal(index, PsbtOutputClassifier.ownership(proof) { placed[scripts[index]] })
+            notAddresses[index]
+                ?: PsbtOutputClassifier.refusal(index, PsbtOutputClassifier.ownership(proof) { placed[scripts[index]] })
         }
     }
 

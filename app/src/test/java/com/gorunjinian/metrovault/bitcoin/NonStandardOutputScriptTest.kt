@@ -137,20 +137,24 @@ class NonStandardOutputScriptTest {
     }
 
     @Test
-    fun aPayToAnchorOutputIsShownAsItsAddress() {
-        // A 2-byte witness program of version 1, shown as its address like any other
+    fun aPayToAnchorOutputIsNotShownAsAnAddress() {
+        // A 2-byte witness program of version 1, which anyone can spend: its bech32m encoding
+        // (bc1pfeessrawgf, tb1pfees9rn5nz) reads like a Taproot address, and is never shown
         val anchor = byteArrayOf(0x51, 0x02, 0x4e, 0x73)
-        assertEquals("bc1pfeessrawgf", shown(anchor))
-        assertEquals("tb1pfees9rn5nz", PsbtUtils.extractAddressFromOutput(TxOut(Satoshi(1), anchor), BitcoinUtils.getChainHash(true)))
-        // The same program with a wider push is not pay-to-anchor
+        assertEquals("Non-standard script: 51024e73", shown(anchor))
+        assertEquals(
+            "Non-standard script: 51024e73",
+            PsbtUtils.extractAddressFromOutput(TxOut(Satoshi(1), anchor), BitcoinUtils.getChainHash(true))
+        )
+        // Nor is the same program with a wider push
         assertEquals("Non-standard script: 514c024e73", shown(widenPush(anchor, 1)))
     }
 
     @Test
-    fun aVersion2WitnessProgramOf32BytesIsShownAsItsAddress() {
-        // The shape of BIP-360's P2MR output
+    fun aVersion2WitnessProgramOf32BytesIsNotShownAsAnAddress() {
+        // The shape of BIP-360's P2MR output, bc1zpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyys9r6a40
         val v2 = byteArrayOf(0x52, 0x20) + ByteArray(32) { 9 }
-        assertEquals("bc1zpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyys9r6a40", shown(v2))
+        assertEquals("Non-standard script: 5220" + "09".repeat(32), shown(v2))
     }
 
     @Test

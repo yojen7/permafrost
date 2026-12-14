@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.data.model.InputSigningRefusal
+import com.gorunjinian.metrovault.data.model.OutputSigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.ByteVector
@@ -36,7 +36,8 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
  * No signature for a transaction with an output whose script only looks like an address's: a
  * standard template written with a longer push than it needs, such as
  * `OP_0 OP_PUSHDATA1 0x14 <hash160>`. It is not a witness program, so anyone can spend it, and the
- * address it resembles is not where its coins go. No honest wallet pays such a script.
+ * address it resembles is not where its coins go. No honest wallet pays such a script. It is one of
+ * the outputs that are not an address (`OutputAddressRule`; the rest are in `OutputAddressRuleTest`).
  */
 class PsbtSignerLookalikeOutputTest {
 
@@ -94,20 +95,24 @@ class PsbtSignerLookalikeOutputTest {
         psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
-    private fun refusals(psbt: Psbt): List<InputSigningRefusal> {
+    private fun refusals(psbt: Psbt): List<OutputSigningRefusal> {
         val result = sign(psbt)
         assertTrue("a signature was released: $result", result is Either.Left)
-        return (result as Either.Left).value.inputs
+        val refusal = (result as Either.Left).value
+        assertTrue("refused for its inputs: $refusal", refusal.inputs.isEmpty())
+        return refusal.outputs
     }
 
     @Test
     fun aWidenedCopyOfTheWalletsChangeScriptIsNotSigned() {
         val refusal = refusals(psbt(payee, widenPush(change, 1))).single()
 
-        assertTrue("$refusal", refusal is InputSigningRefusal.Other)
+        assertEquals(OutputSigningRefusal.AddressLookalike(1), refusal)
         assertEquals(
-            "output #1 pays a script that looks like an address but is not one",
-            (refusal as InputSigningRefusal.Other).reason
+            "Output #1: This output pays a script that looks like an address but is not one, so its coins would " +
+                "not go to that address: anyone could take them, or they could be lost. Permafrost pays only the " +
+                "five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and P2TR), so it refused.",
+            refusal.message
         )
     }
 
@@ -125,55 +130,56 @@ class PsbtSignerLookalikeOutputTest {
             "P2PKH" to widenPush(p2pkh, 2),
             "P2SH" to widenPush(p2sh, 1),
         )) {
-            val refusals = refusals(psbt(script, change))
-            assertTrue("$label: $refusals", refusals.isNotEmpty() && refusals.all { it is InputSigningRefusal.Other })
-            assertTrue(label, (refusals.first() as InputSigningRefusal.Other).reason.startsWith("output #0 "))
+            assertEquals(label, listOf(OutputSigningRefusal.AddressLookalike(0)), refusals(psbt(script, change)))
         }
     }
 
     @Test
-    fun aPayToAnchorOutputStillSigns() {
-        // OP_1 <0x4e73>: the standard pay-to-anchor output that coordinators add for fee bumping
+    fun aPayToAnchorOutputIsRefused() {
+        // OP_1 <0x4e73>: the pay-to-anchor output that coordinators add for fee bumping. Anyone can
+        // spend it, by design, so it is not an address whose owner can protect the coins
         val anchor = byteArrayOf(0x51, 0x02, 0x4e, 0x73)
-        val result = sign(psbt(payee, change, anchor))
 
-        assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
+        assertEquals(listOf(OutputSigningRefusal.TaprootWrongLength(2, 2)), refusals(psbt(payee, change, anchor)))
     }
 
     @Test
     fun aPayToAnchorWrittenWithAWiderPushIsRefused() {
         val refusal = refusals(psbt(payee, widenPush(byteArrayOf(0x51, 0x02, 0x4e, 0x73), 1))).single()
 
-        assertEquals(
-            "output #1 pays a script that looks like an address but is not one",
-            (refusal as InputSigningRefusal.Other).reason
-        )
+        assertEquals(OutputSigningRefusal.AddressLookalike(1), refusal)
     }
 
     @Test
-    fun aVersion2WitnessProgramOf32BytesStillSigns() {
-        // The shape of BIP-360's P2MR output: an address that decodes back to the same script
+    fun aVersion2WitnessProgramOf32BytesIsRefused() {
+        // The shape of BIP-360's P2MR output: no soft fork gives it rules yet, so anyone can spend it
         val v2 = Script.write(listOf(OP_2, OP_PUSHDATA(ByteArray(32) { 9 })))
-        val result = sign(psbt(payee, change, v2))
 
-        assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
+        assertEquals(listOf(OutputSigningRefusal.FutureSegwitVersion(2, 2)), refusals(psbt(payee, change, v2)))
     }
 
     @Test
     fun theRefusalStandsWithoutThePreviousTransaction() {
         val refusals = refusals(psbt(payee, widenPush(change, 1), input = input(withPrevTx = false)))
-        assertTrue("$refusals", refusals.isNotEmpty() && refusals.all { it is InputSigningRefusal.Other })
+        assertEquals(listOf(OutputSigningRefusal.AddressLookalike(1)), refusals)
     }
 
     @Test
-    fun standardOutputsAndScriptsWithoutAnAddressStillSign() {
-        val opReturn = Script.write(listOf(OP_RETURN, OP_PUSHDATA("data".toByteArray())))
-        val bareMultisig = Script.write(Script.createMultiSigMofN(1, listOf(other)))
-        val result = sign(psbt(payee, change, opReturn, bareMultisig))
+    fun standardOutputsStillSign() {
+        val result = sign(psbt(payee, change))
 
         assertTrue("$result", result is Either.Right)
         assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
+    }
+
+    @Test
+    fun scriptsWithoutAnAddressAreRefused() {
+        val opReturn = Script.write(listOf(OP_RETURN, OP_PUSHDATA("data".toByteArray())))
+        val bareMultisig = Script.write(Script.createMultiSigMofN(1, listOf(other)))
+
+        assertEquals(
+            listOf(OutputSigningRefusal.DataOutput(2), OutputSigningRefusal.NoAddress(3)),
+            refusals(psbt(payee, change, opReturn, bareMultisig))
+        )
     }
 }

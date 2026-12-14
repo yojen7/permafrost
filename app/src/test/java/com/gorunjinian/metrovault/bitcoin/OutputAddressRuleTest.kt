@@ -1,0 +1,389 @@
+package com.gorunjinian.metrovault.bitcoin
+
+import com.gorunjinian.metrovault.data.model.SigningRefusal
+import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
+import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
+import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
+import fr.acinq.bitcoin.Bitcoin
+import fr.acinq.bitcoin.ByteVector
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.OutPoint
+import fr.acinq.bitcoin.PublicKey
+import fr.acinq.bitcoin.Satoshi
+import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
+import fr.acinq.bitcoin.TxIn
+import fr.acinq.bitcoin.TxOut
+import fr.acinq.bitcoin.XonlyPublicKey
+import fr.acinq.bitcoin.psbt.Global
+import fr.acinq.bitcoin.psbt.Input
+import fr.acinq.bitcoin.psbt.KeyPathWithMaster
+import fr.acinq.bitcoin.psbt.Output
+import fr.acinq.bitcoin.psbt.Psbt
+import fr.acinq.bitcoin.utils.Either
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Every output of a transaction Permafrost signs is one of five address types: P2PKH, P2SH,
+ * P2WPKH, P2WSH, and P2TR with exactly a 32-byte program (`OutputAddressRule`). A transaction with
+ * any other output is refused whole, at review (the signing gate, as `Wallet.signingRefusal` asks
+ * it) and again at signing (`PsbtSigner`, which then signs nothing), with the same reason, and the
+ * review never shows such an output as an address.
+ *
+ * The case that prompted the rule: 23.2 BTC sent to five version 1 witness programs of 20 bytes,
+ * which read as `bc1p…` addresses and which anyone can spend. A miner took the coins.
+ *
+ * Each PSBT spends one coin of the test mnemonic's wallet (100,000 sat at receive address 0, with
+ * its previous transaction), on mainnet (m/84'/0'/0') or testnet (m/84'/1'/0'), so nothing but its
+ * outputs can refuse it. Public test data only: never use these keys for real funds. The
+ * look-alikes (a template written with a longer push) have their own tests,
+ * `PsbtSignerLookalikeOutputTest`.
+ */
+class OutputAddressRuleTest {
+
+    private val master = DeterministicWallet.generate(
+        MnemonicCode.toSeed(
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
+            ""
+        )
+    )
+    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+
+    /** Someone else's key: not of this seed. */
+    private val stranger: PublicKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
+
+    /** The test mnemonic's wallet on one network. */
+    private inner class Wallet(val isTestnet: Boolean) {
+        private val path = if (isTestnet) "m/84'/1'/0'" else "m/84'/0'/0'"
+        private val accountPath = KeyPath(path)
+        private val scope get() = WalletSigningService.singleSigScope(path)
+        val name = if (isTestnet) "testnet" else "mainnet"
+
+        fun key(branch: Long, index: Long): PublicKey =
+            master.derivePrivateKey(accountPath.append(listOf(branch, index))).publicKey
+
+        fun claim(branch: Long, index: Long): Map<PublicKey, KeyPathWithMaster> =
+            mapOf(key(branch, index) to KeyPathWithMaster(fingerprint, accountPath.append(listOf(branch, index))))
+
+        /** This wallet's change address 0. */
+        val change: ByteArray = Script.write(Script.pay2wpkh(key(1, 0)))
+
+        private val prevTx = Transaction(
+            2,
+            listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0xffffffffL), ByteVector.empty, 0xffffffffL)),
+            listOf(TxOut(Satoshi(100_000), Script.pay2wpkh(key(0, 0)))),
+            0
+        )
+
+        /** A PSBT paying [txOuts], whose output maps carry [claims] (by output index; none: no entry). */
+        fun psbt(txOuts: List<TxOut>, claims: Map<Int, Map<PublicKey, KeyPathWithMaster>> = emptyMap()): Psbt {
+            val input = Input.WitnessInput.PartiallySignedWitnessInput(
+                prevTx.txOut[0], prevTx, null, emptyMap(), claim(0, 0),
+                null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+            )
+            val tx = Transaction(2, listOf(TxIn(OutPoint(prevTx, 0L), ByteVector.empty, 0xfffffffdL)), txOuts, 0)
+            val outputs = txOuts.indices.map { Output.UnspecifiedOutput(claims[it] ?: emptyMap(), null, emptyMap(), emptyList()) }
+            return Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), outputs)
+        }
+
+        /** A PSBT paying 1,000 sat to each of [scripts], then the rest less a fee to this wallet's change. */
+        fun paying(vararg scripts: ByteArray): Psbt =
+            psbt(scripts.map { TxOut(Satoshi(1_000), it) } + TxOut(Satoshi(90_000), change))
+
+        /** The refusal at review and at signing, which must be the same; null when both sign. */
+        fun refusal(psbt: Psbt): SigningRefusal? {
+            val atReview = SigningGate.check(psbt, master, isTestnet, scope).left
+            val signed = PsbtSigner.signParsedPsbt(psbt, master, isTestnet = isTestnet, scope = scope)
+            if (atReview == null) {
+                assertTrue("$name: the review offers Sign, so the signer signs: $signed", signed is Either.Right)
+                assertEquals(name, 1, (signed as Either.Right).value.inputs[0].partialSigs.size)
+                return null
+            }
+            assertTrue("$name: the review refuses, so the signer signs nothing: $signed", signed is Either.Left)
+            assertEquals(name, atReview, (signed as Either.Left).value)
+            return atReview
+        }
+
+        /** What the review shows for each output of [psbt]. */
+        fun shown(psbt: Psbt): List<String> =
+            PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = isTestnet)!!.outputs.map { it.address }
+
+        val chainHash get() = BitcoinUtils.getChainHash(isTestnet)
+    }
+
+    private val wallets = listOf(Wallet(isTestnet = false), Wallet(isTestnet = true))
+
+    private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
+
+    /** A witness program: [versionOp] (`OP_0`, or `OP_1`..`OP_16` as 0x51..0x60) and a direct push of [size] bytes. */
+    private fun program(versionOp: Int, size: Int, fill: Int = 0x11): ByteArray =
+        byteArrayOf(versionOp.toByte(), size.toByte()) + ByteArray(size) { fill.toByte() }
+
+    private val opTrue = byteArrayOf(0x51)
+    private val opReturn = byteArrayOf(0x6a)
+    private val opReturnWithData = byteArrayOf(0x6a, 0x04) + "data".toByteArray()
+    private val bareMultisig = Script.write(Script.createMultiSigMofN(1, listOf(stranger)))
+
+    /** `<33-byte key> OP_CHECKSIG` */
+    private val p2pk = byteArrayOf(0x21) + stranger.value.toByteArray() + byteArrayOf(0xac.toByte())
+
+    private val onlyFive =
+        "Permafrost pays only the five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and P2TR), so it refused."
+
+    private fun taprootLength(size: Int) =
+        "This output is not a Taproot address, though it starts like one: it holds $size bytes where a " +
+            "Taproot address holds exactly 32. Anyone can take coins sent to it. $onlyFive"
+
+    private fun futureVersion(version: Int) =
+        "This output pays a segwit version $version address, a kind Bitcoin has no rules for yet. Until it " +
+            "has, anyone can take coins sent to it. $onlyFive"
+
+    private val dataOutput =
+        "This output carries data (OP_RETURN) and pays no address. Any coins sent to it are lost. $onlyFive"
+
+    private val bareScript =
+        "This output pays a bare script, not an address. Its coins could be taken by anyone, or lost. $onlyFive"
+
+    /** [script] as output #0 is refused with [reason], on both networks, and is not shown as an address. */
+    private fun assertRefused(label: String, script: ByteArray, reason: String, amount: Long = 1_000) {
+        for (wallet in wallets) {
+            val psbt = wallet.psbt(listOf(TxOut(Satoshi(amount), script), TxOut(Satoshi(90_000), wallet.change)))
+            val refusal = wallet.refusal(psbt)
+            assertEquals("$label, ${wallet.name}", "Output #0: $reason", refusal?.message)
+            assertEquals("$label, ${wallet.name}", listOf(0), refusal!!.outputs.map { it.outputIndex })
+            assertTrue("$label, ${wallet.name}: refused for its inputs", refusal.inputs.isEmpty())
+            assertNotAnAddress("$label, ${wallet.name}", wallet.shown(psbt)[0])
+        }
+    }
+
+    private fun assertNotAnAddress(label: String, shown: String) {
+        assertTrue("$label: shown as '$shown'", shown == "Unknown" || shown.startsWith("Non-standard script: "))
+        for (network in wallets) {
+            assertTrue("$label: '$shown' reads as an address", Bitcoin.addressToPublicKeyScript(network.chainHash, shown) is Either.Left)
+        }
+    }
+
+    // ==================== The five address types ====================
+
+    @Test
+    fun eachOfTheFiveAddressTypesIsSignedAndShownAsItsAddress() {
+        val allowed = listOf(
+            Triple("P2PKH", Script.write(Script.pay2pkh(stranger)), "1" to listOf("m", "n")),
+            Triple("P2SH", Script.write(Script.pay2sh(Script.pay2wpkh(stranger))), "3" to listOf("2")),
+            Triple("P2WPKH", Script.write(Script.pay2wpkh(stranger)), "bc1q" to listOf("tb1q")),
+            Triple("P2WSH", Script.write(Script.pay2wsh(Script.pay2wpkh(stranger))), "bc1q" to listOf("tb1q")),
+            Triple("P2TR", byteArrayOf(0x51, 0x20) + XonlyPublicKey(stranger).value.toByteArray(), "bc1p" to listOf("tb1p")),
+        )
+        // The scripts are the templates of the rule's table, byte for byte
+        assertEquals(listOf(25, 23, 22, 34, 34), allowed.map { it.second.size })
+        for (wallet in wallets) {
+            for ((type, script, prefixes) in allowed) {
+                val label = "$type, ${wallet.name}"
+                val psbt = wallet.paying(script)
+                assertNull(label, wallet.refusal(psbt))
+
+                val shown = wallet.shown(psbt)[0]
+                val address = (Bitcoin.addressFromPublicKeyScript(wallet.chainHash, Script.parse(script)) as Either.Right).value
+                assertEquals(label, address, shown)
+                val expectedPrefixes = if (wallet.isTestnet) prefixes.second else listOf(prefixes.first)
+                assertTrue("$label: '$shown'", expectedPrefixes.any { shown.startsWith(it) })
+            }
+            // All five in one transaction
+            assertNull(wallet.name, wallet.refusal(wallet.paying(*allowed.map { it.second }.toTypedArray())))
+        }
+    }
+
+    // ==================== Version 1, not 32 bytes: anyone can spend ====================
+
+    @Test
+    fun fiveVersion1ProgramsOf20BytesAreRefusedTogether() {
+        // The incident's shape: five outputs, each `OP_1 <20 bytes>`
+        val incident = (1..5).map { program(0x51, 20, fill = it) }
+        for (wallet in wallets) {
+            val psbt = wallet.paying(*incident.toTypedArray())
+            val refusal = wallet.refusal(psbt)
+            assertEquals(
+                wallet.name,
+                "Outputs #0 to #4: These outputs are not Taproot addresses, though they start like one: they " +
+                    "don't hold exactly 32 bytes, as a Taproot address does. Anyone can take coins sent to them. " +
+                    onlyFive,
+                refusal?.message
+            )
+            assertEquals(wallet.name, listOf(0, 1, 2, 3, 4), refusal!!.outputs.map { it.outputIndex })
+        }
+    }
+
+    @Test
+    fun aVersion1ProgramOf20BytesIsRefused() {
+        assertRefused("v1, 20 bytes", program(0x51, 20), taprootLength(20))
+    }
+
+    @Test
+    fun aVersion1ProgramOf31BytesIsRefused() {
+        assertRefused("v1, 31 bytes", program(0x51, 31), taprootLength(31))
+    }
+
+    @Test
+    fun aVersion1ProgramOf33BytesIsRefused() {
+        assertRefused("v1, 33 bytes", program(0x51, 33), taprootLength(33))
+    }
+
+    @Test
+    fun aVersion1ProgramOfTheShortestAndLongestLengthsIsRefused() {
+        assertRefused("v1, 2 bytes", program(0x51, 2), taprootLength(2))
+        assertRefused("v1, 40 bytes", program(0x51, 40), taprootLength(40))
+    }
+
+    @Test
+    fun aRefusedVersion1ProgramOf20BytesIsNeverShownAsABc1pAddress() {
+        // BIP-350's encoder gives this script bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kj9wkru
+        val script = ByteVector("5114751e76e8199196d454941c45d1b3a323f1433bd6").toByteArray()
+        for (wallet in wallets) {
+            val shown = wallet.shown(wallet.paying(script))[0]
+            assertEquals(wallet.name, "Non-standard script: 5114751e76e8199196d454941c45d1b3a323f1433bd6", shown)
+            assertFalse(wallet.name, shown.startsWith("bc1p") || shown.startsWith("tb1p"))
+        }
+        // Nor is any of the incident's five
+        val incident = (1..5).map { program(0x51, 20, fill = it) }
+        for (wallet in wallets) {
+            val shown = wallet.shown(wallet.paying(*incident.toTypedArray()))
+            assertEquals(wallet.name, incident.map { "Non-standard script: ${it.hex()}" }, shown.take(5))
+        }
+    }
+
+    // ==================== Versions 2 to 16: anyone can spend ====================
+
+    @Test
+    fun aVersion2ProgramOf32BytesIsRefused() {
+        assertRefused("v2, 32 bytes", program(0x52, 32), futureVersion(2))
+    }
+
+    @Test
+    fun aVersion16ProgramOf2BytesIsRefused() {
+        assertRefused("v16, 2 bytes", program(0x60, 2), futureVersion(16))
+    }
+
+    @Test
+    fun everyVersionFrom2To16IsRefusedAtEveryLength() {
+        for (version in 2..16) {
+            for (size in listOf(2, 20, 32, 40)) {
+                assertRefused("v$version, $size bytes", program(0x50 + version, size), futureVersion(version))
+            }
+        }
+    }
+
+    // ==================== Scripts with no address ====================
+
+    @Test
+    fun opTrueIsRefused() {
+        assertRefused("OP_TRUE", opTrue, bareScript)
+    }
+
+    @Test
+    fun opReturnWithNoAmountIsRefused() {
+        assertRefused("OP_RETURN, 0 sat", opReturn, dataOutput, amount = 0)
+        assertRefused("OP_RETURN with data, 0 sat", opReturnWithData, dataOutput, amount = 0)
+    }
+
+    @Test
+    fun opReturnWithOneSatoshiIsRefused() {
+        assertRefused("OP_RETURN, 1 sat", opReturn, dataOutput, amount = 1)
+        assertRefused("OP_RETURN with data, 1 sat", opReturnWithData, dataOutput, amount = 1)
+    }
+
+    @Test
+    fun aBareOneOfOneMultisigIsRefused() {
+        assertRefused("bare 1-of-1 multisig", bareMultisig, bareScript)
+    }
+
+    @Test
+    fun aBarePublicKeyIsRefused() {
+        assertRefused("P2PK", p2pk, bareScript)
+    }
+
+    @Test
+    fun anEmptyScriptAndOneThatCannotBeParsedAreRefused() {
+        assertRefused("empty", byteArrayOf(), bareScript)
+        // A push that runs past the end of the script
+        assertRefused("truncated push", byteArrayOf(0x4c, 0x20, 0x01), bareScript)
+    }
+
+    // ==================== An address type with one byte wrong ====================
+
+    @Test
+    fun aScriptOneByteFromAnAddressTypeIsRefused() {
+        val p2tr = byteArrayOf(0x51, 0x20) + XonlyPublicKey(stranger).value.toByteArray()
+        val p2wpkh = Script.write(Script.pay2wpkh(stranger))
+        val p2pkh = Script.write(Script.pay2pkh(stranger))
+        val p2sh = Script.write(Script.pay2sh(Script.pay2wpkh(stranger)))
+        for ((label, script) in listOf(
+            "P2TR and a trailing byte" to p2tr + byteArrayOf(0x51),
+            "P2WPKH and a trailing byte" to p2wpkh + byteArrayOf(0x00),
+            "P2TR under OP_1NEGATE" to byteArrayOf(0x4f) + p2tr.copyOfRange(1, p2tr.size),
+            "P2PKH ending in OP_CHECKSIGVERIFY" to p2pkh.copyOfRange(0, 24) + byteArrayOf(0xad.toByte()),
+            "P2PKH without OP_DUP" to p2pkh.copyOfRange(1, 25),
+            "P2SH ending in OP_EQUALVERIFY" to p2sh.copyOfRange(0, 22) + byteArrayOf(0x88.toByte()),
+            "P2SH with OP_HASH256" to byteArrayOf(0xaa.toByte()) + p2sh.copyOfRange(1, 23),
+        )) {
+            assertRefused(label, script, bareScript)
+        }
+    }
+
+    // ==================== Which reason, and for which outputs ====================
+
+    @Test
+    fun anOutputThatIsNotAnAddressIsRefusedAsSuchWhateverThePsbtClaims() {
+        for (wallet in wallets) {
+            // `OP_1 <the change key's hash>`, declared as this wallet's change
+            val script = byteArrayOf(0x51, 0x14) + wallet.change.copyOfRange(2, 22)
+            val psbt = wallet.psbt(
+                listOf(TxOut(Satoshi(1_000), Script.write(Script.pay2wpkh(stranger))), TxOut(Satoshi(90_000), script)),
+                claims = mapOf(1 to wallet.claim(1, 0)),
+            )
+            assertEquals(wallet.name, "Output #1: ${taprootLength(20)}", wallet.refusal(psbt)?.message)
+        }
+    }
+
+    @Test
+    fun eachReasonNamesItsOutputs() {
+        for (wallet in wallets) {
+            val psbt = wallet.psbt(
+                listOf(
+                    TxOut(Satoshi(1_000), program(0x51, 20)),
+                    TxOut(Satoshi(0), opReturnWithData),
+                    TxOut(Satoshi(1_000), Script.write(Script.pay2wpkh(stranger))),
+                    TxOut(Satoshi(1_000), program(0x52, 32)),
+                    TxOut(Satoshi(1_000), bareMultisig),
+                    TxOut(Satoshi(1_000), p2pk),
+                    TxOut(Satoshi(80_000), wallet.change),
+                    // Someone else's address, declared as this wallet's change
+                    TxOut(Satoshi(1_000), Script.write(Script.pay2wpkh(stranger))),
+                ),
+                claims = mapOf(6 to wallet.claim(1, 0), 7 to wallet.claim(1, 1)),
+            )
+            assertEquals(
+                wallet.name,
+                listOf(
+                    "Output #0: ${taprootLength(20)}",
+                    "Output #1: $dataOutput",
+                    "Output #3: ${futureVersion(2)}",
+                    "Outputs #4 and #5: These outputs pay bare scripts, not addresses. Their coins could be taken " +
+                        "by anyone, or lost. $onlyFive",
+                    "Output #7: The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
+                        "Permafrost won't sign a transaction that passes off another address as the wallet's own.",
+                ).joinToString("\n\n"),
+                wallet.refusal(psbt)?.message
+            )
+        }
+    }
+}

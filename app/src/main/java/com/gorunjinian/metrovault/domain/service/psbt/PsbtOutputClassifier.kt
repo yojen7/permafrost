@@ -13,8 +13,9 @@ import fr.acinq.bitcoin.psbt.Psbt
 /**
  * Decides which outputs of a PSBT pay the active wallet, for the transaction review screen
  * ([classify]), and which of them stop signing, for the signing gate ([SigningGate]): one decision,
- * [ownership], made by both, so an output the review flags is an output the gate refuses, and no
- * other.
+ * [ownership], made by both, so an output the review flags is an output the gate refuses. The gate
+ * refuses one more kind, which the review shows with no address: an output that is not one of the
+ * five address types ([OutputAddressRule]).
  *
  * `Psbt.verifyOutput` (carried from vaultovich) goes first. It rederives the key an output's
  * derivation entry claims from the account key and rebuilds the script, so its `Ours` is proof and
