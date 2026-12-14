@@ -400,6 +400,24 @@ sealed class InputSigningRefusal {
     }
 
     /**
+     * The input carries a Taproot field (BIP-371: a key-path or script-path signature, a leaf
+     * script, a Taproot key derivation, an internal key or a Merkle root). Permafrost signs native
+     * segwit (P2WPKH) coins only, and a coordinator writes none of these on one, so the PSBT is
+     * malformed or was made to mislead.
+     */
+    data class TaprootFields(override val inputIndex: Int) : InputSigningRefusal() {
+        override val detail: String
+            get() = "This input carries Taproot data. Permafrost signs only native segwit (P2WPKH) " +
+                "coins, which never have any, so this PSBT is malformed or has been tampered with, " +
+                "and Permafrost refused."
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These inputs carry Taproot data. Permafrost signs only native segwit (P2WPKH) coins, " +
+                "which never have any, so this PSBT is malformed or has been tampered with, and " +
+                "Permafrost refused."
+    }
+
+    /**
      * A transaction of several inputs, where this input lacks its previous transaction. Without
      * it the input's amount, and so the fee shown on screen, cannot be verified (the BIP-143 fee
      * attack, CVE-2020-14199; see `FeeVerification`).

@@ -24,8 +24,8 @@ import fr.acinq.bitcoin.utils.Either
  * 2. the shape of a message-signing request ([MessageSigningShape]);
  * 3. an input that isn't native segwit (P2WPKH) ([PsbtAnalyzer.unsupportedInputRefusal]);
  * 4. keys of this seed for the other network ([networkRefusal]);
- * 5. each input: already finalized, not a coin of this wallet, or a sighash type other than
- *    SIGHASH_ALL;
+ * 5. each input: already finalized, carrying Taproot fields ([carriesTaprootField]), not a coin of
+ *    this wallet, or a sighash type other than SIGHASH_ALL;
  * 6. each output ([outputRefusals]): one that is not one of the five address types
  *    ([OutputAddressRule]), one the PSBT passes off as this wallet's, or one that pays this wallet
  *    past the address index bound;
@@ -139,6 +139,9 @@ internal object SigningGate {
         // Sparrow never sends a finalized input for this wallet. One carries a signature made
         // elsewhere, so this wallet can't sign every input of the transaction.
         if (input.isFinalized) return Either.Left(InputSigningRefusal.AlreadyFinalized(index))
+        // Permafrost signs P2WPKH coins only, and none has Taproot data: whatever else the input
+        // says, a PSBT that carries some is malformed or hostile
+        if (carriesTaprootField(input)) return Either.Left(InputSigningRefusal.TaprootFields(index))
         val key = scope.signingKey(index, input, master, fingerprint)
         if (key is Either.Left) return key
         // Permafrost signs a P2WPKH input with SIGHASH_ALL only (the signing policy refuses any other type too)
@@ -148,6 +151,26 @@ internal object SigningGate {
         }
         return key
     }
+
+    /** The per-input key types BIP-371 defines, PSBT_IN_TAP_KEY_SIG (0x13) to PSBT_IN_TAP_MERKLE_ROOT (0x18). */
+    internal val TAPROOT_INPUT_TYPES = 0x13L..0x18L
+
+    /**
+     * Whether [input] carries any Taproot field (BIP-371). bitcoin-kmp reads three of the six into
+     * properties of [Input], and keeps them on an input that is not finalized and has a witness
+     * UTXO, the only kind that gets this far: PSBT_IN_TAP_KEY_SIG (0x13, `taprootKeySignature`),
+     * PSBT_IN_TAP_BIP32_DERIVATION (0x16, `taprootDerivationPaths`) and PSBT_IN_TAP_INTERNAL_KEY
+     * (0x17, `taprootInternalKey`). The other three, PSBT_IN_TAP_SCRIPT_SIG (0x14),
+     * PSBT_IN_TAP_LEAF_SCRIPT (0x15) and PSBT_IN_TAP_MERKLE_ROOT (0x18), it leaves among the
+     * unknown entries, as it does any of the six whose type is written in more bytes than it needs
+     * (it reads a key's first byte only), so those are found by their key type
+     * ([SilentPaymentFieldGate.keyType], which reads every encoding).
+     */
+    internal fun carriesTaprootField(input: Input): Boolean =
+        input.taprootKeySignature != null ||
+            input.taprootDerivationPaths.isNotEmpty() ||
+            input.taprootInternalKey != null ||
+            input.unknown.any { entry -> SilentPaymentFieldGate.keyType(entry.key)?.let { it in TAPROOT_INPUT_TYPES } ?: false }
 
     /** True for the three finalized [Input] subtypes: nothing further can or should be signed. */
     private val Input.isFinalized: Boolean
