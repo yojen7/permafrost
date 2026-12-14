@@ -30,8 +30,14 @@ class ImportWalletViewModelTest {
     private var imported = 0
     private var left = 0
 
+    // Every passphrase the fingerprint was computed for: each is a String the model made
+    private val fingerprinted = java.util.concurrent.CopyOnWriteArrayList<String>()
+
     private val model = ImportWalletViewModel(
-        fingerprintOf = MnemonicService()::calculateFingerprint,
+        fingerprintOf = { words, passphrase ->
+            fingerprinted += passphrase
+            MnemonicService().calculateFingerprint(words, passphrase)
+        },
         create = { words, path, passphrase, account ->
             imports += Import(words, path, passphrase, account)
             // As the vault's own work: it runs to its end whatever becomes of the caller
@@ -71,6 +77,16 @@ class ImportWalletViewModelTest {
         val deadline = System.nanoTime() + 20_000_000_000
         while (state.realtimeFingerprint.isEmpty() && System.nanoTime() < deadline) Thread.sleep(20)
         return state.realtimeFingerprint
+    }
+
+    /** Waits well past the pause after which the passphrase is read and checked. */
+    private fun paused() = Thread.sleep(600)
+
+    /** The passphrase field: what is typed so far, and each copy the model took of it. */
+    private class Field {
+        var text = CharArray(0)
+        val copies = ArrayList<CharArray>()
+        val read: () -> CharArray = { text.copyOf().also { copies += it } }
     }
 
     // ---- the words ----------------------------------------------------------------------------
@@ -159,26 +175,91 @@ class ImportWalletViewModelTest {
         assertEquals("the plain seed's is gone at once", "", state.realtimeFingerprint)
 
         val typed = chars("TREZOR")
-        model.passphraseChanged(typed)
+        model.passphraseChanged { typed }
+        val withPassphrase = fingerprint()
         assertTrue(typed.zeroed())
         assertNull(state.passphraseProblem)
-        val withPassphrase = fingerprint()
         assertEquals(MnemonicService().calculateFingerprint(List(11) { "abandon" } + "about", "TREZOR")!!.uppercase(), withPassphrase)
         assertFalse(withPassphrase == "73C5DA0A")
 
-        model.passphraseChanged(chars(" TREZOR"))
+        model.passphraseChanged { chars(" TREZOR") }
+        assertEquals("the one shown goes at once", "", state.realtimeFingerprint)
+        paused()
         assertEquals(SeedTextRules.PASSPHRASE_EDGE_SPACE, state.passphraseProblem)
-        assertEquals("", state.realtimeFingerprint)
-        Thread.sleep(600)
         assertEquals("a refused passphrase gives none", "", state.realtimeFingerprint)
 
-        model.passphraseChanged(chars(""))
+        model.passphraseChanged { chars("") }
+        paused()
         assertNull(state.passphraseProblem)
-        Thread.sleep(600)
         assertEquals("", state.realtimeFingerprint)
 
         model.setUseBip39Passphrase(false)
         assertEquals("73C5DA0A", fingerprint())
+    }
+
+    @Test
+    fun `the passphrase field is copied once per pause in the typing, not per key, and each copy is zeroed`() {
+        toPassphrase()
+        model.setUseBip39Passphrase(true)
+        val field = Field()
+        // Typed key by key with no pause: the model is told of each change
+        for (c in "correct horse") {
+            field.text += c
+            model.passphraseChanged(field.read)
+        }
+        val shown = fingerprint()
+
+        assertEquals(MnemonicService().calculateFingerprint(List(11) { "abandon" } + "about", "correct horse")!!.uppercase(), shown)
+        assertEquals("one copy of the field, after the pause", 1, field.copies.size)
+        assertTrue(field.copies.all { it.zeroed() })
+        assertEquals("one String, the fingerprint's", listOf("correct horse"), fingerprinted.filter { it.isNotEmpty() })
+
+        // Two keys more, a pause, then one more: one copy for each pause
+        for (c in " 1") {
+            field.text += c
+            model.passphraseChanged(field.read)
+        }
+        paused()
+        field.text += '2'
+        model.passphraseChanged(field.read)
+        paused()
+        assertEquals(3, field.copies.size)
+        assertTrue(field.copies.all { it.zeroed() })
+        assertEquals(listOf("correct horse", "correct horse 1", "correct horse 12"), fingerprinted.filter { it.isNotEmpty() })
+    }
+
+    @Test
+    fun `a passphrase the rules refuse is judged on its copy and never made a String`() {
+        toPassphrase()
+        model.setUseBip39Passphrase(true)
+        val field = Field()
+        field.text = chars("secret ")
+        model.passphraseChanged(field.read)
+        paused()
+
+        assertEquals(SeedTextRules.PASSPHRASE_EDGE_SPACE, state.passphraseProblem)
+        assertEquals("", state.realtimeFingerprint)
+        assertTrue(field.copies.single().zeroed())
+        assertEquals(emptyList<String>(), fingerprinted.filter { it.isNotEmpty() })
+    }
+
+    @Test
+    fun `the field is not copied at all when the screen goes, or the switch goes off, before the pause`() {
+        toPassphrase()
+        model.setUseBip39Passphrase(true)
+        val field = Field()
+        field.text = chars("secret")
+        model.passphraseChanged(field.read)
+        model.setUseBip39Passphrase(false)
+        model.passphraseChanged(field.read)
+        paused()
+        assertEquals(0, field.copies.size)
+
+        model.setUseBip39Passphrase(true)
+        model.passphraseChanged(field.read)
+        model.close()
+        paused()
+        assertEquals(0, field.copies.size)
     }
 
     @Test
@@ -197,7 +278,7 @@ class ImportWalletViewModelTest {
         assertEquals(
             "Please enter a BIP39 passphrase or turn off the toggle to continue without one", refused("", "")
         )
-        model.passphraseChanged(chars("secret"))
+        model.passphraseChanged { chars("secret") }
         assertEquals("typing the passphrase answers it", "", state.errorMessage)
 
         assertEquals("BIP39 passphrases do not match", refused("secret", "secreT"))
@@ -252,7 +333,7 @@ class ImportWalletViewModelTest {
     fun `a passphrase typed and then switched off is not used`() {
         toPassphrase()
         model.setUseBip39Passphrase(true)
-        model.passphraseChanged(chars("secret"))
+        model.passphraseChanged { chars("secret") }
         model.setUseBip39Passphrase(false)
 
         model.importWallet(chars("secret"), chars("other"))

@@ -29,10 +29,12 @@ import java.util.Locale
  * - The seed words are in [seed], as `CharArray`s, zeroed on Back from the words, after an import
  *   and on [close]. The validation and the derivation take `String`s: they get the wordlist's own
  *   ([SeedWords.strings]), so no copy of a word is made.
- * - No passphrase is kept. The screen hands over copies of its fields; each is zeroed here before
- *   the call returns. The rules and the derivation take a `String`: one is made per change of the
- *   passphrase field (for the rule check and the fingerprint) and two per import (with the
- *   confirmation), each dropped when its work is done.
+ * - No passphrase is kept. The screen hands over a way to copy its field ([passphraseChanged]),
+ *   which is used once the typing pauses, not for every key; each copy is zeroed here. The rules
+ *   are checked on the copy itself. The derivation takes a `String`: one is made per pause in the
+ *   typing, for the fingerprint, and only of a passphrase the rules accept; it is dropped as soon
+ *   as the fingerprint is shown. An import makes two (with the confirmation), dropped when its
+ *   work is done.
  *
  * Everything started here runs in this object's own scope, which [close] cancels: an import that
  * ends after the screen has gone (the app was left, and the session ended) calls nothing.
@@ -113,7 +115,7 @@ class ImportWalletViewModel internal constructor(
         if (state.currentStep >= 3 || (state.currentStep == 2 && !state.isMnemonicValid)) return
         _uiState.update { it.copy(currentStep = state.currentStep + 1) }
         // The passphrase step opens with the fingerprint of the words alone
-        if (state.currentStep == 2) showFingerprint(if (state.useBip39Passphrase) null else "")
+        if (state.currentStep == 2) showFingerprint(if (state.useBip39Passphrase) null else NO_PASSPHRASE)
     }
 
     /**
@@ -172,17 +174,19 @@ class ImportWalletViewModel internal constructor(
     fun setUseBip39Passphrase(use: Boolean) {
         _uiState.update { it.copy(useBip39Passphrase = use, passphraseProblem = null, errorMessage = "") }
         // Without a passphrase, the fingerprint of the words alone; with one, none until it is typed
-        showFingerprint(if (use) null else "")
+        showFingerprint(if (use) null else NO_PASSPHRASE)
     }
 
-    /** The passphrase field changed to [typed], a copy that is zeroed here. */
-    fun passphraseChanged(typed: CharArray) {
-        val passphrase = String(typed)
-        typed.fill('\u0000')
+    /**
+     * The passphrase field changed. [read] gives a copy of the field, which is zeroed here; it is
+     * called once the typing has paused, on the main thread, and not at all when the typing goes
+     * on, the screen goes or the switch goes off first. What the rules say of it is shown then.
+     */
+    fun passphraseChanged(read: () -> CharArray) {
         // A field emptied as the switch goes off says nothing
         if (!_uiState.value.useBip39Passphrase) return
-        _uiState.update { it.copy(passphraseProblem = SeedTextRules.passphraseProblem(passphrase), errorMessage = "") }
-        showFingerprint(passphrase.ifEmpty { null })
+        _uiState.update { it.copy(errorMessage = "") }
+        showFingerprint(read)
     }
 
     /** The confirmation field changed: what the last attempt was refused for may be fixed now. */
@@ -193,17 +197,29 @@ class ImportWalletViewModel internal constructor(
     private var fingerprintJob: Job? = null
 
     /**
-     * Shows the master fingerprint of the words with [passphrase], or none for null. It is
-     * computed off the main thread, after a pause in typing; the one shown before goes at once, so
-     * no fingerprint is ever shown next to a passphrase it does not belong to.
+     * Shows the master fingerprint of the words with the passphrase [read] gives, or none for
+     * null. [read] is called after a pause in typing; its copy is checked against the rules, and
+     * the fingerprint computed off the main thread from the one `String` made of an accepted one.
+     * None is shown for a refused passphrase, nor for an empty one while the seed has a passphrase.
+     * The fingerprint shown before goes at once, so no fingerprint is ever shown next to a
+     * passphrase it does not belong to.
      */
-    private fun showFingerprint(passphrase: String?) {
+    private fun showFingerprint(read: (() -> CharArray)?) {
         fingerprintJob?.cancel()
         _uiState.update { it.copy(realtimeFingerprint = "") }
-        if (passphrase == null) return
+        if (read == null) return
         val words = seed.strings()
         fingerprintJob = scope.launch {
             delay(FINGERPRINT_PAUSE_MS)
+            val typed = read()
+            val passphrase = try {
+                val problem = SeedTextRules.passphraseProblem(typed)
+                _uiState.update { it.copy(passphraseProblem = problem) }
+                if (problem != null || (typed.isEmpty() && _uiState.value.useBip39Passphrase)) return@launch
+                String(typed)
+            } finally {
+                typed.fill('\u0000')
+            }
             val fingerprint = withContext(Dispatchers.Default) { fingerprintOf(words, passphrase) }
             _uiState.update { it.copy(realtimeFingerprint = fingerprint?.uppercase(Locale.US) ?: "") }
         }
@@ -263,5 +279,8 @@ class ImportWalletViewModel internal constructor(
     private companion object {
         /** How long typing must pause before the fingerprint is computed. */
         const val FINGERPRINT_PAUSE_MS = 150L
+
+        /** The passphrase of a seed without one. */
+        val NO_PASSPHRASE: () -> CharArray = { CharArray(0) }
     }
 }

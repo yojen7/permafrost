@@ -95,7 +95,8 @@ class ImportWalletScreen(
             field.kind = SecureInputKind.PASSPHRASE
             field.revealable = true
         }
-        passphrase.afterChange { model.passphraseChanged(passphrase.chars()) }
+        // The field is copied out once the typing pauses, not for every key
+        passphrase.afterChange { model.passphraseChanged(passphrase::chars) }
         confirmation.afterChange { model.confirmationChanged() }
         confirmation.onDone { page.hideKeyboard() }
         usePassphrase.setOnCheckedChangeListener { _, on ->

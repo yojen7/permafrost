@@ -1,6 +1,7 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
 import fr.acinq.bitcoin.MnemonicCode
+import java.nio.CharBuffer
 
 /**
  * What Permafrost accepts as the text of a seed. Seeds are made elsewhere and typed or scanned in,
@@ -33,11 +34,14 @@ object SeedTextRules {
         areEnglishWords(words) && runCatching { MnemonicCode.validate(words, MnemonicCode.englishWordlist) }.isSuccess
 
     /** Why [passphrase] is refused, or null when it is accepted. No passphrase (empty) is accepted. */
-    fun passphraseProblem(passphrase: String): String? = when {
+    fun passphraseProblem(passphrase: CharSequence): String? = when {
         passphrase.any { it !in ' '..'~' } -> PASSPHRASE_NOT_ASCII
         passphrase.startsWith(' ') || passphrase.endsWith(' ') -> PASSPHRASE_EDGE_SPACE
         else -> null
     }
+
+    /** The same, on a copy of a field: read in place, so that no `String` of it is made. */
+    fun passphraseProblem(passphrase: CharArray): String? = passphraseProblem(CharBuffer.wrap(passphrase))
 
     /**
      * The BIP-39 seed of [words] and [passphrase].

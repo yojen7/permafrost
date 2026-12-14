@@ -64,6 +64,14 @@ class SeedTextRulesTest {
     }
 
     @Test
+    fun aCopyOfTheFieldIsJudgedAsItsTextIs() {
+        // The screens check what is typed on a CharArray copy of the field, never made a String
+        for (passphrase in listOf("", "TREZOR", "a  b", " secret", "secret ", " ", "café", "tab\there", "nul\u0000")) {
+            assertEquals("'$passphrase'", SeedTextRules.passphraseProblem(passphrase), SeedTextRules.passphraseProblem(passphrase.toCharArray()))
+        }
+    }
+
+    @Test
     fun theImportWizardRefusesWhatTheRulesRefuse() {
         assertEquals(SeedTextRules.PASSPHRASE_EDGE_SPACE, validateBip39Passphrase(true, "secret ", "secret "))
         assertEquals(SeedTextRules.PASSPHRASE_NOT_ASCII, validateBip39Passphrase(true, "café", "café"))

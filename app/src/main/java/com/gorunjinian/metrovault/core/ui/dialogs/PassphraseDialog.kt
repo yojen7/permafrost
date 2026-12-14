@@ -33,9 +33,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * case; "Open" works only then. The state refuses a passphrase that gives another fingerprint
  * than the wallet's, and its next prompt says so ([PassphrasePromptState.Prompt.error]).
  *
- * The passphrase is read out of the field once per pause in the typing, as the one String the
- * domain code takes, and that String is what "Open" hands over. The field is wiped as the dialog
- * goes ([SecureDialog]), and the String dropped.
+ * The passphrase is copied out of the field once per pause in the typing and checked against
+ * the rules on that copy. Only a passphrase they accept is made into the one String the domain
+ * code takes, and that String is what "Open" hands over. It is dropped at the next change, at
+ * "Open", and as the dialog goes, when the field is wiped too ([SecureDialog]).
  */
 class PassphraseDialog(
     context: Context,
@@ -98,13 +99,13 @@ class PassphraseDialog(
         pending = scope.launch {
             delay(150.milliseconds)
             val chars = field.chars()
-            val typed = String(chars)
+            val refused = SeedTextRules.passphraseProblem(chars)
+            val typed = if (refused == null) String(chars) else null
             chars.fill('\u0000')
-            val refused = SeedTextRules.passphraseProblem(typed)
             problem.show(refused)
-            val gives = if (refused != null) null else withContext(Dispatchers.Default) { state.fingerprint(prompt, typed) }
+            val gives = typed?.let { withContext(Dispatchers.Default) { state.fingerprint(prompt, it) } }
             fingerprint.text = gives?.uppercase()
-            fingerprintRow.visibility = if (gives != null && typed.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+            fingerprintRow.visibility = if (gives != null && !typed.isNullOrEmpty()) View.VISIBLE else View.INVISIBLE
             if (gives != null) {
                 checked = typed
                 positive.isEnabled = true
