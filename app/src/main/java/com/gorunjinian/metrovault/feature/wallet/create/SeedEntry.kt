@@ -79,7 +79,11 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
 
     private fun word(index: Int) = WordView(context).apply { contentDescription = text(R.string.seed_word, index + 1) }
 
-    /** A word taken, with its number and the cross that removes it. */
+    /**
+     * A word taken, with its number and the cross that removes it. The cross is a touch target of
+     * the minimum size, 48 dp, so the chip is that tall; the cross itself is drawn 16 dp across,
+     * as it was in its 32 dp box before.
+     */
     private fun chip(index: Int, letters: CharArray): View = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setBackgroundResource(R.drawable.bg_key)
@@ -87,11 +91,11 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
             background = null
             show(index + 1, letters)
         })
-        val side = resources.getDimensionPixelSize(R.dimen.space_8)
+        val side = resources.getDimensionPixelSize(R.dimen.touch_min)
         addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_close)
             imageTintList = context.getColorStateList(R.color.text_secondary)
-            val inset = resources.getDimensionPixelSize(R.dimen.space_2)
+            val inset = resources.getDimensionPixelSize(R.dimen.space_4)
             setPadding(inset, inset, inset, inset)
             contentDescription = text(R.string.seed_remove_word, index + 1)
             setOnClickListener { seed.remove(index) }
