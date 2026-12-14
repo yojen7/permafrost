@@ -11,17 +11,14 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.ui.views.TopBar
 import com.gorunjinian.metrovault.core.ui.views.padForSystemBars
 import com.gorunjinian.metrovault.feature.transaction.ScanPSBTViewModel.Stage
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Sign: scan a transaction (a PSBT, in any supported QR format), review it, sign it, and show the
@@ -34,7 +31,7 @@ import kotlinx.coroutines.launch
 class SignScreen(application: Application, private val onBack: () -> Unit) : Screen(Route.SCAN_PSBT) {
 
     private val viewModel = ScanPSBTViewModel(application)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = Scope(Dispatch.mainImmediate)
     private var following: Job? = null
 
     private lateinit var topBar: TopBar

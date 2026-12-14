@@ -11,13 +11,12 @@ import android.widget.TextView
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
 import com.gorunjinian.metrovault.core.qr.QRDensity
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.delay
 import com.gorunjinian.metrovault.core.ui.views.QrView
 import com.gorunjinian.metrovault.core.ui.views.SegmentedControl
 import com.gorunjinian.metrovault.feature.transaction.ScanPSBTViewModel.Stage
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
@@ -31,7 +30,7 @@ import java.util.Locale
  */
 class SignedView(
     context: Context,
-    private val scope: CoroutineScope,
+    private val scope: Scope,
     onDensity: (QRDensity) -> Unit,
     onSignAnother: () -> Unit,
     onDone: () -> Unit,

@@ -9,14 +9,13 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
 import com.gorunjinian.metrovault.core.qr.QrScannerView
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.LatestSlot
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -49,14 +48,14 @@ class ScannerHost(
     // The camera reports codes on the main thread, where joining a frame (fountain codes) could
     // stall the UI, so they go to the loop in start(). Only the newest waits: one the loop has no
     // time for is dropped, and an animated code shows it again.
-    private var frames = Channel<String>(Channel.CONFLATED)
+    private var frames = LatestSlot<String>()
 
     // The camera decodes the code it is held at many times over
     private var lastFrame: String? = null
     private val camera = QrScannerView(context, onCameraUnavailable) { text ->
         if (text != lastFrame) {
             lastFrame = text
-            frames.trySend(text)
+            frames.offer(text)
         }
     }
 
@@ -86,13 +85,14 @@ class ScannerHost(
     }
 
     /** Starts the camera and a new scan, in [scope], which is on the main thread. */
-    fun start(scope: CoroutineScope) {
+    fun start(scope: Scope) {
         stop()
-        val queue = Channel<String>(Channel.CONFLATED)
+        val queue = LatestSlot<String>()
         frames = queue
         loop = scope.launch {
-            for (frame in queue) {
-                when (val update = withContext(Dispatchers.Default) { session.receive(frame) }) {
+            while (true) {
+                val frame = queue.take() ?: break
+                when (val update = withContext(Dispatch.background) { session.receive(frame) }) {
                     is ScanSession.Update.Ignored -> {}
                     is ScanSession.Update.Progress -> {
                         flash()
@@ -118,7 +118,7 @@ class ScannerHost(
         camera.stop()
         loop?.cancel()
         loop = null
-        frames.cancel()
+        frames.close()
         session.reset()
         lastFrame = null
         showProgress(0)
