@@ -11,7 +11,6 @@ import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
-import fr.acinq.bitcoin.MnemonicCode
 import java.security.SecureRandom
 import java.util.UUID
 
@@ -37,9 +36,9 @@ class WalletCreationManager(
      */
     suspend fun createWallet(
         name: String,
-        mnemonic: List<String>,
+        entropy: ByteArray,
         derivationPath: String,
-        passphrase: String,
+        passphrase: CharArray,
         accountNumber: Int
     ): WalletCreationResult = withContext(Dispatch.background) {
         try {
@@ -51,23 +50,20 @@ class WalletCreationManager(
                 return@withContext WalletCreationResult.Error(WalletCreationError.VAULT_HAS_WALLET)
             }
 
-            // The words are the word list's own Strings, so this copies none of them
-            val indexes = IntArray(mnemonic.size) { MnemonicCode.englishWordlist.indexOf(mnemonic[it]) }
-            val entropy = Bip39Seed.entropy(indexes).also { indexes.fill(0) }
-                ?: return@withContext WalletCreationResult.Error(WalletCreationError.INVALID_MNEMONIC)
-            val chars = passphrase.toCharArray()
+            if (entropy.size !in 16..32 || entropy.size % 4 != 0) {
+                return@withContext WalletCreationResult.Error(WalletCreationError.INVALID_MNEMONIC)
+            }
+            // The record holds a copy: the caller zeroes its own entropy and passphrase
+            val stored = buildWallet(bitcoinService, name, entropy.copyOf(), derivationPath, passphrase, accountNumber)
+                ?: return@withContext WalletCreationResult.Error(WalletCreationError.WALLET_CREATION_FAILED)
             try {
-                val stored = buildWallet(bitcoinService, name, entropy, derivationPath, chars, accountNumber)
-                    ?: return@withContext WalletCreationResult.Error(WalletCreationError.WALLET_CREATION_FAILED)
-
                 if (!session.saveWallet(stored)) {
                     return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
                 }
                 walletList.add(stored.metadata)
                 WalletCreationResult.Success(stored.metadata)
             } finally {
-                entropy.fill(0)
-                chars.fill('\u0000')
+                stored.entropy.fill(0)
             }
         } catch (e: Exception) {
             WalletCreationResult.Error(WalletCreationError.UNKNOWN_ERROR)

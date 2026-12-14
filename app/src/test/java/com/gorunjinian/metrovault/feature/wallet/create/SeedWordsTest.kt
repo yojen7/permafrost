@@ -143,14 +143,29 @@ class SeedWordsTest {
 
     @Test
     fun `the words are handed out as the wordlist's own strings, never as copies`() {
+        // Handed out as their indexes in the list, whose own Strings are the only ones there are
         val list = MnemonicCode.englishWordlist
         val seed = SeedWords(list.size)
         list.forEach(seed::add)
 
-        val strings = seed.strings()
+        val indexes = seed.indexes()
 
-        assertEquals(list.size, strings.size)
-        list.indices.forEach { assertSame(list[it], strings[it]) }
+        assertEquals(list.size, indexes.size)
+        list.indices.forEach { assertSame(list[it], list[indexes[it]]) }
+    }
+
+    @Test
+    fun `the words give the entropy they encode, once they are all in and valid`() {
+        for (v in com.gorunjinian.metrovault.testdata.Bip39Vectors.english) {
+            val seed = SeedWords(v.words.size)
+            v.words.dropLast(1).forEach(seed::add)
+            assertEquals(null, seed.entropy())
+            seed.add(v.words.last())
+            org.junit.Assert.assertArrayEquals(v.mnemonic, v.entropy, seed.entropy())
+        }
+        val bad = SeedWords(12)
+        repeat(12) { bad.add("abandon") }
+        assertEquals("a wrong checksum", null, bad.entropy())
     }
 
     @Test

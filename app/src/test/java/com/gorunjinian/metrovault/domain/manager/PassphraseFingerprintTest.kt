@@ -20,6 +20,9 @@ class PassphraseFingerprintTest {
     private val bitcoinService = BitcoinService()
     private val mnemonic = List(11) { "abandon" } + "about"
 
+    /** The fingerprint recorded at import: of the mnemonic's entropy (all zero) with [passphrase]. */
+    private fun recordedAtImport(passphrase: String) = bitcoinService.fingerprint(ByteArray(16), passphrase.toCharArray())
+
     /** The fingerprint of the seed of mnemonic + [passphrase], derived by bitcoin-kmp's own MnemonicCode. */
     private fun fingerprintOfSeed(passphrase: String): String? {
         val seed = MnemonicCode.toSeed(mnemonic, passphrase)
@@ -33,7 +36,7 @@ class PassphraseFingerprintTest {
     @Test
     fun theSessionSeedGivesTheFingerprintRecordedAtImport() {
         // At import: the fingerprint of mnemonic + passphrase
-        val recorded = bitcoinService.calculateFingerprint(mnemonic, "secret")
+        val recorded = recordedAtImport("secret")
         assertNotNull(recorded)
 
         // On open: the seed of mnemonic + the entered passphrase, checked against it
@@ -43,7 +46,7 @@ class PassphraseFingerprintTest {
 
     @Test
     fun aMistypedPassphraseIsRefusedNamingBothFingerprints() {
-        val recorded = bitcoinService.calculateFingerprint(mnemonic, "secret")!!
+        val recorded = recordedAtImport("secret")!!
         val typo = fingerprintOfSeed("secrte")!!
         assertNotEquals(recorded, typo)
 
@@ -57,7 +60,7 @@ class PassphraseFingerprintTest {
     @Test
     fun theStoredSeedAloneIsAnotherWallet() {
         // The stored entropy alone gives the empty passphrase's fingerprint, not the wallet's
-        val recorded = bitcoinService.calculateFingerprint(mnemonic, "secret")!!
+        val recorded = recordedAtImport("secret")!!
         assertEquals("73c5da0a", fingerprintOfSeed(""))
         assertNotNull(PassphraseManager.fingerprintMismatch("73c5da0a", recorded))
     }

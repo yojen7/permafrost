@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,10 +8,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
+/**
+ * Whether typed words are a seed, and the last words that complete one: what the import wizard
+ * and Calculate last word use, through [SeedWords] and [Bip39Seed] on word indexes.
+ */
 class MnemonicValidationTest {
 
     private val abandon11 = List(11) { "abandon" }
     private val abandon23 = List(23) { "abandon" }
+
+    /** The words typed into the wizard's [SeedWords] form a valid seed. */
+    private fun isValidBip39Mnemonic(words: List<String>): Boolean {
+        val seed = SeedWords(words.size)
+        words.forEach(seed::add)
+        return seed.entropy()?.also { it.fill(0) } != null
+    }
+
+    /** Calculate last word's candidates for [words], from their indexes. */
+    private fun possibleLastWords(words: List<String>): List<String> {
+        val seed = SeedWords(words.size)
+        words.forEach(seed::add)
+        return Bip39Seed.lastWords(seed.indexes())
+    }
 
     // ========== isValidBip39Mnemonic ==========
 

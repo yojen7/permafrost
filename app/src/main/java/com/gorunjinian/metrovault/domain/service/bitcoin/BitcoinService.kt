@@ -15,7 +15,7 @@ import fr.acinq.bitcoin.utils.Either
 /**
  * Facade service for all Bitcoin-related operations.
  * Delegates to focused services for specific functionality:
- * - MnemonicService: BIP39 mnemonic operations
+ * - Bip39Seed and MasterKey: the seed and the master key, in arrays that are zeroed
  * - AddressService: Address generation and verification
  * - KeyEncodingService: Extended key encoding and descriptors
  * - PsbtService: PSBT parsing and signing
@@ -26,22 +26,27 @@ import fr.acinq.bitcoin.utils.Either
 class BitcoinService {
 
     // Delegate services
-    private val mnemonicService = MnemonicService()
     private val addressService = AddressService()
     private val psbtService = PsbtService()
 
-    // ==================== Mnemonic Operations (delegated to MnemonicService) ====================
+    // ==================== Seeds ====================
 
-    @Suppress("unused") // Public API for future use/testing
-    /** For the duress throwaway wallet only; see [MnemonicService.generateMnemonic]. */
-    fun generateMnemonic(wordCount: Int): List<String> =
-        mnemonicService.generateMnemonic(wordCount)
-
-    fun validateMnemonic(words: List<String>): Boolean =
-        mnemonicService.validateMnemonic(words)
-
-    fun calculateFingerprint(mnemonicWords: List<String>, passphrase: String): String? =
-        mnemonicService.calculateFingerprint(mnemonicWords, passphrase)
+    /**
+     * The master fingerprint of BIP-39 [entropy] with [passphrase], both only read; null when the
+     * rules refuse the passphrase ([SeedTextRules]) or on error. The seed is zeroed before returning.
+     */
+    fun fingerprint(entropy: ByteArray, passphrase: CharArray): String? {
+        val seed = try {
+            Bip39Seed.seed(entropy, passphrase)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        return try {
+            fingerprint(seed)
+        } finally {
+            seed.fill(0)
+        }
+    }
 
     /** The master fingerprint of the BIP-39 [seed], which is only read; null on error. */
     fun fingerprint(seed: ByteArray): String? = try {
@@ -56,23 +61,6 @@ class BitcoinService {
     }
 
     // ==================== Wallet Creation ====================
-
-    fun createWalletFromMnemonic(
-        mnemonicWords: List<String>,
-        passphrase: String = "",
-        derivationPath: String
-    ): DerivedWalletKeys? {
-        val seed = try {
-            SeedTextRules.toSeed(mnemonicWords, passphrase)
-        } catch (_: Exception) {
-            return null
-        }
-        return try {
-            walletFromSeed(seed, derivationPath)
-        } finally {
-            seed.fill(0)
-        }
-    }
 
     /**
      * The wallet of the BIP-39 [seed], which is only read: its master key ([MasterKey], which the

@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
@@ -22,7 +23,7 @@ import java.util.Locale
 
 /**
  * Calculate last word: the first 11 or 23 words of a seed, typed on the in-app keyboard
- * ([SeedEntry]), and every word that can end it ([possibleLastWords]: 128 of them, or 8).
+ * ([SeedEntry]), and every word that can end it ([Bip39Seed.lastWords]: 128 of them, or 8).
  *
  * The words typed and the candidates are secrets like any seed word. The words are in [seed],
  * zeroed when the screen leaves the stack; a candidate is a [WordView], which tells accessibility
@@ -51,9 +52,14 @@ class LastWordScreen(
 
     private fun calculate() {
         if (work != null || !seed.isComplete) return
-        val words = seed.strings()
         work = scope.launch {
-            val found = withContext(Dispatch.background) { possibleLastWords(words) }
+            // Read here: a scope that has ended starts nothing, and then nothing is copied
+            val words = seed.indexes()
+            val found = try {
+                withContext(Dispatch.background) { Bip39Seed.lastWords(words) }
+            } finally {
+                words.fill(0)
+            }
             work = null
             candidates = found
             none = found.isEmpty()

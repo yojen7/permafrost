@@ -7,8 +7,9 @@ import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationError
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
+import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
+import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,23 +22,28 @@ import org.junit.Test
  */
 class ImportWalletViewModelTest {
 
-    private data class Import(val words: List<String>, val path: String, val passphrase: String, val account: Int)
+    /** What an import was given: the entropy in hex and the passphrase, as the fake read them. */
+    private data class Import(val entropy: String, val path: String, val passphrase: String, val account: Int)
 
     private val imports = ArrayList<Import>()
+
+    /** The arrays each import was given, the arrays themselves: the model zeroes them. */
+    private val given = ArrayList<Pair<ByteArray, CharArray>>()
     private var result = OneShot<WalletCreationResult>()
     private var imported = 0
     private var left = 0
 
-    // Every passphrase the fingerprint was computed for: each is a String the model made
+    // Every passphrase the fingerprint was computed for, as the fake read it
     private val fingerprinted = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     private val model = ImportWalletViewModel(
-        fingerprintOf = { words, passphrase ->
-            fingerprinted += passphrase
-            MnemonicService().calculateFingerprint(words, passphrase)
+        fingerprintOf = { entropy, passphrase ->
+            fingerprinted += String(passphrase)
+            BitcoinService().fingerprint(entropy, passphrase)
         },
-        create = { words, path, passphrase, account ->
-            imports += Import(words, path, passphrase, account)
+        create = { entropy, path, passphrase, account ->
+            imports += Import(entropy.joinToString("") { "%02x".format(it) }, path, String(passphrase), account)
+            given += entropy to passphrase
             // As the vault's own work: it runs to its end whatever becomes of the caller
             result.awaitNonCancellable()
         },
@@ -56,6 +62,14 @@ class ImportWalletViewModelTest {
     )
 
     private fun CharArray.zeroed() = all { it == '\u0000' }
+    private fun ByteArray.zeroed() = all { it == 0.toByte() }
+
+    /** The fingerprint of the test mnemonic with [passphrase], its seed derived by bitcoin-kmp's MnemonicCode. */
+    private fun expected(passphrase: String) =
+        BitcoinService().fingerprint(MnemonicCode.toSeed(List(11) { "abandon" } + "about", passphrase))!!.uppercase()
+
+    /** The test mnemonic's entropy, in hex. */
+    private val abandonAbout = "00".repeat(16)
     private fun chars(text: String) = text.toCharArray()
 
     private fun toWords(last: String = "about") {
@@ -177,7 +191,7 @@ class ImportWalletViewModelTest {
         val withPassphrase = fingerprint()
         assertTrue(typed.zeroed())
         assertNull(state.passphraseProblem)
-        assertEquals(MnemonicService().calculateFingerprint(List(11) { "abandon" } + "about", "TREZOR")!!.uppercase(), withPassphrase)
+        assertEquals(expected("TREZOR"), withPassphrase)
         assertFalse(withPassphrase == "73C5DA0A")
 
         model.passphraseChanged { chars(" TREZOR") }
@@ -207,10 +221,10 @@ class ImportWalletViewModelTest {
         }
         val shown = fingerprint()
 
-        assertEquals(MnemonicService().calculateFingerprint(List(11) { "abandon" } + "about", "correct horse")!!.uppercase(), shown)
+        assertEquals(expected("correct horse"), shown)
         assertEquals("one copy of the field, after the pause", 1, field.copies.size)
         assertTrue(field.copies.all { it.zeroed() })
-        assertEquals("one String, the fingerprint's", listOf("correct horse"), fingerprinted.filter { it.isNotEmpty() })
+        assertEquals("one derivation, after the pause", listOf("correct horse"), fingerprinted.filter { it.isNotEmpty() })
 
         // Two keys more, a pause, then one more: one copy for each pause
         for (c in " 1") {
@@ -315,14 +329,17 @@ class ImportWalletViewModelTest {
         model.importWallet({ copies[0] }, { copies[1] })
         model.importWallet({ chars("two words") }, { chars("two words") })
 
-        assertTrue(copies.all { it.zeroed() })
+        // The confirmation is zeroed once compared; the passphrase is the import's until it returns
+        assertTrue(copies[1].zeroed())
+        assertFalse(copies[0].zeroed())
         assertEquals(
-            listOf(Import(List(11) { "abandon" } + "about", DerivationPaths.forNetwork(true), "two words", 7)),
+            listOf(Import(abandonAbout, DerivationPaths.forNetwork(true), "two words", 7)),
             imports
         )
         assertEquals(0, imported)
         result.complete(success)
         assertEquals(1, imported)
+        assertTrue(copies.all { it.zeroed() })
         assertTrue(held.all { it.zeroed() })
         assertTrue(state.mnemonicWords.isEmpty())
     }
@@ -341,10 +358,11 @@ class ImportWalletViewModelTest {
 
         assertEquals("each field copied once, for the import that runs", 1, passphrase.copies.size)
         assertEquals(1, confirmation.copies.size)
-        assertTrue((passphrase.copies + confirmation.copies).all { it.zeroed() })
+        assertTrue(confirmation.copies.all { it.zeroed() })
         assertEquals(1, imports.size)
         result.complete(success)
         assertEquals(1, imported)
+        assertTrue("the passphrase too, once the import has returned", (passphrase.copies + confirmation.copies).all { it.zeroed() })
     }
 
     @Test
@@ -386,6 +404,44 @@ class ImportWalletViewModelTest {
         result.complete(success)
 
         assertEquals("no move to Home under the Unlock screen", 0, imported)
+    }
+
+    @Test
+    fun `the entropy and passphrase an import is given are zeroed once it returns, accepted or refused`() {
+        // A BIP-39 vector whose entropy is not zero (7f x 16), so its zeroing shows
+        model.goToNextStep()
+        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model::addWord)
+        model.goToNextStep()
+        assertEquals(3, state.currentStep)
+        model.setUseBip39Passphrase(true)
+        model.importWallet({ chars("two words") }, { chars("two words") })
+        val (entropy, passphrase) = given.single()
+        assertEquals("7f".repeat(16), imports.single().entropy)
+        assertFalse("read intact while the import runs", entropy.zeroed() || passphrase.zeroed())
+        result.complete(WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED))
+        assertTrue(entropy.zeroed())
+        assertTrue(passphrase.zeroed())
+
+        result = OneShot()
+        model.importWallet({ chars("two words") }, { chars("two words") })
+        result.complete(success)
+        assertTrue(given[1].first.zeroed() && given[1].second.zeroed())
+    }
+
+    @Test
+    fun `an import asked for after the screen has gone takes nothing and zeroes its copies`() {
+        toPassphrase()
+        model.setUseBip39Passphrase(true)
+        model.close()
+        // A tap that reaches the model after the screen went: close() zeroed the words, so they
+        // are typed again here to get past the check that comes before the fields are read
+        repeat(11) { model.addWord("abandon") }
+        model.addWord("about")
+        val copies = listOf(chars("two words"), chars("two words"))
+        model.importWallet({ copies[0] }, { copies[1] })
+        assertTrue(copies.all { it.zeroed() })
+        assertEquals(emptyList<Import>(), imports)
+        assertFalse(state.isImportingWallet)
     }
 
     @Test

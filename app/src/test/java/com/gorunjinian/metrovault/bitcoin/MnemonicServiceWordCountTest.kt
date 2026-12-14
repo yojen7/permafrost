@@ -1,36 +1,42 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
 import com.gorunjinian.metrovault.domain.bitcoin.carried.Bip39
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import fr.acinq.bitcoin.MnemonicCode
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.security.SecureRandom
 
 /**
- * Mnemonic generation, which only the duress wallet uses, covers exactly the word counts
- * BIP-39 defines (`Bip39.VALID_WORD_COUNTS`, carried from vaultovich).
+ * The word counts BIP-39 defines (`Bip39.VALID_WORD_COUNTS`, carried from vaultovich), and only
+ * those, between entropy and words ([Bip39Seed]). Named for MnemonicService, which generated the
+ * duress wallet's phrase and is gone: that wallet is now random entropy, never made into words.
  */
 class MnemonicServiceWordCountTest {
 
-    private val service = MnemonicService()
-
     @Test
     fun everyValidWordCountGeneratesAPhraseOfThatLength() {
+        assertEquals(Bip39.VALID_WORD_COUNTS.toSet(), Bip39Seed.WORD_COUNTS)
         Bip39.VALID_WORD_COUNTS.forEach { count ->
-            val words = service.generateMnemonic(count)
-            assertEquals(count, words.size)
-            MnemonicCode.validate(words)
+            // 32 bits of entropy per 3 words: 12 -> 16 bytes ... 24 -> 32 bytes
+            val entropy = ByteArray(count * 4 / 3).also { SecureRandom().nextBytes(it) }
+            val indexes = Bip39Seed.indexes(entropy)
+            assertEquals(count, indexes.size)
+            MnemonicCode.validate(indexes.map { MnemonicCode.englishWordlist[it] })
+            assertArrayEquals(entropy, Bip39Seed.entropy(indexes))
         }
     }
 
     @Test
     fun unsupportedWordCountsAreRefused() {
-        // Used to fall back to a 24-word phrase without saying so
         listOf(0, 9, 13, 27).forEach { count ->
             assertThrows(IllegalArgumentException::class.java) {
-                service.generateMnemonic(count)
+                Bip39Seed.indexes(ByteArray(count * 4 / 3))
             }
+            assertNull(Bip39Seed.entropy(IntArray(count)))
         }
     }
 }

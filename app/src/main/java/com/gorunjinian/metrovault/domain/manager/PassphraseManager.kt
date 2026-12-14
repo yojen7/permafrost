@@ -138,13 +138,6 @@ class PassphraseManager(
     }
 
     /**
-     * Calculates master fingerprint from mnemonic and passphrase: the import wizard's preview.
-     */
-    fun calculateFingerprint(mnemonic: List<String>, passphrase: String): String? {
-        return bitcoinService.calculateFingerprint(mnemonic, passphrase)
-    }
-
-    /**
      * Clears all session seeds. Call when session ends.
      */
     fun clearAll() {

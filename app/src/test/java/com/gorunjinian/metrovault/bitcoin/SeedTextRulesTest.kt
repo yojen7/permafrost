@@ -1,8 +1,9 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
+import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
-import com.gorunjinian.metrovault.feature.wallet.create.isValidBip39Mnemonic
+import com.gorunjinian.metrovault.feature.wallet.create.SeedWords
 import com.gorunjinian.metrovault.feature.wallet.create.validateBip39Passphrase
 import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertArrayEquals
@@ -20,6 +21,16 @@ import org.junit.Test
 class SeedTextRulesTest {
 
     private val words12 = List(11) { "abandon" } + "about"
+
+    /** The words' entropy as the import takes them, through [SeedWords]; null when they are no seed. */
+    private fun entropy(words: List<String>): ByteArray? {
+        val seed = SeedWords(words.size)
+        words.forEach(seed::add)
+        return seed.entropy()
+    }
+
+    private fun validateBip39Passphrase(use: Boolean, passphrase: String, confirmation: String) =
+        validateBip39Passphrase(use, passphrase.toCharArray(), confirmation.toCharArray())
 
     // ==================== Passphrases ====================
 
@@ -85,10 +96,8 @@ class SeedTextRulesTest {
 
     @Test
     fun englishWordsAreAccepted() {
-        assertTrue(SeedTextRules.areEnglishWords(words12))
-        assertTrue(SeedTextRules.isValidEnglishMnemonic(words12))
-        assertTrue(isValidBip39Mnemonic(words12))
-        assertTrue(MnemonicService().validateMnemonic(words12))
+        assertTrue(words12.all { Bip39Seed.indexOf(it.toCharArray()) >= 0 })
+        assertArrayEquals(ByteArray(16), entropy(words12))
     }
 
     @Test
@@ -97,12 +106,10 @@ class SeedTextRulesTest {
         // English word, which the English list doesn't hold either
         for (word in listOf("ábaco", "abaco", "abdikace", "abacate", "ABANDON", "あいこくしん")) {
             val words = listOf(word) + words12.drop(1)
-            assertFalse(word, SeedTextRules.areEnglishWords(words))
-            assertFalse(word, SeedTextRules.isValidEnglishMnemonic(words))
-            assertFalse(word, isValidBip39Mnemonic(words))
-            assertFalse(word, MnemonicService().validateMnemonic(words))
+            assertEquals(word, -1, Bip39Seed.indexOf(word.toCharArray()))
+            assertNull(word, entropy(words))
         }
-        assertFalse(SeedTextRules.areEnglishWords(emptyList()))
+        assertNull(entropy(emptyList()))
     }
 
     // ==================== Deriving the seed ====================
@@ -111,30 +118,26 @@ class SeedTextRulesTest {
     fun theSeedIsBip39s() {
         // BIP-39 English test vector: entropy 00..00, passphrase "TREZOR"
         val expected = "c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04"
-        assertEquals(expected, SeedTextRules.toSeed(words12, "TREZOR").joinToString("") { "%02x".format(it) })
-        assertArrayEquals(MnemonicCode.toSeed(words12, "two words"), SeedTextRules.toSeed(words12, "two words"))
+        assertEquals(expected, Bip39Seed.seed(entropy(words12)!!, "TREZOR".toCharArray()).joinToString("") { "%02x".format(it) })
+        assertArrayEquals(MnemonicCode.toSeed(words12, "two words"), Bip39Seed.seed(entropy(words12)!!, "two words".toCharArray()))
     }
 
     @Test
     fun noSeedIsDerivedAgainstTheRules() {
-        val refused = listOf(
-            (listOf("ábaco") + words12.drop(1)) to "",
-            words12 to "secret ",
-            words12 to " secret",
-            words12 to "café",
-        )
-        for ((words, passphrase) in refused) {
-            assertThrows("'$passphrase' ${words.first()}", IllegalArgumentException::class.java) {
-                SeedTextRules.toSeed(words, passphrase)
+        // A word of another list gives no entropy to derive from
+        assertNull(entropy(listOf("ábaco") + words12.drop(1)))
+        for (passphrase in listOf("secret ", " secret", "café")) {
+            assertThrows("'$passphrase'", IllegalArgumentException::class.java) {
+                Bip39Seed.seed(entropy(words12)!!, passphrase.toCharArray())
             }
         }
     }
 
     @Test
     fun theFingerprintPreviewShowsNothingForARefusedPassphrase() {
-        val service = MnemonicService()
-        assertTrue(service.calculateFingerprint(words12, "two words") != null)
-        assertNull(service.calculateFingerprint(words12, "two words "))
-        assertNull(service.calculateFingerprint(words12, "naïve"))
+        val service = BitcoinService()
+        assertTrue(service.fingerprint(entropy(words12)!!, "two words".toCharArray()) != null)
+        assertNull(service.fingerprint(entropy(words12)!!, "two words ".toCharArray()))
+        assertNull(service.fingerprint(entropy(words12)!!, "naïve".toCharArray()))
     }
 }

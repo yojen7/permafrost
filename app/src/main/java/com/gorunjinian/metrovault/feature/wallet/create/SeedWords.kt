@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import fr.acinq.bitcoin.MnemonicCode
 
 /**
@@ -8,8 +9,9 @@ import fr.acinq.bitcoin.MnemonicCode
  *
  * The words are secrets, so they are kept as `CharArray`s that are zeroed as they go: a word when
  * it is removed, everything on [wipe]. The letters being typed sit in one fixed buffer, so typing
- * makes no copies. Nothing here makes a `String` of what was typed: [strings] hands out the
- * wordlist's own `String`s.
+ * makes no copies. Nothing here makes a `String` of what was typed: the words go on as their
+ * indexes in the wordlist ([indexes]) or as the entropy they encode ([entropy]), arrays the caller
+ * zeroes.
  *
  * @param expected how many words are wanted
  * @param onChange called after every change, on the caller's thread
@@ -95,27 +97,28 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
     }
 
     /**
-     * The words as the wordlist's own `String`s, for the validation and the seed derivation, which
-     * take `String`s: no new copy of a word is made. A word that is not on the list (none can be
-     * typed here) is copied.
+     * The words' indexes in the English wordlist, in a new array the caller zeroes; -1 for a word
+     * not on the list (none can be typed here).
      */
-    fun strings(): List<String> = taken.map { word ->
-        val list = MnemonicCode.englishWordlist
-        val at = list.binarySearch { listed -> compare(listed, word) }
-        if (at >= 0) list[at] else String(word)
+    fun indexes(): IntArray = IntArray(taken.size) { Bip39Seed.indexOf(taken[it]) }
+
+    /**
+     * The entropy the words encode, in a new array the caller zeroes; null until they are all in,
+     * and for words that are not a valid seed (a word not on the list, a wrong checksum).
+     */
+    fun entropy(): ByteArray? {
+        if (!isComplete) return null
+        val indexes = indexes()
+        return try {
+            Bip39Seed.entropy(indexes)
+        } finally {
+            indexes.fill(0)
+        }
     }
 
     private fun clearTyped() {
         typed.fill(NUL)
         typedLength = 0
-    }
-
-    private fun compare(listed: String, word: CharArray): Int {
-        for (i in 0 until minOf(listed.length, word.size)) {
-            val difference = listed[i] - word[i]
-            if (difference != 0) return difference
-        }
-        return listed.length - word.size
     }
 
     companion object {

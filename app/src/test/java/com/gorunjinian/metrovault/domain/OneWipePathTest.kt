@@ -30,7 +30,8 @@ class OneWipePathTest {
 
     private lateinit var t: TestVault
     private lateinit var wallet: Wallet
-    private val mnemonic = List(11) { "abandon" } + "about"
+    /** The entropy of `abandon` eleven times and `about`: all zero. */
+    private val entropy = ByteArray(16)
 
     @Before
     fun setUp() {
@@ -38,7 +39,7 @@ class OneWipePathTest {
         assertTrue(runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) } is Vault.SetupResult.Done)
         wallet = Wallet(t.sessions)
         val created = runBlocking {
-            wallet.createWallet("Imported Wallet", mnemonic, DerivationPaths.forNetwork(testnet = true))
+            wallet.createWallet("Imported Wallet", entropy, DerivationPaths.forNetwork(testnet = true), CharArray(0))
         }
         assertTrue(created is WalletCreationResult.Success)
         val id = (created as WalletCreationResult.Success).metadata.id
@@ -63,7 +64,7 @@ class OneWipePathTest {
         assertNoOpenWallet()
         // The vault and its password stay, and it takes a wallet again
         assertTrue(t.sessions.current()!!.checkPassword(MAIN))
-        val again = runBlocking { wallet.createWallet("Imported Wallet", mnemonic, DerivationPaths.NATIVE_SEGWIT) }
+        val again = runBlocking { wallet.createWallet("Imported Wallet", entropy, DerivationPaths.NATIVE_SEGWIT, CharArray(0)) }
         assertTrue(again is WalletCreationResult.Success)
     }
 
@@ -76,7 +77,7 @@ class OneWipePathTest {
 
     @Test
     fun `a vault with a wallet refuses a second one`() {
-        val second = runBlocking { wallet.createWallet("Imported Wallet", mnemonic, DerivationPaths.NATIVE_SEGWIT) }
+        val second = runBlocking { wallet.createWallet("Imported Wallet", entropy, DerivationPaths.NATIVE_SEGWIT, CharArray(0)) }
         assertTrue(second is WalletCreationResult.Error)
     }
 }

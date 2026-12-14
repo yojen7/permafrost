@@ -152,12 +152,12 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
      */
     suspend fun createWallet(
         name: String,
-        mnemonic: List<String>,
+        entropy: ByteArray,
         derivationPath: String,
-        passphrase: String = "",
+        passphrase: CharArray,
         accountNumber: Int = 0
     ): WalletCreationResult = creationManager.createWallet(
-        name, mnemonic, derivationPath, passphrase, accountNumber
+        name, entropy, derivationPath, passphrase, accountNumber
     )
 
     // ==================== Wallet Loading ====================
@@ -466,10 +466,11 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         passphraseManager.fingerprint(walletId, passphrase)
 
     /**
-     * Calculates master fingerprint from mnemonic and passphrase: the import wizard's preview.
+     * The master fingerprint of [entropy] with [passphrase], both only read: the import wizard's
+     * preview.
      */
-    fun calculateFingerprint(mnemonic: List<String>, passphrase: String): String? =
-        passphraseManager.calculateFingerprint(mnemonic, passphrase)
+    fun fingerprint(entropy: ByteArray, passphrase: CharArray): String? =
+        bitcoinService.fingerprint(entropy, passphrase)
 
     private fun getScriptType(path: String): ScriptType = DerivationPaths.getScriptType(path)
 }

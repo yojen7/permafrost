@@ -20,37 +20,37 @@ import java.util.Locale
  * The import wizard: the options, the seed words, the passphrase. A plain class, owned by the
  * import screen, which calls [close] when it leaves the stack.
  *
- * Secrets:
+ * Secrets, none of them ever a `String`:
  * - The seed words are in [seed], as `CharArray`s, zeroed on Back from the words, after an import
- *   and on [close]. The validation and the derivation take `String`s: they get the wordlist's own
- *   ([SeedWords.strings]), so no copy of a word is made.
+ *   and on [close]. The validation, the fingerprint and the import take the entropy they encode
+ *   ([SeedWords.entropy]), a new array each time, zeroed here when its work is done.
  * - No passphrase is kept. The screen hands over a way to copy its field ([passphraseChanged]),
- *   which is used once the typing pauses, not for every key; each copy is zeroed here. The rules
- *   are checked on the copy itself. The derivation takes a `String`: one is made per pause in the
- *   typing, for the fingerprint, and only of a passphrase the rules accept; it is dropped as soon
- *   as the fingerprint is shown. An import makes two (with the confirmation), dropped when its
- *   work is done.
+ *   which is used once the typing pauses, not for every key. The rules are checked on the copy
+ *   itself, the fingerprint is derived from it, and it is zeroed then. An import copies both
+ *   fields: the confirmation is zeroed once compared, the passphrase once the import's work is
+ *   done.
  *
  * Everything started here runs in this object's own scope, which [close] cancels: an import that
  * ends after the screen has gone (the app was left, and the session ended) calls nothing.
  *
- * @param fingerprintOf the master fingerprint of the words and a passphrase, or null
- * @param create creates the wallet (the words, the account-0 path of the network, the passphrase,
- *   the account number), and on success reloads the wallet list
+ * @param fingerprintOf the master fingerprint of an entropy and a passphrase, or null; reads both
+ * @param create creates the wallet (the entropy, the account-0 path of the network, the
+ *   passphrase, the account number), and on success reloads the wallet list; reads the arrays,
+ *   which are zeroed here once it returns
  * @param scope where the fingerprint and the import run, on the main thread; made on first use
  */
 class ImportWalletViewModel internal constructor(
-    private val fingerprintOf: (List<String>, String) -> String?,
-    private val create: suspend (List<String>, String, String, Int) -> WalletCreationResult,
+    private val fingerprintOf: (ByteArray, CharArray) -> String?,
+    private val create: suspend (ByteArray, String, CharArray, Int) -> WalletCreationResult,
     scope: Lazy<Scope>,
 ) {
     constructor(application: Application) : this(lazy { Wallet.getInstance(application.applicationContext) })
 
     // The wallet is looked up on first use: the steps before the passphrase need none
     private constructor(wallet: Lazy<Wallet>) : this(
-        fingerprintOf = { words, passphrase -> wallet.value.calculateFingerprint(words, passphrase) },
-        create = { words, path, passphrase, account ->
-            wallet.value.createWallet(WalletCreationManager.IMPORTED_WALLET_NAME, words, path, passphrase, account)
+        fingerprintOf = { entropy, passphrase -> wallet.value.fingerprint(entropy, passphrase) },
+        create = { entropy, path, passphrase, account ->
+            wallet.value.createWallet(WalletCreationManager.IMPORTED_WALLET_NAME, entropy, path, passphrase, account)
                 .also { if (it is WalletCreationResult.Success) wallet.value.refreshWallets() }
         },
         scope = lazy { Scope(Dispatch.mainImmediate) },
@@ -157,7 +157,9 @@ class ImportWalletViewModel internal constructor(
     // After every change of the words: an invalid seed is said as soon as the last word is in, and
     // no longer the moment a word is taken out
     private fun seedChanged() {
-        val valid = seed.isComplete && isValidBip39Mnemonic(seed.strings())
+        val entropy = seed.entropy()
+        val valid = entropy != null
+        entropy?.fill(0)
         _uiState.update {
             it.copy(mnemonicWords = seed.words.toList(), typedLength = seed.typedLength, isMnemonicValid = valid)
         }
@@ -194,28 +196,32 @@ class ImportWalletViewModel internal constructor(
     /**
      * Shows the master fingerprint of the words with the passphrase [read] gives, or none for
      * null. [read] is called after a pause in typing; its copy is checked against the rules, and
-     * the fingerprint computed off the main thread from the one `String` made of an accepted one.
-     * None is shown for a refused passphrase, nor for an empty one while the seed has a passphrase.
-     * The fingerprint shown before goes at once, so no fingerprint is ever shown next to a
-     * passphrase it does not belong to.
+     * the fingerprint of an accepted one computed off the main thread, from the copy itself, which
+     * is zeroed then. None is shown for a refused passphrase, nor for an empty one while the seed
+     * has a passphrase. The fingerprint shown before goes at once, so no fingerprint is ever shown
+     * next to a passphrase it does not belong to.
      */
     private fun showFingerprint(read: (() -> CharArray)?) {
         fingerprintJob?.cancel()
         _uiState.update { it.copy(realtimeFingerprint = "") }
         if (read == null) return
-        val words = seed.strings()
         fingerprintJob = scope.launch {
             delay(FINGERPRINT_PAUSE_MS)
             val typed = read()
-            val passphrase = try {
+            var entropy: ByteArray? = null
+            val fingerprint = try {
                 val problem = SeedTextRules.passphraseProblem(typed)
                 _uiState.update { it.copy(passphraseProblem = problem) }
                 if (problem != null || (typed.isEmpty() && _uiState.value.useBip39Passphrase)) return@launch
-                String(typed)
+                val words = seed.entropy() ?: return@launch
+                entropy = words
+                // withContext waits for its block even when cancelled, so the arrays are not
+                // zeroed under it
+                withContext(Dispatch.background) { fingerprintOf(words, typed) }
             } finally {
                 typed.fill('\u0000')
+                entropy?.fill(0)
             }
-            val fingerprint = withContext(Dispatch.background) { fingerprintOf(words, passphrase) }
             _uiState.update { it.copy(realtimeFingerprint = fingerprint?.uppercase(Locale.US) ?: "") }
         }
     }
@@ -236,19 +242,31 @@ class ImportWalletViewModel internal constructor(
         }
 
         val use = state.useBip39Passphrase
-        val typed = if (use) text(passphrase) else ""
-        val again = if (use) text(confirmation) else ""
-        val passphraseError = validateBip39Passphrase(use, typed, again)
-        if (passphraseError != null) {
-            _uiState.update { it.copy(errorMessage = passphraseError) }
+        val typed = if (use) passphrase() else CharArray(0)
+        val again = if (use) confirmation() else CharArray(0)
+        val passphraseError = try {
+            validateBip39Passphrase(use, typed, again)
+        } finally {
+            again.fill('\u0000')
+        }
+        val entropy = if (passphraseError == null) seed.entropy() else null
+        if (entropy == null || !scope.job.isActive) {
+            // Refused, or the screen has gone and nothing will run: nothing takes the arrays
+            typed.fill('\u0000')
+            entropy?.fill(0)
+            if (passphraseError != null) _uiState.update { it.copy(errorMessage = passphraseError) }
             return
         }
 
         _uiState.update { it.copy(errorMessage = "", isImportingWallet = true) }
-        val words = seed.strings()
 
         scope.launch {
-            val result = create(words, DerivationPaths.forNetwork(state.isTestnet), typed, state.accountNumber)
+            val result = try {
+                create(entropy, DerivationPaths.forNetwork(state.isTestnet), typed, state.accountNumber)
+            } finally {
+                entropy.fill(0)
+                typed.fill('\u0000')
+            }
             // The screen has gone meanwhile: nothing more is shown, and nothing moves
             ensureActive()
             _uiState.update { it.copy(isImportingWallet = false) }
@@ -262,12 +280,6 @@ class ImportWalletViewModel internal constructor(
                 }
             }
         }
-    }
-
-    /** The String the passphrase rules and the derivation take, of the copy [read] gives, zeroed here. */
-    private fun text(read: () -> CharArray): String {
-        val chars = read()
-        return String(chars).also { chars.fill('\u0000') }
     }
 
     /** The screen is gone: zeroes the words and stops the fingerprint and the import's follow-up. */

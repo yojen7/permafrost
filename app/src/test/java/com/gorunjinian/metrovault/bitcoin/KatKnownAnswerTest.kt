@@ -4,13 +4,13 @@ import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
-import com.gorunjinian.metrovault.domain.service.bitcoin.MnemonicService
-import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
+import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
+import com.gorunjinian.metrovault.domain.service.bitcoin.MasterKey
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import com.gorunjinian.metrovault.feature.wallet.create.possibleLastWords
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.MnemonicCode
@@ -26,8 +26,9 @@ import java.util.Base64
  * software), compared byte for byte: seeds, fingerprints, the descriptor export, the first
  * addresses, and the whole signed PSBT the app writes. Its ECDSA signatures follow RFC 6979, so
  * each has one right answer. Also the BIP-39 values the app computes on its own: the last-word
- * candidates and the mnemonic of an entropy (BIP-39's test vectors), which the duress wallet's
- * generator uses.
+ * candidates and the mnemonic of an entropy (BIP-39's test vectors). The seeds, the master keys
+ * and the last words come from the app's own BIP-39 code ([Bip39Seed], [MasterKey]), from the
+ * words' indexes as the import keyboard gives them.
  *
  * Written while vaultovich was the Bitcoin library and kept unchanged when bitcoin-kmp replaced
  * it, so the swap is seen not to change a byte.
@@ -38,8 +39,13 @@ class KatKnownAnswerTest {
     private val testnet = "m/84'/1'/0'"
 
     private fun words(wallet: KatKit.Wallet) = wallet.mnemonic.split(" ")
-    private fun master(wallet: KatKit.Wallet) =
-        DeterministicWallet.generate(SeedTextRules.toSeed(words(wallet), wallet.passphrase))
+
+    /** The words' indexes in the list, as the import keyboard's words give them. */
+    private fun indexes(words: List<String>) = IntArray(words.size) { Bip39Seed.indexOf(words[it].toCharArray()) }
+    private fun entropy(wallet: KatKit.Wallet) = Bip39Seed.entropy(indexes(words(wallet)))!!
+    private fun seed(wallet: KatKit.Wallet) = Bip39Seed.seed(entropy(wallet), wallet.passphrase.toCharArray())
+    private fun master(wallet: KatKit.Wallet): DeterministicWallet.ExtendedPrivateKey = MasterKey.of(seed(wallet)).key
+    private fun possibleLastWords(words: List<String>) = Bip39Seed.lastWords(indexes(words))
 
     private fun psbt(base64: String): Psbt = (Psbt.read(Base64.getDecoder().decode(base64)) as Either.Right).value
     private fun written(psbt: Psbt): String = Base64.getEncoder().encodeToString(Psbt.write(psbt).toByteArray())
@@ -57,8 +63,8 @@ class KatKnownAnswerTest {
     @Test
     fun theSeedsAndFingerprintsAreTheKits() {
         for (wallet in KatKit.wallets) {
-            assertEquals(wallet.id, wallet.seedHex, hex(SeedTextRules.toSeed(words(wallet), wallet.passphrase)))
-            assertEquals(wallet.id, wallet.fingerprint, MnemonicService().calculateFingerprint(words(wallet), wallet.passphrase))
+            assertEquals(wallet.id, wallet.seedHex, hex(seed(wallet)))
+            assertEquals(wallet.id, wallet.fingerprint, BitcoinService().fingerprint(entropy(wallet), wallet.passphrase.toCharArray()))
         }
     }
 
