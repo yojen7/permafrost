@@ -131,8 +131,5 @@ private class Launched(
 
 /** Throws the cancellation if the current coroutine's job is cancelled. */
 suspend fun ensureActive() {
-    val context = coroutineContext
-    // A kotlinx coroutine's call, while the app moves over: kotlinx's own (KotlinxBridge.kt)
-    if (!isOurs(context)) return kotlinxEnsureActive(context)
-    context[Job]?.cancellation()?.let { throw it }
+    coroutineContext[Job]?.cancellation()?.let { throw it }
 }
