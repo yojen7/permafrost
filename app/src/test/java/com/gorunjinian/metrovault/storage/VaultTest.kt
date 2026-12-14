@@ -1,5 +1,7 @@
 package com.gorunjinian.metrovault.storage
 
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.CredentialPrompt
 import com.gorunjinian.metrovault.core.storage.DeviceKey
@@ -14,10 +16,7 @@ import com.gorunjinian.metrovault.core.storage.VaultFile
 import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

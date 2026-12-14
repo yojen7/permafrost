@@ -1,10 +1,10 @@
 package com.gorunjinian.metrovault.storage
 
 import com.gorunjinian.metrovault.core.crypto.KeyDerivation
+import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.storage.Vault.SetupResult
 import com.gorunjinian.metrovault.core.storage.VaultFile
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

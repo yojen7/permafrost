@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.bitcoin
 
+import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.core.storage.StoredWallet
@@ -15,7 +16,6 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
 import fr.acinq.bitcoin.psbt.Psbt
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
