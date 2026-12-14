@@ -22,8 +22,13 @@ import java.util.Locale
  * suggestion. No text field is involved, and the system keyboard is never asked for.
  *
  * It holds nothing typed. The screen tells it what to offer with [show] and takes the keys through
- * [onLetter], [onBackspace] and [onWord]. A key says its letter to accessibility tools; a
- * suggestion says only its place ("Suggestion 1 of 8"), since a suggestion narrows a word down.
+ * [onLetter], [onBackspace] and [onWord].
+ *
+ * The whole keyboard is data-sensitive: the platform hands its views and their events only to
+ * accessibility services that declare themselves accessibility tools (a screen reader, switch
+ * access). Any other enabled service would get a click event for each key, in order, which spells
+ * the seed out. To a tool a key says its letter; a suggestion says only its place ("Suggestion 1
+ * of 8"), since a suggestion narrows a word down.
  */
 class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     LinearLayout(context, attrs) {
@@ -43,6 +48,8 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
     private val keyHeight = resources.getDimensionPixelSize(R.dimen.key_height)
 
     init {
+        // First, so that every key, made below, takes it from here
+        setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)
         orientation = VERTICAL
         isSaveFromParentEnabled = false
         setBackgroundResource(R.color.surface)

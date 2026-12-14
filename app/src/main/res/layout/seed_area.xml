@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The word area of a screen that takes seed words (SeedEntry): how many are in, "Clear all",
-     and the chips, which are WordViews added in code. No text field anywhere -->
+     and the chips, which are WordViews added in code. No text field anywhere. Data-sensitive, all
+     of it: only accessibility tools are told what is in it, as for the keyboard below it -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:accessibilityDataSensitive="yes"
     android:background="@drawable/bg_card"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/space_3"

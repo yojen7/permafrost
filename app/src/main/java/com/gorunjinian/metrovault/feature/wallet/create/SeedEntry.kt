@@ -20,7 +20,8 @@ import java.util.Locale
  *
  * The words are secrets. No view here holds one as text: each chip is a [WordView], which draws
  * from [seed]'s own arrays and tells accessibility tools only "Word 3". There is no text field and
- * the system keyboard is never asked for.
+ * the system keyboard is never asked for. The word area and the keyboard are data-sensitive, so
+ * an accessibility service that is not an accessibility tool is told nothing of either.
  *
  * @param page the screen's view, holding the word area and the keyboard
  */
