@@ -1,6 +1,8 @@
 package com.gorunjinian.metrovault.domain
 
 import android.content.Context
+import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.State
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
@@ -26,9 +28,6 @@ import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -49,7 +48,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     private val walletStates = ConcurrentHashMap<String, WalletState>()
     private val walletList = WalletListStore()
-    val wallets: StateFlow<List<WalletMetadata>> = walletList.wallets
+    val wallets: ReadState<List<WalletMetadata>> = walletList.wallets
 
     // Managers for better separation of concerns
     private val passphraseManager = PassphraseManager(sessions, bitcoinService)
@@ -67,8 +66,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     )
     private val creationManager = WalletCreationManager(sessions, bitcoinService, walletList)
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    private val _isLoading = State(false)
+    val isLoading: ReadState<Boolean> = _isLoading
 
     @Volatile
     private var activeWalletId: String? = null

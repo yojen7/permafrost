@@ -1,14 +1,13 @@
 package com.gorunjinian.metrovault.app
 
 import android.content.Context
+import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.State
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.navigation.Entry
 import com.gorunjinian.metrovault.navigation.entryFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -22,8 +21,8 @@ import kotlinx.coroutines.launch
  */
 class Startup(context: Context, scope: CoroutineScope) {
 
-    private val _preferences = MutableStateFlow<UserPreferencesRepository?>(null)
-    val preferences: StateFlow<UserPreferencesRepository?> = _preferences.asStateFlow()
+    private val _preferences = State<UserPreferencesRepository?>(null)
+    val preferences: ReadState<UserPreferencesRepository?> = _preferences
 
     /** The first screen, set before the repository. */
     @Volatile

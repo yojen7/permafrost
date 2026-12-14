@@ -1,6 +1,8 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
 import android.app.Application
+import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.State
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.domain.Wallet
@@ -13,10 +15,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -104,8 +102,8 @@ class ImportWalletViewModel internal constructor(
         val isMnemonicComplete: Boolean get() = mnemonicWords.size == expectedWordCount
     }
 
-    private val _uiState = MutableStateFlow(UiState())
-    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+    private val _uiState = State(UiState())
+    val uiState: ReadState<UiState> = _uiState
 
     // ========== Step Navigation ==========
 

@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import com.gorunjinian.metrovault.app.AppVault
+import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.State
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
 import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.storage.Vault.SetupResult
@@ -11,10 +13,6 @@ import com.gorunjinian.metrovault.core.storage.Vault.UnlockResult
 import com.gorunjinian.metrovault.domain.Wallet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.CharBuffer
@@ -91,11 +89,11 @@ class AuthViewModel(
         val isProcessing: Boolean = false
     )
 
-    private val _unlockState = MutableStateFlow(UnlockUiState())
-    val unlockState: StateFlow<UnlockUiState> = _unlockState.asStateFlow()
+    private val _unlockState = State(UnlockUiState())
+    val unlockState: ReadState<UnlockUiState> = _unlockState
 
-    private val _setupState = MutableStateFlow(SetupUiState())
-    val setupState: StateFlow<SetupUiState> = _setupState.asStateFlow()
+    private val _setupState = State(SetupUiState())
+    val setupState: ReadState<SetupUiState> = _setupState
 
     // ========== Events ==========
 

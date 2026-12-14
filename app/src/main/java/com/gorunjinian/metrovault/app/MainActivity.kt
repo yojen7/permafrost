@@ -12,6 +12,8 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.asFlow
+import com.gorunjinian.metrovault.core.run.firstNotNull
 import com.gorunjinian.metrovault.core.storage.SystemCredentialPrompt
 import com.gorunjinian.metrovault.core.util.KeepAwake
 import com.gorunjinian.metrovault.core.util.SecurityUtils
@@ -33,8 +35,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         )
 
         scope.launch {
-            val prefs = startup.preferences.filterNotNull().first()
+            val prefs = startup.preferences.firstNotNull()
             preferences = prefs
             val all = AppScreens(this@MainActivity, scope, stack, prefs, session, ::moveForStatus)
             screens = all
@@ -202,9 +202,9 @@ class MainActivity : Activity() {
     private fun keepScreenOnWhileUnlocked() {
         sessionGate.launch { AppVault.get(applicationContext).sessions.isActive.collect { sessionOpen.value = it } }
         scope.launch {
-            val prefs = startup.preferences.filterNotNull().first()
+            val prefs = startup.preferences.firstNotNull()
             val sessionStart = sessionOpen.map { active -> if (active) SystemClock.elapsedRealtime() else null }
-            combine(sessionStart, prefs.keepAwakeMinutes, lastTouch) { start, minutes, touch ->
+            combine(sessionStart, prefs.keepAwakeMinutes.asFlow(), lastTouch) { start, minutes, touch ->
                 Triple(start, minutes, touch)
             }.collectLatest { (start, minutes, touch) ->
                 while (true) {

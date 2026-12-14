@@ -4,6 +4,8 @@ import android.app.Application
 import com.gorunjinian.metrovault.core.qr.AnimatedQRResult
 import com.gorunjinian.metrovault.core.qr.QRCodeUtils
 import com.gorunjinian.metrovault.core.qr.QRDensity
+import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.State
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
@@ -17,10 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -146,8 +144,8 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         val density: QRDensity = QRDensity.HIGH
     )
 
-    private val _uiState = MutableStateFlow(initial)
-    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+    private val _uiState = State(initial)
+    val uiState: ReadState<UiState> = _uiState
 
     /** Parsing, signing or drawing in progress; replaced by the next one, cancelled on scanning again. */
     private var work: Job? = null

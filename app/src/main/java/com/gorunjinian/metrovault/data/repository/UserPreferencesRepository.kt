@@ -2,10 +2,9 @@ package com.gorunjinian.metrovault.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.State
 import com.gorunjinian.metrovault.core.util.KeepAwake
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The app's one setting: how long the screen stays on while unlocked. It is not secret and is the
@@ -16,8 +15,8 @@ class UserPreferencesRepository(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     // Minutes the screen stays on without a touch while unlocked (see KeepAwake)
-    private val _keepAwakeMinutes = MutableStateFlow(readKeepAwake())
-    val keepAwakeMinutes: StateFlow<Int> = _keepAwakeMinutes.asStateFlow()
+    private val _keepAwakeMinutes = State(readKeepAwake())
+    val keepAwakeMinutes: ReadState<Int> = _keepAwakeMinutes
 
     private fun readKeepAwake() =
         KeepAwake.sanitize(prefs.getInt(KEY_KEEP_AWAKE_MINUTES, KeepAwake.DEFAULT_MINUTES))

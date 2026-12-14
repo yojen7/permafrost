@@ -2,6 +2,8 @@ package com.gorunjinian.metrovault.core.run
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
@@ -55,6 +57,9 @@ internal suspend fun <T> kotlinxSuspendWith(cancellable: Boolean, block: (Cancel
     } else {
         suspendCoroutine { kotlinx -> block(CancellableContinuation(kotlinx, false) { result, _ -> kotlinx.resumeWith(result) }) }
     }
+
+/** A State as a kotlinx flow, for the keep-awake timer while it is built from kotlinx's operators. */
+internal fun <T> ReadState<T>.asFlow(): Flow<T> = flow { this@asFlow.collect { emit(it) } }
 
 // One of this runtime's dispatchers, as kotlinx's
 private class OnDispatcher(val dispatcher: Dispatcher) : CoroutineDispatcher() {
