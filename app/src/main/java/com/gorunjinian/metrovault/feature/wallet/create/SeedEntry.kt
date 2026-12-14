@@ -1,7 +1,9 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.View
+import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,8 +26,10 @@ import java.util.Locale
  * an accessibility service that is not an accessibility tool is told nothing of either.
  *
  * @param page the screen's view, holding the word area and the keyboard
+ * @param next the button that goes on once the words are complete, which is scrolled into view
+ *   then, in the screen's own ScrollView
  */
-internal class SeedEntry(page: View, private val seed: SeedWords, private val dialogs: DialogRegistry) {
+internal class SeedEntry(page: View, private val seed: SeedWords, private val dialogs: DialogRegistry, private val next: View) {
 
     private val context = page.context
     private val count: TextView = page.findViewById(R.id.seed_count)
@@ -34,6 +38,7 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
     private val chips: ChipGrid = page.findViewById(R.id.seed_chips)
     private val keyboard: MnemonicKeyboardView = page.findViewById(R.id.seed_keyboard)
     private var confirm: SecureDialog? = null
+    private var wasComplete = false
 
     init {
         // Columns of the widest chip there can be: "24", 8 letters and the cross
@@ -75,6 +80,14 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
         }
         keyboard.visibility = if (typing && !seed.isComplete) View.VISIBLE else View.GONE
         keyboard.show(seed.suggestions(), typing = seed.typedLength > 0)
+        // The keyboard has gone: once the page has been laid out again, "Next" is on screen
+        if (seed.isComplete && !wasComplete) next.viewTreeObserver.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                next.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                next.requestRectangleOnScreen(Rect(0, 0, next.width, next.height))
+            }
+        })
+        wasComplete = seed.isComplete
     }
 
     private fun text(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)

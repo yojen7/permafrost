@@ -76,9 +76,9 @@ class LastWordScreen(
             setOptions(listOf(text(R.string.last_word_11), text(R.string.last_word_23)))
             onSelect = { seed.expected = if (it == 0) 11 else 23 }
         }
-        val entry = SeedEntry(page, seed, dialogs)
-        val error = page.findViewById<View>(R.id.last_word_error)
         val button = page.findViewById<Button>(R.id.last_word_calculate)
+        val entry = SeedEntry(page, seed, dialogs, button)
+        val error = page.findViewById<View>(R.id.last_word_error)
         val progress = page.findViewById<View>(R.id.last_word_progress)
         val heading = page.findViewById<TextView>(R.id.last_word_results)
         val chips = page.findViewById<ChipGrid>(R.id.last_word_candidates)

@@ -78,9 +78,9 @@ class ImportWalletScreen(
         }
 
         // Step 2
-        val entry = SeedEntry(page, model.seed, dialogs)
-        val seedError = page.findViewById<View>(R.id.import_seed_error)
         val wordsNext = page.findViewById<View>(R.id.import_words_next)
+        val entry = SeedEntry(page, model.seed, dialogs, wordsNext)
+        val seedError = page.findViewById<View>(R.id.import_seed_error)
         wordsNext.setOnClickListener { model.goToNextStep() }
 
         // Step 3
