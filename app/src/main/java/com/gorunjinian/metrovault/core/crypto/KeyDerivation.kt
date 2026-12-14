@@ -1,15 +1,14 @@
 package com.gorunjinian.metrovault.core.crypto
 
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.Mac
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
  * Pure key-derivation and symmetric-encryption primitives under the vault
- * (core/storage/Vault.kt): PBKDF2 for the app password, HKDF for the slot key
+ * (core/storage/Vault.kt): PBKDF2 for the app password (and BIP-39's seed), HKDF for the slot key
  * and the check tag, AES-256-GCM for the slots.
  *
  * COMPATIBILITY: [hkdfSha256] and [encryptAesGcm]/[decryptAesGcm] must stay
@@ -19,24 +18,137 @@ import javax.crypto.spec.SecretKeySpec
  */
 object KeyDerivation {
 
-    private const val KEY_SIZE_BITS = 256
     const val GCM_IV_SIZE = 12
     private const val GCM_TAG_BITS = 128
 
     /**
-     * PBKDF2-HMAC-SHA256 key derivation (256-bit output).
-     * The iteration count comes from the vault file's header.
+     * PBKDF2-HMAC-SHA256 key derivation (256-bit output) of [password] as UTF-8, the platform's
+     * PBKDF2WithHmacSHA256 exactly. The iteration count comes from the vault file's header.
      */
     fun pbkdf2(password: String, salt: ByteArray, iterations: Int): ByteArray {
         val chars = password.toCharArray()
-        val spec = PBEKeySpec(chars, salt, iterations, KEY_SIZE_BITS)
+        val bytes = utf8(chars)
+        chars.fill('\u0000')
         return try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(spec).encoded
+            pbkdf2Hmac("SHA-256", bytes, salt, iterations)
         } finally {
-            spec.clearPassword()
-            chars.fill('\u0000')
+            bytes.fill(0)
         }
+    }
+
+    /**
+     * PBKDF2 (RFC 8018) with HMAC over [digest] ("SHA-256" or "SHA-512"), giving one block: as many
+     * bytes as the digest (32 or 64), which is all the vault and BIP-39 take.
+     *
+     * The app's own, and not the platform's SecretKeyFactory: the platform's keeps copies of the
+     * password and salt (its key object, its working buffers) that the caller can't reach, and
+     * BIP-39's salt holds the passphrase. Here every array is this function's own and is zeroed
+     * before it returns, and the digest is reset; [password] and [salt] are only read. The
+     * caller zeroes the result.
+     */
+    fun pbkdf2Hmac(digest: String, password: ByteArray, salt: ByteArray, iterations: Int): ByteArray {
+        require(iterations > 0) { "iterations must be positive" }
+        val md = MessageDigest.getInstance(digest)
+        val h = md.digestLength
+        // HMAC's block: 64 bytes for SHA-256, 128 for SHA-512
+        val block = if (h > 32) 128 else 64
+        val key = ByteArray(block)
+        val inner = ByteArray(block)
+        val outer = ByteArray(block)
+        val u = ByteArray(h)
+        val t = ByteArray(h)
+        try {
+            if (password.size > block) {
+                md.update(password)
+                md.digest(key, 0, h)
+            } else {
+                password.copyInto(key)
+            }
+            for (i in 0 until block) {
+                inner[i] = (key[i].toInt() xor 0x36).toByte()
+                outer[i] = (key[i].toInt() xor 0x5c).toByte()
+            }
+            // U1 = HMAC(salt || INT(1)), then U(i) = HMAC(U(i-1)); the output is their XOR
+            md.update(inner)
+            md.update(salt)
+            md.update(FIRST_BLOCK)
+            md.digest(u, 0, h)
+            md.update(outer)
+            md.update(u)
+            md.digest(u, 0, h)
+            u.copyInto(t)
+            for (round in 1 until iterations) {
+                md.update(inner)
+                md.update(u)
+                md.digest(u, 0, h)
+                md.update(outer)
+                md.update(u)
+                md.digest(u, 0, h)
+                for (i in 0 until h) t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
+            }
+            return t
+        } catch (e: Throwable) {
+            t.fill(0)
+            throw e
+        } finally {
+            key.fill(0)
+            inner.fill(0)
+            outer.fill(0)
+            u.fill(0)
+            md.reset()
+        }
+    }
+
+    private val FIRST_BLOCK = byteArrayOf(0, 0, 0, 1)
+
+    /**
+     * [chars] as UTF-8, in a new array the caller zeroes; no String is made. A surrogate without its
+     * pair becomes '?', as java.nio's encoder writes it (the JVM's PBKDF2WithHmacSHA256 does).
+     */
+    internal fun utf8(chars: CharArray): ByteArray {
+        fun pair(i: Int) = chars[i].isHighSurrogate() && i + 1 < chars.size && chars[i + 1].isLowSurrogate()
+        var size = 0
+        var i = 0
+        while (i < chars.size) {
+            val c = chars[i].code
+            size += when {
+                c < 0x80 -> 1
+                c < 0x800 -> 2
+                pair(i) -> { i++; 4 }
+                chars[i].isSurrogate() -> 1
+                else -> 3
+            }
+            i++
+        }
+        val out = ByteArray(size)
+        var o = 0
+        i = 0
+        while (i < chars.size) {
+            val c = chars[i].code
+            when {
+                c < 0x80 -> out[o++] = c.toByte()
+                c < 0x800 -> {
+                    out[o++] = (0xC0 or (c shr 6)).toByte()
+                    out[o++] = (0x80 or (c and 0x3F)).toByte()
+                }
+                pair(i) -> {
+                    val p = Character.toCodePoint(chars[i], chars[i + 1])
+                    out[o++] = (0xF0 or (p shr 18)).toByte()
+                    out[o++] = (0x80 or ((p shr 12) and 0x3F)).toByte()
+                    out[o++] = (0x80 or ((p shr 6) and 0x3F)).toByte()
+                    out[o++] = (0x80 or (p and 0x3F)).toByte()
+                    i++
+                }
+                chars[i].isSurrogate() -> out[o++] = '?'.code.toByte()
+                else -> {
+                    out[o++] = (0xE0 or (c shr 12)).toByte()
+                    out[o++] = (0x80 or ((c shr 6) and 0x3F)).toByte()
+                    out[o++] = (0x80 or (c and 0x3F)).toByte()
+                }
+            }
+            i++
+        }
+        return out
     }
 
     /**

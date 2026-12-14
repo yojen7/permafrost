@@ -1,12 +1,16 @@
 package com.gorunjinian.metrovault.crypto
 
 import com.gorunjinian.metrovault.core.crypto.KeyDerivation
+import com.gorunjinian.metrovault.testdata.Bip39Vectors
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Random
 import javax.crypto.AEADBadTagException
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 /**
  * Pins the key-derivation algorithms to their historical behavior.
@@ -75,6 +79,98 @@ class KeyDerivationTest {
         assertArrayEquals(a, b)
         assertFalse(a.contentEquals(c))
         assertFalse(a.contentEquals(d))
+    }
+
+    /**
+     * PBKDF2 is the app's own (over MessageDigest), so that it keeps no copy of the password. Pinned
+     * here with vectors computed by an independent implementation (Python's hashlib.pbkdf2_hmac),
+     * and below against the platform's PBKDF2WithHmacSHA256, which the vault used before: a vault
+     * made with either opens with the other. Do NOT update the vectors to make a failing test pass.
+     */
+    @Test
+    fun `pbkdf2 matches pinned vectors`() {
+        assertArrayEquals(
+            hex("9b7d9ed9031c046cb40a700a730802a163ac2be28d80acccdbaeba7101198b03"),
+            KeyDerivation.pbkdf2("correct horse", ByteArray(32) { 7 }, 1000)
+        )
+        // Outside ASCII, a character outside the BMP included: hashed as UTF-8
+        assertArrayEquals(
+            hex("e44b4e0a56641c7f1c491c090c36ae4ed02b3e566298cb7f4c042a3401eecd60"),
+            KeyDerivation.pbkdf2("p\u00e4ssw\u00f6rd-\u20ac-\uD83D\uDD11", ByteArray(32) { it.toByte() }, 1000)
+        )
+        // A password longer than the HMAC block is hashed first
+        assertArrayEquals(
+            hex("d43a18cd77bafc1a4b0c6025dbbf29c7e6d67acce6ad02a736d4a3003b6a3c26"),
+            KeyDerivation.pbkdf2("x".repeat(100), "salt".toByteArray(), 2)
+        )
+        // The vault's own iteration count
+        assertArrayEquals(
+            hex("fe5e8e753c29d0b62a248dd2b7912464f10417bd0c6df8cb2b949e9f29a82ebc"),
+            KeyDerivation.pbkdf2("test-main-pass-1", ByteArray(32) { 0x5a }, 600_000)
+        )
+        assertArrayEquals(
+            hex("145d44d70c92c370477ac580f4d94ff8fd651ea2c0151a4d3de324786591309f" +
+                "3237482796515baf755f291771bcaa27bbbd0d68482caa5dadf2e8a22fe805ee"),
+            KeyDerivation.pbkdf2Hmac("SHA-512", "x".repeat(200).toByteArray(), "mnemonicTREZOR".toByteArray(), 2048)
+        )
+    }
+
+    private fun platformPbkdf2(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
+        val spec = PBEKeySpec(password, salt, iterations, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.also { spec.clearPassword() }
+    }
+
+    /** A made-up password: ASCII, Latin-1, the BMP and pairs beyond it, up to 150 characters. */
+    private fun randomPassword(random: Random): String {
+        val pools = listOf(('!'..'~').toList(), listOf('\u00e4', '\u00df', '\u00f8', '\u20ac', '\u4e2d', '\u0416'))
+        return buildString {
+            repeat(1 + random.nextInt(150)) {
+                when (random.nextInt(10)) {
+                    0 -> append("\uD83D\uDD11")
+                    in 1..2 -> append(pools[1][random.nextInt(pools[1].size)])
+                    else -> append(pools[0][random.nextInt(pools[0].size)])
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `pbkdf2 equals the platform's PBKDF2WithHmacSHA256`() {
+        val random = Random(20261214)
+        repeat(200) { i ->
+            val password = randomPassword(random)
+            val salt = ByteArray(random.nextInt(64) + 1).also(random::nextBytes)
+            val iterations = 1 + random.nextInt(50)
+            assertArrayEquals("case $i", platformPbkdf2(password.toCharArray(), salt, iterations), KeyDerivation.pbkdf2(password, salt, iterations))
+        }
+        val salt = ByteArray(32).also(random::nextBytes)
+        assertArrayEquals(platformPbkdf2("test-main-pass-1".toCharArray(), salt, 600_000), KeyDerivation.pbkdf2("test-main-pass-1", salt, 600_000))
+    }
+
+    @Test
+    fun `pbkdf2Hmac SHA-512 gives the BIP-39 seeds of the published vectors`() {
+        for (v in Bip39Vectors.english) {
+            assertArrayEquals(
+                v.mnemonic, v.seed,
+                KeyDerivation.pbkdf2Hmac("SHA-512", v.mnemonic.toByteArray(), ("mnemonic" + Bip39Vectors.PASSPHRASE).toByteArray(), 2048)
+            )
+        }
+    }
+
+    @Test
+    fun `pbkdf2Hmac leaves its inputs as they were`() {
+        val password = "a made-up password".toByteArray()
+        val salt = ByteArray(16) { 3 }
+        KeyDerivation.pbkdf2Hmac("SHA-256", password, salt, 10)
+        assertArrayEquals("a made-up password".toByteArray(), password)
+        assertArrayEquals(ByteArray(16) { 3 }, salt)
+    }
+
+    @Test
+    fun `utf8 writes a lone surrogate as a question mark, as java nio does`() {
+        for (s in listOf("a\uD83Db", "\uDD11x", "end\uD83D", "\uD83D\uDD11", "\u00e4\u20ac")) {
+            assertArrayEquals(s, Charsets.UTF_8.encode(s).let { b -> ByteArray(b.remaining()).also { b.get(it) } }, KeyDerivation.utf8(s.toCharArray()))
+        }
     }
 
     // ==================== AES-GCM ====================
