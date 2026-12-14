@@ -12,7 +12,6 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.Scope
-import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.storage.SystemCredentialPrompt
 import com.gorunjinian.metrovault.core.util.KeepAwake
 import com.gorunjinian.metrovault.core.util.SecurityUtils
@@ -23,6 +22,7 @@ import com.gorunjinian.metrovault.navigation.AppSession
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
 import com.gorunjinian.metrovault.navigation.ScreenStack
+import com.gorunjinian.metrovault.navigation.followSessionEnds
 import com.gorunjinian.metrovault.navigation.moveAfterSessionEnd
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -122,18 +122,13 @@ class MainActivity : Activity() {
             // The first screen, from the vault's status (Startup read it off the main
             // thread, and with no vault it also cleared what was left on disk)
             stack.resetTo(all.entry(checkNotNull(startup.startEntry)))
-            // Whenever a session ends, however it ends (a pause, a lock button, a wipe): close the
-            // gate, then move to the screen for the vault's status. Posted to the main thread, not
-            // run inside the call that ended the session; onPause closes the gate itself, at once
-            sessionGate.launch {
-                withContext(Dispatch.main) {
-                    sessions.isActive.collect { active ->
-                        if (!active) {
-                            stack.endSession()
-                            moveForStatus()
-                        }
-                    }
-                }
+            // Whenever a session ends, however it ends (a pause, a lock button, a wipe), and once
+            // now: close the gate, then move to the screen for the vault's status. Posted to the
+            // main thread, not run inside the call that ended the session; onPause closes the gate
+            // itself, at once
+            followSessionEnds(sessionGate, Dispatch.main, sessions) {
+                stack.endSession()
+                moveForStatus()
             }
         }
     }

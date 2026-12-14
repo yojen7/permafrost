@@ -174,24 +174,30 @@ class ScreenStack(
     fun pause() {
         resumed = false
         top?.onPause()
-        endSession()
+        // The session was ended just before, on this thread, so none can have opened since: the
+        // gate as after any change
+        dialogs.dismissAll()
+        change { emptyList() }
         screens.forEach { it.wipeSecrets() }
     }
 
-    /** The session has ended: closes the gate now. Safe to call again. */
+    /**
+     * A session has ended: closes the gate now, whether or not another has opened since (its
+     * screens come after this call, never before). Safe to call again.
+     */
     fun endSession() {
         dialogs.dismissAll()
-        change { emptyList() }
+        change(ended = true) { emptyList() }
     }
 
     /**
-     * Applies [edit], then the gate, then tells the screens and the display. [edit] returns the
-     * screens it took off the stack.
+     * Applies [edit], then the gate (always when a session has [ended], else when none is open),
+     * then tells the screens and the display. [edit] returns the screens it took off the stack.
      */
-    private fun change(edit: () -> List<Screen>) {
+    private fun change(ended: Boolean = false, edit: () -> List<Screen>) {
         val before = top
         val removed = ArrayList(edit())
-        if (!sessionActive()) {
+        if (ended || !sessionActive()) {
             dialogs.dismissAll()
             removed += screens.filterNot { it.route.opensSession }
             screens.retainAll { it.route.opensSession }

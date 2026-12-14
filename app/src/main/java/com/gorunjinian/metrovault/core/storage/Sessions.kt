@@ -20,6 +20,15 @@ class Sessions {
     private val _isActive = State(false)
     val isActive: ReadState<Boolean> = _isActive
 
+    private val _ended = State(0L)
+
+    /**
+     * How many sessions have ended: one more at every [close] of an open session, and for every
+     * open session that [open] replaces. The session gate follows this, not [isActive]: a session
+     * that ends and another that opens before the gate looks leave [isActive] true throughout.
+     */
+    val ended: ReadState<Long> = _ended
+
     fun generation(): Long = synchronized(lock) { generation }
 
     /** The open session. Take it once per operation and use that reference throughout. */
@@ -39,6 +48,7 @@ class Sessions {
                 replaced = current
                 current = session
                 _isActive.value = true
+                if (replaced != null && replaced !== session) _ended.update { it + 1 }
                 true
             }
         }
@@ -53,14 +63,15 @@ class Sessions {
 
     /** Locks: closes the open session (zeroing its keys) and moves the generation on. */
     fun close() {
-        val ended: VaultSession?
+        val closing: VaultSession?
         synchronized(lock) {
             generation++
-            ended = current
+            closing = current
             current = null
             _isActive.value = false
+            if (closing != null) _ended.update { it + 1 }
         }
-        ended?.close()
+        closing?.close()
         listeners.forEach { it() }
     }
 
