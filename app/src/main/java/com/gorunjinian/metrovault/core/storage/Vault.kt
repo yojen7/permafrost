@@ -1,17 +1,15 @@
 package com.gorunjinian.metrovault.core.storage
 
 import com.gorunjinian.metrovault.core.crypto.KeyDerivation
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.VaultGate
+import com.gorunjinian.metrovault.core.run.Work
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.data.model.WalletMetadata
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.cancellation.CancellationException
 
 /** What a wipe destroys besides the key and the vault file: every other file of the app. */
 fun interface AppData {
@@ -121,7 +119,7 @@ class Vault(
     private val fileLock = Any()
 
     // Setup, unlock and password changes, one at a time
-    private val gate = Mutex()
+    private val gate = VaultGate()
 
     // ============================================================================================
     // Status
@@ -437,27 +435,30 @@ class Vault(
         } catch (e: Exception) {
             return Confirmation.Broken
         }
-        // PBKDF2 can't be stopped half way: cancelled, it still runs to its end and makes its output,
-        // which is zeroed here unless Ok hands it over
+        // PBKDF2 can't be stopped half way: cancelled, it still runs to its end and makes its output.
+        // Nothing here returns or throws before it has ended, and its output is zeroed on every way
+        // out but Ok, which hands it over
         val made = AtomicReference<ByteArray?>()
+        val pre = Work.start { pbkdf2(password, salt, iterations).also(made::set) }
+        var handedOver = false
         try {
-            return coroutineScope {
-                val pre = async(Dispatchers.Default) { pbkdf2(password, salt, iterations).also(made::set) }
-                val answer = prompt.confirm(op.cryptoObject, subtitle)
-                if (answer == CredentialPrompt.Result.CONFIRMED) {
-                    Confirmation.Ok(pre.await(), op)
-                } else {
-                    op.abort()
-                    pre.await().fill(0)
-                    Confirmation.No(answer)
-                }
+            val answer = prompt.confirm(op.cryptoObject, subtitle)
+            val output = pre.await()
+            if (answer == CredentialPrompt.Result.CONFIRMED) {
+                handedOver = true
+                return Confirmation.Ok(output, op)
             }
-        } catch (e: Throwable) {
-            // Cancelled, or failed, on the way: the operation ends without a result. The scope has
-            // waited for PBKDF2 to end (it waits for its children), so the output is there to zero
             op.abort()
-            made.get()?.fill(0)
+            return Confirmation.No(answer)
+        } catch (e: Throwable) {
+            // Cancelled, or failed, on the way: the operation ends without a result
+            op.abort()
             throw e
+        } finally {
+            if (!handedOver) {
+                pre.join()
+                made.get()?.fill(0)
+            }
         }
     }
 
@@ -566,7 +567,7 @@ class Vault(
         }
 
         override suspend fun changePassword(old: String, new: String): ChangeResult = gate.withLock {
-            if (!withContext(Dispatchers.Default) { checkPassword(old) }) return ChangeResult.WrongPassword
+            if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
             if (index < 0) {
                 // After a duress unlock the wipe took the key; the change still shows the prompt
                 try {

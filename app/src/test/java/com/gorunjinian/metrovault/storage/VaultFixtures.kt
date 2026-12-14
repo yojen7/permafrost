@@ -143,6 +143,10 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     val prompt = FakePrompt()
     val pbkdf2Calls = AtomicInteger()
 
+    /** Runs as each PBKDF2 starts, on its thread: a test can hold it there. */
+    @Volatile
+    var beforePbkdf2: (() -> Unit)? = null
+
     /** Every PBKDF2 output, the arrays themselves: whoever got one must zero it. */
     val pbkdf2Outputs = CopyOnWriteArrayList<ByteArray>()
     val slotTrials = AtomicInteger()
@@ -175,6 +179,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         iterations = iterations,
         pbkdf2 = { password, salt, n ->
             pbkdf2Calls.incrementAndGet()
+            beforePbkdf2?.invoke()
             KeyDerivation.pbkdf2(password, salt, n).also { pbkdf2Outputs += it }
         },
         openSlot = { k, aad, slot -> slotTrials.incrementAndGet(); VaultCrypto.open(k, aad, slot) },

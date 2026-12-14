@@ -15,6 +15,8 @@ import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.WalletKeys
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -714,6 +716,65 @@ class VaultTest {
         t.prompt.during = null
         assertEquals(0, t.failures())
         assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
+    fun `a prompt cut short while PBKDF2 still runs ends only once PBKDF2 has, and leaves no output behind`() {
+        threeVaults()
+        t.pbkdf2Outputs.clear()
+        val aborted = t.key.aborted.get()
+        // PBKDF2 is held until the prompt has ended: the unlock is cancelled while it still runs. It
+        // must neither return nor throw before PBKDF2 has ended, or the output made after it would
+        // be left in memory unzeroed
+        val release = CountDownLatch(1)
+        t.beforePbkdf2 = { release.await(10, TimeUnit.SECONDS) }
+        t.prompt.during = {
+            Thread({
+                Thread.sleep(300)
+                release.countDown()
+            }, "pbkdf2-release").start()
+            throw CancellationException("cancelled (test)")
+        }
+        val thrown = runCatching { unlock(MAIN) }.exceptionOrNull()
+        t.beforePbkdf2 = null
+        t.prompt.during = null
+        assertTrue("$thrown", thrown is CancellationException)
+        assertEquals("ended after PBKDF2 had made its output", 1, t.pbkdf2Outputs.size)
+        assertTrue("its PBKDF2 output was zeroed", t.pbkdf2Outputs.single().all { it == 0.toByte() })
+        assertEquals("the operation ended", aborted + 1, t.key.aborted.get())
+        assertEquals(0, t.failures())
+        assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
+    fun `an unlock cancelled after its prompt, while PBKDF2 still runs, ends only once PBKDF2 has, and leaves no output behind`() {
+        threeVaults()
+        t.pbkdf2Outputs.clear()
+        val aborted = t.key.aborted.get()
+        val release = CountDownLatch(1)
+        t.beforePbkdf2 = { release.await(10, TimeUnit.SECONDS) }
+        var outcome: Result<UnlockResult>? = null
+        lateinit var unlocking: Job
+        // The prompt confirms, and the unlock's coroutine is cancelled as it does: the cancel finds the
+        // unlock waiting for PBKDF2, which is held a while longer
+        t.prompt.during = {
+            unlocking.cancel()
+            Thread({
+                Thread.sleep(300)
+                release.countDown()
+            }, "pbkdf2-release").start()
+        }
+        runBlocking {
+            unlocking = launch { outcome = runCatching { t.vault.unlock(MAIN, t.sessions.generation()) } }
+        }
+        t.beforePbkdf2 = null
+        t.prompt.during = null
+        assertTrue("${outcome}", outcome?.exceptionOrNull() is CancellationException)
+        assertEquals("ended after PBKDF2 had made its output", 1, t.pbkdf2Outputs.size)
+        assertTrue("its PBKDF2 output was zeroed", t.pbkdf2Outputs.single().all { it == 0.toByte() })
+        assertEquals("the operation ended", aborted + 1, t.key.aborted.get())
+        assertEquals(0, t.failures())
+        assertEquals("the gate was let go", "main", nameIn(opened(MAIN)))
     }
 
     @Test
