@@ -2,13 +2,14 @@ package com.gorunjinian.metrovault.data.model
 
 /**
  * Wallet metadata - non-sensitive data for display.
- * Stored as JSON in the vault, with the wallet's keys, inside its slot sealed with AES-256-GCM
- * (core/storage/VaultCrypto).
+ * Stored as JSON in the vault, after the wallet's BIP-39 entropy, inside its slot sealed with
+ * AES-256-GCM (core/storage/VaultCrypto.body). The metadata is the only text in the vault.
  * 
  * FIELD DEFINITIONS:
  * - hasPassphrase: Controls wallet unlock behavior
- *   - false: Opens directly using stored BIP39 seed (no passphrase entry needed)
- *   - true: Passphrase entry required on open (stored seed is base seed without passphrase)
+ *   - false: Opens directly: the seed is derived from the stored entropy alone
+ *   - true: Passphrase entry required on open: the seed is derived from the stored entropy and
+ *     the passphrase entered, and must give [masterFingerprint]
  */
 data class WalletMetadata(
     val id: String,
@@ -19,7 +20,7 @@ data class WalletMetadata(
     val createdAt: Long,
     val accounts: List<Int> = listOf(0),      // Account numbers under this wallet
     val activeAccountNumber: Int = 0,          // Currently active account number
-    val keyIds: List<String> = emptyList()     // Reference to the wallet's WalletKey entry
+    val keyIds: List<String> = emptyList()     // The key record's id in records before body v2; no longer written
 ) {
 
     /**

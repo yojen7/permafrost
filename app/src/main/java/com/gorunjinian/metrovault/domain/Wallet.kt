@@ -147,8 +147,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     /**
      * Creates the wallet of the current vault, which holds one. See
-     * [WalletCreationManager.createWallet] for the security model around the stored seed and the
-     * passphrase, which is never saved.
+     * [WalletCreationManager.createWallet] for the security model around the stored entropy and the
+     * passphrase, which is never saved. [entropy] and [passphrase] are only read; the caller zeroes
+     * them.
      */
     suspend fun createWallet(
         name: String,
