@@ -15,10 +15,9 @@ import com.gorunjinian.metrovault.core.ui.views.SecureEditText
  * Only the open vault's password passes ([check]), and only then does [confirmed] run, which does
  * the step and says whether it worked: the dialog goes if it did, and shows [failure] if not.
  *
- * The password is taken out of the field, and the field wiped, when Confirm is pressed: one
- * String for [check], which takes a String, and it is dropped after. The field is wiped again as
- * the dialog goes ([SecureDialog]). While the password is checked and the step runs, the dialog
- * can't be closed.
+ * The password is taken out of the field, and the field wiped, when Confirm is pressed: a copy
+ * for [check], which zeroes it. The field is wiped again as the dialog goes ([SecureDialog]).
+ * While the password is checked and the step runs, the dialog can't be closed.
  */
 class PasswordConfirmDialog(
     context: Context,
@@ -27,7 +26,7 @@ class PasswordConfirmDialog(
     message: CharSequence,
     action: CharSequence,
     private val failure: CharSequence,
-    private val check: suspend (String) -> Boolean,
+    private val check: suspend (CharArray) -> Boolean,
     private val confirmed: suspend () -> Boolean,
 ) : SecureDialog(context, registry) {
 
@@ -60,13 +59,21 @@ class PasswordConfirmDialog(
 
     private fun confirm() {
         if (body.busy || password.length() == 0) return
-        val chars = password.chars()
+        val typed = password.chars()
         password.wipe()
-        val typed = String(chars)
-        chars.fill('\u0000')
+        // A cancelled scope starts nothing (Scope.launch): the block below would never zero it
+        if (!scope.job.isActive) {
+            typed.fill('\u0000')
+            return
+        }
         busy(true)
         scope.launch {
-            val done = if (!check(typed)) context.getString(R.string.confirm_password_wrong)
+            val right = try {
+                check(typed)
+            } finally {
+                typed.fill('\u0000')
+            }
+            val done = if (!right) context.getString(R.string.confirm_password_wrong)
             else if (confirmed()) null
             else failure
             if (done == null) {

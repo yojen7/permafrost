@@ -71,10 +71,10 @@ class KeyDerivationTest {
     @Test
     fun `pbkdf2 is deterministic and iteration-sensitive`() {
         val salt = ByteArray(32) { 7 }
-        val a = KeyDerivation.pbkdf2("correct horse", salt, 1000)
-        val b = KeyDerivation.pbkdf2("correct horse", salt, 1000)
-        val c = KeyDerivation.pbkdf2("correct horse", salt, 2000)
-        val d = KeyDerivation.pbkdf2("correct horsf", salt, 1000)
+        val a = KeyDerivation.pbkdf2("correct horse".toCharArray(), salt, 1000)
+        val b = KeyDerivation.pbkdf2("correct horse".toCharArray(), salt, 1000)
+        val c = KeyDerivation.pbkdf2("correct horse".toCharArray(), salt, 2000)
+        val d = KeyDerivation.pbkdf2("correct horsf".toCharArray(), salt, 1000)
         assertEquals(32, a.size)
         assertArrayEquals(a, b)
         assertFalse(a.contentEquals(c))
@@ -91,22 +91,22 @@ class KeyDerivationTest {
     fun `pbkdf2 matches pinned vectors`() {
         assertArrayEquals(
             hex("9b7d9ed9031c046cb40a700a730802a163ac2be28d80acccdbaeba7101198b03"),
-            KeyDerivation.pbkdf2("correct horse", ByteArray(32) { 7 }, 1000)
+            KeyDerivation.pbkdf2("correct horse".toCharArray(), ByteArray(32) { 7 }, 1000)
         )
         // Outside ASCII, a character outside the BMP included: hashed as UTF-8
         assertArrayEquals(
             hex("e44b4e0a56641c7f1c491c090c36ae4ed02b3e566298cb7f4c042a3401eecd60"),
-            KeyDerivation.pbkdf2("p\u00e4ssw\u00f6rd-\u20ac-\uD83D\uDD11", ByteArray(32) { it.toByte() }, 1000)
+            KeyDerivation.pbkdf2("p\u00e4ssw\u00f6rd-\u20ac-\uD83D\uDD11".toCharArray(), ByteArray(32) { it.toByte() }, 1000)
         )
         // A password longer than the HMAC block is hashed first
         assertArrayEquals(
             hex("d43a18cd77bafc1a4b0c6025dbbf29c7e6d67acce6ad02a736d4a3003b6a3c26"),
-            KeyDerivation.pbkdf2("x".repeat(100), "salt".toByteArray(), 2)
+            KeyDerivation.pbkdf2("x".repeat(100).toCharArray(), "salt".toByteArray(), 2)
         )
         // The vault's own iteration count
         assertArrayEquals(
             hex("fe5e8e753c29d0b62a248dd2b7912464f10417bd0c6df8cb2b949e9f29a82ebc"),
-            KeyDerivation.pbkdf2("test-main-pass-1", ByteArray(32) { 0x5a }, 600_000)
+            KeyDerivation.pbkdf2("test-main-pass-1".toCharArray(), ByteArray(32) { 0x5a }, 600_000)
         )
         assertArrayEquals(
             hex("145d44d70c92c370477ac580f4d94ff8fd651ea2c0151a4d3de324786591309f" +
@@ -141,10 +141,10 @@ class KeyDerivationTest {
             val password = randomPassword(random)
             val salt = ByteArray(random.nextInt(64) + 1).also(random::nextBytes)
             val iterations = 1 + random.nextInt(50)
-            assertArrayEquals("case $i", platformPbkdf2(password.toCharArray(), salt, iterations), KeyDerivation.pbkdf2(password, salt, iterations))
+            assertArrayEquals("case $i", platformPbkdf2(password.toCharArray(), salt, iterations), KeyDerivation.pbkdf2(password.toCharArray(), salt, iterations))
         }
         val salt = ByteArray(32).also(random::nextBytes)
-        assertArrayEquals(platformPbkdf2("test-main-pass-1".toCharArray(), salt, 600_000), KeyDerivation.pbkdf2("test-main-pass-1", salt, 600_000))
+        assertArrayEquals(platformPbkdf2("test-main-pass-1".toCharArray(), salt, 600_000), KeyDerivation.pbkdf2("test-main-pass-1".toCharArray(), salt, 600_000))
     }
 
     @Test
@@ -155,6 +155,13 @@ class KeyDerivationTest {
                 KeyDerivation.pbkdf2Hmac("SHA-512", v.mnemonic.toByteArray(), ("mnemonic" + Bip39Vectors.PASSPHRASE).toByteArray(), 2048)
             )
         }
+    }
+
+    @Test
+    fun `pbkdf2 reads the password and leaves it to the caller`() {
+        val password = "a made-up password".toCharArray()
+        KeyDerivation.pbkdf2(password, ByteArray(16), 10)
+        assertArrayEquals("a made-up password".toCharArray(), password)
     }
 
     @Test

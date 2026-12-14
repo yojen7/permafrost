@@ -9,6 +9,7 @@ import com.gorunjinian.metrovault.storage.DURESS
 import com.gorunjinian.metrovault.storage.MAIN
 import com.gorunjinian.metrovault.storage.TestVault
 import com.gorunjinian.metrovault.storage.WRONG
+import com.gorunjinian.metrovault.storage.setUp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

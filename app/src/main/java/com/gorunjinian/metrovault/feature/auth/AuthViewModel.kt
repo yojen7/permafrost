@@ -50,9 +50,10 @@ fun setupPasswordError(
  * and owns it: [scope] is the screen's, cancelled when the screen leaves the stack.
  *
  * It keeps no password. The screens hand over copies of what is typed (`SecureEditText.chars()`)
- * when the user acts; each copy is zeroed here before the call returns, whatever comes of it. The
- * vault takes its passwords as `String`s, so one `String` is made of each password it is given,
- * and none of a confirmation.
+ * when the user acts. The confirmations are zeroed here before the call returns; the passwords go
+ * to the vault as they are, which zeroes them once its PBKDF2 has read them, and are zeroed here
+ * when nothing takes them (a refusal, or a screen gone before the work starts). No `String` is
+ * made of any of them.
  *
  * @param loadWallets loads the wallet list of the session just opened; false when it can't
  * @param onEvent where the screen goes next, called on the main thread
@@ -135,7 +136,7 @@ class AuthViewModel(
         _unlockState.update { it.copy(errorMessage = "") }
     }
 
-    /** Unlock with [typed], a copy of what is in the password field; it is zeroed here. */
+    /** Unlock with [typed], a copy of what is in the password field; it is zeroed. */
     fun unlockWithPassword(typed: CharArray) {
         if (_unlockState.value.isAuthenticating) {
             typed.fill('\u0000')
@@ -145,22 +146,30 @@ class AuthViewModel(
             _unlockState.update { it.copy(errorMessage = "Password cannot be empty") }
             return
         }
-        val password = String(typed)
-        typed.fill('\u0000')
-        unlock(password)
+        unlock(typed)
     }
 
     /**
      * The app password, then the system's screen lock prompt, then the vault opens whichever vault
      * the password is, or none. Every outcome looks the same here: which vault opened is not known.
+     * The vault zeroes [password]; so does this, should the work never start.
      */
-    private fun unlock(password: String) {
+    private fun unlock(password: CharArray) {
+        // A cancelled scope starts nothing (Scope.launch): the block below would never zero it
+        if (!scope.job.isActive) {
+            password.fill('\u0000')
+            return
+        }
         // Read when the user acts, on the main thread: if the app is locked
         // from here on, the unlock opens no session
         val generation = vault.sessions.generation()
         scope.launch {
             _unlockState.update { it.copy(isAuthenticating = true, errorMessage = "") }
-            val result = withContext(Dispatch.background) { vault.unlock(password, generation) }
+            val result = try {
+                withContext(Dispatch.background) { vault.unlock(password, generation) }
+            } finally {
+                password.fill('\u0000')
+            }
             val error = when (result) {
                 is UnlockResult.Opened -> {
                     if (withContext(Dispatch.background) { loadWallets() }) {
@@ -232,9 +241,10 @@ class AuthViewModel(
      * Creates the vault with the typed passwords: one screen lock prompt for each, then the vault
      * file is written once. Decoy and duress passwords are set here or never.
      *
-     * The arguments are copies of what is in the six fields, all zeroed here. The decoy and duress
-     * ones count only while their switch is on. On an error the fields keep what was typed, for
-     * another try; when setup is over, its screen goes, and the fields with it.
+     * The arguments are copies of what is in the six fields, all zeroed (the passwords by the vault,
+     * once it has read them). The decoy and duress ones count only while their switch is on. On an
+     * error the fields keep what was typed, for another try; when setup is over, its screen goes, and
+     * the fields with it.
      */
     fun setupPassword(
         main: CharArray,
@@ -256,12 +266,16 @@ class AuthViewModel(
             if (state.useDecoy) CharBuffer.wrap(decoy) to CharBuffer.wrap(decoyConfirm) else null,
             if (state.useDuress) CharBuffer.wrap(duress) to CharBuffer.wrap(duressConfirm) else null,
         )
-        val mainPassword = if (error == null) String(main) else null
-        val decoyPassword = if (error == null && state.useDecoy) String(decoy) else null
-        val duressPassword = if (error == null && state.useDuress) String(duress) else null
-        typed.forEach { it.fill('\u0000') }
-        if (mainPassword == null) {
-            _setupState.update { it.copy(errorMessage = error.orEmpty()) }
+        // The vault takes the passwords in use; everything else is zeroed now
+        val handed = if (error == null) listOfNotNull(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }) else emptyList()
+        typed.forEach { a -> if (handed.none { it === a }) a.fill('\u0000') }
+        if (error != null) {
+            _setupState.update { it.copy(errorMessage = error) }
+            return
+        }
+        // A cancelled scope starts nothing (Scope.launch): the block below would never zero them
+        if (!scope.job.isActive) {
+            handed.forEach { it.fill('\u0000') }
             return
         }
 
@@ -269,8 +283,12 @@ class AuthViewModel(
         val generation = vault.sessions.generation()
         scope.launch {
             _setupState.update { it.copy(isProcessing = true, errorMessage = "") }
-            val result = withContext(Dispatch.background) {
-                vault.setUp(mainPassword, decoyPassword, duressPassword, generation)
+            val result = try {
+                withContext(Dispatch.background) {
+                    vault.setUp(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }, generation)
+                }
+            } finally {
+                handed.forEach { it.fill('\u0000') }
             }
             val message = when (result) {
                 is SetupResult.Done -> {

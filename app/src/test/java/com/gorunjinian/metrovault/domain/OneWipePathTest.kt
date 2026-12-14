@@ -6,6 +6,8 @@ import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.storage.MAIN
 import com.gorunjinian.metrovault.storage.TestVault
+import com.gorunjinian.metrovault.storage.checkPassword
+import com.gorunjinian.metrovault.storage.setUp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

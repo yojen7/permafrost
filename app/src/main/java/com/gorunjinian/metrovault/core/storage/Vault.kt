@@ -35,6 +35,10 @@ enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED }
  * password opens several slots, the duress slot wins, then the decoy, then the main one. One counter
  * in the file counts wrong passwords since the last main unlock; the [MAX_FAILURES]th wipes.
  *
+ * Passwords come as `CharArray`s, never as `String`s. Every function here that is given one zeroes it
+ * before it returns, whatever the outcome, and as soon as its PBKDF2 has read it: the caller hands
+ * over a copy and doesn't use it again.
+ *
  * A wipe deletes the device key first: from then on no slot can be opened by anyone, from this file
  * or any copy of it.
  *
@@ -47,7 +51,7 @@ class Vault(
     private val appData: AppData,
     private val standInWallet: () -> StoredWallet?,
     private val iterations: Int = PBKDF2_ITERATIONS,
-    private val pbkdf2: (String, ByteArray, Int) -> ByteArray = KeyDerivation::pbkdf2,
+    private val pbkdf2: (CharArray, ByteArray, Int) -> ByteArray = KeyDerivation::pbkdf2,
     private val openSlot: (ByteArray, ByteArray, ByteArray) -> ByteArray? = VaultCrypto::open,
     private val random: SecureRandom = SecureRandom(),
 ) {
@@ -165,15 +169,26 @@ class Vault(
      * unless the app was locked since [generation].
      *
      * The passwords must differ; [decoy] and [duress] are optional. Setup never replaces a vault: with
-     * a vault file present it changes nothing and answers [SetupResult.Exists].
+     * a vault file present it changes nothing and answers [SetupResult.Exists]. All three arrays are
+     * zeroed, whatever the outcome.
      */
-    suspend fun setUp(main: String, decoy: String?, duress: String?, generation: Long): SetupResult = gate.withLock {
+    suspend fun setUp(main: CharArray, decoy: CharArray?, duress: CharArray?, generation: Long): SetupResult = try {
+        setUpLocked(main, decoy, duress, generation)
+    } finally {
+        main.fill('\u0000')
+        decoy?.fill('\u0000')
+        duress?.fill('\u0000')
+    }
+
+    private suspend fun setUpLocked(main: CharArray, decoy: CharArray?, duress: CharArray?, generation: Long): SetupResult = gate.withLock {
         val passwords = listOfNotNull(
             Role.MAIN to main,
             decoy?.let { Role.DECOY to it },
             duress?.let { Role.DURESS to it }
         )
-        require(passwords.map { it.second }.distinct().size == passwords.size) { "The passwords must differ" }
+        for (i in passwords.indices) for (j in i + 1 until passwords.size) {
+            require(!passwords[i].second.contentEquals(passwords[j].second)) { "The passwords must differ" }
+        }
         // The setup screen with a vault behind it (a lost SetupInterrupted, a restored back stack)
         if (synchronized(fileLock) { store.exists() }) return SetupResult.Exists
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
@@ -255,9 +270,16 @@ class Vault(
      * after that, no session opens (a duress match still wipes).
      *
      * The wrong-password counter goes up before the operation's result is used, and is put back for a
-     * decoy unlock and zeroed for a main one. A cancelled prompt counts nothing.
+     * decoy unlock and zeroed for a main one. A cancelled prompt counts nothing. [password] is zeroed,
+     * whatever the outcome.
      */
-    suspend fun unlock(password: String, generation: Long): UnlockResult = gate.withLock {
+    suspend fun unlock(password: CharArray, generation: Long): UnlockResult = try {
+        unlockLocked(password, generation)
+    } finally {
+        password.fill('\u0000')
+    }
+
+    private suspend fun unlockLocked(password: CharArray, generation: Long): UnlockResult = gate.withLock {
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
@@ -425,9 +447,10 @@ class Vault(
 
     /**
      * Starts a device key operation and shows the credential prompt bound to it, while PBKDF2 of
-     * [password] runs. Ok means the operation may finish, with `pre` as its input.
+     * [password] runs. Ok means the operation may finish, with `pre` as its input. [password] is
+     * zeroed as soon as PBKDF2 has read it.
      */
-    private suspend fun confirm(password: String, salt: ByteArray, iterations: Int, subtitle: String?): Confirmation {
+    private suspend fun confirm(password: CharArray, salt: ByteArray, iterations: Int, subtitle: String?): Confirmation {
         val op = try {
             deviceKey.begin()
         } catch (e: KeyLostException) {
@@ -439,7 +462,13 @@ class Vault(
         // Nothing here returns or throws before it has ended, and its output is zeroed on every way
         // out but Ok, which hands it over
         val made = AtomicReference<ByteArray?>()
-        val pre = Work.start { pbkdf2(password, salt, iterations).also(made::set) }
+        val pre = Work.start {
+            try {
+                pbkdf2(password, salt, iterations).also(made::set)
+            } finally {
+                password.fill('\u0000')
+            }
+        }
         var handedOver = false
         try {
             val answer = prompt.confirm(op.cryptoObject, subtitle)
@@ -555,18 +584,30 @@ class Vault(
             return true
         }
 
-        override fun checkPassword(password: String): Boolean {
-            val tag = synchronized(fileLock) { if (!open) return false else checkTag.copyOf() }
-            val pre = pbkdf2(password, salt, iterations)
-            val typed = VaultCrypto.checkTag(pre)
-            pre.fill(0)
-            val same = MessageDigest.isEqual(typed, tag)
-            typed.fill(0)
-            tag.fill(0)
-            return same && open
+        override fun checkPassword(password: CharArray): Boolean {
+            try {
+                val tag = synchronized(fileLock) { if (!open) return false else checkTag.copyOf() }
+                val pre = pbkdf2(password, salt, iterations)
+                password.fill('\u0000')
+                val typed = VaultCrypto.checkTag(pre)
+                pre.fill(0)
+                val same = MessageDigest.isEqual(typed, tag)
+                typed.fill(0)
+                tag.fill(0)
+                return same && open
+            } finally {
+                password.fill('\u0000')
+            }
         }
 
-        override suspend fun changePassword(old: String, new: String): ChangeResult = gate.withLock {
+        override suspend fun changePassword(old: CharArray, new: CharArray): ChangeResult = try {
+            changePasswordLocked(old, new)
+        } finally {
+            old.fill('\u0000')
+            new.fill('\u0000')
+        }
+
+        private suspend fun changePasswordLocked(old: CharArray, new: CharArray): ChangeResult = gate.withLock {
             if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
             if (index < 0) {
                 // After a duress unlock the wipe took the key; the change still shows the prompt

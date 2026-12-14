@@ -74,14 +74,14 @@ internal fun changePasswordError(result: ChangeResult): ChangePasswordError? {
  * typed, and goes when a field it is about changes; success closes the dialog and says so.
  *
  * The passwords stay in the three fields. "Change" copies them out as CharArrays, compares the
- * two new ones as such, and makes the two Strings [change] takes (the vault's own signature); the
- * arrays are wiped at once and the Strings dropped after the call. The fields are wiped as the
- * dialog goes, however it goes ([SecureDialog]).
+ * two new ones as such, and hands the current and the new one to [change], which zeroes them; the
+ * confirmation is zeroed at once. No String is made of any. The fields are wiped as the dialog
+ * goes, however it goes ([SecureDialog]).
  */
 class ChangePasswordDialog(
     context: Context,
     registry: DialogRegistry,
-    private val change: suspend (old: String, new: String) -> ChangeResult,
+    private val change: suspend (old: CharArray, new: CharArray) -> ChangeResult,
 ) : SecureDialog(context, registry) {
 
     private val scope = Scope(Dispatch.mainImmediate)
@@ -138,10 +138,12 @@ class ChangePasswordDialog(
             error = refused
             return
         }
-        val oldText = String(old)
-        val newText = String(new)
-        old.fill('\u0000')
-        new.fill('\u0000')
+        // A cancelled scope starts nothing (Scope.launch): the block below would never zero them
+        if (!scope.job.isActive) {
+            old.fill('\u0000')
+            new.fill('\u0000')
+            return
+        }
         // The keyboard goes before the vault asks for the screen lock, as on Setup and Unlock. Left
         // up, it is still the dialog's when the system's prompt takes the input, and hides only
         // then: its Back callback in this app is never taken away (the input method's request
@@ -150,7 +152,12 @@ class ChangePasswordDialog(
         body.hideKeyboard()
         busy(true)
         scope.launch {
-            val failed = changePasswordError(change(oldText, newText))
+            val failed = try {
+                changePasswordError(change(old, new))
+            } finally {
+                old.fill('\u0000')
+                new.fill('\u0000')
+            }
             if (failed == null) {
                 dismiss()
                 Toast.makeText(context, R.string.password_changed, Toast.LENGTH_SHORT).show()

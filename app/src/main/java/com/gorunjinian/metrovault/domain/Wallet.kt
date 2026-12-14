@@ -106,15 +106,23 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     /**
      * Whether [password] is the open vault's, checked against the open session only (PBKDF2, on a
-     * background thread). Nothing is counted.
+     * background thread). Nothing is counted. [password] is zeroed, whatever the outcome.
      */
-    suspend fun checkPassword(password: String): Boolean = withContext(Dispatch.background) {
-        sessions.current()?.checkPassword(password) == true
+    suspend fun checkPassword(password: CharArray): Boolean = try {
+        withContext(Dispatch.background) { sessions.current()?.checkPassword(password) == true }
+    } finally {
+        password.fill('\u0000')
     }
 
-    /** Changes the open vault's password; the system credential prompt confirms the new one. */
-    suspend fun changePassword(old: String, new: String): ChangeResult = withContext(Dispatch.background) {
-        sessions.current()?.changePassword(old, new) ?: ChangeResult.Failed
+    /**
+     * Changes the open vault's password; the system credential prompt confirms the new one. Both
+     * arrays are zeroed, whatever the outcome.
+     */
+    suspend fun changePassword(old: CharArray, new: CharArray): ChangeResult = try {
+        withContext(Dispatch.background) { sessions.current()?.changePassword(old, new) ?: ChangeResult.Failed }
+    } finally {
+        old.fill('\u0000')
+        new.fill('\u0000')
     }
 
     /** The metadata of [walletId] when it is the open vault's wallet. */

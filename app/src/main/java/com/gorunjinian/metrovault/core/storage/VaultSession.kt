@@ -32,15 +32,17 @@ interface VaultSession {
 
     /**
      * Whether [password] is this vault's, checked against this session only. No device key
-     * operation and nothing counted. Runs PBKDF2: call it off the main thread.
+     * operation and nothing counted. Runs PBKDF2: call it off the main thread. [password] is
+     * zeroed, whatever the outcome.
      */
-    fun checkPassword(password: String): Boolean
+    fun checkPassword(password: CharArray): Boolean
 
     /**
      * Changes this vault's password: the old one is checked as in [checkPassword], the new one goes
      * through the device credential prompt, and the vault is sealed again under it in one write.
+     * Both arrays are zeroed, whatever the outcome.
      */
-    suspend fun changePassword(old: String, new: String): ChangeResult
+    suspend fun changePassword(old: CharArray, new: CharArray): ChangeResult
 
     /** Zeroes the session's keys and drops its data. */
     fun close()

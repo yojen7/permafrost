@@ -45,8 +45,8 @@ class PassphraseLockedMeanwhileTest {
         override fun saveWallet(wallet: StoredWallet) = false
         override fun updateMetadata(metadata: WalletMetadata) = false
         override fun deleteWallet() = false
-        override fun checkPassword(password: String) = false
-        override suspend fun changePassword(old: String, new: String) = ChangeResult.Failed
+        override fun checkPassword(password: CharArray) = false
+        override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
         override fun close() {
             open = false
         }

@@ -24,11 +24,10 @@ object KeyDerivation {
     /**
      * PBKDF2-HMAC-SHA256 key derivation (256-bit output) of [password] as UTF-8, the platform's
      * PBKDF2WithHmacSHA256 exactly. The iteration count comes from the vault file's header.
+     * [password] is only read; its UTF-8 copy is zeroed here.
      */
-    fun pbkdf2(password: String, salt: ByteArray, iterations: Int): ByteArray {
-        val chars = password.toCharArray()
-        val bytes = utf8(chars)
-        chars.fill('\u0000')
+    fun pbkdf2(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
+        val bytes = utf8(password)
         return try {
             pbkdf2Hmac("SHA-256", bytes, salt, iterations)
         } finally {

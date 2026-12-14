@@ -3,6 +3,8 @@ package com.gorunjinian.metrovault.storage
 import android.hardware.biometrics.BiometricPrompt
 import com.gorunjinian.metrovault.core.crypto.KeyDerivation
 import com.gorunjinian.metrovault.core.storage.AppData
+import com.gorunjinian.metrovault.core.storage.ChangeResult
+import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.core.storage.CredentialPrompt
 import com.gorunjinian.metrovault.core.storage.DeviceKey
 import com.gorunjinian.metrovault.core.storage.DeviceKeyException
@@ -149,6 +151,9 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
 
     /** Every PBKDF2 output, the arrays themselves: whoever got one must zero it. */
     val pbkdf2Outputs = CopyOnWriteArrayList<ByteArray>()
+
+    /** Every password array PBKDF2 was given, the arrays themselves: the vault must zero each. */
+    val pbkdf2Inputs = CopyOnWriteArrayList<CharArray>()
     val slotTrials = AtomicInteger()
     var appWipes = 0
     var standInsMade = 0
@@ -179,6 +184,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         iterations = iterations,
         pbkdf2 = { password, salt, n ->
             pbkdf2Calls.incrementAndGet()
+            pbkdf2Inputs += password
             beforePbkdf2?.invoke()
             KeyDerivation.pbkdf2(password, salt, n).also { pbkdf2Outputs += it }
         },
@@ -197,7 +203,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     /** Which slot [password] opens, computed here from the fake key: what the vault itself never says. */
     fun slotOf(password: String): Int? {
         val f = VaultFile.parse(bytes()) ?: return null
-        val pre = KeyDerivation.pbkdf2(password, f.salt, f.iterations)
+        val pre = KeyDerivation.pbkdf2(password.toCharArray(), f.salt, f.iterations)
         val slotKey = VaultCrypto.slotKey(FakeDeviceKey.hmac(key.key ?: return null, pre))
         return (0 until VaultFile.SLOTS).firstOrNull { VaultCrypto.open(slotKey, f.aad(it), f.slot(it)) != null }
     }
@@ -210,6 +216,18 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         prompt.shown = 0
     }
 }
+
+// The vault takes passwords as CharArrays it zeroes; the tests name them as Strings and hand over a
+// fresh copy each time
+suspend fun Vault.setUp(main: String, decoy: String?, duress: String?, generation: Long): Vault.SetupResult =
+    setUp(main.toCharArray(), decoy?.toCharArray(), duress?.toCharArray(), generation)
+
+suspend fun Vault.unlock(password: String, generation: Long): Vault.UnlockResult = unlock(password.toCharArray(), generation)
+
+fun VaultSession.checkPassword(password: String): Boolean = checkPassword(password.toCharArray())
+
+suspend fun VaultSession.changePassword(old: String, new: String): ChangeResult =
+    changePassword(old.toCharArray(), new.toCharArray())
 
 const val MAIN = "test-main-pass-1"
 const val DECOY = "test-decoy-pass-1"
