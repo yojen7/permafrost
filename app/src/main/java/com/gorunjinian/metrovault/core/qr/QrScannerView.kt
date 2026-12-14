@@ -39,8 +39,9 @@ import kotlin.math.min
  * [onCode] gets the text of each code decoded while the camera runs, on the main thread. A code
  * held in view is reported again with each frame that reads it. [onUnavailable] is called, on the
  * main thread, when the camera can't be opened: there is no back camera, or it threw (no
- * permission, a camera in use or disabled, a driver's own error). Nothing is shown then, and the
- * screen says so.
+ * permission, a camera in use or disabled, a driver's own error); and when it stops while the
+ * scan still wants it (taken by another app or the system, or failed). Nothing is shown then, and
+ * the screen says so. Either way the camera is released, and [start] tries again.
  */
 class QrScannerView(
     context: Context,
@@ -111,10 +112,15 @@ class QrScannerView(
         } catch (_: Exception) {
             // Whatever the camera threw, it is not a reason to stop the app. A device with no back
             // camera, or one that offers no frames to read, ends here too
-            close()
-            wanted = false
-            context.mainExecutor.execute(onUnavailable)
+            unavailable()
         }
+    }
+
+    /** The camera can't be used: everything is released, and the screen is told. On the main thread. */
+    private fun unavailable() {
+        close()
+        wanted = false
+        context.mainExecutor.execute(onUnavailable)
     }
 
     private fun close() {
@@ -189,11 +195,16 @@ class QrScannerView(
             handler.post { release() }
         }
 
+        /**
+         * The camera went: disconnected (another app or the system took it) or failed. When the
+         * scan still wants it, this opening is let go as one that threw is, on the main thread,
+         * and the screen is told; the reader and the thread go with it.
+         */
         private fun ended(camera: CameraDevice) {
             opening = false
             camera.close()
             device = null
-            if (closed) release()
+            if (closed) release() else context.mainExecutor.execute { if (!closed) unavailable() }
         }
 
         /** Frees what is open. The thread ends with it, unless the camera is still to report. */
