@@ -3,6 +3,7 @@ package com.gorunjinian.metrovault.navigation
 import android.app.Activity
 import android.widget.Toast
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.storage.UnsupportedReason
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordConfirmDialog
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
@@ -24,8 +25,6 @@ import com.gorunjinian.metrovault.feature.wallet.details.AddressesScreen
 import com.gorunjinian.metrovault.feature.wallet.details.ExportScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletDetailsScreen
 import com.gorunjinian.metrovault.feature.wallet.details.WalletRow
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * Every screen of the app and where each one leads: the one place that makes screens and moves
@@ -38,7 +37,7 @@ import kotlinx.coroutines.launch
  */
 class AppScreens(
     private val activity: Activity,
-    private val scope: CoroutineScope,
+    private val scope: Scope,
     private val stack: ScreenStack,
     private val preferences: UserPreferencesRepository,
     private val session: AppSession,

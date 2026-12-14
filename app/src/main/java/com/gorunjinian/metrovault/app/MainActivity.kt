@@ -11,8 +11,9 @@ import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
 import com.gorunjinian.metrovault.core.run.Scope
-import com.gorunjinian.metrovault.core.run.asFlow
+import com.gorunjinian.metrovault.core.run.delay
 import com.gorunjinian.metrovault.core.run.firstNotNull
 import com.gorunjinian.metrovault.core.storage.SystemCredentialPrompt
 import com.gorunjinian.metrovault.core.util.KeepAwake
@@ -26,18 +27,6 @@ import com.gorunjinian.metrovault.navigation.Screen
 import com.gorunjinian.metrovault.navigation.ScreenStack
 import com.gorunjinian.metrovault.navigation.followSessionEnds
 import com.gorunjinian.metrovault.navigation.moveAfterSessionEnd
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The one activity: a stack of screens ([ScreenStack]) in one frame, with the session gate.
@@ -58,11 +47,7 @@ class MainActivity : Activity() {
     // ends, the keep-awake timer, and what AppScreens starts between screens. On the main thread,
     // run at once when started from it; one job failing stops no other. It ends in onDestroy, and
     // a new activity has a new one.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    // The session gate's coroutines, on the app's own runtime (core/run), where the rest of the
-    // activity's will follow. It ends in onDestroy too.
-    private val sessionGate = Scope(Dispatch.mainImmediate)
+    private val scope = Scope(Dispatch.mainImmediate)
 
     private lateinit var startup: Startup
     private lateinit var session: AppSession
@@ -73,11 +58,13 @@ class MainActivity : Activity() {
     private var screens: AppScreens? = null
     private var preferences: UserPreferencesRepository? = null
 
-    // When the screen was last touched, on the elapsed-realtime clock (see keepScreenOnWhileUnlocked)
-    private val lastTouch = MutableStateFlow(SystemClock.elapsedRealtime())
-
-    // Whether a session is open, for the keep-awake timer while it is still on kotlinx's flows
-    private val sessionOpen = MutableStateFlow(false)
+    // What the keep-awake timer goes by (keepScreenOnWhileUnlocked), on the elapsed-realtime clock;
+    // main thread only. When the screen was last touched; when the open session was seen to open,
+    // null while none is; the idle time set in Settings, null until the preferences are loaded
+    private var lastTouch = SystemClock.elapsedRealtime()
+    private var sessionStart: Long? = null
+    private var idleMinutes: Int? = null
+    private var awake: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Nothing is restored: the app starts at the screen for the vault's status
@@ -126,7 +113,7 @@ class MainActivity : Activity() {
             // now: close the gate, then move to the screen for the vault's status. Posted to the
             // main thread, not run inside the call that ended the session; onPause closes the gate
             // itself, at once
-            followSessionEnds(sessionGate, Dispatch.main, sessions) {
+            followSessionEnds(scope, Dispatch.main, sessions) {
                 stack.endSession()
                 moveForStatus()
             }
@@ -190,7 +177,8 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        lastTouch.value = SystemClock.elapsedRealtime()
+        lastTouch = SystemClock.elapsedRealtime()
+        keepAwakeFromNow()
         return super.dispatchTouchEvent(ev)
     }
 
@@ -200,19 +188,37 @@ class MainActivity : Activity() {
      * with the next touch while it lasts.
      */
     private fun keepScreenOnWhileUnlocked() {
-        sessionGate.launch { AppVault.get(applicationContext).sessions.isActive.collect { sessionOpen.value = it } }
         scope.launch {
             val prefs = startup.preferences.firstNotNull()
-            val sessionStart = sessionOpen.map { active -> if (active) SystemClock.elapsedRealtime() else null }
-            combine(sessionStart, prefs.keepAwakeMinutes.asFlow(), lastTouch) { start, minutes, touch ->
-                Triple(start, minutes, touch)
-            }.collectLatest { (start, minutes, touch) ->
-                while (true) {
-                    val remaining = KeepAwake.remainingMs(start, touch, minutes, SystemClock.elapsedRealtime())
-                    setKeepScreenOn(remaining > 0)
-                    if (remaining == 0L) break
-                    delay(remaining.milliseconds)
+            scope.launch {
+                AppVault.get(applicationContext).sessions.isActive.collect { active ->
+                    sessionStart = if (active) SystemClock.elapsedRealtime() else null
+                    keepAwakeFromNow()
                 }
+            }
+            scope.launch {
+                prefs.keepAwakeMinutes.collect { minutes ->
+                    idleMinutes = minutes
+                    keepAwakeFromNow()
+                }
+            }
+        }
+    }
+
+    /**
+     * Whenever what the timer goes by changes: the wait under way stops, and the flag is set again
+     * from now, then dropped once the idle time has passed without a touch. Nothing until the
+     * preferences are loaded.
+     */
+    private fun keepAwakeFromNow() {
+        val minutes = idleMinutes ?: return
+        awake?.cancel()
+        awake = scope.launch {
+            while (true) {
+                val remaining = KeepAwake.remainingMs(sessionStart, lastTouch, minutes, SystemClock.elapsedRealtime())
+                setKeepScreenOn(remaining > 0)
+                if (remaining == 0L) break
+                delay(remaining)
             }
         }
     }
@@ -256,7 +262,6 @@ class MainActivity : Activity() {
         // Nothing the activity started outlives it: no job of it moves a screen, touches the
         // window or reads the vault's status for an activity that is gone
         scope.cancel()
-        sessionGate.cancel()
         super.onDestroy()
         // Only clear sensitive data when the activity is actually being destroyed
         // This happens when:

@@ -1,14 +1,13 @@
 package com.gorunjinian.metrovault.app
 
 import android.content.Context
+import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.run.State
 import com.gorunjinian.metrovault.data.repository.UserPreferencesRepository
 import com.gorunjinian.metrovault.navigation.Entry
 import com.gorunjinian.metrovault.navigation.entryFor
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
  * What the activity needs before its first screen, read off the main thread as soon as this is
@@ -19,7 +18,7 @@ import kotlinx.coroutines.launch
  * A plain class, made by each activity in its own [scope]: an activity that is made again reads
  * the status again, and starts at the screen for what the vault is then.
  */
-class Startup(context: Context, scope: CoroutineScope) {
+class Startup(context: Context, scope: Scope) {
 
     private val _preferences = State<UserPreferencesRepository?>(null)
     val preferences: ReadState<UserPreferencesRepository?> = _preferences
@@ -31,7 +30,7 @@ class Startup(context: Context, scope: CoroutineScope) {
 
     init {
         val application = context.applicationContext
-        scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatch.background) {
             // With no vault, the status also clears what a setup or a wipe cut short left on
             // disk, before the repository below reads its file
             startEntry = entryFor(AppVault.get(application).status())
