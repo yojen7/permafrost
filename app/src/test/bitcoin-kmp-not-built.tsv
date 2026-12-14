@@ -1,0 +1,45 @@
+# bitcoin-kmp's own tests that reach a libsecp256k1 module Permafrost does not build (ECDH, public key
+# recovery, Schnorr signatures, MuSig: app/src/secp256k1/CMakeLists.txt). The build leaves them out of
+# the ordinary run (app/build.gradle.kts), and BitcoinKmpModulesNotBuiltTest runs each one itself and
+# requires the outcome named here:
+#   not-built:<module>  the test fails with Secp256k1Exception "libsecp256k1's <module> module is not
+#                       built into Permafrost"
+#   swallowed-fails     bitcoin-kmp catches that exception and answers "false" or "no result", and the
+#                       test fails on an assertion instead
+#   swallowed-passes    the same, in a test that expects "false": it passes, for the wrong reason
+#                       where it reaches the module (reject invalid signature: its ECDSA half is sound)
+# One test a line: outcome, class, method, separated by tabs.
+not-built:recovery	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- random tests
+not-built:recovery	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- secp256k1 test
+not-built:ECDH	fr.acinq.bitcoin.CryptoTestsCommon	ECDH shared secrets
+swallowed-passes	fr.acinq.bitcoin.CryptoTestsCommon	reject invalid signature
+swallowed-fails	fr.acinq.bitcoin.TaprootTestsCommon	check taproot signatures
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-taproot transactions - 1
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-taproot transactions - 2
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate large ordinals transaction
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 1
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 2
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	create pay-to-script transactions on signet
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate huge transaction
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	use OP_CHECKSIGADD to implement multisig
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-script transactions -- OP_CHECKSIGADD 1
+not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	send to and spend from taproot addresses
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	secret nonces are single use
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	taproot signing returns left when secret nonce is reused
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	swap-in-potentiam example with musig2 and taproot
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	generate secret nonce from counter
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	use musig2 to replace multisig 2-of-2
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	verify musig2 signatures
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate public keys
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	sign arbitrary messages with musig2
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	simple musig2 example
+not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	generate secret nonce
+swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate signatures
+swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate nonces
+swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	sign
+swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	tweak tests
+not-built:Schnorr signature	fr.acinq.bitcoin.psbt.PsbtTestsCommon	update and sign BIP86 transactions
+not-built:Schnorr signature	fr.acinq.bitcoin.psbt.PsbtTestsCommon	build and sign a BIP86 psbt
+not-built:Schnorr signature	fr.acinq.bitcoin.psbt.PsbtTestsCommon	sign a taproot input that explicitly requests SIGHASH_DEFAULT
+not-built:Schnorr signature	fr.acinq.bitcoin.reference.BIP341TestsCommon	BIP341 reference tests -- key path spending
+not-built:Schnorr signature	fr.acinq.bitcoin.reference.TapscriptCoreTestsCommon	tapscript tests

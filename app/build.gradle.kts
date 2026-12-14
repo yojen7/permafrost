@@ -277,9 +277,22 @@ val buildSecp256k1Host = tasks.register<Exec>("buildSecp256k1Host") {
         )
     })
 }
+val bitcoinKmpTestsNotBuilt = providers.fileContents(layout.projectDirectory.file("src/test/bitcoin-kmp-not-built.tsv")).asText.map { text ->
+    text.lines().filter { it.isNotEmpty() && !it.startsWith("#") }.map { line ->
+        val (_, className, method) = line.split('\t')
+        "$className.$method"
+    }
+}
 tasks.withType<Test>().configureEach {
     dependsOn(buildSecp256k1Host)
     systemProperty("java.library.path", secp256k1HostDir.get().asFile.absolutePath)
+    // bitcoin-kmp's own tests (src/test/java/fr/acinq/bitcoin) read their vectors from here, as
+    // in bitcoin-kmp's build.gradle.kts.
+    environment("TEST_RESOURCES_PATH", layout.projectDirectory.dir("src/bitcoin-kmp/commonTest/resources").asFile.absolutePath)
+    // Those of them that reach a libsecp256k1 module Permafrost does not build are listed in
+    // src/test/bitcoin-kmp-not-built.tsv. They are not run as ordinary tests:
+    // BitcoinKmpModulesNotBuiltTest runs each one and requires the outcome the list gives it.
+    bitcoinKmpTestsNotBuilt.get().forEach { filter.excludeTestsMatching(it) }
 }
 
 // org.jetbrains:annotations (@NotNull and the like) is asked for by kotlin-stdlib's and
