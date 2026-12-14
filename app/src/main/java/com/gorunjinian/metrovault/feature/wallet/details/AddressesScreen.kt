@@ -13,19 +13,16 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Job
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.ui.views.SegmentedControl
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.service.util.WalletConstants
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Addresses loaded per "Show 20 more". */
 internal const val ADDRESS_BATCH = 20
@@ -56,7 +53,7 @@ class AddressesScreen(
     // Receive (0) and change (1), each as far as it has been loaded
     private val branches = listOf(ArrayList<BitcoinAddress>(), ArrayList<BitcoinAddress>())
     private var branch = 0
-    private var scope: CoroutineScope? = null
+    private var scope: Scope? = null
     private var loading: Job? = null
     private lateinit var more: Button
 
@@ -81,7 +78,7 @@ class AddressesScreen(
     }
 
     override fun createView(context: Context): View {
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        scope = Scope(Dispatch.mainImmediate)
         val margin = context.resources.getDimensionPixelSize(R.dimen.screen_margin)
         val gap = context.resources.getDimensionPixelSize(R.dimen.space_2)
         val list = ListView(context).apply {
@@ -138,7 +135,7 @@ class AddressesScreen(
         if (count == 0) return
         loading = scope.launch {
             more.isEnabled = false
-            val next = withContext(Dispatchers.Default) { wallet.generateAddresses(count, offset = into.size, isChange = isChange) }
+            val next = withContext(Dispatch.background) { wallet.generateAddresses(count, offset = into.size, isChange = isChange) }
             loading = null
             if (next.isNullOrEmpty()) {
                 // No wallet is open any more: nothing to show, and nothing to ask again
