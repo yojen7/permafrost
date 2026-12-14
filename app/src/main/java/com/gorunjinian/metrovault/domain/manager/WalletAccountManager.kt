@@ -1,10 +1,10 @@
 package com.gorunjinian.metrovault.domain.manager
 
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.WalletListStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Manages wallet account operations.
@@ -26,7 +26,7 @@ class WalletAccountManager(
     suspend fun addAccount(
         walletId: String,
         accountNumber: Int
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = withContext(Dispatch.background) {
         val metadata = walletList.find(walletId) ?: return@withContext false
 
         if (metadata.accounts.contains(accountNumber)) return@withContext false
@@ -49,7 +49,7 @@ class WalletAccountManager(
     suspend fun removeAccount(
         walletId: String,
         accountNumber: Int
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = withContext(Dispatch.background) {
         val metadata = walletList.find(walletId) ?: return@withContext false
 
         // Validation checks
@@ -80,7 +80,7 @@ class WalletAccountManager(
         accountNumber: Int,
         onUnloadWallet: (String) -> Unit,
         onOpenWallet: suspend (String) -> Boolean
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = withContext(Dispatch.background) {
         val metadata = walletList.find(walletId) ?: return@withContext false
 
         if (!metadata.accounts.contains(accountNumber)) return@withContext false

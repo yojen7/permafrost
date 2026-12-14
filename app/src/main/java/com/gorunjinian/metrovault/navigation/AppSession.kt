@@ -2,10 +2,10 @@ package com.gorunjinian.metrovault.navigation
 
 import android.content.Context
 import com.gorunjinian.metrovault.app.AppVault
+import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.ReadState
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.domain.Wallet
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * App-level session orchestration: what follows the end of a session. It holds no state of its
@@ -32,14 +32,14 @@ class AppSession(application: Context) {
      * display, in whatever lifecycle state the app is in; any screen that needs a session has
      * already left the stack by then.
      */
-    suspend fun entryAfterSessionEnd(): Entry = withContext(Dispatchers.IO) { entryFor(vault.status()) }
+    suspend fun entryAfterSessionEnd(): Entry = withContext(Dispatch.background) { entryFor(vault.status()) }
 
     /**
      * "Start over" after the key was lost: wipe what is left, if a fresh look still finds the key lost
      * ([com.gorunjinian.metrovault.core.storage.Vault.startOver]); then where the status leads: setup
      * (or why it can't run) after a wipe, Unlock when the vault turned out to be fine.
      */
-    suspend fun startOver(): Entry = withContext(Dispatchers.IO) {
+    suspend fun startOver(): Entry = withContext(Dispatch.background) {
         vault.startOver()
         entryFor(vault.status())
     }

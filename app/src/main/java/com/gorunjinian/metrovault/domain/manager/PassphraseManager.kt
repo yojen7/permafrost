@@ -1,12 +1,12 @@
 package com.gorunjinian.metrovault.domain.manager
 
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.core.crypto.SecureSeedCache
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.core.storage.StoredWallet
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Manages passphrase input and session seed caching.
@@ -74,7 +74,7 @@ class PassphraseManager(
         // Read when the user acts: if the session ends while the seed is
         // derived, the seed is not kept
         val since = sessionSeeds.clearCount()
-        return withContext(Dispatchers.IO) {
+        return withContext(Dispatch.background) {
             val stored = stored(walletId) ?: return@withContext UNREADABLE
             val metadata = stored.metadata
             val keyId = stored.keys.keyId
@@ -114,7 +114,7 @@ class PassphraseManager(
      * Gets the mnemonic for a wallet by ID (for passphrase re-entry dialog).
      */
     suspend fun getMnemonicForWallet(walletId: String): List<String>? =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatch.background) {
             stored(walletId)?.keys?.mnemonic?.split(" ")
         }
 

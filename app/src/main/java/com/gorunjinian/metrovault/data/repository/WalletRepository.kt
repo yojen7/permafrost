@@ -1,11 +1,11 @@
 package com.gorunjinian.metrovault.data.repository
 
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -24,7 +24,7 @@ class WalletRepository(
 ) {
 
     /** Loads the open vault's wallet list: its one wallet, or none. */
-    suspend fun loadWalletList(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun loadWalletList(): Boolean = withContext(Dispatch.background) {
         val session = sessions.current() ?: return@withContext false
         walletList.replaceAll(listOfNotNull(session.wallet()?.metadata))
         // The session can end while the list is read. Its close comes before the close listeners
@@ -43,7 +43,7 @@ class WalletRepository(
      * @return Pair of (success, loadedState or null)
      */
     suspend fun loadWalletFull(walletId: String): Pair<Boolean, WalletState?> =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatch.background) {
             try {
                 val session = sessions.current() ?: return@withContext Pair(false, null)
                 val stored = session.wallet()?.takeIf { it.metadata.id == walletId }
@@ -107,7 +107,7 @@ class WalletRepository(
      * Empties the open vault: its wallet's key and metadata go, the vault and its password stay.
      * The wallet leaves memory only once the write has succeeded.
      */
-    suspend fun deleteVaultWallet(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun deleteVaultWallet(): Boolean = withContext(Dispatch.background) {
         val session = sessions.current() ?: return@withContext false
         if (!session.deleteWallet()) return@withContext false
         unloadAllWallets()
@@ -120,7 +120,7 @@ class WalletRepository(
      * Updates both storage and in-memory state.
      */
     suspend fun renameWallet(walletId: String, newName: String): Boolean =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatch.background) {
             try {
                 val metadata = walletList.find(walletId) ?: return@withContext false
 

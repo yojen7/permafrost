@@ -1,5 +1,7 @@
 package com.gorunjinian.metrovault.domain.manager
 
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.core.storage.StoredWallet
 import com.gorunjinian.metrovault.data.model.DerivationPaths
@@ -10,8 +12,6 @@ import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.data.repository.WalletListStore
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
@@ -40,7 +40,7 @@ class WalletCreationManager(
         derivationPath: String,
         passphrase: String,
         accountNumber: Int
-    ): WalletCreationResult = withContext(Dispatchers.IO) {
+    ): WalletCreationResult = withContext(Dispatch.background) {
         try {
             val session = sessions.current()
                 ?: return@withContext WalletCreationResult.Error(WalletCreationError.NOT_AUTHENTICATED)

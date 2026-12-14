@@ -1,8 +1,10 @@
 package com.gorunjinian.metrovault.domain
 
 import android.content.Context
+import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.ReadState
 import com.gorunjinian.metrovault.core.run.State
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.BitcoinAddress
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
@@ -28,8 +30,6 @@ import com.gorunjinian.metrovault.data.repository.WalletRepository
 import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.manager.WalletAccountManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /** Why nothing is signed, and the review offers no Sign, when the active wallet's keys aren't loaded. */
@@ -108,12 +108,12 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
      * Whether [password] is the open vault's, checked against the open session only (PBKDF2, on a
      * background thread). Nothing is counted.
      */
-    suspend fun checkPassword(password: String): Boolean = withContext(Dispatchers.Default) {
+    suspend fun checkPassword(password: String): Boolean = withContext(Dispatch.background) {
         sessions.current()?.checkPassword(password) == true
     }
 
     /** Changes the open vault's password; the system credential prompt confirms the new one. */
-    suspend fun changePassword(old: String, new: String): ChangeResult = withContext(Dispatchers.IO) {
+    suspend fun changePassword(old: String, new: String): ChangeResult = withContext(Dispatch.background) {
         sessions.current()?.changePassword(old, new) ?: ChangeResult.Failed
     }
 
