@@ -23,6 +23,9 @@ import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 class CancellableContinuation<T> internal constructor(
     private val cont: Continuation<T>,
     cancellable: Boolean,
+    // While the app moves off kotlinx (KotlinxBridge.kt): the outcome goes to a kotlinx
+    // continuation, which has suspended the kotlinx coroutine and dispatches it
+    private val handOver: ((Result<T>, ((T) -> Unit)?) -> Unit)? = null,
 ) : Continuation<T> {
     override val context: CoroutineContext get() = cont.context
 
@@ -32,7 +35,7 @@ class CancellableContinuation<T> internal constructor(
     // Guarded by this
     private var outcome: Result<T>? = null // null while waiting
     private var cancelled = false
-    private var suspended = false // the coroutine has suspended here
+    private var suspended = handOver != null // the coroutine has suspended here
     private var delivered = false // the outcome has gone to the coroutine, or is on its way
     private var handlerSet = false
     private var handler: ((CancellationException) -> Unit)? = null
@@ -97,7 +100,11 @@ class CancellableContinuation<T> internal constructor(
             dropped = this.dropped
         }
         job?.forget(this)
-        continueWith(cont, result, cancellable = job != null, direct = direct, dropped = dropped)
+        if (handOver != null) {
+            handOver.invoke(result, dropped)
+        } else {
+            continueWith(cont, result, cancellable = job != null, direct = direct, dropped = dropped)
+        }
     }
 
     /** For a timer on the dispatcher's own thread: the step runs in place. */
@@ -163,8 +170,10 @@ suspend fun <T> suspendCancellable(block: (CancellableContinuation<T>) -> Unit):
 internal suspend fun <T> suspendUncancellable(block: (CancellableContinuation<T>) -> Unit): T =
     suspendWith(false, block)
 
-private suspend fun <T> suspendWith(cancellable: Boolean, block: (CancellableContinuation<T>) -> Unit): T =
-    suspendCoroutineUninterceptedOrReturn { uCont ->
+private suspend fun <T> suspendWith(cancellable: Boolean, block: (CancellableContinuation<T>) -> Unit): T {
+    // A kotlinx coroutine's wait, while the app moves over: kotlinx's own (KotlinxBridge.kt)
+    if (!isOurs(coroutineContext)) return kotlinxSuspendWith(cancellable, block)
+    return suspendCoroutineUninterceptedOrReturn { uCont ->
         val cont = CancellableContinuation(uCont, cancellable)
         cont.start()
         try {
@@ -175,6 +184,7 @@ private suspend fun <T> suspendWith(cancellable: Boolean, block: (CancellableCon
         }
         cont.getResult()
     }
+}
 
 /**
  * Runs [block] on [dispatcher] and returns its result to the caller, on the caller's dispatcher
@@ -187,6 +197,8 @@ private suspend fun <T> suspendWith(cancellable: Boolean, block: (CancellableCon
  */
 suspend fun <T> withContext(dispatcher: Dispatcher, block: suspend () -> T): T {
     val context = coroutineContext
+    // A kotlinx coroutine's call, while the app moves over: kotlinx's own (KotlinxBridge.kt)
+    if (!isOurs(context)) return kotlinxWithContext(dispatcher, block)
     val callerJob = context[Job]
     callerJob?.cancellation()?.let { throw it }
     if (context[ContinuationInterceptor] === dispatcher) {
