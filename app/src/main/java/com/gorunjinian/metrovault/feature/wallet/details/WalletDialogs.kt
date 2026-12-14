@@ -7,17 +7,14 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.ui.dialogs.DialogField
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.core.ui.views.SecureDialog
 import com.gorunjinian.metrovault.core.ui.views.SecureEditText
 import com.gorunjinian.metrovault.core.ui.views.SecureInput
 import com.gorunjinian.metrovault.core.ui.views.SecureInputKind
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /** The longest name a wallet takes. */
 internal const val MAX_WALLET_NAME_LENGTH = 25
@@ -55,7 +52,7 @@ internal abstract class FieldDialog(
     input: EditText,
 ) : SecureDialog(context, registry) {
 
-    protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    protected val scope = Scope(Dispatch.mainImmediate)
     protected val body = DialogField(context, label, input)
 
     init {
