@@ -5,10 +5,9 @@ import android.app.Activity
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.suspendCancellable
+import com.gorunjinian.metrovault.core.run.withContext
 
 /**
  * The platform's device-credential prompt (`android.hardware.biometrics.BiometricPrompt` with
@@ -44,9 +43,9 @@ object SystemCredentialPrompt : CredentialPrompt {
     }
 
     override suspend fun confirm(crypto: BiometricPrompt.CryptoObject?, subtitle: String?): CredentialPrompt.Result =
-        withContext(Dispatchers.Main) {
+        withContext(Dispatch.main) {
             val host = activity ?: return@withContext CredentialPrompt.Result.CANCELLED
-            suspendCancellableCoroutine { cont ->
+            suspendCancellable { cont ->
                 val signal = CancellationSignal()
                 var ended = false
                 fun end(result: CredentialPrompt.Result) {
