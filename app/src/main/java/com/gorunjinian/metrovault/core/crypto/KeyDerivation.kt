@@ -101,6 +101,42 @@ object KeyDerivation {
     private val FIRST_BLOCK = byteArrayOf(0, 0, 0, 1)
 
     /**
+     * HMAC-SHA512 of [data] under [key], in a new array the caller zeroes; as [pbkdf2Hmac], every
+     * other array is this function's own and zeroed, and [key] and [data] are only read. For
+     * BIP-32's master key, whose input is the BIP-39 seed.
+     */
+    fun hmacSha512(key: ByteArray, data: ByteArray): ByteArray {
+        val md = MessageDigest.getInstance("SHA-512")
+        val block = 128
+        val k = ByteArray(block)
+        val pad = ByteArray(block)
+        val inner = ByteArray(64)
+        val out = ByteArray(64)
+        try {
+            if (key.size > block) {
+                md.update(key)
+                md.digest(k, 0, 64)
+            } else {
+                key.copyInto(k)
+            }
+            for (i in 0 until block) pad[i] = (k[i].toInt() xor 0x36).toByte()
+            md.update(pad)
+            md.update(data)
+            md.digest(inner, 0, 64)
+            for (i in 0 until block) pad[i] = (k[i].toInt() xor 0x5c).toByte()
+            md.update(pad)
+            md.update(inner)
+            md.digest(out, 0, 64)
+            return out
+        } finally {
+            k.fill(0)
+            pad.fill(0)
+            inner.fill(0)
+            md.reset()
+        }
+    }
+
+    /**
      * [chars] as UTF-8, in a new array the caller zeroes; no String is made. A surrogate without its
      * pair becomes '?', as java.nio's encoder writes it (the JVM's PBKDF2WithHmacSHA256 does).
      */

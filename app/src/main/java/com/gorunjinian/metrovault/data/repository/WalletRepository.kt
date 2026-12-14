@@ -70,6 +70,7 @@ class WalletRepository(
                 // The seed must be this wallet's: another one would show another wallet's keys
                 // and addresses under this wallet's name
                 if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
+                    walletResult.master.wipe()
                     return@withContext Pair(false, null)
                 }
 
@@ -77,7 +78,7 @@ class WalletRepository(
                     name = metadata.name,
                     derivationPath = derivationPath,
                     fingerprint = walletResult.fingerprint,
-                    masterPrivateKey = walletResult.masterPrivateKey,
+                    master = walletResult.master,
                     accountPublicKey = walletResult.accountPublicKey
                 )
 

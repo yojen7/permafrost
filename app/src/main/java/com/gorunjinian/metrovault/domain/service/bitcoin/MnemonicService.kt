@@ -1,6 +1,5 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import fr.acinq.bitcoin.DeterministicWallet
 import com.gorunjinian.metrovault.domain.bitcoin.carried.Bip39
 import fr.acinq.bitcoin.MnemonicCode
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
@@ -53,9 +52,12 @@ class MnemonicService {
         var seed: ByteArray? = null
         return try {
             seed = SeedTextRules.toSeed(mnemonicWords, passphrase)
-            // ByteArray overload: the ByteVector one would leave an unzeroed copy of the seed
-            val masterPrivateKey = DeterministicWallet.generate(seed)
-            BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
+            val master = MasterKey.of(seed)
+            try {
+                BitcoinUtils.computeFingerprintHex(master.key.publicKey)
+            } finally {
+                master.wipe()
+            }
         } catch (_: Exception) {
             null
         } finally {

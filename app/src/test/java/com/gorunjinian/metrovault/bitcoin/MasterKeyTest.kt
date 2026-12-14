@@ -1,0 +1,114 @@
+package com.gorunjinian.metrovault.bitcoin
+
+import com.gorunjinian.metrovault.core.crypto.KeyDerivation
+import com.gorunjinian.metrovault.data.model.WalletState
+import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
+import com.gorunjinian.metrovault.domain.service.bitcoin.MasterKey
+import com.gorunjinian.metrovault.testdata.Bip39Vectors
+import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.KeyPath
+import fr.acinq.bitcoin.PrivateKey
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Random
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * M4, D4: the master key is made in an array the app holds, and wiping the wallet zeroes the key
+ * bitcoin-kmp works with. That rests on how bitcoin-kmp's types keep what they are given, which the
+ * first test pins: should a later bitcoin-kmp copy instead, it fails here, loudly.
+ */
+class MasterKeyTest {
+
+    private fun ByteArray.zeroed() = all { it == 0.toByte() }
+
+    @Test
+    fun `bitcoin-kmp's ByteVector32, ExtendedPrivateKey and PrivateKey keep the array they are given`() {
+        val bytes = ByteArray(64) { (it + 1).toByte() }
+        val secret = ByteVector32(bytes, 0)
+        val chain = ByteVector32(bytes, 32)
+        val key = DeterministicWallet.ExtendedPrivateKey(secret, chain, 0, KeyPath.empty, 0L)
+        assertSame(secret, key.secretkeybytes)
+        assertSame(chain, key.chaincode)
+        assertSame(secret, key.privateKey.value)
+        assertSame(secret, PrivateKey(secret).value)
+        bytes.fill(0)
+        assertTrue("ByteVector32 reads the array in place", secret.toByteArray().zeroed() && chain.toByteArray().zeroed())
+        assertTrue(key.secretkeybytes.toByteArray().zeroed() && key.chaincode.toByteArray().zeroed())
+        assertTrue(key.privateKey.value.toByteArray().zeroed())
+        // The one-argument constructor too
+        val one = ByteArray(32) { 9 }
+        val v = ByteVector32(one)
+        one.fill(0)
+        assertTrue(v.toByteArray().zeroed())
+    }
+
+    @Test
+    fun `the master key is DeterministicWallet's, for every BIP-39 vector`() {
+        for (v in Bip39Vectors.english) {
+            val master = MasterKey.of(v.seed)
+            assertEquals(v.mnemonic, DeterministicWallet.generate(v.seed), master.key)
+            assertEquals(v.mnemonic, v.xprv, master.key.encode(DeterministicWallet.xprv))
+        }
+    }
+
+    @Test
+    fun `wipe zeroes the key bitcoin-kmp reads, and the seed is left as it was`() {
+        val seed = Bip39Vectors.english.first().seed
+        val copy = seed.copyOf()
+        val master = MasterKey.of(seed)
+        val key = master.key
+        master.wipe()
+        assertTrue(key.secretkeybytes.toByteArray().zeroed())
+        assertTrue(key.chaincode.toByteArray().zeroed())
+        assertTrue(key.privateKey.value.toByteArray().zeroed())
+        assertArrayEquals(copy, seed)
+    }
+
+    /** Fails before M4: WalletState.wipe() only dropped its reference to an immutable key. */
+    @Test
+    fun `wiping a wallet's state zeroes its master key`() {
+        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
+        val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+        val key = state.getMasterPrivateKey()!!
+        state.wipe()
+        assertTrue(key.secretkeybytes.toByteArray().zeroed())
+        assertTrue(key.chaincode.toByteArray().zeroed())
+    }
+
+    @Test
+    fun `walletFromSeed gives what DeterministicWallet gives, and leaves the seed`() {
+        val service = BitcoinService()
+        for (v in Bip39Vectors.english.take(6)) {
+            val seed = v.seed.copyOf()
+            val got = service.walletFromSeed(seed, "m/84'/1'/0'")!!
+            val master = DeterministicWallet.generate(v.seed)
+            assertEquals(master.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey, got.accountPublicKey)
+            assertEquals(service.fingerprint(v.seed), got.fingerprint)
+            assertArrayEquals(v.seed, seed)
+            got.master.wipe()
+        }
+        assertNull(service.walletFromSeed(ByteArray(64), "not a path"))
+    }
+
+    @Test
+    fun `hmacSha512 is HMAC-SHA512`() {
+        val random = Random(512)
+        repeat(100) {
+            val key = ByteArray(random.nextInt(300)).also(random::nextBytes)
+            val data = ByteArray(random.nextInt(300)).also(random::nextBytes)
+            val mac = Mac.getInstance("HmacSHA512").apply {
+                init(SecretKeySpec(if (key.isEmpty()) ByteArray(1) else key, "HmacSHA512"))
+            }
+            // SecretKeySpec refuses an empty key; HMAC pads it with zeros, as one zero byte is
+            val expected = mac.doFinal(data)
+            assertArrayEquals(expected, KeyDerivation.hmacSha512(key, data))
+        }
+    }
+}

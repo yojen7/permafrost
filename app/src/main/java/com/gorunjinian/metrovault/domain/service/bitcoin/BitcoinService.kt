@@ -52,17 +52,28 @@ class BitcoinService {
      * @return 8-character hex fingerprint or null on error
      */
     fun calculateFingerprintFromSeed(seedHex: String): String? {
-        return try {
-            val seedBytes = seedHex.hexToByteArray()
-            val masterPrivateKey = try {
-                DeterministicWallet.generate(seedBytes)
-            } finally {
-                seedBytes.fill(0)
-            }
-            BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
+        val seedBytes = try {
+            seedHex.hexToByteArray()
         } catch (e: Exception) {
-            null
+            return null
         }
+        return try {
+            fingerprint(seedBytes)
+        } finally {
+            seedBytes.fill(0)
+        }
+    }
+
+    /** The master fingerprint of the BIP-39 [seed], which is only read; null on error. */
+    fun fingerprint(seed: ByteArray): String? = try {
+        val master = MasterKey.of(seed)
+        try {
+            BitcoinUtils.computeFingerprintHex(master.key.publicKey)
+        } finally {
+            master.wipe()
+        }
+    } catch (e: Exception) {
+        null
     }
 
     // ==================== Wallet Creation ====================
@@ -72,27 +83,15 @@ class BitcoinService {
         passphrase: String = "",
         derivationPath: String
     ): DerivedWalletKeys? {
-        return try {
-            val seed = SeedTextRules.toSeed(mnemonicWords, passphrase)
-            // The ByteArray overload hashes the seed in place without copying it, so zeroing
-            // it afterwards leaves no seed bytes behind once the master key exists.
-            val masterPrivateKey = try {
-                DeterministicWallet.generate(seed)
-            } finally {
-                seed.fill(0)
-            }
-            val path = BitcoinUtils.parseDerivationPath(derivationPath)
-            val accountPublicKey = masterPrivateKey.derivePrivateKey(path).extendedPublicKey
-
-            val fingerprint = BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
-
-            DerivedWalletKeys(
-                masterPrivateKey = masterPrivateKey,
-                accountPublicKey = accountPublicKey,
-                fingerprint = fingerprint
-            )
+        val seed = try {
+            SeedTextRules.toSeed(mnemonicWords, passphrase)
         } catch (_: Exception) {
-            null
+            return null
+        }
+        return try {
+            walletFromSeed(seed, derivationPath)
+        } finally {
+            seed.fill(0)
         }
     }
 
@@ -100,26 +99,36 @@ class BitcoinService {
         seedHex: String,
         derivationPath: String
     ): DerivedWalletKeys? {
-        return try {
-            val seedBytes = seedHex.hexToByteArray()
-            // ByteArray overload, as in createWalletFromMnemonic: the ByteVector one copies the
-            // seed into an array nothing zeroes.
-            val masterPrivateKey = try {
-                DeterministicWallet.generate(seedBytes)
-            } finally {
-                seedBytes.fill(0)
-            }
-            val path = BitcoinUtils.parseDerivationPath(derivationPath)
-            val accountPublicKey = masterPrivateKey.derivePrivateKey(path).extendedPublicKey
-
-            val fingerprint = BitcoinUtils.computeFingerprintHex(masterPrivateKey.publicKey)
-
-            DerivedWalletKeys(
-                masterPrivateKey = masterPrivateKey,
-                accountPublicKey = accountPublicKey,
-                fingerprint = fingerprint
-            )
+        val seedBytes = try {
+            seedHex.hexToByteArray()
         } catch (e: Exception) {
+            return null
+        }
+        return try {
+            walletFromSeed(seedBytes, derivationPath)
+        } finally {
+            seedBytes.fill(0)
+        }
+    }
+
+    /**
+     * The wallet of the BIP-39 [seed], which is only read: its master key ([MasterKey], which the
+     * caller wipes), the account key at [derivationPath] and the master fingerprint. Null on error,
+     * with nothing kept.
+     */
+    fun walletFromSeed(seed: ByteArray, derivationPath: String): DerivedWalletKeys? {
+        val master = try {
+            MasterKey.of(seed)
+        } catch (e: Exception) {
+            return null
+        }
+        return try {
+            val path = BitcoinUtils.parseDerivationPath(derivationPath)
+            val accountPublicKey = master.key.derivePrivateKey(path).extendedPublicKey
+            val fingerprint = BitcoinUtils.computeFingerprintHex(master.key.publicKey)
+            DerivedWalletKeys(master = master, accountPublicKey = accountPublicKey, fingerprint = fingerprint)
+        } catch (e: Exception) {
+            master.wipe()
             null
         }
     }

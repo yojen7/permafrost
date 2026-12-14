@@ -101,6 +101,7 @@ class WalletCreationManager(
             val fullPath = DerivationPaths.withAccountNumber(derivationPath, accountNumber)
             // The wallet with its passphrase, for the fingerprint the passphrase must give
             val walletResult = bitcoinService.createWalletFromMnemonic(mnemonic, passphrase, fullPath) ?: return null
+            walletResult.master.wipe()
             val fingerprint = walletResult.fingerprint.lowercase()
             val seedBytes = SeedTextRules.toSeed(mnemonic, "")
             try {
