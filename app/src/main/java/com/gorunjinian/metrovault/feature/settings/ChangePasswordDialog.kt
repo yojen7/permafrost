@@ -15,6 +15,7 @@ import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.core.ui.views.SecureDialog
 import com.gorunjinian.metrovault.core.ui.views.SecureEditText
+import com.gorunjinian.metrovault.feature.auth.hideKeyboard
 import com.gorunjinian.metrovault.feature.auth.onDone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,6 +145,12 @@ class ChangePasswordDialog(
         val newText = String(new)
         old.fill('\u0000')
         new.fill('\u0000')
+        // The keyboard goes before the vault asks for the screen lock, as on Setup and Unlock. Left
+        // up, it is still the dialog's when the system's prompt takes the input, and hides only
+        // then: its Back callback in this app is never taken away (the input method's request
+        // reaches the prompt's process instead), and when the dialog closes it lands on the
+        // activity's window, above the app's own, so Back does nothing until the top bar's arrow
+        body.hideKeyboard()
         busy(true)
         scope.launch {
             val failed = changePasswordError(change(oldText, newText))
