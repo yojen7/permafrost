@@ -9,6 +9,8 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.ui.dialogs.PasswordConfirmDialog
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.data.model.DerivationPaths
@@ -16,11 +18,6 @@ import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.navigation.Route
 import com.gorunjinian.metrovault.navigation.Screen
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /** Whether [number] can be removed from [wallet]: not the account in use, and not its last one. */
 internal fun canRemoveAccount(wallet: WalletMetadata, number: Int): Boolean =
@@ -46,7 +43,7 @@ class AccountsScreen(
     private lateinit var rows: LinearLayout
 
     // Set while the screen is on display
-    private var scope: CoroutineScope? = null
+    private var scope: Scope? = null
     private var shown: WalletMetadata? = null
     private var switching = false
 
@@ -63,7 +60,7 @@ class AccountsScreen(
     }
 
     override fun onShow() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
+        val scope = Scope(Dispatch.mainImmediate).also { scope = it }
         // The wallet that is open now: while an account is switched to, none is for a moment
         val id = wallet.getActiveWalletId()
         scope.launch { wallet.wallets.collect { all -> show(all.find { it.id == id }) } }
