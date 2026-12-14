@@ -5,23 +5,13 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Secure cache for BIP39 seeds that ensures proper memory wiping.
  *
- * Unlike storing seeds as String (which are immutable and can't be wiped),
- * this class stores seeds as SecureByteArray which can be zeroed out
- * when no longer needed.
+ * Seeds go in and out as raw bytes, never as Strings: [store] copies the caller's array into a
+ * SecureByteArray, and [copy] hands out a new array, which the caller zeroes.
  *
  * Security guarantees:
- * - Seeds are stored as byte arrays, not Strings
  * - When a seed is replaced, the old data is zeroed
  * - When clear() is called, ALL seed data is zeroed immediately
  * - Thread-safe via ConcurrentHashMap
- *
- * Usage:
- * ```
- * val cache = SecureSeedCache()
- * cache.store("wallet-id", "hex-seed-string")
- * val seed = cache.get("wallet-id")  // Returns the seed or null
- * cache.clear()  // Zeros all seeds immediately
- * ```
  */
 class SecureSeedCache {
 
@@ -35,53 +25,37 @@ class SecureSeedCache {
     fun clearCount(): Long = synchronized(this) { clears }
 
     /**
-     * Stores a seed for the given wallet ID.
+     * Stores a copy of [seed] for the given wallet ID; the caller zeroes its own array.
      * If a seed already exists for this ID, the old one is securely wiped first.
      *
      * @param walletId Unique wallet identifier
-     * @param seedHex Hex-encoded BIP39 seed (128 characters for 64 bytes)
+     * @param seed The BIP-39 seed (64 bytes)
      * @param since [clearCount] read before the seed was derived. If the cache
      *   has been cleared since (the session ended), nothing is stored and false
      *   is returned.
      */
-    fun store(walletId: String, seedHex: String, since: Long = clearCount()): Boolean {
-        // Convert hex string to bytes for secure storage
-        val seedBytes = seedHex.toByteArray(Charsets.UTF_8)
-
-        try {
-            synchronized(this) {
-                if (clears != since) return false
-
-                // Create secure storage
-                val secureArray = SecureByteArray(seedBytes.size)
-                secureArray.copyFrom(seedBytes)
-
-                // Atomically replace, then wipe whatever was displaced. put() (not
-                // close-then-put) so a concurrent store can never leak an un-wiped
-                // array.
-                cache.put(walletId, secureArray)?.close()
-            }
-            return true
-        } finally {
-            // Always wipe the intermediate byte array
-            seedBytes.fill(0)
+    fun store(walletId: String, seed: ByteArray, since: Long = clearCount()): Boolean {
+        synchronized(this) {
+            if (clears != since) return false
+            val secureArray = SecureByteArray(seed.size)
+            secureArray.copyFrom(seed)
+            // Atomically replace, then wipe whatever was displaced. put() (not
+            // close-then-put) so a concurrent store can never leak an un-wiped
+            // array.
+            cache.put(walletId, secureArray)?.close()
         }
+        return true
     }
 
     /**
-     * Retrieves a seed for the given wallet ID.
-     *
-     * Note: This returns a new String each time. The caller should
-     * minimize how long they hold onto this reference.
-     *
-     * @param walletId Unique wallet identifier
-     * @return Hex-encoded seed string, or null if not found
+     * A copy of the seed for the given wallet ID, in a new array the caller zeroes; null if there
+     * is none.
      */
-    fun get(walletId: String): String? {
+    fun copy(walletId: String): ByteArray? {
         val secureArray = cache[walletId] ?: return null
 
         return try {
-            secureArray.asString(Charsets.UTF_8)
+            secureArray.copy()
         } catch (_: IllegalStateException) {
             // SecureByteArray was already closed
             cache.remove(walletId)

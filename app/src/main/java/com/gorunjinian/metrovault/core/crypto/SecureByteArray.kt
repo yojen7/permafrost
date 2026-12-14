@@ -12,8 +12,8 @@ import java.util.Arrays
  * ## Security Contract
  *
  * **DO:**
- * - Use [copyFrom] to write data into this array
- * - Use [asString] when you need string conversion (understand the implications)
+ * - Use [copyFrom] to write data into this array, and [copy] to read it into an array of your own,
+ *   which you zero
  * - Always call [close] for deterministic cleanup
  *
  * **DON'T:**
@@ -55,21 +55,12 @@ class SecureByteArray(size: Int) : Closeable {
         }
     }
 
-    /**
-     * Converts the contents to a String.
-     *
-     * **SECURITY WARNING:** Strings are immutable in the JVM and cannot be wiped.
-     * The returned string will remain in memory until garbage collected.
-     * Only use this when you genuinely need a String (e.g., for display or API calls).
-     *
-     * @param charset Character encoding (default UTF-8)
-     * @return String representation of the data
-     */
-    fun asString(charset: java.nio.charset.Charset = Charsets.UTF_8): String {
+    /** A copy of the contents, in a new array the caller zeroes. */
+    fun copy(): ByteArray {
         synchronized(stateLock) {
             checkNotClosed()
             val source = data ?: throw IllegalStateException("Data has been cleared")
-            return String(source, charset)
+            return source.copyOf()
         }
     }
 

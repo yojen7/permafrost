@@ -50,22 +50,22 @@ class WalletRepository(
                     ?: return@withContext Pair(false, null)
                 val metadata = stored.metadata
 
-                // Which BIP39 seed: a wallet with a passphrase opens only from the session seed
-                // (mnemonic + the passphrase entered this visit); one without, from the stored seed
-                val seedToUse = if (metadata.hasPassphrase) {
-                    passphraseManager.getSessionSeed(walletId) ?: run {
-                        return@withContext Pair(false, null)
-                    }
-                } else {
-                    stored.keys.bip39Seed
-                }
-
                 // Use active account's derivation path
                 val derivationPath = metadata.getActiveDerivationPath()
 
-                // Load wallet from pre-computed seed (fast - skips PBKDF2)
-                val walletResult = bitcoinService.createWalletFromSeed(seedToUse, derivationPath)
-                    ?: return@withContext Pair(false, null)
+                // Which BIP39 seed: a wallet with a passphrase opens only from the session seed
+                // (mnemonic + the passphrase entered this visit, a copy zeroed here); one without,
+                // from the stored seed
+                val walletResult = if (metadata.hasPassphrase) {
+                    val seed = passphraseManager.sessionSeed(walletId) ?: return@withContext Pair(false, null)
+                    try {
+                        bitcoinService.walletFromSeed(seed, derivationPath)
+                    } finally {
+                        seed.fill(0)
+                    }
+                } else {
+                    bitcoinService.createWalletFromSeed(stored.keys.bip39Seed, derivationPath)
+                } ?: return@withContext Pair(false, null)
 
                 // The seed must be this wallet's: another one would show another wallet's keys
                 // and addresses under this wallet's name

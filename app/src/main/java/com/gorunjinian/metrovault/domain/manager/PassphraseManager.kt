@@ -82,12 +82,11 @@ class PassphraseManager(
 
             val seedBytes = SeedTextRules.toSeed(mnemonic, passphrase)
             try {
-                val seedHex = seedBytes.toHexString()
-                val entered = bitcoinService.calculateFingerprintFromSeed(seedHex)
+                val entered = bitcoinService.fingerprint(seedBytes)
                     ?: return@withContext UNREADABLE
                 fingerprintMismatch(entered, metadata.masterFingerprint)?.let { return@withContext it }
                 // Not kept when the session ended meanwhile, and then not reported as set
-                if (sessionSeeds.store(keyId, seedHex, since)) null else LOCKED_MEANWHILE
+                if (sessionSeeds.store(keyId, seedBytes, since)) null else LOCKED_MEANWHILE
             } finally {
                 seedBytes.fill(0)
             }
@@ -95,11 +94,12 @@ class PassphraseManager(
     }
 
     /**
-     * Gets the session seed for a wallet's key (if passphrase was entered this session).
+     * A copy of the session seed for a wallet's key (if its passphrase was entered this session),
+     * which the caller zeroes.
      */
-    fun getSessionSeed(walletId: String): String? {
+    fun sessionSeed(walletId: String): ByteArray? {
         val keyId = stored(walletId)?.keys?.keyId ?: return null
-        return sessionSeeds.get(keyId)
+        return sessionSeeds.copy(keyId)
     }
 
     /**
