@@ -51,10 +51,10 @@ class ReviewSigningGateTest {
             "Z2J3x6bUYl1hHaiKXfSb+VF6d5Gnd6UYc8XaClQAAIABAACAAAAAgAEAAAAAAAAAAA=="
     )
 
-    /** kat-06's input 0: the key at m/84'/1'/0'/0/0 and the kit's signature for it. */
+    /** kat-06's input 0: the key at m/84'/1'/0'/0/0 and Core's low-R signature for it. */
     private val kat06Key = PublicKey(ByteVector("02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319"))
     private val kat06Signature = ByteVector(
-        "3045022100e59fe1fe685269f0001f14d0dd7750d651b160658490a2c2408d4649e347f23a02205c05ea8cdf5b199e9419ff0b95a4c7b7c65c9afcf27d215547a2efbe844fef3d01"
+        "304402204050750c44e919ee369ba75e7da97470f40a1cdda61b7110dbd2441663d7a71402205d902daac60b33c138f8e80c22d7b01d303005276bcd8fe5c4d3119cc30b011a01"
     )
 
     private fun psbt(base64: String): Psbt = (Psbt.read(Base64.getDecoder().decode(base64)) as Either.Right).value

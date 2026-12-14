@@ -37,8 +37,10 @@ public interface Secp256k1 {
      *
      * @param message message to sign.
      * @param privkey signer's private key.
+     * With no [ndata], grinds for a low R as Bitcoin Core's CKey::Sign does: the first attempt has
+     * no extra data, then attempts 1, 2, ... use a little-endian 32-bit counter followed by zeros.
      * @param ndata optional 32 bytes of auxiliary data passed to the nonce generation function.
-     *              This can be used to implement low-R grinding by passing a counter value.
+     *              Supplying it makes one attempt without low-R grinding.
      */
     public fun sign(message: ByteArray, privkey: ByteArray, ndata: ByteArray? = null): ByteArray
 

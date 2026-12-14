@@ -8,9 +8,18 @@
 #                       test fails on an assertion instead
 #   swallowed-passes    the same, in a test that expects "false": it passes, for the wrong reason
 #                       where it reaches the module (reject invalid signature: its ECDSA half is sound)
+#   low-r-fails       the test fixes a plain-RFC6979 signature or a hash containing one, so it fails
+#                       its old assertion now that signing grinds for low R; BitcoinKmpLowRTest and
+#                       LowRGrindingTest pin the new signatures independently
 # One test a line: outcome, class, method, separated by tabs.
+low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	sign and verify signatures
+low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	generate deterministic signatures
+low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- secp256k1 test
+low-r-fails	fr.acinq.bitcoin.SegwitTestsCommon	create p2wpkh tx
+low-r-fails	fr.acinq.bitcoin.TransactionTestsCommon	sign a 3-to-2 transaction
+low-r-fails	fr.acinq.bitcoin.TransactionTestsCommon	create and sign pay2pk transactions with multiple inputs and outputs
+low-r-fails	fr.acinq.bitcoin.psbt.PsbtTestsCommon	sign PSBT -- official test vectors
 not-built:recovery	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- random tests
-not-built:recovery	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- secp256k1 test
 not-built:ECDH	fr.acinq.bitcoin.CryptoTestsCommon	ECDH shared secrets
 swallowed-passes	fr.acinq.bitcoin.CryptoTestsCommon	reject invalid signature
 swallowed-fails	fr.acinq.bitcoin.TaprootTestsCommon	check taproot signatures

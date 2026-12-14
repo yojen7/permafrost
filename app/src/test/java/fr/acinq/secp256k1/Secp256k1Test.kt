@@ -211,8 +211,8 @@ class Secp256k1Test {
         val pub = Secp256k1.pubkeyCreate(priv)
         val message = Hex.decode("0000000000000000000000000000000000000000000000000000000000000002")
 
-        // Default signature (no grinding) has high R (first byte 0x9f) -> 71-byte DER due to 0x00 padding on R
-        val defaultSig = Secp256k1.sign(message, priv)
+        // The native primitive's no-data signature has high R (first byte 0x9f) -> 71-byte DER due to 0x00 padding on R
+        val defaultSig = Secp256k1CFunctions.secp256k1_ecdsa_sign(Secp256k1Context.getContext(), message, priv, null)
         assertEquals(
             "9F0705DDD2F1A4D5719B673BEF282588788148E4FEE2669FE76AB488712D87636416CA1D0A4B32F8F7166F0D0535F23D3519DB5CF10C61F92291DB64FD79B0B7",
             Hex.encode(defaultSig).uppercase(),
@@ -227,9 +227,8 @@ class Secp256k1Test {
             assertTrue((sig[0].toInt() and 0x80) != 0, "expected high R at counter=$counter")
         }
 
-        // Counter 3 yields low-R (first byte 0x57) -> 70-byte DER
-        val ndata = ByteArray(32).also { it[0] = 3 }
-        val groundSig = Secp256k1.sign(message, priv, ndata)
+        // Public signing grinds to counter 3, which yields low-R (first byte 0x57) -> 70-byte DER
+        val groundSig = Secp256k1.sign(message, priv)
         assertEquals(
             "57BDF9E1B1BC0F774DDF32E6D54179955B8893CB81F5CE99D6328F52C0E7973A26846AEC395635798AED03CB7E8E910837E31BE8CC4BA473F9E9B2E7C892BE29",
             Hex.encode(groundSig).uppercase(),

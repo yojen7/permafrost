@@ -11,9 +11,11 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
+import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.MnemonicCode
+import fr.acinq.bitcoin.psbt.Input
 import fr.acinq.bitcoin.psbt.Psbt
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import fr.acinq.bitcoin.utils.Either
@@ -24,9 +26,10 @@ import java.util.Base64
 /**
  * What the app derives and signs for the KAT kit's wallets and cases ([KatKit], made by independent
  * software), compared byte for byte: seeds, fingerprints, the descriptor export, the first
- * addresses, and the whole signed PSBT the app writes. Its ECDSA signatures follow RFC 6979, so
- * each has one right answer. Also the BIP-39 values the app computes on its own: the last-word
- * candidates and the mnemonic of an entropy (BIP-39's test vectors). The seeds, the master keys
+ * addresses, and the whole signed PSBT the app writes. Its ECDSA signatures follow RFC 6979 with
+ * Core's low-R grinding, so each has one right answer. Also the BIP-39 values the app computes on
+ * its own: the last-word candidates and the mnemonic of an entropy (BIP-39's test vectors). The
+ * seeds, the master keys
  * and the last words come from the app's own BIP-39 code ([Bip39Seed], [MasterKey]), from the
  * words' indexes as the import keyboard gives them.
  *
@@ -59,6 +62,23 @@ class KatKnownAnswerTest {
     }
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+    private val groundSignatures = mapOf(
+        "kat-01" to "30440220192883f0b641f39a975a45420cd4b0fc974dda7cd01f06673be4624b98f4f12b022037f7834bc98bfe838de292d3eb9fca8439f858e8a03b8fabe054dd1b5af03c6401",
+        "kat-02" to "3044022058c4f9e19a6f3f8663d0a06493df375fdcbd341e633919f3a5c67dd590791cb102202139a1ccba486ddaa6ce46eff42e26bcb17cbdae816b09820cd4ad131eceaad801",
+        "kat-06" to "304402204050750c44e919ee369ba75e7da97470f40a1cdda61b7110dbd2441663d7a71402205d902daac60b33c138f8e80c22d7b01d303005276bcd8fe5c4d3119cc30b011a01",
+        "kat-07" to "30440220424aab774a3e9973bc05dc9163aab034cb38752fb6f2530871625fa732d217c50220236acd00c95ebb03127a09e52d23a2cc6d1a7d48dedaee8f6b5f4b94ff0a20a801",
+    )
+
+    private fun coreSignedPsbt(case: KatKit.Case): String {
+        val signed = psbt(checkNotNull(case.signedPsbt))
+        val inputs = signed.inputs.mapIndexed { index, input ->
+            input as Input.WitnessInput.PartiallySignedWitnessInput
+            val ground = groundSignatures[case.id]?.takeIf { index == 0 }?.let(::ByteVector)
+            if (ground == null) input else input.copy(partialSigs = input.partialSigs.mapValues { ground })
+        }
+        return written(signed.copy(inputs = inputs))
+    }
 
     @Test
     fun theSeedsAndFingerprintsAreTheKits() {
@@ -95,7 +115,7 @@ class KatKnownAnswerTest {
             val wallet = KatKit.wallet(case.wallet)
             assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), master(wallet), true, WalletSigningService.singleSigScope(testnet)).left)
             val signed = (sign(case, testnet) as Either.Right).value
-            assertEquals(case.id, case.signedPsbt, written(signed))
+            assertEquals(case.id, coreSignedPsbt(case), written(signed))
         }
     }
 

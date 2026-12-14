@@ -18,8 +18,8 @@ import java.io.File
  * a module that came back, or a test that stopped reaching one, would show here.
  *
  * Which tests reach such a module was found by recording, in a build made for that only, every
- * call of a wrapper method of those modules with the test it came from: these 34 tests, and no
- * other test of bitcoin-kmp's.
+ * call of a wrapper method of those modules with the test it came from, and seven tests with
+ * fixed pre-grinding signatures: these 40 tests, and no other test of bitcoin-kmp's.
  */
 class BitcoinKmpModulesNotBuiltTest {
 
@@ -33,13 +33,14 @@ class BitcoinKmpModulesNotBuiltTest {
 
     @Test
     fun `the list is 34 tests of bitcoin-kmp, each once`() {
-        assertEquals(34, listed.size)
-        assertEquals(34, listed.map { it.className to it.method }.toSet().size)
+        assertEquals(40, listed.size)
+        assertEquals(40, listed.map { it.className to it.method }.toSet().size)
         assertTrue(listed.all { it.className.startsWith("fr.acinq.bitcoin.") })
         assertEquals(
             mapOf(
-                "not-built:ECDH" to 1, "not-built:recovery" to 2, "not-built:Schnorr signature" to 15,
+                "not-built:ECDH" to 1, "not-built:recovery" to 1, "not-built:Schnorr signature" to 15,
                 "not-built:MuSig" to 10, "swallowed-fails" to 5, "swallowed-passes" to 1,
+                "low-r-fails" to 7,
             ),
             listed.groupingBy { it.outcome }.eachCount(),
         )
@@ -62,7 +63,7 @@ class BitcoinKmpModulesNotBuiltTest {
             }
             when {
                 test.outcome == "swallowed-passes" -> Unit
-                test.outcome == "swallowed-fails" ->
+                test.outcome == "swallowed-fails" || test.outcome == "low-r-fails" ->
                     if (thrown !is AssertionError) wrong += "$name: expected a failed assertion, got $thrown"
                 test.outcome.startsWith("not-built:") -> {
                     val expected = "libsecp256k1's ${test.outcome.removePrefix("not-built:")} module is not built into Permafrost"
