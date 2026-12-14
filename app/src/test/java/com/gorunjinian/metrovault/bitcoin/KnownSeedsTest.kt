@@ -1,0 +1,96 @@
+package com.gorunjinian.metrovault.bitcoin
+
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
+import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds
+import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds.Warning
+import com.gorunjinian.metrovault.testdata.Bip39Vectors
+import com.gorunjinian.metrovault.testdata.TestEntropy
+import fr.acinq.bitcoin.MnemonicCode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.util.Random
+
+/** The warning on a seed nobody should keep coins on ([KnownSeeds]). */
+class KnownSeedsTest {
+
+    private val list = MnemonicCode.englishWordlist
+
+    private fun entropyOf(words: List<String>) =
+        Bip39Seed.entropy(IntArray(words.size) { list.indexOf(words[it]) }) ?: error("not a valid mnemonic: $words")
+
+    @Test
+    fun `every published seed on the list is known, the BIP-39 vectors and the kit's among them`() {
+        assertEquals(30, KnownSeeds.size)
+        for (v in Bip39Vectors.english) assertEquals(v.mnemonic, Warning.KNOWN, KnownSeeds.warning(v.entropy))
+        for (m in listOf(
+            "all all all all all all all all all all all all",
+            "test test test test test test test test test test test junk",
+            "candy maple cake sugar pudding cream honey rich smooth crumble sweet treat",
+            "myth like bonus scare over problem client lizard pioneer submit female collect",
+            "girl mad pet galaxy egg matter matrix prison refuse sense ordinary nose",
+            "army van defense carry jealous true garbage claim echo media make crunch",
+        )) assertEquals(m, Warning.KNOWN, KnownSeeds.warning(entropyOf(m.split(" "))))
+        // The KAT kit's K1 and K2
+        for (id in listOf("K1", "K2")) {
+            assertEquals(id, Warning.KNOWN, KnownSeeds.warning(TestEntropy.of(KatKit.wallet(id).mnemonic)))
+        }
+    }
+
+    @Test
+    fun `every entropy of one byte repeated warns, at 16 and 32 bytes`() {
+        for (size in listOf(16, 32)) for (b in 0..255) {
+            val w = KnownSeeds.warning(ByteArray(size) { b.toByte() })
+            assertEquals("$b x $size", true, w != null)
+        }
+    }
+
+    @Test
+    fun `every 32-byte entropy of two bytes repeated warns`() {
+        for (a in 0..255) for (b in 0..255) {
+            val e = ByteArray(32) { (if (it % 2 == 0) a else b).toByte() }
+            assertEquals("$a $b", true, KnownSeeds.warning(e) != null)
+        }
+    }
+
+    /** A seed of [count] words with exactly [distinct] different ones, its last word from lastWords. */
+    private fun seedWith(count: Int, distinct: Int, random: Random): ByteArray {
+        while (true) {
+            val pool = List(distinct) { list[random.nextInt(2048)] }.distinct()
+            if (pool.size < distinct) continue
+            // Every pool word once, the rest repeats of the first ones; the last word is a valid one
+            val first = (pool + List(count - 1 - pool.size) { pool[it % pool.size] }).take(count - 1)
+            val indexes = IntArray(first.size) { list.indexOf(first[it]) }
+            val last = Bip39Seed.lastWords(indexes).firstOrNull { (first + it).toSet().size == distinct } ?: continue
+            return entropyOf(first + last)
+        }
+    }
+
+    @Test
+    fun `the boundary is at three quarters of the words`() {
+        val random = Random(34)
+        repeat(20) {
+            assertEquals(Warning.REPEATS, KnownSeeds.warning(seedWith(12, 9, random)))
+            assertNull(KnownSeeds.warning(seedWith(12, 10, random)))
+            assertEquals(Warning.REPEATS, KnownSeeds.warning(seedWith(24, 18, random)))
+            assertNull(KnownSeeds.warning(seedWith(24, 19, random)))
+        }
+    }
+
+    @Test
+    fun `random seeds don't warn`() {
+        // Seeded, so it can't flake: at 2.6e-6 per 12-word seed, 0.003 expected in 1,000
+        val random = Random(1000)
+        for (size in listOf(16, 20, 24, 28, 32)) repeat(1000) {
+            val e = ByteArray(size).also(random::nextBytes)
+            assertNull(e.joinToString("") { "%02x".format(it) }, KnownSeeds.warning(e))
+        }
+    }
+
+    @Test
+    fun `the entropy is left as it was`() {
+        val e = ByteArray(16) { (it * 17).toByte() }
+        KnownSeeds.warning(e)
+        assertEquals((0 until 16).map { (it * 17).toByte() }, e.toList())
+    }
+}

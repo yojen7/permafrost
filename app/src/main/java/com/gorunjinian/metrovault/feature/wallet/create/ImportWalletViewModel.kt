@@ -13,6 +13,7 @@ import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.domain.Wallet
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
+import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import java.util.Locale
 
@@ -84,6 +85,8 @@ class ImportWalletViewModel internal constructor(
         val typedLength: Int = 0,
         /** All the words are in and they form a valid seed (English wordlist, checksum). */
         val isMnemonicValid: Boolean = false,
+        /** What to say of a valid seed nobody should keep coins on ([KnownSeeds]); it doesn't stop Next. */
+        val seedWarning: KnownSeeds.Warning? = null,
 
         // Step 3: Passphrase
         val useBip39Passphrase: Boolean = false,
@@ -159,9 +162,13 @@ class ImportWalletViewModel internal constructor(
     private fun seedChanged() {
         val entropy = seed.entropy()
         val valid = entropy != null
+        val warning = entropy?.let { KnownSeeds.warning(it) }
         entropy?.fill(0)
         _uiState.update {
-            it.copy(mnemonicWords = seed.words.toList(), typedLength = seed.typedLength, isMnemonicValid = valid)
+            it.copy(
+                mnemonicWords = seed.words.toList(), typedLength = seed.typedLength, isMnemonicValid = valid,
+                seedWarning = warning
+            )
         }
     }
 

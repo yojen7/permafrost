@@ -7,7 +7,9 @@ import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationError
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
 import com.gorunjinian.metrovault.data.model.WalletMetadata
+import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
+import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertEquals
@@ -158,6 +160,38 @@ class ImportWalletViewModelTest {
 
         model.goToPreviousStep()
         assertEquals(1, left)
+    }
+
+    @Test
+    fun `a published seed is said to be one, and Next stays offered`() {
+        toWords()
+        assertEquals(KnownSeeds.Warning.KNOWN, state.seedWarning)
+        assertTrue(state.isMnemonicValid)
+        model.goToNextStep()
+        assertEquals(3, state.currentStep)
+    }
+
+    @Test
+    fun `a seed of few different words is said to repeat, a random one says nothing, an invalid one says that`() {
+        fun type(entropy: ByteArray) {
+            model.seed.wipe()
+            Bip39Seed.indexes(entropy).forEach { model.addWord(MnemonicCode.englishWordlist[it]) }
+        }
+        model.goToNextStep()
+        type(ByteArray(16) { 1 })
+        assertTrue(state.isMnemonicValid)
+        assertEquals(KnownSeeds.Warning.REPEATS, state.seedWarning)
+
+        type(ByteArray(16).also { java.util.Random(12).nextBytes(it) })
+        assertTrue(state.isMnemonicValid)
+        assertNull(state.seedWarning)
+
+        model.seed.remove(11)
+        assertNull("nothing said before the words are in", state.seedWarning)
+        val valid = Bip39Seed.lastWords(model.seed.indexes()).toSet()
+        model.addWord(MnemonicCode.englishWordlist.first { it !in valid })
+        assertFalse(state.isMnemonicValid)
+        assertNull("an invalid seed says that instead", state.seedWarning)
     }
 
     @Test

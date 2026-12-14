@@ -16,6 +16,7 @@ import com.gorunjinian.metrovault.core.ui.views.SecureInputKind
 import com.gorunjinian.metrovault.core.ui.views.SegmentedControl
 import com.gorunjinian.metrovault.core.ui.views.TopBar
 import com.gorunjinian.metrovault.core.ui.views.padForSystemBars
+import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds
 import com.gorunjinian.metrovault.feature.auth.hideKeyboard
 import com.gorunjinian.metrovault.feature.auth.onDone
 import com.gorunjinian.metrovault.feature.auth.screenScope
@@ -80,7 +81,8 @@ class ImportWalletScreen(
         // Step 2
         val wordsNext = page.findViewById<View>(R.id.import_words_next)
         val entry = SeedEntry(page, model.seed, dialogs, wordsNext)
-        val seedError = page.findViewById<View>(R.id.import_seed_error)
+        // The invalid-seed line, which also says when a valid seed is one nobody should use
+        val seedError = page.findViewById<TextView>(R.id.import_seed_error)
         wordsNext.setOnClickListener { model.goToNextStep() }
 
         // Step 3
@@ -134,7 +136,15 @@ class ImportWalletScreen(
             testnet.isChecked = state.isTestnet
 
             entry.show(typing = step == 2)
-            seedError.visibility = if (state.isMnemonicComplete && !state.isMnemonicValid) View.VISIBLE else View.GONE
+            val seedSays = when {
+                !state.isMnemonicComplete -> null
+                !state.isMnemonicValid -> R.string.import_seed_invalid
+                state.seedWarning == KnownSeeds.Warning.KNOWN -> R.string.seed_known
+                state.seedWarning == KnownSeeds.Warning.REPEATS -> R.string.seed_repeats
+                else -> null
+            }
+            if (seedSays != null) seedError.setText(seedSays)
+            seedError.visibility = if (seedSays != null) View.VISIBLE else View.GONE
             wordsNext.isEnabled = state.isMnemonicValid
 
             usePassphrase.isChecked = state.useBip39Passphrase

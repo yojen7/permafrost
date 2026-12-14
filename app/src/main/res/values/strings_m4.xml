@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M4: the warning on a seed nobody should keep coins on (domain/service/bitcoin/KnownSeeds.kt),
+     shown on the import's words step in the place of the invalid-seed line. -->
+<resources>
+    <string name="seed_known">This is a published example seed. Anyone can find it and take coins sent to it: use it only for tests.</string>
+    <string name="seed_repeats">This seed repeats words far more than a randomly made one does. It may be easy to guess: use it only for tests.</string>
+</resources>
