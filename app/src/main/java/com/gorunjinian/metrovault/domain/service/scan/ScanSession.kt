@@ -65,9 +65,10 @@ class ScanSession internal constructor(private val onDecode: (() -> Unit)? = nul
             if (generation.get() != forGeneration) Update.Ignored else update
         } catch (e: Throwable) {
             // Nothing should get here, but an exception would end the camera's frame loop for good,
-            // and an Error (say, an OutOfMemoryError) would crash the app. Either becomes an
-            // unreadable scan.
-            unreadable("This QR code couldn't be read.")
+            // and an Error (say, an OutOfMemoryError) would crash the app. If the generation moved
+            // meanwhile, drop the stale failure; otherwise report an unreadable scan.
+            if (generation.get() != forGeneration) Update.Ignored
+            else unreadable("This QR code couldn't be read.")
         } finally {
             val after = generation.get()
             if (after != forGeneration) {

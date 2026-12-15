@@ -145,4 +145,37 @@ class ScanSessionTest {
         // The animated scan of g2 must still be active (a stray plain QR is ignored mid-animation)
         assertEquals(Update.Ignored, session.receive("stray", g2))
     }
+
+    @Test
+    fun receiveCatchReturnsIgnoredWhenGenerationMovedAndUnreadableOtherwise() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var releaseTimedOut = false
+        val throwingStale = ScanSession(onDecode = {
+            entered.countDown()
+            if (!release.await(5, TimeUnit.SECONDS)) releaseTimedOut = true
+            throw RuntimeException("decode boom")
+        })
+        val gen1 = throwingStale.invalidate()
+        var bgUpdate: Update? = null
+        val decoder = thread(name = "qr-decode-throw") {
+            bgUpdate = throwingStale.receive("plain", gen1)
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        val gen2 = throwingStale.invalidate()
+        release.countDown()
+        decoder.join(5_000)
+        assertTrue(!decoder.isAlive && !releaseTimedOut)
+        assertEquals("a throw after invalidate must be Ignored, not Complete(Invalid)", Update.Ignored, bgUpdate)
+        assertTrue(gen2 > gen1)
+
+        // Positive control: a throw in the current generation still reports an unreadable scan
+        val throwingCurrent = ScanSession(onDecode = { throw RuntimeException("decode boom") })
+        val currentGen = throwingCurrent.invalidate()
+        val update = throwingCurrent.receive("plain", currentGen)
+        assertTrue("expected Complete(Invalid), got $update", update is Update.Complete)
+        val payload = (update as Update.Complete).payload
+        assertEquals(ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."), payload)
+    }
 }
