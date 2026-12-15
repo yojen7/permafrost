@@ -17,7 +17,8 @@ import fr.acinq.bitcoin.KeyPath
  *
  * What [wipe] can't reach: the copies bitcoin-kmp makes as it uses the key (its constructor's
  * check, every public key, every derivation), which it drops unzeroed. A key wiped while in use
- * gives wrong signatures, which the signer's check after signing refuses.
+ * is refused by the signing gate's public-key check before signing
+ * (`SingleSigSigningScope.signingKey`).
  */
 class MasterKey private constructor(private val bytes: ByteArray) {
 

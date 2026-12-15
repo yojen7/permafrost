@@ -97,10 +97,10 @@ abstract class Screen(val route: Route) {
  * The screens of the one activity, the top one on display, with the session gate built in.
  *
  * Session gate (U10-1): while no session is open, only screens that open one stay
- * ([Route.opensSession]). [endSession] removes every other screen and dismisses every open dialog
- * before it returns; MainActivity.onPause calls it, so nothing that needed the session is drawn
- * when the window comes back. The same rule is applied after every push and reset, so a screen
- * that needs a session can't be put up without one either.
+ * ([Route.opensSession]). [endSession] and [pause] remove every other screen and dismiss every
+ * open dialog before returning; `MainActivity.onPause` calls [pause], so nothing that needed the
+ * session is drawn when the window comes back. The same rule is applied after every push and
+ * reset, so a screen that needs a session can't be put up without one either.
  *
  * Leaving the foreground ([pause]) also empties every secret field of the screens that stay: a
  * password typed on Unlock or setup does not wait there for whoever opens the app next.
