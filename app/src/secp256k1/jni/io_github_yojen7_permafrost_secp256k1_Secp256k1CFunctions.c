@@ -1,6 +1,6 @@
 /*
  * secp256k1-kmp 0.26.0's JNI glue (jni/c/src, commit 9f6c8564), Apache License 2.0.
- * Changed for Permafrost by yojen7, 2026: every copy of a secret this file makes (a secret key,
+ * Modified for Permafrost by yojen7, 2026: every copy of a secret this file makes (a secret key,
  * a tweak, a context seed or nonce data) is wiped with wipe() before the function returns, on the
  * error paths too. Only the native functions the app reaches remain; the Kotlin wrapper fails
  * closed for every other operation. One function more, secp256k1_context_randomize, which
