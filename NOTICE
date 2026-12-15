@@ -16,26 +16,29 @@ There is no warranty, to the extent permitted by applicable law. See sections
 The libraries Permafrost uses are separate works under their own licenses.
 README.md lists them, in its License section; the app shows no list.
 
-Permafrost contains bitcoin-kmp, by ACINQ
+Permafrost contains code from bitcoin-kmp, by ACINQ
 (https://github.com/ACINQ/bitcoin-kmp): the library's source of release 0.34.1
-(tag v0.34.1, commit ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f), in
-app/src/bitcoin-kmp/, unmodified: its directories src/commonMain and
-src/jvmMain, with no file of them changed, added or left out
-(app/src/bitcoin-kmp/bitcoin-kmp.tree lists them). bitcoin-kmp is licensed
-under the Apache License, Version 2.0; its text is in LICENSE-APACHE-2.0.txt.
-Each file that has a copyright and license header keeps it. bitcoin-kmp has no
-NOTICE file.
+(tag v0.34.1, commit ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f), absorbed into
+app/src/bitcoin-kmp/ on 2026-12-14. yojen7 changed it for Permafrost in 2026:
+declarations the app doesn't use were removed, its packages were renamed to
+io.github.yojen7.permafrost.btc, and parts were rewritten.
+app/src/bitcoin-kmp/ABSORBED.md maps every file to its upstream path, with its
+status (unchanged, pruned or rewritten) and its upstream blob, and each changed
+file says so at its top. bitcoin-kmp is licensed under the Apache License,
+Version 2.0; its text is in LICENSE-APACHE-2.0.txt, and upstream's LICENSE is
+kept in app/src/bitcoin-kmp/. Each file that has a copyright and license header
+keeps it. bitcoin-kmp has no NOTICE file.
 bitcoin-kmp's own tests come with it, for Permafrost's test runs only (they
 are in no APK): the reference vectors of its src/commonTest/resources,
 unmodified, in app/src/bitcoin-kmp/commonTest/resources/, and its test
-sources under app/src/test/java/io/github/yojen7/permafrost/btc/, which yojen7 changed in
-2026 only in their imports (and in TestHelpers.kt and TestHelpers.jvm.kt, as
-app/src/test/java/io/github/yojen7/permafrost/build/BitcoinKmpTreeTest.kt
-says and checks). Among the vectors, as bitcoin-kmp's history and the files
+sources under app/src/test/java/io/github/yojen7/permafrost/btc/, which yojen7
+changed for Permafrost in 2026 (ABSORBED.md, and
+app/src/test/java/io/github/yojen7/permafrost/build/BitcoinKmpTreeTest.kt,
+which checks the map). Among the vectors, as bitcoin-kmp's history and the files
 themselves say: transaction, script, signature-hash, Base58 and key-encoding
 vectors and the Taproot functional test cases from Bitcoin Core (MIT
 License, the Bitcoin Core developers); the BIP-39 word lists and the BIP-341
-and BIP-327 (MuSig2) vectors from the Bitcoin Improvement Proposals
+vectors from the Bitcoin Improvement Proposals
 repository; and the BIP-39 vectors from Trezor's python-mnemonic (MIT
 License).
 
