@@ -35,6 +35,12 @@ class Job internal constructor(internal val parent: Job?) : AbstractCoroutineCon
     fun cancel() = cancel(CancellationException("Job was cancelled"))
 
     internal fun cancel(cancellation: CancellationException) {
+        var first: Throwable? = null
+        cancel(cancellation) { e -> if (first == null) first = e }
+        first?.let(::crash)
+    }
+
+    private fun cancel(cancellation: CancellationException, onError: (Throwable) -> Unit) {
         val kids: List<Job>
         val waiting: CancellableContinuation<*>?
         synchronized(this) {
@@ -44,8 +50,12 @@ class Job internal constructor(internal val parent: Job?) : AbstractCoroutineCon
             waiting = waiter
             waiter = null
         }
-        for (kid in kids) kid.cancel(cancellation)
-        waiting?.cancel(cancellation)
+        for (kid in kids) kid.cancel(cancellation, onError)
+        try {
+            waiting?.cancel(cancellation)
+        } catch (e: Throwable) {
+            onError(e)
+        }
     }
 
     /** Why the job was cancelled; null while it is not. */

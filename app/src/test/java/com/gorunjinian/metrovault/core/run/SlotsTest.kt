@@ -122,4 +122,33 @@ class SlotsTest {
         assertEquals(7, got.first)
         assertTrue(got.second is ArithmeticException)
     }
+
+    @Test
+    fun `O4 an error thrown while Work completes reaches crash and join does not hang`() {
+        val boom = RuntimeException("dispatch rejected")
+        val ready = CountDownLatch(1)
+        val firstStep = ArrayDeque<Runnable>()
+        var dispatches = 0
+        val rejecting = object : Dispatcher() {
+            override fun dispatch(task: Runnable) {
+                if (++dispatches == 1) firstStep.addLast(task) else throw boom
+            }
+        }
+        val work = Work.start {
+            ready.await(10, TimeUnit.SECONDS)
+            42
+        }
+        Scope(rejecting).launch { work.await() }
+        // Run the first step so the coroutine suspends as a waiter on work.end
+        firstStep.removeFirst().run()
+        ready.countDown()
+
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (crashes.crashes.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10)
+        val reported = crashes.drain()
+        assertEquals(1, reported.size)
+        assertEquals(boom, reported[0])
+        // The result was stored before resuming waiters, so join completes without hanging
+        runBlocking { work.join() }
+    }
 }

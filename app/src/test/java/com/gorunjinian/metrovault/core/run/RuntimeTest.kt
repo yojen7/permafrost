@@ -551,4 +551,67 @@ class RuntimeTest {
         assertEquals(1, removed.size)
         assertSame(scheduled[0].first, removed[0])
     }
+
+    @Test
+    fun `L1 a throwing cancel handler still cancels its coroutine and siblings and reports the first error`() {
+        val loop = TestLoop()
+        val other = TestLoop()
+        val scope = Scope(loop)
+        val boom1 = IllegalStateException("handler 1")
+        val boom2 = IllegalStateException("handler 2")
+        var child1Cancelled = false
+        var child2Cancelled = false
+        var siblingCancelled = false
+
+        scope.launch {
+            try {
+                suspendCancellable<Unit> { it.invokeOnCancellation { throw boom1 } }
+            } catch (e: CancellationException) {
+                child1Cancelled = true
+            } finally {
+                log += "child1 finally"
+            }
+        }
+        scope.launch {
+            try {
+                withContext(other) {
+                    suspendCancellable<Unit> { it.invokeOnCancellation { throw boom2 } }
+                }
+            } catch (e: CancellationException) {
+                child2Cancelled = true
+            } finally {
+                log += "child2 finally"
+            }
+        }
+        scope.launch {
+            try {
+                suspendCancellable<Unit> { it.invokeOnCancellation { log += "sibling handler" } }
+            } catch (e: CancellationException) {
+                siblingCancelled = true
+            } finally {
+                log += "sibling finally"
+            }
+        }
+        loop.runUntilIdle()
+        other.runUntilIdle()
+
+        scope.cancel()
+        log += "cancel returned"
+
+        assertEquals(listOf("sibling handler", "cancel returned"), log)
+        val reported = crashes.drain()
+        assertEquals(1, reported.size)
+        assertSame(boom1, reported[0])
+
+        loop.runUntilIdle()
+        other.runUntilIdle()
+        loop.runUntilIdle()
+
+        assertTrue(child1Cancelled)
+        assertTrue(child2Cancelled)
+        assertTrue(siblingCancelled)
+        assertTrue(log.contains("child1 finally"))
+        assertTrue(log.contains("child2 finally"))
+        assertTrue(log.contains("sibling finally"))
+    }
 }

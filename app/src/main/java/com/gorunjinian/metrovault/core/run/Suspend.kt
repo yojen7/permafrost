@@ -115,8 +115,11 @@ class CancellableContinuation<T> internal constructor(
             handler = this.handler
             this.handler = null
         }
-        handler?.invoke(cause)
-        dispatchClaimed()
+        try {
+            handler?.invoke(cause)
+        } finally {
+            dispatchClaimed()
+        }
     }
 
     internal fun start() {

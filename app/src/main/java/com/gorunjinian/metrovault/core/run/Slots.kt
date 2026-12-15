@@ -127,7 +127,13 @@ class Work<T> private constructor() {
     companion object {
         fun <T> start(block: () -> T): Work<T> {
             val work = Work<T>()
-            Dispatch.background.dispatch { work.end.complete(runCatching(block)) }
+            Dispatch.background.dispatch {
+                try {
+                    work.end.complete(runCatching(block))
+                } catch (e: Throwable) {
+                    crash(e)
+                }
+            }
             return work
         }
     }
