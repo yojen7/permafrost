@@ -117,6 +117,13 @@ class MainActivity : Activity() {
                 stack.endSession()
                 moveForStatus()
             }
+            // If the stack is ever left empty when the session goes inactive, retry navigation so
+            // the window never stays blank
+            scope.launch {
+                sessions.isActive.collect { active ->
+                    if (!active && stack.top == null) moveForStatus()
+                }
+            }
         }
     }
 
@@ -149,8 +156,9 @@ class MainActivity : Activity() {
         move?.cancel()
         move = scope.launch {
             val target = session.entryAfterSessionEnd()
-            // A session opened meanwhile: its own move stands
-            if (session.isSessionActive.value) return@launch
+            // A session opened meanwhile: its own move stands. Check the authoritative open session
+            // rather than the published State so a stale flag can't strand an empty stack.
+            if (session.hasOpenSession()) return@launch
             // Setup follows a wipe; this instance feeds every settings screen, so its cached values go too
             if (target.route == Route.SETUP_PASSWORD) preferences?.reload()
             if (moveAfterSessionEnd(target.route, stack.top?.route) != null) stack.resetTo(all.entry(target))

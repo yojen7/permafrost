@@ -190,13 +190,22 @@ class ScreenStackTest {
         stack.resume()
         stack.push(TestScreen(Route.ABOUT))
         stack.pause()
-        stack.resume()
-
+        // Every pause closes the gate, removing screens that need a session; an entry screen stays
         assertEquals(
             listOf(
                 "resume HOME", "hide HOME", "display ABOUT", "show ABOUT", "resume ABOUT",
-                "pause ABOUT", "resume ABOUT"
+                "pause ABOUT", "hide ABOUT", "removed HOME", "removed ABOUT", "display null"
             ),
+            log
+        )
+
+        log.clear()
+        stack.resetTo(TestScreen(Route.UNLOCK))
+        stack.resume()
+        stack.pause()
+        stack.resume()
+        assertEquals(
+            listOf("display UNLOCK", "show UNLOCK", "resume UNLOCK", "pause UNLOCK", "resume UNLOCK"),
             log
         )
     }

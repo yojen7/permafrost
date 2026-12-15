@@ -146,6 +146,27 @@ class SessionGateTest {
     }
 
     @Test
+    fun `leaving the foreground closes the gate even if sessionActive still reports true`() {
+        val home = TestScreen(Route.HOME)
+        val secret = TestScreen(Route.IMPORT_WALLET)
+        sessionActive = true
+        stack.resetTo(home)
+        stack.push(secret)
+        var dismissed = false
+        stack.dialogs.add { dismissed = true }
+
+        // Even with a stale sessionActive == true, pause closes the gate unconditionally
+        stack.pause()
+
+        assertTrue(dismissed)
+        assertEquals(0, stack.depth)
+        assertNull(stack.top)
+        assertNull(displayed.last())
+        assertEquals(listOf("show", "hide", "removed"), secret.events)
+        assertEquals("removed", home.events.last())
+    }
+
+    @Test
     fun `without a session a screen that needs one can't be put up`() {
         sessionActive = false
         val unlock = TestScreen(Route.UNLOCK)

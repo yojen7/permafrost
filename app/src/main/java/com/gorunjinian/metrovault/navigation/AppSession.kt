@@ -24,6 +24,9 @@ class AppSession(application: Context) {
      */
     val isSessionActive: ReadState<Boolean> = vault.sessions.isActive
 
+    /** Authoritative check under [com.gorunjinian.metrovault.core.storage.Sessions]'s lock. */
+    fun hasOpenSession(): Boolean = vault.sessions.current() != null
+
     /**
      * Where the app goes while no session is open, from the vault's status: Unlock, setup when there
      * is no vault (a duress session has just ended, say, and the status has cleared what it left),

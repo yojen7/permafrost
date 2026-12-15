@@ -11,7 +11,13 @@ import java.util.concurrent.CopyOnWriteArrayList
  * (every pause locks it). The unlock reads [generation] when the user acts and passes it to [open];
  * every [close] moves the generation on, so a session derived across a lock never opens.
  */
-class Sessions {
+class Sessions internal constructor(
+    private val beforePublish: ((active: Boolean) -> Unit)? = null,
+) {
+    constructor() : this(null)
+
+    private data class Snapshot(val version: Long, val active: Boolean, val ended: Long)
+
     private val lock = Any()
     private var generation = 0L
     private var current: VaultSession? = null
@@ -19,17 +25,16 @@ class Sessions {
     private var version = 0L
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
-    private val _isActive = State(false)
-    val isActive: ReadState<Boolean> = _isActive
+    private val published = State(Snapshot(version = 0L, active = false, ended = 0L))
 
-    private val _ended = State(0L)
+    val isActive: ReadState<Boolean> = project(published) { it.active }
 
     /**
      * How many sessions have ended: one more at every [close] of an open session, and for every
      * open session that [open] replaces. The session gate follows this, not [isActive]: a session
      * that ends and another that opens before the gate looks leave [isActive] true throughout.
      */
-    val ended: ReadState<Long> = _ended
+    val ended: ReadState<Long> = project(published) { it.ended }
 
     fun generation(): Long = synchronized(lock) { generation }
 
@@ -43,18 +48,19 @@ class Sessions {
      */
     fun open(session: VaultSession, generation: Long): Boolean {
         var replaced: VaultSession? = null
-        val opened = synchronized(lock) {
+        val snapshot = synchronized(lock) {
             if (generation != this.generation) {
-                false
+                null
             } else {
                 replaced = current
                 current = session
                 if (replaced != null && replaced !== session) endedCount++
                 version++
-                true
+                Snapshot(version, active = true, ended = endedCount)
             }
         }
-        if (opened) publish()
+        val opened = snapshot != null
+        if (snapshot != null) publish(snapshot)
         // Closed outside the lock: a session's close waits for a write in progress
         if (!opened) session.close()
         replaced?.takeIf { it !== session }?.let { old ->
@@ -67,14 +73,15 @@ class Sessions {
     /** Locks: closes the open session (zeroing its keys) and moves the generation on. */
     fun close() {
         val closing: VaultSession?
-        synchronized(lock) {
+        val snapshot = synchronized(lock) {
             generation++
             closing = current
             current = null
             if (closing != null) endedCount++
             version++
+            Snapshot(version, active = false, ended = endedCount)
         }
-        publish()
+        publish(snapshot)
         closing?.close()
         listeners.forEach { it() }
     }
@@ -84,30 +91,63 @@ class Sessions {
      * newer session untouched).
      */
     fun close(session: VaultSession) {
-        val wasCurrent: Boolean
-        synchronized(lock) {
-            wasCurrent = current === session
-            if (wasCurrent) {
+        val snapshot = synchronized(lock) {
+            if (current === session) {
                 generation++
                 current = null
                 endedCount++
                 version++
+                Snapshot(version, active = false, ended = endedCount)
+            } else {
+                null
             }
         }
-        if (wasCurrent) publish()
+        if (snapshot != null) publish(snapshot)
         session.close()
-        if (wasCurrent) listeners.forEach { it() }
+        if (snapshot != null) listeners.forEach { it() }
     }
 
-    /** Writes [isActive] and [ended] after releasing [lock], retrying if a concurrent change raced it. */
-    private fun publish() {
-        while (true) {
-            val (v, active, ended) = synchronized(lock) { Triple(version, current != null, endedCount) }
-            _isActive.value = active
-            _ended.update { maxOf(it, ended) }
-            if (synchronized(lock) { version == v }) return
-        }
+    /**
+     * Publishes [snapshot] after releasing [lock] so collectors never run under [lock]. Any
+     * snapshot older than the last published version is dropped for [isActive] and [ended] together.
+     */
+    private fun publish(snapshot: Snapshot) {
+        beforePublish?.invoke(snapshot.active)
+        published.update { current -> if (snapshot.version > current.version) snapshot else current }
     }
+
+    private fun <T> project(source: ReadState<Snapshot>, select: (Snapshot) -> T): ReadState<T> =
+        object : ReadState<T> {
+            override val value: T get() = select(source.value)
+
+            override suspend fun collect(action: suspend (T) -> Unit): Nothing {
+                var hasLast = false
+                var last: T? = null
+                source.collect { snapshot ->
+                    val next = select(snapshot)
+                    if (!hasLast || last != next) {
+                        hasLast = true
+                        last = next
+                        action(next)
+                    }
+                }
+            }
+
+            override suspend fun first(predicate: (T) -> Boolean): T {
+                var hasLast = false
+                var last: T? = null
+                return select(source.first { snapshot ->
+                    val next = select(snapshot)
+                    if (!hasLast || last != next) {
+                        hasLast = true
+                        last = next
+                        predicate(next)
+                    } else {
+                        false
+                    }
+                })
+            }
+        }
 
     /** Runs [listener] after every [close], on the closing thread. */
     fun onClose(listener: () -> Unit) {

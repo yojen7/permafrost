@@ -178,4 +178,51 @@ class SessionsTest {
         assertTrue(sessions.isActive.value)
         assertEquals(1, told)
     }
+
+    @Test
+    fun `a stale publish held after its snapshot is dropped after a newer close publishes`() {
+        val openSnapshotted = CountDownLatch(1)
+        val releaseOpen = CountDownLatch(1)
+        var releaseTimedOut = false
+        val racing = Sessions(beforePublish = { active ->
+            if (active) {
+                openSnapshotted.countDown()
+                if (!releaseOpen.await(5, TimeUnit.SECONDS)) releaseTimedOut = true
+            }
+        })
+        val loop = TestLoop(immediate = true)
+        val scope = Scope(loop)
+        val activeSeen = ArrayList<Boolean>()
+        val endedSeen = ArrayList<Long>()
+        scope.launch { racing.isActive.collect { activeSeen += it } }
+        scope.launch { racing.ended.collect { endedSeen += it } }
+        assertEquals(listOf(false), activeSeen)
+        assertEquals(listOf(0L), endedSeen)
+
+        val gen = racing.generation()
+        var opened = false
+        val opener = thread(name = "sessions-stale-open") {
+            opened = racing.open(Recorder(), gen)
+        }
+        assertTrue("opener took its snapshot", openSnapshotted.await(5, TimeUnit.SECONDS))
+
+        // While the opener is paused after snapshotting active=true, a close publishes active=false, ended=1
+        racing.close()
+        assertFalse(racing.isActive.value)
+        assertEquals(1L, racing.ended.value)
+
+        // Release the stale publisher: its older snapshot must be dropped for isActive and ended together
+        releaseOpen.countDown()
+        opener.join(5_000)
+        assertFalse("opener thread finished", opener.isAlive)
+        assertFalse("opener latch did not time out", releaseTimedOut)
+        assertTrue(opened)
+        loop.runUntilIdle()
+
+        assertFalse("stale active=true must not overwrite close", racing.isActive.value)
+        assertEquals("ended must not move backwards", 1L, racing.ended.value)
+        assertEquals("isActive collector must never see stale true", listOf(false), activeSeen)
+        assertEquals("ended collector must stay monotonic", listOf(0L, 1L), endedSeen)
+        scope.cancel()
+    }
 }

@@ -169,15 +169,14 @@ class ScreenStack(
 
     /**
      * The app is leaving the foreground, from the activity's onPause, after the session was ended:
-     * closes the gate, and empties every secret field of the screens that stay, before it returns.
+     * closes the gate unconditionally (as [endSession]), and empties every secret field of the
+     * screens that stay, before it returns.
      */
     fun pause() {
         resumed = false
         top?.onPause()
-        // The session was ended just before, on this thread, so none can have opened since: the
-        // gate as after any change
         dialogs.dismissAll()
-        change { emptyList() }
+        change(ended = true) { emptyList() }
         screens.forEach { it.wipeSecrets() }
     }
 
