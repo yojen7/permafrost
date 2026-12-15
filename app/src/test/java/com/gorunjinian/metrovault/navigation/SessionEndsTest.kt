@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.navigation
 
+import com.gorunjinian.metrovault.core.run.CrashRule
 import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.run.TestLoop
 import com.gorunjinian.metrovault.core.storage.ChangeResult
@@ -9,6 +10,7 @@ import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import kotlin.concurrent.thread
 
@@ -19,6 +21,9 @@ import kotlin.concurrent.thread
  * open throughout, and the gate never ran for the session that ended.
  */
 class SessionEndsTest {
+
+    @get:Rule
+    val crashes = CrashRule()
     private class Plain : VaultSession {
         var closed = false
         override val isOpen get() = !closed

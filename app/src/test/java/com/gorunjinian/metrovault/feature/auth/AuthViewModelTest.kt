@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.feature.auth
 
+import com.gorunjinian.metrovault.core.run.CrashRule
 import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.CredentialPrompt
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.AuthEvent
@@ -30,6 +31,9 @@ class AuthViewModelTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    @get:Rule
+    val crashes = CrashRule()
 
     private lateinit var t: TestVault
     private val events = ArrayList<AuthEvent>()

@@ -6,11 +6,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 
@@ -19,6 +21,9 @@ import kotlin.coroutines.coroutineContext
  * each against the kotlinx 1.11.0 behaviour the app relies on.
  */
 class RuntimeTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     private val log = Collections.synchronizedList(ArrayList<String>())
 
@@ -481,5 +486,69 @@ class RuntimeTest {
         assertEquals("CANCELLED", answer)
         job.cancel()
         assertTrue(log.isEmpty())
+    }
+
+    // ---- trampoline cleanup and Main dispatcher (task 2 gaps 2 and 3) ------------------------
+
+    @Test
+    fun `R2b a throw inside Trampoline removes the thread queue so the next step still runs`() {
+        val boom = IllegalStateException("trampoline throw")
+        val thrown = runCatching { Trampoline.run { throw boom } }.exceptionOrNull()
+        assertSame(boom, thrown)
+        var ran = false
+        Trampoline.run { ran = true }
+        assertTrue("the trampoline queue was dropped after the throw", ran)
+    }
+
+    @Test
+    fun `Main exercises immediate vs posted dispatch, trampoline ordering, MAX_DELAY_MS cap and removeCallbacks`() {
+        val mainThread = Thread.currentThread()
+        val posted = ArrayDeque<Runnable>()
+        val scheduled = ArrayList<Pair<Runnable, Long>>()
+        val removed = ArrayList<Runnable>()
+        fun makeMain(immediate: Boolean) = Main(
+            immediate = immediate,
+            onMainThread = { Thread.currentThread() === mainThread },
+            post = { posted.addLast(it) },
+            postDelayed = { r, ms -> scheduled += r to ms },
+            remove = { removed += it },
+        )
+
+        val immediate = makeMain(immediate = true)
+        val nonImmediate = makeMain(immediate = false)
+
+        // On main thread: immediate needs no dispatch, non-immediate always does
+        assertFalse(immediate.isDispatchNeeded())
+        assertTrue(nonImmediate.isDispatchNeeded())
+
+        // Off main thread: even immediate needs dispatch
+        var offThreadImmediate: Boolean? = null
+        thread(name = "other") { offThreadImmediate = immediate.isDispatchNeeded() }.join()
+        assertEquals(true, offThreadImmediate)
+
+        // R1 and R2 on Main
+        Scope(immediate).launch {
+            log += "outer"
+            Scope(immediate).launch { log += "inner" }
+            log += "outer ends"
+        }
+        assertEquals(listOf("outer", "outer ends", "inner"), log)
+        assertTrue(posted.isEmpty())
+
+        log.clear()
+        Scope(nonImmediate).launch { log += "posted body" }
+        log += "returned"
+        assertEquals(listOf("returned"), log)
+        while (posted.isNotEmpty()) posted.removeFirst().run()
+        assertEquals(listOf("returned", "posted body"), log)
+
+        // R12: delay caps at MAX_DELAY_MS and cancellation calls removeCallbacks with the same Runnable
+        val scope = Scope(immediate)
+        val delayed = scope.launch { delay(Long.MAX_VALUE) }
+        assertEquals(1, scheduled.size)
+        assertEquals(MAX_DELAY_MS, scheduled[0].second)
+        delayed.cancel()
+        assertEquals(1, removed.size)
+        assertSame(scheduled[0].first, removed[0])
     }
 }

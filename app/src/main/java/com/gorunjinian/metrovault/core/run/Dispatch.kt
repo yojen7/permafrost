@@ -78,17 +78,23 @@ object Dispatch {
     val background: Dispatcher = Pool
 }
 
-private class Main(private val immediate: Boolean) : Dispatcher() {
-    override fun isDispatchNeeded() = !immediate || Looper.myLooper() !== Looper.getMainLooper()
+internal class Main(
+    private val immediate: Boolean,
+    private val onMainThread: () -> Boolean = { Looper.myLooper() === Looper.getMainLooper() },
+    private val post: (Runnable) -> Unit = { handler.post(it) },
+    private val postDelayed: (Runnable, Long) -> Unit = { task, ms -> handler.postDelayed(task, ms) },
+    private val remove: (Runnable) -> Unit = { handler.removeCallbacks(it) },
+) : Dispatcher() {
+    override fun isDispatchNeeded() = !immediate || !onMainThread()
 
     override fun dispatch(task: Runnable) {
         // False only once the main looper has quit, when the process is ending
-        handler.post(task)
+        post(task)
     }
 
     override fun schedule(delayMs: Long, task: Runnable): Removable {
-        handler.postDelayed(task, delayMs.coerceAtMost(MAX_DELAY_MS))
-        return Removable { handler.removeCallbacks(task) }
+        postDelayed(task, delayMs.coerceAtMost(MAX_DELAY_MS))
+        return Removable { remove(task) }
     }
 
     private companion object {
@@ -198,12 +204,20 @@ private class Step<T>(
     }
 }
 
+/** Test-only failure sink consulted by [crash] before the thread's uncaught exception handler. */
+@Volatile
+internal var onCrash: ((Throwable) -> Unit)? = null
+
 /**
  * Where a failure no one catches goes: the thread's uncaught exception handler, which on Android
  * ends the app. This is kotlinx's last resort (CoroutineExceptionHandlerImpl); the Android
  * pre-handler kotlinx calls first acts only on API 26 and 27.
  */
 fun crash(e: Throwable) {
+    onCrash?.let { sink ->
+        sink(e)
+        return
+    }
     val thread = Thread.currentThread()
     try {
         thread.uncaughtExceptionHandler?.uncaughtException(thread, e)

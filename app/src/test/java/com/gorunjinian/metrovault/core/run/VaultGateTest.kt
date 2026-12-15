@@ -3,6 +3,7 @@ package com.gorunjinian.metrovault.core.run
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.util.Collections
 import java.util.concurrent.CyclicBarrier
@@ -12,6 +13,9 @@ import kotlin.random.Random
 
 /** [VaultGate] against kotlinx's Mutex as Vault used it (the coroutines design's tests U1 to U6). */
 class VaultGateTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     private val gate = VaultGate()
     private val loop = TestLoop()

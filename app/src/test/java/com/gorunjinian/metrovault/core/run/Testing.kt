@@ -1,6 +1,10 @@
 package com.gorunjinian.metrovault.core.run
 
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 import java.util.PriorityQueue
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -78,6 +82,59 @@ class TestLoop(private val immediate: Boolean = false) : Dispatcher() {
 }
 
 /**
+ * JUnit rule that captures every error routed to [crash] (including default-Scope coroutine
+ * failures, [Step] runtime errors, cancel-handler errors and pool errors) and fails the test after
+ * it finishes if any unexpected crash was recorded.
+ */
+class CrashRule : TestRule {
+    private val recorded = CopyOnWriteArrayList<Throwable>()
+
+    /** Crashes recorded so far without clearing them. */
+    val crashes: List<Throwable> get() = recorded.toList()
+
+    /** Returns and clears all recorded crashes, for tests that expect one. */
+    fun drain(): List<Throwable> = ArrayList<Throwable>().also { out ->
+        while (recorded.isNotEmpty()) {
+            try {
+                out += recorded.removeAt(0)
+            } catch (_: IndexOutOfBoundsException) {
+                break
+            }
+        }
+    }
+
+    /** Throws the first recorded crash, if any. */
+    fun checkNoCrashes() {
+        val first = recorded.firstOrNull() ?: return
+        val error = AssertionError("Unexpected crash in coroutine runtime: $first", first)
+        for (other in recorded.drop(1)) error.addSuppressed(other)
+        throw error
+    }
+
+    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
+        override fun evaluate() {
+            recorded.clear()
+            val previous = onCrash
+            onCrash = { recorded += it }
+            var testFailure: Throwable? = null
+            try {
+                base.evaluate()
+            } catch (e: Throwable) {
+                testFailure = e
+                throw e
+            } finally {
+                onCrash = previous
+                if (testFailure == null) {
+                    checkNoCrashes()
+                } else {
+                    for (c in recorded) testFailure.addSuppressed(c)
+                }
+            }
+        }
+    }
+}
+
+/**
  * Runs [block] as a coroutine on a [TestLoop] driven by the calling thread, and returns its value once
  * it and every coroutine launched in its scope have ended (kotlinx's runBlocking). What any of them
  * throws, other than a cancellation, cancels the rest and is thrown here.
@@ -90,11 +147,23 @@ fun <T> runBlocking(block: suspend Scope.() -> T): T {
         failure.compareAndSet(null, e)
         scope.cancel()
     }
-    var result: Result<T>? = null
-    scope.launch {
-        result = runCatching { scope.block() }.onFailure { scope.cancel() }
+    val previousCrash = onCrash
+    val installedHook = previousCrash == null
+    if (installedHook) {
+        onCrash = { e ->
+            failure.compareAndSet(null, e)
+            scope.cancel()
+        }
     }
-    loop.runUntil { !scope.job.hasChildren }
+    var result: Result<T>? = null
+    try {
+        scope.launch {
+            result = runCatching { scope.block() }.onFailure { scope.cancel() }
+        }
+        loop.runUntil { !scope.job.hasChildren }
+    } finally {
+        if (installedHook) onCrash = null
+    }
     failure.get()?.let { throw it }
     return result!!.getOrThrow()
 }

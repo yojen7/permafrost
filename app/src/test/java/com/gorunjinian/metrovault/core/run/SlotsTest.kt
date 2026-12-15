@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -12,6 +13,9 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** [OneShot], [LatestSlot] and [Work] (the coroutines design's tests O1 to O3). */
 class SlotsTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     private val log = Collections.synchronizedList(ArrayList<String>())
 

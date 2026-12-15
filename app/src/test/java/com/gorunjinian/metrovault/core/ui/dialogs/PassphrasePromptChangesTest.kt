@@ -1,10 +1,12 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
+import com.gorunjinian.metrovault.core.run.CrashRule
 import com.gorunjinian.metrovault.core.run.Scope
-import com.gorunjinian.metrovault.core.run.Unconfined
+import com.gorunjinian.metrovault.core.run.TestLoop
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -12,6 +14,9 @@ import org.junit.Test
  * a dialog for each prompt it is given, and takes the dialog down for null.
  */
 class PassphrasePromptChangesTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     /** Refuses every passphrase but "right". */
     private val wallet = object : WalletPassphrases {
@@ -21,7 +26,8 @@ class PassphrasePromptChangesTest {
             String(passphrase).let { if (it == "right") null else "refused: $it" }
         override fun passphraseFingerprint(walletId: String, passphrase: CharArray) = "fp"
     }
-    private val state = PassphrasePromptState(wallet, Scope(Unconfined))
+    private val loop = TestLoop(immediate = true)
+    private val state = PassphrasePromptState(wallet, Scope(loop))
 
     /** Each change: the prompt's refusal ("asked" on the first ask), or "closed". */
     private val changes = mutableListOf<String>()

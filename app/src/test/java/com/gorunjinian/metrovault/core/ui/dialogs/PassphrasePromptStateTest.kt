@@ -1,18 +1,26 @@
 package com.gorunjinian.metrovault.core.ui.dialogs
 
+import com.gorunjinian.metrovault.core.run.CrashRule
+import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.Dispatcher
 import com.gorunjinian.metrovault.core.run.OneShot
 import com.gorunjinian.metrovault.core.run.Scope
-import com.gorunjinian.metrovault.core.run.Unconfined
+import com.gorunjinian.metrovault.core.run.TestLoop
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.data.model.WalletMetadata
 import com.gorunjinian.metrovault.domain.WalletPassphrases
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** Which passphrases are asked for before a wallet opens, in what order, and when it doesn't open. */
 class PassphrasePromptStateTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     /** Records what was entered, in order. */
     private class FakeWallet : WalletPassphrases {
@@ -62,8 +70,9 @@ class PassphrasePromptStateTest {
         }
     }
 
+    private val loop = TestLoop(immediate = true)
     private val wallet = FakeWallet()
-    private val state = PassphrasePromptState(wallet, Scope(Unconfined))
+    private val state = PassphrasePromptState(wallet, Scope(loop))
 
     /** The wallets that became ready to open, in order. */
     private val ready = mutableListOf<String>()
@@ -324,5 +333,23 @@ class PassphrasePromptStateTest {
         assertTrue(wallet.given.isEmpty())
         assertTrue(answer.zeroed())
         assertEquals(listOf("plain"), ready)
+    }
+
+    @Test
+    fun onReadyRunsOnTheMainLoopThreadAfterBackgroundPassphraseCheck() {
+        val mainThread = Thread.currentThread()
+        val bgWallet = object : WalletPassphrases {
+            override fun needsPassphraseInput(walletId: String) = true
+            override fun canReadKey(walletId: String) = true
+            override suspend fun setSessionPassphrase(walletId: String, passphrase: CharArray): String? =
+                withContext(Dispatch.background) { null }
+            override fun passphraseFingerprint(walletId: String, passphrase: CharArray) = "fp"
+        }
+        val promptState = PassphrasePromptState(bgWallet, Scope(loop))
+        var readyThread: Thread? = null
+        promptState.open(metadata("a", hasPassphrase = true)) { readyThread = Thread.currentThread() }
+        promptState.confirm("secret".toCharArray())
+        loop.runUntil { readyThread != null }
+        assertSame(mainThread, readyThread)
     }
 }

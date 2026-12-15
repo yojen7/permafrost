@@ -1,8 +1,11 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
+import com.gorunjinian.metrovault.core.run.CrashRule
+import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.OneShot
 import com.gorunjinian.metrovault.core.run.Scope
-import com.gorunjinian.metrovault.core.run.Unconfined
+import com.gorunjinian.metrovault.core.run.TestLoop
+import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletCreationError
 import com.gorunjinian.metrovault.data.model.WalletCreationResult
@@ -15,7 +18,9 @@ import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -23,6 +28,12 @@ import org.junit.Test
  * secrets it is handed, and what an import that ends after the screen has gone may still do.
  */
 class ImportWalletViewModelTest {
+
+    @get:Rule
+    val crashes = CrashRule()
+
+    private val loop = TestLoop(immediate = true)
+    private val scope = lazy { Scope(loop) }
 
     /** What an import was given: the entropy in hex and the passphrase, as the fake read them. */
     private data class Import(val entropy: String, val path: String, val passphrase: String, val account: Int)
@@ -49,7 +60,7 @@ class ImportWalletViewModelTest {
             // As the vault's own work: it runs to its end whatever becomes of the caller
             result.awaitNonCancellable()
         },
-        scope = lazy { Scope(Unconfined) },
+        scope = scope,
     ).also {
         it.onImported = { imported++ }
         it.onLeave = { left++ }
@@ -86,15 +97,17 @@ class ImportWalletViewModelTest {
         assertEquals(3, state.currentStep)
     }
 
-    /** Waits for the fingerprint, which comes from another thread after a pause. */
+    /** Waits for the fingerprint, which comes from the background pool after the typing pause. */
     private fun fingerprint(): String {
-        val deadline = System.nanoTime() + 20_000_000_000
-        while (state.realtimeFingerprint.isEmpty() && System.nanoTime() < deadline) Thread.sleep(20)
+        loop.runUntil { state.realtimeFingerprint.isNotEmpty() }
         return state.realtimeFingerprint
     }
 
-    /** Waits well past the pause after which the passphrase is read and checked. */
-    private fun paused() = Thread.sleep(600)
+    /** Moves the loop clock past the typing pause and waits for any background fingerprint to finish. */
+    private fun paused() {
+        loop.advanceBy(200)
+        if (scope.isInitialized()) loop.runUntil { !scope.value.job.hasChildren }
+    }
 
     /** The passphrase field: what is typed so far, and each copy the model took of it. */
     private class Field {
@@ -484,5 +497,24 @@ class ImportWalletViewModelTest {
         val held = state.mnemonicWords
         model.close()
         assertTrue(held.all { it.zeroed() })
+    }
+
+    @Test
+    fun `onImported runs back on the main loop thread after background creation`() {
+        val mainThread = Thread.currentThread()
+        val bgLoop = TestLoop(immediate = true)
+        var importedThread: Thread? = null
+        val m = ImportWalletViewModel(
+            fingerprintOf = { _, _ -> null },
+            create = { _, _, _, _ -> withContext(Dispatch.background) { success } },
+            scope = lazy { Scope(bgLoop) },
+        ).also { it.onImported = { importedThread = Thread.currentThread() } }
+        m.goToNextStep()
+        repeat(11) { m.addWord("abandon") }
+        m.addWord("about")
+        m.goToNextStep()
+        m.importWallet({ chars("") }, { chars("") })
+        bgLoop.runUntil { importedThread != null }
+        assertSame(mainThread, importedThread)
     }
 }

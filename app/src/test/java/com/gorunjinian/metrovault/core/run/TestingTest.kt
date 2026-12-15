@@ -4,12 +4,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** The test support itself: what the ported tests will rely on in place of kotlinx's runBlocking and Unconfined. */
 class TestingTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     private val log = Collections.synchronizedList(ArrayList<String>())
 
@@ -61,5 +69,50 @@ class TestingTest {
         other.join()
         assertSame(other, resumedOn)
         assertTrue(log.size == 1)
+    }
+
+    @Test
+    fun `CrashRule fails a test when a default-Scope coroutine crashes on a background thread`() {
+        val boom = IllegalStateException("background crash")
+        val nested = CrashRule()
+        val stmt = nested.apply(object : Statement() {
+            override fun evaluate() {
+                val loop = TestLoop(immediate = true)
+                val done = CountDownLatch(1)
+                Scope(loop).launch {
+                    withContext(Dispatch.background) {}
+                    try {
+                        throw boom
+                    } finally {
+                        done.countDown()
+                    }
+                }
+                loop.runUntil { done.count == 0L }
+                assertTrue(done.await(5, TimeUnit.SECONDS))
+            }
+        }, Description.EMPTY)
+        try {
+            stmt.evaluate()
+            fail("expected CrashRule to fail the test")
+        } catch (e: AssertionError) {
+            assertSame(boom, e.cause)
+        }
+    }
+
+    @Test
+    fun `CrashRule fails a test on a direct crash call`() {
+        val boom = RuntimeException("direct crash")
+        val nested = CrashRule()
+        val stmt = nested.apply(object : Statement() {
+            override fun evaluate() {
+                crash(boom)
+            }
+        }, Description.EMPTY)
+        try {
+            stmt.evaluate()
+            fail("expected CrashRule to fail the test")
+        } catch (e: AssertionError) {
+            assertSame(boom, e.cause)
+        }
     }
 }

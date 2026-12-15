@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -11,6 +12,9 @@ import kotlin.concurrent.thread
 
 /** [State] against kotlinx's StateFlow, as the app relies on it (the coroutines design's tests S1 to S6). */
 class StateTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     private data class Ui(val text: String)
 
