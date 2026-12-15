@@ -13,11 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 
 package fr.acinq.bitcoin.reference
 
 import fr.acinq.bitcoin.TestHelpers
 import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.hashForSigning
 import fr.acinq.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.json.int
 import com.gorunjinian.metrovault.vendortest.json.jsonArray
@@ -31,6 +33,7 @@ class SigHashTestsCommon {
     fun `reference client sighash test`() {
         val json = TestHelpers.readResourceAsJson("data/sighash.json")
         // 	["raw_transaction, script, input_index, hashType, signature_hash (result)"],
+        var count = 0
         json.jsonArray.filter { it.jsonArray.size == 5 }.map { it.jsonArray }.forEach {
             val rawTx = it[0].jsonPrimitive.content
             val script = it[1].jsonPrimitive.content
@@ -40,7 +43,9 @@ class SigHashTestsCommon {
             val tx = Transaction.read(rawTx)
             val hash = tx.hashForSigning(inputIndex, Hex.decode(script), hashType)
             assertEquals(signatureHash, Hex.encode(hash.reversed().toByteArray()))
+            count += 1
         }
+        assertEquals(500, count)
     }
 
 }

@@ -25,6 +25,8 @@ import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.PublicKey
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.ScriptTest
+import fr.acinq.bitcoin.TaprootTweak
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import fr.acinq.bitcoin.Transaction
@@ -32,6 +34,7 @@ import fr.acinq.bitcoin.TxId
 import fr.acinq.bitcoin.TxIn
 import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.XonlyPublicKey
+import fr.acinq.bitcoin.p2trAddress
 import fr.acinq.bitcoin.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -77,7 +80,7 @@ class NonStandardOutputScriptTest {
 
     /** The BIP-86 output script of [key]: Permafrost pays these, but makes none of its own. */
     private fun bip86Script(key: PublicKey): ByteArray =
-        Script.write(Script.pay2tr(XonlyPublicKey(key), Crypto.TaprootTweak.KeyPathTweak))
+        Script.write(ScriptTest.pay2tr(XonlyPublicKey(key), TaprootTweak.KeyPathTweak))
 
     /**
      * [script] with its direct push at [at] (a length byte below 0x4c) rewritten with [opcode]:
@@ -133,7 +136,7 @@ class NonStandardOutputScriptTest {
         }
         // A Taproot output, which a transaction may pay
         val taprootKey = key("m/86'/0'/0'", 1, 0)
-        assertEquals(Bitcoin.computeBIP86Address(XonlyPublicKey(taprootKey), mainnet), shown(bip86Script(taprootKey)))
+        assertEquals(XonlyPublicKey(taprootKey).p2trAddress(mainnet), shown(bip86Script(taprootKey)))
     }
 
     @Test

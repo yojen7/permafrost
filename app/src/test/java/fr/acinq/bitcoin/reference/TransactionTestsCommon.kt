@@ -84,8 +84,8 @@ class TransactionTestsCommon {
                             if (tx.txIn[i].outPoint.isCoinbase) continue
                             val prevOutputScript = prevoutMap.getValue(tx.txIn[i].outPoint)
                             val amount = prevamountMap[tx.txIn[i].outPoint] ?: 0L.toSatoshi()
-                            val ctx = Script.Context(tx, i, amount, SpentOutputs(listOf()))
-                            val runner = Script.Runner(ctx, if (valid) verifyFlags.inv() else verifyFlags)
+                            val ctx = ScriptTest.Context(tx, i, amount, SpentOutputs(listOf()))
+                            val runner = ScriptTest.Runner(ctx, if (valid) verifyFlags.inv() else verifyFlags)
                             if (!runner.verifyScripts(tx.txIn[i].signatureScript, prevOutputScript, tx.txIn[i].witness)) {
                                 throw RuntimeException("tx ${tx.txid} does not spend its input #$i")
                             }
@@ -206,7 +206,7 @@ class TransactionTestsCommon {
 
         val p2wpkhOutput = TxOut(Satoshi(150_000), Script.pay2wpkh(publicKey1))
         val p2wshOutput = TxOut(Satoshi(150_000), Script.pay2wsh(Script.createMultiSigMofN(1, listOf(publicKey1, publicKey2))))
-        val p2trOutput = TxOut(Satoshi(150_000), Script.pay2tr(publicKey1.xOnly(), Crypto.TaprootTweak.KeyPathTweak))
+        val p2trOutput = TxOut(Satoshi(150_000), ScriptTest.pay2tr(publicKey1.xOnly(), TaprootTweak.KeyPathTweak))
         // See https://bitcoin.stackexchange.com/questions/66428/what-is-the-size-of-different-bitcoin-transaction-types
         assertEquals(p2wpkhOutput.weight(), 124)
         assertEquals(p2wshOutput.weight(), 172)

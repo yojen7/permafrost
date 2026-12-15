@@ -19,6 +19,7 @@ import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
 import fr.acinq.bitcoin.ScriptFlags
+import fr.acinq.bitcoin.correctlySpends
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.TxId

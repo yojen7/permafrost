@@ -17,6 +17,8 @@ import fr.acinq.bitcoin.psbt.Output
 import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.ScriptTest
+import fr.acinq.bitcoin.TaprootTweak
 import fr.acinq.bitcoin.ScriptElt
 import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.TxId
@@ -143,7 +145,7 @@ class PsbtAnalyzerFeeTest {
         // transactions leave the fee unverified, the size unknown, and the PSBT refused
         val coins = (0..1).map { index ->
             val internalKey = XonlyPublicKey(key("m/86'/0'/0'/0/$index"))
-            coin(Script.pay2tr(internalKey, Crypto.TaprootTweak.KeyPathTweak), 100_000)
+            coin(ScriptTest.pay2tr(internalKey, TaprootTweak.KeyPathTweak), 100_000)
         }
         val inputs = coins.map { coin ->
             Input.WitnessInput.PartiallySignedWitnessInput(
@@ -174,7 +176,7 @@ class PsbtAnalyzerFeeTest {
             coin(Script.pay2pkh(key), 100_000),
             coin(Script.pay2sh(Script.pay2wpkh(key)), 100_000),
             coin(Script.pay2wsh(Script.createMultiSigMofN(1, listOf(key))), 100_000),
-            coin(Script.pay2tr(XonlyPublicKey(key), Crypto.TaprootTweak.KeyPathTweak), 100_000),
+            coin(ScriptTest.pay2tr(XonlyPublicKey(key), TaprootTweak.KeyPathTweak), 100_000),
         )
         for (other in others) {
             val psbt = psbt(listOf(ours, other), listOf(p2wpkhInput(ours, 0, true), witnessInput(other)), listOf(199_000))

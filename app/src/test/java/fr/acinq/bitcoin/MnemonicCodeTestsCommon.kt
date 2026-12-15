@@ -54,6 +54,7 @@ class MnemonicCodeTestsCommon {
             "portuguese" to TestHelpers.readResourceAsLines("bip39/portuguese.txt"),
             "spanish" to TestHelpers.readResourceAsLines("bip39/spanish.txt"),
         )
+        var count = 0
         tests.jsonObject.forEach {
             val language = it.key
             val wordlist = wordlists[language] ?: return@forEach
@@ -69,8 +70,10 @@ class MnemonicCodeTestsCommon {
                 assertEquals(expectedSeed, Hex.encode(seed), "$language test vectors")
                 val xpriv = DeterministicWallet.generate(seed)
                 assertEquals(expectedXpriv, xpriv.encode(DeterministicWallet.xprv), "$language test vectors")
+                count += 1
             }
         }
+        assertEquals(240, count)
     }
 
     @Test

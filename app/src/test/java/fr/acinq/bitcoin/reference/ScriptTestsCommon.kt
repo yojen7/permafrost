@@ -88,9 +88,12 @@ class ScriptTestsCommon {
             ]                                  
        """.trimIndent()
         )
+        var count = 0
         tests.jsonArray.filter { it.jsonArray.size >= 4 }.forEach {
             runTest(it.jsonArray)
+            count += 1
         }
+        assertEquals(15, count)
     }
 
     companion object {
@@ -203,7 +206,7 @@ class ScriptTestsCommon {
                     it.startsWith("#SCRIPT#") -> witnessStack.add(parseFromText(it.removePrefix("#SCRIPT#")).byteVector())
                     it.startsWith("#CONTROLBLOCK#") -> {
                         leaf = ScriptTree.Leaf(witnessStack.last(), Script.TAPROOT_LEAF_TAPSCRIPT)
-                        val controlBlock = Script.ControlBlock.build(priv.xOnlyPublicKey(), leaf, leaf)
+                        val controlBlock = ScriptTest.ControlBlock.build(priv.xOnlyPublicKey(), leaf, leaf)
                         witnessStack.add(controlBlock)
                     }
                     else -> witnessStack.add(ByteVector(it))
@@ -211,7 +214,7 @@ class ScriptTestsCommon {
             }
             val witness = ScriptWitness(witnessStack)
             val scriptPubKey = if (scriptPubKeyText == "0x51 0x20 #TAPROOTOUTPUT#") {
-                Script.write(Script.pay2tr(priv.xOnlyPublicKey(), leaf?.let { Crypto.TaprootTweak.ScriptPathTweak(it.hash()) } ?: Crypto.TaprootTweak.KeyPathTweak))
+                Script.write(ScriptTest.pay2tr(priv.xOnlyPublicKey(), leaf?.let { TaprootTweak.ScriptPathTweak(it.hash()) } ?: TaprootTweak.KeyPathTweak))
             } else {
                 parseFromText(scriptPubKeyText)
             }
@@ -225,8 +228,8 @@ class ScriptTestsCommon {
             val expected = expectedText == "OK"
 
             fun doTest(flags: Int) {
-                val ctx = Script.Context(tx, 0, amount, SpentOutputs(listOf()))
-                val runner = Script.Runner(ctx, flags)
+                val ctx = ScriptTest.Context(tx, 0, amount, SpentOutputs(listOf()))
+                val runner = ScriptTest.Runner(ctx, flags)
                 val result = try {
                     runner.verifyScripts(scriptSig, scriptPubKey, witness)
                 } catch (t: Throwable) {

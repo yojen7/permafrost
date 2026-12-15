@@ -80,7 +80,7 @@ class NonMinimalPushTestsCommon {
         assertTrue(Script.isPay2tr(Script.parse(p2tr)))
         assertEquals(0, Script.getWitnessVersion(p2wpkh.byteVector()))
         assertEquals(1, Script.getWitnessVersion(p2tr.byteVector()))
-        assertEquals(XonlyPublicKey(h32.byteVector32()), Script.pay2trOutputKey(p2tr))
+        assertEquals(XonlyPublicKey(h32.byteVector32()), ScriptTest.pay2trOutputKey(p2tr))
     }
 
     @Test
@@ -91,7 +91,7 @@ class NonMinimalPushTestsCommon {
         (nonMinimalP2wsh).forEach { assertFalse(Script.isPay2wsh(Script.parse(it)), Hex.encode(it)) }
         (nonMinimalP2tr).forEach {
             assertFalse(Script.isPay2tr(Script.parse(it)), Hex.encode(it))
-            assertNull(Script.pay2trOutputKey(it), Hex.encode(it))
+            assertNull(ScriptTest.pay2trOutputKey(it), Hex.encode(it))
         }
         (nonMinimalP2wpkh + nonMinimalP2wsh + nonMinimalP2tr + nonMinimalFutureWitness).forEach {
             assertFalse(Script.isNativeWitnessScript(it.byteVector()), Hex.encode(it))

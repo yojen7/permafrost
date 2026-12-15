@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 
 package fr.acinq.bitcoin
 
@@ -100,7 +101,7 @@ class TransactionTestsCommon {
         )
 
         // step #2: sign the tx
-        val sig = tx1.signInput(0, previousTx.txOut[0].publicKeyScript, SIGHASH_ALL, privateKey)
+        val sig = tx1.signInputLegacy(0, previousTx.txOut[0].publicKeyScript, SIGHASH_ALL, privateKey)
         val tx2 = tx1.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(publicKey)))
 
         // redeem the tx
@@ -149,7 +150,7 @@ class TransactionTestsCommon {
         )
 
         // and sign it
-        val sig = tx.signInput(0, previousTx.txOut[0].publicKeyScript, SIGHASH_ALL, privateKey)
+        val sig = tx.signInputLegacy(0, previousTx.txOut[0].publicKeyScript, SIGHASH_ALL, privateKey)
         val signedTx = tx.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(privateKey.publicKey().toUncompressedBin())))
         signedTx.correctlySpends(listOf(previousTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
@@ -169,8 +170,8 @@ class TransactionTestsCommon {
         )
 
         // we need at least 2 signatures
-        val sig1 = spendingTx.signInput(0, redeemScript, SIGHASH_ALL, key1)
-        val sig2 = spendingTx.signInput(0, redeemScript, SIGHASH_ALL, key2)
+        val sig1 = spendingTx.signInputLegacy(0, redeemScript, SIGHASH_ALL, key1)
+        val sig2 = spendingTx.signInputLegacy(0, redeemScript, SIGHASH_ALL, key2)
 
         // update our tx with the correct sig script
         val sigScript = listOf(OP_0, OP_PUSHDATA(sig1), OP_PUSHDATA(sig2), OP_PUSHDATA(redeemScript))
@@ -211,8 +212,8 @@ class TransactionTestsCommon {
         )
 
         // sign inputs
-        val sig1 = tx.signInput(0, previousTx[0].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[0])
-        val sig2 = tx.signInput(1, previousTx[1].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[1])
+        val sig1 = tx.signInputLegacy(0, previousTx[0].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[0])
+        val sig2 = tx.signInputLegacy(1, previousTx[1].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[1])
         val tx1 = tx
             .updateSigScript(0, listOf(OP_PUSHDATA(sig1), OP_PUSHDATA(keys[0].publicKey().value)))
             .updateSigScript(1, listOf(OP_PUSHDATA(sig2), OP_PUSHDATA(keys[1].publicKey().toUncompressedBin())))
@@ -268,9 +269,9 @@ class TransactionTestsCommon {
             lockTime = 0L
         )
 
-        val sig1 = tx.signInput(0, previousTx[0].txOut[1].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[0])
-        val sig2 = tx.signInput(1, previousTx[1].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[1])
-        val sig3 = tx.signInput(2, previousTx[2].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[2])
+        val sig1 = tx.signInputLegacy(0, previousTx[0].txOut[1].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[0])
+        val sig2 = tx.signInputLegacy(1, previousTx[1].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[1])
+        val sig3 = tx.signInputLegacy(2, previousTx[2].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[2])
         val signedTx = tx
             .updateSigScript(0, listOf(OP_PUSHDATA(sig1), OP_PUSHDATA(keys[0].publicKey().value)))
             .updateSigScript(1, listOf(OP_PUSHDATA(sig2), OP_PUSHDATA(keys[1].publicKey().toUncompressedBin())))
@@ -354,7 +355,7 @@ class TransactionTestsCommon {
         run {
             val script = Script.pay2pkh(pubkey)
             val (tx, spendingTx) = makeTxs(Script.pay2sh(script))
-            val sig = spendingTx.signInput(0, script, SIGHASH_ALL, tx.txOut[0].amount, SigVersion.SIGVERSION_BASE, key)
+            val sig = spendingTx.signInputLegacy(0, script, SIGHASH_ALL, tx.txOut[0].amount, SigVersion.SIGVERSION_BASE, key)
             val signedSpendTx = spendingTx.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(pubkey), OP_PUSHDATA(Script.write(script))))
             signedSpendTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             assertTrue { signedSpendTx.isWitnessStandard(mapOf(spendingTx.txIn[0].outPoint to tx.txOut[0])) }
@@ -367,7 +368,7 @@ class TransactionTestsCommon {
         run {
             val script = Script.pay2wpkh(pubkey)
             val (tx, spendingTx) = makeTxs(Script.pay2sh(script))
-            val sig = spendingTx.signInput(0, Script.pay2pkh(pubkey), SIGHASH_ALL, tx.txOut[0].amount, SigVersion.SIGVERSION_WITNESS_V0, key)
+            val sig = spendingTx.signInputLegacy(0, Script.pay2pkh(pubkey), SIGHASH_ALL, tx.txOut[0].amount, SigVersion.SIGVERSION_WITNESS_V0, key)
             val signedSpendTx = spendingTx
                 .updateWitness(0, ScriptWitness(listOf(sig.byteVector(), pubkey.value)))
                 .updateSigScript(0, listOf(OP_PUSHDATA(Script.write(script))))
@@ -508,7 +509,7 @@ class TransactionTestsCommon {
 
         // P2TR key path spend: no limit on the element size, but annexes are non-standard.
         run {
-            val (tx, spendingTx) = makeTxs(Script.pay2tr(pubkey.xOnly(), Crypto.TaprootTweak.KeyPathTweak))
+            val (tx, spendingTx) = makeTxs(ScriptTest.pay2tr(pubkey.xOnly(), TaprootTweak.KeyPathTweak))
             val spendingTx1 = spendingTx.updateWitness(0, ScriptWitness(listOf(ByteArray(1000) { 0x42 }.byteVector())))
             assertTrue { spendingTx1.isWitnessStandard(mapOf(spendingTx.txIn[0].outPoint to tx.txOut[0])) }
 
@@ -526,7 +527,7 @@ class TransactionTestsCommon {
         // P2TR script path spend.
         run {
             val scriptTree = ScriptTree.Leaf(witnessScript)
-            val (tx, spendingTx) = makeTxs(Script.pay2tr(pubkey.xOnly(), scriptTree))
+            val (tx, spendingTx) = makeTxs(ScriptTest.pay2tr(pubkey.xOnly(), scriptTree))
 
             // The script itself and the control block are not subject to the stack item size limit.
             run {
@@ -600,7 +601,7 @@ class TransactionTestsCommon {
 
         // P2SH-wrapped P2TR is not a Taproot spend, so the Taproot policy rules do not apply.
         run {
-            val p2tr = Script.pay2tr(pubkey.xOnly(), Crypto.TaprootTweak.KeyPathTweak)
+            val p2tr = ScriptTest.pay2tr(pubkey.xOnly(), TaprootTweak.KeyPathTweak)
             val (tx, spendingTx) = makeTxs(Script.pay2sh(p2tr))
 
             val spendingTx1 = spendingTx
@@ -619,7 +620,7 @@ class TransactionTestsCommon {
         // Undefined witness programs, native and P2SH-wrapped, are not checked here.
         run {
             val scripts = listOf(
-                listOf(OP_2, OP_PUSHDATA(pubkey.xOnly())),
+                listOf(OP_2, OP_PUSHDATA(pubkey.xOnly().value)),
                 listOf(OP_1, OP_PUSHDATA(byteArrayOf(0x42, 0x42))),
             )
             scripts.forEach { script ->
@@ -669,7 +670,7 @@ class TransactionTestsCommon {
 
         // A single non-standard input makes the whole transaction non-standard.
         run {
-            val p2tr = Script.pay2tr(pubkey.xOnly(), Crypto.TaprootTweak.KeyPathTweak)
+            val p2tr = ScriptTest.pay2tr(pubkey.xOnly(), TaprootTweak.KeyPathTweak)
             val tx = Transaction(
                 version = 2, listOf(), txOut = listOf(
                     TxOut(Satoshi(0), p2tr),

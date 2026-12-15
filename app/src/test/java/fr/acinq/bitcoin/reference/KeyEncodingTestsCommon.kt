@@ -30,7 +30,9 @@ class KeyEncodingTestsCommon {
     @Test
     fun `valid keys`() {
         val tests = TestHelpers.readResourceAsJson("data/key_io_valid.json")
-        tests.jsonArray.filter { it.jsonArray.size == 3 }.map { it.jsonArray }.forEach {
+        val vectors = tests.jsonArray.filter { it.jsonArray.size == 3 }.map { it.jsonArray }
+        assertEquals(70, vectors.size)
+        vectors.forEach {
             var encoded: String = it[0].jsonPrimitive.content
             val hex: String = it[1].jsonPrimitive.content
             val isPrivkey = it[2].jsonObject["isPrivkey"]!!.jsonPrimitive.boolean
@@ -95,6 +97,7 @@ class KeyEncodingTestsCommon {
     @Test
     fun `invalid keys`() {
         val tests = TestHelpers.readResourceAsJson("data/key_io_invalid.json")
+        assertEquals(70, tests.jsonArray.size)
         tests.jsonArray.forEach {
             val value = it.jsonArray[0].jsonPrimitive.content
             assertTrue(!isValidBase58(value))

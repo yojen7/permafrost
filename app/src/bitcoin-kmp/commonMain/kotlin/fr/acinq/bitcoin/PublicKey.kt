@@ -43,34 +43,18 @@ public data class PublicKey(@JvmField val value: ByteVector) {
 
     public fun isOdd(): Boolean = !isEven()
 
-    public fun xOnly(): XonlyPublicKey = XonlyPublicKey(this)
 
     public operator fun plus(that: PublicKey): PublicKey {
         val pub = Secp256k1.pubKeyCombine(arrayOf(value.toByteArray(), that.value.toByteArray()))
         return PublicKey(compress(pub))
     }
 
-    public operator fun unaryMinus(): PublicKey {
-        val pub = Secp256k1.pubKeyNegate(value.toByteArray())
-        return PublicKey(compress(pub))
-    }
-
-    public operator fun minus(that: PublicKey): PublicKey = plus(-that)
-
-    public operator fun times(that: PrivateKey): PublicKey {
-        val pub = Secp256k1.pubKeyTweakMul(value.toByteArray(), that.value.toByteArray())
-        return PublicKey(compress(pub))
-    }
 
     /**
      * @return the hash160 of the compressed binary representation of this point.
      */
     public fun hash160(): ByteArray = Crypto.hash160(value.toByteArray())
 
-    /**
-     * @return the uncompressed public key, which can be used for legacy addresses.
-     */
-    public fun toUncompressedBin(): ByteArray = Secp256k1.pubkeyParse(value.toByteArray())
 
     /**
      * @param chainHash chain hash (i.e. hash of the genesis block of the chain we're on)
@@ -106,11 +90,6 @@ public data class PublicKey(@JvmField val value: ByteVector) {
         return Bech32.encodeWitnessAddress(Bech32.hrp(chainHash), 0, hash160())
     }
 
-    /**
-     * @param chainHash chain hash (i.e. hash of the genesis block of the chain we're on)
-     * @return the BIP86 address for this key (i.e. the p2tr address for this key with an explicit absence of scripts).
-     */
-    public fun p2trAddress(chainHash: BlockHash): String = xOnly().p2trAddress(chainHash)
 
     public fun toHex(): String = value.toHex()
 

@@ -26,6 +26,8 @@ import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.PublicKey
 import fr.acinq.bitcoin.Satoshi
 import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.ScriptTest
+import fr.acinq.bitcoin.TaprootTweak
 import fr.acinq.bitcoin.ScriptElt
 import fr.acinq.bitcoin.ScriptWitness
 import fr.acinq.bitcoin.SigHash
@@ -128,7 +130,7 @@ class SignWithinAccountTest {
      */
     private fun p2trSpend(path: String, asBip32: Boolean = false): Pair<Transaction, Input> {
         val internalKey = XonlyPublicKey(key(path))
-        val prevTx = prevTx(Script.pay2tr(internalKey, Crypto.TaprootTweak.KeyPathTweak))
+        val prevTx = prevTx(ScriptTest.pay2tr(internalKey, TaprootTweak.KeyPathTweak))
         if (asBip32) return prevTx to witnessInput(prevTx, claim(path))
         return prevTx to witnessInput(prevTx, emptyMap(), taprootClaim = internalKey to TaprootBip32DerivationPath(emptyList(), fingerprint, KeyPath(path)))
     }

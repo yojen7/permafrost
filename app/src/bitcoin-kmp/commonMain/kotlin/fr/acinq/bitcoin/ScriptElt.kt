@@ -392,7 +392,6 @@ public data class OP_PUSHDATA(@JvmField val data: ByteVector, @JvmField val opCo
 
     public constructor(publicKey: PublicKey) : this(publicKey.value)
 
-    public constructor(publicKey: XonlyPublicKey) : this(publicKey.value)
 
     public companion object {
         @JvmStatic

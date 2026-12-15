@@ -31,7 +31,9 @@ class Base58ReferenceTestsCommon {
     @Test
     fun `reference encode-decode test`() {
         val tests = TestHelpers.readResourceAsJson("data/base58_encode_decode.json")
-        tests.jsonArray.filter { it.jsonArray.size == 2 }.map { it.jsonArray }.forEach {
+        val vectors = tests.jsonArray.filter { it.jsonArray.size == 2 }.map { it.jsonArray }
+        assertEquals(21, vectors.size)
+        vectors.forEach {
             val hex = it[0].jsonPrimitive.content
             val expected = it[1].jsonPrimitive.content
             assertEquals(Base58.encode(Hex.decode(hex)), expected)
@@ -43,6 +45,7 @@ class Base58ReferenceTestsCommon {
     @Test
     fun `reference valid keys test`() {
         val tests = TestHelpers.readResourceAsJson("data/base58_keys_valid.json")
+        assertEquals(50, tests.jsonArray.size)
         tests.jsonArray.forEach {
             val base58: String = it.jsonArray[0].jsonPrimitive.content
             val (version, data) = Base58Check.decode(base58)

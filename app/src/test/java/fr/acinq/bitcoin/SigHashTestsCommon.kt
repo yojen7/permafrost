@@ -43,7 +43,7 @@ class SighashSpec {
         // add an input
         val tx1 = run {
             val tmp = tx.addInput(TxIn(OutPoint(previousTx[0], 0), sequence = 0xFFFFFFFFL))
-            val sig = tmp.signInput(0, Script.pay2pkh(publicKeys[0]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[0].txOut[0].amount, SigVersion.SIGVERSION_BASE, privateKeys[0])
+            val sig = tmp.signInputLegacy(0, Script.pay2pkh(publicKeys[0]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[0].txOut[0].amount, SigVersion.SIGVERSION_BASE, privateKeys[0])
             tmp.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(publicKeys[0])))
         }
 
@@ -52,7 +52,7 @@ class SighashSpec {
         // add another input: the first input's sig si still valid !
         val tx2 = run {
             val tmp = tx1.addInput(TxIn(OutPoint(previousTx[1], 0), sequence = 0xFFFFFFFFL))
-            val sig = tmp.signInput(1, Script.pay2pkh(publicKeys[1]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[1].txOut[0].amount, SigVersion.SIGVERSION_BASE, privateKeys[1])
+            val sig = tmp.signInputLegacy(1, Script.pay2pkh(publicKeys[1]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[1].txOut[0].amount, SigVersion.SIGVERSION_BASE, privateKeys[1])
             tmp.updateSigScript(1, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(publicKeys[1])))
         }
 
@@ -86,7 +86,7 @@ class SighashSpec {
         // add an input
         val tx1 = run {
             val tmp = tx.addInput(TxIn(OutPoint(previousTx[0], 0), sequence = 0xFFFFFFFFL))
-            val sig = tmp.signInput(0, Script.pay2pkh(publicKeys[0]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[0].txOut[0].amount, SigVersion.SIGVERSION_WITNESS_V0, privateKeys[0])
+            val sig = tmp.signInputLegacy(0, Script.pay2pkh(publicKeys[0]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[0].txOut[0].amount, SigVersion.SIGVERSION_WITNESS_V0, privateKeys[0])
             tmp.updateWitness(0, ScriptWitness(listOf(sig.byteVector(), publicKeys[0].value)))
         }
 
@@ -95,7 +95,7 @@ class SighashSpec {
         // add another input: the first input's sig si still valid !
         val tx2 = run {
             val tmp = tx1.addInput(TxIn(OutPoint(previousTx[1], 0), sequence = 0xFFFFFFFFL))
-            val sig = tmp.signInput(1, Script.pay2pkh(publicKeys[1]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[1].txOut[0].amount, SigVersion.SIGVERSION_WITNESS_V0, privateKeys[1])
+            val sig = tmp.signInputLegacy(1, Script.pay2pkh(publicKeys[1]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[1].txOut[0].amount, SigVersion.SIGVERSION_WITNESS_V0, privateKeys[1])
             tmp.updateWitness(1, ScriptWitness(listOf(sig.byteVector(), publicKeys[1].value)))
         }
 

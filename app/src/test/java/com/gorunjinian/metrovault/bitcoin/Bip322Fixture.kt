@@ -16,6 +16,8 @@ import fr.acinq.bitcoin.TxId
 import fr.acinq.bitcoin.TxIn
 import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.byteVector
+import fr.acinq.bitcoin.correctlySpends
+import fr.acinq.bitcoin.taggedHash
 import fr.acinq.bitcoin.psbt.Psbt
 
 /**

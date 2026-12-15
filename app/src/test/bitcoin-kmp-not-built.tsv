@@ -15,8 +15,6 @@
 #                       LowRGrindingTest pin the new signatures independently
 # One test a line: outcome, class, method, separated by tabs.
 unavailable:pubKeyNegate	fr.acinq.bitcoin.CryptoTestsCommon	create invalid public key
-unavailable:privKeyNegate	fr.acinq.bitcoin.TaprootTestsCommon	create pay-to-script transactions on signet
-unavailable:privKeyNegate	fr.acinq.bitcoin.TaprootTestsCommon	send to and spend from taproot addresses
 unavailable:privKeyNegate	fr.acinq.bitcoin.DeterministicWalletTestsCommon	recover parent private key chain from master public key and child private key
 low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	sign and verify signatures
 low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	generate deterministic signatures
@@ -27,14 +25,4 @@ low-r-fails	fr.acinq.bitcoin.TransactionTestsCommon	create and sign pay2pk trans
 not-built:recovery	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- random tests
 not-built:ECDH	fr.acinq.bitcoin.CryptoTestsCommon	ECDH shared secrets
 swallowed-passes	fr.acinq.bitcoin.CryptoTestsCommon	reject invalid signature
-swallowed-fails	fr.acinq.bitcoin.TaprootTestsCommon	check taproot signatures
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-taproot transactions - 1
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-taproot transactions - 2
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate large ordinals transaction
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 1
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 2
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate huge transaction
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	use OP_CHECKSIGADD to implement multisig
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-script transactions -- OP_CHECKSIGADD 1
-not-built:Schnorr signature	fr.acinq.bitcoin.reference.BIP341TestsCommon	BIP341 reference tests -- key path spending
 not-built:Schnorr signature	fr.acinq.bitcoin.reference.TapscriptCoreTestsCommon	tapscript tests

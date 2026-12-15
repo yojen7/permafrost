@@ -53,7 +53,7 @@ class CheckLockTimeVerifyTestsCommon {
                 txOut = listOf(TxOut(amount = 100L.toSatoshi(), publicKeyScript = scriptPubKey)),
                 lockTime = 100L
             )
-            val sig = tmpTx.signInput(0, previousTx.txOut[0].publicKeyScript, SigHash.SIGHASH_ALL, previousTx.txOut[0].amount, SigVersion.SIGVERSION_BASE, key)
+            val sig = tmpTx.signInputLegacy(0, previousTx.txOut[0].publicKeyScript, SigHash.SIGHASH_ALL, previousTx.txOut[0].amount, SigVersion.SIGVERSION_BASE, key)
             tmpTx.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(key.publicKey())))
         }
 
@@ -71,7 +71,7 @@ class CheckLockTimeVerifyTestsCommon {
                 lockTime = 100L
             )
 
-            val sig = tmpTx.signInput(0, Script.write(scriptPubKey), SigHash.SIGHASH_ALL, keyAlice)
+            val sig = tmpTx.signInputLegacy(0, Script.write(scriptPubKey), SigHash.SIGHASH_ALL, keyAlice)
 
             // our script sig is simple our signature followed by "true"
             tmpTx.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_1))
@@ -87,7 +87,7 @@ class CheckLockTimeVerifyTestsCommon {
                 lockTime = 99L
             )
 
-            val sig = tmpTx.signInput(0, Script.write(scriptPubKey), SigHash.SIGHASH_ALL, keyAlice)
+            val sig = tmpTx.signInputLegacy(0, Script.write(scriptPubKey), SigHash.SIGHASH_ALL, keyAlice)
 
             // our script sig is simple our signature followed by "true"
             tmpTx.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_1))
@@ -106,8 +106,8 @@ class CheckLockTimeVerifyTestsCommon {
                 lockTime = 0L
             )
 
-            val sig1 = tmpTx.signInput(0, scriptPubKey, SigHash.SIGHASH_ALL, keyAlice)
-            val sig2 = tmpTx.signInput(0, scriptPubKey, SigHash.SIGHASH_ALL, keyBob)
+            val sig1 = tmpTx.signInputLegacy(0, scriptPubKey, SigHash.SIGHASH_ALL, keyAlice)
+            val sig2 = tmpTx.signInputLegacy(0, scriptPubKey, SigHash.SIGHASH_ALL, keyBob)
             val sigScript = listOf(OP_0, OP_PUSHDATA(sig1), OP_PUSHDATA(sig2), OP_0)
 
             tmpTx.updateSigScript(0, sigScript)

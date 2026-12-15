@@ -94,11 +94,6 @@ public object Bitcoin {
     @JvmStatic
     public fun computeBIP84Address(pub: PublicKey, chainHash: BlockHash): String = computeP2WpkhAddress(pub, chainHash)
 
-    @JvmStatic
-    public fun computeBIP86Address(pub: PublicKey, chainHash: BlockHash): String = pub.p2trAddress(chainHash)
-
-    @JvmStatic
-    public fun computeBIP86Address(pub: XonlyPublicKey, chainHash: BlockHash): String = pub.p2trAddress(chainHash)
 
     /**
      * Compute an address from a public key script
