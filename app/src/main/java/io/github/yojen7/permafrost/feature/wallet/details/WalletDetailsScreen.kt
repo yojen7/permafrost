@@ -14,12 +14,12 @@ import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
 /** The screens Wallet details opens over itself. Renaming is a dialog of its own, not one of them. */
-enum class WalletRow { SIGN, ADDRESSES, EXPORT, ACCOUNTS }
+enum class WalletRow { SIGN, ADDRESSES, EXPORT, ACCOUNTS, BACKUP_CHECK }
 
 /**
  * Wallet details: the open wallet's facts (address type, the account's path, the master
  * fingerprint in upper case), the one primary button, "Sign a transaction", and rows for its
- * addresses, the export, its accounts and its name.
+ * addresses, the export, its accounts, its paper-backup check and its name.
  *
  * The keys are in memory while this screen is on the stack; Back goes to Home, which unloads them.
  * There is no lock button here: Home has it.
@@ -67,6 +67,7 @@ class WalletDetailsScreen(
         rows.addRow(context.getString(R.string.wallet_export)) { onOpen(WalletRow.EXPORT) }
         account = rows.addRow(context.getString(R.string.wallet_accounts), value = "") { onOpen(WalletRow.ACCOUNTS) }
             .findViewById(R.id.row_value)
+        rows.addRow(context.getString(R.string.backup_check_title)) { onOpen(WalletRow.BACKUP_CHECK) }
         rows.addRow(context.getString(R.string.wallet_rename)) { rename(context) }
 
         val column = column(context)

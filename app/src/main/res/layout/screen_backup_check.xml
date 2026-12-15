@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <io.github.yojen7.permafrost.core.ui.views.TopBar
+        android:id="@+id/backup_check_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/screen_margin">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/backup_check_hint"
+                android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:text="@string/backup_check_passphrase"
+                android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_6"
+                android:layout_marginBottom="@dimen/space_3"
+                android:text="@string/import_how_many_words"
+                android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+
+            <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
+                android:id="@+id/backup_check_word_count"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_4" />
+
+            <include layout="@layout/seed_area" />
+
+            <TextView
+                android:id="@+id/backup_check_invalid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/import_seed_invalid"
+                android:textAppearance="@style/TextAppearance.Permafrost.Error"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/backup_check_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_6"
+                android:text="@string/backup_check_action" />
+
+            <TextView
+                android:id="@+id/backup_check_result"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_6"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong"
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+
+    <io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView
+        android:id="@+id/seed_keyboard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

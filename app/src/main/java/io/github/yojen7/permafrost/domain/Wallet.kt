@@ -19,6 +19,7 @@ import io.github.yojen7.permafrost.data.model.PsbtDetails
 import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
+import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.data.model.SigningRefusal
@@ -437,6 +438,17 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     fun getActiveWalletId(): String? = activeWalletId
+
+    /** Whether [entered] is the open vault's entropy. The stored copy is zeroed; the caller zeroes [entered]. */
+    fun matchesPaperBackup(entered: ByteArray): Boolean {
+        val session = sessions.current() ?: return false
+        val stored = session.entropy() ?: return false
+        return try {
+            sameEntropy(entered, stored)
+        } finally {
+            stored.fill(0)
+        }
+    }
 
     fun getActiveDerivationPath(): String? {
         // Try wallet state first, then fall back to the stored metadata

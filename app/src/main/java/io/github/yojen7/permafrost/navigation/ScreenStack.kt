@@ -19,6 +19,7 @@ enum class Route(val opensSession: Boolean = false) {
     HOME,
     IMPORT_WALLET,
     WALLET_DETAILS,
+    BACKUP_CHECK,
     ADDRESSES,
     ADDRESS_DETAIL,
     SCAN_PSBT,

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_check_title">Check paper backup</string>
+    <string name="backup_check_hint">Type the words from your paper backup to check them against this wallet.</string>
+    <string name="backup_check_passphrase">The passphrase isn\'t checked: it isn\'t stored, and opening a wallet already refuses one whose fingerprint doesn\'t match.</string>
+    <string name="backup_check_action">Check</string>
+    <string name="backup_check_match">This matches the wallet\'s seed.</string>
+    <string name="backup_check_mismatch">This doesn\'t match the wallet\'s seed. Check each word and its order.</string>
+</resources>

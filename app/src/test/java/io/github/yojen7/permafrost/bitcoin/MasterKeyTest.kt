@@ -187,6 +187,24 @@ class MasterKeyTest {
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/MasterKey.kt" to listOf(
                 Expected("generate", 1, "MasterKey delegates wipe to the extended key"),
             ),
+            "src/main/java/io/github/yojen7/permafrost/domain/Wallet.kt" to listOf(
+                Expected("session entropy copy", 1, "matchesPaperBackup wipes the stored copy in finally"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/data/repository/WalletRepository.kt" to listOf(
+                Expected("session entropy copy", 1, "stored entropy wiped in finally after the session seed is derived"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/domain/manager/PassphraseManager.kt" to listOf(
+                Expected("session entropy copy", 2, "canReadKey wipes immediately; seedOf wipes in finally"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/feature/wallet/create/ImportWalletViewModel.kt" to listOf(
+                Expected("seed entropy copy", 3, "validation wipes immediately; fingerprint finally; import launch onEnd"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/feature/wallet/create/LastWordScreen.kt" to listOf(
+                Expected("word index copy", 1, "calculate wipes word indexes in finally"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/feature/wallet/details/PaperBackupScreen.kt" to listOf(
+                Expected("seed entropy copy", 2, "validation and entered copies wiped in finally; words wiped on result and close"),
+            ),
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/BitcoinService.kt" to listOf(
                 Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
             ),
@@ -208,6 +226,9 @@ class MasterKeyTest {
             "fromHex" to Regex("""\bfromHex\s*\("""),
             "fromBase58" to Regex("""\bfromBase58\s*\("""),
             "fromOwned" to Regex("""\bfromOwned\s*\("""),
+            "seed entropy copy" to Regex("""\bseed\s*\.\s*entropy\s*\("""),
+            "session entropy copy" to Regex("""\bsession\s*\.\s*entropy\s*\("""),
+            "word index copy" to Regex("""\bseed\s*\.\s*indexes\s*\("""),
         )
         val barePrivateValue = Regex("""(?<![\w.])value\s*\.\s*toByteArray\s*\(""")
         val hits = ArrayList<Triple<String, String, Int>>()

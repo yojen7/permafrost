@@ -23,6 +23,7 @@ import io.github.yojen7.permafrost.feature.wallet.details.AccountsScreen
 import io.github.yojen7.permafrost.feature.wallet.details.AddressDetailScreen
 import io.github.yojen7.permafrost.feature.wallet.details.AddressesScreen
 import io.github.yojen7.permafrost.feature.wallet.details.ExportScreen
+import io.github.yojen7.permafrost.feature.wallet.details.PaperBackupScreen
 import io.github.yojen7.permafrost.feature.wallet.details.WalletDetailsScreen
 import io.github.yojen7.permafrost.feature.wallet.details.WalletRow
 
@@ -169,6 +170,7 @@ class AppScreens(
         WalletRow.ADDRESSES -> addresses()
         WalletRow.EXPORT -> export()
         WalletRow.ACCOUNTS -> accounts()
+        WalletRow.BACKUP_CHECK -> paperBackup()
     }
 
     // The screen keeps its view while an address covers it: the branch chosen is there on the way back
@@ -185,6 +187,8 @@ class AppScreens(
     private fun export(): Screen = ExportScreen(wallet = wallet, onBack = ::back)
 
     private fun accounts(): Screen = AccountsScreen(wallet = wallet, dialogs = stack.dialogs, onBack = ::back)
+
+    private fun paperBackup(): Screen = PaperBackupScreen(wallet = wallet, dialogs = stack.dialogs, onBack = ::back)
 
     private fun completeMnemonic(): Screen = LastWordScreen(stack.dialogs, onBack = ::back)
 

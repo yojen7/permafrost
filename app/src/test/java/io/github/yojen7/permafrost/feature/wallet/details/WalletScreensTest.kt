@@ -17,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The wallet screens on the stack (Wallet details and the four it opens), and what they decide
+ * The wallet screens on the stack (Wallet details and the five it opens), and what they decide
  * themselves: where the address list ends, which account can be removed, which account number can
  * be added. What they draw is checked on the emulator.
  */
@@ -30,6 +30,7 @@ class WalletScreensTest {
     /** The five screens as AppScreens makes them, by the route each sits under. */
     private fun screens(): Map<Route, Screen> = listOf(
         WalletDetailsScreen(wallet, dialogs, onOpen = {}, onBack = {}),
+        PaperBackupScreen(wallet, dialogs, onBack = {}),
         AddressesScreen(wallet, onBack = {}, onAddress = {}),
         AddressDetailScreen(address, "m/84'/0'/0'", onBack = {}),
         ExportScreen(wallet, onBack = {}),
@@ -41,15 +42,15 @@ class WalletScreensTest {
     @Test
     fun `each wallet screen has its own route, and each needs a session`() {
         assertEquals(
-            setOf(Route.WALLET_DETAILS, Route.ADDRESSES, Route.ADDRESS_DETAIL, Route.DESCRIPTORS, Route.DIFFERENT_ACCOUNTS),
+            setOf(Route.WALLET_DETAILS, Route.BACKUP_CHECK, Route.ADDRESSES, Route.ADDRESS_DETAIL, Route.DESCRIPTORS, Route.DIFFERENT_ACCOUNTS),
             screens().keys
         )
         for (route in screens().keys) assertFalse("$route", route.opensSession)
     }
 
     @Test
-    fun `Wallet details opens the scanner, the addresses, the export and the accounts, and nothing else`() {
-        assertEquals(listOf(WalletRow.SIGN, WalletRow.ADDRESSES, WalletRow.EXPORT, WalletRow.ACCOUNTS), WalletRow.entries)
+    fun `Wallet details opens the scanner, the addresses, the export, the accounts and the paper-backup check`() {
+        assertEquals(listOf(WalletRow.SIGN, WalletRow.ADDRESSES, WalletRow.EXPORT, WalletRow.ACCOUNTS, WalletRow.BACKUP_CHECK), WalletRow.entries)
     }
 
     @Test
