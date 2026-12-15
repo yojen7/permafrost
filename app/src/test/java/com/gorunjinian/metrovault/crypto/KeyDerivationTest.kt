@@ -5,12 +5,15 @@ import com.gorunjinian.metrovault.testdata.Bip39Vectors
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
 import javax.crypto.AEADBadTagException
+import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Pins the key-derivation algorithms to their historical behavior.
@@ -120,13 +123,14 @@ class KeyDerivationTest {
         return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.also { spec.clearPassword() }
     }
 
-    /** A made-up password: ASCII, Latin-1, the BMP and pairs beyond it, up to 150 characters. */
+    /** A made-up password: ASCII, Latin-1, the BMP and supplementary 4-byte UTF-8 pairs, up to 150 characters. */
     private fun randomPassword(random: Random): String {
         val pools = listOf(('!'..'~').toList(), listOf('\u00e4', '\u00df', '\u00f8', '\u20ac', '\u4e2d', '\u0416'))
+        val supplementary = listOf("\uD83D\uDD11", "\uD800\uDC00", "\uD83D\uDE00", "\uDBFF\uDFFF")
         return buildString {
             repeat(1 + random.nextInt(150)) {
                 when (random.nextInt(10)) {
-                    0 -> append("\uD83D\uDD11")
+                    0 -> append(supplementary[random.nextInt(supplementary.size)])
                     in 1..2 -> append(pools[1][random.nextInt(pools[1].size)])
                     else -> append(pools[0][random.nextInt(pools[0].size)])
                 }
@@ -174,9 +178,51 @@ class KeyDerivationTest {
     }
 
     @Test
-    fun `utf8 writes a lone surrogate as a question mark, as java nio does`() {
-        for (s in listOf("a\uD83Db", "\uDD11x", "end\uD83D", "\uD83D\uDD11", "\u00e4\u20ac")) {
-            assertArrayEquals(s, Charsets.UTF_8.encode(s).let { b -> ByteArray(b.remaining()).also { b.get(it) } }, KeyDerivation.utf8(s.toCharArray()))
+    fun `pbkdf2 matches platform at the 63, 64 and 65 UTF-8 byte HMAC block boundary`() {
+        val salt = ByteArray(32) { (it + 1).toByte() }
+        val cases = listOf(
+            "63 ASCII" to "a".repeat(63),
+            "64 ASCII" to "a".repeat(64),
+            "65 ASCII" to "a".repeat(65),
+            "63 UTF-8 with 2-byte char" to ("a".repeat(61) + "\u00e4"),
+            "64 UTF-8 with 2-byte char straddling 64" to ("a".repeat(62) + "\u00e4"),
+            "65 UTF-8 with 2-byte char straddling 64" to ("a".repeat(63) + "\u00e4"),
+            "64 UTF-8 with 4-byte char" to ("a".repeat(60) + "\uD83D\uDD11"),
+            "65 UTF-8 with 4-byte char straddling 64" to ("a".repeat(61) + "\uD83D\uDD11"),
+        )
+        for ((label, password) in cases) {
+            val expectedBytes = password.toByteArray(Charsets.UTF_8).size
+            assertTrue("$label ($expectedBytes bytes)", expectedBytes in 63..65)
+            assertArrayEquals(
+                label,
+                platformPbkdf2(password.toCharArray(), salt, 5),
+                KeyDerivation.pbkdf2(password.toCharArray(), salt, 5),
+            )
+        }
+    }
+
+    @Test
+    fun `hmacSha256 matches JCA HmacSHA256 including 63, 64 and 65 byte keys`() {
+        val random = Random(256)
+        val keySizes = listOf(0, 1, 32, 63, 64, 65, 128) + List(100) { random.nextInt(200) }
+        for (size in keySizes) {
+            val key = ByteArray(size).also(random::nextBytes)
+            val data = ByteArray(random.nextInt(200)).also(random::nextBytes)
+            val mac = Mac.getInstance("HmacSHA256").apply {
+                init(SecretKeySpec(if (key.isEmpty()) ByteArray(1) else key, "HmacSHA256"))
+            }
+            assertArrayEquals("keySize=$size", mac.doFinal(data), KeyDerivation.hmacSha256(key, data))
+        }
+    }
+
+    @Test
+    fun `utf8 and pbkdf2 refuse unpaired UTF-16 surrogates and accept valid 4-byte pairs`() {
+        for (bad in listOf("a\uD83Db", "\uDD11x", "end\uD83D", "\uDD11\uD83D", "\uD83D\uD83D\uDD11")) {
+            assertThrows(bad, IllegalArgumentException::class.java) { KeyDerivation.utf8(bad.toCharArray()) }
+            assertThrows(bad, IllegalArgumentException::class.java) { KeyDerivation.pbkdf2(bad.toCharArray(), ByteArray(16), 2) }
+        }
+        for (good in listOf("\uD83D\uDD11", "\uD800\uDC00", "\uD83D\uDE00", "\uDBFF\uDFFF", "\u00e4\u20ac")) {
+            assertArrayEquals(good, good.toByteArray(Charsets.UTF_8), KeyDerivation.utf8(good.toCharArray()))
         }
     }
 

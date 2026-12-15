@@ -86,6 +86,35 @@ class Bip39SeedTest {
         assertArrayEquals("made-up".toCharArray(), passphrase)
     }
 
+    @Test
+    fun `sentences of 127, 128 and 129 bytes match MnemonicCode across the SHA-512 HMAC block boundary`() {
+        // 18-word mnemonics have 17 spaces; 17 prefix words totaling 105 chars + 17 spaces = 122 bytes,
+        // so valid last words of length 5, 6 and 7 produce exact 127-, 128- and 129-byte sentences.
+        val sixLetter = list.filter { it.length == 6 }
+        val basePrefix = List(3) { "abandon" } + List(13) { sixLetter[0] }
+        val found = LinkedHashMap<Int, List<String>>()
+        for (word17 in sixLetter) {
+            val first = basePrefix + word17
+            for (last in Bip39Seed.lastWords(indexesOf(first))) {
+                val words = first + last
+                val bytes = words.joinToString(" ").toByteArray(Charsets.US_ASCII).size
+                if (bytes in 127..129 && bytes !in found) found[bytes] = words
+            }
+            if (found.size == 3) break
+        }
+        assertEquals("found 127, 128 and 129 byte sentences", setOf(127, 128, 129), found.keys)
+        for ((len, words) in found) {
+            val entropy = Bip39Seed.entropy(indexesOf(words))!!
+            for (passphrase in listOf("", "TREZOR")) {
+                assertArrayEquals(
+                    "sentence=$len passphrase='$passphrase'",
+                    MnemonicCode.toSeed(words, passphrase),
+                    Bip39Seed.seed(entropy, passphrase.toCharArray()),
+                )
+            }
+        }
+    }
+
     // ---- refusals --------------------------------------------------------------------------------
 
     @Test

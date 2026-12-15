@@ -178,9 +178,12 @@ object Bip39Seed {
     }
 
     private fun sha256(data: ByteArray, out: ByteArray) {
-        MessageDigest.getInstance("SHA-256").run {
-            update(data)
-            digest(out, 0, 32)
+        val md = MessageDigest.getInstance("SHA-256")
+        try {
+            md.update(data)
+            md.digest(out, 0, 32)
+        } finally {
+            md.reset()
         }
     }
 

@@ -2,7 +2,6 @@ package com.gorunjinian.metrovault.core.crypto
 
 import java.security.MessageDigest
 import javax.crypto.Cipher
-import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
@@ -105,29 +104,38 @@ object KeyDerivation {
      * other array is this function's own and zeroed, and [key] and [data] are only read. For
      * BIP-32's master key, whose input is the BIP-39 seed.
      */
-    fun hmacSha512(key: ByteArray, data: ByteArray): ByteArray {
-        val md = MessageDigest.getInstance("SHA-512")
-        val block = 128
+    fun hmacSha512(key: ByteArray, data: ByteArray): ByteArray = hmac("SHA-512", key, data)
+
+    /** HMAC-SHA256 over [MessageDigest]: avoids `Mac`/`SecretKeySpec` cloning key material (HKDF `prk`). */
+    internal fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray = hmac("SHA-256", key, data)
+
+    private fun hmac(digest: String, key: ByteArray, data: ByteArray): ByteArray {
+        val md = MessageDigest.getInstance(digest)
+        val h = md.digestLength
+        val block = if (h > 32) 128 else 64
         val k = ByteArray(block)
         val pad = ByteArray(block)
-        val inner = ByteArray(64)
-        val out = ByteArray(64)
+        val inner = ByteArray(h)
+        val out = ByteArray(h)
         try {
             if (key.size > block) {
                 md.update(key)
-                md.digest(k, 0, 64)
+                md.digest(k, 0, h)
             } else {
                 key.copyInto(k)
             }
             for (i in 0 until block) pad[i] = (k[i].toInt() xor 0x36).toByte()
             md.update(pad)
             md.update(data)
-            md.digest(inner, 0, 64)
+            md.digest(inner, 0, h)
             for (i in 0 until block) pad[i] = (k[i].toInt() xor 0x5c).toByte()
             md.update(pad)
             md.update(inner)
-            md.digest(out, 0, 64)
+            md.digest(out, 0, h)
             return out
+        } catch (e: Throwable) {
+            out.fill(0)
+            throw e
         } finally {
             k.fill(0)
             pad.fill(0)
@@ -137,8 +145,9 @@ object KeyDerivation {
     }
 
     /**
-     * [chars] as UTF-8, in a new array the caller zeroes; no String is made. A surrogate without its
-     * pair becomes '?', as java.nio's encoder writes it (the JVM's PBKDF2WithHmacSHA256 does).
+     * [chars] as UTF-8, in a new array the caller zeroes; no String is made. Refuses malformed
+     * UTF-16 (an unpaired surrogate) with [IllegalArgumentException] rather than replacing it with
+     * '?', so two distinct inputs cannot collide onto the same derived key.
      */
     internal fun utf8(chars: CharArray): ByteArray {
         fun pair(i: Int) = chars[i].isHighSurrogate() && i + 1 < chars.size && chars[i + 1].isLowSurrogate()
@@ -150,7 +159,7 @@ object KeyDerivation {
                 c < 0x80 -> 1
                 c < 0x800 -> 2
                 pair(i) -> { i++; 4 }
-                chars[i].isSurrogate() -> 1
+                chars[i].isSurrogate() -> throw IllegalArgumentException("Malformed UTF-16: unpaired surrogate")
                 else -> 3
             }
             i++
@@ -174,7 +183,6 @@ object KeyDerivation {
                     out[o++] = (0x80 or (p and 0x3F)).toByte()
                     i++
                 }
-                chars[i].isSurrogate() -> out[o++] = '?'.code.toByte()
                 else -> {
                     out[o++] = (0xE0 or (c shr 12)).toByte()
                     out[o++] = (0x80 or ((c shr 6) and 0x3F)).toByte()
@@ -193,19 +201,16 @@ object KeyDerivation {
     fun hkdfSha256(inputKey: ByteArray, info: ByteArray): ByteArray {
         val salt = ByteArray(32) // Zero salt (acceptable: input is already strong)
         val prk = hmacSha256(salt, inputKey)
-        val okm = hmacSha256(prk, info + byteArrayOf(0x01))
-        prk.fill(0)
-        return okm
-    }
-
-    private fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(key, "HmacSHA256"))
-        return mac.doFinal(data)
+        return try {
+            hmacSha256(prk, info + byteArrayOf(0x01))
+        } finally {
+            prk.fill(0)
+        }
     }
 
     /**
      * AES-256-GCM encryption. Output layout: IV (12 bytes) + ciphertext + tag.
+     * Note: JCA's Cipher requires a SecretKeySpec, which clones [key] into an unreachable array.
      */
     fun encryptAesGcm(plaintext: ByteArray, key: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")

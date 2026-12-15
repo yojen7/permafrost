@@ -170,4 +170,29 @@ class VaultPasswordWipeTest {
         assertEquals(ChangeResult.Failed, runBlocking { wallet.changePassword(old, new) })
         assertTrue(old.zeroed() && new.zeroed())
     }
+
+    @Test
+    fun `a password with an unpaired UTF-16 surrogate is refused and zeroed on every vault path`() {
+        val badSetup = pw("bad-\uD83D-pass")
+        assertEquals(SetupResult.Failed, runBlocking { t.vault.setUp(badSetup, null, null, t.sessions.generation()) })
+        assertTrue(badSetup.zeroed())
+        assertFalse(t.file.exists())
+
+        ready()
+        val badUnlock = pw("bad-\uD83D-pass")
+        assertEquals(UnlockResult.Failed, unlockWith(badUnlock))
+        assertTrue(badUnlock.zeroed())
+        assertEquals("refused malformed password does not count as a wrong guess", 0, t.failures())
+
+        assertTrue(unlockWith(pw(MAIN)) is UnlockResult.Opened)
+        val session = t.sessions.current()!!
+        val badCheck = pw("bad-\uDD11-pass")
+        assertFalse(session.checkPassword(badCheck))
+        assertTrue(badCheck.zeroed())
+
+        val okOld = pw(MAIN)
+        val badNew = pw("new-\uD83D-pass")
+        assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(okOld, badNew) })
+        assertTrue(okOld.zeroed() && badNew.zeroed())
+    }
 }

@@ -477,7 +477,12 @@ class Vault(
         var handedOver = false
         try {
             val answer = prompt.confirm(op.cryptoObject, subtitle)
-            val output = pre.await()
+            val output = try {
+                pre.await()
+            } catch (e: IllegalArgumentException) {
+                op.abort()
+                return Confirmation.Broken
+            }
             if (answer == CredentialPrompt.Result.CONFIRMED) {
                 handedOver = true
                 return Confirmation.Ok(output, op)
@@ -599,7 +604,12 @@ class Vault(
         override fun checkPassword(password: CharArray): Boolean {
             try {
                 val tag = synchronized(fileLock) { if (!open) return false else checkTag.copyOf() }
-                val pre = pbkdf2(password, salt, iterations)
+                val pre = try {
+                    pbkdf2(password, salt, iterations)
+                } catch (e: IllegalArgumentException) {
+                    tag.fill(0)
+                    return false
+                }
                 password.fill('\u0000')
                 val typed = VaultCrypto.checkTag(pre)
                 pre.fill(0)

@@ -98,17 +98,18 @@ class MasterKeyTest {
     }
 
     @Test
-    fun `hmacSha512 is HMAC-SHA512`() {
+    fun `hmacSha512 is HMAC-SHA512 including 127, 128 and 129 byte keys`() {
         val random = Random(512)
-        repeat(100) {
-            val key = ByteArray(random.nextInt(300)).also(random::nextBytes)
+        val keySizes = listOf(0, 1, 64, 127, 128, 129, 256) + List(100) { random.nextInt(300) }
+        for (size in keySizes) {
+            val key = ByteArray(size).also(random::nextBytes)
             val data = ByteArray(random.nextInt(300)).also(random::nextBytes)
             val mac = Mac.getInstance("HmacSHA512").apply {
                 init(SecretKeySpec(if (key.isEmpty()) ByteArray(1) else key, "HmacSHA512"))
             }
             // SecretKeySpec refuses an empty key; HMAC pads it with zeros, as one zero byte is
             val expected = mac.doFinal(data)
-            assertArrayEquals(expected, KeyDerivation.hmacSha512(key, data))
+            assertArrayEquals("keySize=$size", expected, KeyDerivation.hmacSha512(key, data))
         }
     }
 }
