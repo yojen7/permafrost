@@ -103,7 +103,7 @@ static inline jbyteArray copy_bytes_to_java(JNIEnv* penv, const unsigned char* f
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_context_create
  * Signature: (I)J
  */
@@ -119,7 +119,7 @@ JNIEXPORT jlong JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFun
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_context_destroy
  * Signature: (J)V
  */
@@ -188,7 +188,7 @@ static inline int get_signature(JNIEnv* penv, const secp256k1_context* ctx, jbyt
 }
 
 /*
- * Class:     fr_acinq_secp256k1_Secp256k1CFunctions
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_context_randomize
  * Signature: (J[B)I
  *
@@ -213,7 +213,7 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
 }
 
 /*
- * Class:     fr_acinq_secp256k1_Secp256k1CFunctions
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ec_seckey_verify
  * Signature: (J[B)I
  */
@@ -234,7 +234,7 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ec_pubkey_parse
  * Signature: (J[B)[B
  */
@@ -256,7 +256,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ec_pubkey_create
  * Signature: (J[B)[B
  */
@@ -285,7 +285,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ecdsa_sign
  * Signature: (J[B[B[B)[B
  */
@@ -322,7 +322,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ecdsa_verify
  * Signature: (J[B[B[B)I
  */
@@ -344,7 +344,7 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ecdsa_signature_normalize
  * Signature: (J[B[B)I
  */
@@ -377,7 +377,7 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ec_seckey_tweak_add
  * Signature: (J[B[B)[B
  */
@@ -409,7 +409,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
 }
 
 /*
- * Class:     fr_acinq_bitcoin_Secp256k1Bindings
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_ec_pubkey_combine
  * Signature: (J[[B)[B
  */
@@ -458,7 +458,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
 }
 
 /*
- * Class:     fr_acinq_secp256k1_Secp256k1CFunctions
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_compact_to_der
  * Signature: (J[B)[B
  */
@@ -480,7 +480,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
 }
 
 /*
- * Class:     fr_acinq_secp256k1_Secp256k1CFunctions
+ * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
  * Method:    secp256k1_der_to_compact
  * Signature: (J[B)[B
  */

@@ -117,7 +117,7 @@ class ScreenStack(
 ) {
     private val screens = ArrayList<Screen>()
 
-    /** The open dialogs; a [com.gorunjinian.metrovault.core.ui.views.SecureDialog] registers here. */
+    /** The open dialogs; a [io.github.yojen7.permafrost.core.ui.views.SecureDialog] registers here. */
     val dialogs = DialogRegistry()
 
     val top: Screen? get() = screens.lastOrNull()

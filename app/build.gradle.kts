@@ -240,7 +240,7 @@ val bitcoinKmpTestsNotBuilt = providers.fileContents(layout.projectDirectory.fil
 tasks.withType<Test>().configureEach {
     dependsOn(buildSecp256k1Host)
     systemProperty("java.library.path", secp256k1HostDir.get().asFile.absolutePath)
-    // bitcoin-kmp's own tests (src/test/java/fr/acinq/bitcoin) read their vectors from here, as
+    // bitcoin-kmp's own tests (src/test/java/io/github/yojen7/permafrost/btc) read their vectors from here, as
     // in bitcoin-kmp's build.gradle.kts.
     environment("TEST_RESOURCES_PATH", layout.projectDirectory.dir("src/bitcoin-kmp/commonTest/resources").asFile.absolutePath)
     // Those of them that reach a libsecp256k1 module Permafrost does not build are listed in
@@ -263,7 +263,7 @@ dependencies {
     // The app is written against the platform alone: no AndroidX, Compose or Material library.
 
     // Bitcoin: no library is downloaded. ACINQ's bitcoin-kmp is compiled from src/bitcoin-kmp,
-    // the wrapper it calls (fr.acinq.secp256k1) from src/secp256k1/java, and the native code
+    // the wrapper it calls (io.github.yojen7.permafrost.secp256k1) from src/secp256k1/java, and the native code
     // from src/secp256k1 by CMake. The few vaultovich additions Permafrost uses are carried in
     // domain/bitcoin/carried.
     implementation(kotlin("stdlib"))

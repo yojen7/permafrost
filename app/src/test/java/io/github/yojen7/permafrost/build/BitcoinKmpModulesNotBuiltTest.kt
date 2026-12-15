@@ -11,7 +11,7 @@ import java.io.File
 /**
  * The kept bitcoin-kmp tests reach libsecp256k1 modules Permafrost does not build: ECDH, public key
  * recovery and Schnorr signatures, whose wrapper methods throw [Secp256k1Exception]
- * (fr.acinq.secp256k1's ModulesNotBuiltTest). Those tests are listed in
+ * (io.github.yojen7.permafrost.secp256k1's ModulesNotBuiltTest). Those tests are listed in
  * `src/test/bitcoin-kmp-not-built.tsv`, and the build leaves them out of the ordinary run. Here each
  * one is run all the same, and must end the way the list says. So none is dropped silently, none can
  * pass or fail for an unknown reason, and a module that came back, or a test that stopped reaching

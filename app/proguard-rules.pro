@@ -1,5 +1,5 @@
 
-# R8 rules for MetroVault.
+# R8 rules for Permafrost.
 #
 # Sizing note: every `-keep ... { *; }` below is a hole in R8's shrinker. Widen
 # one and the whole subtree survives. Keep the rules as narrow as the

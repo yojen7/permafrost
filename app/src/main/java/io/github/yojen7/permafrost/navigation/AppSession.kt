@@ -24,7 +24,7 @@ class AppSession(application: Context) {
      */
     val isSessionActive: ReadState<Boolean> = vault.sessions.isActive
 
-    /** Authoritative check under [com.gorunjinian.metrovault.core.storage.Sessions]'s lock. */
+    /** Authoritative check under [io.github.yojen7.permafrost.core.storage.Sessions]'s lock. */
     fun hasOpenSession(): Boolean = vault.sessions.current() != null
 
     /**
@@ -39,7 +39,7 @@ class AppSession(application: Context) {
 
     /**
      * "Start over" after the key was lost: wipe what is left, if a fresh look still finds the key lost
-     * ([com.gorunjinian.metrovault.core.storage.Vault.startOver]); then where the status leads: setup
+     * ([io.github.yojen7.permafrost.core.storage.Vault.startOver]); then where the status leads: setup
      * (or why it can't run) after a wipe, Unlock when the vault turned out to be fine.
      */
     suspend fun startOver(): Entry = withContext(Dispatch.background) {

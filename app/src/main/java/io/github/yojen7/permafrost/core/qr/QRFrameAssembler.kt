@@ -4,7 +4,7 @@ import io.github.yojen7.permafrost.core.qr.ur.UrDecoder
 
 /**
  * A fully assembled scan, still in its transport form. Nothing here knows what the content means:
- * [com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier] decides that.
+ * [io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier] decides that.
  */
 sealed interface AssembledQR {
     /** One plain QR. */

@@ -28,9 +28,9 @@ NOTICE file.
 bitcoin-kmp's own tests come with it, for Permafrost's test runs only (they
 are in no APK): the reference vectors of its src/commonTest/resources,
 unmodified, in app/src/bitcoin-kmp/commonTest/resources/, and its test
-sources under app/src/test/java/fr/acinq/bitcoin/, which yojen7 changed in
+sources under app/src/test/java/io/github/yojen7/permafrost/btc/, which yojen7 changed in
 2026 only in their imports (and in TestHelpers.kt and TestHelpers.jvm.kt, as
-app/src/test/java/com/gorunjinian/metrovault/build/BitcoinKmpTreeTest.kt
+app/src/test/java/io/github/yojen7/permafrost/build/BitcoinKmpTreeTest.kt
 says and checks). Among the vectors, as bitcoin-kmp's history and the files
 themselves say: transaction, script, signature-hash, Base58 and key-encoding
 vectors and the Taproot functional test cases from Bitcoin Core (MIT
@@ -40,7 +40,7 @@ repository; and the BIP-39 vectors from Trezor's python-mnemonic (MIT
 License).
 
 The files in
-app/src/main/java/com/gorunjinian/metrovault/domain/bitcoin/carried/ hold
+app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/ hold
 code carried from vaultovich 0.3.1 (commit
 bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), a fork of bitcoin-kmp, under the
 Apache License 2.0, whose text is in LICENSE-APACHE-2.0.txt. Each of those
@@ -57,7 +57,7 @@ files names what it came from and what was changed. vaultovich's NOTICE:
 Permafrost contains code from ZXing ("Zebra Crossing"), by the ZXing authors
 (https://github.com/zxing/zxing): the QR code encoder and decoder of release
 3.5.4 (tag zxing-3.5.4, commit f651b0a0375676e47144f73397dddff8868b0e4c), in
-app/src/main/java/com/gorunjinian/metrovault/core/qr/zxing/, and ZXing's QR
+app/src/main/java/io/github/yojen7/permafrost/core/qr/zxing/, and ZXing's QR
 tests and test images under app/src/test/. ZXing is licensed under the Apache
 License, Version 2.0; its text is in LICENSE-APACHE-2.0.txt. Each file keeps
 its copyright and license header. yojen7 changed the files for Permafrost in
@@ -70,8 +70,8 @@ Permafrost contains code from bcur-kotlin, by gorunjinian
 (https://github.com/gorunjinian/bcur-kotlin): the BC-UR (Uniform Resources)
 encoder and decoder of release 1.1.0 (tag 1.1.0, commit
 126cbd192034c55907a1f84f9ef911ae6673bd8e), in
-app/src/main/java/com/gorunjinian/metrovault/core/qr/ur/, and bcur-kotlin's
-tests of that code under app/src/test/java/com/gorunjinian/metrovault/core/qr/ur/.
+app/src/main/java/io/github/yojen7/permafrost/core/qr/ur/, and bcur-kotlin's
+tests of that code under app/src/test/java/io/github/yojen7/permafrost/core/qr/ur/.
 bcur-kotlin is licensed under the MIT License; its text, with bcur-kotlin's
 copyright notice, is in LICENSE-MIT-bcur-kotlin.txt. Its files carry no license
 header of their own. yojen7 changed the files for Permafrost in 2026: trimmed

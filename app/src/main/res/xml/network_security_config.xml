@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    SECURITY: Network Security Configuration for MetroVault
+    SECURITY: Network Security Configuration for Permafrost
     
     This configuration explicitly denies all network connections to reinforce
     the app's offline-only design. Even if INTERNET permission were accidentally

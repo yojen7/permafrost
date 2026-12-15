@@ -15,7 +15,7 @@ import java.util.Base64
  */
 object ScanPayloadClassifier {
 
-    /** Classify a scan from [com.gorunjinian.metrovault.core.qr.QRFrameAssembler]. */
+    /** Classify a scan from [io.github.yojen7.permafrost.core.qr.QRFrameAssembler]. */
     fun classify(assembled: AssembledQR): ScannedPayload = when (assembled) {
         is AssembledQR.Text -> classifyText(assembled.text)
         is AssembledQR.Ur -> classifyUr(assembled.ur)

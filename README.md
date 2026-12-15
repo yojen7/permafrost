@@ -17,8 +17,8 @@ same.
 - It needs Android 15 (API 35) or later, a StrongBox secure element and a
   screen lock (PIN or password). Without StrongBox, setup refuses; there is
   no software fallback.
-- The Kotlin packages keep MetroVault's names (`com.gorunjinian.metrovault`),
-  so its files map one to one onto MetroVault's.
+- The Kotlin packages are `io.github.yojen7.permafrost` (with the absorbed
+  Bitcoin and secp256k1 packages under `.btc` and `.secp256k1`).
 
 ## Removed from MetroVault
 
@@ -187,14 +187,14 @@ vaultovich it still uses are carried in `domain/bitcoin/carried` under vaultovic
 
 Permafrost's QR code encoder and decoder are ZXing's (release 3.5.4, by the
 ZXing authors), trimmed and changed for Permafrost, in
-`app/src/main/java/com/gorunjinian/metrovault/core/qr/zxing/`. They are under
+`app/src/main/java/io/github/yojen7/permafrost/core/qr/zxing/`. They are under
 the Apache License, Version 2.0, in
 [LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt); see [NOTICE](./NOTICE).
 
 Permafrost's BC-UR (Uniform Resources) encoder and decoder, which carry PSBTs in
 animated QR codes, come from bcur-kotlin (release 1.1.0, by gorunjinian),
 trimmed, made strict and rewritten for Permafrost, in
-`app/src/main/java/com/gorunjinian/metrovault/core/qr/ur/`. They are under the
+`app/src/main/java/io/github/yojen7/permafrost/core/qr/ur/`. They are under the
 MIT License, in [LICENSE-MIT-bcur-kotlin.txt](./LICENSE-MIT-bcur-kotlin.txt);
 bcur-kotlin ports them from Sparrow's hummingbird (Apache License 2.0). See
 [NOTICE](./NOTICE).
