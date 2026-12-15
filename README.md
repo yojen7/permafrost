@@ -1,163 +1,127 @@
 # Permafrost
 
-Permafrost is a bare Bitcoin cold signer for Android. It holds a seed, reads
-transactions to sign from QR codes, and gives the signatures back as QR codes.
-It asks for no network permission.
+Permafrost is a minimal offline signing app for Bitcoin, and for Bitcoin only. It is an Android
+wrapper around Bitcoin Core's signing library, libsecp256k1. Its signatures are tested byte for
+byte against Bitcoin Core's own.
+
+With it, a small spare phone can do what an old offline laptop running Bitcoin Core does: hold a
+seed and sign transactions. Sparrow, on another computer, builds the transactions and broadcasts
+them. The two exchange transactions only as QR codes.
+
+**What the phone needs:** Android 15 or later and a StrongBox secure element. Without them the app
+refuses to run. "Spare phone" means one that meets both requirements, not any old phone.
+[STRONGBOX.md](docs/STRONGBOX.md) explains how to check.
+
+## How it differs from an offline laptop running Bitcoin Core
+
+| | Offline laptop with Bitcoin Core | Permafrost |
+|---|---|---|
+| Keys and signatures | libsecp256k1 | libsecp256k1, built from source in this repository |
+| Signature bytes | RFC 6979 nonces with low-R grinding | The same, as Bitcoin Core's `CKey::Sign` grinds; compared byte for byte ([TESTING-AND-AUDITS.md](docs/TESTING-AND-AUDITS.md)) |
+| PSBT, transaction and BIP-32/39 code | Bitcoin Core's own (C++) | A pruned copy of ACINQ's bitcoin-kmp (Kotlin), tested against Bitcoin Core's vectors and Bitcoin Core itself |
+| Who builds the transaction | Bitcoin Core | Sparrow; Permafrost checks it before signing ([SIGNING-CHECKS.md](docs/SIGNING-CHECKS.md)) |
+| How transactions move | Files or a USB stick | QR codes only |
+| Where the seed is kept | A wallet file, encrypted with a passphrase | An encrypted vault whose key needs this phone's StrongBox secure element and screen lock ([STRONGBOX.md](docs/STRONGBOX.md)) |
+| Wallets | Any | One native SegWit wallet (BIP-84) per vault, with numbered accounts |
+
+[DESIGN.md](docs/DESIGN.md) maps the two setups part by part.
+
+## What it does, and what it doesn't
+
+It does:
+- import a seed of 12 or 24 English words, with an optional BIP-39 passphrase that is never saved;
+- calculate the valid last words of a seed you made with dice ([SEED-FROM-DICE.md](docs/SEED-FROM-DICE.md));
+- show the wallet's addresses;
+- export the account's watch-only descriptor to Sparrow;
+- read a PSBT from QR codes, review it, sign it, and show the signed PSBT as QR codes.
+
+It doesn't:
+- generate seeds, or show a seed after import;
+- use the network: it has no network permission;
+- support Taproot wallets, multisig, message signing, silent payments, BIP-44 or BIP-49 accounts, or
+  saved passphrases;
+- copy anything to the clipboard;
+- allow screenshots or screen recording of its screens.
+
+Signing is all or nothing. Every input must be a coin of the open wallet, and every output must pay
+one of the five standard address types. Otherwise nothing is signed, and the review says why.
+[SIGNING-CHECKS.md](docs/SIGNING-CHECKS.md) lists every check.
+
+The app is always dark. It has no appearance settings.
+
+## Key numbers
+
+Measured at commit `4dc0e8b8` (2026-12-15).
+
+<!-- PENDING: re-measure every number in this table at rc1 (sizes with `git ls-files | wc -l`, tests from the rc1 pf-test run, release check and APK size from the rc1 pf-release-check run). -->
+
+| | |
+|---|---|
+| Runtime libraries downloaded into the APK | 1: `org.jetbrains.kotlin:kotlin-stdlib` 2.5.0 |
+| The app's own code | 176 Kotlin and Java files, 22,572 lines (`app/src/main/java`), including the QR code reader and writer (6,404 lines, trimmed from ZXing) |
+| The Bitcoin layer (absorbed bitcoin-kmp) | 30 Kotlin files, 6,372 lines |
+| The JNI wrapper and glue | 6 Kotlin and Java files (710 lines), plus 659 lines of C |
+| libsecp256k1, unmodified | 66,572 lines of C, built from source |
+| JVM unit tests | 1,142, 0 failures |
+| Release checks on the built APKs | 134 of 134 |
+| Release APK | 1,859,890 bytes, `arm64-v8a` only |
+| Permissions | 3: camera, the screen-lock prompt (`USE_BIOMETRIC`, used for the device credential only), and hiding other apps' overlays |
+
+## Screenshots
+
+<!-- PENDING: a strip of five screenshots (unlock, calculate last word, review, refusal, signed QR), taken on an emulator with a public test seed. See docs/TESTING-AND-AUDITS.md, "Screenshots", for the method. -->
+
+## Reading order
+
+**To understand it:**
+1. [WHY-THIS-EXISTS.md](docs/WHY-THIS-EXISTS.md): the problem, and a property-by-property comparison
+2. [DESIGN.md](docs/DESIGN.md): the design compared with a Bitcoin Core-based offline signer
+3. [ARCHITECTURE.md](docs/ARCHITECTURE.md): the parts and how they connect
+4. [CODE-AND-DEPENDENCIES.md](docs/CODE-AND-DEPENDENCIES.md): sizes, structure, supply chain
+5. [SECURITY-MODEL.md](docs/SECURITY-MODEL.md): keys at rest and in memory, sessions, the screen
+6. [STRONGBOX.md](docs/STRONGBOX.md): how the secure element is used
+7. [SIGNING-CHECKS.md](docs/SIGNING-CHECKS.md): everything checked before a signature leaves
+8. [QUANTUM.md](docs/QUANTUM.md): what is exposed to a future quantum computer
+9. [TESTING-AND-AUDITS.md](docs/TESTING-AND-AUDITS.md): what was tested and audited, and how
+10. [KNOWN-RISKS.md](docs/KNOWN-RISKS.md): known limits, and a checklist for your own process
+
+**To set it up, in order:**
+1. [STRONGBOX.md](docs/STRONGBOX.md): check the phone
+2. [BUILD-SIGN-INSTALL.md](docs/BUILD-SIGN-INSTALL.md): build, sign with your own key, install
+3. [SEED-FROM-DICE.md](docs/SEED-FROM-DICE.md): make a seed
+4. [PASSPHRASE.md](docs/PASSPHRASE.md): if you use a passphrase
+5. [COMPANION-SETUP.md](docs/COMPANION-SETUP.md): Sparrow, your own node, the signing round trip
+6. [BACKUP-AND-RECOVERY.md](docs/BACKUP-AND-RECOVERY.md): checking the backup, and what to do after a loss
+7. [KNOWN-RISKS.md](docs/KNOWN-RISKS.md): your own checklist
+
+## Building
+
+Build it yourself and sign it with your own key. [BUILD-SIGN-INSTALL.md](docs/BUILD-SIGN-INSTALL.md)
+has the full steps.
+
+```bash
+# Debug build: app ID io.github.yojen7.permafrost.debug, with a "DEBUG BUILD" banner. On a
+# device without StrongBox (an emulator) its key is not in StrongBox, and the banner says so.
+./gradlew assembleDebug
+
+# Release build: the signing key comes from keystore.properties, or from the KEYSTORE_PATH,
+# KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD environment variables (app/build.gradle.kts).
+./gradlew assembleRelease
+```
 
 ## Origin
 
 Permafrost is a modified version of
-[MetroVault](https://github.com/gorunjinian/MetroVault), by Gorun Jinian.
-yojen7 changed it, starting on 2026-12-11, from MetroVault commit `44d806a`.
-Every change is a commit in this repository after that one. `NOTICE` says the
-same.
+[MetroVault](https://github.com/gorunjinian/MetroVault), by Gorun Jinian. yojen7 changed it,
+starting on 2026-12-11, from MetroVault commit `44d806a`. Every change is a commit in this
+repository after that one. `NOTICE` says the same.
 
-- The app ID is `io.github.yojen7.permafrost`, so Permafrost installs beside
-  MetroVault and shares no data with it.
-- It needs Android 15 (API 35) or later, a StrongBox secure element and a
-  screen lock (PIN or password). Without StrongBox, setup refuses; there is
-  no software fallback.
-- The Kotlin packages are `io.github.yojen7.permafrost` (with the absorbed
-  Bitcoin and secp256k1 packages under `.btc` and `.secp256k1`).
-
-## Removed from MetroVault
-
-- Silent payments (BIP-352): no silent-payment wallets, addresses, sending or
-  spending. A PSBT that carries any BIP-375 or BIP-376 field is refused at the
-  review and again at signing.
-- Taproot wallets and Taproot signing: no Taproot (BIP-86) wallets, address
-  type, `tr(` descriptors or exports, and no Taproot input or message is
-  signed (no Schnorr signatures). A PSBT with an input that carries a Taproot
-  field is refused. Transactions that pay a Taproot address (`bc1p`, exactly
-  32 bytes) are still read, shown and signed.
-- Paying anything but an address: every output must be one of five address
-  types (P2PKH, P2SH, P2WPKH, P2WSH, or P2TR with exactly a 32-byte program),
-  or the transaction is refused at the review and again at signing, with a
-  reason naming the outputs. Refused: a segwit version 1 output that is not 32
-  bytes long and any output of segwit version 2 to 16 (anyone can spend
-  them, though they read as `bc1p…` or `bc1z…` addresses), `OP_RETURN` with
-  any amount, bare multisig, bare public keys and every other bare script.
-  The review shows such an output as a non-standard script or as unknown,
-  never as an address.
-- Seed generation: no Create Wallet flow, no coin or dice entropy screens and
-  no BIP-85 child seeds. Seeds are made elsewhere and imported; BIP-39
-  checksum validation and Calculate Last Word stay. The one mnemonic the app
-  still makes is the throwaway wallet of a duress unlock.
-- Private-key and seed reveal: no address key (WIF) dialog, no BIP32 root
-  key screen, no account or BIP48 xprv, no spending descriptor, and no seed
-  phrase screen or SeedQR.
-- Stateless wallets: no Import Stateless and no memory-only wallet. Every
-  wallet is stored in the vault.
-- Sign Anyway: a transaction with more than one segwit v0 input whose PSBT
-  leaves out the previous transactions is refused, with no override. The
-  refusal says how to get them from Sparrow (import the keystore through its
-  Jade pane).
-- Multisig: no multisig wallets, cosigners, setup imports or exports, and no
-  saved-keys manager. A stored multisig record is refused, and so is a PSBT
-  with an input that needs several signatures.
-- Account types other than BIP-84: no BIP-44 or BIP-49 wallets, no address
-  type switch and no start-index setting. A stored record with another path is
-  refused, and so is a PSBT with an input that isn't single-key native segwit
-  (P2WPKH), which the app can't size or check.
-- Several seeds in a vault: a vault holds one wallet.
-- Saved passphrases: a BIP-39 passphrase is never stored. A wallet with one
-  asks for it each time it opens, and a passphrase that gives another master
-  fingerprint than the one recorded at import is refused, naming both.
-- Partial signing: a PSBT is signed only when every input is a coin of the
-  open wallet (its key derivation names exactly one key of this seed, on the
-  wallet's receive or change branch, and the coin pays that key), and then
-  every input is signed. Otherwise nothing is signed, and the review says why
-  with Sign disabled, before anything is signed. A testnet PSBT shown to a
-  mainnet wallet, or the reverse, is refused as one for the other network. No
-  payjoin or coinjoin, and no input already finalized elsewhere. Every
-  signature is verified after it is made; if one fails, none is released.
-- Signing extras: no Finalize, no raw-transaction view and no message
-  signing.
-- Scanning anything but a PSBT: the scanner reads PSBTs only (base64 or hex
-  text, `ur:crypto-psbt`, `ur:psbt`, `ur:bytes`). No SeedQR, CompactSeedQR or
-  `ur:crypto-bip39` import, no BBQr, no `p1/n` parts, no Key Check. A signed
-  PSBT is shown as `ur:crypto-psbt` only.
-- Address tools: no Check Address. Addresses are a plain list and a detail
-  view, and the one export is the account's `wpkh` descriptor for Sparrow's
-  Jade pane (Sparrow then labels the keystore "Jade"): a `ur:crypto-output` QR
-  code, with the descriptor and its checksum as text under it. Accounts have
-  numbers only, no names.
-- Biometric unlock, with its biometric duress wipe, and auto-open of the only
-  wallet. Unlocking takes the password, then the screen lock.
-- MetroVault's storage: EncryptedSharedPreferences (and with it
-  `security-crypto`, Tink and gson), the stored password verifiers, the two
-  vault files and their padding. See "Seed storage" below.
-- The timed lockouts after wrong passwords, and the switch for the wipe
-  after wrong passwords: the wipe is always on.
-- Setting, changing or removing a decoy or duress password after setup.
-  Both are set at first setup or never; a session can change its own
-  password.
-- Delete Wallet on a wallet's own screen: "Delete wallet" (Settings, Danger zone)
-  empties the vault.
-- Clipboard copy: nothing is ever copied.
-- Extras: no appearance settings (the app follows the system's light or dark
-  mode), no wallet-card shortcuts, no drag-reorder, no White Paper, library
-  list or quotes, and no debug logging.
-
-## Seed storage
-
-- One key in the StrongBox secure element, usable only after the screen
-  lock has been confirmed for that one operation, and only while the device
-  is unlocked. It is mixed into the password derivation: PBKDF2 of the app
-  password (600,000 iterations), then HMAC-SHA256 under the StrongBox key,
-  then HKDF to the key of a vault. Every password guess costs the screen
-  lock prompt and an operation of this device's secure element, and a copy
-  of the vault file can't be searched offline.
-- One file of one size with three slots. A slot is a vault, encrypted with
-  AES-256-GCM, or random bytes. No password verifier is stored.
-- Unlock: the app password, then the system's screen lock prompt, then all
-  three slots are tried.
-- First setup sets the app password and, optionally, a decoy password (it
-  opens a second, separate vault) and a duress password (typed at unlock, it
-  wipes everything, then opens a vault with a new wallet that looks like an
-  ordinary import). When one password
-  opens two vaults, the duress one wins, then the decoy, then the main one.
-- The tenth wrong app password since the last main unlock wipes everything.
-  A wipe deletes the StrongBox key first, then the files.
-- The vault is lost for good if the screen lock is removed, or reset without
-  the old one, on a system downgrade and on a factory reset. Changing the
-  PIN or password normally, or a system update, does not lose it. After a
-  loss, restore from the paper seed.
-- Camera access is asked for only while the app is locked, at setup and on
-  the unlock screen: the system's question pauses the app, and a pause locks
-  it.
-
-## Seed text
-
-Seeds are typed or scanned in, so Permafrost accepts only text that every
-wallet reads the same way:
-
-- Mnemonic words come from the English BIP-39 wordlist only.
-- A BIP-39 passphrase is printable ASCII only (space to `~`). It can't start
-  or end with a space; spaces inside it are fine.
-
-## Building
-
-Build it yourself and sign it with your own key.
-
-```bash
-# Debug build: app ID io.github.yojen7.permafrost.debug, with a "DEBUG BUILD"
-# banner; on a device without StrongBox (an emulator) its key is not in
-# StrongBox, and the banner says so
-./gradlew assembleDebug
-
-# Release build: the signing key comes from keystore.properties, or from the
-# KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD environment
-# variables (app/build.gradle.kts)
-./gradlew assembleRelease
-```
-
-## Documentation
-
-The files in `docs/` come from MetroVault and are not yet revised for
-Permafrost. Where they describe a feature listed above as removed, Permafrost
-does not have it. Their storage, password, lockout, wipe and decoy sections
-describe MetroVault's; Permafrost's is "Seed storage" above.
+- The app ID is `io.github.yojen7.permafrost`, so Permafrost installs beside MetroVault and shares
+  no data with it.
+- The Kotlin packages are `io.github.yojen7.permafrost`. The absorbed Bitcoin and secp256k1 code
+  is under `.btc` and `.secp256k1`.
+- The features removed from MetroVault, with the reason for each, are listed in
+  [SECURITY-MODEL.md](docs/SECURITY-MODEL.md), "What was removed".
 
 ## License
 
@@ -166,24 +130,24 @@ or (at your option) any later version (`GPL-3.0-or-later`). The full text is
 in [LICENSE.txt](./LICENSE.txt). It comes with no warranty, to the extent
 permitted by applicable law (sections 15 and 16 of the license).
 
-The libraries in the app are separate works under their own licenses. Besides
-the code carried in the app, named below, they are all under the Apache License,
-Version 2.0, as their published POMs say: AndroidX with Jetpack Compose and
-Material 3, the Kotlin standard library, kotlinx.coroutines and
-kotlinx.serialization, Guava's
-listenablefuture and JSpecify. The app shows
-no list of them: this section and [NOTICE](./NOTICE) are the notices.
+The one runtime library the build downloads into the APK is the Kotlin standard library
+(`kotlin-stdlib`, Apache License, Version 2.0). The app shows no list of notices: this section and
+[NOTICE](./NOTICE) are the notices.
 
-Permafrost's Bitcoin library is ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp)
-0.34.1 (Apache License 2.0, [LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt)), whose source is
-carried unmodified in `app/src/bitcoin-kmp` and compiled with the app; no ACINQ binary is
-downloaded. The wrapper it calls for elliptic-curve operations, ACINQ's
-[secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) 0.26.0 (Apache License 2.0), is carried
-in `app/src/secp256k1` and built with the app, together with Bitcoin Core's
-[libsecp256k1](https://github.com/bitcoin-core/secp256k1) (MIT License,
-[LICENSE-MIT-libsecp256k1.txt](./LICENSE-MIT-libsecp256k1.txt)), whose source is there unmodified. The few pieces of
-vaultovich it still uses are carried in `domain/bitcoin/carried` under vaultovich's Apache License
-2.0 ([LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt), [NOTICE](./NOTICE)).
+Permafrost's Bitcoin layer comes from ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp)
+0.34.1 (Apache License 2.0, [LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt)). Its source is
+absorbed into `app/src/bitcoin-kmp`: pruned, changed for Permafrost and compiled with the app, and
+no ACINQ binary is downloaded. `app/src/bitcoin-kmp/ABSORBED.md` maps every file to its upstream
+path and records how it was changed.
+
+The wrapper for elliptic-curve operations comes from ACINQ's
+[secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) 0.26.0 (Apache License 2.0). It is absorbed
+into `app/src/secp256k1` and changed for Permafrost (`app/src/secp256k1/ABSORBED.md`). It is built
+with the app, together with Bitcoin Core's [libsecp256k1](https://github.com/bitcoin-core/secp256k1)
+(MIT License, [LICENSE-MIT-libsecp256k1.txt](./LICENSE-MIT-libsecp256k1.txt)), whose source is
+there unmodified. The few pieces of vaultovich the app still uses are carried in
+`domain/bitcoin/carried` under vaultovich's Apache License 2.0
+([LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt), [NOTICE](./NOTICE)).
 
 Permafrost's QR code encoder and decoder are ZXing's (release 3.5.4, by the
 ZXing authors), trimmed and changed for Permafrost, in
