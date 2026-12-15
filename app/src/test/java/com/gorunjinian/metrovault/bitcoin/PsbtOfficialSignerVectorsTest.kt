@@ -16,7 +16,7 @@ import org.junit.Test
 class PsbtOfficialSignerVectorsTest {
 
     private val master = DeterministicWallet.generate(
-        MnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
     private val scope = SingleSigSigningScope(KeyPath("m/84'/1'/0'"), ScriptType.P2WPKH)
 

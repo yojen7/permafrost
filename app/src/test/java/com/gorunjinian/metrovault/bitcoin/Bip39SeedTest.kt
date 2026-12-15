@@ -50,7 +50,7 @@ class Bip39SeedTest {
             val entropy = ByteArray(size).also(random::nextBytes)
             val indexes = Bip39Seed.indexes(entropy)
             assertEquals(size * 3 / 4, indexes.size)
-            assertEquals(MnemonicCode.toMnemonics(entropy), wordsOf(indexes))
+            assertEquals(fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy), wordsOf(indexes))
             assertArrayEquals(entropy, Bip39Seed.entropy(indexes))
         }
     }
@@ -63,7 +63,7 @@ class Bip39SeedTest {
             // Printable ASCII without a space at either end, or none
             val passphrase = if (i % 5 == 0) "" else String(CharArray(1 + random.nextInt(20)) { ('!' + random.nextInt(94)) })
             assertArrayEquals(
-                "case $i", MnemonicCode.toSeed(MnemonicCode.toMnemonics(entropy), passphrase),
+                "case $i", fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy), passphrase),
                 Bip39Seed.seed(entropy, passphrase.toCharArray())
             )
         }
@@ -108,7 +108,7 @@ class Bip39SeedTest {
             for (passphrase in listOf("", "TREZOR")) {
                 assertArrayEquals(
                     "sentence=$len passphrase='$passphrase'",
-                    MnemonicCode.toSeed(words, passphrase),
+                    fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(words, passphrase),
                     Bip39Seed.seed(entropy, passphrase.toCharArray()),
                 )
             }
@@ -157,9 +157,9 @@ class Bip39SeedTest {
 
     // ---- the last word ---------------------------------------------------------------------------
 
-    /** What Calculate last word computed before: every listed word that MnemonicCode.validate accepts last. */
+    /** What Calculate last word computed before: every listed word that fr.acinq.bitcoin.LegacyMnemonicCode.validate accepts last. */
     private fun referenceLastWords(first: List<String>): List<String> =
-        list.filter { runCatching { MnemonicCode.validate(first + it, list) }.isSuccess }
+        list.filter { runCatching { fr.acinq.bitcoin.LegacyMnemonicCode.validate(first + it, list) }.isSuccess }
 
     @Test
     fun `lastWords is the old brute force, 128 after 11 words and 8 after 23`() {

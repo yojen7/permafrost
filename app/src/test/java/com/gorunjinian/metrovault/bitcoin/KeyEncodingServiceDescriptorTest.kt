@@ -19,7 +19,7 @@ import org.junit.Test
  */
 class KeyEncodingServiceDescriptorTest {
 
-    private val seed = MnemonicCode.toSeed(
+    private val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
         ""
     )

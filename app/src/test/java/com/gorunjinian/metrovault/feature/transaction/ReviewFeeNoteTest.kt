@@ -55,7 +55,7 @@ class ReviewFeeNoteTest {
     }
 
     private val master = DeterministicWallet.generate(
-        MnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private val account = "m/84'/0'/0'"

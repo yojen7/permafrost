@@ -61,7 +61,7 @@ import org.junit.Test
 class SignWithinAccountTest {
 
     private val master = DeterministicWallet.generate(
-        MnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
 
@@ -109,7 +109,7 @@ class SignWithinAccountTest {
     }
 
     private val payee = DeterministicWallet.generate(
-        MnemonicCode.toSeed("zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong".split(" "), "")
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong".split(" "), "")
     ).derivePrivateKey(KeyPath("m/84'/0'/0'/0/9")).publicKey
 
     /** A P2WPKH spend of the key at [path], declared as [declared] (or not at all). */
@@ -254,7 +254,7 @@ class SignWithinAccountTest {
         val others = listOf(
             "legal winner thank year wave sausage worth useful legal winner thank yellow",
             "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
-        ).map { DeterministicWallet.generate(MnemonicCode.toSeed(it.split(" "), "")).derivePrivateKey(KeyPath("m/48'/0'/0'/2'/0/0")).publicKey }
+        ).map { DeterministicWallet.generate(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(it.split(" "), "")).derivePrivateKey(KeyPath("m/48'/0'/0'/2'/0/0")).publicKey }
         val path = "m/48'/0'/0'/2'/0/0"
         val witnessScript = Script.createMultiSigMofN(2, (others + key(path)).sortedBy { it.value.toHex() })
         val prevTx = prevTx(Script.pay2wsh(witnessScript))

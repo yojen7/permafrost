@@ -33,7 +33,7 @@ import org.junit.Test
 class SignPolicyTest {
 
     private val master = DeterministicWallet.generate(
-        MnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
     private val key = master.derivePrivateKey(KeyPath("m/84'/1'/0'/0/0")).privateKey
     private val stranger = DeterministicWallet.generate(ByteArray(32) { 7 }).privateKey

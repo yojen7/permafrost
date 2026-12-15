@@ -22,24 +22,17 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import kotlin.jvm.JvmStatic
 
-
-public object Pbkdf2 {
-
+/** Test-only reference for the legacy production PBKDF2 implementation. */
+object LegacyPbkdf2 {
     @JvmStatic
-    public fun withHmacSha512(password: ByteArray, salt: ByteArray, count: Int, dkLen: Int): ByteArray {
+    fun withHmacSha512(password: ByteArray, salt: ByteArray, count: Int, dkLen: Int): ByteArray {
         require(password.isNotEmpty()) { "password must not be empty" }
         require(salt.isNotEmpty()) { "salt must not be empty" }
-
-        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")
-            .generateSecret(
-                PBEKeySpec(
-                    password.toString(StandardCharsets.UTF_8).toCharArray(),
-                    salt,
-                    count,
-                    dkLen * 8
-                )
-            )
-            .encoded
+        val spec = PBEKeySpec(password.toString(StandardCharsets.UTF_8).toCharArray(), salt, count, dkLen * 8)
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
     }
-
 }

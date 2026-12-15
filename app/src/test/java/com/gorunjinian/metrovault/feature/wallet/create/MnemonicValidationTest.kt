@@ -82,7 +82,7 @@ class MnemonicValidationTest {
     fun droppedLastWordOfRandomMnemonicIsAlwaysRecovered() {
         repeat(3) {
             val entropy = ByteArray(16).also { Random.nextBytes(it) }
-            val mnemonic = MnemonicCode.toMnemonics(entropy)
+            val mnemonic = fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy)
             val prefix = mnemonic.dropLast(1)
 
             val candidates = possibleLastWords(prefix)

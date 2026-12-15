@@ -25,7 +25,7 @@ class MnemonicServiceWordCountTest {
             val entropy = ByteArray(count * 4 / 3).also { SecureRandom().nextBytes(it) }
             val indexes = Bip39Seed.indexes(entropy)
             assertEquals(count, indexes.size)
-            MnemonicCode.validate(indexes.map { MnemonicCode.englishWordlist[it] })
+            fr.acinq.bitcoin.LegacyMnemonicCode.validate(indexes.map { MnemonicCode.englishWordlist[it] })
             assertArrayEquals(entropy, Bip39Seed.entropy(indexes))
         }
     }

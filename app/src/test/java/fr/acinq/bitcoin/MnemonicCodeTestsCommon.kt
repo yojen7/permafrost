@@ -17,8 +17,8 @@
 
 package fr.acinq.bitcoin
 
-import fr.acinq.bitcoin.MnemonicCode.toMnemonics
-import fr.acinq.bitcoin.MnemonicCode.toSeed
+import fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics
+import fr.acinq.bitcoin.LegacyMnemonicCode.toSeed
 import fr.acinq.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.json.jsonArray
 import com.gorunjinian.metrovault.vendortest.json.jsonObject
@@ -27,8 +27,25 @@ import kotlin.random.Random
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertFails
+import com.gorunjinian.metrovault.vendortest.kotlintest.assertFalse
+import java.io.File
 
 class MnemonicCodeTestsCommon {
+    @Test
+    fun `legacy seed and mnemonic methods are absent from production`() {
+        val mnemonic = File("src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/MnemonicCode.kt").readText()
+        assertFalse(Regex("""\bfun\s+(?:validate|toMnemonics|toSeed)\b""").containsMatchIn(mnemonic))
+        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"))
+        val hits = roots.flatMap { root ->
+            root.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
+                file.readLines().mapIndexedNotNull { index, line ->
+                    if (line.substringBefore("//").contains("Pbkdf2")) "${file.path}:${index + 1}" else null
+                }
+            }
+        }
+        assertFalse(hits.isNotEmpty(), hits.joinToString("\n"))
+    }
+
     @Test
     fun `to seed`() {
         val mnemonics = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
@@ -86,7 +103,7 @@ class MnemonicCodeTestsCommon {
                 val entropy = ByteArray(length)
                 random.nextBytes(entropy)
                 val mnemonics = toMnemonics(entropy)
-                MnemonicCode.validate(mnemonics)
+                LegacyMnemonicCode.validate(mnemonics)
             }
         }
     }
@@ -101,7 +118,7 @@ class MnemonicCodeTestsCommon {
         )
         invalidMnemonics.map {
             assertFails {
-                MnemonicCode.validate(it)
+                LegacyMnemonicCode.validate(it)
             }
         }
     }

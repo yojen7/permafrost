@@ -35,7 +35,7 @@ import org.junit.Test
 class AddressOwnershipByScriptTest {
 
     private val abandon = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-    private fun master(words: String) = DeterministicWallet.generate(MnemonicCode.toSeed(words.split(" "), ""))
+    private fun master(words: String) = DeterministicWallet.generate(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(words.split(" "), ""))
     private val addressService = AddressService()
     private val range = 20
 

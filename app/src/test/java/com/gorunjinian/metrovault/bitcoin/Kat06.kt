@@ -32,7 +32,7 @@ import java.util.Base64
 internal object Kat06 {
 
     val master: DeterministicWallet.ExtendedPrivateKey = DeterministicWallet.generate(
-        MnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
     )
     val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private const val ACCOUNT_PATH = "m/84'/1'/0'"

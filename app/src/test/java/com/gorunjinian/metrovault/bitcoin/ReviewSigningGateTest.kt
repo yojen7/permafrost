@@ -31,7 +31,7 @@ import java.util.Base64
 class ReviewSigningGateTest {
 
     private val master = DeterministicWallet.generate(
-        MnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
 
     private val kat01 = psbt(

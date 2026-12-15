@@ -49,7 +49,7 @@ class ScanPayloadClassifierTest {
 
     // BIP-39 / BIP-84 test vector seed.
     private val words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" ")
-    private val master = DeterministicWallet.generate(MnemonicCode.toSeed(words, ""))
+    private val master = DeterministicWallet.generate(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(words, ""))
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private val fingerprintHex = "73c5da0a"
     private val mainnet = Block.LivenetGenesisBlock.hash

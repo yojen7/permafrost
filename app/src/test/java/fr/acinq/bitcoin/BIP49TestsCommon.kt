@@ -24,7 +24,7 @@ import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
 class BIP49TestsCommon {
     @Test
     fun `BIP49 reference tests`() {
-        val seed = MnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
         val master = DeterministicWallet.generate(seed)
         assertEquals(master.encode(DeterministicWallet.tprv), "tprv8ZgxMBicQKsPe5YMU9gHen4Ez3ApihUfykaqUorj9t6FDqy3nP6eoXiAo2ssvpAjoLroQxHqr3R5nE3a5dU3DHTjTgJDd7zrbniJr6nrCzd")
 

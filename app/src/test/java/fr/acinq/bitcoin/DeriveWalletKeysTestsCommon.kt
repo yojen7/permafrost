@@ -9,7 +9,7 @@ import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
 
 class DeriveWalletKeysTestsCommon {
     private val mnemonics = "gun please vital unable phone catalog explain raise erosion zoo truly exist"
-    private val seed = MnemonicCode.toSeed(mnemonics, "")
+    private val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(mnemonics, "")
     private val master = DeterministicWallet.generate(seed)
 
     @Test

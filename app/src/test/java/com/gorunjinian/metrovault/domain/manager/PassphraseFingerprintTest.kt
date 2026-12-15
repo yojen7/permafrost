@@ -25,7 +25,7 @@ class PassphraseFingerprintTest {
 
     /** The fingerprint of the seed of mnemonic + [passphrase], derived by bitcoin-kmp's own MnemonicCode. */
     private fun fingerprintOfSeed(passphrase: String): String? {
-        val seed = MnemonicCode.toSeed(mnemonic, passphrase)
+        val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(mnemonic, passphrase)
         return try {
             bitcoinService.fingerprint(seed)
         } finally {

@@ -32,7 +32,7 @@ import java.math.BigInteger
 class PsbtAnalyzerTotalsTest {
 
     private val master = DeterministicWallet.generate(
-        MnemonicCode.toSeed(
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
             ""
         )

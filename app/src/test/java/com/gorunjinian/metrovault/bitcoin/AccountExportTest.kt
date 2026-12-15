@@ -29,7 +29,7 @@ import org.junit.Test
 class AccountExportTest {
 
     private val k1 = KatKit.wallet("K1")
-    private val master = DeterministicWallet.generate(MnemonicCode.toSeed(k1.mnemonic.split(" "), k1.passphrase))
+    private val master = DeterministicWallet.generate(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(k1.mnemonic.split(" "), k1.passphrase))
     private val fingerprint = k1.fingerprint.toLong(16)
 
     private fun account(path: String) = master.derivePrivateKey(KeyPath(path)).extendedPublicKey

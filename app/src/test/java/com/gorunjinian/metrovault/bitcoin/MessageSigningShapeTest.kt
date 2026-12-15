@@ -45,7 +45,7 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 class MessageSigningShapeTest {
 
     private val master = DeterministicWallet.generate(
-        MnemonicCode.toSeed(
+        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
             ""
         )

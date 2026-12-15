@@ -79,7 +79,7 @@ class ImportWalletViewModelTest {
 
     /** The fingerprint of the test mnemonic with [passphrase], its seed derived by bitcoin-kmp's MnemonicCode. */
     private fun expected(passphrase: String) =
-        BitcoinService().fingerprint(MnemonicCode.toSeed(List(11) { "abandon" } + "about", passphrase))!!.uppercase()
+        BitcoinService().fingerprint(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(List(11) { "abandon" } + "about", passphrase))!!.uppercase()
 
     /** The test mnemonic's entropy, in hex. */
     private val abandonAbout = "00".repeat(16)

@@ -43,7 +43,7 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
  */
 class PsbtSignerPolicyTest {
 
-    private val seed = MnemonicCode.toSeed(
+    private val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
         ""
     )

@@ -190,7 +190,7 @@ class KatKnownAnswerTest {
         for ((byte, mnemonics) in vectors) {
             for ((size, mnemonic) in listOf(16, 24, 32).zip(mnemonics)) {
                 val entropy = ByteArray(size) { byte.toInt(16).toByte() }
-                assertEquals("$byte x $size", mnemonic, MnemonicCode.toMnemonics(entropy).joinToString(" "))
+                assertEquals("$byte x $size", mnemonic, fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy).joinToString(" "))
             }
         }
     }
