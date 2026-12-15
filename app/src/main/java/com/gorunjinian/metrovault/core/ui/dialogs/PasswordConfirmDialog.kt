@@ -61,18 +61,10 @@ class PasswordConfirmDialog(
         if (body.busy || password.length() == 0) return
         val typed = password.chars()
         password.wipe()
-        // A cancelled scope starts nothing (Scope.launch): the block below would never zero it
-        if (!scope.job.isActive) {
-            typed.fill('\u0000')
-            return
-        }
-        busy(true)
-        scope.launch {
-            val right = try {
-                check(typed)
-            } finally {
-                typed.fill('\u0000')
-            }
+        scope.launch(onEnd = { typed.fill('\u0000') }) {
+            if (body.busy) return@launch
+            busy(true)
+            val right = check(typed)
             val done = if (!right) context.getString(R.string.confirm_password_wrong)
             else if (confirmed()) null
             else failure

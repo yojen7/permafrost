@@ -13,8 +13,10 @@ import com.gorunjinian.metrovault.core.storage.UnsupportedReason
 import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.storage.Vault.SetupResult
 import com.gorunjinian.metrovault.core.storage.Vault.UnlockResult
+import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.domain.Wallet
 import java.nio.CharBuffer
+import java.util.concurrent.atomic.AtomicReference
 
 /** The shortest app password setup takes, for every one of the three. */
 const val MIN_PASSWORD_LENGTH = 8
@@ -155,24 +157,26 @@ class AuthViewModel(
      * The vault zeroes [password]; so does this, should the work never start.
      */
     private fun unlock(password: CharArray) {
-        // A cancelled scope starts nothing (Scope.launch): the block below would never zero it
-        if (!scope.job.isActive) {
-            password.fill('\u0000')
-            return
-        }
         // Read when the user acts, on the main thread: if the app is locked
         // from here on, the unlock opens no session
         val generation = vault.sessions.generation()
-        scope.launch {
+        val opened = AtomicReference<VaultSession?>()
+        var handedToUi = false
+        scope.launch(onEnd = {
+            password.fill('\u0000')
+            if (!handedToUi) opened.get()?.let(vault.sessions::close)
+        }) {
+            if (_unlockState.value.isAuthenticating) return@launch
             _unlockState.update { it.copy(isAuthenticating = true, errorMessage = "") }
-            val result = try {
-                withContext(Dispatch.background) { vault.unlock(password, generation) }
-            } finally {
-                password.fill('\u0000')
+            val result = withContext(Dispatch.background) {
+                vault.unlock(password, generation).also { r ->
+                    if (r is UnlockResult.Opened) opened.set(r.session)
+                }
             }
             val error = when (result) {
                 is UnlockResult.Opened -> {
                     if (withContext(Dispatch.background) { loadWallets() }) {
+                        handedToUi = true
                         onEvent(AuthEvent.UnlockSuccess)
                         return@launch
                     }
@@ -273,26 +277,25 @@ class AuthViewModel(
             _setupState.update { it.copy(errorMessage = error) }
             return
         }
-        // A cancelled scope starts nothing (Scope.launch): the block below would never zero them
-        if (!scope.job.isActive) {
-            handed.forEach { it.fill('\u0000') }
-            return
-        }
-
         // Before the first prompt: a lock from here on opens no session
         val generation = vault.sessions.generation()
-        scope.launch {
+        val opened = AtomicReference<VaultSession?>()
+        var handedToUi = false
+        scope.launch(onEnd = {
+            handed.forEach { it.fill('\u0000') }
+            if (!handedToUi) opened.get()?.let(vault.sessions::close)
+        }) {
+            if (_setupState.value.isProcessing) return@launch
             _setupState.update { it.copy(isProcessing = true, errorMessage = "") }
-            val result = try {
-                withContext(Dispatch.background) {
-                    vault.setUp(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }, generation)
+            val result = withContext(Dispatch.background) {
+                vault.setUp(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }, generation).also { r ->
+                    if (r is SetupResult.Done) opened.set(r.session)
                 }
-            } finally {
-                handed.forEach { it.fill('\u0000') }
             }
             val message = when (result) {
                 is SetupResult.Done -> {
                     withContext(Dispatch.background) { loadWallets() }
+                    handedToUi = true
                     onEvent(AuthEvent.SetupComplete)
                     ""
                 }

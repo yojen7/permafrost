@@ -138,26 +138,19 @@ class ChangePasswordDialog(
             error = refused
             return
         }
-        // A cancelled scope starts nothing (Scope.launch): the block below would never zero them
-        if (!scope.job.isActive) {
+        scope.launch(onEnd = {
             old.fill('\u0000')
             new.fill('\u0000')
-            return
-        }
-        // The keyboard goes before the vault asks for the screen lock, as on Setup and Unlock. Left
-        // up, it is still the dialog's when the system's prompt takes the input, and hides only
-        // then: its Back callback in this app is never taken away (the input method's request
-        // reaches the prompt's process instead), and when the dialog closes it lands on the
-        // activity's window, above the app's own, so Back does nothing until the top bar's arrow
-        body.hideKeyboard()
-        busy(true)
-        scope.launch {
-            val failed = try {
-                changePasswordError(change(old, new))
-            } finally {
-                old.fill('\u0000')
-                new.fill('\u0000')
-            }
+        }) {
+            if (busy) return@launch
+            // The keyboard goes before the vault asks for the screen lock, as on Setup and Unlock. Left
+            // up, it is still the dialog's when the system's prompt takes the input, and hides only
+            // then: its Back callback in this app is never taken away (the input method's request
+            // reaches the prompt's process instead), and when the dialog closes it lands on the
+            // activity's window, above the app's own, so Back does nothing until the top bar's arrow
+            body.hideKeyboard()
+            busy(true)
+            val failed = changePasswordError(change(old, new))
             if (failed == null) {
                 dismiss()
                 Toast.makeText(context, R.string.password_changed, Toast.LENGTH_SHORT).show()

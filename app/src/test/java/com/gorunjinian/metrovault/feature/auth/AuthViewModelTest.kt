@@ -1,6 +1,8 @@
 package com.gorunjinian.metrovault.feature.auth
 
 import com.gorunjinian.metrovault.core.run.CrashRule
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.TestLoop
 import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.CredentialPrompt
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.AuthEvent
@@ -211,5 +213,112 @@ class AuthViewModelTest {
 
         assertEquals(listOf<AuthEvent>(AuthEvent.DataWiped), events)
         assertFalse(t.file.exists())
+    }
+
+    // ---- task 5 H1 (queued launch inside a running step) and task 2 L6 (cancelled unlock/setup) ----
+
+    @Test
+    fun `unlock launched from inside a running step passes the real password when active and zeroes when cancelled`() {
+        vault()
+
+        // Active: queued behind an outer step on mainImmediate, runs once the outer step ends
+        val activeLoop = TestLoop(immediate = true)
+        val activeScope = Scope(activeLoop)
+        val activeModel = AuthViewModel(t.vault, { true }, activeScope) { events += it }
+        val pw = MAIN.toCharArray()
+        activeScope.launch {
+            activeModel.unlockWithPassword(pw)
+            assertFalse("must not be zeroed while queued behind the running step", pw.zeroed())
+        }
+        activeLoop.runUntil { !activeScope.job.hasChildren }
+        assertTrue("zeroed once unlock finished", pw.zeroed())
+        assertEquals(listOf<AuthEvent>(AuthEvent.UnlockSuccess), events)
+        assertNotNull(t.sessions.current())
+
+        // Cancelled before the queued step starts: never runs PBKDF2, still zeroes the array
+        t.sessions.close()
+        t.resetCounts()
+        events.clear()
+        val cancelLoop = TestLoop(immediate = true)
+        val cancelScope = Scope(cancelLoop)
+        val cancelModel = AuthViewModel(t.vault, { true }, cancelScope) { events += it }
+        val cancelledPw = MAIN.toCharArray()
+        cancelScope.launch {
+            cancelModel.unlockWithPassword(cancelledPw)
+            cancelScope.cancel()
+        }
+        cancelLoop.runUntilIdle()
+        assertTrue("zeroed even though the queued block never started", cancelledPw.zeroed())
+        assertEquals(0, t.pbkdf2Calls.get())
+        assertEquals(emptyList<AuthEvent>(), events)
+    }
+
+    @Test
+    fun `setup launched from inside a running step passes real passwords when active and zeroes when cancelled`() {
+        // Cancelled before the queued step starts
+        val cancelLoop = TestLoop(immediate = true)
+        val cancelScope = Scope(cancelLoop)
+        val cancelModel = AuthViewModel(t.vault, { true }, cancelScope) { events += it }
+        cancelModel.setUseDecoy(true)
+        val cancelled = listOf(MAIN, MAIN, DECOY, DECOY, "", "").map { it.toCharArray() }
+        cancelScope.launch {
+            cancelModel.setupPassword(cancelled[0], cancelled[1], cancelled[2], cancelled[3], cancelled[4], cancelled[5])
+            cancelScope.cancel()
+        }
+        cancelLoop.runUntilIdle()
+        assertTrue("all six arrays zeroed even though queued setup never started", cancelled.all { it.zeroed() })
+        assertEquals(0, t.pbkdf2Calls.get())
+        assertFalse(t.file.exists())
+
+        // Active: runs after outer step ends and creates a real vault
+        val activeLoop = TestLoop(immediate = true)
+        val activeScope = Scope(activeLoop)
+        val activeModel = AuthViewModel(t.vault, { true }, activeScope) { events += it }
+        val active = listOf(MAIN, MAIN, "", "", "", "").map { it.toCharArray() }
+        activeScope.launch {
+            activeModel.setupPassword(active[0], active[1], active[2], active[3], active[4], active[5])
+            assertFalse("main password stays intact until queued setup runs", active[0].zeroed())
+        }
+        activeLoop.runUntil { !activeScope.job.hasChildren }
+        assertTrue(active.all { it.zeroed() })
+        assertEquals(listOf<AuthEvent>(AuthEvent.SetupComplete), events)
+        assertNotNull(t.slotOf(MAIN))
+    }
+
+    @Test
+    fun `an unlock whose scope is cancelled while finishing closes the session it opened`() {
+        vault()
+        val loop = TestLoop(immediate = true)
+        val scope = Scope(loop)
+        val m = AuthViewModel(t.vault, { true }, scope) { events += it }
+        // Cancel the screen's scope (not sessions.close()) during device-key finish so vault.unlock
+        // still succeeds and opens a session before returning into the cancelled withContext
+        t.key.onFinish = { scope.cancel() }
+        val pw = MAIN.toCharArray()
+        m.unlockWithPassword(pw)
+        loop.runUntil { !scope.job.hasChildren }
+        t.key.onFinish = null
+
+        assertTrue(pw.zeroed())
+        assertEquals("UnlockSuccess must not fire", emptyList<AuthEvent>(), events)
+        assertEquals("session opened for a cancelled unlock must be closed", null, t.sessions.current())
+        assertFalse(t.sessions.isActive.value)
+    }
+
+    @Test
+    fun `a setup whose scope is cancelled while finishing closes the session it opened`() {
+        val loop = TestLoop(immediate = true)
+        val scope = Scope(loop)
+        val m = AuthViewModel(t.vault, { true }, scope) { events += it }
+        t.key.onFinish = { scope.cancel() }
+        val typed = listOf(MAIN, MAIN).map { it.toCharArray() }
+        m.setupPassword(typed[0], typed[1], none, none, none, none)
+        loop.runUntil { !scope.job.hasChildren }
+        t.key.onFinish = null
+
+        assertTrue(typed.all { it.zeroed() })
+        assertEquals("SetupComplete must not fire", emptyList<AuthEvent>(), events)
+        assertEquals("session opened for a cancelled setup must be closed", null, t.sessions.current())
+        assertFalse(t.sessions.isActive.value)
     }
 }

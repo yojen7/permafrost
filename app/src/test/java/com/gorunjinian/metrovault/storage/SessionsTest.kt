@@ -151,4 +151,31 @@ class SessionsTest {
         assertEquals(2, activeChecks) // true on first open, false on close
         assertEquals(2, endedChecks)  // 1 on replace, 2 on close
     }
+
+    @Test
+    fun `closing a specific session ends it when current and leaves a newer session untouched`() {
+        val first = Recorder()
+        assertTrue(sessions.open(first, sessions.generation()))
+        var told = 0
+        sessions.onClose { told++ }
+        val genBefore = sessions.generation()
+
+        sessions.close(first)
+        assertTrue(first.closed)
+        assertNull(sessions.current())
+        assertFalse(sessions.isActive.value)
+        assertEquals(genBefore + 1, sessions.generation())
+        assertEquals(1, told)
+
+        // Closing an older session after a newer one opened leaves the newer one open
+        val newer = Recorder()
+        assertTrue(sessions.open(newer, sessions.generation()))
+        val stale = Recorder()
+        sessions.close(stale)
+        assertTrue(stale.closed)
+        assertSame(newer, sessions.current())
+        assertFalse(newer.closed)
+        assertTrue(sessions.isActive.value)
+        assertEquals(1, told)
+    }
 }

@@ -614,4 +614,49 @@ class RuntimeTest {
         assertTrue(log.contains("child2 finally"))
         assertTrue(log.contains("sibling finally"))
     }
+
+    @Test
+    fun `launch onEnd runs once on normal completion, exception, already-cancelled scope, and queued cancellation`() {
+        val loop = TestLoop(immediate = true)
+        val failures = ArrayList<Throwable>()
+        val scope = Scope(loop) { failures += it }
+
+        // Normal completion
+        var normalEnds = 0
+        scope.launch(onEnd = { normalEnds++ }) { log += "normal" }
+        assertEquals(1, normalEnds)
+
+        // Uncaught exception
+        var failEnds = 0
+        scope.launch(onEnd = { failEnds++ }) { throw IllegalStateException("boom") }
+        assertEquals(1, failEnds)
+        assertEquals(1, failures.size)
+
+        // Queued inside a running step, left active
+        var queuedActiveEnds = 0
+        var sawActive = false
+        scope.launch {
+            scope.launch(onEnd = { queuedActiveEnds++ }) { sawActive = true }
+            assertEquals("not ended before queued step runs", 0, queuedActiveEnds)
+        }
+        assertTrue(sawActive)
+        assertEquals(1, queuedActiveEnds)
+
+        // Queued inside a running step, cancelled before the queued step starts
+        var queuedCancelledEnds = 0
+        var queuedCancelledRan = false
+        scope.launch {
+            scope.launch(onEnd = { queuedCancelledEnds++ }) { queuedCancelledRan = true }
+            scope.cancel()
+        }
+        assertFalse("block never ran", queuedCancelledRan)
+        assertEquals("onEnd still ran once", 1, queuedCancelledEnds)
+
+        // Already-cancelled scope
+        var lateEnds = 0
+        var lateRan = false
+        scope.launch(onEnd = { lateEnds++ }) { lateRan = true }
+        assertFalse(lateRan)
+        assertEquals(1, lateEnds)
+    }
 }

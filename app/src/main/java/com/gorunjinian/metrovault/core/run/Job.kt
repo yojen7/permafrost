@@ -115,10 +115,21 @@ class Scope(private val dispatcher: Dispatcher, private val onFailure: (Throwabl
      * immediate dispatcher, on the main thread), the block runs before this returns, up to where it
      * first suspends; inside another step it runs once that step has suspended or ended. A scope
      * that is cancelled starts nothing: the block never runs.
+     *
+     * [onEnd], when given, runs exactly once when the launch finishes — whether [block] ended,
+     * threw, was cancelled before starting, or never ran because this scope was already cancelled.
      */
-    fun launch(dispatcher: Dispatcher = this.dispatcher, block: suspend () -> Unit): Job {
+    fun launch(
+        dispatcher: Dispatcher = this.dispatcher,
+        onEnd: (() -> Unit)? = null,
+        block: suspend () -> Unit,
+    ): Job {
         val job = this.job.child()
-        val end = Launched(dispatcher + job, job, onFailure)
+        val end = Launched(dispatcher + job, job, onFailure, onEnd)
+        if (!job.isActive) {
+            end.resumeWith(Result.failure(job.cancellation()!!))
+            return job
+        }
         continueWith(block.createCoroutineUnintercepted(end), Result.success(Unit), cancellable = true)
         return job
     }
@@ -131,9 +142,15 @@ private class Launched(
     override val context: CoroutineContext,
     private val job: Job,
     private val onFailure: (Throwable) -> Unit,
+    private val onEnd: (() -> Unit)?,
 ) : Continuation<Unit> {
     override fun resumeWith(result: Result<Unit>) {
         job.end()
+        try {
+            onEnd?.invoke()
+        } catch (e: Throwable) {
+            onFailure(e)
+        }
         val failure = result.exceptionOrNull()
         if (failure != null && failure !is CancellationException) onFailure(failure)
     }

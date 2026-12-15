@@ -517,4 +517,55 @@ class ImportWalletViewModelTest {
         bgLoop.runUntil { importedThread != null }
         assertSame(mainThread, importedThread)
     }
+
+    @Test
+    fun `an import launched from inside a running step receives real secrets when active and zeroes when cancelled`() {
+        // A BIP-39 vector whose entropy is not zero (7f x 16)
+        model.goToNextStep()
+        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model::addWord)
+        model.goToNextStep()
+        model.setUseBip39Passphrase(true)
+
+        // Active: queued behind an outer step on mainImmediate
+        val activePass = chars("two words")
+        val activeConfirm = chars("two words")
+        scope.value.launch {
+            model.importWallet({ activePass }, { activeConfirm })
+            assertTrue("confirmation is zeroed right after compare", activeConfirm.zeroed())
+            assertFalse("passphrase stays intact while import is queued", activePass.zeroed())
+        }
+        assertEquals("7f".repeat(16), imports.single().entropy)
+        assertEquals("two words", imports.single().passphrase)
+        result.complete(success)
+        assertTrue(activePass.zeroed())
+        assertTrue(given.single().first.zeroed() && given.single().second.zeroed())
+
+        // Cancelled before the queued step starts: never runs create, still zeroes passphrase
+        val cancelLoop = TestLoop(immediate = true)
+        val cancelScope = Scope(cancelLoop)
+        val cancelImports = ArrayList<Import>()
+        val cancelModel = ImportWalletViewModel(
+            fingerprintOf = { _, _ -> null },
+            create = { entropy, path, passphrase, account ->
+                cancelImports += Import(entropy.joinToString("") { "%02x".format(it) }, path, String(passphrase), account)
+                success
+            },
+            scope = lazy { cancelScope },
+        )
+        cancelModel.goToNextStep()
+        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(cancelModel::addWord)
+        cancelModel.goToNextStep()
+        cancelModel.setUseBip39Passphrase(true)
+
+        val cancelledPass = chars("two words")
+        val cancelledConfirm = chars("two words")
+        cancelScope.launch {
+            cancelModel.importWallet({ cancelledPass }, { cancelledConfirm })
+            cancelModel.close()
+        }
+        cancelLoop.runUntilIdle()
+        assertTrue("passphrase zeroed even though queued import never started", cancelledPass.zeroed())
+        assertTrue(cancelledConfirm.zeroed())
+        assertTrue(cancelImports.isEmpty())
+    }
 }

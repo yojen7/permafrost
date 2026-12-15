@@ -257,23 +257,20 @@ class ImportWalletViewModel internal constructor(
             again.fill('\u0000')
         }
         val entropy = if (passphraseError == null) seed.entropy() else null
-        if (entropy == null || !scope.job.isActive) {
-            // Refused, or the screen has gone and nothing will run: nothing takes the arrays
+        if (entropy == null) {
+            // Refused: nothing takes the arrays
             typed.fill('\u0000')
-            entropy?.fill(0)
             if (passphraseError != null) _uiState.update { it.copy(errorMessage = passphraseError) }
             return
         }
 
-        _uiState.update { it.copy(errorMessage = "", isImportingWallet = true) }
-
-        scope.launch {
-            val result = try {
-                create(entropy, DerivationPaths.forNetwork(state.isTestnet), typed, state.accountNumber)
-            } finally {
-                entropy.fill(0)
-                typed.fill('\u0000')
-            }
+        scope.launch(onEnd = {
+            entropy.fill(0)
+            typed.fill('\u0000')
+        }) {
+            if (_uiState.value.isImportingWallet) return@launch
+            _uiState.update { it.copy(errorMessage = "", isImportingWallet = true) }
+            val result = create(entropy, DerivationPaths.forNetwork(state.isTestnet), typed, state.accountNumber)
             // The screen has gone meanwhile: nothing more is shown, and nothing moves
             ensureActive()
             _uiState.update { it.copy(isImportingWallet = false) }

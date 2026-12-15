@@ -79,6 +79,26 @@ class Sessions {
         listeners.forEach { it() }
     }
 
+    /**
+     * Closes [session], and ends it as the open session if it is still the current one (leaving any
+     * newer session untouched).
+     */
+    fun close(session: VaultSession) {
+        val wasCurrent: Boolean
+        synchronized(lock) {
+            wasCurrent = current === session
+            if (wasCurrent) {
+                generation++
+                current = null
+                endedCount++
+                version++
+            }
+        }
+        if (wasCurrent) publish()
+        session.close()
+        if (wasCurrent) listeners.forEach { it() }
+    }
+
     /** Writes [isActive] and [ended] after releasing [lock], retrying if a concurrent change raced it. */
     private fun publish() {
         while (true) {
