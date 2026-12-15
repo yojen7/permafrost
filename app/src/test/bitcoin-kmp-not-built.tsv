@@ -8,10 +8,16 @@
 #                       test fails on an assertion instead
 #   swallowed-passes    the same, in a test that expects "false": it passes, for the wrong reason
 #                       where it reaches the module (reject invalid signature: its ECDSA half is sound)
+#   unavailable:<method> the wrapper throws "Secp256k1.<method> is not available in Permafrost":
+#                       a native function removed because no app or bitcoin-kmp runtime path reaches it
 #   low-r-fails       the test fixes a plain-RFC6979 signature or a hash containing one, so it fails
 #                       its old assertion now that signing grinds for low R; BitcoinKmpLowRTest and
 #                       LowRGrindingTest pin the new signatures independently
 # One test a line: outcome, class, method, separated by tabs.
+unavailable:pubKeyNegate	fr.acinq.bitcoin.CryptoTestsCommon	create invalid public key
+unavailable:privKeyNegate	fr.acinq.bitcoin.TaprootTestsCommon	create pay-to-script transactions on signet
+unavailable:privKeyNegate	fr.acinq.bitcoin.TaprootTestsCommon	send to and spend from taproot addresses
+unavailable:privKeyNegate	fr.acinq.bitcoin.DeterministicWalletTestsCommon	recover parent private key chain from master public key and child private key
 low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	sign and verify signatures
 low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	generate deterministic signatures
 low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- secp256k1 test
@@ -28,11 +34,9 @@ not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tap
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate large ordinals transaction
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 1
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 2
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	create pay-to-script transactions on signet
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate huge transaction
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	use OP_CHECKSIGADD to implement multisig
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-script transactions -- OP_CHECKSIGADD 1
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	send to and spend from taproot addresses
 not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	secret nonces are single use
 not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	taproot signing returns left when secret nonce is reused
 not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	swap-in-potentiam example with musig2 and taproot
@@ -47,8 +51,8 @@ swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate signa
 swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate nonces
 swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	sign
 swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	tweak tests
-not-built:Schnorr signature	fr.acinq.bitcoin.psbt.PsbtTestsCommon	update and sign BIP86 transactions
-not-built:Schnorr signature	fr.acinq.bitcoin.psbt.PsbtTestsCommon	build and sign a BIP86 psbt
-not-built:Schnorr signature	fr.acinq.bitcoin.psbt.PsbtTestsCommon	sign a taproot input that explicitly requests SIGHASH_DEFAULT
+unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	update and sign BIP86 transactions
+unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	build and sign a BIP86 psbt
+unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	sign a taproot input that explicitly requests SIGHASH_DEFAULT
 not-built:Schnorr signature	fr.acinq.bitcoin.reference.BIP341TestsCommon	BIP341 reference tests -- key path spending
 not-built:Schnorr signature	fr.acinq.bitcoin.reference.TapscriptCoreTestsCommon	tapscript tests

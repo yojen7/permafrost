@@ -18,8 +18,9 @@ import java.io.File
  * a module that came back, or a test that stopped reaching one, would show here.
  *
  * Which tests reach such a module was found by recording, in a build made for that only, every
- * call of a wrapper method of those modules with the test it came from, and seven tests with
- * fixed pre-grinding signatures: these 40 tests, and no other test of bitcoin-kmp's.
+ * call of a wrapper method of those modules with the test it came from, seven tests of native
+ * functions removed as unreachable, and seven tests with fixed pre-grinding signatures: these 42
+ * tests, and no other test of bitcoin-kmp's.
  */
 class BitcoinKmpModulesNotBuiltTest {
 
@@ -33,14 +34,14 @@ class BitcoinKmpModulesNotBuiltTest {
 
     @Test
     fun `the list is 34 tests of bitcoin-kmp, each once`() {
-        assertEquals(40, listed.size)
-        assertEquals(40, listed.map { it.className to it.method }.toSet().size)
+        assertEquals(42, listed.size)
+        assertEquals(42, listed.map { it.className to it.method }.toSet().size)
         assertTrue(listed.all { it.className.startsWith("fr.acinq.bitcoin.") })
         assertEquals(
             mapOf(
-                "not-built:ECDH" to 1, "not-built:recovery" to 1, "not-built:Schnorr signature" to 15,
+                "not-built:ECDH" to 1, "not-built:recovery" to 1, "not-built:Schnorr signature" to 10,
                 "not-built:MuSig" to 10, "swallowed-fails" to 5, "swallowed-passes" to 1,
-                "low-r-fails" to 7,
+                "unavailable:pubKeyNegate" to 1, "unavailable:privKeyNegate" to 6, "low-r-fails" to 7,
             ),
             listed.groupingBy { it.outcome }.eachCount(),
         )
@@ -67,6 +68,13 @@ class BitcoinKmpModulesNotBuiltTest {
                     if (thrown !is AssertionError) wrong += "$name: expected a failed assertion, got $thrown"
                 test.outcome.startsWith("not-built:") -> {
                     val expected = "libsecp256k1's ${test.outcome.removePrefix("not-built:")} module is not built into Permafrost"
+                    val causes = generateSequence(thrown) { it.cause }.toList()
+                    if (causes.none { it is Secp256k1Exception && it.message == expected }) {
+                        wrong += "$name: expected Secp256k1Exception \"$expected\", got $thrown"
+                    }
+                }
+                test.outcome.startsWith("unavailable:") -> {
+                    val expected = "Secp256k1.${test.outcome.removePrefix("unavailable:")} is not available in Permafrost"
                     val causes = generateSequence(thrown) { it.cause }.toList()
                     if (causes.none { it is Secp256k1Exception && it.message == expected }) {
                         wrong += "$name: expected Secp256k1Exception \"$expected\", got $thrown"

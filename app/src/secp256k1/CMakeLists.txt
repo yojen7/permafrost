@@ -83,13 +83,6 @@ if(NOT ANDROID)
     )
 endif()
 
-# The glue is told which modules are not there: its JNI functions for them throw (MODULE_NOT_BUILT).
-foreach(module ECDH RECOVERY MUSIG SCHNORRSIG)
-    if(NOT SECP256K1_ENABLE_MODULE_${module})
-        target_compile_definitions( secp256k1-jni PRIVATE PF_SECP256K1_NO_${module}=1 )
-    endif()
-endforeach()
-
 target_link_libraries( secp256k1-jni
     secp256k1
 )

@@ -1,7 +1,8 @@
 // secp256k1-kmp 0.26.0's Secp256k1Test (tests/src/commonTest, commit 9f6c8564), Apache License 2.0.
 // Changed for Permafrost by yojen7, 2026: it runs under JUnit 4, so `import kotlin.test.*` became
 // the import of org.junit.Test, and kotlin.test's assertions are the ones in KotlinTestAssertions.kt.
-// Nothing else differs from the release's file.
+// Signing tests cover low-R grinding, and tests of operations the app does not reach require a
+// clear Secp256k1Exception instead of calling their removed native functions.
 package fr.acinq.secp256k1
 
 import kotlin.random.Random
@@ -15,6 +16,11 @@ class Secp256k1Test {
         val buffer = ByteArray(length)
         random.nextBytes(buffer)
         return buffer
+    }
+
+    private fun assertUnavailable(operation: String, block: () -> Unit) {
+        val thrown = assertFailsWith<Secp256k1Exception>(block)
+        assertEquals("Secp256k1.$operation is not available in Permafrost", thrown.message)
     }
 
     @Test
@@ -59,27 +65,8 @@ class Secp256k1Test {
 
     @Test
     fun negatePublicKey() {
-        val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
-        val pub = Secp256k1.pubkeyCreate(priv)
-        assertEquals(
-            "04C591A8FF19AC9C4E4E5793673B83123437E975285E7B442F4EE2654DFFCA5E2D2103ED494718C697AC9AEBCFD19612E224DB46661011863ED2FC54E71861E2A6",
-            Hex.encode(pub).uppercase(),
-        )
-        assertEquals(
-            "02C591A8FF19AC9C4E4E5793673B83123437E975285E7B442F4EE2654DFFCA5E2D",
-            Hex.encode(Secp256k1.pubKeyCompress(pub)).uppercase()
-        )
-        val npub = Secp256k1.pubKeyNegate(pub)
-        assertEquals(
-            "04C591A8FF19AC9C4E4E5793673B83123437E975285E7B442F4EE2654DFFCA5E2DDEFC12B6B8E73968536514302E69ED1DDB24B999EFEE79C12D03AB17E79E1989",
-            Hex.encode(npub).uppercase(),
-        )
-        assertEquals(
-            "03C591A8FF19AC9C4E4E5793673B83123437E975285E7B442F4EE2654DFFCA5E2D",
-            Hex.encode(Secp256k1.pubKeyCompress(npub)).uppercase()
-        )
-        val nnpub = Secp256k1.pubKeyNegate(npub)
-        assertContentEquals(pub, nnpub)
+        val pub = Secp256k1.pubkeyCreate(Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase()))
+        assertUnavailable("pubKeyNegate") { Secp256k1.pubKeyNegate(pub) }
     }
 
     @Test
@@ -313,13 +300,7 @@ class Secp256k1Test {
     @Test
     fun negatePrivateKey() {
         val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
-        val npriv = Secp256k1.privKeyNegate(priv)
-        assertEquals(
-            "981A9A7DD677A622518DA068D66D5F824E5F22F084B8A0E2F195B5662F300C11",
-            Hex.encode(npriv).uppercase(),
-        )
-        val nnpriv: ByteArray = Secp256k1.privKeyNegate(npriv)
-        assertContentEquals(priv, nnpriv)
+        assertUnavailable("privKeyNegate") { Secp256k1.privKeyNegate(priv) }
     }
 
     @Test
@@ -337,33 +318,21 @@ class Secp256k1Test {
     fun multiplyPrivateKeyWithTweak() {
         val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
         val tweak = Hex.decode("3982F19BEF1615BCCFBB05E321C10E1D4CBA3DF0E841C2E41EEB6016347653C3".lowercase())
-        val tweakedPriv = Secp256k1.privKeyTweakMul(priv, tweak)
-        assertEquals(
-            "97F8184235F101550F3C71C927507651BD3F1CDB4A5A33B8986ACF0DEE20FFFC",
-            Hex.encode(tweakedPriv).uppercase(),
-        )
+        assertUnavailable("privKeyTweakMul") { Secp256k1.privKeyTweakMul(priv, tweak) }
     }
 
     @Test
     fun addTweakToPublicKey() {
         val pub = Hex.decode("040A629506E1B65CD9D2E0BA9C75DF9C4FED0DB16DC9625ED14397F0AFC836FAE595DC53F8B0EFE61E703075BD9B143BAC75EC0E19F82A2208CAEB32BE53414C40".lowercase())
         val tweak = Hex.decode("3982F19BEF1615BCCFBB05E321C10E1D4CBA3DF0E841C2E41EEB6016347653C3".lowercase())
-        val tweakedPub = Secp256k1.pubKeyTweakAdd(pub, tweak)
-        assertEquals(
-            "0411C6790F4B663CCE607BAAE08C43557EDC1A4D11D88DFCB3D841D0C6A941AF525A268E2A863C148555C48FB5FBA368E88718A46E205FABC3DBA2CCFFAB0796EF",
-            Hex.encode(tweakedPub).uppercase(),
-        )
+        assertUnavailable("pubKeyTweakAdd") { Secp256k1.pubKeyTweakAdd(pub, tweak) }
     }
 
     @Test
     fun multiplyPublicKeyWithTweak() {
         val pub = Hex.decode("040A629506E1B65CD9D2E0BA9C75DF9C4FED0DB16DC9625ED14397F0AFC836FAE595DC53F8B0EFE61E703075BD9B143BAC75EC0E19F82A2208CAEB32BE53414C40".lowercase())
         val tweak = Hex.decode("3982F19BEF1615BCCFBB05E321C10E1D4CBA3DF0E841C2E41EEB6016347653C3".lowercase())
-        val tweakedPub = Secp256k1.pubKeyTweakMul(pub, tweak)
-        assertEquals(
-            "04E0FE6FE55EBCA626B98A807F6CAF654139E14E5E3698F01A9A658E21DC1D2791EC060D4F412A794D5370F672BC94B722640B5F76914151CFCA6E712CA48CC589",
-            Hex.encode(tweakedPub).uppercase(),
-        )
+        assertUnavailable("pubKeyTweakMul") { Secp256k1.pubKeyTweakMul(pub, tweak) }
     }
 
     @Test
