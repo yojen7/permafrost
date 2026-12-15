@@ -7,6 +7,7 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.ByteVector32
+import fr.acinq.bitcoin.Crypto
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.MnemonicCode
@@ -209,6 +210,12 @@ class PsbtSignerSignatureCheckTest {
     @Test
     fun aSignerThatReturnsNoSignatureIsRefused() {
         assertNothingReleased("no signature", signKat06(faultySigner { _, _, _, _ -> null }))
+    }
+
+    @Test
+    fun theLibraryVerificationFailureUsesTheSameRefusal() {
+        val result = signKat06 { _, _, _ -> throw Crypto.SignatureVerificationException() }
+        assertNothingReleased("library self-verification", result)
     }
 
     // ==================== Several inputs: all or nothing ====================

@@ -106,7 +106,12 @@ internal object PsbtSigner {
         var signed = psbt
         keys.forEachIndexed { index, key ->
             SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
-            signed = when (val result = signInput(signed, key, index)) {
+            val result = try {
+                signInput(signed, key, index)
+            } catch (_: Crypto.SignatureVerificationException) {
+                return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.SignatureNotVerified(index))))
+            }
+            signed = when (result) {
                 is Either.Right -> result.value.psbt
                 is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))
             }

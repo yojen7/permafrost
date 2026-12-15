@@ -23,6 +23,8 @@ import fr.acinq.secp256k1.Secp256k1
 import kotlin.jvm.JvmStatic
 
 public object Crypto {
+    public class SignatureVerificationException : IllegalStateException("signature verification failed")
+
     @JvmStatic
     public fun sha1(input: ByteVector): ByteArray = Digest.sha1().hash(input.bytes, input.offset, input.size())
 
@@ -116,9 +118,12 @@ public object Crypto {
      * @return an ECDSA signature in compact format (64 bytes)
      */
     @JvmStatic
-    public fun sign(data: ByteArray, privateKey: PrivateKey): ByteVector64 {
-        val bin = Secp256k1.sign(data, privateKey.value.toByteArray())
-        return ByteVector64(bin)
+    public fun sign(data: ByteArray, privateKey: PrivateKey): ByteVector64 = sign(data, privateKey) { hash, key -> Secp256k1.sign(hash, key) }
+
+    internal fun sign(data: ByteArray, privateKey: PrivateKey, signer: (ByteArray, ByteArray) -> ByteArray): ByteVector64 {
+        val signature = ByteVector64(signer(data, privateKey.value.toByteArray()))
+        if (!verifySignature(data, signature, privateKey.publicKey())) throw SignatureVerificationException()
+        return signature
     }
 
     @JvmStatic
