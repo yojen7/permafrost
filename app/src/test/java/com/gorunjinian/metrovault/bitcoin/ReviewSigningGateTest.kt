@@ -5,12 +5,12 @@ import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.MnemonicCode
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.PublicKey
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.MnemonicCode
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.PublicKey
+import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,7 +31,7 @@ import java.util.Base64
 class ReviewSigningGateTest {
 
     private val master = DeterministicWallet.generate(
-        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
 
     private val kat01 = psbt(

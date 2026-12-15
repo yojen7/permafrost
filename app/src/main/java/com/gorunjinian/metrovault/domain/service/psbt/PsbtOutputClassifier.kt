@@ -6,9 +6,9 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
 import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.psbt.Psbt
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 
 /**
  * Decides which outputs of a PSBT pay the active wallet, for the transaction review screen

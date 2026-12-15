@@ -1,10 +1,10 @@
 package com.gorunjinian.metrovault.domain.service.util
 
-import fr.acinq.bitcoin.Block
-import fr.acinq.bitcoin.BlockHash
-import fr.acinq.bitcoin.Crypto
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.PublicKey
+import io.github.yojen7.permafrost.btc.Block
+import io.github.yojen7.permafrost.btc.BlockHash
+import io.github.yojen7.permafrost.btc.Crypto
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.PublicKey
 import java.util.Locale
 
 // ==================== Bitcoin Utilities ====================

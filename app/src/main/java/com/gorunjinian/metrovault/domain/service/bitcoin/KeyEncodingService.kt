@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import fr.acinq.bitcoin.DeterministicWallet
+import io.github.yojen7.permafrost.btc.DeterministicWallet
 import com.gorunjinian.metrovault.domain.bitcoin.carried.Descriptors
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 

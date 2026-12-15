@@ -8,8 +8,8 @@ import com.gorunjinian.metrovault.feature.transaction.components.FeeWarning
 import com.gorunjinian.metrovault.feature.transaction.components.feeWarnings
 import com.gorunjinian.metrovault.feature.transaction.components.sendingTotal
 import com.gorunjinian.metrovault.feature.transaction.components.text
-import fr.acinq.bitcoin.Satoshi
-import fr.acinq.bitcoin.Script
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.Script
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test

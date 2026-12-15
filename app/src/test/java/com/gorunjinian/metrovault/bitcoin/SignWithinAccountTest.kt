@@ -10,34 +10,34 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.psbt.SilentPaymentFieldGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.ByteVector32
-import fr.acinq.bitcoin.Crypto
-import fr.acinq.bitcoin.psbt.DataEntry
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.psbt.Global
-import fr.acinq.bitcoin.psbt.Input
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.psbt.KeyPathWithMaster
-import fr.acinq.bitcoin.MnemonicCode
-import fr.acinq.bitcoin.OutPoint
-import fr.acinq.bitcoin.psbt.Output
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.PublicKey
-import fr.acinq.bitcoin.Satoshi
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.ScriptTest
-import fr.acinq.bitcoin.TaprootTweak
-import fr.acinq.bitcoin.ScriptElt
-import fr.acinq.bitcoin.ScriptWitness
-import fr.acinq.bitcoin.SigHash
-import fr.acinq.bitcoin.psbt.TaprootBip32DerivationPath
-import fr.acinq.bitcoin.Transaction
-import fr.acinq.bitcoin.TxId
-import fr.acinq.bitcoin.TxIn
-import fr.acinq.bitcoin.TxOut
-import fr.acinq.bitcoin.XonlyPublicKey
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.Crypto
+import io.github.yojen7.permafrost.btc.psbt.DataEntry
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.psbt.Global
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
+import io.github.yojen7.permafrost.btc.MnemonicCode
+import io.github.yojen7.permafrost.btc.OutPoint
+import io.github.yojen7.permafrost.btc.psbt.Output
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.PublicKey
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.ScriptTest
+import io.github.yojen7.permafrost.btc.TaprootTweak
+import io.github.yojen7.permafrost.btc.ScriptElt
+import io.github.yojen7.permafrost.btc.ScriptWitness
+import io.github.yojen7.permafrost.btc.SigHash
+import io.github.yojen7.permafrost.btc.psbt.TaprootBip32DerivationPath
+import io.github.yojen7.permafrost.btc.Transaction
+import io.github.yojen7.permafrost.btc.TxId
+import io.github.yojen7.permafrost.btc.TxIn
+import io.github.yojen7.permafrost.btc.TxOut
+import io.github.yojen7.permafrost.btc.XonlyPublicKey
+import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,7 +62,7 @@ import org.junit.Test
 class SignWithinAccountTest {
 
     private val master = DeterministicWallet.generate(
-        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
+        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
 
@@ -110,7 +110,7 @@ class SignWithinAccountTest {
     }
 
     private val payee = DeterministicWallet.generate(
-        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed("zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong".split(" "), "")
+        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed("zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong".split(" "), "")
     ).derivePrivateKey(KeyPath("m/84'/0'/0'/0/9")).publicKey
 
     /** A P2WPKH spend of the key at [path], declared as [declared] (or not at all). */
@@ -255,7 +255,7 @@ class SignWithinAccountTest {
         val others = listOf(
             "legal winner thank year wave sausage worth useful legal winner thank yellow",
             "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
-        ).map { DeterministicWallet.generate(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(it.split(" "), "")).derivePrivateKey(KeyPath("m/48'/0'/0'/2'/0/0")).publicKey }
+        ).map { DeterministicWallet.generate(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(it.split(" "), "")).derivePrivateKey(KeyPath("m/48'/0'/0'/2'/0/0")).publicKey }
         val path = "m/48'/0'/0'/2'/0/0"
         val witnessScript = Script.createMultiSigMofN(2, (others + key(path)).sortedBy { it.value.toHex() })
         val prevTx = prevTx(Script.pay2wsh(witnessScript))

@@ -6,7 +6,7 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.domain.service.util.WalletConstants
-import fr.acinq.bitcoin.DeterministicWallet
+import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /**
  * Test code only: whether [address], as text, is one of the wallet's first [scanRange] receive or

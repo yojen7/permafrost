@@ -37,7 +37,7 @@ class BitcoinKmpTreeTest {
         assertEquals(entries.size, entries.map { it.path }.toSet().size)
         assertTrue(entries.all { it.status in setOf("unchanged", "pruned", "rewritten") })
 
-        val onDisk = (File("src/bitcoin-kmp").walkTopDown() + File("src/test/java/fr/acinq/bitcoin").walkTopDown())
+        val onDisk = (File("src/bitcoin-kmp").walkTopDown() + File("src/test/java/io/github/yojen7/permafrost/btc").walkTopDown())
             .filter { it.isFile }
             .map { it.absoluteFile.relativeTo(app).invariantSeparatorsPath }
             .toSortedSet()

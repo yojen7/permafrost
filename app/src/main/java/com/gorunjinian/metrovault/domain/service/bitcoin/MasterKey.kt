@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import fr.acinq.bitcoin.DeterministicWallet
+import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /** The app's owner of a BIP-32 master key. */
 class MasterKey private constructor(val key: DeterministicWallet.ExtendedPrivateKey) {

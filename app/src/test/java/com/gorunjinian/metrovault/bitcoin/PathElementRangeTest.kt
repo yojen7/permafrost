@@ -6,8 +6,8 @@ import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
 import com.gorunjinian.metrovault.domain.bitcoin.carried.addressPath
 import com.gorunjinian.metrovault.domain.service.psbt.AddressIndexBound
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

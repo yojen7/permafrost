@@ -5,7 +5,7 @@ import com.gorunjinian.metrovault.data.model.PsbtOutput
 import com.gorunjinian.metrovault.data.model.PsbtOutputOwnership
 import com.gorunjinian.metrovault.domain.service.psbt.TransactionValidity
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.Satoshi
+import io.github.yojen7.permafrost.btc.Satoshi
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat

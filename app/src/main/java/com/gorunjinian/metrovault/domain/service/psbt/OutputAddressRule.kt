@@ -2,8 +2,8 @@ package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.data.model.OutputSigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
-import fr.acinq.bitcoin.Block
-import fr.acinq.bitcoin.ByteVector
+import io.github.yojen7.permafrost.btc.Block
+import io.github.yojen7.permafrost.btc.ByteVector
 
 /**
  * Every output of a transaction Permafrost signs pays an address whose owner can protect the

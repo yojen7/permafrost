@@ -11,14 +11,14 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.MnemonicCode
-import fr.acinq.bitcoin.psbt.Input
-import fr.acinq.bitcoin.psbt.Psbt
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.MnemonicCode
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Base64
@@ -190,7 +190,7 @@ class KatKnownAnswerTest {
         for ((byte, mnemonics) in vectors) {
             for ((size, mnemonic) in listOf(16, 24, 32).zip(mnemonics)) {
                 val entropy = ByteArray(size) { byte.toInt(16).toByte() }
-                assertEquals("$byte x $size", mnemonic, fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy).joinToString(" "))
+                assertEquals("$byte x $size", mnemonic, io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toMnemonics(entropy).joinToString(" "))
             }
         }
     }

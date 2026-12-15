@@ -2,12 +2,12 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
 import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.psbt.KeyPathWithMaster
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue

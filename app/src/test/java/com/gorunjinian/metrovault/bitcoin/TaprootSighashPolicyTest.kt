@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
-import fr.acinq.bitcoin.SigHash
-import fr.acinq.bitcoin.psbt.UpdateFailure
+import io.github.yojen7.permafrost.btc.SigHash
+import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -5,7 +5,7 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
 import com.gorunjinian.metrovault.feature.wallet.create.SeedWords
 import com.gorunjinian.metrovault.feature.wallet.create.validateBip39Passphrase
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -119,7 +119,7 @@ class SeedTextRulesTest {
         // BIP-39 English test vector: entropy 00..00, passphrase "TREZOR"
         val expected = "c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04"
         assertEquals(expected, Bip39Seed.seed(entropy(words12)!!, "TREZOR".toCharArray()).joinToString("") { "%02x".format(it) })
-        assertArrayEquals(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(words12, "two words"), Bip39Seed.seed(entropy(words12)!!, "two words".toCharArray()))
+        assertArrayEquals(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words12, "two words"), Bip39Seed.seed(entropy(words12)!!, "two words".toCharArray()))
     }
 
     @Test

@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 
 /**
  * The seed words being typed on the in-app keyboard: the words taken so far, and the letters typed

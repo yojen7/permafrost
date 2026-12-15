@@ -23,11 +23,11 @@
  */
 package com.gorunjinian.metrovault.domain.bitcoin.carried
 
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.byteVector
-import fr.acinq.bitcoin.psbt.Psbt
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.byteVector
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 
 /*
  * Deciding whether a PSBT output belongs to this wallet.

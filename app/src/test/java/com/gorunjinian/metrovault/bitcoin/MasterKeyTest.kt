@@ -5,11 +5,11 @@ import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.MasterKey
 import com.gorunjinian.metrovault.testdata.Bip39Vectors
-import fr.acinq.bitcoin.ByteVector32
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.PrivateKey
-import fr.acinq.bitcoin.encode
+import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.PrivateKey
+import io.github.yojen7.permafrost.btc.encode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -162,10 +162,10 @@ class MasterKeyTest {
         roots.forEach { assertTrue("run from app project dir: ${it.absolutePath}", it.isDirectory) }
         data class Expected(val symbol: String, val count: Int, val wipe: String)
 
-        val privateKey = "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/PrivateKey.kt"
-        val extendedPrivateKey = "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt"
+        val privateKey = "src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/PrivateKey.kt"
+        val extendedPrivateKey = "src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/DeterministicWallet.kt"
         val inventory = mapOf(
-            "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Crypto.kt" to listOf(
+            "src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/Crypto.kt" to listOf(
                 Expected("private value copy", 1, "Crypto.sign keyBytes.fill(0) in finally"),
             ),
             privateKey to listOf(

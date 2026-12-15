@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.domain.manager
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -25,7 +25,7 @@ class PassphraseFingerprintTest {
 
     /** The fingerprint of the seed of mnemonic + [passphrase], derived by bitcoin-kmp's own MnemonicCode. */
     private fun fingerprintOfSeed(passphrase: String): String? {
-        val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(mnemonic, passphrase)
+        val seed = io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(mnemonic, passphrase)
         return try {
             bitcoinService.fingerprint(seed)
         } finally {

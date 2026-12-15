@@ -2,7 +2,7 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import com.gorunjinian.metrovault.testdata.Bip39Vectors
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -50,7 +50,7 @@ class Bip39SeedTest {
             val entropy = ByteArray(size).also(random::nextBytes)
             val indexes = Bip39Seed.indexes(entropy)
             assertEquals(size * 3 / 4, indexes.size)
-            assertEquals(fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy), wordsOf(indexes))
+            assertEquals(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toMnemonics(entropy), wordsOf(indexes))
             assertArrayEquals(entropy, Bip39Seed.entropy(indexes))
         }
     }
@@ -63,7 +63,7 @@ class Bip39SeedTest {
             // Printable ASCII without a space at either end, or none
             val passphrase = if (i % 5 == 0) "" else String(CharArray(1 + random.nextInt(20)) { ('!' + random.nextInt(94)) })
             assertArrayEquals(
-                "case $i", fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy), passphrase),
+                "case $i", io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toMnemonics(entropy), passphrase),
                 Bip39Seed.seed(entropy, passphrase.toCharArray())
             )
         }
@@ -108,7 +108,7 @@ class Bip39SeedTest {
             for (passphrase in listOf("", "TREZOR")) {
                 assertArrayEquals(
                     "sentence=$len passphrase='$passphrase'",
-                    fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(words, passphrase),
+                    io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words, passphrase),
                     Bip39Seed.seed(entropy, passphrase.toCharArray()),
                 )
             }
@@ -157,9 +157,9 @@ class Bip39SeedTest {
 
     // ---- the last word ---------------------------------------------------------------------------
 
-    /** What Calculate last word computed before: every listed word that fr.acinq.bitcoin.LegacyMnemonicCode.validate accepts last. */
+    /** What Calculate last word computed before: every listed word that io.github.yojen7.permafrost.btc.LegacyMnemonicCode.validate accepts last. */
     private fun referenceLastWords(first: List<String>): List<String> =
-        list.filter { runCatching { fr.acinq.bitcoin.LegacyMnemonicCode.validate(first + it, list) }.isSuccess }
+        list.filter { runCatching { io.github.yojen7.permafrost.btc.LegacyMnemonicCode.validate(first + it, list) }.isSuccess }
 
     @Test
     fun `lastWords is the old brute force, 128 after 11 words and 8 after 23`() {

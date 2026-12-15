@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame

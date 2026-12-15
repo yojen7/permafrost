@@ -1,14 +1,14 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
-import fr.acinq.bitcoin.Bech32
-import fr.acinq.bitcoin.Bitcoin
-import fr.acinq.bitcoin.Block
-import fr.acinq.bitcoin.BlockHash
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.OP_PUSHDATA
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.byteVector
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.Bech32
+import io.github.yojen7.permafrost.btc.Bitcoin
+import io.github.yojen7.permafrost.btc.Block
+import io.github.yojen7.permafrost.btc.BlockHash
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.OP_PUSHDATA
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.byteVector
+import io.github.yojen7.permafrost.btc.utils.Either
 
 /**
  * Output scripts and the addresses that stand for them, matched by script bytes.

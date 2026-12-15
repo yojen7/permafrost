@@ -5,12 +5,12 @@ import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressCheckResult
 import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.psbt.Input
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.PrivateKey
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.PrivateKey
+import io.github.yojen7.permafrost.btc.utils.Either
 
 /**
  * What a single-sig wallet signs: its own coins. A coin of the wallet is paid to one key on its
@@ -63,7 +63,7 @@ class SingleSigSigningScope(
         input: Input,
         master: DeterministicWallet.ExtendedPrivateKey,
         fingerprint: Long,
-        publicKeyOf: (PrivateKey) -> fr.acinq.bitcoin.PublicKey = { it.publicKey() },
+        publicKeyOf: (PrivateKey) -> io.github.yojen7.permafrost.btc.PublicKey = { it.publicKey() },
     ): Either<InputSigningRefusal, PrivateKey> {
         val ours = input.derivationPaths.filterValues { it.masterKeyFingerprint == fingerprint }
         val (publicKey, origin) = when (ours.size) {

@@ -5,20 +5,20 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.AddressService
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtOutputClassifier
 import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.ByteVector32
-import fr.acinq.bitcoin.OutPoint
-import fr.acinq.bitcoin.Satoshi
-import fr.acinq.bitcoin.Transaction
-import fr.acinq.bitcoin.TxId
-import fr.acinq.bitcoin.TxIn
-import fr.acinq.bitcoin.TxOut
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.Bitcoin
-import fr.acinq.bitcoin.Block
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.OutPoint
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.Transaction
+import io.github.yojen7.permafrost.btc.TxId
+import io.github.yojen7.permafrost.btc.TxIn
+import io.github.yojen7.permafrost.btc.TxOut
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.Bitcoin
+import io.github.yojen7.permafrost.btc.Block
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +35,7 @@ import org.junit.Test
 class AddressOwnershipByScriptTest {
 
     private val abandon = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-    private fun master(words: String) = DeterministicWallet.generate(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(words.split(" "), ""))
+    private fun master(words: String) = DeterministicWallet.generate(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words.split(" "), ""))
     private val addressService = AddressService()
     private val range = 20
 

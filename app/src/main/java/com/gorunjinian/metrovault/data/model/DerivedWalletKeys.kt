@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.data.model
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.MasterKey
-import fr.acinq.bitcoin.DeterministicWallet
+import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /**
  * Result of wallet key derivation operations.

@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.data.model
 
 import com.gorunjinian.metrovault.domain.service.util.WalletConstants
-import fr.acinq.bitcoin.psbt.UpdateFailure
+import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 
 /**
  * Details extracted from a PSBT for display purposes.

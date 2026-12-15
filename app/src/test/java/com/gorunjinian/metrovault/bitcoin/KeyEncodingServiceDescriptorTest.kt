@@ -3,10 +3,10 @@ package com.gorunjinian.metrovault.bitcoin
 import com.gorunjinian.metrovault.domain.service.bitcoin.KeyEncodingService
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.domain.bitcoin.carried.Descriptors
-import fr.acinq.bitcoin.Descriptor
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.Descriptor
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +19,7 @@ import org.junit.Test
  */
 class KeyEncodingServiceDescriptorTest {
 
-    private val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(
+    private val seed = io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
         ""
     )

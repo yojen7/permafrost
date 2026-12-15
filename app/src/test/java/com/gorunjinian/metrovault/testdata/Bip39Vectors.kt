@@ -3,7 +3,7 @@ package com.gorunjinian.metrovault.testdata
 import com.gorunjinian.metrovault.vendortest.json.jsonArray
 import com.gorunjinian.metrovault.vendortest.json.jsonObject
 import com.gorunjinian.metrovault.vendortest.json.jsonPrimitive
-import fr.acinq.bitcoin.TestHelpers
+import io.github.yojen7.permafrost.btc.TestHelpers
 
 /**
  * The 24 English test vectors of BIP-39 (passphrase "TREZOR"), from bitcoin-kmp's vendored test

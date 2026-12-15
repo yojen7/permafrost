@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.testdata
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 
 /** The BIP-39 entropy of a mnemonic the tests name as text (test data only). */
 object TestEntropy {

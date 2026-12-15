@@ -14,7 +14,7 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds
 import com.gorunjinian.metrovault.domain.service.bitcoin.SeedTextRules
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -79,7 +79,7 @@ class ImportWalletViewModelTest {
 
     /** The fingerprint of the test mnemonic with [passphrase], its seed derived by bitcoin-kmp's MnemonicCode. */
     private fun expected(passphrase: String) =
-        BitcoinService().fingerprint(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(List(11) { "abandon" } + "about", passphrase))!!.uppercase()
+        BitcoinService().fingerprint(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(List(11) { "abandon" } + "about", passphrase))!!.uppercase()
 
     /** The test mnemonic's entropy, in hex. */
     private val abandonAbout = "00".repeat(16)

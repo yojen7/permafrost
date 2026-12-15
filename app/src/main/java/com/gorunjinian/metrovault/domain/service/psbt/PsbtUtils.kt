@@ -1,9 +1,9 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.OutputScripts
-import fr.acinq.bitcoin.*
-import fr.acinq.bitcoin.psbt.*
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.*
+import io.github.yojen7.permafrost.btc.psbt.*
+import io.github.yojen7.permafrost.btc.utils.Either
 import java.io.ByteArrayOutputStream
 
 /**

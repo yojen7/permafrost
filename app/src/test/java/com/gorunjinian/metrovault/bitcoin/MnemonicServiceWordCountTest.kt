@@ -2,7 +2,7 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.domain.bitcoin.carried.Bip39
 import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,7 +25,7 @@ class MnemonicServiceWordCountTest {
             val entropy = ByteArray(count * 4 / 3).also { SecureRandom().nextBytes(it) }
             val indexes = Bip39Seed.indexes(entropy)
             assertEquals(count, indexes.size)
-            fr.acinq.bitcoin.LegacyMnemonicCode.validate(indexes.map { MnemonicCode.englishWordlist[it] })
+            io.github.yojen7.permafrost.btc.LegacyMnemonicCode.validate(indexes.map { MnemonicCode.englishWordlist[it] })
             assertArrayEquals(entropy, Bip39Seed.entropy(indexes))
         }
     }

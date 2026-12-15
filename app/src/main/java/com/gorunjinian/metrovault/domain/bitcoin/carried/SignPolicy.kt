@@ -25,12 +25,12 @@
 package com.gorunjinian.metrovault.domain.bitcoin.carried
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
-import fr.acinq.bitcoin.PrivateKey
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.SigHash
-import fr.acinq.bitcoin.byteVector
-import fr.acinq.bitcoin.psbt.Input
-import fr.acinq.bitcoin.psbt.Psbt
+import io.github.yojen7.permafrost.btc.PrivateKey
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.SigHash
+import io.github.yojen7.permafrost.btc.byteVector
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 
 /**
  * What the signer is willing to sign. bitcoin-kmp's `Psbt.sign` signs with whatever sighash type

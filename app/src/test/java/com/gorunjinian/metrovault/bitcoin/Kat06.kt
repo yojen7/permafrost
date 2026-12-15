@@ -9,18 +9,18 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import com.gorunjinian.metrovault.feature.transaction.components.OutputWithType
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.MnemonicCode
-import fr.acinq.bitcoin.PublicKey
-import fr.acinq.bitcoin.Satoshi
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.ScriptElt
-import fr.acinq.bitcoin.TxOut
-import fr.acinq.bitcoin.psbt.KeyPathWithMaster
-import fr.acinq.bitcoin.psbt.Output
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.MnemonicCode
+import io.github.yojen7.permafrost.btc.PublicKey
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.ScriptElt
+import io.github.yojen7.permafrost.btc.TxOut
+import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
+import io.github.yojen7.permafrost.btc.psbt.Output
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.utils.Either
 import java.util.Base64
 
 /**
@@ -32,7 +32,7 @@ import java.util.Base64
 internal object Kat06 {
 
     val master: DeterministicWallet.ExtendedPrivateKey = DeterministicWallet.generate(
-        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
+        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
     )
     val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private const val ACCOUNT_PATH = "m/84'/1'/0'"

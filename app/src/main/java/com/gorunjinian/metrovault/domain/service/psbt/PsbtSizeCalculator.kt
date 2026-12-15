@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import fr.acinq.bitcoin.*
-import fr.acinq.bitcoin.psbt.*
+import io.github.yojen7.permafrost.btc.*
+import io.github.yojen7.permafrost.btc.psbt.*
 
 /**
  * The virtual size of the transaction a PSBT signs, for the fee rate on review. Permafrost sizes

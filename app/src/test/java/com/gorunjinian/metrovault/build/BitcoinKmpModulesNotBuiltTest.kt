@@ -34,7 +34,7 @@ class BitcoinKmpModulesNotBuiltTest {
     fun `the list names each remaining test once`() {
         assertEquals(24, listed.size)
         assertEquals(24, listed.map { it.className to it.method }.toSet().size)
-        assertTrue(listed.all { it.className.startsWith("fr.acinq.bitcoin.") })
+        assertTrue(listed.all { it.className.startsWith("io.github.yojen7.permafrost.btc.") })
         assertEquals(
             mapOf(
                 "not-built:ECDH" to 1, "not-built:recovery" to 1, "not-built:Schnorr signature" to 10,

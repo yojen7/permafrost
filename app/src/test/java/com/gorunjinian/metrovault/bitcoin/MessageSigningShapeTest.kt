@@ -4,32 +4,32 @@ import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.psbt.MessageSigningShape
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.Bitcoin
-import fr.acinq.bitcoin.Block
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.ByteVector32
-import fr.acinq.bitcoin.psbt.DataEntry
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.psbt.Global
-import fr.acinq.bitcoin.psbt.Input
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.psbt.KeyPathWithMaster
-import fr.acinq.bitcoin.MnemonicCode
-import fr.acinq.bitcoin.OP_RETURN
-import fr.acinq.bitcoin.OP_PUSHDATA
-import fr.acinq.bitcoin.OutPoint
-import fr.acinq.bitcoin.psbt.Output
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.PublicKey
-import fr.acinq.bitcoin.Satoshi
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.ScriptElt
+import io.github.yojen7.permafrost.btc.Bitcoin
+import io.github.yojen7.permafrost.btc.Block
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.psbt.DataEntry
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.psbt.Global
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
+import io.github.yojen7.permafrost.btc.MnemonicCode
+import io.github.yojen7.permafrost.btc.OP_RETURN
+import io.github.yojen7.permafrost.btc.OP_PUSHDATA
+import io.github.yojen7.permafrost.btc.OutPoint
+import io.github.yojen7.permafrost.btc.psbt.Output
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.PublicKey
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.ScriptElt
 import com.gorunjinian.metrovault.domain.bitcoin.carried.ScriptType
-import fr.acinq.bitcoin.Transaction
-import fr.acinq.bitcoin.TxId
-import fr.acinq.bitcoin.TxIn
-import fr.acinq.bitcoin.TxOut
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.Transaction
+import io.github.yojen7.permafrost.btc.TxId
+import io.github.yojen7.permafrost.btc.TxIn
+import io.github.yojen7.permafrost.btc.TxOut
+import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -45,7 +45,7 @@ import com.gorunjinian.metrovault.domain.service.psbt.SingleSigSigningScope
 class MessageSigningShapeTest {
 
     private val master = DeterministicWallet.generate(
-        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(
+        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
             ""
         )

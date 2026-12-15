@@ -7,12 +7,12 @@ import com.gorunjinian.metrovault.domain.bitcoin.carried.OutputOwnership
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SingleSigAccount
 import com.gorunjinian.metrovault.domain.bitcoin.carried.verifyOutput
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.psbt.Input
-import fr.acinq.bitcoin.PrivateKey
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.SigHash
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.PrivateKey
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.SigHash
+import io.github.yojen7.permafrost.btc.utils.Either
 
 /**
  * Whether the open wallet signs a PSBT: own coins only, all or nothing. Every input must be a coin

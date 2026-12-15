@@ -1,24 +1,24 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.ByteVector32
-import fr.acinq.bitcoin.Crypto
-import fr.acinq.bitcoin.OP_0
-import fr.acinq.bitcoin.OP_PUSHDATA
-import fr.acinq.bitcoin.OP_RETURN
-import fr.acinq.bitcoin.OutPoint
-import fr.acinq.bitcoin.Satoshi
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.ScriptFlags
-import fr.acinq.bitcoin.ScriptWitness
-import fr.acinq.bitcoin.Transaction
-import fr.acinq.bitcoin.TxId
-import fr.acinq.bitcoin.TxIn
-import fr.acinq.bitcoin.TxOut
-import fr.acinq.bitcoin.byteVector
-import fr.acinq.bitcoin.correctlySpends
-import fr.acinq.bitcoin.taggedHash
-import fr.acinq.bitcoin.psbt.Psbt
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.Crypto
+import io.github.yojen7.permafrost.btc.OP_0
+import io.github.yojen7.permafrost.btc.OP_PUSHDATA
+import io.github.yojen7.permafrost.btc.OP_RETURN
+import io.github.yojen7.permafrost.btc.OutPoint
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.ScriptFlags
+import io.github.yojen7.permafrost.btc.ScriptWitness
+import io.github.yojen7.permafrost.btc.Transaction
+import io.github.yojen7.permafrost.btc.TxId
+import io.github.yojen7.permafrost.btc.TxIn
+import io.github.yojen7.permafrost.btc.TxOut
+import io.github.yojen7.permafrost.btc.byteVector
+import io.github.yojen7.permafrost.btc.correctlySpends
+import io.github.yojen7.permafrost.btc.taggedHash
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 
 /**
  * BIP-322's virtual transactions, built as vaultovich's `Bip322` built them (drongo's `Bip322.java`),

@@ -3,7 +3,7 @@ package com.gorunjinian.metrovault.domain.service.bitcoin
 import com.gorunjinian.metrovault.core.qr.ur.Cbor
 import com.gorunjinian.metrovault.core.qr.ur.UrEncoder
 import com.gorunjinian.metrovault.core.qr.ur.UrTypes
-import fr.acinq.bitcoin.DeterministicWallet
+import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /**
  * How the export QR encodes the account's `wpkh` descriptor as a UR. Both carry the same key

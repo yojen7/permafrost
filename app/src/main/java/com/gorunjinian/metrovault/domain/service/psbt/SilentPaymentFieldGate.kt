@@ -1,8 +1,8 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.psbt.DataEntry
-import fr.acinq.bitcoin.psbt.Psbt
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.psbt.DataEntry
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 
 /**
  * Permafrost has no silent payments (BIP-352): it neither pays a silent-payment address nor spends

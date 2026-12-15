@@ -6,10 +6,10 @@ import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
 import com.gorunjinian.metrovault.domain.service.scan.InvalidKind
 import com.gorunjinian.metrovault.domain.service.scan.ScanPayloadClassifier
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
-import fr.acinq.bitcoin.OutPoint
-import fr.acinq.bitcoin.psbt.ParseFailure
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.OutPoint
+import io.github.yojen7.permafrost.btc.psbt.ParseFailure
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

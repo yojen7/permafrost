@@ -14,27 +14,27 @@
 #                       its old assertion now that signing grinds for low R; BitcoinKmpLowRTest and
 #                       LowRGrindingTest pin the new signatures independently
 # One test a line: outcome, class, method, separated by tabs.
-unavailable:pubKeyNegate	fr.acinq.bitcoin.CryptoTestsCommon	create invalid public key
-unavailable:privKeyNegate	fr.acinq.bitcoin.TaprootTestsCommon	create pay-to-script transactions on signet
-unavailable:privKeyNegate	fr.acinq.bitcoin.TaprootTestsCommon	send to and spend from taproot addresses
-unavailable:privKeyNegate	fr.acinq.bitcoin.DeterministicWalletTestsCommon	recover parent private key chain from master public key and child private key
-low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	sign and verify signatures
-low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	generate deterministic signatures
-low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- secp256k1 test
-low-r-fails	fr.acinq.bitcoin.SegwitTestsCommon	create p2wpkh tx
-low-r-fails	fr.acinq.bitcoin.TransactionTestsCommon	sign a 3-to-2 transaction
-low-r-fails	fr.acinq.bitcoin.TransactionTestsCommon	create and sign pay2pk transactions with multiple inputs and outputs
-not-built:recovery	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- random tests
-not-built:ECDH	fr.acinq.bitcoin.CryptoTestsCommon	ECDH shared secrets
-swallowed-passes	fr.acinq.bitcoin.CryptoTestsCommon	reject invalid signature
-swallowed-fails	fr.acinq.bitcoin.TaprootTestsCommon	check taproot signatures
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-taproot transactions - 1
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-taproot transactions - 2
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate large ordinals transaction
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 1
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tapscript transactions - 2
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate huge transaction
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	use OP_CHECKSIGADD to implement multisig
-not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-script transactions -- OP_CHECKSIGADD 1
-not-built:Schnorr signature	fr.acinq.bitcoin.reference.BIP341TestsCommon	BIP341 reference tests -- key path spending
-not-built:Schnorr signature	fr.acinq.bitcoin.reference.TapscriptCoreTestsCommon	tapscript tests
+unavailable:pubKeyNegate	io.github.yojen7.permafrost.btc.CryptoTestsCommon	create invalid public key
+unavailable:privKeyNegate	io.github.yojen7.permafrost.btc.TaprootTestsCommon	create pay-to-script transactions on signet
+unavailable:privKeyNegate	io.github.yojen7.permafrost.btc.TaprootTestsCommon	send to and spend from taproot addresses
+unavailable:privKeyNegate	io.github.yojen7.permafrost.btc.DeterministicWalletTestsCommon	recover parent private key chain from master public key and child private key
+low-r-fails	io.github.yojen7.permafrost.btc.CryptoTestsCommon	sign and verify signatures
+low-r-fails	io.github.yojen7.permafrost.btc.CryptoTestsCommon	generate deterministic signatures
+low-r-fails	io.github.yojen7.permafrost.btc.CryptoTestsCommon	recover public keys from signatures -- secp256k1 test
+low-r-fails	io.github.yojen7.permafrost.btc.SegwitTestsCommon	create p2wpkh tx
+low-r-fails	io.github.yojen7.permafrost.btc.TransactionTestsCommon	sign a 3-to-2 transaction
+low-r-fails	io.github.yojen7.permafrost.btc.TransactionTestsCommon	create and sign pay2pk transactions with multiple inputs and outputs
+not-built:recovery	io.github.yojen7.permafrost.btc.CryptoTestsCommon	recover public keys from signatures -- random tests
+not-built:ECDH	io.github.yojen7.permafrost.btc.CryptoTestsCommon	ECDH shared secrets
+swallowed-passes	io.github.yojen7.permafrost.btc.CryptoTestsCommon	reject invalid signature
+swallowed-fails	io.github.yojen7.permafrost.btc.TaprootTestsCommon	check taproot signatures
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	spend pay-to-taproot transactions - 1
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	spend pay-to-taproot transactions - 2
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	parse and validate large ordinals transaction
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	spend pay-to-tapscript transactions - 1
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	spend pay-to-tapscript transactions - 2
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	parse and validate huge transaction
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	use OP_CHECKSIGADD to implement multisig
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.TaprootTestsCommon	spend pay-to-script transactions -- OP_CHECKSIGADD 1
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.reference.BIP341TestsCommon	BIP341 reference tests -- key path spending
+not-built:Schnorr signature	io.github.yojen7.permafrost.btc.reference.TapscriptCoreTestsCommon	tapscript tests

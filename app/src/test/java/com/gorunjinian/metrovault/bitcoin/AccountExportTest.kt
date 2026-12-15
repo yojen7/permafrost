@@ -6,9 +6,9 @@ import com.gorunjinian.metrovault.core.qr.ur.UrDecoder
 import com.gorunjinian.metrovault.core.qr.ur.UrTypes
 import com.gorunjinian.metrovault.domain.service.bitcoin.AccountExport
 import com.gorunjinian.metrovault.domain.service.bitcoin.ExportFormat
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -29,7 +29,7 @@ import org.junit.Test
 class AccountExportTest {
 
     private val k1 = KatKit.wallet("K1")
-    private val master = DeterministicWallet.generate(fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(k1.mnemonic.split(" "), k1.passphrase))
+    private val master = DeterministicWallet.generate(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(k1.mnemonic.split(" "), k1.passphrase))
     private val fingerprint = k1.fingerprint.toLong(16)
 
     private fun account(path: String) = master.derivePrivateKey(KeyPath(path)).extendedPublicKey

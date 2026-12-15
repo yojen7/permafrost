@@ -1,7 +1,7 @@
 package com.gorunjinian.metrovault.feature.wallet.create
 
 import com.gorunjinian.metrovault.domain.service.bitcoin.Bip39Seed
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,7 +82,7 @@ class MnemonicValidationTest {
     fun droppedLastWordOfRandomMnemonicIsAlwaysRecovered() {
         repeat(3) {
             val entropy = ByteArray(16).also { Random.nextBytes(it) }
-            val mnemonic = fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics(entropy)
+            val mnemonic = io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toMnemonics(entropy)
             val prefix = mnemonic.dropLast(1)
 
             val candidates = possibleLastWords(prefix)

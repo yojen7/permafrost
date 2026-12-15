@@ -3,7 +3,7 @@ package com.gorunjinian.metrovault.domain.service.scan
 import com.gorunjinian.metrovault.core.qr.AssembledQR
 import com.gorunjinian.metrovault.core.qr.ur.Ur
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtUtils
-import fr.acinq.bitcoin.psbt.Psbt
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 import java.util.Base64
 
 /**

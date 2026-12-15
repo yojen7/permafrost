@@ -23,8 +23,8 @@
  */
 package com.gorunjinian.metrovault.domain.bitcoin.carried
 
-import fr.acinq.bitcoin.Descriptor
-import fr.acinq.bitcoin.DeterministicWallet
+import io.github.yojen7.permafrost.btc.Descriptor
+import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /** The account's output descriptor (BIP-380 to BIP-389), in the multipath form Sparrow and Bitcoin Core read. */
 object Descriptors {

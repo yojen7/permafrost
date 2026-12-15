@@ -5,7 +5,7 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds
 import com.gorunjinian.metrovault.domain.service.bitcoin.KnownSeeds.Warning
 import com.gorunjinian.metrovault.testdata.Bip39Vectors
 import com.gorunjinian.metrovault.testdata.TestEntropy
-import fr.acinq.bitcoin.MnemonicCode
+import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

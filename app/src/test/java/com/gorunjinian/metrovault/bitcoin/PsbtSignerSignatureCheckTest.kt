@@ -8,28 +8,28 @@ import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
-import fr.acinq.bitcoin.ByteVector
-import fr.acinq.bitcoin.ByteVector32
-import fr.acinq.bitcoin.Crypto
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
-import fr.acinq.bitcoin.MnemonicCode
-import fr.acinq.bitcoin.OutPoint
-import fr.acinq.bitcoin.PrivateKey
-import fr.acinq.bitcoin.Satoshi
-import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.Transaction
-import fr.acinq.bitcoin.TxId
-import fr.acinq.bitcoin.TxIn
-import fr.acinq.bitcoin.TxOut
-import fr.acinq.bitcoin.psbt.Global
-import fr.acinq.bitcoin.psbt.Input
-import fr.acinq.bitcoin.psbt.KeyPathWithMaster
-import fr.acinq.bitcoin.psbt.Output
-import fr.acinq.bitcoin.psbt.Psbt
-import fr.acinq.bitcoin.psbt.SignPsbtResult
-import fr.acinq.bitcoin.psbt.UpdateFailure
-import fr.acinq.bitcoin.utils.Either
+import io.github.yojen7.permafrost.btc.ByteVector
+import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.Crypto
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.MnemonicCode
+import io.github.yojen7.permafrost.btc.OutPoint
+import io.github.yojen7.permafrost.btc.PrivateKey
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.Script
+import io.github.yojen7.permafrost.btc.Transaction
+import io.github.yojen7.permafrost.btc.TxId
+import io.github.yojen7.permafrost.btc.TxIn
+import io.github.yojen7.permafrost.btc.TxOut
+import io.github.yojen7.permafrost.btc.psbt.Global
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
+import io.github.yojen7.permafrost.btc.psbt.Output
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
+import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
+import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -235,7 +235,7 @@ class PsbtSignerSignatureCheckTest {
 
     @Test
     fun aWipeDuringSigningReleasesNothingAndZeroesTheProducedSignature() {
-        val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
+        val seed = io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
         val keys = BitcoinService().walletFromSeed(seed, "m/84'/1'/0'")!!
         val state = WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
         val produced = ArrayList<ByteVector>()
@@ -261,7 +261,7 @@ class PsbtSignerSignatureCheckTest {
     // ==================== Several inputs: all or nothing ====================
 
     private val master = DeterministicWallet.generate(
-        fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(
+        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
             ""
         )

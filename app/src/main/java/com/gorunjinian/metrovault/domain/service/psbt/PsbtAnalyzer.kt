@@ -3,8 +3,8 @@ package com.gorunjinian.metrovault.domain.service.psbt
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.data.model.PsbtInput
 import com.gorunjinian.metrovault.data.model.PsbtOutput
-import fr.acinq.bitcoin.*
-import fr.acinq.bitcoin.psbt.*
+import io.github.yojen7.permafrost.btc.*
+import io.github.yojen7.permafrost.btc.psbt.*
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 
 /**

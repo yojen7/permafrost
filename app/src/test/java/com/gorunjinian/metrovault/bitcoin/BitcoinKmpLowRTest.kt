@@ -1,9 +1,9 @@
 package com.gorunjinian.metrovault.bitcoin
 
-import fr.acinq.bitcoin.Base58
-import fr.acinq.bitcoin.ByteVector64
-import fr.acinq.bitcoin.Crypto
-import fr.acinq.bitcoin.PrivateKey
+import io.github.yojen7.permafrost.btc.Base58
+import io.github.yojen7.permafrost.btc.ByteVector64
+import io.github.yojen7.permafrost.btc.Crypto
+import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import java.io.File
@@ -21,8 +21,8 @@ class BitcoinKmpLowRTest {
         assertTrue(
             listed.containsAll(
                 listOf(
-                    "fr.acinq.bitcoin.CryptoTestsCommon\tsign and verify signatures",
-                    "fr.acinq.bitcoin.CryptoTestsCommon\tgenerate deterministic signatures",
+                    "io.github.yojen7.permafrost.btc.CryptoTestsCommon\tsign and verify signatures",
+                    "io.github.yojen7.permafrost.btc.CryptoTestsCommon\tgenerate deterministic signatures",
                 ),
             ),
         )
