@@ -3,8 +3,10 @@ package com.gorunjinian.metrovault.core.ui.dialogs
 import android.content.Context
 import android.view.inputmethod.EditorInfo
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.crypto.KeyDerivation
 import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.core.ui.views.DialogRegistry
 import com.gorunjinian.metrovault.core.ui.views.SecureDialog
 import com.gorunjinian.metrovault.core.ui.views.SecureEditText
@@ -61,6 +63,12 @@ class PasswordConfirmDialog(
         if (body.busy || password.length() == 0) return
         val typed = password.chars()
         password.wipe()
+        if (!KeyDerivation.isEncodable(typed)) {
+            typed.fill('\u0000')
+            body.error = Vault.PASSWORD_UNENCODABLE
+            body.focus()
+            return
+        }
         scope.launch(onEnd = { typed.fill('\u0000') }) {
             if (body.busy) return@launch
             busy(true)

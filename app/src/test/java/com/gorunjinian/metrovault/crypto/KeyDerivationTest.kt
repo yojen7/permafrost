@@ -218,10 +218,14 @@ class KeyDerivationTest {
     @Test
     fun `utf8 and pbkdf2 refuse unpaired UTF-16 surrogates and accept valid 4-byte pairs`() {
         for (bad in listOf("a\uD83Db", "\uDD11x", "end\uD83D", "\uDD11\uD83D", "\uD83D\uD83D\uDD11")) {
+            assertFalse("isEncodable(CharArray) refuses $bad", KeyDerivation.isEncodable(bad.toCharArray()))
+            assertFalse("isEncodable(CharSequence) refuses $bad", KeyDerivation.isEncodable(bad))
             assertThrows(bad, IllegalArgumentException::class.java) { KeyDerivation.utf8(bad.toCharArray()) }
             assertThrows(bad, IllegalArgumentException::class.java) { KeyDerivation.pbkdf2(bad.toCharArray(), ByteArray(16), 2) }
         }
-        for (good in listOf("\uD83D\uDD11", "\uD800\uDC00", "\uD83D\uDE00", "\uDBFF\uDFFF", "\u00e4\u20ac")) {
+        for (good in listOf("", "plain", "\uD83D\uDD11", "\uD800\uDC00", "\uD83D\uDE00", "\uDBFF\uDFFF", "\u00e4\u20ac")) {
+            assertTrue("isEncodable(CharArray) accepts $good", KeyDerivation.isEncodable(good.toCharArray()))
+            assertTrue("isEncodable(CharSequence) accepts $good", KeyDerivation.isEncodable(good))
             assertArrayEquals(good, good.toByteArray(Charsets.UTF_8), KeyDerivation.utf8(good.toCharArray()))
         }
     }

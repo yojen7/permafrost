@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import com.gorunjinian.metrovault.app.AppVault
+import com.gorunjinian.metrovault.core.crypto.KeyDerivation
 import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.ReadState
 import com.gorunjinian.metrovault.core.run.Scope
@@ -35,10 +36,12 @@ fun setupPasswordError(
     decoy: Pair<CharSequence, CharSequence>?,
     duress: Pair<CharSequence, CharSequence>?
 ): String? {
+    if (!KeyDerivation.isEncodable(main) || !KeyDerivation.isEncodable(mainConfirm)) return Vault.PASSWORD_UNENCODABLE
     if (main.length < MIN_PASSWORD_LENGTH) return "Password must be at least $MIN_PASSWORD_LENGTH characters"
     if (main != mainConfirm) return "Passwords do not match"
     for ((label, pair) in listOf("Decoy" to decoy, "Duress" to duress)) {
         val (password, confirm) = pair ?: continue
+        if (!KeyDerivation.isEncodable(password) || !KeyDerivation.isEncodable(confirm)) return Vault.PASSWORD_UNENCODABLE
         if (password.length < MIN_PASSWORD_LENGTH) return "$label password must be at least $MIN_PASSWORD_LENGTH characters"
         if (password != confirm) return "$label passwords do not match"
     }
@@ -146,6 +149,11 @@ class AuthViewModel(
         }
         if (typed.isEmpty()) {
             _unlockState.update { it.copy(errorMessage = "Password cannot be empty") }
+            return
+        }
+        if (!KeyDerivation.isEncodable(typed)) {
+            typed.fill('\u0000')
+            _unlockState.update { it.copy(errorMessage = Vault.PASSWORD_UNENCODABLE) }
             return
         }
         unlock(typed)

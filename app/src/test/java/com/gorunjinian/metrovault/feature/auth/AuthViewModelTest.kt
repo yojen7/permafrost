@@ -5,6 +5,7 @@ import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.run.TestLoop
 import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.CredentialPrompt
+import com.gorunjinian.metrovault.core.storage.Vault
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.AuthEvent
 import com.gorunjinian.metrovault.feature.auth.AuthViewModel.SetupStep
 import com.gorunjinian.metrovault.storage.DECOY
@@ -324,5 +325,49 @@ class AuthViewModelTest {
         assertEquals("SetupComplete must not fire", emptyList<AuthEvent>(), events)
         assertEquals("session opened for a cancelled setup must be closed", null, t.sessions.current())
         assertFalse(t.sessions.isActive.value)
+    }
+
+    // ---- review G-L1 (pre-check unpaired surrogates before touching the vault) ----------------
+
+    @Test
+    fun `unlock refuses an unpaired surrogate with a clear sentence, counts no failure, and zeroes the copy`() {
+        vault()
+        t.resetCounts()
+        val promptsBefore = t.prompt.shown
+        val bad = "bad-\uD83D-pass".toCharArray()
+
+        val m = model { it.unlockWithPassword(bad) }
+
+        assertTrue(bad.zeroed())
+        assertEquals(Vault.PASSWORD_UNENCODABLE, m.unlockState.value.errorMessage)
+        assertFalse(m.unlockState.value.isAuthenticating)
+        assertEquals("no failure counted", 0, t.failures())
+        assertEquals("no screen lock prompt shown", promptsBefore, t.prompt.shown)
+        assertEquals("PBKDF2 never started", 0, t.pbkdf2Calls.get())
+        assertEquals(emptyList<AuthEvent>(), events)
+    }
+
+    @Test
+    fun `setup refuses an unpaired surrogate in main, decoy or duress, zeroes all copies, and touches no vault`() {
+        val bad = "bad-\uDD11-pass"
+        val mainBad = listOf(bad, bad, "", "", "", "").map { it.toCharArray() }
+        val m1 = model { it.setupPassword(mainBad[0], mainBad[1], mainBad[2], mainBad[3], mainBad[4], mainBad[5]) }
+        assertTrue(mainBad.all { it.zeroed() })
+        assertEquals(Vault.PASSWORD_UNENCODABLE, m1.setupState.value.errorMessage)
+        assertEquals(0, t.prompt.shown)
+        assertEquals(0, t.pbkdf2Calls.get())
+        assertFalse(t.file.exists())
+
+        val decoyBad = listOf(MAIN, MAIN, bad, bad, "", "").map { it.toCharArray() }
+        val m2 = model {
+            it.setUseDecoy(true)
+            it.setupPassword(decoyBad[0], decoyBad[1], decoyBad[2], decoyBad[3], decoyBad[4], decoyBad[5])
+        }
+        assertTrue(decoyBad.all { it.zeroed() })
+        assertEquals(Vault.PASSWORD_UNENCODABLE, m2.setupState.value.errorMessage)
+        assertEquals(0, t.prompt.shown)
+        assertEquals(0, t.pbkdf2Calls.get())
+        assertFalse(t.file.exists())
+        assertEquals(emptyList<AuthEvent>(), events)
     }
 }

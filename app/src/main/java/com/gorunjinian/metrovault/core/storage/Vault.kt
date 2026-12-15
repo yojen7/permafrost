@@ -64,6 +64,9 @@ class Vault(
 
         /** What a refused new password says, in every session alike. */
         const val PASSWORD_UNAVAILABLE = "This password is unavailable — choose a different one"
+
+        /** What a password containing an unpaired UTF-16 surrogate says before touching the vault. */
+        const val PASSWORD_UNENCODABLE = "The password contains a character the app can't use"
     }
 
     sealed interface Status {

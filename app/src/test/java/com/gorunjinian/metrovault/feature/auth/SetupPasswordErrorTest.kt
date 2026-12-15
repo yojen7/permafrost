@@ -1,5 +1,6 @@
 package com.gorunjinian.metrovault.feature.auth
 
+import com.gorunjinian.metrovault.core.storage.Vault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -30,5 +31,16 @@ class SetupPasswordErrorTest {
         assertEquals("The passwords must all be different", setupPasswordError(ok, ok, null, ok to ok))
         assertEquals("The passwords must all be different", setupPasswordError(ok, ok, d to d, d to d))
         assertNull(setupPasswordError(ok, ok, d to d, "test-duress-pass-1" to "test-duress-pass-1"))
+    }
+
+    @Test
+    fun `unpaired UTF-16 surrogates are refused with a clear sentence and valid pairs are accepted`() {
+        val bad = "bad-\uD83D-pass"
+        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(bad, bad, null, null))
+        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(ok, bad, null, null))
+        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(ok, ok, bad to bad, null))
+        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(ok, ok, null, bad to bad))
+        val emoji = "valid-\uD83D\uDD11-pass"
+        assertNull(setupPasswordError(emoji, emoji, null, null))
     }
 }

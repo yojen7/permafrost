@@ -10,6 +10,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.gorunjinian.metrovault.R
+import com.gorunjinian.metrovault.core.crypto.KeyDerivation
 import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.Scope
 import com.gorunjinian.metrovault.core.storage.ChangeResult
@@ -44,13 +45,32 @@ fun changePasswordMessage(result: ChangeResult): String? = when (result) {
 }
 
 /** What is wrong with the new password as typed twice, checked before anything is asked of the vault. */
-internal fun newPasswordError(new: CharArray, again: CharArray): ChangePasswordError? = when {
-    new.size < MIN_PASSWORD_LENGTH ->
-        ChangePasswordError("New password must be at least $MIN_PASSWORD_LENGTH characters", setOf(PasswordField.NEW))
-    !new.contentEquals(again) ->
-        ChangePasswordError("New passwords do not match", setOf(PasswordField.NEW, PasswordField.AGAIN))
-    else -> null
+internal fun newPasswordError(new: CharArray, again: CharArray): ChangePasswordError? {
+    val badNew = !KeyDerivation.isEncodable(new)
+    val badAgain = !KeyDerivation.isEncodable(again)
+    if (badNew || badAgain) {
+        val about = buildSet {
+            if (badNew) add(PasswordField.NEW)
+            if (badAgain) add(PasswordField.AGAIN)
+        }
+        return ChangePasswordError(Vault.PASSWORD_UNENCODABLE, about)
+    }
+    return when {
+        new.size < MIN_PASSWORD_LENGTH ->
+            ChangePasswordError("New password must be at least $MIN_PASSWORD_LENGTH characters", setOf(PasswordField.NEW))
+        !new.contentEquals(again) ->
+            ChangePasswordError("New passwords do not match", setOf(PasswordField.NEW, PasswordField.AGAIN))
+        else -> null
+    }
 }
+
+/** What is wrong with any of the three typed passwords, checked before anything is asked of the vault. */
+internal fun changePasswordInputError(old: CharArray, new: CharArray, again: CharArray): ChangePasswordError? =
+    if (!KeyDerivation.isEncodable(old)) {
+        ChangePasswordError(Vault.PASSWORD_UNENCODABLE, setOf(PasswordField.CURRENT))
+    } else {
+        newPasswordError(new, again)
+    }
 
 /** The vault's answer to a change as an error under the fields; null when it worked. */
 internal fun changePasswordError(result: ChangeResult): ChangePasswordError? {
@@ -130,7 +150,7 @@ class ChangePasswordDialog(
         val old = fields.getValue(PasswordField.CURRENT).chars()
         val new = fields.getValue(PasswordField.NEW).chars()
         val again = fields.getValue(PasswordField.AGAIN).chars()
-        val refused = newPasswordError(new, again)
+        val refused = changePasswordInputError(old, new, again)
         again.fill('\u0000')
         if (refused != null) {
             old.fill('\u0000')

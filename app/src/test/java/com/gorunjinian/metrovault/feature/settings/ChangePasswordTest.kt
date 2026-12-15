@@ -88,11 +88,37 @@ class ChangePasswordTest {
     @Test
     fun `no message names a decoy or a duress password`() {
         val texts = results.mapNotNull(::changePasswordMessage) +
+            Vault.PASSWORD_UNENCODABLE +
             newPasswordError(chars("short"), chars("short"))!!.message +
             newPasswordError(chars("test-pass-2"), chars("test-pass-3"))!!.message
         for (text in texts) for (word in listOf("decoy", "duress", "main", "wipe")) {
             assertFalse("\"$text\" says $word", text.lowercase().contains(word))
         }
+    }
+
+    @Test
+    fun `unpaired UTF-16 surrogates are refused before touching the vault, naming the offending fields`() {
+        val ok = "test-pass-2"
+        val bad = "bad-\uD83D-pass"
+
+        val badOld = changePasswordInputError(chars(bad), chars(ok), chars(ok))!!
+        assertEquals(Vault.PASSWORD_UNENCODABLE, badOld.message)
+        assertEquals(setOf(PasswordField.CURRENT), badOld.about)
+
+        val badNew = changePasswordInputError(chars(ok), chars(bad), chars(ok))!!
+        assertEquals(Vault.PASSWORD_UNENCODABLE, badNew.message)
+        assertEquals(setOf(PasswordField.NEW), badNew.about)
+
+        val badAgain = changePasswordInputError(chars(ok), chars(ok), chars(bad))!!
+        assertEquals(Vault.PASSWORD_UNENCODABLE, badAgain.message)
+        assertEquals(setOf(PasswordField.AGAIN), badAgain.about)
+
+        val badBoth = changePasswordInputError(chars(ok), chars(bad), chars(bad))!!
+        assertEquals(Vault.PASSWORD_UNENCODABLE, badBoth.message)
+        assertEquals(setOf(PasswordField.NEW, PasswordField.AGAIN), badBoth.about)
+
+        val emoji = "valid-\uD83D\uDD11-pass"
+        assertNull(changePasswordInputError(chars(ok), chars(emoji), chars(emoji)))
     }
 
     @Test

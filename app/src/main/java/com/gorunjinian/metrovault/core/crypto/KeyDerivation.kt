@@ -145,6 +145,37 @@ object KeyDerivation {
     }
 
     /**
+     * Whether [chars] is valid UTF-16 (contains no unpaired surrogate) and can be encoded by [utf8].
+     * Screens check this before touching the vault; [utf8] keeps throwing as a backstop.
+     */
+    fun isEncodable(chars: CharArray): Boolean {
+        var i = 0
+        while (i < chars.size) {
+            val c = chars[i]
+            if (c.isSurrogate()) {
+                if (!c.isHighSurrogate() || i + 1 >= chars.size || !chars[i + 1].isLowSurrogate()) return false
+                i++
+            }
+            i++
+        }
+        return true
+    }
+
+    /** Whether [chars] is valid UTF-16 (contains no unpaired surrogate) and can be encoded by [utf8]. */
+    fun isEncodable(chars: CharSequence): Boolean {
+        var i = 0
+        while (i < chars.length) {
+            val c = chars[i]
+            if (c.isSurrogate()) {
+                if (!c.isHighSurrogate() || i + 1 >= chars.length || !chars[i + 1].isLowSurrogate()) return false
+                i++
+            }
+            i++
+        }
+        return true
+    }
+
+    /**
      * [chars] as UTF-8, in a new array the caller zeroes; no String is made. Refuses malformed
      * UTF-16 (an unpaired surrogate) with [IllegalArgumentException] rather than replacing it with
      * '?', so two distinct inputs cannot collide onto the same derived key.
