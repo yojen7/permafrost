@@ -36,7 +36,8 @@ class TestLoop(private val immediate: Boolean = false) : Dispatcher() {
     }
 
     override fun schedule(delayMs: Long, task: Runnable): Removable {
-        val timer = synchronized(timers) { Timer(now + delayMs, made++, task).also { timers.add(it) } }
+        val clamped = delayMs.coerceAtMost(MAX_DELAY_MS)
+        val timer = synchronized(timers) { Timer(now + clamped, made++, task).also { timers.add(it) } }
         return Removable { synchronized(timers) { timers.remove(timer) } }
     }
 
@@ -148,12 +149,9 @@ fun <T> runBlocking(block: suspend Scope.() -> T): T {
         scope.cancel()
     }
     val previousCrash = onCrash
-    val installedHook = previousCrash == null
-    if (installedHook) {
-        onCrash = { e ->
-            failure.compareAndSet(null, e)
-            scope.cancel()
-        }
+    onCrash = { e ->
+        failure.compareAndSet(null, e)
+        scope.cancel()
     }
     var result: Result<T>? = null
     try {
@@ -162,7 +160,7 @@ fun <T> runBlocking(block: suspend Scope.() -> T): T {
         }
         loop.runUntil { !scope.job.hasChildren }
     } finally {
-        if (installedHook) onCrash = null
+        onCrash = previousCrash
     }
     failure.get()?.let { throw it }
     return result!!.getOrThrow()

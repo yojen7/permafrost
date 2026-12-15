@@ -1,6 +1,7 @@
 package com.gorunjinian.metrovault.core.run
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -113,6 +114,42 @@ class TestingTest {
             fail("expected CrashRule to fail the test")
         } catch (e: AssertionError) {
             assertSame(boom, e.cause)
+        }
+    }
+
+    @Test
+    fun `TestLoop schedule clamps delays to MAX_DELAY_MS like Main and Pool`() {
+        val loop = TestLoop()
+        loop.advanceBy(100)
+        var ran = false
+        loop.schedule(Long.MAX_VALUE) { ran = true }
+
+        loop.advanceBy(1)
+        assertFalse("clamped delay must not overflow into the past", ran)
+        loop.advanceBy(MAX_DELAY_MS - 2)
+        assertFalse("clamped delay must not fire before MAX_DELAY_MS", ran)
+        loop.advanceBy(1)
+        assertTrue("clamped delay fires at MAX_DELAY_MS", ran)
+    }
+
+    @Test
+    fun `runBlocking restores the previous onCrash hook instead of setting it to null`() {
+        val outer = onCrash
+        val seen = ArrayList<Throwable>()
+        val sentinel: (Throwable) -> Unit = { seen += it }
+        onCrash = sentinel
+        try {
+            assertEquals(42, runBlocking { 42 })
+            assertSame("normal return restores previous hook", sentinel, onCrash)
+
+            runCatching { runBlocking { throw IllegalStateException("fail") } }
+            assertSame("throwing return restores previous hook", sentinel, onCrash)
+
+            val later = RuntimeException("after runBlocking")
+            crash(later)
+            assertEquals(listOf(later), seen)
+        } finally {
+            onCrash = outer
         }
     }
 }
