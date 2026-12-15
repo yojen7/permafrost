@@ -93,6 +93,8 @@ class VaultBodyTest {
         }
         assertNull(VaultCrypto.metadata(ByteArray(0)))
         assertNull(VaultCrypto.entropy(ByteArray(0)))
+        assertNull("no metadata refused before JSON parsing", VaultCrypto.entropySize(good.copyOf(2 + 24)))
+        assertEquals(24, VaultCrypto.entropySize(good))
     }
 
     @Test

@@ -98,11 +98,11 @@ internal object VaultCrypto {
         }
     }
 
-    /** The entropy size of a body this app reads, or null (an empty body, another version, a bad size). */
-    private fun entropySize(body: ByteArray): Int? {
+    /** The entropy size of a body this app reads, or null (empty, wrong version, bad size, or no metadata). */
+    internal fun entropySize(body: ByteArray): Int? {
         if (body.size < 2 || body[0] != BODY_VERSION) return null
         val n = body[1].toInt()
-        return n.takeIf { it in ENTROPY_SIZES && body.size >= 2 + it }
+        return n.takeIf { it in ENTROPY_SIZES && body.size > 2 + it }
     }
 
     /**
