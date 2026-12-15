@@ -39,11 +39,13 @@ class VaultPasswordWipeTest {
         assertTrue(runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) } is SetupResult.Done)
         t.sessions.close()
         t.pbkdf2Inputs.clear()
+        t.pbkdf2Snapshots.clear()
     }
 
     private fun unlockWith(password: CharArray): UnlockResult = runBlocking { t.vault.unlock(password, t.sessions.generation()) }
 
-    private fun assertPbkdf2InputsZeroed() {
+    private fun assertPbkdf2InputsZeroed(vararg expected: String) {
+        assertEquals("PBKDF2 read the typed passwords intact", expected.toList(), t.pbkdf2Snapshots.map(::String))
         assertTrue("PBKDF2 was given a password", t.pbkdf2Inputs.isNotEmpty())
         assertTrue("every array PBKDF2 read is zeroed", t.pbkdf2Inputs.all { it.zeroed() })
     }
@@ -70,7 +72,8 @@ class VaultPasswordWipeTest {
             t.prompt.answers.clear()
             t.sessions.close()
         }
-        assertPbkdf2InputsZeroed()
+        // All cases except "device key refuses to begin" invoke PBKDF2
+        assertPbkdf2InputsZeroed(MAIN, WRONG, MAIN, MAIN, MAIN, MAIN)
     }
 
     @Test
@@ -105,7 +108,7 @@ class VaultPasswordWipeTest {
         val c = pw(DURESS)
         assertTrue(runBlocking { t.vault.setUp(a, b, c, t.sessions.generation()) } is SetupResult.Done)
         assertTrue(a.zeroed() && b.zeroed() && c.zeroed())
-        assertPbkdf2InputsZeroed()
+        assertPbkdf2InputsZeroed(MAIN, DECOY, DURESS)
 
         // A vault is there: nothing is done, and still zeroed
         val again = pw(MAIN)
@@ -148,7 +151,7 @@ class VaultPasswordWipeTest {
         val new = pw("test-new-pass-1")
         assertEquals(ChangeResult.Changed, runBlocking { session.changePassword(old, new) })
         assertTrue(old.zeroed() && new.zeroed())
-        assertPbkdf2InputsZeroed()
+        assertPbkdf2InputsZeroed(MAIN, MAIN, WRONG, WRONG, MAIN, "test-new-pass-1")
 
         // The new password opens it; a closed session zeroes what it is given too
         t.sessions.close()

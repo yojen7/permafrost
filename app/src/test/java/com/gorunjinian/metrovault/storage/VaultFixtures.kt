@@ -154,6 +154,9 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
 
     /** Every password array PBKDF2 was given, the arrays themselves: the vault must zero each. */
     val pbkdf2Inputs = CopyOnWriteArrayList<CharArray>()
+
+    /** Copies of every password array as PBKDF2 received it: proves the vault did not zero early. */
+    val pbkdf2Snapshots = CopyOnWriteArrayList<CharArray>()
     val slotTrials = AtomicInteger()
     var appWipes = 0
     var standInsMade = 0
@@ -185,6 +188,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         pbkdf2 = { password, salt, n ->
             pbkdf2Calls.incrementAndGet()
             pbkdf2Inputs += password
+            pbkdf2Snapshots += password.copyOf()
             beforePbkdf2?.invoke()
             KeyDerivation.pbkdf2(password, salt, n).also { pbkdf2Outputs += it }
         },

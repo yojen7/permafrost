@@ -222,6 +222,7 @@ class AuthViewModelTest {
         vault()
 
         // Active: queued behind an outer step on mainImmediate, runs once the outer step ends
+        t.pbkdf2Snapshots.clear()
         val activeLoop = TestLoop(immediate = true)
         val activeScope = Scope(activeLoop)
         val activeModel = AuthViewModel(t.vault, { true }, activeScope) { events += it }
@@ -231,6 +232,7 @@ class AuthViewModelTest {
             assertFalse("must not be zeroed while queued behind the running step", pw.zeroed())
         }
         activeLoop.runUntil { !activeScope.job.hasChildren }
+        assertEquals("vault received the real password", listOf(MAIN), t.pbkdf2Snapshots.map(::String))
         assertTrue("zeroed once unlock finished", pw.zeroed())
         assertEquals(listOf<AuthEvent>(AuthEvent.UnlockSuccess), events)
         assertNotNull(t.sessions.current())
@@ -271,6 +273,7 @@ class AuthViewModelTest {
         assertFalse(t.file.exists())
 
         // Active: runs after outer step ends and creates a real vault
+        t.pbkdf2Snapshots.clear()
         val activeLoop = TestLoop(immediate = true)
         val activeScope = Scope(activeLoop)
         val activeModel = AuthViewModel(t.vault, { true }, activeScope) { events += it }
@@ -280,6 +283,7 @@ class AuthViewModelTest {
             assertFalse("main password stays intact until queued setup runs", active[0].zeroed())
         }
         activeLoop.runUntil { !activeScope.job.hasChildren }
+        assertEquals("vault received the real setup password", listOf(MAIN), t.pbkdf2Snapshots.map(::String))
         assertTrue(active.all { it.zeroed() })
         assertEquals(listOf<AuthEvent>(AuthEvent.SetupComplete), events)
         assertNotNull(t.slotOf(MAIN))
