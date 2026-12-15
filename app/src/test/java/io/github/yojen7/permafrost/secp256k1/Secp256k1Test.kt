@@ -3,7 +3,8 @@
 // the import of org.junit.Test, and kotlin.test's assertions are the ones in KotlinTestAssertions.kt.
 // Signing tests cover low-R grinding, and tests of operations the app does not reach require a
 // clear Secp256k1Exception instead of calling their removed native functions.
-package fr.acinq.secp256k1
+// Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
+package io.github.yojen7.permafrost.secp256k1
 
 import kotlin.random.Random
 import org.junit.Test

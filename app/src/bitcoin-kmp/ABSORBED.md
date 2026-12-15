@@ -2836,7 +2836,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/test/java/fr/acinq/bitcoin/BtcSerializerTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BtcSerializerTestsCommon.kt` | rewritten | c46d714685e43c899934f55676e9323749e906f4 |
 | `src/test/java/fr/acinq/bitcoin/ByteVectorTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/ByteVectorTestsCommon.kt` | rewritten | cb0663f62cb0364d5dcb252295d2d070e781430a |
 | `src/test/java/fr/acinq/bitcoin/CheckLockTimeVerifyTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/CheckLockTimeVerifyTestsCommon.kt` | rewritten | 2578c91c86f715ca883796e156b04a82d0ed51ba |
-| `src/test/java/fr/acinq/bitcoin/crypto/CryptoJavaTests.java` | `src/jvmTest/java/fr/acinq/bitcoin/crypto/CryptoJavaTests.java` | unchanged | 0321b6b21eef0076a5e7cf31b9c51eec758918ef |
+| `src/test/java/fr/acinq/bitcoin/crypto/CryptoJavaTests.java` | `src/jvmTest/java/fr/acinq/bitcoin/crypto/CryptoJavaTests.java` | rewritten | 0321b6b21eef0076a5e7cf31b9c51eec758918ef |
 | `src/test/java/fr/acinq/bitcoin/crypto/HMacTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/crypto/HMacTestsCommon.kt` | rewritten | 41c5a605483bd19a9bb924a5fc53ff572b10ba7b |
 | `src/test/java/fr/acinq/bitcoin/crypto/LegacyPbkdf2.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Pbkdf2.kt` | rewritten | - |
 | `src/test/java/fr/acinq/bitcoin/crypto/Pbkdf2JavaTests.java` | `src/jvmTest/java/fr/acinq/bitcoin/crypto/Pbkdf2JavaTests.java` | rewritten | a18241fb237573efec578f190eb037865171abf3 |

@@ -19,7 +19,7 @@ package fr.acinq.bitcoin
 
 import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.utils.Either
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertFalse

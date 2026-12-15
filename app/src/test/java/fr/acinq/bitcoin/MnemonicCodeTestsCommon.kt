@@ -19,7 +19,7 @@ package fr.acinq.bitcoin
 
 import fr.acinq.bitcoin.LegacyMnemonicCode.toMnemonics
 import fr.acinq.bitcoin.LegacyMnemonicCode.toSeed
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.json.jsonArray
 import com.gorunjinian.metrovault.vendortest.json.jsonObject
 import com.gorunjinian.metrovault.vendortest.json.jsonPrimitive

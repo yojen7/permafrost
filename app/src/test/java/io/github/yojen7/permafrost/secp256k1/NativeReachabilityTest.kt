@@ -1,4 +1,4 @@
-package fr.acinq.secp256k1
+package io.github.yojen7.permafrost.secp256k1
 
 import java.lang.reflect.Modifier
 import org.junit.Test

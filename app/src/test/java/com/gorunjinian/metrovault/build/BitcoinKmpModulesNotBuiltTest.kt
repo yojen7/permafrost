@@ -1,6 +1,6 @@
 package com.gorunjinian.metrovault.build
 
-import fr.acinq.secp256k1.Secp256k1Exception
+import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

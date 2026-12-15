@@ -61,7 +61,7 @@ class BitcoinKmpTreeTest {
     fun `every changed source carries the modification notice`() {
         for (entry in entries.filter { it.status != "unchanged" && (it.path.endsWith(".kt") || it.path.endsWith(".java")) }) {
             val text = File(entry.path).readText(Charsets.UTF_8)
-            assertTrue(entry.path, text.contains("Modified for Permafrost: pruned to what the app uses; see ABSORBED.md"))
+            assertTrue(entry.path, text.contains("Modified for Permafrost:") && text.contains("see ABSORBED.md"))
             assertTrue(entry.path, entry.upstream.isNotEmpty())
         }
     }

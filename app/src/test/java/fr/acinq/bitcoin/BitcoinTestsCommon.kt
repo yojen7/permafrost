@@ -6,7 +6,7 @@ import fr.acinq.bitcoin.Bitcoin.addressToPublicKeyScript
 import fr.acinq.bitcoin.Bitcoin.computeP2PkhAddress
 import fr.acinq.bitcoin.Bitcoin.computeP2ShOfP2WpkhAddress
 import fr.acinq.bitcoin.Bitcoin.computeP2WpkhAddress
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertContentEquals
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals

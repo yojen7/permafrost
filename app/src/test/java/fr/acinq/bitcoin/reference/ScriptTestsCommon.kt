@@ -37,7 +37,7 @@ import fr.acinq.bitcoin.ScriptFlags.SCRIPT_VERIFY_STRICTENC
 import fr.acinq.bitcoin.ScriptFlags.SCRIPT_VERIFY_TAPROOT
 import fr.acinq.bitcoin.ScriptFlags.SCRIPT_VERIFY_WITNESS
 import fr.acinq.bitcoin.ScriptFlags.SCRIPT_VERIFY_WITNESS_PUBKEYTYPE
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.json.*
 import kotlin.random.Random
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test

@@ -18,7 +18,7 @@
 package fr.acinq.bitcoin.reference
 
 import fr.acinq.bitcoin.*
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.json.boolean
 import com.gorunjinian.metrovault.vendortest.json.jsonArray
 import com.gorunjinian.metrovault.vendortest.json.jsonObject

@@ -17,7 +17,7 @@
 
 package fr.acinq.bitcoin.crypto
 
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertTrue
 

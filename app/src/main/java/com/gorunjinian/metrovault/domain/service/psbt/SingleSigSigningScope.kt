@@ -91,7 +91,7 @@ class SingleSigSigningScope(
             Either.Right(privateKey!!)
         } catch (_: IllegalArgumentException) {
             Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
-        } catch (_: fr.acinq.secp256k1.Secp256k1Exception) {
+        } catch (_: io.github.yojen7.permafrost.secp256k1.Secp256k1Exception) {
             Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
         } finally {
             extended?.wipe()

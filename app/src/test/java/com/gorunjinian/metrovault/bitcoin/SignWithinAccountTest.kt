@@ -38,7 +38,7 @@ import fr.acinq.bitcoin.TxIn
 import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.XonlyPublicKey
 import fr.acinq.bitcoin.utils.Either
-import fr.acinq.secp256k1.Secp256k1Exception
+import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

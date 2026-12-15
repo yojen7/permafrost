@@ -25,8 +25,8 @@ import fr.acinq.bitcoin.crypto.Digest
 import fr.acinq.bitcoin.io.ByteArrayOutput
 import fr.acinq.bitcoin.io.Input
 import fr.acinq.bitcoin.io.Output
-import fr.acinq.secp256k1.Hex
-import fr.acinq.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 

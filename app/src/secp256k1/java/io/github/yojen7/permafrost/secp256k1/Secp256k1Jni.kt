@@ -15,7 +15,9 @@
  * limitations under the License.
  */
 
-package fr.acinq.secp256k1
+// Modified for Permafrost: pruned to runtime calls and moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
+
+package io.github.yojen7.permafrost.secp256k1
 
 public object Secp256k1Jni : Secp256k1 {
     private fun unavailable(operation: String): Nothing =

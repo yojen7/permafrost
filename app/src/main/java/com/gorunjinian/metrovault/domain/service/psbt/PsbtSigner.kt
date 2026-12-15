@@ -14,7 +14,7 @@ import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.psbt.SignPsbtResult
 import fr.acinq.bitcoin.psbt.UpdateFailure
 import fr.acinq.bitcoin.utils.Either
-import fr.acinq.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningResult

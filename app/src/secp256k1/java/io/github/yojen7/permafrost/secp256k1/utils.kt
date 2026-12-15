@@ -1,4 +1,6 @@
-package fr.acinq.secp256k1
+// Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
+
+package io.github.yojen7.permafrost.secp256k1
 
 import kotlin.jvm.JvmStatic
 

@@ -17,7 +17,7 @@
 
 package fr.acinq.bitcoin
 
-import fr.acinq.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
 
     public operator fun PrivateKey.unaryMinus(): PrivateKey = PrivateKey(Secp256k1.privKeyNegate(value.toByteArray()))
 

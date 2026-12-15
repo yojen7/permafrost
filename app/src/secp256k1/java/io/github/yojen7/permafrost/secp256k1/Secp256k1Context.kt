@@ -16,7 +16,9 @@
 // Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): the context
 // is randomized when it is created.
 
-package fr.acinq.secp256k1
+// Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
+
+package io.github.yojen7.permafrost.secp256k1
 
 import java.security.SecureRandom
 

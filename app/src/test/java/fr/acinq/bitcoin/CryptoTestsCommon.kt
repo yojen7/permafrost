@@ -17,9 +17,9 @@
 
 package fr.acinq.bitcoin
 
-import fr.acinq.secp256k1.Hex
-import fr.acinq.secp256k1.Secp256k1
-import fr.acinq.secp256k1.Secp256k1Exception
+import io.github.yojen7.permafrost.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
 import com.gorunjinian.metrovault.vendortest.io.buffered
 import com.gorunjinian.metrovault.vendortest.io.files.Path
 import com.gorunjinian.metrovault.vendortest.io.files.SystemFileSystem

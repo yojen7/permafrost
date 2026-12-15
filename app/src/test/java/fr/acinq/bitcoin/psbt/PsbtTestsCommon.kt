@@ -22,7 +22,7 @@ import fr.acinq.bitcoin.SigHash.SIGHASH_ALL
 import fr.acinq.bitcoin.crypto.Pack
 import fr.acinq.bitcoin.utils.Either
 import fr.acinq.bitcoin.io.ByteArrayOutput
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.*
 
 internal data class SignerCheckVector(val hex: String, val inputIndex: Int, val expected: UpdateFailure)

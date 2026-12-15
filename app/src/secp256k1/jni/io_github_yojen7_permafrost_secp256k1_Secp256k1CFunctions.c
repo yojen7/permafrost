@@ -13,7 +13,7 @@
 #ifdef WIN32
 #define SECP256K1_STATIC // needed on windows when linking to a static version of secp256k1
 #endif
-#include "fr_acinq_secp256k1_Secp256k1CFunctions.h"
+#include "io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions.h"
 #include "include/secp256k1.h"
 
 /*
@@ -38,7 +38,7 @@ static void JNI_ThrowByName(JNIEnv* penv, const char* name, const char* msg)
 
 static void JNI_ThrowSecp256k1(JNIEnv* penv, const char* msg)
 {
-    JNI_ThrowByName(penv, "fr/acinq/secp256k1/Secp256k1Exception", msg);
+    JNI_ThrowByName(penv, "io/github/yojen7/permafrost/secp256k1/Secp256k1Exception", msg);
 }
 
 static void JNI_ThrowNull(JNIEnv* penv, const char* name)
@@ -58,7 +58,7 @@ static void JNI_ThrowSize(JNIEnv* penv, const char* name, int size)
 #define CHECKRESULT(errorcheck, message)                                             \
     {                                                                                \
         if (errorcheck) {                                                            \
-            JNI_ThrowByName(penv, "fr/acinq/secp256k1/Secp256k1Exception", message); \
+            JNI_ThrowByName(penv, "io/github/yojen7/permafrost/secp256k1/Secp256k1Exception", message); \
             return 0;                                                                \
         }                                                                            \
     }
@@ -67,7 +67,7 @@ static void JNI_ThrowSize(JNIEnv* penv, const char* name, int size)
     {                                                                                \
         if (errorcheck) {                                                            \
             dosomething;                                                             \
-            JNI_ThrowByName(penv, "fr/acinq/secp256k1/Secp256k1Exception", message); \
+            JNI_ThrowByName(penv, "io/github/yojen7/permafrost/secp256k1/Secp256k1Exception", message); \
             return 0;                                                                \
         }                                                                            \
     }
@@ -107,7 +107,7 @@ static inline jbyteArray copy_bytes_to_java(JNIEnv* penv, const unsigned char* f
  * Method:    secp256k1_context_create
  * Signature: (I)J
  */
-JNIEXPORT jlong JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1context_1create(JNIEnv* penv, jclass clazz, jint flags)
+JNIEXPORT jlong JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1create(JNIEnv* penv, jclass clazz, jint flags)
 {
     secp256k1_context* ctx = secp256k1_context_create(flags);
     if (ctx != NULL) {
@@ -123,7 +123,7 @@ JNIEXPORT jlong JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1c
  * Method:    secp256k1_context_destroy
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1context_1destroy(JNIEnv* penv, jclass clazz, jlong ctx)
+JNIEXPORT void JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1destroy(JNIEnv* penv, jclass clazz, jlong ctx)
 {
     if (ctx != 0) {
         secp256k1_context_destroy((secp256k1_context*)ctx);
@@ -196,7 +196,7 @@ static inline int get_signature(JNIEnv* penv, const secp256k1_context* ctx, jbyt
  * exclusive access to the context, like secp256k1_context_set_illegal_callback above: the caller
  * runs it before the context is shared. Returns libsecp256k1's result, 1 or 0.
  */
-JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1context_1randomize(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseed32)
+JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1randomize(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseed32)
 {
     secp256k1_context* ctx = (secp256k1_context*)jctx;
     unsigned char seed32[32];
@@ -217,7 +217,7 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1co
  * Method:    secp256k1_ec_seckey_verify
  * Signature: (J[B)I
  */
-JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey)
+JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32];
@@ -238,7 +238,7 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec
  * Method:    secp256k1_ec_pubkey_parse
  * Signature: (J[B)[B
  */
-JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1parse(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jpubkey)
+JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1parse(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jpubkey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     secp256k1_pubkey pubkey;
@@ -260,7 +260,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  * Method:    secp256k1_ec_pubkey_create
  * Signature: (J[B)[B
  */
-JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1create(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey)
+JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1create(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32], pubkey[65];
@@ -289,7 +289,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  * Method:    secp256k1_ecdsa_sign
  * Signature: (J[B[B[B)[B
  */
-JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1sign(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jmsg, jbyteArray jseckey, jbyteArray jndata)
+JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1sign(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jmsg, jbyteArray jseckey, jbyteArray jndata)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32], msg[32], ndata[32], sig[64];
@@ -326,7 +326,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  * Method:    secp256k1_ecdsa_verify
  * Signature: (J[B[B[B)I
  */
-JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig, jbyteArray jmsg, jbyteArray jpubkey)
+JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig, jbyteArray jmsg, jbyteArray jpubkey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char msg[32];
@@ -348,7 +348,7 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec
  * Method:    secp256k1_ecdsa_signature_normalize
  * Signature: (J[B[B)I
  */
-JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1signature_1normalize(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsigin, jbyteArray jsigout)
+JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1signature_1normalize(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsigin, jbyteArray jsigout)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char sig[64];
@@ -381,7 +381,7 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec
  * Method:    secp256k1_ec_seckey_tweak_add
  * Signature: (J[B[B)[B
  */
-JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1tweak_1add(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey, jbyteArray jtweak)
+JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1tweak_1add(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey, jbyteArray jtweak)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char seckey[32], tweak[32];
@@ -413,7 +413,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  * Method:    secp256k1_ec_pubkey_combine
  * Signature: (J[[B)[B
  */
-JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1combine(JNIEnv* penv, jclass clazz, jlong jctx, jobjectArray jpubkeys)
+JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1combine(JNIEnv* penv, jclass clazz, jlong jctx, jobjectArray jpubkeys)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char pub[65];
@@ -462,7 +462,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  * Method:    secp256k1_compact_to_der
  * Signature: (J[B)[B
  */
-JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1compact_1to_1der(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig)
+JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1compact_1to_1der(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     secp256k1_ecdsa_signature signature;
@@ -484,7 +484,7 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
  * Method:    secp256k1_der_to_compact
  * Signature: (J[B)[B
  */
-JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1der_1to_1compact(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig)
+JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1der_1to_1compact(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
     unsigned char sig[73];

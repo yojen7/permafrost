@@ -4,7 +4,7 @@ package fr.acinq.bitcoin
 import fr.acinq.bitcoin.BtcSerializer.Companion.MAX_SIZE
 import fr.acinq.bitcoin.io.ByteArrayInput
 import fr.acinq.bitcoin.io.ByteArrayOutput
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertFailsWith

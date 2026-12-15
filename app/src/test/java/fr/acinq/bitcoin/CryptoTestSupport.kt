@@ -21,8 +21,8 @@ import fr.acinq.bitcoin.ScriptFlags.SCRIPT_VERIFY_DERSIG
 import fr.acinq.bitcoin.ScriptFlags.SCRIPT_VERIFY_LOW_S
 import fr.acinq.bitcoin.ScriptFlags.SCRIPT_VERIFY_STRICTENC
 import fr.acinq.bitcoin.crypto.Digest
-import fr.acinq.secp256k1.Secp256k1
-import fr.acinq.secp256k1.Secp256k1Exception
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
 
     /**
      * Computes ecdh using secp256k1's variant: sha256(priv * pub serialized in compressed format)

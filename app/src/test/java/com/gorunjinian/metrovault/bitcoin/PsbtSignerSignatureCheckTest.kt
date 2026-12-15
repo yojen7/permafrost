@@ -30,7 +30,7 @@ import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.psbt.SignPsbtResult
 import fr.acinq.bitcoin.psbt.UpdateFailure
 import fr.acinq.bitcoin.utils.Either
-import fr.acinq.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

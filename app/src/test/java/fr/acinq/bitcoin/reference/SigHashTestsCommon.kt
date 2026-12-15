@@ -20,7 +20,7 @@ package fr.acinq.bitcoin.reference
 import fr.acinq.bitcoin.TestHelpers
 import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.hashForSigning
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.json.int
 import com.gorunjinian.metrovault.vendortest.json.jsonArray
 import com.gorunjinian.metrovault.vendortest.json.jsonPrimitive

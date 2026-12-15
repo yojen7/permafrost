@@ -4,8 +4,8 @@ import fr.acinq.bitcoin.Base58
 import fr.acinq.bitcoin.ByteVector64
 import fr.acinq.bitcoin.Crypto
 import fr.acinq.bitcoin.PrivateKey
-import fr.acinq.secp256k1.Hex
-import fr.acinq.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

@@ -20,7 +20,9 @@
 // by reflection, and the desktop loader behind it (Secp256k1JniJvmLoader and OSInfo, which ran
 // `uname` and loaded a library extracted from the jar into a temporary directory).
 
-package fr.acinq.secp256k1
+// Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
+
+package io.github.yojen7.permafrost.secp256k1
 
 /**
  * Loads libsecp256k1-jni, the library the app builds from src/secp256k1 and packages, and nothing

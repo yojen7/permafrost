@@ -1,7 +1,9 @@
 // Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): one native
 // method more, secp256k1_context_randomize; native declarations limited to the app's runtime paths.
 
-package fr.acinq.secp256k1;
+// Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
+
+package io.github.yojen7.permafrost.secp256k1;
 
 public class Secp256k1CFunctions {
     /**

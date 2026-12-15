@@ -1,7 +1,7 @@
 // Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 package fr.acinq.bitcoin.crypto;
 
-import fr.acinq.secp256k1.Hex;
+import io.github.yojen7.permafrost.secp256k1.Hex;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;

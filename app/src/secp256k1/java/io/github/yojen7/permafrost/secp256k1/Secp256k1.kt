@@ -17,7 +17,9 @@
 // Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): the
 // multiplatform `expect` declaration of getSecpk256k1 is gone; the function is in Secp256k1Jvm.kt.
 
-package fr.acinq.secp256k1
+// Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
+
+package io.github.yojen7.permafrost.secp256k1
 
 import kotlin.jvm.JvmStatic
 

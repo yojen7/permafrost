@@ -66,7 +66,7 @@ set(SECP256K1_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(libsecp256k1 EXCLUDE_FROM_ALL)
 
 add_library( secp256k1-jni SHARED
-    ${CMAKE_CURRENT_LIST_DIR}/jni/fr_acinq_secp256k1_Secp256k1CFunctions.c
+    ${CMAKE_CURRENT_LIST_DIR}/jni/io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions.c
 )
 
 # The glue includes "include/secp256k1.h" and the like, from libsecp256k1's root, and its own

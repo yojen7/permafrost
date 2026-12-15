@@ -126,7 +126,7 @@ public object DeterministicWallet {
         public fun derivePrivateKey(index: Long): ExtendedPrivateKey = derivePrivateKey(index) { }
 
         internal fun derivePrivateKey(index: Long, onFinally: (PrivateDerivationBuffers) -> Unit): ExtendedPrivateKey =
-            derivePrivateKey(index, { a, b -> fr.acinq.secp256k1.Secp256k1.privKeyTweakAdd(a, b) }, onFinally)
+            derivePrivateKey(index, { a, b -> io.github.yojen7.permafrost.secp256k1.Secp256k1.privKeyTweakAdd(a, b) }, onFinally)
 
         internal fun derivePrivateKey(
             index: Long,

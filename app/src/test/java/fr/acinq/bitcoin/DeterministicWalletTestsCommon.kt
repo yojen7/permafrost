@@ -21,7 +21,7 @@ import fr.acinq.bitcoin.DeterministicWallet.generate
 import fr.acinq.bitcoin.DeterministicWallet.hardened
 import fr.acinq.bitcoin.DeterministicWallet.isHardened
 import fr.acinq.bitcoin.crypto.Pack
-import fr.acinq.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Hex
 import kotlin.random.Random
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertContentEquals
