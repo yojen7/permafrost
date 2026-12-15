@@ -9,6 +9,7 @@ import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.DeterministicWallet
 import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.PrivateKey
+import fr.acinq.bitcoin.encode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,6 +86,21 @@ class MasterKeyTest {
     }
 
     @Test
+    fun `wallet wipe publishes its flag before zeroing the master`() {
+        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
+        val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+        val key = state.getMasterPrivateKey()!!
+        var observed = false
+        state.wipe {
+            observed = state.isWiped()
+            assertFalse(key.secretkeybytes.toByteArray().zeroed())
+        }
+        assertTrue(observed)
+        assertTrue(key.secretkeybytes.toByteArray().zeroed())
+        assertTrue(key.chaincode.toByteArray().zeroed())
+    }
+
+    @Test
     fun `walletFromSeed gives what DeterministicWallet gives, and leaves the seed`() {
         val service = BitcoinService()
         for (v in Bip39Vectors.english.take(6)) {
@@ -154,7 +170,7 @@ class MasterKeyTest {
             ),
             privateKey to listOf(
                 Expected("PrivateKey", 3, "fromOwned/fromBase58/fromHex returned keys own their arrays; decoded inputs wiped in finally"),
-                Expected("private value copy", 5, "isValid/plus/publicKey finally; compress result belongs to its caller"),
+                Expected("private value copy", 4, "isValid/plus/publicKey finally"),
                 Expected("fromOwned", 1, "plus transfers native sum to the returned key"),
             ),
             extendedPrivateKey to listOf(
@@ -165,6 +181,7 @@ class MasterKeyTest {
                 Expected("generate", 2, "ByteArray forwarding transfers ownership; ByteVector seed copy wiped in finally"),
                 Expected("secretkeybytes copy", 1, "constructor transfers the copy to the returned extended key"),
                 Expected("chaincode copy", 3, "constructor owner, xpub cache wiped unless published, HMAC key finally"),
+                Expected("secret array copy", 2, "hardened data and parent-secret copies wiped in derivePrivateKey finally"),
                 Expected("fromOwned", 3, "child/master transfer; public derivation temporary wiped"),
             ),
             "src/main/java/com/gorunjinian/metrovault/domain/service/bitcoin/MasterKey.kt" to listOf(
@@ -184,9 +201,10 @@ class MasterKeyTest {
             "privateKey property" to Regex("""\.privateKey\b"""),
             "derivePrivateKey" to Regex("""\bderivePrivateKey\s*\("""),
             "generate" to Regex("""\bgenerate\s*\("""),
-            "private value copy" to Regex("""\b(?:privateKey|that)(?:!!)?\s*\.\s*value\s*\.\s*toByteArray\s*\("""),
+            "private value copy" to Regex("""\b(?:privateKey|that|this)(?:!!)?\s*\.\s*value\s*\.\s*toByteArray\s*\("""),
             "secretkeybytes copy" to Regex("""\bsecretkeybytes\s*\.\s*toByteArray\s*\("""),
             "chaincode copy" to Regex("""(?:\b(?:masterPrivateKey|master\.key|extended|account|current|child)(?:!!)?\s*\.\s*chaincode|(?<![\w.])chaincode)\s*\.\s*toByteArray\s*\("""),
+            "secret array copy" to Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode|value)(?:!!)?\s*\.\s*(?:copyOf|copyInto)\s*\("""),
             "fromHex" to Regex("""\bfromHex\s*\("""),
             "fromBase58" to Regex("""\bfromBase58\s*\("""),
             "fromOwned" to Regex("""\bfromOwned\s*\("""),
@@ -201,7 +219,7 @@ class MasterKeyTest {
                 for ((symbol, pattern) in patterns) {
                     for (match in pattern.findAll(source)) {
                         if (isDeclaration(source, match.range.first)) continue
-                        if (symbol == "private value copy" && rel != privateKey && match.value.startsWith("that")) continue
+                        if (symbol == "private value copy" && rel != privateKey && (match.value.startsWith("that") || match.value.startsWith("this"))) continue
                         if (rel != extendedPrivateKey && symbol == "chaincode copy" && !match.value.substringBefore("chaincode").contains(".")) continue
                         if (symbol == "chaincode copy" && match.range.first > privateExtendedEnd) continue
                         if (symbol == "generate" && rel != extendedPrivateKey) {
@@ -235,12 +253,12 @@ class MasterKeyTest {
     fun `production source never formats private keys or their secret vector views`() {
         val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"), File("src/secp256k1/java"))
         val patterns = listOf(
-            Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|master|privateKey|secretkeybytes|chaincode)\b"""),
+            Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|master|privateKey|owned|secret|keyBytes|chain|secretkeybytes|chaincode)\b"""),
             Regex("""\b(?:masterPrivateKey|master\.key|master|privateKey)(?:!!)?(?:\.value)?\s*\.\s*(?:toString|toHex|toBase58)\s*\("""),
             Regex("""\b(?:masterPrivateKey|master\.key|extended|account)(?:!!)?\s*\.\s*encode\s*\("""),
-            Regex("""\b(?:secretkeybytes|chaincode)(?:!!)?\s*\.\s*(?:toString|toHex|toBase58|contentToString)\s*\("""),
+            Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode)(?:!!)?\s*\.\s*(?:toString|toHex|toBase58|contentToString)\s*\("""),
             Regex("""\b(?:secret|chain|secretKeyBytes|childSecret|childChain|parentSecret|hmacKey|seed|keyBytes)(?:!!)?\s*\.\s*contentToString\s*\("""),
-            Regex("""\bHex\s*\.\s*encode\s*\(\s*(?:privateKey|secretkeybytes|chaincode|data)\b"""),
+            Regex("""\bHex\s*\.\s*encode\s*\(\s*(?:privateKey|owned|secret|keyBytes|chain|secretkeybytes|chaincode|data)\b"""),
         )
         val hits = ArrayList<String>()
         for (root in roots) {

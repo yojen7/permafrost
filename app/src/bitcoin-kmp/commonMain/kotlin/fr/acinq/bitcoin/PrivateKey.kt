@@ -75,19 +75,6 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
         }
     }
 
-    public fun compress(): ByteArray = value.toByteArray() + 1.toByte()
-
-    public fun toBase58(prefix: Byte): String {
-        val data = compress()
-        return try {
-            Base58Check.encode(prefix, data)
-        } finally {
-            data.fill(0)
-        }
-    }
-
-    public fun toHex(): String = value.toHex()
-
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is PrivateKey) return false

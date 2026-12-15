@@ -36,12 +36,15 @@ class WalletState(
         if (wiped) throw IllegalStateException("WalletState has been wiped")
     }
 
-    fun wipe() = synchronized(lock) {
+    fun wipe() = wipe {}
+
+    internal fun wipe(beforeMasterWipe: () -> Unit) = synchronized(lock) {
         if (!wiped) {
+            wiped = true
+            beforeMasterWipe()
             master?.wipe()
             master = null
             accountPublicKey = null
-            wiped = true
         }
     }
 

@@ -200,24 +200,6 @@ public object DeterministicWallet {
 
         public fun derivePrivateKey(keyPath: String): ExtendedPrivateKey = derivePrivateKey(KeyPath.fromPath(keyPath))
 
-        public fun encode(testnet: Boolean): String = this.encode(if (testnet) tprv else xprv)
-
-        public fun encode(prefix: Int): String {
-            val out = ByteArrayOutput()
-            out.write(depth)
-            Pack.writeInt32BE(parent.toInt(), out)
-            Pack.writeInt32BE(path.lastChildNumber.toInt(), out)
-            out.write(chaincode)
-            out.write(0)
-            out.write(secretkeybytes)
-            val buffer = out.toByteArray()
-            return try {
-                Base58Check.encode(prefix, buffer)
-            } finally {
-                buffer.fill(0)
-            }
-        }
-
         public fun fingerprint(): Long = Pack.int32BE(Crypto.hash160(publicKey.value)).toLong() and 0xFFFFFFFFL
 
         override fun equals(other: Any?): Boolean {

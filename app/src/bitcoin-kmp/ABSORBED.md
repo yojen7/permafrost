@@ -2851,6 +2851,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/test/java/fr/acinq/bitcoin/DescriptorTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/DescriptorTestsCommon.kt` | rewritten | 243dd266c4fd5439fa4a7eba633442ce58d810d6 |
 | `src/test/java/fr/acinq/bitcoin/DeterministicWalletTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/DeterministicWalletTestsCommon.kt` | rewritten | ff040c1a889ecc7ab28b0129b5fc82ac174ca901 |
 | `src/test/java/fr/acinq/bitcoin/KeyTestSupport.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/PrivateKey.kt + PublicKey.kt + XonlyPublicKey.kt` | rewritten | - |
+| `src/test/java/fr/acinq/bitcoin/LegacyKeyEncoding.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/PrivateKey.kt + DeterministicWallet.kt` | rewritten | - |
 | `src/test/java/fr/acinq/bitcoin/LegacyMnemonicCode.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/MnemonicCode.kt` | rewritten | - |
 | `src/test/java/fr/acinq/bitcoin/LexicographicalOrderingTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/LexicographicalOrderingTestsCommon.kt` | rewritten | 520e8229734e549cc55f8792ee2a826ff7f32798 |
 | `src/test/java/fr/acinq/bitcoin/MnemonicCodeTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/MnemonicCodeTestsCommon.kt` | rewritten | b80e24ff7d8ba5e8a4988485d2fbcb72d2ae479a |
