@@ -23,42 +23,73 @@ import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 
 /**
- * A bitcoin private key.
+ * A bitcoin private key. The key owns its bytes; [wipe] zeroes them in place.
  * A private key is valid if it is not 0 and less than the secp256k1 curve order when interpreted as an integer (most significant byte first).
  * The probability of choosing a 32-byte string uniformly at random which is an invalid private key is negligible, so this condition is not checked by default.
  * However, if you receive a private key from an external, untrusted source, you should call `isValid()` before actually using it.
  */
-public data class PrivateKey(@JvmField val value: ByteVector32) {
-    public constructor(data: ByteArray) : this(
-        when {
-            data.size == 32 -> ByteVector32(data.copyOf())
-            data.size == 33 && data.last() == 1.toByte() -> ByteVector32(data.copyOf(32))
-            else -> throw RuntimeException("invalid private key length")
-        }
-    )
+public class PrivateKey private constructor(private val owned: ByteArray, @Suppress("UNUSED_PARAMETER") marker: Unit) {
+    @JvmField
+    public val value: ByteVector32 = ByteVector32(owned)
 
-    public constructor(data: ByteVector) : this(data.toByteArray())
+    public constructor(data: ByteArray) : this(normalize(data), Unit)
+    public constructor(data: ByteVector32) : this(data.toByteArray(), Unit)
+    public constructor(data: ByteVector) : this(data.toByteArray(), Unit)
+
+    /** Zeroes this key's secret. Cached public keys and caller-owned copies are independent. */
+    public fun wipe(): Unit = owned.fill(0)
 
     /**
      * A private key is valid if it is not 0 and less than the secp256k1 curve order when interpreted as an integer (most significant byte first).
      * The probability of choosing a 32-byte string uniformly at random which is an invalid private key is negligible.
      */
-    public fun isValid(): Boolean = Crypto.isPrivKeyValid(value.toByteArray())
-
-    public operator fun plus(that: PrivateKey): PrivateKey = PrivateKey(Secp256k1.privKeyTweakAdd(value.toByteArray(), that.value.toByteArray()))
-
-
-    public fun publicKey(): PublicKey {
-        val pub = Secp256k1.pubkeyCreate(value.toByteArray())
-        return PublicKey(PublicKey.compress(pub))
+    public fun isValid(): Boolean {
+        val input = value.toByteArray()
+        return try {
+            Crypto.isPrivKeyValid(input)
+        } finally {
+            input.fill(0)
+        }
     }
 
+    public operator fun plus(that: PrivateKey): PrivateKey {
+        val left = value.toByteArray()
+        val right = that.value.toByteArray()
+        var sum: ByteArray? = null
+        return try {
+            sum = Secp256k1.privKeyTweakAdd(left, right)
+            fromOwned(sum!!).also { sum = null }
+        } finally {
+            left.fill(0)
+            right.fill(0)
+            sum?.fill(0)
+        }
+    }
+
+    public fun publicKey(): PublicKey {
+        val input = value.toByteArray()
+        return try {
+            PublicKey(PublicKey.compress(Secp256k1.pubkeyCreate(input)))
+        } finally {
+            input.fill(0)
+        }
+    }
 
     public fun compress(): ByteArray = value.toByteArray() + 1.toByte()
 
     public fun toBase58(prefix: Byte): String = Base58Check.encode(prefix, compress())
 
     public fun toHex(): String = value.toHex()
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PrivateKey) return false
+        var difference = 0
+        for (i in 0 until 32) difference = difference or (owned[i].toInt() xor other.owned[i].toInt())
+        return difference == 0
+    }
+
+    override fun hashCode(): Int = value.hashCode()
 
     /**
      * We avoid accidentally logging private keys.
@@ -67,6 +98,14 @@ public data class PrivateKey(@JvmField val value: ByteVector32) {
     override fun toString(): String = "<private_key>"
 
     public companion object {
+        private fun normalize(data: ByteArray): ByteArray = when {
+            data.size == 32 -> data.copyOf()
+            data.size == 33 && data.last() == 1.toByte() -> data.copyOf(32)
+            else -> throw RuntimeException("invalid private key length")
+        }
+
+        internal fun fromOwned(data: ByteArray): PrivateKey = PrivateKey(data, Unit)
+
         @JvmStatic
         public fun isCompressed(data: ByteArray): Boolean {
             return when {
@@ -80,11 +119,22 @@ public data class PrivateKey(@JvmField val value: ByteVector32) {
         public fun fromBase58(value: String, prefix: Byte): Pair<PrivateKey, Boolean> {
             require(setOf(Base58.Prefix.SecretKey, Base58.Prefix.SecretKeyTestnet).contains(prefix)) { "invalid base 58 prefix for a private key" }
             val (prefix1, data) = Base58Check.decode(value)
-            require(prefix1 == prefix) { "prefix $prefix1 does not match expected prefix $prefix" }
-            return Pair(PrivateKey(data), isCompressed(data))
+            return try {
+                require(prefix1 == prefix) { "prefix $prefix1 does not match expected prefix $prefix" }
+                Pair(PrivateKey(data), isCompressed(data))
+            } finally {
+                data.fill(0)
+            }
         }
 
         @JvmStatic
-        public fun fromHex(hex: String): PrivateKey = PrivateKey(Hex.decode(hex))
+        public fun fromHex(hex: String): PrivateKey {
+            val data = Hex.decode(hex)
+            return try {
+                PrivateKey(data)
+            } finally {
+                data.fill(0)
+            }
+        }
     }
 }

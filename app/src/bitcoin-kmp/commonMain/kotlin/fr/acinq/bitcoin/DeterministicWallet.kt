@@ -44,54 +44,146 @@ public object DeterministicWallet {
     @JvmStatic
     public fun isHardened(index: Long): Boolean = index >= hardenedKeyIndex
 
-    public data class ExtendedPrivateKey(
-        @JvmField val secretkeybytes: ByteVector32,
-        @JvmField val chaincode: ByteVector32,
+    internal data class PrivateDerivationBuffers(
+        val data: ByteArray,
+        val hmacKey: ByteArray?,
+        val i: ByteArray?,
+        val il: ByteArray?,
+        val parent: ByteArray?,
+        val childSecret: ByteArray?,
+        val childChain: ByteArray?,
+    )
+
+    public class ExtendedPrivateKey private constructor(
+        private val secret: ByteArray,
+        private val chain: ByteArray,
         @JvmField val depth: Int,
         @JvmField val path: KeyPath,
-        @JvmField val parent: Long
+        @JvmField val parent: Long,
+        @Suppress("UNUSED_PARAMETER") marker: Unit,
     ) {
+        @JvmField
+        public val secretkeybytes: ByteVector32 = ByteVector32(secret)
+
+        @JvmField
+        public val chaincode: ByteVector32 = ByteVector32(chain)
+
+        public constructor(
+            secretkeybytes: ByteVector32,
+            chaincode: ByteVector32,
+            depth: Int,
+            path: KeyPath,
+            parent: Long,
+        ) : this(secretkeybytes.toByteArray(), chaincode.toByteArray(), depth, path, parent, Unit)
+
         init {
-            require(Crypto.isPrivKeyValid(secretkeybytes.toByteArray())) { "private key is invalid" }
-            require(depth in 0..255) { "depth must be between 0 and 255" }
-            require(depth != 0 || parent == 0L) { "zero depth with non-zero parent fingerprint" }
-            require(depth != 0 || path.lastChildNumber == 0L) { "zero depth with non-zero child number" }
+            try {
+                require(Crypto.isPrivKeyValid(secret)) { "private key is invalid" }
+                require(depth in 0..255) { "depth must be between 0 and 255" }
+                require(depth != 0 || parent == 0L) { "zero depth with non-zero parent fingerprint" }
+                require(depth != 0 || path.lastChildNumber == 0L) { "zero depth with non-zero child number" }
+            } catch (e: Throwable) {
+                secret.fill(0)
+                chain.fill(0)
+                throw e
+            }
         }
 
         val privateKey: PrivateKey get() = PrivateKey(secretkeybytes)
-        val publicKey: PublicKey get() = privateKey.publicKey()
-        val extendedPublicKey: ExtendedPublicKey get() = ExtendedPublicKey(publicKey.value, chaincode, depth = depth, path = path, parent = parent)
+        val publicKey: PublicKey by lazy {
+            val key = privateKey
+            try {
+                key.publicKey()
+            } finally {
+                key.wipe()
+            }
+        }
+        val extendedPublicKey: ExtendedPublicKey by lazy {
+            ExtendedPublicKey(publicKey.value, ByteVector32(chaincode.toByteArray()), depth = depth, path = path, parent = parent)
+        }
+
+        /** Zeroes this key's secret and chain code. Cached public keys are independent. */
+        public fun wipe() {
+            secret.fill(0)
+            chain.fill(0)
+        }
 
         /**
          * @param index  index of the child key
          * @return the derived private key at the specified index
          */
-        public fun derivePrivateKey(index: Long): ExtendedPrivateKey {
+        public fun derivePrivateKey(index: Long): ExtendedPrivateKey = derivePrivateKey(index) { }
+
+        internal fun derivePrivateKey(index: Long, onFinally: (PrivateDerivationBuffers) -> Unit): ExtendedPrivateKey =
+            derivePrivateKey(index, { a, b -> fr.acinq.secp256k1.Secp256k1.privKeyTweakAdd(a, b) }, onFinally)
+
+        internal fun derivePrivateKey(
+            index: Long,
+            tweakAdd: (ByteArray, ByteArray) -> ByteArray,
+            onFinally: (PrivateDerivationBuffers) -> Unit,
+        ): ExtendedPrivateKey {
             require(depth < 255) { "cannot derive a key beyond depth 255" }
             require(isValidChildNumber(index)) { "child number must be between 0 and 2^32 - 1" }
-            val I = if (isHardened(index)) {
-                val data = arrayOf(0.toByte()).toByteArray() + secretkeybytes.toByteArray() + Pack.writeInt32BE(index.toInt())
-                Crypto.hmac512(chaincode.toByteArray(), data)
-            } else {
-                val data = extendedPublicKey.publickeybytes.toByteArray() + Pack.writeInt32BE(index.toInt())
-                Crypto.hmac512(chaincode.toByteArray(), data)
+            val data = ByteArray(37)
+            var hmacKey: ByteArray? = null
+            var i: ByteArray? = null
+            var il: ByteArray? = null
+            var parentSecret: ByteArray? = null
+            var childSecret: ByteArray? = null
+            var childChain: ByteArray? = null
+            return try {
+                if (isHardened(index)) {
+                    secret.copyInto(data, 1)
+                } else {
+                    extendedPublicKey.publickeybytes.toByteArray().copyInto(data)
+                }
+                Pack.writeInt32BE(index.toInt(), data, 33)
+                hmacKey = chaincode.toByteArray()
+                i = Crypto.hmac512(hmacKey!!, data)
+                il = i!!.copyOfRange(0, 32)
+                require(Crypto.isPrivKeyValid(il!!)) { "cannot generate child private key: IL is invalid" }
+                parentSecret = secret.copyOf()
+                childSecret = tweakAdd(il!!, parentSecret!!)
+                childChain = i!!.copyOfRange(32, 64)
+                require(Crypto.isPrivKeyValid(childSecret!!)) { "cannot generate child private key: resulting private key is invalid" }
+                fromOwned(childSecret!!, childChain!!, depth + 1, path.derive(index), fingerprint()).also {
+                    childSecret = null
+                    childChain = null
+                }
+            } finally {
+                data.fill(0)
+                hmacKey?.fill(0)
+                i?.fill(0)
+                il?.fill(0)
+                parentSecret?.fill(0)
+                childSecret?.fill(0)
+                childChain?.fill(0)
+                onFinally(PrivateDerivationBuffers(data, hmacKey, i, il, parentSecret, childSecret, childChain))
             }
-            val IL = I.take(32).toByteArray()
-            val IR = I.takeLast(32).toByteArray()
-            require(Crypto.isPrivKeyValid(IL)) { "cannot generate child private key: IL is invalid" }
-
-            val key = PrivateKey(IL) + privateKey
-            require(Crypto.isPrivKeyValid(key.value.toByteArray())) { "cannot generate child private key: resulting private key is invalid" }
-            return ExtendedPrivateKey(
-                secretkeybytes = key.value,
-                chaincode = IR.byteVector32(),
-                depth = depth + 1,
-                path = path.derive(index),
-                parent = fingerprint()
-            )
         }
 
-        public fun derivePrivateKey(chain: List<Long>): ExtendedPrivateKey = chain.fold(this) { k, i -> k.derivePrivateKey(i) }
+        public fun derivePrivateKey(chain: List<Long>): ExtendedPrivateKey = derivePrivateKey(chain) { }
+
+        internal fun derivePrivateKey(chain: List<Long>, onIntermediate: (ExtendedPrivateKey) -> Unit): ExtendedPrivateKey {
+            var current = this
+            var owned = false
+            var completed = false
+            return try {
+                for (index in chain) {
+                    val next = current.derivePrivateKey(index)
+                    if (owned) {
+                        current.wipe()
+                        onIntermediate(current)
+                    }
+                    current = next
+                    owned = true
+                }
+                completed = true
+                current
+            } finally {
+                if (owned && !completed) current.wipe()
+            }
+        }
 
         public fun derivePrivateKey(keyPath: KeyPath): ExtendedPrivateKey = derivePrivateKey(keyPath.path)
 
@@ -108,10 +200,28 @@ public object DeterministicWallet {
             out.write(0)
             out.write(secretkeybytes.toByteArray())
             val buffer = out.toByteArray()
-            return Base58Check.encode(prefix, buffer)
+            return try {
+                Base58Check.encode(prefix, buffer)
+            } finally {
+                buffer.fill(0)
+            }
         }
 
         public fun fingerprint(): Long = extendedPublicKey.fingerprint()
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is ExtendedPrivateKey) return false
+            if (depth != other.depth || path != other.path || parent != other.parent) return false
+            var difference = 0
+            for (i in 0 until 32) {
+                difference = difference or (secret[i].toInt() xor other.secret[i].toInt())
+                difference = difference or (chain[i].toInt() xor other.chain[i].toInt())
+            }
+            return difference == 0
+        }
+
+        override fun hashCode(): Int = 31 * (31 * (31 * (31 * secretkeybytes.hashCode() + chaincode.hashCode()) + depth) + path.hashCode()) + parent.hashCode()
 
         /**
          * We avoid accidentally logging extended private keys.
@@ -120,22 +230,31 @@ public object DeterministicWallet {
         override fun toString(): String = "<extended_private_key>"
 
         public companion object {
+            internal fun fromOwned(secret: ByteArray, chain: ByteArray, depth: Int, path: KeyPath, parent: Long): ExtendedPrivateKey =
+                ExtendedPrivateKey(secret, chain, depth, path, parent, Unit)
+
             @JvmStatic
             public fun decode(input: String, parentPath: KeyPath = KeyPath.empty): Pair<Int, ExtendedPrivateKey> {
                 val (prefix, bin) = Base58Check.decodeWithIntPrefix(input)
-                require(prefix == xprv || prefix == yprv || prefix == zprv || prefix == tprv || prefix == uprv || prefix == vprv) { "invalid prefix" }
-                // Serialized extended keys are 78 bytes long, including the 4 bytes prefix.
-                require(bin.size == 74) { "invalid extended key length" }
-                val bis = ByteArrayInput(bin)
-                val depth = bis.read()
-                val parent = Pack.int32BE(bis).toLong() and 0xffffffff
-                val childNumber = Pack.int32BE(bis).toLong() and 0xffffffff
-                val chaincode = ByteArray(32)
-                bis.read(chaincode, 0)
-                require(bis.read() == 0)
                 val secretKeyBytes = ByteArray(32)
-                bis.read(secretKeyBytes, 0)
-                return Pair(prefix, ExtendedPrivateKey(secretKeyBytes.byteVector32(), chaincode.byteVector32(), depth, parentPath.derive(childNumber), parent))
+                val chaincode = ByteArray(32)
+                return try {
+                    require(prefix == xprv || prefix == yprv || prefix == zprv || prefix == tprv || prefix == uprv || prefix == vprv) { "invalid prefix" }
+                    // Serialized extended keys are 78 bytes long, including the 4 bytes prefix.
+                    require(bin.size == 74) { "invalid extended key length" }
+                    val bis = ByteArrayInput(bin)
+                    val depth = bis.read()
+                    val parent = Pack.int32BE(bis).toLong() and 0xffffffff
+                    val childNumber = Pack.int32BE(bis).toLong() and 0xffffffff
+                    bis.read(chaincode, 0)
+                    require(bis.read() == 0)
+                    bis.read(secretKeyBytes, 0)
+                    Pair(prefix, ExtendedPrivateKey(secretKeyBytes.byteVector32(), chaincode.byteVector32(), depth, parentPath.derive(childNumber), parent))
+                } finally {
+                    bin.fill(0)
+                    secretKeyBytes.fill(0)
+                    chaincode.fill(0)
+                }
             }
         }
     }
@@ -165,23 +284,34 @@ public object DeterministicWallet {
             require(depth < 255) { "cannot derive a key beyond depth 255" }
             require(isValidChildNumber(index)) { "child number must be between 0 and 2^32 - 1" }
             require(!isHardened(index)) { "Cannot derive public keys from public hardened keys" }
-
-            val I = Crypto.hmac512(
-                chaincode.toByteArray(), publickeybytes.toByteArray() + Pack.writeInt32BE(index.toInt())
-            )
-            val IL = I.take(32).toByteArray()
-            val IR = I.takeLast(32).toByteArray()
-            require(Crypto.isPrivKeyValid(IL)) { "cannot generate child public key: IL is invalid" }
-
-            val Ki = PrivateKey(IL).publicKey() + publicKey
-            require(Crypto.isPubKeyValid(Ki.value.toByteArray())) { "cannot generate child public key: resulting public key is invalid" }
-            return ExtendedPublicKey(
-                publickeybytes = Ki.value,
-                chaincode = IR.byteVector32(),
-                depth = depth + 1,
-                path = path.derive(index),
-                parent = fingerprint()
-            )
+            val data = ByteArray(37)
+            var hmacKey: ByteArray? = null
+            var i: ByteArray? = null
+            var il: ByteArray? = null
+            var temporary: PrivateKey? = null
+            var childChain: ByteArray? = null
+            return try {
+                publickeybytes.toByteArray().copyInto(data)
+                Pack.writeInt32BE(index.toInt(), data, 33)
+                hmacKey = chaincode.toByteArray()
+                i = Crypto.hmac512(hmacKey!!, data)
+                il = i!!.copyOfRange(0, 32)
+                require(Crypto.isPrivKeyValid(il!!)) { "cannot generate child public key: IL is invalid" }
+                temporary = PrivateKey.fromOwned(il!!).also { il = null }
+                val ki = temporary!!.publicKey() + publicKey
+                require(Crypto.isPubKeyValid(ki.value.toByteArray())) { "cannot generate child public key: resulting public key is invalid" }
+                childChain = i!!.copyOfRange(32, 64)
+                ExtendedPublicKey(ki.value, ByteVector32(childChain!!), depth + 1, path.derive(index), fingerprint()).also {
+                    childChain = null
+                }
+            } finally {
+                data.fill(0)
+                hmacKey?.fill(0)
+                i?.fill(0)
+                il?.fill(0)
+                temporary?.wipe()
+                childChain?.fill(0)
+            }
         }
 
         public fun derivePublicKey(chain: List<Long>): ExtendedPublicKey = chain.fold(this) { k, i -> k.derivePublicKey(i) }
@@ -229,16 +359,40 @@ public object DeterministicWallet {
         }
     }
 
+    internal data class MasterDerivationBuffers(
+        val hmacKey: ByteArray,
+        val i: ByteArray?,
+        val secret: ByteArray?,
+        val chain: ByteArray?,
+    )
+
     /**
      * @param seed random seed
      * @return a "master" private key
      */
     @JvmStatic
-    public fun generate(seed: ByteArray): ExtendedPrivateKey {
-        val I = Crypto.hmac512("Bitcoin seed".encodeToByteArray(), seed)
-        val IL = I.take(32).toByteArray().byteVector32()
-        val IR = I.takeLast(32).toByteArray().byteVector32()
-        return ExtendedPrivateKey(IL, IR, depth = 0, path = KeyPath.empty, parent = 0L)
+    public fun generate(seed: ByteArray): ExtendedPrivateKey = generate(seed) { }
+
+    internal fun generate(seed: ByteArray, onFinally: (MasterDerivationBuffers) -> Unit): ExtendedPrivateKey {
+        val hmacKey = "Bitcoin seed".encodeToByteArray()
+        var i: ByteArray? = null
+        var secret: ByteArray? = null
+        var chain: ByteArray? = null
+        return try {
+            i = Crypto.hmac512(hmacKey, seed)
+            secret = i!!.copyOfRange(0, 32)
+            chain = i!!.copyOfRange(32, 64)
+            ExtendedPrivateKey.fromOwned(secret!!, chain!!, 0, KeyPath.empty, 0L).also {
+                secret = null
+                chain = null
+            }
+        } finally {
+            hmacKey.fill(0)
+            i?.fill(0)
+            secret?.fill(0)
+            chain?.fill(0)
+            onFinally(MasterDerivationBuffers(hmacKey, i, secret, chain))
+        }
     }
 
     /**
@@ -246,7 +400,14 @@ public object DeterministicWallet {
      * @return a "master" private key
      */
     @JvmStatic
-    public fun generate(seed: ByteVector): ExtendedPrivateKey = generate(seed.toByteArray())
+    public fun generate(seed: ByteVector): ExtendedPrivateKey {
+        val bytes = seed.toByteArray()
+        return try {
+            generate(bytes)
+        } finally {
+            bytes.fill(0)
+        }
+    }
     
     // p2pkh mainnet
     public const val xprv: Int = 0x0488ade4

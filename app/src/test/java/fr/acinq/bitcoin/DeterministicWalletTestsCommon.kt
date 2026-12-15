@@ -27,6 +27,8 @@ import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertContentEquals
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertFails
+import com.gorunjinian.metrovault.vendortest.kotlintest.assertFalse
+import com.gorunjinian.metrovault.vendortest.kotlintest.assertTrue
 
 class DeterministicWalletTestsCommon {
 
@@ -343,6 +345,108 @@ class DeterministicWalletTestsCommon {
                 assertContentEquals(decodedPub.publicKey.value.toByteArray(), pub.publicKey.value.toByteArray())
             }
         }
+    }
+
+    @Test
+    fun `private keys own their input and wipe without wiping independent views`() {
+        val input = ByteArray(32) { 7 }
+        val copy = input.copyOf()
+        val key = PrivateKey(input)
+        assertContentEquals(copy, input)
+        val publicKey = key.publicKey()
+        key.wipe()
+        key.wipe()
+        assertContentEquals(ByteArray(32), key.value.toByteArray())
+        assertContentEquals(copy, input)
+        assertTrue(publicKey.isValid())
+    }
+
+    @Test
+    fun `extended keys wipe owned arrays and keep cached public keys`() {
+        val seed = Hex.decode("000102030405060708090a0b0c0d0e0f")
+        val seedCopy = seed.copyOf()
+        val master = generate(seed)
+        assertContentEquals(seedCopy, seed)
+        val publicKey = master.publicKey
+        val extendedPublicKey = master.extendedPublicKey
+        val privateKey = master.privateKey
+        val privateBytes = privateKey.value.toByteArray()
+        assertTrue(publicKey === master.publicKey)
+        assertTrue(extendedPublicKey === master.extendedPublicKey)
+        master.wipe()
+        master.wipe()
+        assertContentEquals(ByteArray(32), master.secretkeybytes.toByteArray())
+        assertContentEquals(ByteArray(32), master.chaincode.toByteArray())
+        assertContentEquals(privateBytes, privateKey.value.toByteArray())
+        assertEquals(publicKey, master.publicKey)
+        assertEquals(extendedPublicKey, master.extendedPublicKey)
+        assertContentEquals(seedCopy, seed)
+    }
+
+    @Test
+    fun `secret equality checks every byte position`() {
+        val secret = ByteArray(32) { 7 }
+        val chain = ByteArray(32) { 9 }
+        val privateKey = PrivateKey(secret)
+        val extended = DeterministicWallet.ExtendedPrivateKey(ByteVector32(secret), ByteVector32(chain), 0, KeyPath.empty, 0L)
+        assertEquals(privateKey, PrivateKey(secret))
+        assertEquals(extended, DeterministicWallet.ExtendedPrivateKey(ByteVector32(secret), ByteVector32(chain), 0, KeyPath.empty, 0L))
+        for (i in 0 until 32) {
+            val changedSecret = secret.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
+            val changedChain = chain.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
+            assertFalse(privateKey == PrivateKey(changedSecret))
+            assertFalse(extended == DeterministicWallet.ExtendedPrivateKey(ByteVector32(changedSecret), ByteVector32(chain), 0, KeyPath.empty, 0L))
+            assertFalse(extended == DeterministicWallet.ExtendedPrivateKey(ByteVector32(secret), ByteVector32(changedChain), 0, KeyPath.empty, 0L))
+        }
+    }
+
+    @Test
+    fun `multi-step derivation wipes intermediates and derivation buffers`() {
+        val master = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
+        val intermediates = ArrayList<DeterministicWallet.ExtendedPrivateKey>()
+        val child = master.derivePrivateKey(listOf(0, 1, 2)) { intermediates += it }
+        assertEquals(2, intermediates.size)
+        intermediates.forEach {
+            assertContentEquals(ByteArray(32), it.secretkeybytes.toByteArray())
+            assertContentEquals(ByteArray(32), it.chaincode.toByteArray())
+        }
+        assertFalse(child.secretkeybytes.toByteArray().all { it == 0.toByte() })
+        assertFalse(master.secretkeybytes.toByteArray().all { it == 0.toByte() })
+
+        lateinit var buffers: DeterministicWallet.PrivateDerivationBuffers
+        master.derivePrivateKey(hardened(0)) { buffers = it }
+        assertContentEquals(ByteArray(37), buffers.data)
+        assertContentEquals(ByteArray(32), buffers.hmacKey)
+        assertContentEquals(ByteArray(64), buffers.i)
+        assertContentEquals(ByteArray(32), buffers.il)
+        assertContentEquals(ByteArray(32), buffers.parent)
+    }
+
+    @Test
+    fun `failed derivation wipes every temporary buffer`() {
+        val master = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
+        lateinit var buffers: DeterministicWallet.PrivateDerivationBuffers
+        assertFails {
+            master.derivePrivateKey(hardened(0), { _, _ -> ByteArray(32) { 0xff.toByte() } }) { buffers = it }
+        }
+        assertContentEquals(ByteArray(37), buffers.data)
+        assertContentEquals(ByteArray(32), buffers.hmacKey)
+        assertContentEquals(ByteArray(64), buffers.i)
+        assertContentEquals(ByteArray(32), buffers.il)
+        assertContentEquals(ByteArray(32), buffers.parent)
+        assertContentEquals(ByteArray(32), buffers.childSecret)
+        assertContentEquals(ByteArray(32), buffers.childChain)
+    }
+
+    @Test
+    fun `master generation wipes its buffers and leaves the seed unchanged`() {
+        val seed = Hex.decode("000102030405060708090a0b0c0d0e0f")
+        val copy = seed.copyOf()
+        lateinit var buffers: DeterministicWallet.MasterDerivationBuffers
+        generate(seed) { buffers = it }
+        assertContentEquals(copy, seed)
+        assertContentEquals(ByteArray(12), buffers.hmacKey)
+        assertContentEquals(ByteArray(64), buffers.i)
     }
 
     @Test

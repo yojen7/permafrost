@@ -13,7 +13,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -22,33 +22,30 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * M4, D4: the master key is made in an array the app holds, and wiping the wallet zeroes the key
- * bitcoin-kmp works with. That rests on how bitcoin-kmp's types keep what they are given, which the
- * first test pins: should a later bitcoin-kmp copy instead, it fails here, loudly.
+ * M4, D4: the master key owns its arrays and wiping the wallet zeroes them. Constructors copy
+ * caller input, and every extended-key private-key view has its own owner.
  */
 class MasterKeyTest {
 
     private fun ByteArray.zeroed() = all { it == 0.toByte() }
 
     @Test
-    fun `bitcoin-kmp's ByteVector32, ExtendedPrivateKey and PrivateKey keep the array they are given`() {
+    fun `key constructors copy their inputs and private key views are independent`() {
         val bytes = ByteArray(64) { (it + 1).toByte() }
         val secret = ByteVector32(bytes, 0)
         val chain = ByteVector32(bytes, 32)
         val key = DeterministicWallet.ExtendedPrivateKey(secret, chain, 0, KeyPath.empty, 0L)
-        assertSame(secret, key.secretkeybytes)
-        assertSame(chain, key.chaincode)
-        assertSame(secret, key.privateKey.value)
-        assertSame(secret, PrivateKey(secret).value)
+        val private = key.privateKey
+        assertNotSame(secret, key.secretkeybytes)
+        assertNotSame(chain, key.chaincode)
+        assertNotSame(secret, private.value)
+        assertNotSame(private.value, PrivateKey(secret).value)
         bytes.fill(0)
-        assertTrue("ByteVector32 reads the array in place", secret.toByteArray().zeroed() && chain.toByteArray().zeroed())
+        assertTrue("the extended key owns a copy", !key.secretkeybytes.toByteArray().zeroed() && !key.chaincode.toByteArray().zeroed())
+        assertTrue("the private key owns another copy", !private.value.toByteArray().zeroed())
+        key.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed() && key.chaincode.toByteArray().zeroed())
-        assertTrue(key.privateKey.value.toByteArray().zeroed())
-        // The one-argument constructor too
-        val one = ByteArray(32) { 9 }
-        val v = ByteVector32(one)
-        one.fill(0)
-        assertTrue(v.toByteArray().zeroed())
+        assertTrue(!private.value.toByteArray().zeroed())
     }
 
     @Test
@@ -73,7 +70,7 @@ class MasterKeyTest {
         assertArrayEquals(copy, seed)
     }
 
-    /** Fails before M4: WalletState.wipe() only dropped its reference to an immutable key. */
+    /** WalletState.wipe() reaches the library-owned arrays. */
     @Test
     fun `wiping a wallet's state zeroes its master key`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
