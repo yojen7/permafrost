@@ -909,4 +909,28 @@ class PsbtTestsCommon {
         assertEquals(unknown, decoded.global.unknown)
     }
 
+    @Test
+    fun `malformed varints return a parse failure`() {
+        val magic = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte())
+        val malformed = listOf(
+            magic + byteArrayOf(0xfd.toByte()),
+            magic + byteArrayOf(0xfd.toByte(), 0, 0),
+            magic + byteArrayOf(1, 0, 0xfd.toByte(), 0, 0),
+        )
+        malformed.forEach { encoded ->
+            assertEquals(Either.Left(ParseFailure.InvalidContent), Psbt.read(encoded))
+        }
+    }
+
+    @Test
+    fun `read does not convert fatal errors`() {
+        val fatal = AssertionError("fatal")
+        val input = object : fr.acinq.bitcoin.io.Input {
+            override val availableBytes: Int get() = 5
+            override fun read(): Int = throw fatal
+            override fun read(b: ByteArray, offset: Int, length: Int): Int = throw fatal
+        }
+        assertEquals(fatal, assertFailsWith<AssertionError> { Psbt.read(input) })
+    }
+
 }

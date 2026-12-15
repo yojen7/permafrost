@@ -69,7 +69,7 @@ internal object OutputScripts {
         if (addressTypeOf(script) == null) return null
         val (version, program) = witnessProgram(script)
             ?: return nominalAddressOf(script, chainHash)?.takeIf { scriptOf(it, chainHash) == script }
-        return runCatching { Bech32.encodeWitnessAddress(Bech32.hrp(chainHash), version.toByte(), program) }.getOrNull()
+        return Bech32.encodeWitnessAddress(Bech32.hrp(chainHash), version.toByte(), program)
     }
 
     /**
@@ -95,10 +95,12 @@ internal object OutputScripts {
      * with a longer opcode than needed is named too. Null when there is none. Only [addressOf]'s
      * answer may be shown as the script's address.
      */
-    fun nominalAddressOf(script: ByteVector, chainHash: BlockHash): String? = runCatching {
+    fun nominalAddressOf(script: ByteVector, chainHash: BlockHash): String? = try {
         val minimalPushes = Script.parse(script).map { if (it is OP_PUSHDATA) OP_PUSHDATA(it.data) else it }
         (Bitcoin.addressFromPublicKeyScript(chainHash, minimalPushes) as? Either.Right)?.value
-    }.getOrNull()
+    } catch (_: Exception) {
+        null
+    }
 
     /**
      * Whether [script] would pass for an address but has none ([addressOf]): it is a witness
@@ -125,16 +127,7 @@ internal object OutputScripts {
      * fallback below reads any the library doesn't (vaultovich read 20- and 32-byte programs only,
      * bitcoin-kmp reads them all).
      */
-    fun scriptOf(address: String, chainHash: BlockHash): ByteVector? = runCatching {
+    fun scriptOf(address: String, chainHash: BlockHash): ByteVector? =
         (Bitcoin.addressToPublicKeyScript(chainHash, address) as? Either.Right)?.value
             ?.let { Script.write(it).byteVector() }
-    }.getOrNull() ?: witnessScriptOf(address, chainHash)
-
-    private fun witnessScriptOf(address: String, chainHash: BlockHash): ByteVector? = runCatching {
-        // Checks the checksum (bech32 for version 0, bech32m above), the version and the length
-        val (hrp, version, program) = Bech32.decodeWitnessAddress(address)
-        if (hrp != Bech32.hrp(chainHash)) return null
-        val versionOp = if (version == 0.toByte()) 0x00 else 0x50 + version
-        (byteArrayOf(versionOp.toByte(), program.size.toByte()) + program).byteVector()
-    }.getOrNull()
 }

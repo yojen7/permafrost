@@ -86,7 +86,7 @@ public object Crypto {
     public fun isPubKeyValid(key: ByteArray): Boolean = try {
         Secp256k1.pubkeyParse(key)
         true
-    } catch (e: Throwable) {
+    } catch (e: Exception) {
         false
     }
 
@@ -138,7 +138,7 @@ public object Crypto {
             data,
             publicKey.value.toByteArray()
         )
-    } catch (_: Throwable) {
+    } catch (_: Exception) {
         false
     }
 

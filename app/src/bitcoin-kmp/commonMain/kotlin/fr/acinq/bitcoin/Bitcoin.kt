@@ -154,21 +154,16 @@ public object Bitcoin {
 
                 else -> Either.Left(BitcoinError.InvalidScript)
             }
-        } catch (t: Throwable) {
-            return Either.Left(BitcoinError.GenericError("", t))
+        } catch (e: Exception) {
+            return Either.Left(BitcoinError.GenericError("", e))
         }
     }
 
     @JvmStatic
-    public fun addressFromPublicKeyScript(chainHash: BlockHash, pubkeyScript: ByteArray): Either<BitcoinError, String> {
-        return runCatching { Script.parse(pubkeyScript) }.fold(
-            onSuccess = {
-                addressFromPublicKeyScript(chainHash, it)
-            },
-            onFailure = {
-                Either.Left(BitcoinError.InvalidScript)
-            }
-        )
+    public fun addressFromPublicKeyScript(chainHash: BlockHash, pubkeyScript: ByteArray): Either<BitcoinError, String> = try {
+        addressFromPublicKeyScript(chainHash, Script.parse(pubkeyScript))
+    } catch (_: Exception) {
+        Either.Left(BitcoinError.InvalidScript)
     }
 
     @JvmStatic
@@ -193,7 +188,7 @@ public object Bitcoin {
             16.toByte() to OP_16
         )
 
-        runCatching { Base58Check.decode(address) }.getOrNull()?.let { (prefix, data) ->
+        (try { Base58Check.decode(address) } catch (_: Exception) { null })?.let { (prefix, data) ->
             val isMainnet = chainHash == Block.LivenetGenesisBlock.hash
             val isTestnet = chainHash == Block.Testnet4GenesisBlock.hash || chainHash == Block.Testnet3GenesisBlock.hash || chainHash == Block.RegtestGenesisBlock.hash || chainHash == Block.SignetGenesisBlock.hash
             return when {
@@ -207,7 +202,7 @@ public object Bitcoin {
             }
         }
         // Base58 failed, try Bech32
-        runCatching { Bech32.decodeWitnessAddress(address) }.getOrNull()?.let { (prefix, version, program) ->
+        (try { Bech32.decodeWitnessAddress(address) } catch (_: Exception) { null })?.let { (prefix, version, program) ->
             val witnessVersion = witnessVersions[version]
             return when {
                 witnessVersion == null -> Either.Left(BitcoinError.InvalidWitnessVersion(version.toInt()))

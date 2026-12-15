@@ -234,7 +234,13 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         public fun read(input: ByteArray): Either<ParseFailure, Psbt> = read(ByteArrayInput(input))
 
         @JvmStatic
-        public fun read(input: fr.acinq.bitcoin.io.Input): Either<ParseFailure, Psbt> {
+        public fun read(input: fr.acinq.bitcoin.io.Input): Either<ParseFailure, Psbt> = try {
+            readOrThrow(input)
+        } catch (_: Exception) {
+            Either.Left(ParseFailure.InvalidContent)
+        }
+
+        private fun readOrThrow(input: fr.acinq.bitcoin.io.Input): Either<ParseFailure, Psbt> {
             /********** Magic header **********/
             if (input.read() != 0x70 || input.read() != 0x73 || input.read() != 0x62 || input.read() != 0x74) {
                 return Either.Left(ParseFailure.InvalidMagicBytes)

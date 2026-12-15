@@ -33,8 +33,7 @@ internal object PsbtUtils {
     /**
      * Reads a PSBT from [psbtBytes], or null when they hold none Permafrost can read: retried with
      * the global xpubs stripped ([stripGlobalXpubs]) when it fails as it is. bitcoin-kmp reads
-     * PSBT version 0 only, and can throw on malformed input where it doesn't return a failure, so
-     * that is caught here: reading never throws.
+     * PSBT version 0 only and converts malformed-input exceptions to a parse failure.
      */
     fun readPsbt(psbtBytes: ByteArray): Psbt? {
         read(psbtBytes)?.let { return it }
@@ -42,7 +41,7 @@ internal object PsbtUtils {
         return read(strippedBytes)
     }
 
-    private fun read(bytes: ByteArray): Psbt? = runCatching { (Psbt.read(bytes) as? Either.Right)?.value }.getOrNull()
+    private fun read(bytes: ByteArray): Psbt? = (Psbt.read(bytes) as? Either.Right)?.value
 
     /**
      * The version [psbtBytes] declare in their global version field (`PSBT_GLOBAL_VERSION`) when
@@ -51,9 +50,8 @@ internal object PsbtUtils {
      * reason. Telling the user which version it is changes nothing: such a PSBT is never read,
      * so never signed.
      */
-    fun unreadVersion(psbtBytes: ByteArray): Long? = runCatching {
+    fun unreadVersion(psbtBytes: ByteArray): Long? =
         ((Psbt.read(psbtBytes) as? Either.Left)?.value as? ParseFailure.UnsupportedPsbtVersion)?.version
-    }.getOrNull()
 
     /**
      * Extracts the scriptPubKey from a PSBT input.
