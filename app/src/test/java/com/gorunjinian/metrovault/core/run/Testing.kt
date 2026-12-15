@@ -173,4 +173,6 @@ object Unconfined : Dispatcher() {
     override fun isDispatchNeeded() = false
 
     override fun dispatch(task: Runnable) = task.run()
+
+    override fun schedule(delayMs: Long, task: Runnable): Removable = Pool.schedule(delayMs, task)
 }

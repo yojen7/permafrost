@@ -4,15 +4,19 @@ package com.gorunjinian.metrovault.core.run
 class OneShot<T> {
     // Guarded by this
     private var done = false
+    private var taken = false
     private var answer: T? = null
     private val waiters = ArrayList<CancellableContinuation<T>>()
+
+    /** Whether a completed non-null answer is still held here (for tests). */
+    internal val hasAnswer: Boolean get() = synchronized(this) { answer != null }
 
     /** Gives the answer, and resumes those waiting for it; only the first call does. */
     fun complete(value: T): Boolean {
         val waiting = synchronized(this) {
             if (done) return false
             done = true
-            answer = value
+            if (!taken) answer = value
             waiters.toList().also { waiters.clear() }
         }
         for (waiter in waiting) waiter.resume(value)
@@ -22,14 +26,31 @@ class OneShot<T> {
     /** The answer, once given; cancelling the coroutine ends the wait. */
     suspend fun await(): T = await(cancellable = true)
 
+    /**
+     * The answer, once given, and clears it from this slot so it is not kept here. For a single
+     * taker: a later [await] or [take] is an error.
+     */
+    suspend fun take(): T = try {
+        await(cancellable = true)
+    } finally {
+        synchronized(this) {
+            taken = true
+            answer = null
+        }
+    }
+
     /** The answer, once given, whatever becomes of the waiting coroutine meanwhile. */
-    suspend fun awaitNonCancellable(): T = await(cancellable = false)
+    internal suspend fun awaitNonCancellable(): T = await(cancellable = false)
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun await(cancellable: Boolean): T {
-        synchronized(this) { if (done) return answer as T }
+        synchronized(this) {
+            check(!taken) { "answer already taken" }
+            if (done) return answer as T
+        }
         val wait: (CancellableContinuation<T>) -> Unit = { cont ->
             val given = synchronized(this) {
+                check(!taken) { "answer already taken" }
                 if (!done) waiters += cont
                 done
             }

@@ -43,12 +43,8 @@ abstract class Dispatcher : ContinuationInterceptor {
     /** Runs [task] later, on this dispatcher's thread or threads. */
     abstract fun dispatch(task: Runnable)
 
-    /**
-     * Runs [task] on this dispatcher's thread after [delayMs]. By default the background pool keeps
-     * the time and then hands [task] over as a step would be.
-     */
-    open fun schedule(delayMs: Long, task: Runnable): Removable =
-        Pool.schedule(delayMs) { if (isDispatchNeeded()) dispatch(task) else task.run() }
+    /** Runs [task] on this dispatcher's thread after [delayMs]. */
+    abstract fun schedule(delayMs: Long, task: Runnable): Removable
 
     final override fun <T> interceptContinuation(continuation: Continuation<T>): Continuation<T> =
         Intercepted(continuation)

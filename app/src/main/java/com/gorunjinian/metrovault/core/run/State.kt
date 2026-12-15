@@ -46,7 +46,8 @@ class State<T>(initial: T) : ReadState<T> {
         }
 
     /** Sets [update] if the value is [expect] (==), and says whether it was. */
-    fun compareAndSet(expect: T, update: T): Boolean = write(expect, update)
+    @PublishedApi
+    internal fun compareAndSet(expect: T, update: T): Boolean = write(expect, update)
 
     /** Sets the value [transform] makes of the current one, again until no other write came between. */
     inline fun update(transform: (T) -> T) {

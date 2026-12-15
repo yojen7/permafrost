@@ -112,10 +112,11 @@ class PassphrasePromptState(
         while (true) {
             current = prompt
             val passphrase = try {
-                prompt.answer.await()
+                prompt.answer.take()
             } catch (e: Throwable) {
                 // Dropped after an answer came, before it was taken
                 prompt.handed?.fill('\u0000')
+                prompt.handed = null
                 throw e
             } finally {
                 // A dropped request must not close the prompt of the one that replaced it
@@ -126,6 +127,7 @@ class PassphrasePromptState(
                 prompt.enter(passphrase)
             } finally {
                 passphrase.fill('\u0000')
+                prompt.handed = null
             }
             if (refusal == null) return true
             prompt = prompt.again(refusal)

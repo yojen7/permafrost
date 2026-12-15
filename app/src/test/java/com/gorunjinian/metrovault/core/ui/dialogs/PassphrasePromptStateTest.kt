@@ -65,6 +65,9 @@ class PassphrasePromptStateTest {
 
         override fun dispatch(task: Runnable) = pending.addLast(task)
 
+        override fun schedule(delayMs: Long, task: Runnable): com.gorunjinian.metrovault.core.run.Removable =
+            error("unused")
+
         fun runAll() {
             while (pending.isNotEmpty()) pending.removeLast().run()
         }

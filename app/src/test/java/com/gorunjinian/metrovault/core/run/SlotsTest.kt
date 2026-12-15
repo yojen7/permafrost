@@ -133,6 +133,8 @@ class SlotsTest {
             override fun dispatch(task: Runnable) {
                 if (++dispatches == 1) firstStep.addLast(task) else throw boom
             }
+
+            override fun schedule(delayMs: Long, task: Runnable): Removable = error("unused")
         }
         val work = Work.start {
             ready.await(10, TimeUnit.SECONDS)
@@ -150,5 +152,35 @@ class SlotsTest {
         assertEquals(boom, reported[0])
         // The result was stored before resuming waiters, so join completes without hanging
         runBlocking { work.join() }
+    }
+
+    @Test
+    fun `OneShot take returns the answer and clears it from the slot`() {
+        val loop = TestLoop()
+        val shot = OneShot<String>()
+        var got: String? = null
+        Scope(loop).launch { got = shot.take() }
+        loop.runUntilIdle()
+        assertTrue(shot.complete("secret"))
+        assertTrue(shot.hasAnswer)
+        loop.runUntilIdle()
+        assertEquals("secret", got)
+        assertFalse("answer is cleared once taken", shot.hasAnswer)
+
+        // Already completed before take()
+        val ready = OneShot<String>()
+        ready.complete("already")
+        assertTrue(ready.hasAnswer)
+        assertEquals("already", runBlocking { ready.take() })
+        assertFalse(ready.hasAnswer)
+
+        // Cancelled while waiting: answer not kept even if completed before or after cancel
+        val dropped = OneShot<String>()
+        val waiter = Scope(loop).launch { dropped.take() }
+        loop.runUntilIdle()
+        dropped.complete("dropped")
+        waiter.cancel()
+        loop.runUntilIdle()
+        assertFalse("answer cleared when taker is cancelled", dropped.hasAnswer)
     }
 }

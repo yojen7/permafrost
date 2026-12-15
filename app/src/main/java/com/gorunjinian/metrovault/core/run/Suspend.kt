@@ -41,7 +41,7 @@ class CancellableContinuation<T> internal constructor(
     /** Still waiting: neither resumed nor cancelled. */
     val isActive: Boolean get() = synchronized(this) { outcome == null }
 
-    val isCancelled: Boolean get() = synchronized(this) { cancelled }
+    internal val isCancelled: Boolean get() = synchronized(this) { cancelled }
 
     /**
      * Runs [handler] when this is cancelled while waiting: at once, on the cancelling thread, before
