@@ -53,12 +53,27 @@ object SecureInput {
     /** Whether a field of [kind] hides its text until it is revealed. */
     fun masked(kind: SecureInputKind): Boolean = kind != SecureInputKind.NUMBER
 
-    /** Whether a field of [kind] accepts pasted or dropped text: never for passwords or passphrases. */
+    /**
+     * Whether a field of [kind] accepts pasted, dropped, or accessibility-injected text: never for
+     * passwords or passphrases.
+     *
+     * Known limit: the input method's `commitText` is not filtered, because the keyboard already
+     * sees every keystroke and rejecting multi-character commits would break composing input
+     * methods. A keyboard's own clipboard suggestions therefore cannot be told apart from typing.
+     */
     fun allowsPaste(kind: SecureInputKind): Boolean = kind == SecureInputKind.NUMBER
 
     /** Whether a field of [kind] accepts the context menu item [id]. */
     fun allowsContextMenuItem(kind: SecureInputKind, id: Int): Boolean =
         allowsPaste(kind) && (id == android.R.id.paste || id == android.R.id.pasteAsPlainText)
+
+    /**
+     * Whether a field of [kind] accepts accessibility [action]: refuses `ACTION_PASTE` and
+     * `ACTION_SET_TEXT` on passwords and passphrases.
+     */
+    fun allowsAccessibilityAction(kind: SecureInputKind, action: Int): Boolean =
+        allowsPaste(kind) ||
+            (action != AccessibilityNodeInfo.ACTION_PASTE && action != AccessibilityNodeInfo.ACTION_SET_TEXT)
 
     /** [imeOptions] of the field (its action, say) with the secret-field flags added. */
     fun imeOptions(imeOptions: Int): Int = imeOptions or IME_OPTIONS
@@ -70,10 +85,10 @@ object SecureInput {
  * - The keyboard is told not to learn, suggest or correct, and not to open its full-screen editor
  *   ([SecureInput]).
  * - Autofill never sees the field, and its text is never written to the saved state.
- * - Nothing can be copied, cut, shared or dragged out of it, shown or not; paste and drop are
- *   refused in password and passphrase fields (allowed only in number fields). No undo history is
- *   kept (allowUndo is off in the style of every text field), and no text goes to the text
- *   classifier.
+ * - Nothing can be copied, cut, shared or dragged out of it, shown or not; paste, drop, and
+ *   accessibility paste / set-text are refused in password and passphrase fields (allowed only in
+ *   number fields). No undo history is kept (allowUndo is off in the style of every text field),
+ *   and no text goes to the text classifier.
  * - Accessibility services that are not accessibility tools do not get the view.
  * - Masked text shows no last-typed character. A reveal control is there only when [revealable];
  *   the text is masked again when the field empties and on [wipe].
@@ -214,7 +229,7 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
-        if (action == AccessibilityNodeInfo.ACTION_PASTE && !SecureInput.allowsPaste(kind)) return false
+        if (!SecureInput.allowsAccessibilityAction(kind, action)) return false
         if (action != R.id.action_reveal) return super.performAccessibilityAction(action, arguments)
         reveal(!revealed)
         return true

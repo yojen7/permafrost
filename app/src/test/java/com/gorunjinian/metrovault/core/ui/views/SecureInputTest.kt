@@ -1,12 +1,14 @@
 package com.gorunjinian.metrovault.core.ui.views
 
 import android.text.InputType
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** What a secret field tells the keyboard ([SecureInput]), for every kind of field. */
 class SecureInputTest {
@@ -89,5 +91,128 @@ class SecureInputTest {
         for (id in blockedAlways) {
             assertFalse("NUMBER refuses $id", SecureInput.allowsContextMenuItem(SecureInputKind.NUMBER, id))
         }
+    }
+
+    @Test
+    fun `accessibility ACTION_PASTE and ACTION_SET_TEXT are refused in password and passphrase fields`() {
+        val blocked = listOf(
+            AccessibilityNodeInfo.ACTION_PASTE,
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+        )
+        val benign = listOf(
+            AccessibilityNodeInfo.ACTION_CLICK,
+            AccessibilityNodeInfo.ACTION_FOCUS,
+            AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
+        )
+        for (kind in textKinds) {
+            for (action in blocked) {
+                assertFalse("$kind refuses accessibility action $action", SecureInput.allowsAccessibilityAction(kind, action))
+            }
+            for (action in benign) {
+                assertTrue("$kind allows accessibility action $action", SecureInput.allowsAccessibilityAction(kind, action))
+            }
+        }
+        for (action in blocked + benign) {
+            assertTrue("NUMBER allows accessibility action $action", SecureInput.allowsAccessibilityAction(SecureInputKind.NUMBER, action))
+        }
+    }
+
+    /**
+     * Source-structure test: without Robolectric, JVM framework stubs return default false/null
+     * from EditText super methods regardless of overrides, so this verifies every view entry point
+     * in SecureEditText actually consults SecureInput.
+     */
+    @Test
+    fun `SecureEditText view overrides consult SecureInput on every paste and injection path`() {
+        val file = File("src/main/java/com/gorunjinian/metrovault/core/ui/views/SecureEditText.kt")
+        assertTrue("run from app project dir: ${file.absolutePath}", file.isFile)
+        val stripped = stripComments(file.readText())
+        val classStart = stripped.indexOf("class SecureEditText")
+        assertTrue("class SecureEditText not found", classStart >= 0)
+        val classBody = extractBraced(stripped, stripped.indexOf('{', classStart))
+
+        val contextMenu = extractMemberBody(classBody, "override fun onTextContextMenuItem(")
+        assertTrue("onTextContextMenuItem must consult SecureInput.allowsContextMenuItem", contextMenu.contains("SecureInput.allowsContextMenuItem(kind,"))
+        assertTrue("onTextContextMenuItem must paste as plain text only", contextMenu.contains("super.onTextContextMenuItem(android.R.id.pasteAsPlainText)"))
+
+        val drag = extractMemberBody(classBody, "override fun onDragEvent(")
+        assertTrue("onDragEvent must consult SecureInput.allowsPaste", drag.contains("SecureInput.allowsPaste(kind)"))
+        assertTrue("onDragEvent must gate super.onDragEvent", drag.indexOf("SecureInput.allowsPaste(kind)") < drag.indexOf("super.onDragEvent("))
+
+        val receiveContent = extractMemberBody(classBody, "override fun onReceiveContent(")
+        assertTrue("onReceiveContent must consult SecureInput.allowsPaste", receiveContent.contains("SecureInput.allowsPaste(kind)"))
+        assertTrue("onReceiveContent must return null when refused", receiveContent.contains("null"))
+        assertTrue("onReceiveContent must gate super.onReceiveContent", receiveContent.indexOf("SecureInput.allowsPaste(kind)") < receiveContent.indexOf("super.onReceiveContent("))
+
+        val accessibility = extractMemberBody(classBody, "override fun performAccessibilityAction(")
+        assertTrue("performAccessibilityAction must consult SecureInput.allowsAccessibilityAction", accessibility.contains("SecureInput.allowsAccessibilityAction(kind,"))
+        assertTrue("performAccessibilityAction must return false when refused", accessibility.contains("return false"))
+        assertTrue(
+            "performAccessibilityAction must check policy before super",
+            accessibility.indexOf("SecureInput.allowsAccessibilityAction(kind,") < accessibility.indexOf("super.performAccessibilityAction(")
+        )
+
+        val refresh = extractMemberBody(classBody, "private fun refresh(")
+        val insertionLine = refresh.lines().singleOrNull { it.contains("customInsertionActionModeCallback") }
+            ?: error("customInsertionActionModeCallback assignment not found in refresh()")
+        assertTrue("insertion action mode must consult SecureInput.allowsPaste", insertionLine.contains("SecureInput.allowsPaste(kind)"))
+        assertTrue("insertion action mode must install NoActionMode when refused", insertionLine.contains("NoActionMode"))
+    }
+
+    private fun stripComments(source: String): String {
+        val noBlocks = Regex("""/\*[\s\S]*?\*/""").replace(source, "")
+        return noBlocks.lines().joinToString("\n") { it.substringBefore("//") }
+    }
+
+    private fun extractBraced(text: String, openIndex: Int): String {
+        assertTrue("expected opening brace", openIndex >= 0 && text[openIndex] == '{')
+        var depth = 0
+        for (i in openIndex until text.length) {
+            when (text[i]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return text.substring(openIndex, i + 1)
+                }
+            }
+        }
+        error("unbalanced braces starting at $openIndex")
+    }
+
+    private fun extractMemberBody(classBody: String, signaturePrefix: String): String {
+        val start = classBody.indexOf(signaturePrefix)
+        assertTrue("missing member $signaturePrefix", start >= 0)
+        val openParen = classBody.indexOf('(', start)
+        var parenDepth = 0
+        var afterParams = -1
+        for (i in openParen until classBody.length) {
+            when (classBody[i]) {
+                '(' -> parenDepth++
+                ')' -> {
+                    parenDepth--
+                    if (parenDepth == 0) {
+                        afterParams = i + 1
+                        break
+                    }
+                }
+            }
+        }
+        assertTrue("unbalanced params in $signaturePrefix", afterParams > 0)
+        var bodyStart = afterParams
+        while (bodyStart < classBody.length && classBody[bodyStart] != '{' && classBody[bodyStart] != '=') {
+            bodyStart++
+        }
+        assertTrue("missing body for $signaturePrefix", bodyStart < classBody.length)
+        if (classBody[bodyStart] == '{') {
+            return extractBraced(classBody, bodyStart)
+        }
+        val memberStart = Regex("""^\s*(?:override\s+|private\s+|internal\s+|protected\s+|public\s+)?(?:fun|var|val|init|companion|class|object)\b|^\s*\}""")
+        val tail = classBody.substring(bodyStart + 1)
+        val out = StringBuilder()
+        for ((idx, line) in tail.lines().withIndex()) {
+            if (idx > 0 && memberStart.containsMatchIn(line)) break
+            out.appendLine(line)
+        }
+        return out.toString()
     }
 }
