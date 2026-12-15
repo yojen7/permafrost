@@ -33,7 +33,7 @@ import org.junit.Test
 import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
 
 /**
- * The previous-transaction rule for segwit v0 inputs as MetroVault applies it on top of
+ * The previous-transaction rule for segwit v0 inputs as Permafrost applies it on top of
  * the strict default signing policy (`SignPolicy`, carried from vaultovich).
  *
  * The BIP-143 fee attack needs two or more inputs and two signing rounds, so a single-input
