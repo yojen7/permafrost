@@ -2,6 +2,7 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.PsbtDetails
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtAnalyzer
+import com.gorunjinian.metrovault.domain.service.psbt.PsbtSizeCalculator
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.ByteVector32
@@ -199,6 +200,26 @@ class PsbtAnalyzerFeeTest {
         val (a, b) = listOf(p2wpkhCoin(0, 1_000_000), p2wpkhCoin(1, 1_000_000))
         val details = details(listOf(a, b), listOf(p2wpkhInput(a, 0, true), p2wpkhInput(b, 1, true)), listOf(600_000, 395_000))
         // Two P2WPKH inputs with estimated signatures and two P2WPKH outputs
-        assertEquals(209, details.virtualSize)
+        assertEquals(208, details.virtualSize)
+    }
+
+    @Test
+    fun twentyInputsMatchTheGroundRegtestSize() {
+        val coins = (0 until 20).map { p2wpkhCoin(it, 100_000) }
+        val inputs = coins.mapIndexed { index, coin -> p2wpkhInput(coin, index, true) }
+        val psbt = psbt(coins, inputs, listOf(100_000, 100_000))
+        assertEquals(1_428, PsbtSizeCalculator.calculateVirtualSize(psbt, psbt.global.tx))
+    }
+
+    @Test
+    fun suppliedSignaturesAreCountedAtTheirActualLength() {
+        val coin = p2wpkhCoin(0, 100_000)
+        for ((signatureSize, expected) in listOf(70 to 140, 71 to 141, 72 to 141)) {
+            val input = p2wpkhInput(coin, 0, true).copy(
+                partialSigs = mapOf(key("m/84'/0'/0'/0/0") to ByteVector(ByteArray(signatureSize)))
+            )
+            val psbt = psbt(listOf(coin), listOf(input), listOf(50_000, 40_000))
+            assertEquals("signature size $signatureSize", expected, PsbtSizeCalculator.calculateVirtualSize(psbt, psbt.global.tx))
+        }
     }
 }

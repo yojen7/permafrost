@@ -10,8 +10,8 @@ import fr.acinq.bitcoin.psbt.*
  */
 internal object PsbtSizeCalculator {
 
-    /** Estimated ECDSA signature size in bytes (DER at most + sighash byte), when none is present yet. */
-    private const val ESTIMATED_ECDSA_SIG_SIZE = 72
+    /** Low-R/low-S DER at most, plus the sighash byte, when none is present yet. */
+    private const val ESTIMATED_ECDSA_SIG_SIZE = 71
 
     /** A compressed public key. */
     private const val PUBLIC_KEY_SIZE = 33
