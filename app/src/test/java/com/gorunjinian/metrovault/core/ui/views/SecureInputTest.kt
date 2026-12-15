@@ -63,4 +63,31 @@ class SecureInputTest {
         assertEquals(InputType.TYPE_CLASS_NUMBER, SecureInput.inputType(SecureInputKind.NUMBER, revealed = true))
         assertFalse(SecureInput.masked(SecureInputKind.NUMBER))
     }
+
+    @Test
+    fun `paste is refused in password and passphrase fields and allowed only in number fields`() {
+        val blockedAlways = listOf(
+            android.R.id.copy,
+            android.R.id.cut,
+            android.R.id.selectAll,
+            android.R.id.shareText,
+            android.R.id.autofill,
+            android.R.id.undo,
+            android.R.id.redo,
+        )
+        for (kind in textKinds) {
+            assertFalse("$kind refuses paste", SecureInput.allowsPaste(kind))
+            assertFalse("$kind refuses paste menu", SecureInput.allowsContextMenuItem(kind, android.R.id.paste))
+            assertFalse("$kind refuses pasteAsPlainText", SecureInput.allowsContextMenuItem(kind, android.R.id.pasteAsPlainText))
+            for (id in blockedAlways) {
+                assertFalse("$kind refuses $id", SecureInput.allowsContextMenuItem(kind, id))
+            }
+        }
+        assertTrue(SecureInput.allowsPaste(SecureInputKind.NUMBER))
+        assertTrue(SecureInput.allowsContextMenuItem(SecureInputKind.NUMBER, android.R.id.paste))
+        assertTrue(SecureInput.allowsContextMenuItem(SecureInputKind.NUMBER, android.R.id.pasteAsPlainText))
+        for (id in blockedAlways) {
+            assertFalse("NUMBER refuses $id", SecureInput.allowsContextMenuItem(SecureInputKind.NUMBER, id))
+        }
+    }
 }

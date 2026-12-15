@@ -8,6 +8,8 @@ import android.text.TextUtils
 import android.text.method.PasswordTransformationMethod
 import android.util.AttributeSet
 import android.view.ActionMode
+import android.view.ContentInfo
+import android.view.DragEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
@@ -51,6 +53,13 @@ object SecureInput {
     /** Whether a field of [kind] hides its text until it is revealed. */
     fun masked(kind: SecureInputKind): Boolean = kind != SecureInputKind.NUMBER
 
+    /** Whether a field of [kind] accepts pasted or dropped text: never for passwords or passphrases. */
+    fun allowsPaste(kind: SecureInputKind): Boolean = kind == SecureInputKind.NUMBER
+
+    /** Whether a field of [kind] accepts the context menu item [id]. */
+    fun allowsContextMenuItem(kind: SecureInputKind, id: Int): Boolean =
+        allowsPaste(kind) && (id == android.R.id.paste || id == android.R.id.pasteAsPlainText)
+
     /** [imeOptions] of the field (its action, say) with the secret-field flags added. */
     fun imeOptions(imeOptions: Int): Int = imeOptions or IME_OPTIONS
 }
@@ -61,9 +70,10 @@ object SecureInput {
  * - The keyboard is told not to learn, suggest or correct, and not to open its full-screen editor
  *   ([SecureInput]).
  * - Autofill never sees the field, and its text is never written to the saved state.
- * - Nothing can be copied, cut, shared or dragged out of it, shown or not; pasting works. No
- *   undo history is kept (allowUndo is off in the style of every text field), and no text goes
- *   to the text classifier.
+ * - Nothing can be copied, cut, shared or dragged out of it, shown or not; paste and drop are
+ *   refused in password and passphrase fields (allowed only in number fields). No undo history is
+ *   kept (allowUndo is off in the style of every text field), and no text goes to the text
+ *   classifier.
  * - Accessibility services that are not accessibility tools do not get the view.
  * - Masked text shows no last-typed character. A reveal control is there only when [revealable];
  *   the text is masked again when the field empties and on [wipe].
@@ -104,12 +114,7 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
         imeOptions = imeOptions
         isSingleLine = true
         // No selection menu at all: it is where copy, cut, share and "process text" live
-        customSelectionActionModeCallback = object : ActionMode.Callback {
-            override fun onCreateActionMode(mode: ActionMode, menu: Menu) = false
-            override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
-            override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = false
-            override fun onDestroyActionMode(mode: ActionMode) {}
-        }
+        customSelectionActionModeCallback = NoActionMode
         // A long press on selected text would start dragging it out of the app
         setOnLongClickListener { hasSelection() }
         refresh()
@@ -118,10 +123,17 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     /** Whatever action the screen sets, the secret-field flags stay. */
     override fun setImeOptions(imeOptions: Int) = super.setImeOptions(SecureInput.imeOptions(imeOptions))
 
-    /** Only pasting gets through: no copy, cut, share, autofill, undo or redo, from any source. */
+    /** Nothing gets through in password/passphrase fields; only paste-as-plain-text in number fields. */
     override fun onTextContextMenuItem(id: Int): Boolean =
-        (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) &&
+        SecureInput.allowsContextMenuItem(kind, id) &&
             super.onTextContextMenuItem(android.R.id.pasteAsPlainText)
+
+    /** Drops clipboard, IME rich content, and drag-and-drop payloads in password and passphrase fields. */
+    override fun onReceiveContent(payload: ContentInfo): ContentInfo? =
+        if (SecureInput.allowsPaste(kind)) super.onReceiveContent(payload) else null
+
+    override fun onDragEvent(event: DragEvent): Boolean =
+        SecureInput.allowsPaste(kind) && super.onDragEvent(event)
 
     /** Shows the text, or masks it again. The cursor stays where it was. */
     fun reveal(show: Boolean) {
@@ -165,6 +177,8 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     private fun refresh() {
         val at = selectionEnd
         inputType = SecureInput.inputType(kind, revealed)
+        // No cursor insertion ("Paste") menu in password or passphrase fields
+        customInsertionActionModeCallback = if (SecureInput.allowsPaste(kind)) null else NoActionMode
         // Set after the input type, which installs the framework's password method: that one may
         // show the last typed character for a moment, and this one never does
         transformationMethod = if (SecureInput.masked(kind) && !revealed) Dots else null
@@ -200,9 +214,17 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (action == AccessibilityNodeInfo.ACTION_PASTE && !SecureInput.allowsPaste(kind)) return false
         if (action != R.id.action_reveal) return super.performAccessibilityAction(action, arguments)
         reveal(!revealed)
         return true
+    }
+
+    private object NoActionMode : ActionMode.Callback {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu) = false
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = false
+        override fun onDestroyActionMode(mode: ActionMode) {}
     }
 
     /**
