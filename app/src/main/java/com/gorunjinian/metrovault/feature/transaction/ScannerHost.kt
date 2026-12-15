@@ -13,6 +13,7 @@ import com.gorunjinian.metrovault.core.run.Dispatch
 import com.gorunjinian.metrovault.core.run.Job
 import com.gorunjinian.metrovault.core.run.LatestSlot
 import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.Work
 import com.gorunjinian.metrovault.core.run.withContext
 import com.gorunjinian.metrovault.domain.service.scan.ScanSession
 import com.gorunjinian.metrovault.domain.service.scan.ScannedPayload
@@ -87,12 +88,13 @@ class ScannerHost(
     /** Starts the camera and a new scan, in [scope], which is on the main thread. */
     fun start(scope: Scope) {
         stop()
+        val generation = session.invalidate()
         val queue = LatestSlot<String>()
         frames = queue
         loop = scope.launch {
             while (true) {
                 val frame = queue.take() ?: break
-                when (val update = withContext(Dispatch.background) { session.receive(frame) }) {
+                when (val update = withContext(Dispatch.background) { session.receive(frame, generation) }) {
                     is ScanSession.Update.Ignored -> {}
                     is ScanSession.Update.Progress -> {
                         flash()
@@ -113,13 +115,14 @@ class ScannerHost(
         camera.start()
     }
 
-    /** Releases the camera and drops the scan so far: whatever its frames hold is not kept. */
+    /** Releases the camera and drops the scan so far off the main thread: whatever its frames hold is not kept. */
     fun stop() {
         camera.stop()
         loop?.cancel()
         loop = null
         frames.close()
-        session.reset()
+        session.invalidate()
+        Work.start { session.clearStale() }
         lastFrame = null
         showProgress(0)
     }

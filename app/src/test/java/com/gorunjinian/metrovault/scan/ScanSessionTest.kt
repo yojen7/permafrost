@@ -11,6 +11,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
 import java.util.Random
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** The scanner behind Sign PSBT: frames in, classified scans out, ready for the next scan. */
 class ScanSessionTest {
@@ -89,5 +92,57 @@ class ScanSessionTest {
 
         assertTrue("$payload", payload is ScannedPayload.Invalid)
         assertEquals(notAPsbt, complete("plain"))
+    }
+
+    @Test
+    fun invalidateDoesNotWaitForDecodeInProgressAndDropsItsFrames() {
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = ScanSession(onDecode = {
+            entered.countDown()
+            assertTrue(release.await(5, TimeUnit.SECONDS))
+        })
+        val gen1 = slow.invalidate()
+        var bgUpdate: Update? = null
+        val decoder = thread(name = "qr-decode") {
+            bgUpdate = slow.receive(frames[0], gen1)
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        // Main thread stops the scan while receive holds the monitor: invalidate must return at once
+        val gen2 = slow.invalidate()
+        assertTrue(gen2 > gen1)
+        release.countDown()
+        decoder.join(5_000)
+
+        assertEquals(Update.Ignored, bgUpdate)
+        // A queued frame from the old generation arriving after invalidate is ignored and keeps nothing
+        assertEquals(Update.Ignored, slow.receive(frames[1], gen1))
+        // A plain QR in the new generation completes cleanly (no leftover UR decoder from gen1)
+        assertEquals(notAPsbt, (slow.receive("plain", gen2) as Update.Complete).payload)
+
+        // An idle partial scan is dropped by clearStale()
+        val idle = ScanSession()
+        val oldGen = idle.invalidate()
+        assertTrue(idle.receive(frames[0], oldGen) is Update.Progress)
+        idle.invalidate()
+        idle.clearStale()
+        val freshGen = idle.invalidate()
+        assertEquals(notAPsbt, (idle.receive("plain", freshGen) as Update.Complete).payload)
+    }
+
+    @Test
+    fun clearStaleDoesNotDisturbANewerActiveGeneration() {
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val g1 = session.invalidate()
+        assertTrue(session.receive(frames[0], g1) is Update.Progress)
+        // Stopped, then restarted before the background clearStale runs
+        session.invalidate()
+        val g2 = session.invalidate()
+        assertTrue(session.receive(frames[0], g2) is Update.Progress)
+        session.clearStale()
+        // The animated scan of g2 must still be active (a stray plain QR is ignored mid-animation)
+        assertEquals(Update.Ignored, session.receive("stray", g2))
     }
 }

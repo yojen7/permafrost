@@ -2,6 +2,7 @@ package com.gorunjinian.metrovault.domain.service.scan
 
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler
 import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Turns camera frames into [ScannedPayload]s: joins them with [QRFrameAssembler], then classifies
@@ -9,8 +10,10 @@ import com.gorunjinian.metrovault.core.qr.QRFrameAssembler.FrameResult
  *
  * The frames are dropped as soon as a scan finishes, so whatever was scanned isn't kept here, and
  * the next frame starts a new scan. Joining can be slow: call [receive] off the main thread.
+ * [invalidate] ends the current scan generation without waiting for an in-flight decode.
  */
-class ScanSession {
+class ScanSession internal constructor(private val onDecode: (() -> Unit)? = null) {
+    constructor() : this(null)
 
     /** What one frame did to the scan. */
     sealed interface Update {
@@ -25,28 +28,72 @@ class ScanSession {
     }
 
     private val assembler = QRFrameAssembler()
+    private val generation = AtomicLong(0)
+    // Guarded by this
+    private var assembledGeneration = 0L
+
+    /** Starts a new generation without acquiring the decode lock; safe to call on the main thread. */
+    fun invalidate(): Long = generation.incrementAndGet()
+
+    fun receive(text: String): Update = receive(text, generation.get())
 
     @Synchronized
-    fun receive(text: String): Update = try {
-        when (val result = assembler.receive(text)) {
-            is FrameResult.Progress -> Update.Progress(result.percent, assembler.progressLabel)
-            is FrameResult.Ignored -> Update.Ignored
-            is FrameResult.Failed -> unreadable(result.reason)
-            is FrameResult.Complete -> {
+    fun receive(text: String, forGeneration: Long): Update {
+        val current = generation.get()
+        if (current != forGeneration) {
+            if (assembledGeneration != current) {
                 assembler.reset()
-                Update.Complete(ScanPayloadClassifier.classify(result.payload))
+                assembledGeneration = current
+            }
+            return Update.Ignored
+        }
+        if (assembledGeneration != forGeneration) {
+            assembler.reset()
+            assembledGeneration = forGeneration
+        }
+        return try {
+            onDecode?.invoke()
+            val update = when (val result = assembler.receive(text)) {
+                is FrameResult.Progress -> Update.Progress(result.percent, assembler.progressLabel)
+                is FrameResult.Ignored -> Update.Ignored
+                is FrameResult.Failed -> unreadable(result.reason)
+                is FrameResult.Complete -> {
+                    assembler.reset()
+                    Update.Complete(ScanPayloadClassifier.classify(result.payload))
+                }
+            }
+            if (generation.get() != forGeneration) Update.Ignored else update
+        } catch (e: Throwable) {
+            // Nothing should get here, but an exception would end the camera's frame loop for good,
+            // and an Error (say, an OutOfMemoryError) would crash the app. Either becomes an
+            // unreadable scan.
+            unreadable("This QR code couldn't be read.")
+        } finally {
+            val after = generation.get()
+            if (after != forGeneration) {
+                assembler.reset()
+                assembledGeneration = after
             }
         }
-    } catch (e: Throwable) {
-        // Nothing should get here, but an exception would end the camera's frame loop for good,
-        // and an Error (say, an OutOfMemoryError) would crash the app. Either becomes an
-        // unreadable scan.
-        unreadable("This QR code couldn't be read.")
+    }
+
+    /** Clears frames left from an invalidated generation without disturbing a newer active one. */
+    @Synchronized
+    fun clearStale() {
+        val current = generation.get()
+        if (assembledGeneration != current) {
+            assembler.reset()
+            assembledGeneration = current
+        }
     }
 
     /** Forget the frames received so far. */
     @Synchronized
-    fun reset() = assembler.reset()
+    fun reset() {
+        val current = generation.incrementAndGet()
+        assembler.reset()
+        assembledGeneration = current
+    }
 
     private fun unreadable(reason: String): Update {
         assembler.reset()
