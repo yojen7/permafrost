@@ -24,7 +24,6 @@ low-r-fails	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatur
 low-r-fails	fr.acinq.bitcoin.SegwitTestsCommon	create p2wpkh tx
 low-r-fails	fr.acinq.bitcoin.TransactionTestsCommon	sign a 3-to-2 transaction
 low-r-fails	fr.acinq.bitcoin.TransactionTestsCommon	create and sign pay2pk transactions with multiple inputs and outputs
-low-r-fails	fr.acinq.bitcoin.psbt.PsbtTestsCommon	sign PSBT -- official test vectors
 not-built:recovery	fr.acinq.bitcoin.CryptoTestsCommon	recover public keys from signatures -- random tests
 not-built:ECDH	fr.acinq.bitcoin.CryptoTestsCommon	ECDH shared secrets
 swallowed-passes	fr.acinq.bitcoin.CryptoTestsCommon	reject invalid signature
@@ -37,8 +36,5 @@ not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tap
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate huge transaction
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	use OP_CHECKSIGADD to implement multisig
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-script transactions -- OP_CHECKSIGADD 1
-unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	update and sign BIP86 transactions
-unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	build and sign a BIP86 psbt
-unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	sign a taproot input that explicitly requests SIGHASH_DEFAULT
 not-built:Schnorr signature	fr.acinq.bitcoin.reference.BIP341TestsCommon	BIP341 reference tests -- key path spending
 not-built:Schnorr signature	fr.acinq.bitcoin.reference.TapscriptCoreTestsCommon	tapscript tests

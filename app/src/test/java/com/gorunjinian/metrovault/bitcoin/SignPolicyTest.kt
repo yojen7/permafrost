@@ -27,7 +27,7 @@ import org.junit.Test
 
 /**
  * The signing policy Permafrost carries from vaultovich ([SignPolicy]), on its own: bitcoin-kmp's
- * `Psbt.sign` would sign each of these inputs, and the policy refuses it before it is asked. The
+ * `Psbt.sign` signs only native P2WPKH inputs, and the policy refuses everything else before it is asked. The
  * signing gate (`SigningGate`) refuses them all first; this is the second line.
  */
 class SignPolicyTest {
@@ -123,7 +123,7 @@ class SignPolicyTest {
         for (utxo in listOf(p2wsh, p2sh, witnessV2)) {
             assertEquals("$utxo", other(SignPolicy.NOT_THIS_KEYS_P2WPKH), refusal(psbt(utxo = utxo, previous = null), trustWitnessUtxo = true))
         }
-        // bitcoin-kmp signs a version 2 witness program with BIP-143 over its own script
-        assertTrue(librarySigns(psbt(utxo = witnessV2, previous = null)))
+        // The pruned library refuses a version 2 witness program too.
+        assertTrue(psbt(utxo = witnessV2, previous = null).sign(key, 0) is Either.Left)
     }
 }

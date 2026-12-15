@@ -64,28 +64,5 @@ public object Descriptor {
         return ret.toString()
     }
 
-    private fun getBIP84KeyPath(chainHash: BlockHash): Pair<String, Int> = when (chainHash) {
-        Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash -> "84'/1'/0'/0" to DeterministicWallet.tpub
-        Block.LivenetGenesisBlock.hash -> "84'/0'/0'/0" to DeterministicWallet.xpub
-        else -> error("invalid chain hash $chainHash")
-    }
 
-    @JvmStatic
-    public fun BIP84Descriptors(chainHash: BlockHash, master: DeterministicWallet.ExtendedPrivateKey): Pair<String, String> {
-        val (keyPath, _) = getBIP84KeyPath(chainHash)
-        val accountPub = master.derivePrivateKey(KeyPath(keyPath)).extendedPublicKey
-        val fingerprint = master.fingerprint()
-        return BIP84Descriptors(chainHash, fingerprint, accountPub)
-    }
-
-    @JvmStatic
-    public fun BIP84Descriptors(chainHash: BlockHash, fingerprint: Long, accountPub: DeterministicWallet.ExtendedPublicKey): Pair<String, String> {
-        val (keyPath, prefix) = getBIP84KeyPath(chainHash)
-        val accountDesc = "wpkh([${fingerprint.toString(16)}/$keyPath]${accountPub.encode(prefix)}/0/*)"
-        val changeDesc = "wpkh([${fingerprint.toString(16)}/$keyPath]${accountPub.encode(prefix)}/1/*)"
-        return Pair(
-            "$accountDesc#${checksum(accountDesc)}",
-            "$changeDesc#${checksum(changeDesc)}"
-        )
-    }
 }

@@ -13,11 +13,11 @@ import org.junit.Test
 
 class BitcoinKmpLowRTest {
     @Test
-    fun `the two changed fixed signature tests are replaced`() {
+    fun `the changed fixed signature tests are listed`() {
         val listed = File("src/test/bitcoin-kmp-not-built.tsv").readLines(Charsets.UTF_8)
             .filter { it.startsWith("low-r-fails\t") }
             .map { it.removePrefix("low-r-fails\t") }
-        assertEquals(7, listed.size)
+        assertEquals(6, listed.size)
         assertTrue(
             listed.containsAll(
                 listOf(
