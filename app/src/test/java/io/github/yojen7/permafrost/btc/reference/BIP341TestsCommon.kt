@@ -21,10 +21,10 @@ import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.btc.amountsSha256
 import io.github.yojen7.permafrost.btc.scriptPubkeysSha256
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.json.*
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertNotNull
+import io.github.yojen7.permafrost.vendortest.json.*
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertNotNull
 
 class BIP341TestsCommon {
     @Test

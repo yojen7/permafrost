@@ -1,0 +1,161 @@
+package io.github.yojen7.permafrost.feature.wallet.details
+
+import android.content.Context
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.run.Dispatch
+import io.github.yojen7.permafrost.core.run.Scope
+import io.github.yojen7.permafrost.core.ui.dialogs.PasswordConfirmDialog
+import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.data.model.DerivationPaths
+import io.github.yojen7.permafrost.data.model.WalletMetadata
+import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.navigation.Route
+import io.github.yojen7.permafrost.navigation.Screen
+
+/** Whether [number] can be removed from [wallet]: not the account in use, and not its last one. */
+internal fun canRemoveAccount(wallet: WalletMetadata, number: Int): Boolean =
+    number in wallet.accounts && number != wallet.activeAccountNumber && wallet.accounts.size > 1
+
+/**
+ * The wallet's BIP-84 accounts, all under its one seed: each as "Account N" with its path, the one
+ * in use marked. Accounts have numbers only, no names.
+ *
+ * Tapping another account switches to it, which loads its keys in place of the ones in memory.
+ * "Add account" asks for a number (0 to 99). An account that is neither in use nor the last one
+ * has a Remove button, which asks first and then for the app password; removing only takes the
+ * number off the list, and adding it again brings the same account back.
+ *
+ * The screen watches the wallet while it is on display, so the list follows what its dialogs do.
+ */
+class AccountsScreen(
+    private val wallet: Wallet,
+    private val dialogs: DialogRegistry,
+    private val onBack: () -> Unit,
+) : Screen(Route.DIFFERENT_ACCOUNTS) {
+
+    private lateinit var rows: LinearLayout
+
+    // Set while the screen is on display
+    private var scope: Scope? = null
+    private var shown: WalletMetadata? = null
+    private var switching = false
+
+    override fun createView(context: Context): View {
+        rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val column = column(context)
+        column.add(text(context, R.style.TextAppearance_Permafrost_Small, context.getString(R.string.accounts_hint)), above = R.dimen.space_2)
+        column.add(rows, above = R.dimen.space_2)
+        column.add(Button(context, null, 0, R.style.Widget_Permafrost_Button_Secondary).apply {
+            setText(R.string.accounts_add)
+            setOnClickListener { addAccount(context) }
+        }, above = R.dimen.space_6)
+        return page(context, topBar(context, context.getString(R.string.wallet_accounts), onBack), scrolling(column))
+    }
+
+    override fun onShow() {
+        val scope = Scope(Dispatch.mainImmediate).also { scope = it }
+        // The wallet that is open now: while an account is switched to, none is for a moment
+        val id = wallet.getActiveWalletId()
+        scope.launch { wallet.wallets.collect { all -> show(all.find { it.id == id }) } }
+    }
+
+    override fun onHide() {
+        scope?.cancel()
+        scope = null
+        switching = false
+    }
+
+    /** The accounts of [metadata], in order; none once the wallet has gone. */
+    private fun show(metadata: WalletMetadata?) {
+        shown = metadata
+        rows.removeAllViews()
+        for (number in metadata?.accounts.orEmpty().sorted()) {
+            rows.add(row(rows.context, metadata!!, number), above = R.dimen.space_2)
+        }
+    }
+
+    private fun row(context: Context, metadata: WalletMetadata, number: Int): View {
+        val inUse = number == metadata.activeAccountNumber
+        val name = context.getString(R.string.accounts_account, number)
+        val row = LinearLayout(context, null, 0, R.style.Widget_Permafrost_Row).apply { gravity = Gravity.CENTER_VERTICAL }
+        val texts = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(context, R.style.TextAppearance_Permafrost_BodyStrong, name))
+            addView(text(context, R.style.TextAppearance_Permafrost_Mono, DerivationPaths.withAccountNumber(metadata.derivationPath, number)))
+            if (inUse) {
+                addView(text(context, R.style.TextAppearance_Permafrost_Caption, context.getString(R.string.accounts_in_use)).apply {
+                    setTextColor(context.getColor(R.color.accent))
+                })
+            }
+        }
+        row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val side = context.resources.getDimensionPixelSize(R.dimen.touch_min)
+        if (inUse) {
+            val icon = context.resources.getDimensionPixelSize(R.dimen.icon)
+            row.addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_check)
+                imageTintList = context.getColorStateList(R.color.accent)
+                scaleType = ImageView.ScaleType.CENTER
+            }, LinearLayout.LayoutParams(side, icon))
+        } else {
+            row.isEnabled = !switching
+            row.setOnClickListener { switchTo(number) }
+            if (canRemoveAccount(metadata, number)) {
+                row.addView(ImageButton(context).apply {
+                    setImageResource(R.drawable.ic_delete)
+                    imageTintList = context.getColorStateList(R.color.text_secondary)
+                    setBackgroundResource(
+                        TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }.resourceId
+                    )
+                    contentDescription = context.getString(R.string.accounts_remove) + " " + name
+                    isEnabled = !switching
+                    setOnClickListener { removeAccount(context, number) }
+                }, LinearLayout.LayoutParams(side, side))
+            }
+        }
+        return row
+    }
+
+    /** Makes [number] the account in use. One switch at a time; the rows wait for it. */
+    private fun switchTo(number: Int) {
+        val scope = scope ?: return
+        val id = shown?.id ?: return
+        if (switching) return
+        switching = true
+        show(shown)
+        scope.launch {
+            wallet.switchActiveAccount(id, number)
+            switching = false
+            show(wallet.wallets.value.find { it.id == id })
+        }
+    }
+
+    private fun addAccount(context: Context) {
+        val id = shown?.id ?: return
+        AddAccountDialog(
+            context, dialogs,
+            existing = { shown?.accounts.orEmpty() },
+            add = { number -> wallet.addAccountToWallet(id, number) },
+        ).show()
+    }
+
+    private fun removeAccount(context: Context, number: Int) {
+        val id = shown?.id ?: return
+        PasswordConfirmDialog(
+            context, dialogs,
+            title = context.getString(R.string.accounts_remove_title, number),
+            message = context.getString(R.string.accounts_remove_text, number),
+            action = context.getString(R.string.accounts_remove),
+            failure = context.getString(R.string.accounts_remove_failed),
+            check = wallet::checkPassword,
+            confirmed = { wallet.removeAccountFromWallet(id, number) },
+        ).show()
+    }
+}

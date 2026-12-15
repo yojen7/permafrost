@@ -19,8 +19,8 @@ package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.btc.SigHash.SIGHASH_ALL
 import io.github.yojen7.permafrost.btc.SigHash.SIGHASH_ANYONECANPAY
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFails
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFails
 
 class SighashSpec {
 

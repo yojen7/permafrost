@@ -5,10 +5,10 @@ import io.github.yojen7.permafrost.btc.BtcSerializer.Companion.MAX_SIZE
 import io.github.yojen7.permafrost.btc.io.ByteArrayInput
 import io.github.yojen7.permafrost.btc.io.ByteArrayOutput
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFailsWith
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertNull
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFailsWith
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertNull
 
 class BtcSerializerTestsCommon {
     @Test

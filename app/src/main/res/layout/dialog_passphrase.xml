@@ -22,7 +22,7 @@
         android:text="@string/passphrase"
         android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
         android:id="@+id/passphrase_field"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

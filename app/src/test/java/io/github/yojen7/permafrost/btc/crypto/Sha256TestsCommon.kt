@@ -18,8 +18,8 @@
 package io.github.yojen7.permafrost.btc.crypto
 
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertTrue
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
 @ExperimentalStdlibApi
 class Sha256Spec {

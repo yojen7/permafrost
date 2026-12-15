@@ -22,7 +22,7 @@ import io.github.yojen7.permafrost.btc.Bitcoin.addressToPublicKeyScript
 import io.github.yojen7.permafrost.btc.io.ByteArrayInput
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
-import com.gorunjinian.metrovault.vendortest.kotlintest.*
+import io.github.yojen7.permafrost.vendortest.kotlintest.*
 
 class TaprootTestsCommon {
     @Test

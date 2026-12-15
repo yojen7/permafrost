@@ -38,10 +38,10 @@ import io.github.yojen7.permafrost.btc.ScriptFlags.SCRIPT_VERIFY_TAPROOT
 import io.github.yojen7.permafrost.btc.ScriptFlags.SCRIPT_VERIFY_WITNESS
 import io.github.yojen7.permafrost.btc.ScriptFlags.SCRIPT_VERIFY_WITNESS_PUBKEYTYPE
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.json.*
+import io.github.yojen7.permafrost.vendortest.json.*
 import kotlin.random.Random
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
 class ScriptTestsCommon {
 

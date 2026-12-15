@@ -1,0 +1,192 @@
+package io.github.yojen7.permafrost.feature.wallet.create
+
+import android.app.Application
+import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.Button
+import android.widget.Switch
+import android.widget.TextView
+import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
+import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
+import io.github.yojen7.permafrost.core.ui.views.TopBar
+import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
+import io.github.yojen7.permafrost.feature.auth.hideKeyboard
+import io.github.yojen7.permafrost.feature.auth.onDone
+import io.github.yojen7.permafrost.feature.auth.screenScope
+import io.github.yojen7.permafrost.feature.auth.showMessage
+import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletViewModel.UiState
+import io.github.yojen7.permafrost.navigation.Route
+import io.github.yojen7.permafrost.navigation.Screen
+import java.util.Locale
+
+/**
+ * Import: the wallet's seed, in three steps. How many words (and, behind "More options", testnet
+ * and the account number); the words, typed on the in-app keyboard ([SeedEntry]); then the BIP-39
+ * passphrase, if the seed has one. [ImportWalletViewModel] decides; this shows its state.
+ *
+ * Back goes back a step, and out of the wizard from the first one. The words are dropped on Back
+ * from their step, and the passphrase fields emptied on Back from theirs. Everything typed goes
+ * when the screen leaves the stack, which is also what the session gate does to it.
+ */
+class ImportWalletScreen(
+    application: Application,
+    private val dialogs: DialogRegistry,
+    onBack: () -> Unit,
+    onImported: () -> Unit,
+) : Screen(Route.IMPORT_WALLET) {
+
+    private val scope = screenScope()
+    private val model = ImportWalletViewModel(application).also {
+        it.onLeave = onBack
+        it.onImported = onImported
+    }
+
+    override fun createView(context: Context): View {
+        val page = LayoutInflater.from(context).inflate(R.layout.screen_import, null)
+        // Nothing typed here is ever written to a saved state
+        page.isSaveFromParentEnabled = false
+        page.padForSystemBars()
+        page.findViewById<TopBar>(R.id.import_top_bar).apply {
+            title = context.getString(R.string.import_title)
+            onBack = model::goToPreviousStep
+        }
+
+        // Step 1
+        val wordCount = page.findViewById<SegmentedControl>(R.id.import_word_count)
+        wordCount.setOptions(listOf(context.getString(R.string.import_12_words), context.getString(R.string.import_24_words)))
+        wordCount.onSelect = { model.setWordCount(if (it == 0) 12 else 24) }
+        val options = page.findViewById<View>(R.id.import_options)
+        page.findViewById<View>(R.id.import_more).setOnClickListener {
+            options.visibility = if (options.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        val testnet = page.findViewById<Switch>(R.id.import_testnet)
+        testnet.setOnCheckedChangeListener { _, on -> model.setTestnetMode(on) }
+        val account = page.findViewById<SecureEditText>(R.id.import_account)
+        account.kind = SecureInputKind.NUMBER
+        // At most two digits (the layout), so 0 to 99; left empty, account 0
+        account.afterChange { model.setAccountNumber(account.text.toString().toIntOrNull() ?: 0) }
+        account.onDone { page.hideKeyboard() }
+        page.findViewById<View>(R.id.import_options_next).setOnClickListener {
+            page.hideKeyboard()
+            model.goToNextStep()
+        }
+
+        // Step 2
+        val wordsNext = page.findViewById<View>(R.id.import_words_next)
+        val entry = SeedEntry(page, model.seed, dialogs, wordsNext)
+        // The invalid-seed line, which also says when a valid seed is one nobody should use
+        val seedError = page.findViewById<TextView>(R.id.import_seed_error)
+        wordsNext.setOnClickListener { model.goToNextStep() }
+
+        // Step 3
+        val usePassphrase = page.findViewById<Switch>(R.id.import_use_passphrase)
+        val passphraseFields = page.findViewById<View>(R.id.import_passphrase_fields)
+        val passphrase = page.findViewById<SecureEditText>(R.id.import_passphrase)
+        val confirmation = page.findViewById<SecureEditText>(R.id.import_passphrase_confirm)
+        // Masked, with the reveal control: a passphrase mistyped here gives another wallet
+        for (field in listOf(passphrase, confirmation)) {
+            field.kind = SecureInputKind.PASSPHRASE
+            field.revealable = true
+        }
+        // The field is copied out once the typing pauses, not for every key
+        passphrase.afterChange { model.passphraseChanged(passphrase::chars) }
+        confirmation.afterChange { model.confirmationChanged() }
+        confirmation.onDone { page.hideKeyboard() }
+        usePassphrase.setOnCheckedChangeListener { _, on ->
+            // A passphrase switched off is not kept
+            if (!on) {
+                page.hideKeyboard()
+                passphrase.wipe()
+                confirmation.wipe()
+            }
+            model.setUseBip39Passphrase(on)
+        }
+        val fingerprint = page.findViewById<TextView>(R.id.import_fingerprint)
+        val problem = page.findViewById<TextView>(R.id.import_passphrase_problem)
+        val error = page.findViewById<TextView>(R.id.import_error)
+        val button = page.findViewById<Button>(R.id.import_button)
+        val progress = page.findViewById<View>(R.id.import_progress)
+        button.setOnClickListener {
+            page.hideKeyboard()
+            model.importWallet(passphrase::chars, confirmation::chars)
+        }
+
+        val steps = listOf(R.id.import_step_options, R.id.import_step_words, R.id.import_step_passphrase)
+            .map { page.findViewById<View>(it) }
+        var step = 0
+        fun show(state: UiState) {
+            if (state.currentStep != step) {
+                // Back from the passphrase: what was typed there goes
+                if (step == 3) {
+                    page.hideKeyboard()
+                    passphrase.wipe()
+                    confirmation.wipe()
+                }
+                step = state.currentStep
+                steps.forEachIndexed { index, view -> view.visibility = if (index + 1 == step) View.VISIBLE else View.GONE }
+            }
+            wordCount.selectedIndex = if (state.expectedWordCount == 24) 1 else 0
+            testnet.isChecked = state.isTestnet
+
+            entry.show(typing = step == 2)
+            val seedSays = when {
+                !state.isMnemonicComplete -> null
+                !state.isMnemonicValid -> R.string.import_seed_invalid
+                state.seedWarning == KnownSeeds.Warning.KNOWN -> R.string.seed_known
+                state.seedWarning == KnownSeeds.Warning.REPEATS -> R.string.seed_repeats
+                state.seedWarning == KnownSeeds.Warning.PATTERN -> R.string.seed_pattern
+                else -> null
+            }
+            if (seedSays != null) seedError.setText(seedSays)
+            seedError.visibility = if (seedSays != null) View.VISIBLE else View.GONE
+            wordsNext.isEnabled = state.isMnemonicValid
+
+            usePassphrase.isChecked = state.useBip39Passphrase
+            passphraseFields.visibility = if (state.useBip39Passphrase) View.VISIBLE else View.GONE
+            problem.showMessage(state.passphraseProblem ?: "")
+            fingerprint.showMessage(
+                if (state.realtimeFingerprint.isEmpty()) ""
+                else String.format(Locale.US, context.getString(R.string.import_fingerprint), state.realtimeFingerprint)
+            )
+            error.showMessage(state.errorMessage)
+            // While the import runs: nothing can be changed, and the button shows the ring
+            val idle = !state.isImportingWallet
+            listOf(usePassphrase, passphrase, confirmation, button).forEach { it.isEnabled = idle }
+            button.text = if (idle) context.getString(R.string.import_button) else ""
+            progress.visibility = if (idle) View.GONE else View.VISIBLE
+        }
+        scope.launch { model.uiState.collect(::show) }
+        return page
+    }
+
+    /** Back is the wizard's own until its first step. */
+    override fun onBack(): Boolean {
+        if (model.uiState.value.currentStep == 1) return false
+        model.goToPreviousStep()
+        return true
+    }
+
+    override fun onRemoved() {
+        scope.cancel()
+        model.close()
+    }
+}
+
+/**
+ * Calls [changed] after every change of the field's text, an emptying one included, but not for
+ * what a wipe writes over the text on its way to emptying it.
+ */
+private fun SecureEditText.afterChange(changed: () -> Unit) = addTextChangedListener(object : TextWatcher {
+    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+    override fun afterTextChanged(s: Editable) {
+        if (!wiping) changed()
+    }
+})

@@ -6,7 +6,7 @@
 
     <view
         android:id="@+id/review_notice_scroll"
-        class="com.gorunjinian.metrovault.feature.transaction.CappedScrollView"
+        class="io.github.yojen7.permafrost.feature.transaction.CappedScrollView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/screen_margin"

@@ -7,11 +7,11 @@ import io.github.yojen7.permafrost.btc.Bitcoin.computeP2PkhAddress
 import io.github.yojen7.permafrost.btc.Bitcoin.computeP2ShOfP2WpkhAddress
 import io.github.yojen7.permafrost.btc.Bitcoin.computeP2WpkhAddress
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertContentEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFails
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertTrue
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFails
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
 class BitcoinTestsCommon {
     @Test

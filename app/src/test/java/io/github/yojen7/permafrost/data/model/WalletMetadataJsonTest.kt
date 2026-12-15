@@ -1,0 +1,193 @@
+package io.github.yojen7.permafrost.data.model
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Round-trip tests for the hand-rolled [WalletMetadata] JSON codec.
+ *
+ * The codec is written by hand in two halves that must be kept in sync ([WalletMetadata.toJson]
+ * and [WalletMetadata.Companion.fromJson]), and two fields are written only conditionally. These
+ * tests pin both halves plus every conditional rule, so a field added to the data class without a
+ * matching pair of codec edits fails here instead of silently dropping user data on the next save.
+ */
+class WalletMetadataJsonTest {
+
+    /**
+     * Every field set to a non-default value. This is the field-drift canary: because no field
+     * holds its default, a field that the codec forgets round-trips back to its default and the
+     * equality assert fails.
+     */
+    private fun fullyPopulated() = WalletMetadata(
+        id = "wallet-1",
+        name = "Main Wallet",
+        derivationPath = "m/84'/0'/5'",
+        masterFingerprint = "1a2b3c4d",
+        hasPassphrase = true,
+        createdAt = 1_700_000_000_000L,
+        accounts = listOf(0, 1, 5),
+        activeAccountNumber = 5,
+        keyIds = listOf("key-a")
+    )
+
+    private fun roundTrip(m: WalletMetadata) = WalletMetadata.fromJson(m.toJson())
+
+    // ==================== Round-trip ====================
+
+    @Test
+    fun `fully populated metadata survives a round-trip unchanged`() {
+        val original = fullyPopulated()
+        assertEquals(original, roundTrip(original))
+    }
+
+    @Test
+    fun `minimal metadata survives a round-trip unchanged`() {
+        // Only the six required constructor params; everything else defaulted.
+        val original = WalletMetadata(
+            id = "wallet-min",
+            name = "Minimal",
+            derivationPath = "m/84'/0'/0'",
+            masterFingerprint = "deadbeef",
+            hasPassphrase = false,
+            createdAt = 42L
+        )
+        assertEquals(original, roundTrip(original))
+    }
+
+    @Test
+    fun `a metadata JSON survives two round-trips identically`() {
+        // Guards against a codec that is lossy only on re-save (e.g. a field read into a different
+        // shape than it is written from).
+        val once = fullyPopulated().toJson()
+        val twice = WalletMetadata.fromJson(once).toJson()
+        assertEquals(JSONObject(once).toString(), JSONObject(twice).toString())
+    }
+
+    // ==================== Conditional-write rules ====================
+
+    @Test
+    fun `accounts have numbers only, and names an earlier build stored are dropped`() {
+        // Never written
+        assertFalse(JSONObject(fullyPopulated().toJson()).has("accountNames"))
+        // A record that holds them reads as the same wallet without them, and is written back without
+        val withNames = JSONObject(fullyPopulated().toJson())
+            .put("accountNames", JSONObject().put("0", "Primary").put("5", "Savings"))
+        val parsed = WalletMetadata.fromJson(withNames.toString())
+        assertEquals(fullyPopulated(), parsed)
+        assertFalse(JSONObject(parsed.toJson()).has("accountNames"))
+        // The fields a record has: nothing else is written
+        assertEquals(
+            setOf("id", "name", "derivationPath", "masterFingerprint", "hasPassphrase", "createdAt", "accounts", "activeAccountNumber", "keyIds"),
+            JSONObject(fullyPopulated().toJson()).keys().asSequence().toSet()
+        )
+    }
+
+    @Test
+    fun `empty keyIds is omitted from the JSON and reads back empty`() {
+        val m = fullyPopulated().copy(keyIds = emptyList())
+        assertFalse(JSONObject(m.toJson()).has("keyIds"))
+        assertEquals(emptyList<String>(), roundTrip(m).keyIds)
+    }
+
+    @Test
+    fun `a multisig record is refused, never read as a single-seed wallet`() {
+        // Permafrost has no multisig wallets; storage skips a record that fails to read
+        val base = JSONObject(fullyPopulated().toJson())
+        for (json in listOf(
+            JSONObject(base.toString()).put("isMultisig", true),
+            JSONObject(base.toString()).put("multisigConfig", JSONObject().put("m", 2)),
+        )) {
+            assertTrue(json.toString(), runCatching { WalletMetadata.fromJson(json.toString()) }.isFailure)
+        }
+        // A record that says it isn't one still reads
+        assertEquals(fullyPopulated(), WalletMetadata.fromJson(JSONObject(base.toString()).put("isMultisig", false).toString()))
+    }
+
+    @Test
+    fun `a record of another account type is refused, never read as native segwit`() {
+        // Permafrost has only BIP-84 accounts; storage skips a record that fails to read
+        for (path in listOf("m/44'/0'/0'", "m/49'/1'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "multisig/2of3")) {
+            val json = JSONObject(fullyPopulated().toJson()).put("derivationPath", path).toString()
+            assertTrue(path, runCatching { WalletMetadata.fromJson(json) }.isFailure)
+        }
+    }
+
+    // ==================== Normalization ====================
+
+    @Test
+    fun `master fingerprint is normalized to lowercase on read`() {
+        // Normalization happens on read only, so a round-trip is deliberately NOT the identity for
+        // an uppercase fingerprint. Fingerprint checks compare these, so the case must not leak.
+        val m = fullyPopulated().copy(masterFingerprint = "1A2B3C4D")
+        assertEquals("1a2b3c4d", roundTrip(m).masterFingerprint)
+    }
+
+    // ==================== Defaults for absent fields ====================
+
+    @Test
+    fun `metadata written before the accounts field defaults to account zero`() {
+        val legacy = """
+            {"id":"w1","name":"Old","derivationPath":"m/84'/0'/0'",
+             "masterFingerprint":"1a2b3c4d","hasPassphrase":false,"createdAt":1}
+        """.trimIndent()
+        val parsed = WalletMetadata.fromJson(legacy)
+        assertEquals(listOf(0), parsed.accounts)
+        assertEquals(0, parsed.activeAccountNumber)
+        assertEquals(emptyList<String>(), parsed.keyIds)
+    }
+
+    @Test
+    fun `absent createdAt falls back to the current time rather than zero`() {
+        val before = System.currentTimeMillis()
+        val parsed = WalletMetadata.fromJson(
+            """{"id":"w1","name":"n","derivationPath":"m/84'/0'/0'","hasPassphrase":false}"""
+        )
+        assertTrue(
+            "createdAt should fall back to now, was ${parsed.createdAt}",
+            parsed.createdAt >= before
+        )
+        // masterFingerprint is optString-backed, so an absent one is empty rather than a throw.
+        assertEquals("", parsed.masterFingerprint)
+    }
+
+    @Test
+    fun `unknown fields are ignored`() {
+        // Forward compatibility: a record written by a newer build must still load on an older one.
+        val json = JSONObject(fullyPopulated().toJson())
+            .put("someFutureField", "value")
+            .put("anotherFutureObject", JSONObject().put("nested", 1))
+            .toString()
+        assertEquals(fullyPopulated(), WalletMetadata.fromJson(json))
+    }
+
+    // ==================== Records of an older app ====================
+
+    @Test
+    fun `a record of an older app that could save the passphrase is refused`() {
+        // An older app wrote savePassphraseLocally and read hasPassphrase through it; Permafrost
+        // never writes it, so such a record is refused rather than read either way
+        for (saveLocally in listOf("true", "false", "null")) {
+            val json = """
+                {"id":"w1","name":"Legacy","derivationPath":"m/84'/0'/0'",
+                 "masterFingerprint":"1a2b3c4d","createdAt":1,
+                 "hasPassphrase":true,"savePassphraseLocally":$saveLocally}
+            """.trimIndent()
+            assertTrue(saveLocally, runCatching { WalletMetadata.fromJson(json) }.isFailure)
+        }
+    }
+
+    // ==================== Values that need escaping ====================
+
+    @Test
+    fun `names with JSON metacharacters survive a round-trip`() {
+        // A wallet's name is free text; it must not be able to corrupt the record.
+        val nasty = """He said "hi" \ {"id":"injected"} 日本語 	tab"""
+        val m = fullyPopulated().copy(name = nasty)
+        val parsed = roundTrip(m)
+        assertEquals(nasty, parsed.name)
+        assertEquals(m, parsed)
+    }
+}

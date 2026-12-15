@@ -18,7 +18,7 @@
 package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.btc.io.ByteArrayInput
-import com.gorunjinian.metrovault.vendortest.kotlintest.*
+import io.github.yojen7.permafrost.vendortest.kotlintest.*
 
 class BlockTestsCommon {
     private val blockData = TestHelpers.readResourceAsByteArray("block1.dat")

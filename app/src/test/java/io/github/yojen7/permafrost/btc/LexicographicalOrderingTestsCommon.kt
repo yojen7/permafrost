@@ -19,10 +19,10 @@ package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.btc.LexicographicalOrdering.compare
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFalse
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertTrue
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFalse
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
 class LexicographicalOrderingTestsCommon {
 

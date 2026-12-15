@@ -42,7 +42,7 @@
         android:text="@string/seed_placeholder"
         android:textAppearance="@style/TextAppearance.Permafrost.Small" />
 
-    <com.gorunjinian.metrovault.core.ui.views.ChipGrid
+    <io.github.yojen7.permafrost.core.ui.views.ChipGrid
         android:id="@+id/seed_chips"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />

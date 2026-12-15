@@ -18,7 +18,7 @@
 package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.*
+import io.github.yojen7.permafrost.vendortest.kotlintest.*
 
 class ScriptTestsCommon {
     private val priv = PrivateKey.fromHex("0101010101010101010101010101010101010101010101010101010101010101")

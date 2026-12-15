@@ -19,10 +19,10 @@ package io.github.yojen7.permafrost.btc.crypto
 
 import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertContentEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFailsWith
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFailsWith
 import java.security.MessageDigest
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec

@@ -21,11 +21,11 @@ import io.github.yojen7.permafrost.btc.TestHelpers
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.hashForSigning
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.json.int
-import com.gorunjinian.metrovault.vendortest.json.jsonArray
-import com.gorunjinian.metrovault.vendortest.json.jsonPrimitive
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.json.int
+import io.github.yojen7.permafrost.vendortest.json.jsonArray
+import io.github.yojen7.permafrost.vendortest.json.jsonPrimitive
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
 class SigHashTestsCommon {
 

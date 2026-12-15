@@ -4,8 +4,8 @@ package io.github.yojen7.permafrost.btc
 import io.github.yojen7.permafrost.btc.Bitcoin.computeBIP44Address
 import io.github.yojen7.permafrost.btc.Bitcoin.computeBIP49Address
 import io.github.yojen7.permafrost.btc.Bitcoin.computeBIP84Address
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
 class DeriveWalletKeysTestsCommon {
     private val mnemonics = "gun please vital unable phone catalog explain raise erosion zoo truly exist"

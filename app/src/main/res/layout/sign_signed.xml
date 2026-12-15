@@ -36,7 +36,7 @@
             android:layout_marginTop="@dimen/space_3"
             android:background="@color/qr_light">
 
-            <com.gorunjinian.metrovault.core.ui.views.QrView
+            <io.github.yojen7.permafrost.core.ui.views.QrView
                 android:id="@+id/signed_qr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -99,7 +99,7 @@
             android:text="@string/signed_density"
             android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-        <com.gorunjinian.metrovault.core.ui.views.SegmentedControl
+        <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
             android:id="@+id/signed_density"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

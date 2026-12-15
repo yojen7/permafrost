@@ -23,7 +23,7 @@ import io.github.yojen7.permafrost.btc.crypto.Pack
 import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.btc.io.ByteArrayOutput
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.*
+import io.github.yojen7.permafrost.vendortest.kotlintest.*
 
 internal data class SignerCheckVector(val hex: String, val inputIndex: Int, val expected: UpdateFailure)
 

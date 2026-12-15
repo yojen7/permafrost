@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <com.gorunjinian.metrovault.core.ui.views.TopBar
+    <io.github.yojen7.permafrost.core.ui.views.TopBar
         android:id="@+id/import_top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
@@ -34,7 +34,7 @@
                     android:text="@string/import_how_many_words"
                     android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
 
-                <com.gorunjinian.metrovault.core.ui.views.SegmentedControl
+                <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
                     android:id="@+id/import_word_count"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -79,7 +79,7 @@
                         android:text="@string/import_account"
                         android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-                    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                         android:id="@+id/import_account"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -189,7 +189,7 @@
                         android:text="@string/import_passphrase"
                         android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-                    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                         android:id="@+id/import_passphrase"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -213,7 +213,7 @@
                         android:text="@string/import_passphrase_again"
                         android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-                    <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                         android:id="@+id/import_passphrase_confirm"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -266,7 +266,7 @@
         </ScrollView>
     </FrameLayout>
 
-    <com.gorunjinian.metrovault.core.ui.views.MnemonicKeyboardView
+    <io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView
         android:id="@+id/seed_keyboard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />

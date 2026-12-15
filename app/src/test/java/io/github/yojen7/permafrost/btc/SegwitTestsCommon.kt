@@ -20,10 +20,10 @@ package io.github.yojen7.permafrost.btc
 import io.github.yojen7.permafrost.btc.SigHash.SIGHASH_ALL
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertNull
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertTrue
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertNull
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
 class SegwitTestsCommon {
     val pversion = Protocol.PROTOCOL_VERSION

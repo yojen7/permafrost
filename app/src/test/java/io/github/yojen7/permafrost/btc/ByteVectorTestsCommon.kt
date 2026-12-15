@@ -2,11 +2,11 @@
 package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertContentEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFails
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFailsWith
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFails
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFailsWith
 
 class ByteVectorTestsCommon {
 

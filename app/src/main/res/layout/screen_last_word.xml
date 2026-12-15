@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <com.gorunjinian.metrovault.core.ui.views.TopBar
+    <io.github.yojen7.permafrost.core.ui.views.TopBar
         android:id="@+id/last_word_top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
@@ -22,7 +22,7 @@
             android:orientation="vertical"
             android:padding="@dimen/screen_margin">
 
-            <com.gorunjinian.metrovault.core.ui.views.SegmentedControl
+            <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
                 android:id="@+id/last_word_count"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
@@ -73,14 +73,14 @@
                 android:textAppearance="@style/TextAppearance.Permafrost.Heading"
                 android:visibility="gone" />
 
-            <com.gorunjinian.metrovault.core.ui.views.ChipGrid
+            <io.github.yojen7.permafrost.core.ui.views.ChipGrid
                 android:id="@+id/last_word_candidates"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
         </LinearLayout>
     </ScrollView>
 
-    <com.gorunjinian.metrovault.core.ui.views.MnemonicKeyboardView
+    <io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView
         android:id="@+id/seed_keyboard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />

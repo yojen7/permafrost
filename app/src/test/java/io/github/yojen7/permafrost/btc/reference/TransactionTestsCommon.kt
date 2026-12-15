@@ -18,10 +18,10 @@
 package io.github.yojen7.permafrost.btc.reference
 
 import io.github.yojen7.permafrost.btc.*
-import com.gorunjinian.metrovault.vendortest.json.*
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.fail
+import io.github.yojen7.permafrost.vendortest.json.*
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.fail
 
 class TransactionTestsCommon {
     companion object {

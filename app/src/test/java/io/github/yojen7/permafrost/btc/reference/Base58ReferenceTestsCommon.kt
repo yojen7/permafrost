@@ -21,12 +21,12 @@ import io.github.yojen7.permafrost.btc.Base58
 import io.github.yojen7.permafrost.btc.Base58Check
 import io.github.yojen7.permafrost.btc.TestHelpers
 import io.github.yojen7.permafrost.secp256k1.Hex
-import com.gorunjinian.metrovault.vendortest.json.boolean
-import com.gorunjinian.metrovault.vendortest.json.jsonArray
-import com.gorunjinian.metrovault.vendortest.json.jsonObject
-import com.gorunjinian.metrovault.vendortest.json.jsonPrimitive
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.json.boolean
+import io.github.yojen7.permafrost.vendortest.json.jsonArray
+import io.github.yojen7.permafrost.vendortest.json.jsonObject
+import io.github.yojen7.permafrost.vendortest.json.jsonPrimitive
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
 class Base58ReferenceTestsCommon {
     @Test

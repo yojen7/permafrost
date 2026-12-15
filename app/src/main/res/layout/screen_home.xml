@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <com.gorunjinian.metrovault.core.ui.views.TopBar
+    <io.github.yojen7.permafrost.core.ui.views.TopBar
         android:id="@+id/home_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />

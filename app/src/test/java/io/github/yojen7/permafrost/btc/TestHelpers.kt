@@ -1,14 +1,14 @@
 // Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 package io.github.yojen7.permafrost.btc
 
-import com.gorunjinian.metrovault.vendortest.io.buffered
-import com.gorunjinian.metrovault.vendortest.io.files.Path
-import com.gorunjinian.metrovault.vendortest.io.files.SystemFileSystem
-import com.gorunjinian.metrovault.vendortest.io.readByteArray
-import com.gorunjinian.metrovault.vendortest.io.readLine
-import com.gorunjinian.metrovault.vendortest.io.readString
-import com.gorunjinian.metrovault.vendortest.json.Json
-import com.gorunjinian.metrovault.vendortest.json.JsonElement
+import io.github.yojen7.permafrost.vendortest.io.buffered
+import io.github.yojen7.permafrost.vendortest.io.files.Path
+import io.github.yojen7.permafrost.vendortest.io.files.SystemFileSystem
+import io.github.yojen7.permafrost.vendortest.io.readByteArray
+import io.github.yojen7.permafrost.vendortest.io.readLine
+import io.github.yojen7.permafrost.vendortest.io.readString
+import io.github.yojen7.permafrost.vendortest.json.Json
+import io.github.yojen7.permafrost.vendortest.json.JsonElement
 
 object TestHelpers {
     val resourcesPath = Path(readEnvironmentVariable("TEST_RESOURCES_PATH") ?: "src/commonTest/resources")

@@ -27,7 +27,7 @@ val sourceCommitDate = sourceProperty("sourceCommitDate", Regex("\\d{4}-\\d{2}-\
 val sourceTree = sourceProperty("sourceTree", Regex("clean|dirty"))
 
 android {
-    namespace = "com.gorunjinian.metrovault"
+    namespace = "io.github.yojen7.permafrost"
     // Android 37.1: a minor level can only be given through this block.
     compileSdk {
         version = release(37) {

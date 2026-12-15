@@ -18,8 +18,8 @@
 package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.btc.Bitcoin.computeBIP49Address
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
 class BIP49TestsCommon {
     @Test

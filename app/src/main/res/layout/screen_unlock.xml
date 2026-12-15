@@ -26,7 +26,7 @@
             android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
         <!-- No reveal control here: the screen is the one a bystander sees most -->
-        <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
             android:id="@+id/unlock_password"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

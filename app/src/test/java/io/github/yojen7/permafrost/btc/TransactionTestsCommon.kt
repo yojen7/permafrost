@@ -20,11 +20,11 @@ package io.github.yojen7.permafrost.btc
 import io.github.yojen7.permafrost.btc.SigHash.SIGHASH_ALL
 import io.github.yojen7.permafrost.secp256k1.Hex
 import kotlin.random.Random
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFails
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertFalse
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertTrue
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFails
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFalse
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
 class TransactionTestsCommon {
 

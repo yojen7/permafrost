@@ -72,7 +72,7 @@
             android:text="@string/password"
             android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-        <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
             android:id="@+id/setup_password"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -87,7 +87,7 @@
             android:text="@string/confirm_password"
             android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-        <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
             android:id="@+id/setup_confirm"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -124,7 +124,7 @@
                 android:text="@string/decoy_password"
                 android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+            <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_decoy"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -139,7 +139,7 @@
                 android:text="@string/confirm_decoy_password"
                 android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+            <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_decoy_confirm"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -177,7 +177,7 @@
                 android:text="@string/duress_password"
                 android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+            <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_duress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -192,7 +192,7 @@
                 android:text="@string/confirm_duress_password"
                 android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
 
-            <com.gorunjinian.metrovault.core.ui.views.SecureEditText
+            <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_duress_confirm"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -1,0 +1,330 @@
+package io.github.yojen7.permafrost.feature.auth
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import io.github.yojen7.permafrost.app.AppVault
+import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.core.run.Dispatch
+import io.github.yojen7.permafrost.core.run.ReadState
+import io.github.yojen7.permafrost.core.run.Scope
+import io.github.yojen7.permafrost.core.run.State
+import io.github.yojen7.permafrost.core.run.withContext
+import io.github.yojen7.permafrost.core.storage.UnsupportedReason
+import io.github.yojen7.permafrost.core.storage.Vault
+import io.github.yojen7.permafrost.core.storage.Vault.SetupResult
+import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
+import io.github.yojen7.permafrost.core.storage.VaultSession
+import io.github.yojen7.permafrost.domain.Wallet
+import java.nio.CharBuffer
+import java.util.concurrent.atomic.AtomicReference
+
+/** The shortest app password setup takes, for every one of the three. */
+const val MIN_PASSWORD_LENGTH = 8
+
+/**
+ * What is wrong with the passwords typed at setup, or null. [decoy] and [duress] are null when not
+ * set, else the password and its confirmation. The passwords must all differ: this compares what
+ * was just typed, nothing stored.
+ *
+ * The texts are compared with `equals`, so every one must be of the same class with equality by
+ * content: all `String`, or all `CharBuffer` (which wraps a `CharArray` without copying it).
+ */
+fun setupPasswordError(
+    main: CharSequence,
+    mainConfirm: CharSequence,
+    decoy: Pair<CharSequence, CharSequence>?,
+    duress: Pair<CharSequence, CharSequence>?
+): String? {
+    if (!KeyDerivation.isEncodable(main) || !KeyDerivation.isEncodable(mainConfirm)) return Vault.PASSWORD_UNENCODABLE
+    if (main.length < MIN_PASSWORD_LENGTH) return "Password must be at least $MIN_PASSWORD_LENGTH characters"
+    if (main != mainConfirm) return "Passwords do not match"
+    for ((label, pair) in listOf("Decoy" to decoy, "Duress" to duress)) {
+        val (password, confirm) = pair ?: continue
+        if (!KeyDerivation.isEncodable(password) || !KeyDerivation.isEncodable(confirm)) return Vault.PASSWORD_UNENCODABLE
+        if (password.length < MIN_PASSWORD_LENGTH) return "$label password must be at least $MIN_PASSWORD_LENGTH characters"
+        if (password != confirm) return "$label passwords do not match"
+    }
+    val all = listOfNotNull(main, decoy?.first, duress?.first)
+    if (all.distinct().size != all.size) return "The passwords must all be different"
+    return null
+}
+
+/**
+ * What the setup and unlock screens do, and the state they show. Each screen makes one of its own
+ * and owns it: [scope] is the screen's, cancelled when the screen leaves the stack.
+ *
+ * It keeps no password. The screens hand over copies of what is typed (`SecureEditText.chars()`)
+ * when the user acts. The confirmations are zeroed here before the call returns; the passwords go
+ * to the vault as they are, which zeroes them once its PBKDF2 has read them, and are zeroed here
+ * when nothing takes them (a refusal, or a screen gone before the work starts). No `String` is
+ * made of any of them.
+ *
+ * @param loadWallets loads the wallet list of the session just opened; false when it can't
+ * @param onEvent where the screen goes next, called on the main thread
+ */
+class AuthViewModel(
+    private val vault: Vault,
+    private val loadWallets: suspend () -> Boolean,
+    private val scope: Scope,
+    private val onEvent: (AuthEvent) -> Unit,
+) {
+    constructor(context: Context, scope: Scope, onEvent: (AuthEvent) -> Unit) : this(
+        AppVault.get(context),
+        Wallet.getInstance(context.applicationContext)::loadWalletList,
+        scope,
+        onEvent,
+    )
+
+    // ========== UI State ==========
+
+    data class UnlockUiState(
+        val errorMessage: String = "",
+        val isAuthenticating: Boolean = false
+    )
+
+    /** Setup: a warning to confirm, then the passwords. */
+    enum class SetupStep { WARNING, PASSWORDS }
+
+    data class SetupUiState(
+        val step: SetupStep = SetupStep.WARNING,
+        val useDecoy: Boolean = false,
+        val useDuress: Boolean = false,
+        val errorMessage: String = "",
+        val isProcessing: Boolean = false
+    )
+
+    private val _unlockState = State(UnlockUiState())
+    val unlockState: ReadState<UnlockUiState> = _unlockState
+
+    private val _setupState = State(SetupUiState())
+    val setupState: ReadState<SetupUiState> = _setupState
+
+    // ========== Events ==========
+
+    sealed class AuthEvent {
+        object UnlockSuccess : AuthEvent()
+        object SetupComplete : AuthEvent()
+        /** Setup wrote the vault, but the app was locked meanwhile: unlock next. */
+        object SetupInterrupted : AuthEvent()
+        object DataWiped : AuthEvent()
+        object KeyLost : AuthEvent()
+        /**
+         * Nothing opened, and the screen showing may no longer be the vault's (the vault was wiped
+         * while the app was locked, say): go where the vault's status says.
+         */
+        object Reroute : AuthEvent()
+        data class Unsupported(val reason: UnsupportedReason) : AuthEvent()
+    }
+
+    // Asked once per screen visit (this object lives as long as its screen)
+    private var cameraAsked = false
+
+    /**
+     * Whether to ask for the camera now: once per visit, while it isn't granted. Only setup and the
+     * unlock screen ask, while no session is open, because the system's dialog pauses the activity,
+     * and a pause locks the app.
+     */
+    fun shouldAskForCamera(context: Context): Boolean {
+        if (cameraAsked) return false
+        cameraAsked = true
+        return context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+    }
+
+    // ========== Unlock Screen Actions ==========
+
+    /**
+     * Something was typed into the password field: the error goes. The screens don't call this for
+     * a change that leaves a field empty, which is also what wiping it after an attempt looks like.
+     */
+    fun unlockTyped() {
+        _unlockState.update { it.copy(errorMessage = "") }
+    }
+
+    /** Unlock with [typed], a copy of what is in the password field; it is zeroed. */
+    fun unlockWithPassword(typed: CharArray) {
+        if (_unlockState.value.isAuthenticating) {
+            typed.fill('\u0000')
+            return
+        }
+        if (typed.isEmpty()) {
+            _unlockState.update { it.copy(errorMessage = "Password cannot be empty") }
+            return
+        }
+        if (!KeyDerivation.isEncodable(typed)) {
+            typed.fill('\u0000')
+            _unlockState.update { it.copy(errorMessage = Vault.PASSWORD_UNENCODABLE) }
+            return
+        }
+        unlock(typed)
+    }
+
+    /**
+     * The app password, then the system's screen lock prompt, then the vault opens whichever vault
+     * the password is, or none. Every outcome looks the same here: which vault opened is not known.
+     * The vault zeroes [password]; so does this, should the work never start.
+     */
+    private fun unlock(password: CharArray) {
+        // Read when the user acts, on the main thread: if the app is locked
+        // from here on, the unlock opens no session
+        val generation = vault.sessions.generation()
+        val opened = AtomicReference<VaultSession?>()
+        var handedToUi = false
+        scope.launch(onEnd = {
+            password.fill('\u0000')
+            if (!handedToUi) opened.get()?.let(vault.sessions::close)
+        }) {
+            if (_unlockState.value.isAuthenticating) return@launch
+            _unlockState.update { it.copy(isAuthenticating = true, errorMessage = "") }
+            val result = withContext(Dispatch.background) {
+                vault.unlock(password, generation).also { r ->
+                    if (r is UnlockResult.Opened) opened.set(r.session)
+                }
+            }
+            val error = when (result) {
+                is UnlockResult.Opened -> {
+                    if (withContext(Dispatch.background) { loadWallets() }) {
+                        handedToUi = true
+                        onEvent(AuthEvent.UnlockSuccess)
+                        return@launch
+                    }
+                    "Failed to load wallets"
+                }
+                UnlockResult.Wrong -> "Incorrect password"
+                UnlockResult.Wiped -> {
+                    onEvent(AuthEvent.DataWiped)
+                    ""
+                }
+                UnlockResult.KeyLost -> {
+                    onEvent(AuthEvent.KeyLost)
+                    ""
+                }
+                // Nothing was tried: the prompt was cancelled
+                UnlockResult.Cancelled -> ""
+                // Nothing was tried either, but the prompt never came up or ended in an error
+                UnlockResult.PromptFailed -> "The screen lock prompt could not be shown. Try again"
+                // Nothing opened: the app was locked meanwhile, or there is no vault any more. A
+                // duress unlock wipes even when it is cut short, and then setup is next, not Unlock
+                UnlockResult.Interrupted, UnlockResult.NoVault -> {
+                    onEvent(AuthEvent.Reroute)
+                    ""
+                }
+                UnlockResult.LockedOut -> "Too many wrong screen lock attempts. Try again later"
+                UnlockResult.Failed -> "Unlock the device and try again"
+            }
+            _unlockState.update { it.copy(isAuthenticating = false, errorMessage = error) }
+        }
+    }
+
+    // ========== Setup Screen Actions ==========
+
+    /** The user has read the warning and has their paper seed. */
+    fun confirmWarning() {
+        _setupState.update { it.copy(step = SetupStep.PASSWORDS, errorMessage = "") }
+    }
+
+    /**
+     * Back from the passwords to the warning, with the optional passwords off again. False, and
+     * nothing changes, while setup is running or on the warning already. The screen wipes its fields.
+     */
+    fun backToWarning(): Boolean {
+        val state = _setupState.value
+        if (state.isProcessing || state.step != SetupStep.PASSWORDS) return false
+        _setupState.value = SetupUiState()
+        return true
+    }
+
+    /** The screen wipes the decoy fields when the switch goes off. */
+    fun setUseDecoy(use: Boolean) {
+        _setupState.update { it.copy(useDecoy = use, errorMessage = "") }
+    }
+
+    /** The screen wipes the duress fields when the switch goes off. */
+    fun setUseDuress(use: Boolean) {
+        _setupState.update { it.copy(useDuress = use, errorMessage = "") }
+    }
+
+    /** Something was typed into a password field: the error goes (as [unlockTyped]). */
+    fun setupTyped() {
+        _setupState.update { it.copy(errorMessage = "") }
+    }
+
+    /**
+     * Creates the vault with the typed passwords: one screen lock prompt for each, then the vault
+     * file is written once. Decoy and duress passwords are set here or never.
+     *
+     * The arguments are copies of what is in the six fields, all zeroed (the passwords by the vault,
+     * once it has read them). The decoy and duress ones count only while their switch is on. On an
+     * error the fields keep what was typed, for another try; when setup is over, its screen goes, and
+     * the fields with it.
+     */
+    fun setupPassword(
+        main: CharArray,
+        mainConfirm: CharArray,
+        decoy: CharArray,
+        decoyConfirm: CharArray,
+        duress: CharArray,
+        duressConfirm: CharArray,
+    ) {
+        val typed = listOf(main, mainConfirm, decoy, decoyConfirm, duress, duressConfirm)
+        val state = _setupState.value
+        if (state.isProcessing) {
+            typed.forEach { it.fill('\u0000') }
+            return
+        }
+        val error = setupPasswordError(
+            CharBuffer.wrap(main),
+            CharBuffer.wrap(mainConfirm),
+            if (state.useDecoy) CharBuffer.wrap(decoy) to CharBuffer.wrap(decoyConfirm) else null,
+            if (state.useDuress) CharBuffer.wrap(duress) to CharBuffer.wrap(duressConfirm) else null,
+        )
+        // The vault takes the passwords in use; everything else is zeroed now
+        val handed = if (error == null) listOfNotNull(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }) else emptyList()
+        typed.forEach { a -> if (handed.none { it === a }) a.fill('\u0000') }
+        if (error != null) {
+            _setupState.update { it.copy(errorMessage = error) }
+            return
+        }
+        // Before the first prompt: a lock from here on opens no session
+        val generation = vault.sessions.generation()
+        val opened = AtomicReference<VaultSession?>()
+        var handedToUi = false
+        scope.launch(onEnd = {
+            handed.forEach { it.fill('\u0000') }
+            if (!handedToUi) opened.get()?.let(vault.sessions::close)
+        }) {
+            if (_setupState.value.isProcessing) return@launch
+            _setupState.update { it.copy(isProcessing = true, errorMessage = "") }
+            val result = withContext(Dispatch.background) {
+                vault.setUp(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }, generation).also { r ->
+                    if (r is SetupResult.Done) opened.set(r.session)
+                }
+            }
+            val message = when (result) {
+                is SetupResult.Done -> {
+                    withContext(Dispatch.background) { loadWallets() }
+                    handedToUi = true
+                    onEvent(AuthEvent.SetupComplete)
+                    ""
+                }
+                SetupResult.Interrupted -> {
+                    onEvent(AuthEvent.SetupInterrupted)
+                    ""
+                }
+                // A vault is there already, untouched: to its unlock (or lost-key) screen
+                SetupResult.Exists -> {
+                    onEvent(AuthEvent.Reroute)
+                    ""
+                }
+                is SetupResult.Unsupported -> {
+                    onEvent(AuthEvent.Unsupported(result.reason))
+                    ""
+                }
+                SetupResult.Cancelled -> "Setup was cancelled. Nothing was saved"
+                SetupResult.LockedOut -> "Too many wrong screen lock attempts. Try again later. Nothing was saved"
+                SetupResult.Failed -> "Setup failed. Nothing was saved"
+            }
+            _setupState.update { it.copy(isProcessing = false, errorMessage = message) }
+        }
+    }
+}

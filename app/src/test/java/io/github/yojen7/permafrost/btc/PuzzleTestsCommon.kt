@@ -17,7 +17,7 @@
 
 package io.github.yojen7.permafrost.btc
 
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 
 class PuzzleTestsCommon {
     @Test

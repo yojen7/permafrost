@@ -1,8 +1,8 @@
 // Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 package io.github.yojen7.permafrost.btc
 
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.Test
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
 class SatoshiTestsCommon {
 
