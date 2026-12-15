@@ -17,10 +17,36 @@
 
 package fr.acinq.bitcoin
 
-import com.gorunjinian.metrovault.vendortest.kotlintest.Test
-import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import fr.acinq.bitcoin.io.ByteArrayInput
+import com.gorunjinian.metrovault.vendortest.kotlintest.*
 
 class BlockTestsCommon {
+    private val blockData = TestHelpers.readResourceAsByteArray("block1.dat")
+
+    @Test
+    fun `read block transaction scripts`() {
+        val input = ByteArrayInput(blockData)
+        assertEquals(80, input.read(ByteArray(80), 0, 80))
+        val txCount = BtcSerializer.varint(input).toInt()
+        val transactions = (0 until txCount).map { Transaction.read(input) }
+        assertEquals(0, input.availableBytes)
+
+        var scripts = 0
+        for (tx in transactions) {
+            for (txin in tx.txIn) {
+                if (!OutPoint.isCoinbase(txin.outPoint)) {
+                    assertEquals(txin.signatureScript, Script.write(Script.parse(txin.signatureScript)).byteVector())
+                    scripts++
+                }
+            }
+            for (txout in tx.txOut) {
+                assertEquals(txout.publicKeyScript, Script.write(Script.parse(txout.publicKeyScript)).byteVector())
+                scripts++
+            }
+        }
+        assertTrue(scripts > 0)
+    }
+
     @Test
     fun `genesis block hashes`() {
         val hashes = listOf(
@@ -31,5 +57,33 @@ class BlockTestsCommon {
             Block.SignetGenesisBlock to "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
         )
         hashes.forEach { (block, id) -> assertEquals(id, block.blockId.toString()) }
+    }
+
+    @Test
+    fun `transaction merkle tree hashes`() {
+        val txIds = listOf(
+            ByteVector32("677c5545203f1c91b26b6a50536affdbaa54b108d494c8914f0e3e4a54f56f42"),
+            ByteVector32("380545da8594ac4e7ce7db07fa1e8e7c0246429b4e1f63e8d421c384e6e4dfd9"),
+            ByteVector32("aa882a5c1e057d7b9f2087dd2732799ff99fc6888510844e35cb80cd9b761a6a"),
+            ByteVector32("b2dd988e75e4c368a333c557fd041c8faf3d2ba22274c4885c72f83f9a9fd0da"),
+            ByteVector32("d2541ddfb40e7c70ac3c08821304807be843add33e0053a5f3186cc009387502"),
+            ByteVector32("dab0f7e87567268ad0ec62158d9f7891b5191fc3ec3dc9b8b34958b95fee8226"),
+            ByteVector32("ca8823ff4e3ca15eb20cda3ecb74ee65c6c0190a748f89637aa4509913927c1a"),
+            ByteVector32("45de35e1b594f1b8baf4574a3eb3321b890c199a3dfdd0ccbca33160af0502c8"),
+        )
+        val parents = listOf(
+            ByteVector32("9d264d87791e6fab369f676dcaac3230686a2d1a2d1f5f9420ef0504d4966658"),
+            ByteVector32("5f0e0f5d0debf87f4c3f49ce940ab301ec2d7c7197a425403588e7c8e98f24f8"),
+            ByteVector32("4a4be1b946fc09b79ac14690b6857887299f6717cd1045918d419b3e9f123bce"),
+            ByteVector32("d8b41f8c74451aa81c4a732a6a7c1532113cf17bb64990e66fde3f2f9e7ee9e9"),
+        )
+        parents.forEachIndexed { i, h -> assertContentEquals(h.bytes, Crypto.hash256(txIds[2 * i].toByteArray() + txIds[2 * i + 1].toByteArray())) }
+        val grandParents = listOf(
+            ByteVector32("00b1adde6495559962cc1c6956ee7d1a44dee99a3bd5050be5e952e0c05fcb98"),
+            ByteVector32("c0ccfa8328a42684ec02ff66a73d6efa1fc054bc439ee42fe76103a4369efcb0"),
+        )
+        grandParents.forEachIndexed { i, h -> assertContentEquals(h.bytes, Crypto.hash256(parents[2 * i].toByteArray() + parents[2 * i + 1].toByteArray())) }
+        val root = ByteVector32("b6d2fa4051be265e682028e4dab1574375bb971a9ad86fde30dbfbca64ea20ab")
+        assertContentEquals(root.bytes, Crypto.hash256(grandParents[0].toByteArray() + grandParents[1].toByteArray()))
     }
 }

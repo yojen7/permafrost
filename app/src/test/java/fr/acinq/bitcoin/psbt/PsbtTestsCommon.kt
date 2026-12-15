@@ -19,15 +19,35 @@ package fr.acinq.bitcoin.psbt
 
 import fr.acinq.bitcoin.*
 import fr.acinq.bitcoin.SigHash.SIGHASH_ALL
-import fr.acinq.bitcoin.SigHash.SIGHASH_ANYONECANPAY
-import fr.acinq.bitcoin.SigHash.SIGHASH_DEFAULT
-import fr.acinq.bitcoin.SigHash.SIGHASH_NONE
-import fr.acinq.bitcoin.SigHash.SIGHASH_SINGLE
 import fr.acinq.bitcoin.crypto.Pack
 import fr.acinq.bitcoin.utils.Either
-import fr.acinq.bitcoin.utils.flatMap
 import fr.acinq.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.*
+
+internal data class SignerCheckVector(val hex: String, val inputIndex: Int, val expected: UpdateFailure)
+
+internal val signerCheckVectors = listOf(
+    SignerCheckVector(
+        "70736274ff0100a00200000002ab0949a08c5af7c49b8212f417e2f15ab3f5c33dcf153821a8139f877a5b7be40000000000feffffffab0949a08c5af7c49b8212f417e2f15ab3f5c33dcf153821a8139f877a5b7be40100000000feffffff02603bea0b000000001976a914768a40bbd740cbe81d988e71de2a4d5c71396b1d88ac8e240000000000001976a9146f4620b553fa095e721b9ee0efe9fa039cca459788ac0000000000010122d3dff505000000001976a914d48ed3110b94014cb114bd32d6f4d066dc74256b88ac0001012000e1f5050000000017a9143545e6e33b832c47050f24d3eeb93c9c03948bc787010416001485d13537f2e265405a34dbafa9e3dda01fb8230800220202ead596687ca806043edc3de116cdf29d5e9257c196cd055cf698c8d02bf24e9910b4a6ba670000008000000080020000800022020394f62be9df19952c5587768aeb7698061ad2c4a25c894f47d8c162b4d7213d0510b4a6ba6700000080010000800200008000",
+        0,
+        UpdateFailure.InvalidWitnessUtxo("witness utxo must use native segwit or P2SH embedded segwit")
+    ),
+    SignerCheckVector(
+        "70736274ff01009a020000000258e87a21b56daf0c23be8e7070456c336f7cbaa5c8757924f545887bb2abdd750000000000ffffffff838d0427d0ec650a68aa46bb0b098aea4422c071b2ca78352a077959d07cea1d0100000000ffffffff0270aaf00800000000160014d85c2b71d0060b09c9886aeb815e50991dda124d00e1f5050000000016001400aea9a2e5f0f876a588df5546e8742d1d87008f00000000000100bb0200000001aad73931018bd25f84ae400b68848be09db706eac2ac18298babee71ab656f8b0000000048473044022058f6fc7c6a33e1b31548d481c826c015bd30135aad42cd67790dab66d2ad243b02204a1ced2604c6735b6393e5b41691dd78b00f0c5942fb9f751856faa938157dba01feffffff0280f0fa020000000017a9140fb9463421696b82c833af241c78c17ddbde493487d0f20a270100000017a91429ca74f8a08f81999428185c97b5d852e4063f618765000000220202dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d7483045022100f61038b308dc1da865a34852746f015772934208c6d24454393cd99bdf2217770220056e675a675a6d0a02b85b14e5e29074d8a25a9b5760bea2816f661910a006ea01010304010000000104475221029583bf39ae0a609747ad199addd634fa6108559d6c5cd39b4c2183f1ab96e07f2102dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d752af2206029583bf39ae0a609747ad199addd634fa6108559d6c5cd39b4c2183f1ab96e07f10d90c6a4f000000800000008000000080220602dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d710d90c6a4f0000008000000080010000800001012000c2eb0b0000000017a914b7f5faf40e3d40a5a459b1db3535f2b72fa921e8872202023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e73473044022065f45ba5998b59a27ffe1a7bed016af1f1f90d54b3aa8f7450aa5f56a25103bd02207f724703ad1edb96680b284b56d4ffcb88f7fb759eabbe08aa30f29b851383d2010103040100000001042200208c2353173743b595dfb4a07b72ba8e42e3797da74e87fe7d9d7497e3b2028903010547522103089dc10c7ac6db54f91329af617333db388cead0c231f723379d1b99030b02dc21023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e7352ae2206023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e7310d90c6a4f000000800000008003000080220603089dc10c7ac6db54f91329af617333db388cead0c231f723379d1b99030b02dc10d90c6a4f00000080000000800200008000220203a9a4c37f5996d3aa25dbac6b570af0650394492942460b354753ed9eeca5877110d90c6a4f000000800000008004000080002202027f6399757d2eff55a136ad02c684b1838b6556e5f1b6b34282a94b6b5005109610d90c6a4f00000080000000800500008000",
+        0,
+        UpdateFailure.CannotSignInput(0, "non-witness signing is not supported")
+    ),
+    SignerCheckVector(
+        "70736274ff01009a020000000258e87a21b56daf0c23be8e7070456c336f7cbaa5c8757924f545887bb2abdd750000000000ffffffff838d0427d0ec650a68aa46bb0b098aea4422c071b2ca78352a077959d07cea1d0100000000ffffffff0270aaf00800000000160014d85c2b71d0060b09c9886aeb815e50991dda124d00e1f5050000000016001400aea9a2e5f0f876a588df5546e8742d1d87008f00000000000100bb0200000001aad73931018bd25f84ae400b68848be09db706eac2ac18298babee71ab656f8b0000000048473044022058f6fc7c6a33e1b31548d481c826c015bd30135aad42cd67790dab66d2ad243b02204a1ced2604c6735b6393e5b41691dd78b00f0c5942fb9f751856faa938157dba01feffffff0280f0fa020000000017a9140fb9463421696b82c833af241c78c17ddbde493487d0f20a270100000017a91429ca74f8a08f81999428185c97b5d852e4063f618765000000220202dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d7483045022100f61038b308dc1da865a34852746f015772934208c6d24454393cd99bdf2217770220056e675a675a6d0a02b85b14e5e29074d8a25a9b5760bea2816f661910a006ea01010304010000000104475221029583bf39ae0a609747ad199addd634fa6108559d6c5cd39b4c2183f1ab96e07f2102dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d752ae2206029583bf39ae0a609747ad199addd634fa6108559d6c5cd39b4c2183f1ab96e07f10d90c6a4f000000800000008000000080220602dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d710d90c6a4f0000008000000080010000800001012000c2eb0b0000000017a914b7f5faf40e3d40a5a459b1db3535f2b72fa921e8872202023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e73473044022065f45ba5998b59a27ffe1a7bed016af1f1f90d54b3aa8f7450aa5f56a25103bd02207f724703ad1edb96680b284b56d4ffcb88f7fb759eabbe08aa30f29b851383d2010103040100000001042200208c2353173743b595dfb4a07b72ba8e42e3797da74e87fe7d9d7497e3b2028900010547522103089dc10c7ac6db54f91329af617333db388cead0c231f723379d1b99030b02dc21023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e7352ae2206023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e7310d90c6a4f000000800000008003000080220603089dc10c7ac6db54f91329af617333db388cead0c231f723379d1b99030b02dc10d90c6a4f00000080000000800200008000220203a9a4c37f5996d3aa25dbac6b570af0650394492942460b354753ed9eeca5877110d90c6a4f000000800000008004000080002202027f6399757d2eff55a136ad02c684b1838b6556e5f1b6b34282a94b6b5005109610d90c6a4f00000080000000800500008000",
+        1,
+        UpdateFailure.InvalidWitnessUtxo("only P2WPKH inputs are supported")
+    ),
+    SignerCheckVector(
+        "70736274ff01009a020000000258e87a21b56daf0c23be8e7070456c336f7cbaa5c8757924f545887bb2abdd750000000000ffffffff838d0427d0ec650a68aa46bb0b098aea4422c071b2ca78352a077959d07cea1d0100000000ffffffff0270aaf00800000000160014d85c2b71d0060b09c9886aeb815e50991dda124d00e1f5050000000016001400aea9a2e5f0f876a588df5546e8742d1d87008f00000000000100bb0200000001aad73931018bd25f84ae400b68848be09db706eac2ac18298babee71ab656f8b0000000048473044022058f6fc7c6a33e1b31548d481c826c015bd30135aad42cd67790dab66d2ad243b02204a1ced2604c6735b6393e5b41691dd78b00f0c5942fb9f751856faa938157dba01feffffff0280f0fa020000000017a9140fb9463421696b82c833af241c78c17ddbde493487d0f20a270100000017a91429ca74f8a08f81999428185c97b5d852e4063f618765000000220202dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d7483045022100f61038b308dc1da865a34852746f015772934208c6d24454393cd99bdf2217770220056e675a675a6d0a02b85b14e5e29074d8a25a9b5760bea2816f661910a006ea01010304010000000104475221029583bf39ae0a609747ad199addd634fa6108559d6c5cd39b4c2183f1ab96e07f2102dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d752ae2206029583bf39ae0a609747ad199addd634fa6108559d6c5cd39b4c2183f1ab96e07f10d90c6a4f000000800000008000000080220602dab61ff49a14db6a7d02b0cd1fbb78fc4b18312b5b4e54dae4dba2fbfef536d710d90c6a4f0000008000000080010000800001012000c2eb0b0000000017a914b7f5faf40e3d40a5a459b1db3535f2b72fa921e8872202023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e73473044022065f45ba5998b59a27ffe1a7bed016af1f1f90d54b3aa8f7450aa5f56a25103bd02207f724703ad1edb96680b284b56d4ffcb88f7fb759eabbe08aa30f29b851383d2010103040100000001042200208c2353173743b595dfb4a07b72ba8e42e3797da74e87fe7d9d7497e3b2028903010547522103089dc10c7ac6db54f91329af617333db388cead0c231f723379d1b99030b02dc21023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e7352ad2206023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e7310d90c6a4f000000800000008003000080220603089dc10c7ac6db54f91329af617333db388cead0c231f723379d1b99030b02dc10d90c6a4f00000080000000800200008000220203a9a4c37f5996d3aa25dbac6b570af0650394492942460b354753ed9eeca5877110d90c6a4f000000800000008004000080002202027f6399757d2eff55a136ad02c684b1838b6556e5f1b6b34282a94b6b5005109610d90c6a4f00000080000000800500008000",
+        1,
+        UpdateFailure.InvalidWitnessUtxo("only P2WPKH inputs are supported")
+    )
+)
 
 class PsbtTestsCommon {
 
@@ -206,6 +226,60 @@ class PsbtTestsCommon {
             )
         )
         // @formatter:on
+    }
+
+    @Test
+    fun `invalids psbts -- non-witness input utxos don't match tx`() {
+        val inputTx1 = Transaction(
+            version = 2,
+            txIn = listOf(TxIn(OutPoint(TxHash("75ddabb27b8845f5247975c8a5ba7c6f336c4570708ebe230caf6db5217ae858"), 1), ByteVector("00208c2353173743b595dfb4a07b72ba8e42e3797da74e87fe7d9d7497e3b2028903"), 0)),
+            txOut = listOf(
+                TxOut(500.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d")),
+                TxOut(750.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d"))
+            ),
+            lockTime = 0
+        )
+        val inputTx2 = Transaction(
+            version = 2,
+            txIn = listOf(TxIn(OutPoint(TxHash("1dea7cd05979072a3578cab271c02244ea8a090bbb46aa680a65ecd027048d83"), 0), ByteVector("00208c2353173743b595dfb4a07b72ba8e42e3797da74e87fe7d9d7497e3b2028903"), 0)),
+            txOut = listOf(
+                TxOut(800.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d")),
+                TxOut(600.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d"))
+            ),
+            lockTime = 0
+        )
+        val tx = Transaction(
+            version = 2,
+            txIn = listOf(
+                TxIn(OutPoint(inputTx1, 1), listOf(), 0),
+                TxIn(OutPoint(inputTx2, 0), listOf(), 6)
+            ),
+            txOut = listOf(
+                TxOut(300.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d")),
+                TxOut(1000.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d"))
+            ),
+            lockTime = 3
+        )
+        val updated = Psbt(tx).copy(
+            inputs = listOf(
+                Input.NonWitnessInput.PartiallySignedNonWitnessInput(inputTx1, 1, null, emptyMap(), emptyMap(), listOf(OP_RETURN), emptySet(), emptySet(), emptySet(), emptySet(), emptyList()),
+                Input.NonWitnessInput.PartiallySignedNonWitnessInput(inputTx2, 0, null, emptyMap(), emptyMap(), listOf(OP_RETURN), emptySet(), emptySet(), emptySet(), emptySet(), emptyList())
+            )
+        )
+
+        val outputIndexMismatch = updated.copy(
+            global = updated.global.copy(
+                tx = tx.copy(txIn = listOf(TxIn(OutPoint(inputTx1, 3), listOf(), 0), TxIn(OutPoint(inputTx2, 0), listOf(), 6)))
+            )
+        )
+        assertEquals(Psbt.read(Psbt.write(outputIndexMismatch)), Either.Left(ParseFailure.InvalidTxInput("non-witness utxo does not match psbt outpoint")))
+
+        val txIdMismatch = updated.copy(
+            global = updated.global.copy(
+                tx = tx.copy(txIn = listOf(TxIn(OutPoint(inputTx2, 1), listOf(), 0), TxIn(OutPoint(inputTx2, 0), listOf(), 6)))
+            )
+        )
+        assertEquals(Psbt.read(Psbt.write(txIdMismatch)), Either.Left(ParseFailure.InvalidTxInput("non-witness utxo does not match psbt outpoint")))
     }
 
     @Test
@@ -453,6 +527,18 @@ class PsbtTestsCommon {
     }
 
     @Test
+    fun `fails signer checks -- official test vectors`() {
+        assertEquals(4, signerCheckVectors.size)
+        signerCheckVectors.forEach {
+            val result = Psbt.read(Hex.decode(it.hex))
+            assertTrue(result.isRight)
+            val signed = result.right!!.sign(masterPrivKey.privateKey, it.inputIndex)
+            assertTrue(signed.isLeft)
+            assertEquals(it.expected, signed.left)
+        }
+    }
+
+    @Test
     fun `create PSBT -- official test vectors`() {
         val unsignedTx = Transaction(
             version = 2,
@@ -572,6 +658,221 @@ class PsbtTestsCommon {
             spendingTx.signInput(0, Script.pay2pkh(pubKey), SIGHASH_ALL, 100000.sat(), SigVersion.SIGVERSION_WITNESS_V0, privKey)
         )
         assertEquals(expectedSig, signResult.right!!.sig)
+    }
+
+    @Test
+    fun `preimage challenges`() {
+        val inputTx1 = Transaction(2, listOf(), listOf(TxOut(500.toSatoshi(), listOf()), TxOut(750.toSatoshi(), listOf())), 0)
+        val inputTx2 = Transaction(2, listOf(), listOf(TxOut(800.toSatoshi(), listOf()), TxOut(600.toSatoshi(), listOf())), 0)
+        val tx = Transaction(
+            2,
+            listOf(TxIn(OutPoint(inputTx1, 1), listOf(), 0), TxIn(OutPoint(inputTx2, 0), listOf(), 6)),
+            listOf(TxOut(300.toSatoshi(), listOf()), TxOut(1000.toSatoshi(), listOf())),
+            3
+        )
+        val withPreimageChallenges = Psbt(tx).copy(
+            inputs = listOf(
+                Input.PartiallySignedInputWithoutUtxo(
+                    null, emptyMap(), setOf(ByteVector("01020304"), ByteVector("0102")), emptySet(),
+                    setOf(ByteVector("123456")), setOf(ByteVector("abcdef"), ByteVector("00000000")), null, emptyMap(), null, emptyList()
+                ),
+                Input.PartiallySignedInputWithoutUtxo(
+                    null, emptyMap(), setOf(ByteVector("0102")), setOf(ByteVector("123456"), ByteVector("11")),
+                    emptySet(), setOf(ByteVector("abcdef"), ByteVector("00000000")), null, emptyMap(), null, emptyList()
+                )
+            )
+        )
+        assertEquals(setOf(ByteVector("123456")), withPreimageChallenges.inputs.first().hash160)
+        assertEquals(setOf(ByteVector("123456"), ByteVector("11")), withPreimageChallenges.inputs.last().sha256)
+        val decoded = Psbt.read(Psbt.write(withPreimageChallenges))
+        assertTrue(decoded.isRight)
+        assertEquals(decoded.right!!, withPreimageChallenges)
+    }
+
+    @Test
+    fun `create psbt without utxo data cannot sign`() {
+        val priv1 = masterPrivKey.derivePrivateKey(KeyPath("m/0'/3'/1'")).privateKey
+        val priv3 = masterPrivKey.derivePrivateKey(KeyPath("m/0'/3'/3'")).privateKey
+        val inputTx = Transaction(
+            2,
+            listOf(),
+            listOf(TxOut(15000.sat(), Script.pay2wpkh(priv1.publicKey())), TxOut(11000.sat(), Script.pay2wpkh(priv3.publicKey()))),
+            0
+        )
+        val psbt = Psbt(
+            Transaction(
+                2,
+                listOf(TxIn(OutPoint(inputTx, 0), ByteVector.empty, 0), TxIn(OutPoint(inputTx, 1), ByteVector.empty, 0)),
+                listOf(),
+                0
+            )
+        )
+        assertTrue(psbt.sign(priv1, 0).isLeft)
+        assertTrue(psbt.sign(priv3, OutPoint(inputTx, 1)).isLeft)
+    }
+
+    @Test
+    fun `read PSBT with P2A input`() {
+        val txToBump = Transaction(
+            3,
+            listOf(TxIn(OutPoint(TxId("0a6a357e2f7796444e02638749d9611c008b253fb55f5dc88b739b230ed0c4c3"), 1), ByteVector.empty, 0)),
+            listOf(TxOut(0.sat(), Script.pay2anchor)),
+            0
+        )
+        val tx = Transaction(
+            3,
+            listOf(TxIn(OutPoint(txToBump, 0), ByteVector.empty, 0)),
+            listOf(TxOut(0.sat(), Script.pay2anchor)),
+            0
+        )
+        listOf(null, txToBump).forEach { nonWitnessUtxo ->
+            val psbt = Psbt(tx).copy(
+                inputs = listOf(
+                    Input.WitnessInput.PartiallySignedWitnessInput(
+                        txToBump.txOut[0], nonWitnessUtxo, null, emptyMap(), emptyMap(), null, null,
+                        emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+                    )
+                )
+            )
+            val decoded = Psbt.read(Psbt.write(psbt)).right!!
+            val input = decoded.inputs.single()
+            assertTrue(input is Input.WitnessInput.FinalizedWitnessInput)
+            assertEquals(Script.witnessPay2anchor, input.scriptWitness)
+            decoded.global.tx.updateWitness(0, input.scriptWitness!!)
+                .correctlySpends(listOf(txToBump), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        }
+    }
+
+    @Test
+    fun `hack PSBT and overpay fees`() {
+        val priv1 = PrivateKey.fromHex("0101010101010101010101010101010101010101010101010101010101010101")
+        val priv2 = PrivateKey.fromHex("0202020202020202020202020202020202020202020202020202020202020202")
+        val utxo1 = Transaction(2, listOf(TxIn(OutPoint(TxHash("deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"), 0), TxIn.SEQUENCE_FINAL)), listOf(TxOut(Satoshi(15_000_000L), Script.pay2wpkh(priv1.publicKey()))), 0)
+        val utxo2 = Transaction(2, listOf(TxIn(OutPoint(TxHash("deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"), 0), TxIn.SEQUENCE_FINAL)), listOf(TxOut(Satoshi(20_000_000L), Script.pay2wpkh(priv2.publicKey()))), 0)
+        val tx = Transaction(
+            2,
+            listOf(TxIn(OutPoint(utxo1, 0), 0), TxIn(OutPoint(utxo2, 0), 0)),
+            listOf(TxOut(Satoshi(20_000_000L), Script.pay2pkh(priv1.publicKey()))),
+            0
+        )
+        val psbt = Psbt(tx).copy(
+            inputs = listOf(
+                Input.WitnessInput.PartiallySignedWitnessInput(
+                    utxo1.txOut[0], utxo1, null, emptyMap(), emptyMap(), null, null,
+                    emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+                ),
+                Input.WitnessInput.PartiallySignedWitnessInput(
+                    utxo2.txOut[0].updateAmount(Satoshi(5_001_000L)), utxo2, null, emptyMap(), emptyMap(), null, null,
+                    emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
+                )
+            )
+        )
+        assertEquals(psbt.inputs[1].witnessUtxo!!.publicKeyScript, psbt.inputs[1].nonWitnessUtxo!!.txOut[0].publicKeyScript)
+        assertNotEquals(psbt.inputs[1].witnessUtxo!!.amount, psbt.inputs[1].nonWitnessUtxo!!.txOut[0].amount)
+        assertEquals(Psbt.read(Psbt.write(psbt)), Either.Left(ParseFailure.InvalidTxInput("witness utxo does not match non-witness utxo output")))
+    }
+
+    @Test
+    fun `read and sign BIP84 transactions`() {
+        val (_, xprv) = DeterministicWallet.ExtendedPrivateKey.decode("tprv8ZgxMBicQKsPcxF57E46D8PbHjCT52N8k3MMv866bLMSb8JE5WyQfmTwZysBpCM2GxPjnHaj2rknNASmQXzACfXv6WSGCYTgHrVqjFFFLkZ")
+        val unsigned =
+            "70736274ff01009a02000000024f7fbcd03f047e8aa2bb54caf458dafc13c972488fb824d07f48a8b52b8337c10000000000fdffffff813a0d344c366cbe90bceb368e4c8a75d1e8262af18b8ac25eb313135bfe45e60000000000fdffffff02003b4c00000000001600144042dabe0491fee42f28ebf4e79492c9a907818140787d010000000016001421cdc05cd0a2e5d8cf7551c96bf9a0929108d38c000000000001007102000000017521151e527d130f4300e70a6c78b08c28557bee4f70f35385776193799d0f660100000000fdffffff02002d3101000000001600145e09422501dc2c322d4ae05a35878f23bfe6aef860173c2801000000160014f433dee3cbb7a53446d1f754457fb888f56301388600000001011f002d3101000000001600145e09422501dc2c322d4ae05a35878f23bfe6aef822060284e7d5e7463f627f9fec011b55feef02e45b642fcadb617292f5f30ea77d951e181a6d9e8f5400008001000080000000800000000004000000000100710200000001657294a33fa12bb26f14994c5b820e969042d41b9faaf25281e59c28b104754e0100000000fdffffff0280969800000000001600142483eda424d9ac7ef17d4cda18e08fbbcdf716eb60173c2801000000160014b418868ed91f5738793122e567a2b2de1561e1ab9900000001011f80969800000000001600142483eda424d9ac7ef17d4cda18e08fbbcdf716eb22060390354fc96bd8f00a12eb9137298e00df958fc72773e204b2c56de9561e247f82181a6d9e8f54000080010000800000008000000000030000000022020351687e961223deade2edde454346e8eab2850829ae9fb2af5e2b61b4efef8c0c181a6d9e8f540000800100008000000080010000000400000000220202a665d1390923d10b93a10d5c4e0007f2ace03dd0fdf654143ac4f51ea5c014de181a6d9e8f540000800100008000000080010000000300000000"
+        val psbt = readValidPsbt(unsigned)
+        psbt.inputs.forEach { input ->
+            val spentAddress = Bitcoin.addressFromPublicKeyScript(Block.RegtestGenesisBlock.hash, input.witnessUtxo!!.publicKeyScript.toByteArray()).right!!
+            input.derivationPaths.forEach {
+                val address = Bitcoin.computeBIP84Address(it.key, Block.RegtestGenesisBlock.hash)
+                assertEquals(spentAddress, address)
+                val privateKey = xprv.derivePrivateKey(it.value.keyPath)
+                assertEquals(privateKey.publicKey, it.key)
+            }
+        }
+        val output = psbt.outputs[0]
+        assertEquals(1, output.derivationPaths.size)
+        val pub = output.derivationPaths.keys.first()
+        val path = output.derivationPaths.values.first().keyPath
+        assertEquals(pub, xprv.derivePrivateKey(path).publicKey)
+
+        val privateKey0 = xprv.derivePrivateKey("m/84'/1'/0'/0/4").privateKey
+        val privateKey1 = xprv.derivePrivateKey("m/84'/1'/0'/0/3").privateKey
+        val signed0 = psbt.sign(privateKey0, 0).right!!
+        val signed1 = signed0.psbt.sign(privateKey1, 1).right!!
+        val signedTx = psbt.global.tx
+            .updateWitness(0, Script.witnessPay2wpkh(privateKey0.publicKey(), signed0.sig))
+            .updateWitness(1, Script.witnessPay2wpkh(privateKey1.publicKey(), signed1.sig))
+        val spent = psbt.global.tx.txIn.mapIndexed { i, input -> input.outPoint to psbt.inputs[i].witnessUtxo!! }.toMap()
+        signedTx.correctlySpends(spent, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    }
+
+    @Test
+    fun `read BIP86 transaction derivation paths`() {
+        val (_, xprv) = DeterministicWallet.ExtendedPrivateKey.decode("tprv8ZgxMBicQKsPcxF57E46D8PbHjCT52N8k3MMv866bLMSb8JE5WyQfmTwZysBpCM2GxPjnHaj2rknNASmQXzACfXv6WSGCYTgHrVqjFFFLkZ")
+        val unsigned =
+            "70736274ff0100b202000000027521151e527d130f4300e70a6c78b08c28557bee4f70f35385776193799d0f660000000000fdffffff657294a33fa12bb26f14994c5b820e969042d41b9faaf25281e59c28b104754e0000000000fdffffff0240787d01000000002251201c87fc98bb95ffc61204d1d241a715e67283bb6a97ee59ef61e6bf135206ab9ab03a4c0000000000225120ba6bd7f75e43b1737de70cbd8b53703481d10f916fb194b432160949ceac7043000000000001012b809698000000000022512003993ab0b54cf93e9ef5d7bef72368a0157139393bcfaea823f77acd22b6283e2116c2d1833816f047a7af042737f3c46c0ae124a36e4bd45e7863b6d3367e5a0e3619001a6d9e8f5600008001000080000000800000000000000000011720c2d1833816f047a7af042737f3c46c0ae124a36e4bd45e7863b6d3367e5a0e360001012b002d3101000000002251209db158993ecf7c021fe6cfcfa616333c292fae0d0936e719f1848f8dd1511bf0211679343cbb09b7af6b617f81036ceccfa231ba594b61f38be28b2d3c2713ba332619001a6d9e8f560000800100008000000080000000000100000001172079343cbb09b7af6b617f81036ceccfa231ba594b61f38be28b2d3c2713ba33260001052078b2128e7ca4ab28962d760e92680d7b20b08b8f9867a85fcfda8fcdaae3aec2210778b2128e7ca4ab28962d760e92680d7b20b08b8f9867a85fcfda8fcdaae3aec219001a6d9e8f560000800100008000000080010000000000000000010520fb94631be2a262ef8bfeace2e8c840c6afb36c1d1b2d79a03012b86c5db1c5cc2107fb94631be2a262ef8bfeace2e8c840c6afb36c1d1b2d79a03012b86c5db1c5cc19001a6d9e8f560000800100008000000080010000000100000000"
+        val psbt = readValidPsbt(unsigned)
+        psbt.inputs.forEach { input ->
+            val spentAddress = Bitcoin.addressFromPublicKeyScript(Block.RegtestGenesisBlock.hash, input.witnessUtxo!!.publicKeyScript.toByteArray()).right!!
+            input.taprootDerivationPaths.forEach {
+                assertEquals(spentAddress, it.key.p2trAddress(Block.RegtestGenesisBlock.hash))
+                val privateKey = xprv.derivePrivateKey(it.value.keyPath)
+                assertEquals(privateKey.publicKey.xOnly(), input.taprootInternalKey)
+            }
+        }
+        val output = psbt.outputs[0]
+        val path = output.taprootDerivationPaths[output.taprootInternalKey!!]!!
+        assertEquals(output.taprootInternalKey!!, xprv.derivePrivateKey(path.keyPath).publicKey.xOnly())
+    }
+
+    @Test
+    fun `read taproot bip32 derivation with a master fingerprint whose high bit is set`() {
+        val fingerprint = 0x8dfc9b34L
+        val path = TaprootBip32DerivationPath(listOf(), fingerprint, KeyPath("m/86'/1'/0'/0/0"))
+        val decoded = TaprootBip32DerivationPath.read(path.write())
+        assertEquals(fingerprint, decoded.masterKeyFingerprint)
+        assertEquals(path.keyPath, decoded.keyPath)
+        assertEquals(path, decoded)
+
+        val seed = ByteVector.fromHex("0101010101010101010101010101010101010101010101010101010101010101")
+        val master = DeterministicWallet.generate(seed)
+        val pub = master.derivePrivateKey("86'/1'/0'/0").extendedPublicKey.derivePublicKey(0).publicKey.xOnly()
+        val utxo = Transaction(2, listOf(), listOf(TxOut(100_000.sat(), ScriptTest.pay2tr(pub, TaprootTweak.KeyPathTweak))), 0)
+        val psbt = Psbt(
+            Transaction(
+                2,
+                listOf(TxIn(OutPoint(utxo, 0), TxIn.SEQUENCE_FINAL)),
+                listOf(TxOut(90_000.sat(), ScriptTest.pay2tr(pub, TaprootTweak.KeyPathTweak))),
+                0
+            )
+        ).copy(
+            inputs = listOf(
+                Input.WitnessInput.PartiallySignedWitnessInput(
+                    utxo.txOut[0], null, null, emptyMap(), emptyMap(), null, null,
+                    emptySet(), emptySet(), emptySet(), emptySet(), null, mapOf(pub to path), pub, emptyList()
+                )
+            )
+        )
+        val reread = Psbt.read(Psbt.write(psbt)).right!!
+        assertEquals(fingerprint, reread.inputs[0].taprootDerivationPaths[pub]!!.masterKeyFingerprint)
+    }
+
+    @Test
+    fun `official PSBT signing keys`() {
+        val firstSigner = mapOf(
+            0 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/0'")),
+            1 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/2'"))
+        )
+        assertEquals(
+            firstSigner.values.map { it.privateKey.toBase58(Base58.Prefix.SecretKeyTestnet) }.toSet(),
+            setOf("cP53pDbR5WtAD8dYAW9hhTjuvvTVaEiQBdrz9XPrgLBeRFiyCbQr", "cR6SXDoyfQrcp4piaiHE97Rsgta9mNhGTen9XeonVgwsh4iSgw6d")
+        )
+        val secondSigner = mapOf(
+            0 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/1'")),
+            1 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/3'"))
+        )
+        assertEquals(
+            secondSigner.values.map { it.privateKey.toBase58(Base58.Prefix.SecretKeyTestnet) }.toSet(),
+            setOf("cT7J9YpCwY3AVRFSjN6ukeEeWY6mhpbJPxRaDaP5QTdygQRxP9Au", "cNBc3SWUip9PPm1GjRoLEJT6T41iNzCYtD7qro84FMnM5zEqeJsE")
+        )
     }
 
     private fun readValidPsbt(hex: String): Psbt {

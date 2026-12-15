@@ -32,14 +32,14 @@ class BitcoinKmpModulesNotBuiltTest {
 
     @Test
     fun `the list names each remaining test once`() {
-        assertEquals(12, listed.size)
-        assertEquals(12, listed.map { it.className to it.method }.toSet().size)
+        assertEquals(24, listed.size)
+        assertEquals(24, listed.map { it.className to it.method }.toSet().size)
         assertTrue(listed.all { it.className.startsWith("fr.acinq.bitcoin.") })
         assertEquals(
             mapOf(
-                "not-built:ECDH" to 1, "not-built:recovery" to 1, "not-built:Schnorr signature" to 1,
-                "swallowed-passes" to 1,
-                "unavailable:pubKeyNegate" to 1, "unavailable:privKeyNegate" to 1, "low-r-fails" to 6,
+                "not-built:ECDH" to 1, "not-built:recovery" to 1, "not-built:Schnorr signature" to 10,
+                "swallowed-passes" to 1, "swallowed-fails" to 1,
+                "unavailable:pubKeyNegate" to 1, "unavailable:privKeyNegate" to 3, "low-r-fails" to 6,
             ),
             listed.groupingBy { it.outcome }.eachCount(),
         )

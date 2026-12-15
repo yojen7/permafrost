@@ -45,6 +45,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/XonlyPublicKey.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/XonlyPublicKey.kt` | rewritten | 758a30e5a09cd45ecc8b36e3f58c1aea823192dd |
 | `src/bitcoin-kmp/commonTest/resources/7393096d97bfee8660f4100ffd61874d62f9a65de9fb6acf740c4c386990ef73.bin` | `src/commonTest/resources/7393096d97bfee8660f4100ffd61874d62f9a65de9fb6acf740c4c386990ef73.bin` | unchanged | 3ecd9e8c1efa04a132896a26b9d06f16631cbb69 |
 | `src/bitcoin-kmp/commonTest/resources/b5a7e05f28d00e4a791759ad7b6bd6799d856693293ceeaad9b0bb93c8851f7f.bin` | `src/commonTest/resources/b5a7e05f28d00e4a791759ad7b6bd6799d856693293ceeaad9b0bb93c8851f7f.bin` | unchanged | e11084098f7fae9f428d8abea5c3c39876e2ce73 |
+| `src/bitcoin-kmp/commonTest/resources/block1.dat` | `src/commonTest/resources/block1.dat` | unchanged | c49185a20d59cdbe041d52c6982f0455170e8bb6 |
 | `src/bitcoin-kmp/commonTest/resources/bip39/chinese_simplified.txt` | `src/commonTest/resources/bip39/chinese_simplified.txt` | unchanged | b90f1ed85b2a90855a82f12cb9d83124724cff5f |
 | `src/bitcoin-kmp/commonTest/resources/bip39/chinese_traditional.txt` | `src/commonTest/resources/bip39/chinese_traditional.txt` | unchanged | 9b02047921eee8f1c669c87c461c61fa23a5d488 |
 | `src/bitcoin-kmp/commonTest/resources/bip39/czech.txt` | `src/commonTest/resources/bip39/czech.txt` | unchanged | fdab4a2aea8529b763dd98ae9a18da12d94100ac |
@@ -55,6 +56,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/bitcoin-kmp/commonTest/resources/bip39/portuguese.txt` | `src/commonTest/resources/bip39/portuguese.txt` | unchanged | 4a89105506c66c3926e6218dc0b9939a6c8e1746 |
 | `src/bitcoin-kmp/commonTest/resources/bip39/spanish.txt` | `src/commonTest/resources/bip39/spanish.txt` | unchanged | fdbc23c73a660f180b0369ad375c1c2a8faf5049 |
 | `src/bitcoin-kmp/commonTest/resources/bip39/vectors.json` | `src/commonTest/resources/bip39/vectors.json` | unchanged | d362a5d4eb1ba800a52aec30116915cd4576e1fd |
+| `src/bitcoin-kmp/commonTest/resources/data/bip341_wallet_vectors.json` | `src/commonTest/resources/data/bip341_wallet_vectors.json` | unchanged | 11261b00ba24afb90b62109505d9ca5ddd773b3b |
 | `src/bitcoin-kmp/commonTest/resources/data/base58_encode_decode.json` | `src/commonTest/resources/data/base58_encode_decode.json` | unchanged | 7255fd45c8003ad99ee95c507d8c54f49b50e4c2 |
 | `src/bitcoin-kmp/commonTest/resources/data/base58_keys_valid.json` | `src/commonTest/resources/data/base58_keys_valid.json` | unchanged | e1e252e22d1dcb5800227fb71f0a2cb9337c8e7b |
 | `src/bitcoin-kmp/commonTest/resources/data/key_io_invalid.json` | `src/commonTest/resources/data/key_io_invalid.json` | unchanged | 8f55abfec731bf2dec806804bb4dd903487294dc |
@@ -2829,6 +2831,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/test/java/fr/acinq/bitcoin/Bech32TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/Bech32TestsCommon.kt` | rewritten | 715a8da5888bdf0b87cf3f8999e995068acc5085 |
 | `src/test/java/fr/acinq/bitcoin/BIP49TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BIP49TestsCommon.kt` | rewritten | 9c11aee24c9327cff8ac90713f81659dbdd0d118 |
 | `src/test/java/fr/acinq/bitcoin/BIP84TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BIP84TestsCommon.kt` | rewritten | b11aa04d5306478385652d69aceaf557ff41db4c |
+| `src/test/java/fr/acinq/bitcoin/BIP86TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BIP86TestsCommon.kt` | rewritten | d7625bacebb16baf42833eff4bd229bc8904ba19 |
 | `src/test/java/fr/acinq/bitcoin/BitcoinTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BitcoinTestsCommon.kt` | rewritten | e838de6ebf8973739b8bb67f46b04b8b86b05087 |
 | `src/test/java/fr/acinq/bitcoin/BlockTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BlockTestsCommon.kt` | rewritten | 6de1989d1561e9e9050a8df023868d8e6b296c42 |
 | `src/test/java/fr/acinq/bitcoin/BtcSerializerTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BtcSerializerTestsCommon.kt` | rewritten | c46d714685e43c899934f55676e9323749e906f4 |
@@ -2854,6 +2857,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/test/java/fr/acinq/bitcoin/psbt/PsbtTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/psbt/PsbtTestsCommon.kt` | rewritten | 031ff7a5690d773f9f0a25d14a7cbb679cc1d585 |
 | `src/test/java/fr/acinq/bitcoin/PsbtTestSupport.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/psbt/Psbt.kt` | rewritten | cddc38cc23d4dabbe8bac2f154581b2059581449 |
 | `src/test/java/fr/acinq/bitcoin/PuzzleTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/PuzzleTestsCommon.kt` | rewritten | 1b582f630ca0c0a46ad6c3f698ee24c6b382e4b9 |
+| `src/test/java/fr/acinq/bitcoin/reference/BIP341TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/reference/BIP341TestsCommon.kt` | rewritten | ff0ab20a7cf330ba22d5ae8ab93f3188330ac13e |
 | `src/test/java/fr/acinq/bitcoin/reference/Base58ReferenceTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/reference/Base58ReferenceTestsCommon.kt` | rewritten | 4ac57f966db12b2da892d5b52c627e0df5cbde9b |
 | `src/test/java/fr/acinq/bitcoin/reference/KeyEncodingTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/reference/KeyEncodingTestsCommon.kt` | rewritten | b9b9b69ab56b503bb76c9ac9380377a540aafb96 |
 | `src/test/java/fr/acinq/bitcoin/reference/ScriptTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/reference/ScriptTestsCommon.kt` | rewritten | 768a3ca70ca3ac2a600290c140152c8de07c8e4e |
@@ -2869,6 +2873,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/test/java/fr/acinq/bitcoin/SigHashTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/SigHashTestsCommon.kt` | rewritten | d533671195dc2f5ed0cfafcaf9f38c47d8a87689 |
 | `src/test/java/fr/acinq/bitcoin/TestHelpers.jvm.kt` | `src/jvmTest/kotlin/fr/acinq/bitcoin/TestHelpers.jvm.kt` | rewritten | 12b6794baf6bf026d9dfeaadbb8a855c40b22079 |
 | `src/test/java/fr/acinq/bitcoin/TestHelpers.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/TestHelpers.kt` | rewritten | 422d44d1b2b1abd6d21446cb8f23187c86a605c0 |
+| `src/test/java/fr/acinq/bitcoin/TaprootTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/TaprootTestsCommon.kt` | rewritten | cdf6609ac80b9e5a3d6da71fb9404965cebe7be6 |
 | `src/test/java/fr/acinq/bitcoin/TransactionTestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/TransactionTestsCommon.kt` | rewritten | 55b92bc5e793f2c2b7c4e54f03bf0cd11db6c27e |
 | `src/test/java/fr/acinq/bitcoin/TransactionTestSupport.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Transaction.kt` | rewritten | 0a129c5c6f7f2005e9264e0ff41663dc20e4c07c |
 
