@@ -43,8 +43,10 @@ class MasterKeyTest {
         bytes.fill(0)
         assertTrue("the extended key owns a copy", !key.secretkeybytes.toByteArray().zeroed() && !key.chaincode.toByteArray().zeroed())
         assertTrue("the private key owns another copy", !private.value.toByteArray().zeroed())
+        val extendedPublic = key.extendedPublicKey
         key.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed() && key.chaincode.toByteArray().zeroed())
+        assertTrue(extendedPublic.chaincode.toByteArray().zeroed())
         assertTrue(!private.value.toByteArray().zeroed())
     }
 
@@ -79,6 +81,7 @@ class MasterKeyTest {
         state.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
         assertTrue(key.chaincode.toByteArray().zeroed())
+        assertTrue(key.extendedPublicKey.chaincode.toByteArray().zeroed())
     }
 
     @Test
@@ -129,67 +132,170 @@ class MasterKeyTest {
     }
 
     @Test
+    fun `a deliberately published account xpub outlives its private key`() {
+        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
+        val chain = keys.accountPublicKey.chaincode.toByteArray()
+        assertFalse(chain.zeroed())
+        keys.wipe()
+        assertArrayEquals(chain, keys.accountPublicKey.chaincode.toByteArray())
+    }
+
+    @Test
     fun `production secret construction is limited to the ownership inventory`() {
-        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"))
+        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"), File("src/secp256k1/java"))
         roots.forEach { assertTrue("run from app project dir: ${it.absolutePath}", it.isDirectory) }
-        val keyTypes = setOf(
-            "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/PrivateKey.kt",
-            "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt",
+        data class Expected(val symbol: String, val count: Int, val wipe: String)
+
+        val privateKey = "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/PrivateKey.kt"
+        val extendedPrivateKey = "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt"
+        val inventory = mapOf(
+            "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Crypto.kt" to listOf(
+                Expected("private value copy", 1, "Crypto.sign keyBytes.fill(0) in finally"),
+            ),
+            privateKey to listOf(
+                Expected("PrivateKey", 3, "fromOwned/fromBase58/fromHex returned keys own their arrays; decoded inputs wiped in finally"),
+                Expected("private value copy", 5, "isValid/plus/publicKey finally; compress result belongs to its caller"),
+                Expected("fromOwned", 1, "plus transfers native sum to the returned key"),
+            ),
+            extendedPrivateKey to listOf(
+                Expected("PrivateKey", 1, "privateKey getter transfers an independent key to its caller"),
+                Expected("ExtendedPrivateKey", 2, "fromOwned/decode results own their arrays; decode inputs wiped in finally"),
+                Expected("privateKey property", 1, "publicKey cache wipes its temporary in finally"),
+                Expected("derivePrivateKey", 6, "returned child owner; derivation buffers and intermediates wiped"),
+                Expected("generate", 2, "ByteArray forwarding transfers ownership; ByteVector seed copy wiped in finally"),
+                Expected("secretkeybytes copy", 1, "constructor transfers the copy to the returned extended key"),
+                Expected("chaincode copy", 3, "constructor owner, xpub cache wiped unless published, HMAC key finally"),
+                Expected("fromOwned", 3, "child/master transfer; public derivation temporary wiped"),
+            ),
+            "src/main/java/com/gorunjinian/metrovault/domain/service/bitcoin/MasterKey.kt" to listOf(
+                Expected("generate", 1, "MasterKey delegates wipe to the extended key"),
+            ),
+            "src/main/java/com/gorunjinian/metrovault/domain/service/bitcoin/BitcoinService.kt" to listOf(
+                Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
+            ),
+            "src/main/java/com/gorunjinian/metrovault/domain/service/psbt/SingleSigSigningScope.kt" to listOf(
+                Expected("derivePrivateKey", 2, "account and extended signing temporaries wiped in finally"),
+                Expected("privateKey property", 1, "gate owns success; signingKey wipes every other path"),
+            ),
         )
-        val allowlist = setOf(
-            "src/main/java/com/gorunjinian/metrovault/domain/service/bitcoin/MasterKey.kt",
-            "src/main/java/com/gorunjinian/metrovault/domain/service/bitcoin/BitcoinService.kt",
-            "src/main/java/com/gorunjinian/metrovault/domain/service/psbt/SingleSigSigningScope.kt",
+        val patterns = listOf(
+            "PrivateKey" to Regex("""\bPrivateKey\s*\("""),
+            "ExtendedPrivateKey" to Regex("""\bExtendedPrivateKey\s*\("""),
+            "privateKey property" to Regex("""\.privateKey\b"""),
+            "derivePrivateKey" to Regex("""\bderivePrivateKey\s*\("""),
+            "generate" to Regex("""\bgenerate\s*\("""),
+            "private value copy" to Regex("""\b(?:privateKey|that)(?:!!)?\s*\.\s*value\s*\.\s*toByteArray\s*\("""),
+            "secretkeybytes copy" to Regex("""\bsecretkeybytes\s*\.\s*toByteArray\s*\("""),
+            "chaincode copy" to Regex("""(?:\b(?:masterPrivateKey|master\.key|extended|account|current|child)(?:!!)?\s*\.\s*chaincode|(?<![\w.])chaincode)\s*\.\s*toByteArray\s*\("""),
+            "fromHex" to Regex("""\bfromHex\s*\("""),
+            "fromBase58" to Regex("""\bfromBase58\s*\("""),
+            "fromOwned" to Regex("""\bfromOwned\s*\("""),
         )
-        val constructors = listOf(
-            Regex("""\bPrivateKey\s*\("""),
-            Regex("""\.privateKey\b"""),
-            Regex("""\bderivePrivateKey\s*\("""),
-            Regex("""\bDeterministicWallet\s*\.\s*generate\s*\("""),
-        )
-        val generateImport = Regex("""import\s+fr\.acinq\.bitcoin\.DeterministicWallet\.generate""")
-        val unqualifiedGenerate = Regex("""\bgenerate\s*\(""")
-        val hits = ArrayList<String>()
+        val barePrivateValue = Regex("""(?<![\w.])value\s*\.\s*toByteArray\s*\(""")
+        val hits = ArrayList<Triple<String, String, Int>>()
         for (root in roots) {
-            for (file in root.walkTopDown().filter { it.isFile && it.extension == "kt" }) {
+            for (file in root.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java") }) {
                 val rel = file.absoluteFile.relativeTo(File("").absoluteFile).invariantSeparatorsPath
-                if (rel in keyTypes || rel in allowlist) continue
-                val lines = file.readLines()
-                val importsGenerate = lines.any { generateImport.containsMatchIn(it) }
-                lines.forEachIndexed { index, raw ->
-                    val line = raw.substringBefore("//")
-                    if (constructors.any { it.containsMatchIn(line) } || (importsGenerate && unqualifiedGenerate.containsMatchIn(line))) {
-                        hits += "$rel:${index + 1}: ${line.trim()}"
+                val source = withoutComments(file.readText(), maskStrings = true)
+                val privateExtendedEnd = if (rel == extendedPrivateKey) source.indexOf("public data class ExtendedPublicKey") else Int.MAX_VALUE
+                for ((symbol, pattern) in patterns) {
+                    for (match in pattern.findAll(source)) {
+                        if (isDeclaration(source, match.range.first)) continue
+                        if (symbol == "private value copy" && rel != privateKey && match.value.startsWith("that")) continue
+                        if (rel != extendedPrivateKey && symbol == "chaincode copy" && !match.value.substringBefore("chaincode").contains(".")) continue
+                        if (symbol == "chaincode copy" && match.range.first > privateExtendedEnd) continue
+                        if (symbol == "generate" && rel != extendedPrivateKey) {
+                            val receiver = source.substring(0, match.range.first).takeLast(50)
+                            if (!Regex("""DeterministicWallet\s*\.\s*$""").containsMatchIn(receiver)) continue
+                        }
+                        if (symbol == "fromHex" || symbol == "fromBase58") {
+                            val receiver = source.substring(0, match.range.first).takeLast(50)
+                            if (rel != privateKey && !Regex("""PrivateKey\s*\.\s*$""").containsMatchIn(receiver)) continue
+                        }
+                        hits += Triple(rel, symbol, source.lineNumber(match.range.first))
+                    }
+                }
+                if (rel == privateKey) {
+                    for (match in barePrivateValue.findAll(source)) {
+                        hits += Triple(rel, "private value copy", source.lineNumber(match.range.first))
                     }
                 }
             }
         }
-        assertEquals("new secret construction needs an owner and wipe in the inventory", emptyList<String>(), hits)
+        val expectedCounts = inventory.flatMap { (path, sites) -> sites.map { (path to it.symbol) to it.count } }.toMap()
+        val actualCounts = hits.groupingBy { it.first to it.second }.eachCount()
+        assertEquals(
+            "secret sites and their wipe ownership must match the inventory: $inventory; hits=$hits",
+            expectedCounts,
+            actualCounts,
+        )
     }
 
     @Test
     fun `production source never formats private keys or their secret vector views`() {
-        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"))
-        val keyTypes = setOf("PrivateKey.kt", "DeterministicWallet.kt")
-        val keyFormat = Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|privateKey)\b|\b(?:masterPrivateKey|master\.key|privateKey)(?:!!)?(?:\.value)?\s*\.(?:toString|toHex)\s*\(""")
-        val masterFormat = Regex("""\$\{?\s*master\b|\bmaster\s*\.toString\s*\(""")
-        val secretViewFormat = Regex("""\b(?:secretkeybytes|chaincode)(?:!!)?\s*\.(?:toString|toHex)\s*\(""")
+        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"), File("src/secp256k1/java"))
+        val patterns = listOf(
+            Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|master|privateKey|secretkeybytes|chaincode)\b"""),
+            Regex("""\b(?:masterPrivateKey|master\.key|master|privateKey)(?:!!)?(?:\.value)?\s*\.\s*(?:toString|toHex|toBase58)\s*\("""),
+            Regex("""\b(?:masterPrivateKey|master\.key|extended|account)(?:!!)?\s*\.\s*encode\s*\("""),
+            Regex("""\b(?:secretkeybytes|chaincode)(?:!!)?\s*\.\s*(?:toString|toHex|toBase58|contentToString)\s*\("""),
+            Regex("""\b(?:secret|chain|secretKeyBytes|childSecret|childChain|parentSecret|hmacKey|seed|keyBytes)(?:!!)?\s*\.\s*contentToString\s*\("""),
+            Regex("""\bHex\s*\.\s*encode\s*\(\s*(?:privateKey|secretkeybytes|chaincode|data)\b"""),
+        )
         val hits = ArrayList<String>()
         for (root in roots) {
-            for (file in root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name !in keyTypes }) {
+            for (file in root.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java") }) {
                 val rel = file.absoluteFile.relativeTo(File("").absoluteFile).invariantSeparatorsPath
-                val lines = file.readLines()
-                val mentionsExtKey = lines.any { it.contains("ExtendedPrivateKey") }
-                lines.forEachIndexed { index, raw ->
-                    val line = raw.substringBefore("//")
-                    if (keyFormat.containsMatchIn(line) ||
-                        (mentionsExtKey && (masterFormat.containsMatchIn(line) || secretViewFormat.containsMatchIn(line)))
-                    ) {
-                        hits += "$rel:${index + 1}: ${line.trim()}"
+                val source = withoutComments(file.readText(), maskStrings = false)
+                for (pattern in patterns) {
+                    for (match in pattern.findAll(source)) {
+                        hits += "$rel:${source.lineNumber(match.range.first)}: ${match.value}"
                     }
                 }
             }
         }
-        assertEquals("private keys and their secret vector views must never be formatted", emptyList<String>(), hits)
+        assertEquals("private keys and their secret vector views must never be formatted: $hits", emptyList<String>(), hits)
+    }
+
+    // These scans enforce only the direct source spellings above. They cannot see aliases, reflection
+    // or wrappers, and a listed wipe site does not by itself prove runtime erasure.
+    private fun isDeclaration(source: String, at: Int): Boolean =
+        Regex("""\bfun\s+$""").containsMatchIn(source.substring(0, at).takeLast(30))
+
+    private fun String.lineNumber(at: Int): Int = substring(0, at).count { it == '\n' } + 1
+
+    private fun withoutComments(source: String, maskStrings: Boolean): String {
+        val out = StringBuilder(source.length)
+        var i = 0
+        fun masked(c: Char) = if (c == '\n' || c == '\r') c else ' '
+        while (i < source.length) {
+            if (source.startsWith("//", i)) {
+                while (i < source.length && source[i] != '\n') out.append(masked(source[i++]))
+            } else if (source.startsWith("/*", i)) {
+                out.append(masked(source[i++])).append(masked(source[i++]))
+                while (i < source.length && !source.startsWith("*/", i)) out.append(masked(source[i++]))
+                if (i < source.length) out.append(masked(source[i++])).append(masked(source[i++]))
+            } else if (source.startsWith("\"\"\"", i)) {
+                repeat(3) { out.append(if (maskStrings) masked(source[i]) else source[i]); i++ }
+                while (i < source.length && !source.startsWith("\"\"\"", i)) {
+                    out.append(if (maskStrings) masked(source[i]) else source[i]); i++
+                }
+                repeat(3) { if (i < source.length) { out.append(if (maskStrings) masked(source[i]) else source[i]); i++ } }
+            } else if (source[i] == '"' || source[i] == '\'') {
+                val quote = source[i]
+                out.append(if (maskStrings) masked(source[i]) else source[i]); i++
+                while (i < source.length) {
+                    val c = source[i++]
+                    out.append(if (maskStrings) masked(c) else c)
+                    if (c == '\\' && i < source.length) {
+                        val escaped = source[i++]
+                        out.append(if (maskStrings) masked(escaped) else escaped)
+                    } else if (c == quote) break
+                }
+            } else {
+                out.append(source[i++])
+            }
+        }
+        return out.toString()
     }
 }

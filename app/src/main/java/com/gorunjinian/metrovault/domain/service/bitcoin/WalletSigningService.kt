@@ -24,6 +24,9 @@ class WalletSigningService(
         internal fun singleSigScope(derivationPath: String): SingleSigSigningScope =
             SingleSigSigningScope(KeyPath(derivationPath), DerivationPaths.getScriptType(derivationPath))
 
+        internal fun releaseRefusal(walletState: WalletState): SigningRefusal? =
+            if (walletState.isWiped()) SigningRefusal(KEYS_UNAVAILABLE) else null
+
         private const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
     }
 
@@ -94,6 +97,7 @@ class WalletSigningService(
             masterPrivateKey,
             isTestnet,
             scope = singleSigScope(walletState.derivationPath),
+            releaseRefusal = { releaseRefusal(walletState) },
         )
 
         return when (signingResult) {

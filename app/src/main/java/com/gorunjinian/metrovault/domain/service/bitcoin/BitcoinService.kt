@@ -77,7 +77,7 @@ class BitcoinService {
             val path = BitcoinUtils.parseDerivationPath(derivationPath)
             val account = master.key.derivePrivateKey(path)
             val accountPublicKey = try {
-                account.extendedPublicKey
+                account.publishExtendedPublicKey()
             } finally {
                 account.wipe()
             }
@@ -109,8 +109,9 @@ class BitcoinService {
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
+        releaseRefusal: () -> SigningRefusal? = { null },
     ): Either<SigningRefusal, SigningResult> =
-        psbtService.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope)
+        psbtService.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope, releaseRefusal)
 
     fun signingRefusal(
         psbtBase64: String,

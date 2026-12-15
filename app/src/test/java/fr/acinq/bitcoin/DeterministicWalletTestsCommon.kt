@@ -368,7 +368,7 @@ class DeterministicWalletTestsCommon {
         val master = generate(seed)
         assertContentEquals(seedCopy, seed)
         val publicKey = master.publicKey
-        val extendedPublicKey = master.extendedPublicKey
+        val extendedPublicKey = master.publishExtendedPublicKey()
         val privateKey = master.privateKey
         val privateBytes = privateKey.value.toByteArray()
         assertTrue(publicKey === master.publicKey)

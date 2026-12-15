@@ -306,7 +306,11 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                                     val derivationPath = KeyPath((0 until depth).map { i -> Pack.int32LE(it.value.slice(4 * (i + 1), 4 * (i + 2)).toByteArray()).toUInt().toLong() })
                                     when {
                                         derivationPath.lastChildNumber != childNumber -> return Either.Left(ParseFailure.InvalidExtendedPublicKey("<xpub> last child number mismatch"))
-                                        else -> ExtendedPublicKeyWithMaster(prefix, masterKeyFingerprint, DeterministicWallet.ExtendedPublicKey(publicKey, chainCode, depth, derivationPath, parent))
+                                        else -> try {
+                                            ExtendedPublicKeyWithMaster(prefix, masterKeyFingerprint, DeterministicWallet.ExtendedPublicKey(publicKey, chainCode, depth, derivationPath, parent))
+                                        } catch (e: Exception) {
+                                            return Either.Left(ParseFailure.InvalidExtendedPublicKey(e.message ?: "invalid extended public key"))
+                                        }
                                     }
                                 }
                             }
@@ -529,11 +533,11 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                 val taprootDerivationPaths = known.filter { it.key[0] == 0x07.toByte() }.map {
                     when {
                         it.key.size() != 33 -> return Either.Left(ParseFailure.InvalidTxOutput("taproot derivation path key must contain exactly 32 bytes"))
-                        else -> {
+                        else -> runCatching {
                             val xonlyPublicKey = XonlyPublicKey(it.key.drop(1).toByteArray().byteVector32())
                             val path = TaprootBip32DerivationPath.read(it.value.toByteArray())
                             xonlyPublicKey to path
-                        }
+                        }.getOrElse { return Either.Left(ParseFailure.InvalidTxOutput("invalid taproot derivation path")) }
                     }
                 }.toMap()
                 createOutput(redeemScript, witnessScript, derivationPaths, taprootInternalKey, taprootDerivationPaths, unknown)
@@ -683,8 +687,10 @@ public data class TaprootBip32DerivationPath(@JvmField val leaves: List<ByteVect
             // set do not sign-extend into a negative Long. This matches how PSBT_IN_BIP32_DERIVATION and
             // PSBT_GLOBAL_XPUB fingerprints are parsed elsewhere in this file.
             val masterKeyFingerprint = Pack.int32BE(input).toUInt().toLong()
+            require(input.availableBytes % 4 == 0) { "taproot derivation path must contain whole child indexes" }
             val childCount = (input.availableBytes / 4)
             val keyPath = KeyPath((0 until childCount).map { _ -> Pack.int32LE(input).toUInt().toLong() })
+            require(input.availableBytes == 0) { "taproot derivation path contains trailing bytes" }
             return TaprootBip32DerivationPath(leaves, masterKeyFingerprint, keyPath)
         }
     }

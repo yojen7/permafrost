@@ -1,6 +1,7 @@
 package com.gorunjinian.metrovault.domain.service.psbt
 
 import com.gorunjinian.metrovault.domain.bitcoin.carried.SignPolicy
+import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.ByteVector64
 import fr.acinq.bitcoin.Crypto
 import fr.acinq.bitcoin.DeterministicWallet
@@ -40,12 +41,24 @@ internal object PsbtSigner {
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
+        releaseRefusal: () -> SigningRefusal? = { null },
     ): Either<SigningRefusal, SigningResult> {
         return try {
             val psbt = PsbtUtils.parsePsbt(psbtBase64) ?: return Either.Left(SigningRefusal(UNREADABLE))
-            signParsedPsbt(psbt, masterPrivateKey, isTestnet, scope).map { signed ->
-                val signedBytes = Psbt.write(signed).toByteArray()
-                SigningResult(android.util.Base64.encodeToString(signedBytes, android.util.Base64.NO_WRAP))
+            when (val result = signParsedPsbt(psbt, masterPrivateKey, isTestnet, scope, releaseRefusal = releaseRefusal)) {
+                is Either.Left -> result
+                is Either.Right -> {
+                    val signedBytes = Psbt.write(result.value).toByteArray()
+                    try {
+                        releaseRefusal()?.let {
+                            wipeSignatures(result.value.inputs.flatMap { input -> input.partialSigs.values })
+                            return Either.Left(it)
+                        }
+                        Either.Right(SigningResult(android.util.Base64.encodeToString(signedBytes, android.util.Base64.NO_WRAP)))
+                    } finally {
+                        signedBytes.fill(0)
+                    }
+                }
             }
         } catch (e: Exception) {
             // Keep internal exception text out of the UI
@@ -87,10 +100,12 @@ internal object PsbtSigner {
      *   (`WalletSigningService.signSingleSig`)
      * @param signInput What makes one input's signature: bitcoin-kmp's `Psbt.sign`. Only a test
      *   passes another, to hand back a faulty signature.
+     * @param releaseRefusal Why the result may not be released, checked again after signing. Its
+     *   produced signatures are zeroed before that refusal is returned.
      * @return the psbt with every input signed, or why nothing was signed: [SigningGate]'s
      *   refusal, the signing policy's or bitcoin-kmp's for an input they then declined, or a
      *   signature that failed its check ([signatureVerifies]). No signature leaves the device
-     *   unless every input has one, and every one verifies.
+     *   unless every input has one, every one verifies, and [releaseRefusal] permits release.
      */
     internal fun signParsedPsbt(
         psbt: Psbt,
@@ -98,6 +113,7 @@ internal object PsbtSigner {
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
         signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
+        releaseRefusal: () -> SigningRefusal? = { null },
     ): Either<SigningRefusal, Psbt> {
         val keys = when (val gate = SigningGate.check(psbt, masterPrivateKey, isTestnet, scope)) {
             is Either.Left -> return Either.Left(gate.value)
@@ -115,6 +131,7 @@ internal object PsbtSigner {
         return try {
             val trustWitnessUtxo = psbt.inputs.size == 1
             var signed = psbt
+            val producedSignatures = ArrayList<ByteVector>()
             keys.forEachIndexed { index, key ->
                 SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
                 val result = try {
@@ -123,7 +140,10 @@ internal object PsbtSigner {
                     return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.SignatureNotVerified(index))))
                 }
                 signed = when (result) {
-                    is Either.Right -> result.value.psbt
+                    is Either.Right -> {
+                        producedSignatures += result.value.sig
+                        result.value.psbt
+                    }
                     is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))
                 }
             }
@@ -134,9 +154,19 @@ internal object PsbtSigner {
             if (unverified.isNotEmpty()) {
                 return Either.Left(SigningRefusal.of(unverified.map { InputSigningRefusal.SignatureNotVerified(it) }))
             }
+            releaseRefusal()?.let {
+                wipeSignatures(producedSignatures)
+                return Either.Left(it)
+            }
             Either.Right(signed)
         } finally {
             keys.forEach { it.wipe() }
+        }
+    }
+
+    private fun wipeSignatures(signatures: Collection<ByteVector>) {
+        signatures.forEach { signature ->
+            signature.map { bytes, offset, size -> bytes.fill(0, offset, offset + size) }
         }
     }
 

@@ -38,6 +38,7 @@ import fr.acinq.bitcoin.TxIn
 import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.XonlyPublicKey
 import fr.acinq.bitcoin.utils.Either
+import fr.acinq.secp256k1.Secp256k1Exception
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -343,6 +344,19 @@ class SignWithinAccountTest {
         val strangers = mapOf(payee to KeyPathWithMaster(fingerprint xor 1L, KeyPath("m/84'/0'/0'/0/9")))
         val result = sign(psbt(prevTx to witnessInput(prevTx, strangers + claim(own))))
         assertEquals(listOf(0), signedInputs(result))
+    }
+
+    @Test
+    fun anUnexpectedPublicKeyFailureIsNotAKeyMismatch() {
+        val input = p2wpkhSpend("m/84'/0'/0'/0/0").second
+        val scope = WalletSigningService.singleSigScope("m/84'/0'/0'")
+        assertThrows(IllegalStateException::class.java) {
+            scope.signingKey(0, input, master, fingerprint) { throw IllegalStateException("internal fault") }
+        }
+        assertEquals(
+            Either.Left(InputSigningRefusal.KeyMismatch(0, "m/84'/0'/0'/0/0")),
+            scope.signingKey(0, input, master, fingerprint) { throw Secp256k1Exception("bad key") },
+        )
     }
 
     // ========== Sighash ==========

@@ -37,7 +37,7 @@ class SingleSigSigningScope(
     internal fun account(master: DeterministicWallet.ExtendedPrivateKey, fingerprint: Long): SingleSigAccount {
         val account = master.derivePrivateKey(accountPath)
         return try {
-            SingleSigAccount(fingerprint, accountPath, account.extendedPublicKey)
+            SingleSigAccount(fingerprint, accountPath, account.publishExtendedPublicKey())
         } finally {
             account.wipe()
         }
@@ -63,6 +63,7 @@ class SingleSigSigningScope(
         input: Input,
         master: DeterministicWallet.ExtendedPrivateKey,
         fingerprint: Long,
+        publicKeyOf: (PrivateKey) -> fr.acinq.bitcoin.PublicKey = { it.publicKey() },
     ): Either<InputSigningRefusal, PrivateKey> {
         val ours = input.derivationPaths.filterValues { it.masterKeyFingerprint == fingerprint }
         val (publicKey, origin) = when (ours.size) {
@@ -81,14 +82,16 @@ class SingleSigSigningScope(
             extended = master.derivePrivateKey(keyPath)
             privateKey = extended.privateKey
             val scriptPubKey = PsbtUtils.getInputScriptPubKey(input)
-            if (privateKey!!.publicKey() != publicKey ||
+            if (publicKeyOf(privateKey!!) != publicKey ||
                 scriptPubKey != addressService.createScriptPubKey(publicKey, scriptType)
             ) {
                 return Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
             }
             transferred = true
             Either.Right(privateKey!!)
-        } catch (_: Exception) {
+        } catch (_: IllegalArgumentException) {
+            Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
+        } catch (_: fr.acinq.secp256k1.Secp256k1Exception) {
             Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
         } finally {
             extended?.wipe()

@@ -30,8 +30,9 @@ class PsbtService {
         masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
+        releaseRefusal: () -> SigningRefusal? = { null },
     ): Either<SigningRefusal, SigningResult> =
-        PsbtSigner.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope)
+        PsbtSigner.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope, releaseRefusal)
 
     /** Why [signPsbt] won't sign this PSBT, or null when it signs every input; see [PsbtSigner.signingRefusal]. */
     fun signingRefusal(

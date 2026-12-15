@@ -53,6 +53,14 @@ class CryptoTestsCommon {
     }
 
     @Test
+    fun `private key compression errors never contain key bytes`() {
+        val data = ByteArray(31) { (it + 1).toByte() }
+        val error = assertFailsWith<IllegalArgumentException> { PrivateKey.isCompressed(data) }
+        assertEquals("invalid private key", error.message)
+        assertFalse(error.message!!.contains(Hex.encode(data)))
+    }
+
+    @Test
     fun `validate private keys`() {
         val validPrivKey = PrivateKey.fromHex("BCF69F7AFF3273B864F9DD76896FACE8E3D3CF69A133585C8177816F14FC9B55")
         assertTrue(validPrivKey.isValid())
@@ -165,6 +173,24 @@ class CryptoTestsCommon {
         val encoded = Crypto.sign(data, privateKey)
         assertEquals(ByteVector64("fb36b33afe9308f9eebfcdb0f50cb9c51c72e98a578ee26cabf4a26b5aba1fbf2429e5f5081488190fb01c5165189f2c70e619a3b667e6f1e0fc861d5a8a25d1"), encoded)
         assertTrue(Crypto.verifySignature(data, encoded, publicKey))
+    }
+
+    @Test
+    fun `sign wipes its native private key copy on success and verification failure`() {
+        val privateKey = PrivateKey.fromHex("BCF69F7AFF3273B864F9DD76896FACE8E3D3CF69A133585C8177816F14FC9B55")
+        val data = Crypto.sha256("this is a test".encodeToByteArray())
+        val valid = Crypto.sign(data, privateKey).toByteArray()
+        for (corrupt in listOf(false, true)) {
+            var copy: ByteArray? = null
+            val result = runCatching {
+                Crypto.sign(data, privateKey) { hash, key ->
+                    copy = key
+                    if (corrupt) valid.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() } else Secp256k1.sign(hash, key)
+                }
+            }
+            assertEquals(corrupt, result.exceptionOrNull() is Crypto.SignatureVerificationException)
+            assertTrue(copy!!.all { it == 0.toByte() }, "corrupt=$corrupt")
+        }
     }
 
     @Test

@@ -77,7 +77,14 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
 
     public fun compress(): ByteArray = value.toByteArray() + 1.toByte()
 
-    public fun toBase58(prefix: Byte): String = Base58Check.encode(prefix, compress())
+    public fun toBase58(prefix: Byte): String {
+        val data = compress()
+        return try {
+            Base58Check.encode(prefix, data)
+        } finally {
+            data.fill(0)
+        }
+    }
 
     public fun toHex(): String = value.toHex()
 
@@ -111,7 +118,7 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
             return when {
                 data.size == 32 -> false
                 data.size == 33 && data.last() == 1.toByte() -> true
-                else -> throw IllegalArgumentException("invalid private key ${Hex.encode(data)}")
+                else -> throw IllegalArgumentException("invalid private key")
             }
         }
 

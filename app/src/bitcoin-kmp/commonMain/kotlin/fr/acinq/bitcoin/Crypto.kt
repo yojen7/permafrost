@@ -121,9 +121,14 @@ public object Crypto {
     public fun sign(data: ByteArray, privateKey: PrivateKey): ByteVector64 = sign(data, privateKey) { hash, key -> Secp256k1.sign(hash, key) }
 
     internal fun sign(data: ByteArray, privateKey: PrivateKey, signer: (ByteArray, ByteArray) -> ByteArray): ByteVector64 {
-        val signature = ByteVector64(signer(data, privateKey.value.toByteArray()))
-        if (!verifySignature(data, signature, privateKey.publicKey())) throw SignatureVerificationException()
-        return signature
+        val keyBytes = privateKey.value.toByteArray()
+        return try {
+            val signature = ByteVector64(signer(data, keyBytes))
+            if (!verifySignature(data, signature, privateKey.publicKey())) throw SignatureVerificationException()
+            signature
+        } finally {
+            keyBytes.fill(0)
+        }
     }
 
     @JvmStatic

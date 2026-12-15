@@ -21,6 +21,7 @@ import fr.acinq.bitcoin.*
 import fr.acinq.bitcoin.SigHash.SIGHASH_ALL
 import fr.acinq.bitcoin.crypto.Pack
 import fr.acinq.bitcoin.utils.Either
+import fr.acinq.bitcoin.io.ByteArrayOutput
 import fr.acinq.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.*
 
@@ -52,6 +53,12 @@ internal val signerCheckVectors = listOf(
 class PsbtTestsCommon {
 
     private val masterPrivKey = DeterministicWallet.ExtendedPrivateKey.decode("tprv8ZgxMBicQKsPd9TeAdPADNnSyH9SSUUbTVeFszDE23Ki6TBB5nCefAdHkK8Fm3qMQR6sHwA56zqRmKmxnHk37JkiFzvncDqoKmPWubu7hDF").second
+
+    private fun locate(haystack: ByteArray, needle: ByteArray, last: Boolean = false): Int {
+        val matches = (0..haystack.size - needle.size).filter { at -> needle.indices.all { haystack[at + it] == needle[it] } }
+        assertTrue(matches.isNotEmpty(), "byte sequence not found")
+        return if (last) matches.last() else matches.first()
+    }
 
     @Test
     fun `invalid psbts`() {
@@ -853,6 +860,51 @@ class PsbtTestsCommon {
         )
         val reread = Psbt.read(Psbt.write(psbt)).right!!
         assertEquals(fingerprint, reread.inputs[0].taprootDerivationPaths[pub]!!.masterKeyFingerprint)
+    }
+
+    @Test
+    fun `global xpub construction failures keep their contextual refusal`() {
+        val cached = masterPrivKey.extendedPublicKey
+        val xpub = DeterministicWallet.ExtendedPublicKey(cached.publickeybytes, cached.chaincode, 0, KeyPath.empty, 0L)
+        val base = Psbt(Transaction(2, listOf(), listOf(TxOut(1_000.sat(), Script.pay2wpkh(xpub.publicKey))), 0))
+        val withXpub = base.copy(global = base.global.copy(extendedPublicKeys = listOf(
+            ExtendedPublicKeyWithMaster(DeterministicWallet.xpub.toLong(), 0L, xpub)
+        )))
+        val serialized = Psbt.write(withXpub).toByteArray()
+        val xpubBytes = ByteArrayOutput().also { xpub.write(it) }.toByteArray()
+        val entry = byteArrayOf(1) + Pack.writeInt32BE(DeterministicWallet.xpub) + xpubBytes
+        val at = locate(serialized, entry)
+        for (i in 1 until 33) serialized[at + 46 + i] = 0
+        assertEquals(
+            Either.Left(ParseFailure.InvalidExtendedPublicKey("public key is invalid")),
+            Psbt.read(serialized),
+        )
+    }
+
+    @Test
+    fun `output taproot derivation consumes every child index byte`() {
+        val pub = XonlyPublicKey(masterPrivKey.publicKey)
+        val path = TaprootBip32DerivationPath(emptyList(), 0x8dfc9b34L, KeyPath("m/86'/1'/0'/0/0"))
+        val base = Psbt(Transaction(2, listOf(), listOf(TxOut(1_000.sat(), Script.pay2wpkh(masterPrivKey.publicKey))), 0))
+        val withPath = base.copy(outputs = listOf(Output.UnspecifiedOutput(emptyMap(), pub, mapOf(pub to path), emptyList())))
+        val serialized = Psbt.write(withPath).toByteArray()
+        val pathBytes = path.write()
+        val at = locate(serialized, pathBytes, last = true)
+        val valueEnd = at + pathBytes.size
+        assertEquals(pathBytes.size, serialized[at - 1].toInt())
+        for (tail in 1..3) {
+            assertFailsWith<IllegalArgumentException> {
+                TaprootBip32DerivationPath.read(pathBytes + ByteArray(tail))
+            }
+            val malformed = ByteArray(serialized.size + tail)
+            serialized.copyInto(malformed, 0, 0, valueEnd)
+            serialized.copyInto(malformed, valueEnd + tail, valueEnd, serialized.size)
+            malformed[at - 1] = (pathBytes.size + tail).toByte()
+            assertEquals(
+                Either.Left(ParseFailure.InvalidTxOutput("invalid taproot derivation path")),
+                Psbt.read(malformed),
+            )
+        }
     }
 
     @Test

@@ -2,6 +2,8 @@ package com.gorunjinian.metrovault.bitcoin
 
 import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
+import com.gorunjinian.metrovault.data.model.WalletState
+import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
 import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
@@ -229,6 +231,31 @@ class PsbtSignerSignatureCheckTest {
         assertTrue(result is Either.Right)
         assertEquals(1, seen.size)
         assertTrue(seen.single().value.toByteArray().all { it == 0.toByte() })
+    }
+
+    @Test
+    fun aWipeDuringSigningReleasesNothingAndZeroesTheProducedSignature() {
+        val seed = fr.acinq.bitcoin.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
+        val keys = BitcoinService().walletFromSeed(seed, "m/84'/1'/0'")!!
+        val state = WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+        val produced = ArrayList<ByteVector>()
+        val result = PsbtSigner.signParsedPsbt(
+            Kat06.psbt,
+            state.getMasterPrivateKey()!!,
+            isTestnet = true,
+            scope = Kat06.scope,
+            signInput = { unsigned, key, index ->
+                unsigned.sign(key, index).also { signed ->
+                    signed.right?.let { produced += it.sig }
+                    state.wipe()
+                }
+            },
+            releaseRefusal = { WalletSigningService.releaseRefusal(state) },
+        )
+        assertTrue("a signature was released: $result", result is Either.Left)
+        assertEquals("Failed to access wallet keys. Try reloading the wallet.", (result as Either.Left).value.message)
+        assertEquals(1, produced.size)
+        assertTrue(produced.single().toByteArray().all { it == 0.toByte() })
     }
 
     // ==================== Several inputs: all or nothing ====================

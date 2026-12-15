@@ -18,7 +18,9 @@ class WalletState(
     private var accountPublicKey: DeterministicWallet.ExtendedPublicKey?
 ) {
     private val lock = Any()
-    @Volatile private var isWiped = false
+    @Volatile private var wiped = false
+
+    fun isWiped(): Boolean = wiped
 
     fun getMasterPrivateKey(): DeterministicWallet.ExtendedPrivateKey? = synchronized(lock) {
         checkNotWiped()
@@ -31,15 +33,15 @@ class WalletState(
     }
 
     private fun checkNotWiped() {
-        if (isWiped) throw IllegalStateException("WalletState has been wiped")
+        if (wiped) throw IllegalStateException("WalletState has been wiped")
     }
 
     fun wipe() = synchronized(lock) {
-        if (!isWiped) {
+        if (!wiped) {
             master?.wipe()
             master = null
             accountPublicKey = null
-            isWiped = true
+            wiped = true
         }
     }
 

@@ -91,21 +91,32 @@ public object DeterministicWallet {
 
         val privateKey: PrivateKey get() = PrivateKey(secretkeybytes)
         val publicKey: PublicKey by lazy {
-            val key = privateKey
+            val key = this.privateKey
             try {
                 key.publicKey()
             } finally {
                 key.wipe()
             }
         }
-        val extendedPublicKey: ExtendedPublicKey by lazy {
+        private val extendedPublicKeyCache = lazy {
             ExtendedPublicKey(publicKey.value, ByteVector32(chaincode.toByteArray()), depth = depth, path = path, parent = parent)
         }
+        @Volatile private var extendedPublicKeyPublished = false
+        val extendedPublicKey: ExtendedPublicKey get() = extendedPublicKeyCache.value
 
-        /** Zeroes this key's secret and chain code. Cached public keys are independent. */
+        /** Publishes an extended public key whose chain code must outlive this private key. */
+        fun publishExtendedPublicKey(): ExtendedPublicKey {
+            extendedPublicKeyPublished = true
+            return extendedPublicKeyCache.value
+        }
+
+        /** Zeroes this key's secret and chain code, including an unpublished cached chain copy. */
         public fun wipe() {
             secret.fill(0)
             chain.fill(0)
+            if (extendedPublicKeyCache.isInitialized() && !extendedPublicKeyPublished) {
+                extendedPublicKeyCache.value.chaincode.map { bytes, offset, size -> bytes.fill(0, offset, offset + size) }
+            }
         }
 
         /**
@@ -135,7 +146,7 @@ public object DeterministicWallet {
                 if (isHardened(index)) {
                     secret.copyInto(data, 1)
                 } else {
-                    extendedPublicKey.publickeybytes.toByteArray().copyInto(data)
+                    publicKey.value.toByteArray().copyInto(data)
                 }
                 Pack.writeInt32BE(index.toInt(), data, 33)
                 hmacKey = chaincode.toByteArray()
@@ -196,9 +207,9 @@ public object DeterministicWallet {
             out.write(depth)
             Pack.writeInt32BE(parent.toInt(), out)
             Pack.writeInt32BE(path.lastChildNumber.toInt(), out)
-            out.write(chaincode.toByteArray())
+            out.write(chaincode)
             out.write(0)
-            out.write(secretkeybytes.toByteArray())
+            out.write(secretkeybytes)
             val buffer = out.toByteArray()
             return try {
                 Base58Check.encode(prefix, buffer)
@@ -207,7 +218,7 @@ public object DeterministicWallet {
             }
         }
 
-        public fun fingerprint(): Long = extendedPublicKey.fingerprint()
+        public fun fingerprint(): Long = Pack.int32BE(Crypto.hash160(publicKey.value)).toLong() and 0xFFFFFFFFL
 
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
