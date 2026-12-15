@@ -11,11 +11,9 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
 import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
 import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
-import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.MnemonicCode
-import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.utils.Either
@@ -63,23 +61,6 @@ class KatKnownAnswerTest {
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
-    private val groundSignatures = mapOf(
-        "kat-01" to "30440220192883f0b641f39a975a45420cd4b0fc974dda7cd01f06673be4624b98f4f12b022037f7834bc98bfe838de292d3eb9fca8439f858e8a03b8fabe054dd1b5af03c6401",
-        "kat-02" to "3044022058c4f9e19a6f3f8663d0a06493df375fdcbd341e633919f3a5c67dd590791cb102202139a1ccba486ddaa6ce46eff42e26bcb17cbdae816b09820cd4ad131eceaad801",
-        "kat-06" to "304402204050750c44e919ee369ba75e7da97470f40a1cdda61b7110dbd2441663d7a71402205d902daac60b33c138f8e80c22d7b01d303005276bcd8fe5c4d3119cc30b011a01",
-        "kat-07" to "30440220424aab774a3e9973bc05dc9163aab034cb38752fb6f2530871625fa732d217c50220236acd00c95ebb03127a09e52d23a2cc6d1a7d48dedaee8f6b5f4b94ff0a20a801",
-    )
-
-    private fun coreSignedPsbt(case: KatKit.Case): String {
-        val signed = psbt(checkNotNull(case.signedPsbt))
-        val inputs = signed.inputs.mapIndexed { index, input ->
-            input as Input.WitnessInput.PartiallySignedWitnessInput
-            val ground = groundSignatures[case.id]?.takeIf { index == 0 }?.let(::ByteVector)
-            if (ground == null) input else input.copy(partialSigs = input.partialSigs.mapValues { ground })
-        }
-        return written(signed.copy(inputs = inputs))
-    }
-
     @Test
     fun theSeedsAndFingerprintsAreTheKits() {
         for (wallet in KatKit.wallets) {
@@ -115,7 +96,7 @@ class KatKnownAnswerTest {
             val wallet = KatKit.wallet(case.wallet)
             assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), master(wallet), true, WalletSigningService.singleSigScope(testnet)).left)
             val signed = (sign(case, testnet) as Either.Right).value
-            assertEquals(case.id, coreSignedPsbt(case), written(signed))
+            assertEquals(case.id, case.signedPsbt, written(signed))
         }
     }
 

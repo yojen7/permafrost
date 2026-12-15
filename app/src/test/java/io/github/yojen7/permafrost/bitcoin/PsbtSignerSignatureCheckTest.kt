@@ -33,7 +33,6 @@ import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigInteger
@@ -108,7 +107,7 @@ class PsbtSignerSignatureCheckTest {
     fun kat06StillSignsWithTheKitsSignature() {
         val signed = (Kat06.sign(Kat06.psbt) as Either.Right).value
         assertEquals(mapOf(Kat06.key(0, 0) to kat06Signature), signed.inputs[0].partialSigs)
-        assertNotEquals(KatKit.case("kat-06").signedPsbt, Kat06.write(signed))
+        assertEquals(KatKit.case("kat-06").signedPsbt, Kat06.write(signed))
     }
 
     @Test
