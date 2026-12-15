@@ -15,6 +15,8 @@ class Sessions {
     private val lock = Any()
     private var generation = 0L
     private var current: VaultSession? = null
+    private var endedCount = 0L
+    private var version = 0L
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     private val _isActive = State(false)
@@ -47,11 +49,12 @@ class Sessions {
             } else {
                 replaced = current
                 current = session
-                _isActive.value = true
-                if (replaced != null && replaced !== session) _ended.update { it + 1 }
+                if (replaced != null && replaced !== session) endedCount++
+                version++
                 true
             }
         }
+        if (opened) publish()
         // Closed outside the lock: a session's close waits for a write in progress
         if (!opened) session.close()
         replaced?.takeIf { it !== session }?.let { old ->
@@ -68,11 +71,22 @@ class Sessions {
             generation++
             closing = current
             current = null
-            _isActive.value = false
-            if (closing != null) _ended.update { it + 1 }
+            if (closing != null) endedCount++
+            version++
         }
+        publish()
         closing?.close()
         listeners.forEach { it() }
+    }
+
+    /** Writes [isActive] and [ended] after releasing [lock], retrying if a concurrent change raced it. */
+    private fun publish() {
+        while (true) {
+            val (v, active, ended) = synchronized(lock) { Triple(version, current != null, endedCount) }
+            _isActive.value = active
+            _ended.update { maxOf(it, ended) }
+            if (synchronized(lock) { version == v }) return
+        }
     }
 
     /** Runs [listener] after every [close], on the closing thread. */

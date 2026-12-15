@@ -1,5 +1,8 @@
 package com.gorunjinian.metrovault.storage
 
+import com.gorunjinian.metrovault.core.run.CrashRule
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.TestLoop
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
 import com.gorunjinian.metrovault.core.storage.StoredWallet
@@ -10,13 +13,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * An unlock spends seconds in PBKDF2 and the credential prompt, and the app can be locked meanwhile:
  * every pause locks it. The session the unlock then opens must not outlive that lock.
  */
 class SessionsTest {
+
+    @get:Rule
+    val crashes = CrashRule()
     private class Recorder : VaultSession {
         var closed = false
         override val isOpen get() = !closed
@@ -95,5 +105,50 @@ class SessionsTest {
         assertNull(sessions.current())
         assertFalse(sessions.isActive.value)
         assertEquals(1, told)
+    }
+
+    @Test
+    fun `State collectors on an immediate dispatcher do not run under Sessions lock`() {
+        val loop = TestLoop(immediate = true)
+        val scope = Scope(loop)
+        var activeChecks = 0
+        var endedChecks = 0
+        var initialized = false
+
+        fun assertLockFree(context: String) {
+            val read = CountDownLatch(1)
+            thread(name = "sessions-lock-probe") {
+                sessions.generation()
+                sessions.current()
+                read.countDown()
+            }
+            assertTrue("Sessions.lock held during $context", read.await(2, TimeUnit.SECONDS))
+        }
+
+        scope.launch {
+            sessions.isActive.collect { active ->
+                if (initialized) {
+                    assertLockFree("isActive=$active")
+                    activeChecks++
+                }
+            }
+        }
+        scope.launch {
+            sessions.ended.collect { count ->
+                if (initialized) {
+                    assertLockFree("ended=$count")
+                    endedChecks++
+                }
+            }
+        }
+        initialized = true
+
+        assertTrue(sessions.open(Recorder(), sessions.generation()))
+        assertTrue(sessions.open(Recorder(), sessions.generation()))
+        sessions.close()
+        scope.cancel()
+
+        assertEquals(2, activeChecks) // true on first open, false on close
+        assertEquals(2, endedChecks)  // 1 on replace, 2 on close
     }
 }
