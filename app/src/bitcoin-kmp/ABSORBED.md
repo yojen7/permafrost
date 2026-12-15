@@ -19,7 +19,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/BtcSerializer.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/BtcSerializer.kt` | pruned | 335e603cbf6acb15cc6cedeecab9fd4423633484 |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/ByteVector.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/ByteVector.kt` | pruned | 84a084b9401eaa031569f3d0307ab977269f3bca |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/Digest.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Digest.kt` | rewritten | 14c2de0977a525a0a9a476e6f3ddbaee82f32dc3 |
-| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/HMac.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/HMac.kt` | unchanged | ad8feca94f5796d8ee43df3e0d8962bfc50339cd |
+| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/HMac.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/HMac.kt` | rewritten | ad8feca94f5796d8ee43df3e0d8962bfc50339cd |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/Pack.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Pack.kt` | unchanged | d133fbcb51f5beb55d3f958de4b0fdbdf328c426 |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/Pbkdf2.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Pbkdf2.kt` | rewritten | 7453128fc35e5a3ab108c2ba731e1edc8d291bc4 |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/Ripemd160.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Ripemd160.kt` | unchanged | 25e98db7f20f1980fc7f1bca5762f30d1f3830d2 |

@@ -104,45 +104,10 @@ object KeyDerivation {
      * other array is this function's own and zeroed, and [key] and [data] are only read. For
      * BIP-32's master key, whose input is the BIP-39 seed.
      */
-    fun hmacSha512(key: ByteArray, data: ByteArray): ByteArray = hmac("SHA-512", key, data)
+    fun hmacSha512(key: ByteArray, data: ByteArray): ByteArray = fr.acinq.bitcoin.crypto.hmac("SHA-512", key, data, 128)
 
     /** HMAC-SHA256 over [MessageDigest]: avoids `Mac`/`SecretKeySpec` cloning key material (HKDF `prk`). */
-    internal fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray = hmac("SHA-256", key, data)
-
-    private fun hmac(digest: String, key: ByteArray, data: ByteArray): ByteArray {
-        val md = MessageDigest.getInstance(digest)
-        val h = md.digestLength
-        val block = if (h > 32) 128 else 64
-        val k = ByteArray(block)
-        val pad = ByteArray(block)
-        val inner = ByteArray(h)
-        val out = ByteArray(h)
-        try {
-            if (key.size > block) {
-                md.update(key)
-                md.digest(k, 0, h)
-            } else {
-                key.copyInto(k)
-            }
-            for (i in 0 until block) pad[i] = (k[i].toInt() xor 0x36).toByte()
-            md.update(pad)
-            md.update(data)
-            md.digest(inner, 0, h)
-            for (i in 0 until block) pad[i] = (k[i].toInt() xor 0x5c).toByte()
-            md.update(pad)
-            md.update(inner)
-            md.digest(out, 0, h)
-            return out
-        } catch (e: Throwable) {
-            out.fill(0)
-            throw e
-        } finally {
-            k.fill(0)
-            pad.fill(0)
-            inner.fill(0)
-            md.reset()
-        }
-    }
+    internal fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray = fr.acinq.bitcoin.crypto.hmac("SHA-256", key, data, 64)
 
     /**
      * Whether [chars] is valid UTF-16 (contains no unpaired surrogate) and can be encoded by [utf8].
