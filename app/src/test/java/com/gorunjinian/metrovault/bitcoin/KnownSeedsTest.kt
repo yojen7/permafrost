@@ -7,8 +7,10 @@ import com.gorunjinian.metrovault.testdata.Bip39Vectors
 import com.gorunjinian.metrovault.testdata.TestEntropy
 import fr.acinq.bitcoin.MnemonicCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.security.MessageDigest
 import java.util.Random
 
 /** The warning on a seed nobody should keep coins on ([KnownSeeds]). */
@@ -46,11 +48,57 @@ class KnownSeedsTest {
     }
 
     @Test
-    fun `every 32-byte entropy of two bytes repeated warns`() {
-        for (a in 0..255) for (b in 0..255) {
-            val e = ByteArray(32) { (if (it % 2 == 0) a else b).toByte() }
-            assertEquals("$a $b", true, KnownSeeds.warning(e) != null)
+    fun `every 16-byte and 32-byte entropy of two bytes repeated warns`() {
+        for (size in listOf(16, 32)) for (a in 0..255) for (b in 0..255) {
+            val e = ByteArray(size) { (if (it % 2 == 0) a else b).toByte() }
+            assertNotNull("$size: $a $b", KnownSeeds.warning(e))
         }
+    }
+
+    @Test
+    fun `four-byte and eight-byte periodic entropies warn for every BIP-39 size`() {
+        val random = Random(48)
+        for (period in listOf(4, 8)) for (size in listOf(16, 20, 24, 28, 32)) {
+            repeat(50) {
+                val base = ByteArray(period).also(random::nextBytes)
+                val e = ByteArray(size) { base[it % period] }
+                assertNotNull("period=$period size=$size", KnownSeeds.warning(e))
+            }
+        }
+        // Specific 4-byte and 8-byte periodic seeds with all distinct words hit Warning.PATTERN
+        val p4 = byteArrayOf(0x12, 0x34, 0x56, 0x78)
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(ByteArray(16) { p4[it % 4] }))
+        val p8 = byteArrayOf(0x12, 0x34, 0x56, 0x78, 0x9a.toByte(), 0xbc.toByte(), 0xde.toByte(), 0xf0.toByte())
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(ByteArray(16) { p8[it % 8] }))
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(ByteArray(32) { p8[it % 8] }))
+        // Flipping one byte breaks the period: no warning
+        val almost = ByteArray(16) { p8[it % 8] }.also { it[15] = (it[15].toInt() xor 1).toByte() }
+        assertNull(KnownSeeds.warning(almost))
+    }
+
+    @Test
+    fun `arithmetic byte sequences warn as PATTERN and near-misses do not`() {
+        val counting16 = ByteArray(16) { it.toByte() }
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(counting16))
+        val counting32 = ByteArray(32) { it.toByte() }
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(counting32))
+        val descending = ByteArray(16) { (0xFF - it).toByte() }
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(descending))
+        val wrapAround = ByteArray(16) { (0xF8 + it).toByte() }
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(wrapAround))
+        val stride3 = ByteArray(16) { (5 + it * 3).toByte() }
+        assertEquals(Warning.PATTERN, KnownSeeds.warning(stride3))
+        // Breaking the last step removes the warning
+        val almostCounting = counting16.copyOf().also { it[15] = 0x10 }
+        assertNull(KnownSeeds.warning(almostCounting))
+    }
+
+    @Test
+    fun `non-pattern weak seeds from the review table do not warn (documented scope)`() {
+        // ASCII text and SHA-256 of a common word are outside the structural rules
+        assertNull(KnownSeeds.warning("password12345678".toByteArray(Charsets.US_ASCII)))
+        val brainwallet = MessageDigest.getInstance("SHA-256").digest("password".toByteArray(Charsets.US_ASCII))
+        assertNull(KnownSeeds.warning(brainwallet))
     }
 
     /** A seed of [count] words with exactly [distinct] different ones, its last word from lastWords. */

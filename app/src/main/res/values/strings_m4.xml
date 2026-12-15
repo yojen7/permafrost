@@ -4,4 +4,5 @@
 <resources>
     <string name="seed_known">This is a published example seed. Anyone can find it and take coins sent to it: use it only for tests.</string>
     <string name="seed_repeats">This seed repeats words far more than a randomly made one does. It may be easy to guess: use it only for tests.</string>
+    <string name="seed_pattern">This seed\'s bytes follow a simple repeating or counting pattern. It may be easy to guess: use it only for tests.</string>
 </resources>

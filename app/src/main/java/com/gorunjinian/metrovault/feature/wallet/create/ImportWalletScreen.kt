@@ -141,6 +141,7 @@ class ImportWalletScreen(
                 !state.isMnemonicValid -> R.string.import_seed_invalid
                 state.seedWarning == KnownSeeds.Warning.KNOWN -> R.string.seed_known
                 state.seedWarning == KnownSeeds.Warning.REPEATS -> R.string.seed_repeats
+                state.seedWarning == KnownSeeds.Warning.PATTERN -> R.string.seed_pattern
                 else -> null
             }
             if (seedSays != null) seedError.setText(seedSays)

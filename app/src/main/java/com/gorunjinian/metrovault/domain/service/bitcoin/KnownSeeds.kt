@@ -1,17 +1,29 @@
 package com.gorunjinian.metrovault.domain.service.bitcoin
 
 /**
- * Whether a seed is one nobody should keep coins on: a published example, or one whose words repeat
- * far more than a randomly made seed's do. Said, never enforced: the import goes on either way.
+ * Whether a seed is one nobody should keep coins on: a published example, one whose words repeat
+ * far more than a randomly made seed's do, or one whose entropy follows a simple repeating or
+ * arithmetic byte pattern. Said, never enforced: the import goes on either way. Absence of a
+ * warning says nothing about how the seed was made (for example, ASCII text or a hash of a word
+ * will not trigger a warning).
  *
  * - [Warning.KNOWN]: the entropy is on [LIST], byte for byte.
  * - [Warning.REPEATS]: at most ⌊3n/4⌋ different words in n (9 of 12, 18 of 24). A random seed does
  *   that with probability 2.6 × 10⁻⁶ at 12 words and 1.2 × 10⁻⁹ at 24; every entropy that is one
  *   byte repeated (16 or 32 bytes), and every 32-byte one that is two bytes repeated, does it.
+ * - [Warning.PATTERN]: the entropy repeats with a period of 1, 2, 4 or 8 bytes, or its bytes form
+ *   an arithmetic sequence modulo 256. False-warning odds for uniform L-byte entropy
+ *   (L ∈ {16, 20, 24, 28, 32}):
+ *   - periods 1, 2, 4 are subsets of period 8, so the periodic union has 256⁸ = 2⁶⁴ entropies:
+ *     probability 2⁶⁴ / 2⁸ᴸ = 2⁻⁽⁸ᴸ⁻⁶⁴⁾ (2⁻⁶⁴ ≈ 5.42 × 10⁻²⁰ at 16 bytes; 2⁻¹⁹² ≈ 1.59 × 10⁻⁵⁸
+ *     at 32 bytes);
+ *   - arithmetic sequences (start, step) ∈ [0..255]² have 2¹⁶ = 65,536 entropies (63,488 outside
+ *     period 8): probability 2⁻¹¹² ≈ 1.93 × 10⁻³⁴ at 16 bytes (2⁻²⁴⁰ at 32 bytes);
+ *   - combined: (2⁶⁴ + 63,488) / 2⁸ᴸ ≈ 5.42 × 10⁻²⁰ at 16 bytes (negligible).
  */
 object KnownSeeds {
 
-    enum class Warning { KNOWN, REPEATS }
+    enum class Warning { KNOWN, REPEATS, PATTERN }
 
     /**
      * Published seeds, as entropy in hex. All public: comparing a seed with them tells nobody
@@ -67,11 +79,28 @@ object KnownSeeds {
     fun warning(entropy: ByteArray): Warning? {
         if (LIST.any { it.contentEquals(entropy) }) return Warning.KNOWN
         val indexes = Bip39Seed.indexes(entropy)
-        return try {
-            if (Bip39Seed.distinctWords(indexes) <= indexes.size * 3 / 4) Warning.REPEATS else null
+        val repeats = try {
+            Bip39Seed.distinctWords(indexes) <= indexes.size * 3 / 4
         } finally {
             indexes.fill(0)
         }
+        if (repeats) return Warning.REPEATS
+        if (isPeriodic(entropy) || isArithmetic(entropy)) return Warning.PATTERN
+        return null
+    }
+
+    private val PERIODS = intArrayOf(1, 2, 4, 8)
+
+    private fun isPeriodic(entropy: ByteArray): Boolean =
+        PERIODS.any { p -> entropy.size > p && (p until entropy.size).all { entropy[it] == entropy[it - p] } }
+
+    private fun isArithmetic(entropy: ByteArray): Boolean {
+        if (entropy.size < 2) return false
+        val step = (entropy[1].toInt() - entropy[0].toInt()) and 0xFF
+        for (i in 2 until entropy.size) {
+            if (((entropy[i].toInt() - entropy[i - 1].toInt()) and 0xFF) != step) return false
+        }
+        return true
     }
 
     /** How many entries [LIST] has: for the tests. */
