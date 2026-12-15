@@ -8,7 +8,7 @@ import io.github.yojen7.permafrost.domain.Wallet
  * - SecureMemoryManager for lifecycle-based memory wiping
  * - Wallet singleton
  */
-class MetroVaultApplication : Application() {
+class PermafrostApplication : Application() {
 
     lateinit var wallet: Wallet
         private set

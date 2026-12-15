@@ -30,7 +30,7 @@
     <!-- intentMatchingFlags: an intent that names the activity must still match its filter, and
          one with no action matches nothing: only the launcher's intent starts the app. -->
     <application
-        android:name=".app.MetroVaultApplication"
+        android:name=".app.PermafrostApplication"
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:dataExtractionRules="@xml/data_extraction_rules"
