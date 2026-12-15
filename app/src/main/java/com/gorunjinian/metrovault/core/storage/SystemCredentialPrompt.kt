@@ -6,6 +6,7 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import com.gorunjinian.metrovault.core.run.Dispatch
+import com.gorunjinian.metrovault.core.run.Dispatcher
 import com.gorunjinian.metrovault.core.run.suspendCancellable
 import com.gorunjinian.metrovault.core.run.withContext
 
@@ -27,6 +28,9 @@ object SystemCredentialPrompt : CredentialPrompt {
     // Ends the prompt showing, if any: cancels it and answers CANCELLED
     private var endShowing: (() -> Unit)? = null
 
+    /** Whether a prompt's cancel closure is currently registered (for tests). */
+    internal val hasShowing: Boolean get() = endShowing != null
+
     /** From the activity's onResume. */
     fun attach(activity: Activity) {
         this.activity = activity
@@ -43,52 +47,70 @@ object SystemCredentialPrompt : CredentialPrompt {
     }
 
     override suspend fun confirm(crypto: BiometricPrompt.CryptoObject?, subtitle: String?): CredentialPrompt.Result =
-        withContext(Dispatch.main) {
-            val host = activity ?: return@withContext CredentialPrompt.Result.CANCELLED
-            suspendCancellable { cont ->
-                val signal = CancellationSignal()
-                var ended = false
-                fun end(result: CredentialPrompt.Result) {
-                    if (ended) return
-                    ended = true
-                    endShowing = null
-                    if (cont.isActive) cont.resume(result)
-                }
-                endShowing = {
-                    signal.cancel()
-                    end(CredentialPrompt.Result.CANCELLED)
-                }
-                cont.invokeOnCancellation { signal.cancel() }
-                val callback = object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) =
-                        end(CredentialPrompt.Result.CONFIRMED)
+        confirmWith(Dispatch.main) { host, end ->
+            val signal = CancellationSignal()
+            val callback = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) =
+                    end(CredentialPrompt.Result.CONFIRMED)
 
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) = end(
-                        when (errorCode) {
-                            BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
-                            BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
-                            BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT -> CredentialPrompt.Result.CANCELLED
-                            BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT,
-                            BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT -> CredentialPrompt.Result.LOCKED_OUT
-                            else -> CredentialPrompt.Result.FAILED
-                        }
-                    )
-                }
-                try {
-                    // Device credential only, so no negative button may be set
-                    val builder = BiometricPrompt.Builder(host)
-                        .setTitle(TITLE)
-                        .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                    if (subtitle != null) builder.setSubtitle(subtitle)
-                    val prompt = builder.build()
-                    if (crypto != null) {
-                        prompt.authenticate(crypto, signal, host.mainExecutor, callback)
-                    } else {
-                        prompt.authenticate(signal, host.mainExecutor, callback)
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) = end(
+                    when (errorCode) {
+                        BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
+                        BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
+                        BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT -> CredentialPrompt.Result.CANCELLED
+                        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT,
+                        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT -> CredentialPrompt.Result.LOCKED_OUT
+                        else -> CredentialPrompt.Result.FAILED
                     }
-                } catch (e: Exception) {
-                    end(CredentialPrompt.Result.FAILED)
-                }
+                )
+            }
+            // Device credential only, so no negative button may be set
+            val builder = BiometricPrompt.Builder(host)
+                .setTitle(TITLE)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            if (subtitle != null) builder.setSubtitle(subtitle)
+            val prompt = builder.build()
+            if (crypto != null) {
+                prompt.authenticate(crypto, signal, host.mainExecutor, callback)
+            } else {
+                prompt.authenticate(signal, host.mainExecutor, callback)
+            }
+            signal::cancel
+        }
+
+    internal suspend fun confirmWith(
+        dispatcher: Dispatcher,
+        show: (host: Activity, end: (CredentialPrompt.Result) -> Unit) -> () -> Unit,
+    ): CredentialPrompt.Result = withContext(dispatcher) {
+        val host = activity ?: return@withContext CredentialPrompt.Result.CANCELLED
+        suspendCancellable { cont ->
+            var ended = false
+            var cancelSignal: (() -> Unit)? = null
+            lateinit var mine: () -> Unit
+            fun end(result: CredentialPrompt.Result) {
+                if (ended) return
+                ended = true
+                if (endShowing === mine) endShowing = null
+                if (cont.isActive) cont.resume(result)
+            }
+            mine = {
+                cancelSignal?.invoke()
+                end(CredentialPrompt.Result.CANCELLED)
+            }
+            if (!cont.isActive) return@suspendCancellable
+            endShowing = mine
+            cont.invokeOnCancellation {
+                if (endShowing === mine) endShowing = null
+                cancelSignal?.invoke()
+            }
+            if (!cont.isActive) return@suspendCancellable
+            try {
+                val cancel = show(host, ::end)
+                cancelSignal = cancel
+                if (!cont.isActive && !ended) cancel()
+            } catch (e: Exception) {
+                end(CredentialPrompt.Result.FAILED)
             }
         }
+    }
 }
