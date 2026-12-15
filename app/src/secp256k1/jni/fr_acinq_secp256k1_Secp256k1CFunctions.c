@@ -203,7 +203,10 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1co
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseed32, seed32, "seed")) return 0;
+    if (!get_bytes32(penv, jseed32, seed32, "seed")) {
+        wipe(seed32, sizeof(seed32));
+        return 0;
+    }
     result = secp256k1_context_randomize(ctx, seed32);
     wipe(seed32, sizeof(seed32));
     return result;
@@ -221,7 +224,10 @@ JNIEXPORT jint JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256k1_1ec
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return 0;
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) {
+        wipe(seckey, sizeof(seckey));
+        return 0;
+    }
     result = secp256k1_ec_seckey_verify(ctx, seckey);
     wipe(seckey, sizeof(seckey));
     return result;
@@ -263,7 +269,10 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     size_t len;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) {
+        wipe(seckey, sizeof(seckey));
+        return NULL;
+    }
     result = secp256k1_ec_pubkey_create(ctx, &pub, seckey);
     wipe(seckey, sizeof(seckey));
     CHECKRESULT(!result, "secp256k1_ec_pubkey_create failed");
@@ -290,12 +299,20 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
     if (!get_bytes32(penv, jmsg, msg, "message")) return NULL;
     if (jndata != NULL) {
-        if (!get_bytes32(penv, jndata, ndata, "auxiliary data")) return NULL;
+        if (!get_bytes32(penv, jndata, ndata, "auxiliary data")) {
+            wipe(ndata, sizeof(ndata));
+            return NULL;
+        }
     }
-    if (!get_bytes32(penv, jseckey, seckey, "secret key")) return NULL;
+    if (!get_bytes32(penv, jseckey, seckey, "secret key")) {
+        wipe(seckey, sizeof(seckey));
+        wipe(ndata, sizeof(ndata));
+        return NULL;
+    }
 
     result = secp256k1_ecdsa_sign(ctx, &signature, msg, seckey, NULL, jndata != NULL ? ndata : NULL);
     wipe(seckey, sizeof(seckey));
+    wipe(ndata, sizeof(ndata));
     CHECKRESULT(!result, "secp256k1_ecdsa_sign failed");
 
     result = secp256k1_ecdsa_signature_serialize_compact(ctx, sig, &signature);
@@ -372,8 +389,12 @@ JNIEXPORT jbyteArray JNICALL Java_fr_acinq_secp256k1_Secp256k1CFunctions_secp256
     int result = 0;
 
     CHECKRESULT(ctx == NULL, "secp256k1 context cannot be null");
-    if (!get_bytes32(penv, jtweak, tweak, "tweak")) return NULL;
+    if (!get_bytes32(penv, jtweak, tweak, "tweak")) {
+        wipe(tweak, sizeof(tweak));
+        return NULL;
+    }
     if (!get_bytes32(penv, jseckey, seckey, "secret key")) {
+        wipe(seckey, sizeof(seckey));
         wipe(tweak, sizeof(tweak));
         return NULL;
     }
