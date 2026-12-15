@@ -81,6 +81,9 @@ class BitcoinService {
         } catch (e: Exception) {
             master.wipe()
             null
+        } catch (e: Throwable) {
+            master.wipe()
+            throw e
         }
     }
 

@@ -1,5 +1,8 @@
 package com.gorunjinian.metrovault.data.repository
 
+import com.gorunjinian.metrovault.core.run.CrashRule
+import com.gorunjinian.metrovault.core.run.Scope
+import com.gorunjinian.metrovault.core.run.TestLoop
 import com.gorunjinian.metrovault.core.run.runBlocking
 import com.gorunjinian.metrovault.core.storage.ChangeResult
 import com.gorunjinian.metrovault.core.storage.Sessions
@@ -8,14 +11,19 @@ import com.gorunjinian.metrovault.testdata.TestEntropy
 import com.gorunjinian.metrovault.core.storage.VaultSession
 import com.gorunjinian.metrovault.data.model.DerivationPaths
 import com.gorunjinian.metrovault.data.model.WalletMetadata
+import com.gorunjinian.metrovault.data.model.WalletState
 import com.gorunjinian.metrovault.domain.Wallet
+import com.gorunjinian.metrovault.domain.manager.PassphraseManager
 import com.gorunjinian.metrovault.domain.manager.WalletCreationManager
 import com.gorunjinian.metrovault.domain.service.bitcoin.BitcoinService
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * Opening a wallet derives its keys from the session's record, and the session can end meanwhile
@@ -24,6 +32,9 @@ import org.junit.Test
  * must a wallet list read across it.
  */
 class LateWalletLoadTest {
+
+    @get:Rule
+    val crashes = CrashRule()
 
     private val bitcoin = BitcoinService()
     private val stored = WalletCreationManager.buildWallet(
@@ -101,5 +112,49 @@ class LateWalletLoadTest {
         val (_, wallet, _) = opened()
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
         assertNotNull(wallet.getActiveWalletState())
+    }
+
+    @Test
+    fun `emergencyWipe after loadWalletFull finishes but before openWallet resumes discards the load`() {
+        val (_, wallet, _) = opened()
+        val loop = TestLoop()
+        var openedResult: Boolean? = null
+        Scope(loop).launch {
+            openedResult = wallet.openWallet(stored.metadata.id, showLoading = false)
+        }
+        // Starts openWallet and dispatches loadWalletFull to Dispatch.background
+        loop.runUntilIdle()
+        // Wait until loadWalletFull finishes on the pool and posts openWallet's resumption to loop
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (loop.readyCount == 0 && System.nanoTime() < deadline) Thread.sleep(5)
+        assertTrue("loadWalletFull finished and queued resumption", loop.readyCount > 0)
+
+        // SecureMemoryManager / onPause calls emergencyWipe before openWallet resumes on main
+        wallet.emergencyWipe()
+        loop.runUntilIdle()
+
+        assertFalse("interrupted load must be discarded, not reported as open", openedResult!!)
+        assertNull(wallet.getActiveWalletId())
+        assertNull(wallet.getActiveWalletState())
+    }
+
+    @Test
+    fun `a displaced WalletState in loadWalletFull has its master key zeroed`() {
+        val sessions = Sessions()
+        val session = Session(sessions, stored)
+        assertTrue(sessions.open(session, sessions.generation()))
+        val states = ConcurrentHashMap<String, WalletState>()
+        val list = WalletListStore()
+        val repo = WalletRepository(sessions, bitcoin, PassphraseManager(sessions, bitcoin), states, list)
+
+        val first = runBlocking { repo.loadWalletFull(stored.metadata.id) }
+        assertTrue(first.first)
+        val firstKey = first.second!!.getMasterPrivateKey()!!
+
+        // A second load for the same id replaces the entry and must wipe the displaced state's key
+        val second = runBlocking { repo.loadWalletFull(stored.metadata.id) }
+        assertTrue(second.first)
+        assertTrue(firstKey.secretkeybytes.toByteArray().all { it == 0.toByte() })
+        assertTrue(firstKey.chaincode.toByteArray().all { it == 0.toByte() })
     }
 }

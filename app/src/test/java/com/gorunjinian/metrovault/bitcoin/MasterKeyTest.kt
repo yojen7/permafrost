@@ -11,10 +11,12 @@ import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.PrivateKey
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.util.Random
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -111,5 +113,45 @@ class MasterKeyTest {
             val expected = mac.doFinal(data)
             assertArrayEquals("keySize=$size", expected, KeyDerivation.hmacSha512(key, data))
         }
+    }
+
+    @Test
+    fun `DerivedWalletKeys wipe zeroes master key and toString hides key material`() {
+        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
+        val secretHex = keys.masterPrivateKey.secretkeybytes.toHex()
+        val chainHex = keys.masterPrivateKey.chaincode.toHex()
+        assertFalse(keys.toString().contains(secretHex, ignoreCase = true))
+        assertFalse(keys.toString().contains(chainHex, ignoreCase = true))
+        assertFalse(keys.master.toString().contains(secretHex, ignoreCase = true))
+        assertFalse(keys.master.toString().contains(chainHex, ignoreCase = true))
+
+        val key = keys.masterPrivateKey
+        keys.wipe()
+        assertTrue(key.secretkeybytes.toByteArray().zeroed())
+        assertTrue(key.chaincode.toByteArray().zeroed())
+    }
+
+    @Test
+    fun `app source never formats or calls toString on an ExtendedPrivateKey`() {
+        val root = File("src/main/java/com/gorunjinian/metrovault")
+        assertTrue("run from app project dir: ${root.absolutePath}", root.isDirectory)
+        val keyFormat = Regex("""\$\{?\s*(?:masterPrivateKey|master\.key)\b|\b(?:masterPrivateKey|master\.key)\s*\.toString\s*\(""")
+        val extKeyToString = Regex("""\bExtendedPrivateKey\b[^\n]*\.toString\s*\(""")
+        val hits = ArrayList<String>()
+        for (file in root.walkTopDown().filter { it.isFile && it.extension == "kt" }) {
+            val rel = file.relativeTo(root).invariantSeparatorsPath
+            val lines = file.readLines()
+            val mentionsExtKey = lines.any { it.contains("ExtendedPrivateKey") }
+            lines.forEachIndexed { idx, raw ->
+                val line = raw.substringBefore("//")
+                if (keyFormat.containsMatchIn(line) || extKeyToString.containsMatchIn(line)) {
+                    hits += "$rel:${idx + 1}: ${line.trim()}"
+                }
+                if (mentionsExtKey && Regex("""\$\{?\s*master\b|\bmaster\s*\.toString\s*\(""").containsMatchIn(line)) {
+                    hits += "$rel:${idx + 1}: ${line.trim()}"
+                }
+            }
+        }
+        assertEquals("ExtendedPrivateKey must never be string-formatted or printed", emptyList<String>(), hits)
     }
 }

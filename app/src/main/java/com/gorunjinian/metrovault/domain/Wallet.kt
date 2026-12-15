@@ -184,11 +184,17 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         if (showLoading) _isLoading.value = true
 
         return try {
-            val [success, _] = walletRepository.loadWalletFull(walletId)
-            if (success) {
+            val result = walletRepository.loadWalletFull(walletId)
+            val loaded = result.second
+            if (result.first && loaded != null && walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
                 activeWalletId = walletId
+                // Re-check in case emergencyWipe ran concurrently after loadWalletFull returned
+                if (walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
+                    return true
+                }
+                activeWalletId = null
             }
-            success
+            false
         } finally {
             if (showLoading) _isLoading.value = false
         }

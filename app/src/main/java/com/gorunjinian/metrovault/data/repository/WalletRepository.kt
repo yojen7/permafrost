@@ -74,31 +74,39 @@ class WalletRepository(
                     seed.fill(0)
                 } ?: return@withContext Pair(false, null)
 
-                // The seed must be this wallet's: another one would show another wallet's keys
-                // and addresses under this wallet's name
-                if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
-                    walletResult.master.wipe()
-                    return@withContext Pair(false, null)
-                }
+                var handedOver = false
+                try {
+                    // The seed must be this wallet's: another one would show another wallet's keys
+                    // and addresses under this wallet's name
+                    if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
+                        return@withContext Pair(false, null)
+                    }
+                    if (!session.isOpen) {
+                        return@withContext Pair(false, null)
+                    }
 
-                val walletState = WalletState(
-                    name = metadata.name,
-                    derivationPath = derivationPath,
-                    fingerprint = walletResult.fingerprint,
-                    master = walletResult.master,
-                    accountPublicKey = walletResult.accountPublicKey
-                )
+                    val walletState = WalletState(
+                        name = metadata.name,
+                        derivationPath = derivationPath,
+                        fingerprint = walletResult.fingerprint,
+                        master = walletResult.master,
+                        accountPublicKey = walletResult.accountPublicKey
+                    )
 
-                walletStates[walletId] = walletState
-                // The session can end while the wallet is derived. Its close comes before the close
-                // listeners that empty walletStates: a state kept after they ran sees it closed here,
-                // and goes
-                if (!session.isOpen) {
-                    walletStates.remove(walletId, walletState)
-                    walletState.wipe()
-                    return@withContext Pair(false, null)
+                    walletStates.put(walletId, walletState)?.wipe()
+                    handedOver = true
+                    // The session can end while the wallet is derived. Its close comes before the close
+                    // listeners that empty walletStates: a state kept after they ran sees it closed here,
+                    // and goes
+                    if (!session.isOpen) {
+                        walletStates.remove(walletId, walletState)
+                        walletState.wipe()
+                        return@withContext Pair(false, null)
+                    }
+                    Pair(true, walletState)
+                } finally {
+                    if (!handedOver) walletResult.wipe()
                 }
-                Pair(true, walletState)
             } catch (e: Exception) {
                 Pair(false, null)
             }
@@ -149,8 +157,7 @@ class WalletRepository(
      * Clears active wallet if this was the active wallet.
      */
     fun unloadWallet(walletId: String) {
-        walletStates[walletId]?.wipe()
-        walletStates.remove(walletId)
+        walletStates.remove(walletId)?.wipe()
     }
 
     /**
