@@ -19,6 +19,7 @@ package fr.acinq.bitcoin
 
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import com.gorunjinian.metrovault.vendortest.kotlintest.assertFailsWith
 
 class Base58TestsCommon {
     @Test
@@ -27,5 +28,11 @@ class Base58TestsCommon {
         assertEquals("1", Base58.encode(ByteArray(1)))
         assertEquals("1111111", Base58.encode(ByteArray(7)))
         assertEquals("", Base58.encode(ByteArray(0)))
+    }
+
+    @Test
+    fun `invalid characters have one error type`() {
+        assertFailsWith<IllegalArgumentException> { Base58.decode("0") }
+        assertFailsWith<IllegalArgumentException> { Base58.decode("\u0100") }
     }
 }

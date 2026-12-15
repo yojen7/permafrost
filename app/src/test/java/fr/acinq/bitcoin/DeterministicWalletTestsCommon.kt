@@ -346,6 +346,20 @@ class DeterministicWalletTestsCommon {
     }
 
     @Test
+    fun `extended key depth is bounded to one byte`() {
+        val privateAt255 = DeterministicWallet.ExtendedPrivateKey(ByteVector32.One, ByteVector32.One, 255, KeyPath.empty, 0L)
+        val publicAt255 = DeterministicWallet.ExtendedPublicKey(PublicKey.Generator.value, ByteVector32.One, 255, KeyPath.empty, 0L)
+        assertFails { privateAt255.derivePrivateKey(0) }
+        assertFails { publicAt255.derivePublicKey(0) }
+        listOf(-1, 256).forEach { depth ->
+            assertFails { DeterministicWallet.ExtendedPrivateKey(ByteVector32.One, ByteVector32.One, depth, KeyPath.empty, 0L) }
+            assertFails { DeterministicWallet.ExtendedPublicKey(PublicKey.Generator.value, ByteVector32.One, depth, KeyPath.empty, 0L) }
+        }
+        val at254 = DeterministicWallet.ExtendedPrivateKey(ByteVector32.One, ByteVector32.One, 254, KeyPath.empty, 0L)
+        assertEquals(255, at254.derivePrivateKey(0).depth)
+    }
+
+    @Test
     fun `toString does not leak xpriv`() {
         val m = generate(ByteVector("000102030405060708090a0b0c0d0e0f"))
         assertEquals("<extended_private_key>", m.toString())

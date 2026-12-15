@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 
 package fr.acinq.bitcoin
 
@@ -136,7 +137,9 @@ public open class ByteVector(internal val bytes: ByteArray, internal val offset:
 public class ByteVector32(bytes: ByteArray, offset: Int) : ByteVector(bytes, offset, 32) {
     public constructor(bytes: ByteArray) : this(bytes, 0)
     public constructor(input: String) : this(Hex.decode(input), 0)
-    public constructor(input: ByteVector) : this(input.bytes, input.offset)
+    public constructor(input: ByteVector) : this(input.bytes, input.offset) {
+        require(input.size() == 32) { "input must contain exactly 32 bytes" }
+    }
 
     override fun update(i: Int, b: Byte): ByteVector32 = ByteVector32(super.update(i, b))
 
@@ -157,7 +160,9 @@ public class ByteVector32(bytes: ByteArray, offset: Int) : ByteVector(bytes, off
 public class ByteVector64(bytes: ByteArray, offset: Int) : ByteVector(bytes, offset, 64) {
     public constructor(bytes: ByteArray) : this(bytes, 0)
     public constructor(input: String) : this(Hex.decode(input), 0)
-    public constructor(input: ByteVector) : this(input.bytes, input.offset)
+    public constructor(input: ByteVector) : this(input.bytes, input.offset) {
+        require(input.size() == 64) { "input must contain exactly 64 bytes" }
+    }
 
     override fun update(i: Int, b: Byte): ByteVector64 = ByteVector64(super.update(i, b))
 

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 
 package fr.acinq.bitcoin
 
@@ -52,6 +53,7 @@ public object DeterministicWallet {
     ) {
         init {
             require(Crypto.isPrivKeyValid(secretkeybytes.toByteArray())) { "private key is invalid" }
+            require(depth in 0..255) { "depth must be between 0 and 255" }
             require(depth != 0 || parent == 0L) { "zero depth with non-zero parent fingerprint" }
             require(depth != 0 || path.lastChildNumber == 0L) { "zero depth with non-zero child number" }
         }
@@ -65,6 +67,7 @@ public object DeterministicWallet {
          * @return the derived private key at the specified index
          */
         public fun derivePrivateKey(index: Long): ExtendedPrivateKey {
+            require(depth < 255) { "cannot derive a key beyond depth 255" }
             require(isValidChildNumber(index)) { "child number must be between 0 and 2^32 - 1" }
             val I = if (isHardened(index)) {
                 val data = arrayOf(0.toByte()).toByteArray() + secretkeybytes.toByteArray() + Pack.writeInt32BE(index.toInt())
@@ -147,6 +150,7 @@ public object DeterministicWallet {
         init {
             require(publickeybytes.size() == 33)
             require(Crypto.isPubKeyValid(publickeybytes.toByteArray())) { "public key is invalid" }
+            require(depth in 0..255) { "depth must be between 0 and 255" }
             require(depth != 0 || parent == 0L) { "zero depth with non-zero parent fingerprint" }
             require(depth != 0 || path.lastChildNumber == 0L) { "zero depth with non-zero child number" }
         }
@@ -158,6 +162,7 @@ public object DeterministicWallet {
          * @return the derived public key at the specified index
          */
         public fun derivePublicKey(index: Long): ExtendedPublicKey {
+            require(depth < 255) { "cannot derive a key beyond depth 255" }
             require(isValidChildNumber(index)) { "child number must be between 0 and 2^32 - 1" }
             require(!isHardened(index)) { "Cannot derive public keys from public hardened keys" }
 

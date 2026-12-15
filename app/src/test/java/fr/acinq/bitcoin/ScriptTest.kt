@@ -798,8 +798,11 @@ public object ScriptTest {
                         val lax = Crypto.decodeSignatureLax(sigBytes1)
                         // signature is normalized here, but high-S correctness has already been checked
                         val normalized = Secp256k1.signatureNormalize(lax.toByteArray()).first.byteVector64()
-                        val pub = PublicKey.parse(pubKey)
-                        val result = Crypto.verifySignature(hash, normalized, pub)
+                        val result = try {
+                            Secp256k1.verify(normalized.toByteArray(), hash, pubKey)
+                        } catch (_: Exception) {
+                            false
+                        }
                         result
                     }
                 }

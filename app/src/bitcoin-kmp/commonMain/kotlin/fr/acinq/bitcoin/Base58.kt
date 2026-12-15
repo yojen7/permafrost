@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 
 package fr.acinq.bitcoin
 
@@ -116,7 +117,9 @@ public object Base58 {
         // Process the characters.
         while (psz < input.length && !input[psz].isWhitespace()) {
             // Decode base58 character
-            var carry = mapBase58[input[psz].code]
+            val code = input[psz].code
+            require(code < mapBase58.size)
+            var carry = mapBase58[code]
             require(carry != -1)
             var i = 0
             var it = b256.size - 1

@@ -121,6 +121,22 @@ class CryptoTestsCommon {
     }
 
     @Test
+    fun `public key parsing refuses invalid lengths and prefixes`() {
+        val compressed = PrivateKey.fromHex("18E14A7B6A307F426A94F8114701E7C8E774E7F9A47E2C2035DB29A206321725").publicKey().value.toByteArray()
+        val uncompressed = PrivateKey.fromHex("18E14A7B6A307F426A94F8114701E7C8E774E7F9A47E2C2035DB29A206321725").publicKey().toUncompressedBin()
+        listOf(ByteArray(0), ByteArray(10), compressed + 1, uncompressed + 1).forEach { input ->
+            assertFails { PublicKey.parse(input) }
+            assertFails { PublicKey.compress(input) }
+        }
+        listOf(compressed.copyOf().also { it[0] = 4 }, uncompressed.copyOf().also { it[0] = 5 }).forEach { input ->
+            assertFails { PublicKey.parse(input) }
+            assertFails { PublicKey.compress(input) }
+        }
+        assertContentEquals(compressed, PublicKey.compress(compressed))
+        assertContentEquals(compressed, PublicKey.compress(uncompressed))
+    }
+
+    @Test
     fun `create invalid public key`() {
         val privateKey = PrivateKey.fromHex("BCF69F7AFF3273B864F9DD76896FACE8E3D3CF69A133585C8177816F14FC9B55")
         val publicKey = privateKey.publicKey()

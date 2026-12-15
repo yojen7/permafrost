@@ -4,6 +4,7 @@ package fr.acinq.bitcoin
 import fr.acinq.secp256k1.Hex
 import com.gorunjinian.metrovault.vendortest.kotlintest.Test
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertEquals
+import com.gorunjinian.metrovault.vendortest.kotlintest.assertContentEquals
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertFails
 import com.gorunjinian.metrovault.vendortest.kotlintest.assertFailsWith
 
@@ -119,16 +120,27 @@ class ByteVectorTestsCommon {
     @Test
     fun `to byteVector32 and byteVector64`() {
         val v1 = ByteVector.fromHex("000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000000")
-        assertEquals(ByteVector32(v1).toHex(), "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
-        assertEquals(ByteVector32(v1).reversed().toHex(), "0f0e0d0c0b0a090807060504030201000f0e0d0c0b0a09080706050403020100")
-        assertEquals(ByteVector32(v1.reversed()).toHex(), "0000000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a09080706050403")
-        assertEquals(ByteVector32(v1).update(5, 0x00).toHex(), "000102030400060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
+        assertEquals(ByteVector32(v1.take(32)).toHex(), "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
+        assertEquals(ByteVector32(v1.take(32)).reversed().toHex(), "0f0e0d0c0b0a090807060504030201000f0e0d0c0b0a09080706050403020100")
+        assertEquals(ByteVector32(v1.reversed().take(32)).toHex(), "0000000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a09080706050403")
+        assertEquals(ByteVector32(v1.take(32)).update(5, 0x00).toHex(), "000102030400060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
 
         val v2 = ByteVector.fromHex("000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f00000000")
-        assertEquals(ByteVector64(v2).toHex(), "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
-        assertEquals(ByteVector64(v2.reversed()).toHex(), "000000000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504")
-        assertEquals(ByteVector64(v2).reversed().toHex(), "0f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a09080706050403020100")
-        assertEquals(ByteVector64(v2).update(5, 0x00).toHex(), "000102030400060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
+        assertEquals(ByteVector64(v2.take(64)).toHex(), "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
+        assertEquals(ByteVector64(v2.reversed().take(64)).toHex(), "000000000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504")
+        assertEquals(ByteVector64(v2.take(64)).reversed().toHex(), "0f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a090807060504030201000f0e0d0c0b0a09080706050403020100")
+        assertEquals(ByteVector64(v2.take(64)).update(5, 0x00).toHex(), "000102030400060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f")
+    }
+
+    @Test
+    fun `fixed size views require the exact logical input size`() {
+        val bytes = ByteArray(64) { it.toByte() }
+        assertFails { ByteVector32(ByteVector(bytes).take(10)) }
+        assertFails { ByteVector32(ByteVector(bytes)) }
+        assertFails { ByteVector64(ByteVector(bytes).take(10)) }
+        assertFails { ByteVector64(ByteVector(bytes + 1)) }
+        assertContentEquals(bytes.copyOfRange(2, 34), ByteVector32(ByteVector(bytes).slice(2, 34)).toByteArray())
+        assertContentEquals(bytes, ByteVector64(ByteVector(bytes)).toByteArray())
     }
 
 }

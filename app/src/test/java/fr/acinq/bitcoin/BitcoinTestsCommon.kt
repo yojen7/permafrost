@@ -165,6 +165,14 @@ class BitcoinTestsCommon {
     }
 
     @Test
+    fun `malformed addresses return failures`() {
+        listOf("not an address", "\u0100").forEach { address ->
+            assertEquals(BitcoinError.InvalidAddress, addressToPublicKeyScript(Block.LivenetGenesisBlock.hash, address).left)
+        }
+        assertEquals(BitcoinError.InvalidScript, addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, byteArrayOf(0x4c)).left)
+    }
+
+    @Test
     fun `check Chain objects`() {
         assertEquals(Block.RegtestGenesisBlock.hash, Chain.Regtest.chainHash)
         assertEquals(Block.SignetGenesisBlock.hash, Chain.Signet.chainHash)

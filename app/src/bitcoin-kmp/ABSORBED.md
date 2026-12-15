@@ -12,12 +12,12 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 
 | Local path (relative to `app/`) | Upstream v0.34.1 path | Status | Upstream blob |
 |---|---|---|---|
-| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Base58.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Base58.kt` | unchanged | b6178e425a196487545bdd625ebbfed7fa25dd4c |
+| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Base58.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Base58.kt` | pruned | b6178e425a196487545bdd625ebbfed7fa25dd4c |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Bech32.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Bech32.kt` | unchanged | 10b63468453d0fa7dce278f2e164b0a9526ca3af |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Bitcoin.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Bitcoin.kt` | pruned | 4b9ded3683337f95904ad19034a56755bb0cd4ce |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Block.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Block.kt` | rewritten | 9d0638ee733480c2734a55e46f23d2d7d3604c3d |
-| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/BtcSerializer.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/BtcSerializer.kt` | unchanged | 335e603cbf6acb15cc6cedeecab9fd4423633484 |
-| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/ByteVector.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/ByteVector.kt` | unchanged | 84a084b9401eaa031569f3d0307ab977269f3bca |
+| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/BtcSerializer.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/BtcSerializer.kt` | pruned | 335e603cbf6acb15cc6cedeecab9fd4423633484 |
+| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/ByteVector.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/ByteVector.kt` | pruned | 84a084b9401eaa031569f3d0307ab977269f3bca |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/Digest.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Digest.kt` | rewritten | 14c2de0977a525a0a9a476e6f3ddbaee82f32dc3 |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/HMac.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/HMac.kt` | unchanged | ad8feca94f5796d8ee43df3e0d8962bfc50339cd |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/Pack.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Pack.kt` | unchanged | d133fbcb51f5beb55d3f958de4b0fdbdf328c426 |
@@ -25,7 +25,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/crypto/Ripemd160.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/crypto/Ripemd160.kt` | unchanged | 25e98db7f20f1980fc7f1bca5762f30d1f3830d2 |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Crypto.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Crypto.kt` | pruned | 18b322f4c6794d5d007cf6989cc2330582a92110 |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/Descriptor.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/Descriptor.kt` | pruned | 5a1a52310fe38240cf674706b2c23daa3f3a065f |
-| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt` | unchanged | 72d873155ca2377599c7a76a27ac15df7561459f |
+| `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt` | pruned | 72d873155ca2377599c7a76a27ac15df7561459f |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/io/ByteArrayInput.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/io/ByteArrayInput.kt` | unchanged | 04716db56f7c24662940a520c372682adb533e1d |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/io/ByteArrayOutput.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/io/ByteArrayOutput.kt` | unchanged | cbab812f0e9dff575bb2df9ac5a0b05ad533f35a |
 | `src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/io/Input.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/io/Input.kt` | unchanged | 1c94479fb62901de1d8b958080b5bf860973bf78 |

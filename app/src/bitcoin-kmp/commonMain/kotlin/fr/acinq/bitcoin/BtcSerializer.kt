@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 
 package fr.acinq.bitcoin
 
@@ -205,21 +206,6 @@ public abstract class BtcSerializer<T> {
 
         @JvmStatic
         public fun writeBytes(input: ByteVector32, out: Output): Unit = out.write(input.bytes, input.offset, input.size())
-
-        @JvmStatic
-        public fun varstring(input: Input): String {
-            val length = varint(input)
-            require(length <= Int.MAX_VALUE.toULong()) { "varstring length $length exceeds maximum" }
-            val bytes = bytes(input, length.toInt())
-            val chars = bytes.map { it.toInt().toChar() }.toCharArray()
-            return chars.concatToString()
-        }
-
-        @JvmStatic
-        public fun writeVarstring(input: String, out: Output) {
-            writeVarint(input.length, out)
-            writeBytes(input.encodeToByteArray(), out)
-        }
 
         @JvmStatic
         public fun hash(input: Input): ByteArray = bytes(input, 32) // a hash is always 256 bits

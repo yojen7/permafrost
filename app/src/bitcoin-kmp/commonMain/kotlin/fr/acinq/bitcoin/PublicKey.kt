@@ -104,13 +104,12 @@ public data class PublicKey(@JvmField val value: ByteVector) {
         public fun parse(pub: ByteArray): PublicKey = PublicKey(compress(pub))
 
         @JvmStatic
-        public fun compress(pub: ByteArray): ByteArray = when {
-            Crypto.isPubKeyCompressed(pub) -> pub
-            else -> {
-                val compressed = pub.copyOf(33)
-                compressed[0] = if (pub.last() % 2 == 0) 2.toByte() else 3.toByte()
-                compressed
-            }
+        public fun compress(pub: ByteArray): ByteArray {
+            require(Crypto.isPubKeyCompressedOrUncompressed(pub)) { "public key must be 33-byte compressed or 65-byte uncompressed input" }
+            if (Crypto.isPubKeyCompressed(pub)) return pub
+            val compressed = pub.copyOf(33)
+            compressed[0] = if (pub.last() % 2 == 0) 2.toByte() else 3.toByte()
+            return compressed
         }
 
         @JvmStatic
