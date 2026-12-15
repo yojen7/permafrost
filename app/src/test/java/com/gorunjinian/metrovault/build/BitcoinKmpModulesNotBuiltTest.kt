@@ -9,18 +9,16 @@ import org.junit.runner.Request
 import java.io.File
 
 /**
- * bitcoin-kmp's own tests are ported whole (BitcoinKmpTreeTest), and some of them reach a
- * libsecp256k1 module Permafrost does not build: ECDH, public key recovery, Schnorr signatures
- * and MuSig, whose wrapper methods throw [Secp256k1Exception] (fr.acinq.secp256k1's
- * ModulesNotBuiltTest). Those tests are listed in `src/test/bitcoin-kmp-not-built.tsv`, and the
- * build leaves them out of the ordinary run. Here each one is run all the same, and must end the
- * way the list says. So none of them is dropped, none can pass or fail for an unknown reason, and
- * a module that came back, or a test that stopped reaching one, would show here.
+ * The kept bitcoin-kmp tests reach libsecp256k1 modules Permafrost does not build: ECDH, public key
+ * recovery and Schnorr signatures, whose wrapper methods throw [Secp256k1Exception]
+ * (fr.acinq.secp256k1's ModulesNotBuiltTest). Those tests are listed in
+ * `src/test/bitcoin-kmp-not-built.tsv`, and the build leaves them out of the ordinary run. Here each
+ * one is run all the same, and must end the way the list says. So none is dropped silently, none can
+ * pass or fail for an unknown reason, and a module that came back, or a test that stopped reaching
+ * one, would show here.
  *
- * Which tests reach such a module was found by recording, in a build made for that only, every
- * call of a wrapper method of those modules with the test it came from, seven tests of native
- * functions removed as unreachable, and seven tests with fixed pre-grinding signatures: these 42
- * tests, and no other test of bitcoin-kmp's.
+ * The list also covers tests of native functions removed as unreachable and tests with fixed
+ * pre-grinding signatures.
  */
 class BitcoinKmpModulesNotBuiltTest {
 

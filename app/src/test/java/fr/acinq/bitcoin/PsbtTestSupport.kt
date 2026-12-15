@@ -1,3 +1,4 @@
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 package fr.acinq.bitcoin
 
 import fr.acinq.bitcoin.psbt.Input
