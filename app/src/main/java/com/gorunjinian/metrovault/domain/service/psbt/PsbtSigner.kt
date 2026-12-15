@@ -64,7 +64,17 @@ internal object PsbtSigner {
         scope: SingleSigSigningScope,
     ): SigningRefusal? = try {
         val psbt = PsbtUtils.parsePsbt(psbtBase64)
-        if (psbt == null) SigningRefusal(UNREADABLE) else SigningGate.check(psbt, masterPrivateKey, isTestnet, scope).left
+        if (psbt == null) {
+            SigningRefusal(UNREADABLE)
+        } else {
+            when (val gate = SigningGate.check(psbt, masterPrivateKey, isTestnet, scope)) {
+                is Either.Left -> gate.value
+                is Either.Right -> {
+                    gate.value.forEach { it.wipe() }
+                    null
+                }
+            }
+        }
     } catch (e: Exception) {
         SigningRefusal(UNREADABLE)
     }
@@ -102,28 +112,32 @@ internal object PsbtSigner {
         // there is. Sparrow omits previous transactions for segwit wallets over QR, so demanding
         // them for single-input spends would refuse every ordinary transaction for no gain. A
         // multi-input spend must carry them (the gate has checked); Permafrost has no override.
-        val trustWitnessUtxo = psbt.inputs.size == 1
-        var signed = psbt
-        keys.forEachIndexed { index, key ->
-            SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
-            val result = try {
-                signInput(signed, key, index)
-            } catch (_: Crypto.SignatureVerificationException) {
-                return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.SignatureNotVerified(index))))
+        return try {
+            val trustWitnessUtxo = psbt.inputs.size == 1
+            var signed = psbt
+            keys.forEachIndexed { index, key ->
+                SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
+                val result = try {
+                    signInput(signed, key, index)
+                } catch (_: Crypto.SignatureVerificationException) {
+                    return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.SignatureNotVerified(index))))
+                }
+                signed = when (result) {
+                    is Either.Right -> result.value.psbt
+                    is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))
+                }
             }
-            signed = when (result) {
-                is Either.Right -> result.value.psbt
-                is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))
+            // Every signature is verified before any is released, as Bitcoin Core does (CKey::Sign): a
+            // faulty one, from a bad computation or a bad library, could give the key away or be
+            // worthless, and nothing else on this device would notice
+            val unverified = keys.indices.filter { index -> !signatureVerifies(psbt, signed, index, keys[index]) }
+            if (unverified.isNotEmpty()) {
+                return Either.Left(SigningRefusal.of(unverified.map { InputSigningRefusal.SignatureNotVerified(it) }))
             }
+            Either.Right(signed)
+        } finally {
+            keys.forEach { it.wipe() }
         }
-        // Every signature is verified before any is released, as Bitcoin Core does (CKey::Sign): a
-        // faulty one, from a bad computation or a bad library, could give the key away or be
-        // worthless, and nothing else on this device would notice
-        val unverified = keys.indices.filter { index -> !signatureVerifies(psbt, signed, index, keys[index]) }
-        if (unverified.isNotEmpty()) {
-            return Either.Left(SigningRefusal.of(unverified.map { InputSigningRefusal.SignatureNotVerified(it) }))
-        }
-        return Either.Right(signed)
     }
 
     /**

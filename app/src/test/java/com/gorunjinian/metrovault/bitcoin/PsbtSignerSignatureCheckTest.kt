@@ -4,6 +4,7 @@ import com.gorunjinian.metrovault.data.model.InputSigningRefusal
 import com.gorunjinian.metrovault.data.model.SigningRefusal
 import com.gorunjinian.metrovault.domain.service.bitcoin.WalletSigningService
 import com.gorunjinian.metrovault.domain.service.psbt.PsbtSigner
+import com.gorunjinian.metrovault.domain.service.psbt.SigningGate
 import com.gorunjinian.metrovault.domain.service.util.BitcoinUtils
 import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.ByteVector32
@@ -218,6 +219,18 @@ class PsbtSignerSignatureCheckTest {
         assertNothingReleased("library self-verification", result)
     }
 
+    @Test
+    fun signingWipesTheTransferredKeyAfterRelease() {
+        val seen = ArrayList<PrivateKey>()
+        val result = signKat06 { unsigned, key, index ->
+            seen += key
+            unsigned.sign(key, index)
+        }
+        assertTrue(result is Either.Right)
+        assertEquals(1, seen.size)
+        assertTrue(seen.single().value.toByteArray().all { it == 0.toByte() })
+    }
+
     // ==================== Several inputs: all or nothing ====================
 
     private val master = DeterministicWallet.generate(
@@ -273,6 +286,19 @@ class PsbtSignerSignatureCheckTest {
     fun twoSoundSignaturesAreReleased() {
         val signed = (signTwoInputs() as Either.Right).value
         assertEquals(listOf(1, 1), signed.inputs.map { it.partialSigs.size })
+    }
+
+    @Test
+    fun aRefusedGateWipesKeysFromInputsItAlreadyAccepted() {
+        val second = twoInputs.inputs[1] as Input.WitnessInput.PartiallySignedWitnessInput
+        val malformed = twoInputs.copy(inputs = listOf(twoInputs.inputs[0], second.copy(derivationPaths = emptyMap())))
+        val seen = ArrayList<PrivateKey>()
+        val result = SigningGate.check(malformed, master, isTestnet = false, scope = WalletSigningService.singleSigScope(path)) {
+            seen += it
+        }
+        assertTrue(result is Either.Left)
+        assertEquals(1, seen.size)
+        assertTrue(seen.single().value.toByteArray().all { it == 0.toByte() })
     }
 
     @Test

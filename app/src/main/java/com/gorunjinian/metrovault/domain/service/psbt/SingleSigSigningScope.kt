@@ -34,8 +34,14 @@ class SingleSigSigningScope(
      * derived from [master] at [accountPath], under the seed's [fingerprint]. The review
      * ([PsbtOutputClassifier.classify]) and the signing gate ([SigningGate]) both take it from here.
      */
-    internal fun account(master: DeterministicWallet.ExtendedPrivateKey, fingerprint: Long): SingleSigAccount =
-        SingleSigAccount(fingerprint, accountPath, master.derivePrivateKey(accountPath).extendedPublicKey)
+    internal fun account(master: DeterministicWallet.ExtendedPrivateKey, fingerprint: Long): SingleSigAccount {
+        val account = master.derivePrivateKey(accountPath)
+        return try {
+            SingleSigAccount(fingerprint, accountPath, account.extendedPublicKey)
+        } finally {
+            account.wipe()
+        }
+    }
 
     /**
      * The gap scan of the review ([PsbtOutputClassifier.classify]) and of the signing gate
@@ -68,14 +74,26 @@ class SingleSigSigningScope(
         if (!onWalletBranches(keyPath)) {
             return Either.Left(InputSigningRefusal.OutsideWallet(inputIndex, keyPath.toString(), accountPath.toString()))
         }
-        val privateKey = runCatching { master.derivePrivateKey(keyPath).privateKey }.getOrNull()
-        val scriptPubKey = PsbtUtils.getInputScriptPubKey(input)
-        if (privateKey == null || privateKey.publicKey() != publicKey ||
-            scriptPubKey != addressService.createScriptPubKey(publicKey, scriptType)
-        ) {
-            return Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
+        var extended: DeterministicWallet.ExtendedPrivateKey? = null
+        var privateKey: PrivateKey? = null
+        var transferred = false
+        return try {
+            extended = master.derivePrivateKey(keyPath)
+            privateKey = extended.privateKey
+            val scriptPubKey = PsbtUtils.getInputScriptPubKey(input)
+            if (privateKey!!.publicKey() != publicKey ||
+                scriptPubKey != addressService.createScriptPubKey(publicKey, scriptType)
+            ) {
+                return Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
+            }
+            transferred = true
+            Either.Right(privateKey!!)
+        } catch (_: Exception) {
+            Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
+        } finally {
+            extended?.wipe()
+            if (!transferred) privateKey?.wipe()
         }
-        return Either.Right(privateKey)
     }
 
     /**

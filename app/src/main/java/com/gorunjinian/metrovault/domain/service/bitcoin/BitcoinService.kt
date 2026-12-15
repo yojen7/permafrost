@@ -75,7 +75,12 @@ class BitcoinService {
         }
         return try {
             val path = BitcoinUtils.parseDerivationPath(derivationPath)
-            val accountPublicKey = master.key.derivePrivateKey(path).extendedPublicKey
+            val account = master.key.derivePrivateKey(path)
+            val accountPublicKey = try {
+                account.extendedPublicKey
+            } finally {
+                account.wipe()
+            }
             val fingerprint = BitcoinUtils.computeFingerprintHex(master.key.publicKey)
             DerivedWalletKeys(master = master, accountPublicKey = accountPublicKey, fingerprint = fingerprint)
         } catch (e: Exception) {

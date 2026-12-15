@@ -129,26 +129,67 @@ class MasterKeyTest {
     }
 
     @Test
-    fun `app source never formats or calls toString on an ExtendedPrivateKey`() {
-        val root = File("src/main/java/com/gorunjinian/metrovault")
-        assertTrue("run from app project dir: ${root.absolutePath}", root.isDirectory)
-        val keyFormat = Regex("""\$\{?\s*(?:masterPrivateKey|master\.key)\b|\b(?:masterPrivateKey|master\.key)\s*\.toString\s*\(""")
-        val extKeyToString = Regex("""\bExtendedPrivateKey\b[^\n]*\.toString\s*\(""")
+    fun `production secret construction is limited to the ownership inventory`() {
+        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"))
+        roots.forEach { assertTrue("run from app project dir: ${it.absolutePath}", it.isDirectory) }
+        val keyTypes = setOf(
+            "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/PrivateKey.kt",
+            "src/bitcoin-kmp/commonMain/kotlin/fr/acinq/bitcoin/DeterministicWallet.kt",
+        )
+        val allowlist = setOf(
+            "src/main/java/com/gorunjinian/metrovault/domain/service/bitcoin/MasterKey.kt",
+            "src/main/java/com/gorunjinian/metrovault/domain/service/bitcoin/BitcoinService.kt",
+            "src/main/java/com/gorunjinian/metrovault/domain/service/psbt/SingleSigSigningScope.kt",
+        )
+        val constructors = listOf(
+            Regex("""\bPrivateKey\s*\("""),
+            Regex("""\.privateKey\b"""),
+            Regex("""\bderivePrivateKey\s*\("""),
+            Regex("""\bDeterministicWallet\s*\.\s*generate\s*\("""),
+        )
+        val generateImport = Regex("""import\s+fr\.acinq\.bitcoin\.DeterministicWallet\.generate""")
+        val unqualifiedGenerate = Regex("""\bgenerate\s*\(""")
         val hits = ArrayList<String>()
-        for (file in root.walkTopDown().filter { it.isFile && it.extension == "kt" }) {
-            val rel = file.relativeTo(root).invariantSeparatorsPath
-            val lines = file.readLines()
-            val mentionsExtKey = lines.any { it.contains("ExtendedPrivateKey") }
-            lines.forEachIndexed { idx, raw ->
-                val line = raw.substringBefore("//")
-                if (keyFormat.containsMatchIn(line) || extKeyToString.containsMatchIn(line)) {
-                    hits += "$rel:${idx + 1}: ${line.trim()}"
-                }
-                if (mentionsExtKey && Regex("""\$\{?\s*master\b|\bmaster\s*\.toString\s*\(""").containsMatchIn(line)) {
-                    hits += "$rel:${idx + 1}: ${line.trim()}"
+        for (root in roots) {
+            for (file in root.walkTopDown().filter { it.isFile && it.extension == "kt" }) {
+                val rel = file.absoluteFile.relativeTo(File("").absoluteFile).invariantSeparatorsPath
+                if (rel in keyTypes || rel in allowlist) continue
+                val lines = file.readLines()
+                val importsGenerate = lines.any { generateImport.containsMatchIn(it) }
+                lines.forEachIndexed { index, raw ->
+                    val line = raw.substringBefore("//")
+                    if (constructors.any { it.containsMatchIn(line) } || (importsGenerate && unqualifiedGenerate.containsMatchIn(line))) {
+                        hits += "$rel:${index + 1}: ${line.trim()}"
+                    }
                 }
             }
         }
-        assertEquals("ExtendedPrivateKey must never be string-formatted or printed", emptyList<String>(), hits)
+        assertEquals("new secret construction needs an owner and wipe in the inventory", emptyList<String>(), hits)
+    }
+
+    @Test
+    fun `production source never formats private keys or their secret vector views`() {
+        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"))
+        val keyTypes = setOf("PrivateKey.kt", "DeterministicWallet.kt")
+        val keyFormat = Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|privateKey)\b|\b(?:masterPrivateKey|master\.key|privateKey)(?:\.value)?\s*\.(?:toString|toHex)\s*\(""")
+        val masterFormat = Regex("""\$\{?\s*master\b|\bmaster\s*\.toString\s*\(""")
+        val secretViewFormat = Regex("""\b(?:secretkeybytes|chaincode)\s*\.(?:toString|toHex)\s*\(""")
+        val hits = ArrayList<String>()
+        for (root in roots) {
+            for (file in root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name !in keyTypes }) {
+                val rel = file.absoluteFile.relativeTo(File("").absoluteFile).invariantSeparatorsPath
+                val lines = file.readLines()
+                val mentionsExtKey = lines.any { it.contains("ExtendedPrivateKey") }
+                lines.forEachIndexed { index, raw ->
+                    val line = raw.substringBefore("//")
+                    if (keyFormat.containsMatchIn(line) ||
+                        (mentionsExtKey && (masterFormat.containsMatchIn(line) || secretViewFormat.containsMatchIn(line)))
+                    ) {
+                        hits += "$rel:${index + 1}: ${line.trim()}"
+                    }
+                }
+            }
+        }
+        assertEquals("private keys and their secret vector views must never be formatted", emptyList<String>(), hits)
     }
 }
