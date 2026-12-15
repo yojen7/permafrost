@@ -37,20 +37,6 @@ not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-tap
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	parse and validate huge transaction
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	use OP_CHECKSIGADD to implement multisig
 not-built:Schnorr signature	fr.acinq.bitcoin.TaprootTestsCommon	spend pay-to-script transactions -- OP_CHECKSIGADD 1
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	secret nonces are single use
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	taproot signing returns left when secret nonce is reused
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	swap-in-potentiam example with musig2 and taproot
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	generate secret nonce from counter
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	use musig2 to replace multisig 2-of-2
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	verify musig2 signatures
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate public keys
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	sign arbitrary messages with musig2
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	simple musig2 example
-not-built:MuSig	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	generate secret nonce
-swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate signatures
-swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	aggregate nonces
-swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	sign
-swallowed-fails	fr.acinq.bitcoin.crypto.musig2.Musig2TestsCommon	tweak tests
 unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	update and sign BIP86 transactions
 unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	build and sign a BIP86 psbt
 unavailable:privKeyNegate	fr.acinq.bitcoin.psbt.PsbtTestsCommon	sign a taproot input that explicitly requests SIGHASH_DEFAULT
