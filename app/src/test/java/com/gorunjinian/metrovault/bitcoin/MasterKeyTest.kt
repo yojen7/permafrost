@@ -171,9 +171,9 @@ class MasterKeyTest {
     fun `production source never formats private keys or their secret vector views`() {
         val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"))
         val keyTypes = setOf("PrivateKey.kt", "DeterministicWallet.kt")
-        val keyFormat = Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|privateKey)\b|\b(?:masterPrivateKey|master\.key|privateKey)(?:\.value)?\s*\.(?:toString|toHex)\s*\(""")
+        val keyFormat = Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|privateKey)\b|\b(?:masterPrivateKey|master\.key|privateKey)(?:!!)?(?:\.value)?\s*\.(?:toString|toHex)\s*\(""")
         val masterFormat = Regex("""\$\{?\s*master\b|\bmaster\s*\.toString\s*\(""")
-        val secretViewFormat = Regex("""\b(?:secretkeybytes|chaincode)\s*\.(?:toString|toHex)\s*\(""")
+        val secretViewFormat = Regex("""\b(?:secretkeybytes|chaincode)(?:!!)?\s*\.(?:toString|toHex)\s*\(""")
         val hits = ArrayList<String>()
         for (root in roots) {
             for (file in root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name !in keyTypes }) {
