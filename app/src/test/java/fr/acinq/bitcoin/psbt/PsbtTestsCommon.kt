@@ -933,4 +933,88 @@ class PsbtTestsCommon {
         assertEquals(fatal, assertFailsWith<AssertionError> { Psbt.read(input) })
     }
 
+    private fun appendToValue(encoded: ByteArray, keyType: Int, occurrence: Int): ByteArray {
+        var pos = 5
+        var seen = 0
+        while (pos < encoded.size) {
+            val keyLength = encoded[pos].toInt() and 0xff
+            if (keyLength == 0) {
+                pos++
+                continue
+            }
+            require(keyLength < 0xfd && pos + 1 + keyLength < encoded.size)
+            val matches = (encoded[pos + 1].toInt() and 0xff) == keyType && seen++ == occurrence
+            pos += 1 + keyLength
+            val valueLengthPosition = pos
+            val valueLength = encoded[pos].toInt() and 0xff
+            require(valueLength < 0xfd && pos + 1 + valueLength <= encoded.size)
+            pos++
+            if (matches) {
+                return encoded.copyOfRange(0, valueLengthPosition) +
+                    byteArrayOf((valueLength + 1).toByte()) +
+                    encoded.copyOfRange(pos, pos + valueLength) + byteArrayOf(0x42) +
+                    encoded.copyOfRange(pos + valueLength, encoded.size)
+            }
+            pos += valueLength
+        }
+        error("missing key type $keyType occurrence $occurrence")
+    }
+
+    @Test
+    fun `serialized values must be fully consumed`() {
+        val privateKey = PrivateKey(ByteVector32.One)
+        val previous = Transaction(
+            2,
+            listOf(TxIn(OutPoint(TxHash(ByteVector32.Zeroes), 0), TxIn.SEQUENCE_FINAL)),
+            listOf(TxOut(50_000.sat(), Script.pay2wpkh(privateKey.publicKey()))),
+            0,
+        )
+        val tx = Transaction(
+            2,
+            listOf(TxIn(OutPoint(previous, 0), TxIn.SEQUENCE_FINAL)),
+            listOf(TxOut(40_000.sat(), Script.pay2wpkh(privateKey.publicKey()))),
+            0,
+        )
+        val partial = Psbt(tx).updateWitnessInputTx(previous, 0).right!!
+        val input = partial.inputs[0] as Input.WitnessInput.PartiallySignedWitnessInput
+        val finalized = Input.WitnessInput.FinalizedWitnessInput(
+            input.txOut, previous, ScriptWitness(listOf(ByteVector.empty)), null,
+            emptySet(), emptySet(), emptySet(), emptySet(), emptyList(),
+        )
+        val psbt = partial.copy(inputs = listOf(finalized))
+        val encoded = Psbt.write(psbt).toByteArray()
+        assertEquals(psbt, Psbt.read(encoded).right!!)
+
+        listOf(Triple(0, 0, true), Triple(0, 1, false), Triple(1, 0, false), Triple(8, 0, false)).forEach { (keyType, occurrence, global) ->
+            val result = Psbt.read(appendToValue(encoded, keyType, occurrence))
+            assertTrue(result is Either.Left)
+            assertTrue(if (global) result.left is ParseFailure.InvalidGlobalTx else result.left is ParseFailure.InvalidTxInput)
+        }
+    }
+
+    @Test
+    fun `sign refuses witness programs other than p2wpkh`() {
+        val privateKey = PrivateKey(ByteVector32.One)
+        val previous = Transaction(
+            2,
+            listOf(TxIn(OutPoint(TxHash(ByteVector32.Zeroes), 0), TxIn.SEQUENCE_FINAL)),
+            listOf(TxOut(50_000.sat(), Script.pay2wpkh(privateKey.publicKey()))),
+            0,
+        )
+        val tx = Transaction(
+            2,
+            listOf(TxIn(OutPoint(previous, 0), TxIn.SEQUENCE_FINAL)),
+            listOf(TxOut(40_000.sat(), Script.pay2wpkh(privateKey.publicKey()))),
+            0,
+        )
+        val scripts = listOf(
+            listOf(OP_1, OP_PUSHDATA(ByteArray(20) { 0x11 })),
+            listOf(OP_2, OP_PUSHDATA(ByteArray(32) { 0x11 })),
+        )
+        scripts.forEach { script ->
+            val psbt = Psbt(tx).updateWitnessInput(tx.txIn[0].outPoint, TxOut(50_000.sat(), script)).right!!
+            assertEquals(Either.Left(UpdateFailure.InvalidWitnessUtxo("only P2WPKH inputs are supported")), psbt.sign(privateKey, 0))
+        }
+    }
+
 }

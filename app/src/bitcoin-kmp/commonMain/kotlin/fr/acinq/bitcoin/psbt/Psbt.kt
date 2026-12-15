@@ -277,7 +277,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                         it.key.size() != 1 -> return Either.Left(ParseFailure.InvalidGlobalTx("global tx key must contain exactly 1 byte"))
                         else -> {
                             val tx = try {
-                                Transaction.read(it.value.bytes, Protocol.PROTOCOL_VERSION or Transaction.SERIALIZE_TRANSACTION_NO_WITNESS)
+                                readValue(it.value) { input -> Transaction.read(input, Protocol.PROTOCOL_VERSION or Transaction.SERIALIZE_TRANSACTION_NO_WITNESS) }
                             } catch (e: Exception) {
                                 return Either.Left(ParseFailure.InvalidGlobalTx(e.message ?: "failed to parse transaction"))
                             }
@@ -331,7 +331,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                         it.key.size() != 1 -> return Either.Left(ParseFailure.InvalidTxInput("non-witness utxo key must contain exactly 1 byte"))
                         else -> {
                             val inputTx = try {
-                                Transaction.read(it.value.bytes)
+                                readValue(it.value) { input -> Transaction.read(input) }
                             } catch (e: Exception) {
                                 return Either.Left(ParseFailure.InvalidTxInput(e.message ?: "failed to parse transaction"))
                             }
@@ -347,7 +347,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                         it.key.size() != 1 -> return Either.Left(ParseFailure.InvalidTxInput("witness utxo key must contain exactly 1 byte"))
                         else -> {
                             val txOut = try {
-                                TxOut.read(it.value.bytes)
+                                readValue(it.value) { input -> TxOut.read(input) }
                             } catch (e: Exception) {
                                 return Either.Left(ParseFailure.InvalidTxInput(e.message ?: "failed to parse transaction output"))
                             }
@@ -404,7 +404,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                     when {
                         it.key.size() != 1 -> return Either.Left(ParseFailure.InvalidTxInput("script witness key must contain exactly 1 byte"))
                         else -> try {
-                            ScriptWitness.read(it.value.bytes)
+                            readValue(it.value) { input -> ScriptWitness.read(input) }
                         } catch (e: Exception) {
                             return Either.Left(ParseFailure.InvalidTxInput(e.message ?: "failed to parse script witness"))
                         }
@@ -544,6 +544,13 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
             } else {
                 Either.Right(Psbt(global, inputs, outputs))
             }
+        }
+
+        private fun <T> readValue(value: ByteVector, parse: (fr.acinq.bitcoin.io.Input) -> T): T {
+            val input = ByteArrayInput(value.toByteArray())
+            val parsed = parse(input)
+            require(input.availableBytes == 0) { "value contains trailing bytes" }
+            return parsed
         }
 
         private fun createInput(
