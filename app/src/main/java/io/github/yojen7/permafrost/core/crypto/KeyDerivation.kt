@@ -42,7 +42,8 @@ object KeyDerivation {
      * password and salt (its key object, its working buffers) that the caller can't reach, and
      * BIP-39's salt holds the passphrase. Here every array is this function's own and is zeroed
      * before it returns, and the digest is reset; [password] and [salt] are only read. The
-     * caller zeroes the result.
+     * caller zeroes the result. The pads are built once here and reused for every round: a keyed
+     * HMAC shared with [hmacSha512] is not less code, and one HMAC call per round rebuilds them.
      */
     fun pbkdf2Hmac(digest: String, password: ByteArray, salt: ByteArray, iterations: Int): ByteArray {
         require(iterations > 0) { "iterations must be positive" }
