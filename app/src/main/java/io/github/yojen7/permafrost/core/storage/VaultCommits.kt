@@ -8,6 +8,27 @@ import kotlin.coroutines.cancellation.CancellationException
 internal class VaultCommits(private val store: VaultStore, private val deviceKey: DeviceKey) {
     val lock = Any()
 
+    sealed interface Read {
+        class Loaded(val file: VaultFile) : Read
+        data object Missing : Read
+        data object Damaged : Read
+        data object Unavailable : Read
+    }
+
+    fun read(): Read = synchronized(lock) {
+        try {
+            val bytes = store.read() ?: return Read.Missing
+            val file = VaultFile.decode(bytes, deviceKey) ?: return Read.Damaged
+            Read.Loaded(file)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Read.Unavailable
+        }
+    }
+
+    fun current(): VaultFile? = (read() as? Read.Loaded)?.file
+
     fun replace(file: VaultFile): Commit = synchronized(lock) { commit { file } }
 
     fun seal(file: VaultFile, index: Int, key: ByteArray, payload: ByteArray): Commit = synchronized(lock) {

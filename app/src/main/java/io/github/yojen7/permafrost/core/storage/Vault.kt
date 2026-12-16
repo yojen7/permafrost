@@ -168,8 +168,7 @@ class Vault(
         // Only a successful read with a bad format or tag permits destructive recovery.
         return try {
             if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
-            val bytes = synchronized(fileLock) { store.read() } ?: return Status.Ready
-            if (VaultFile.decode(bytes, deviceKey) == null) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
+            if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             else Status.Ready
         } catch (e: Exception) {
             Status.Ready
@@ -308,7 +307,7 @@ class Vault(
             return UnlockResult.Failed
         }
         if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
-        val header = readFile() ?: return UnlockResult.Failed
+        val header = commits.current() ?: return UnlockResult.Failed
         // A crash after reserving the last guess must never buy another one.
         if (header.failures >= MAX_FAILURES) return wipeResult()
 
@@ -479,19 +478,11 @@ class Vault(
     // Shared steps
     // ============================================================================================
 
-    private fun readFile(): VaultFile? = synchronized(fileLock) {
-        try {
-            store.read()?.let { VaultFile.decode(it, deviceKey) }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     private fun wipeResult() = if (wipe()) UnlockResult.Wiped else UnlockResult.Failed
 
     /** Session writes take fileLock but can run during a prompt or key operation. Keep their slots. */
     private fun updateFailures(expected: VaultFile, count: Int): VaultFile? = synchronized(fileLock) {
-        val current = readFile() ?: return null
+        val current = commits.current() ?: return null
         commits.reserve(current, expected, count)
     }
 
@@ -550,7 +541,7 @@ class Vault(
 
         /** Seals [next] into this session's slot and keeps it. Holding fileLock. False changes nothing. */
         private fun persist(next: ByteArray): Boolean {
-            val file = if (index < 0) null else readFileLocked()
+            val file = if (index < 0) null else commits.current()
             val payload = file?.let { VaultCrypto.payload(role, next) }
             if (file == null || payload == null) {
                 next.fill(0)
@@ -618,7 +609,7 @@ class Vault(
             try {
                 synchronized(fileLock) {
                     if (!open) return ChangeResult.Failed
-                    val file = readFileLocked() ?: return ChangeResult.Failed
+                    val file = commits.current() ?: return ChangeResult.Failed
                     // The main vault only: a new password that opens another slot is another
                     // vault's, refused so the owner can't lock a vault away or arm a wipe by
                     // accident. A decoy session tests nothing against other slots: its outcome
@@ -656,12 +647,6 @@ class Vault(
                     newTag.fill(0)
                 }
             }
-        }
-
-        private fun readFileLocked(): VaultFile? = try {
-            store.read()?.let { VaultFile.decode(it, deviceKey) }
-        } catch (e: Exception) {
-            null
         }
 
         override fun close() = synchronized(fileLock) {

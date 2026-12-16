@@ -22,6 +22,15 @@ class VaultStoreTest {
     val tmp = TemporaryFolder()
 
     @Test
+    fun `an absent vault and a malformed vault are different read outcomes`() {
+        val file = File(tmp.newFolder(), "vault")
+        val commits = VaultCommits(VaultStore(file), FakeDeviceKey())
+        assertEquals(VaultCommits.Read.Missing, commits.read())
+        file.writeBytes(byteArrayOf(1))
+        assertEquals(VaultCommits.Read.Damaged, commits.read())
+    }
+
+    @Test
     fun `failure before the rename is unchanged and keeps the previous file`() {
         val dir = tmp.newFolder()
         val file = File(dir, "vault")
