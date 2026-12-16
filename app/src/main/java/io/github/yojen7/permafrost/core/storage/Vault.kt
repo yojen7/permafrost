@@ -54,6 +54,8 @@ class Vault(
     private val pbkdf2: (CharArray, ByteArray, Int) -> ByteArray = KeyDerivation::pbkdf2,
     private val openSlot: (ByteArray, ByteArray, ByteArray) -> ByteArray? = VaultCrypto::open,
     private val random: SecureRandom = SecureRandom(),
+    private val deriveSlotKey: (ByteArray) -> ByteArray = VaultCrypto::slotKey,
+    private val deriveCheckTag: (ByteArray) -> ByteArray = VaultCrypto::checkTag,
 ) {
     companion object {
         /** PBKDF2-HMAC-SHA256 iterations for a new vault (OWASP's figure). */
@@ -236,16 +238,9 @@ class Vault(
                     }
                     Confirmation.Lost, Confirmation.Broken -> return SetupResult.Failed
                 }
-                val stretched = try {
-                    confirmed.op.finish(confirmed.pre)
-                } catch (e: Exception) {
-                    confirmed.pre.fill(0)
-                    return SetupResult.Failed
-                }
-                slotKeys += VaultCrypto.slotKey(stretched)
-                stretched.fill(0)
-                if (i == 0) mainTag = VaultCrypto.checkTag(confirmed.pre)
-                confirmed.pre.fill(0)
+                val derived = confirmed.derive(includeTag = i == 0)
+                slotKeys += derived.key
+                if (i == 0) mainTag = derived.tag
             }
 
             // Roles in random positions; every slot starts as random bytes
@@ -335,13 +330,9 @@ class Vault(
             }
             val roles = arrayOfNulls<Role>(VaultFile.SLOTS)
             try {
-                val stretched = confirmed.op.finish(pre)
-                slotKey = try {
-                    VaultCrypto.slotKey(stretched)
-                } finally {
-                    stretched.fill(0)
-                }
-                checkTag = VaultCrypto.checkTag(pre)
+                val derived = confirmed.derive(includeTag = true)
+                slotKey = derived.key
+                checkTag = checkNotNull(derived.tag)
                 for (i in 0 until VaultFile.SLOTS) {
                     val payload = openSlot(slotKey, file.aad(i), file.slot(i)) ?: continue
                     try {
@@ -476,6 +467,31 @@ class Vault(
     // ============================================================================================
     // Shared steps
     // ============================================================================================
+
+    private class Derived(val key: ByteArray, val tag: ByteArray?)
+
+    /** The caller takes ownership only once all requested material is ready. */
+    private fun Confirmation.Ok.derive(includeTag: Boolean): Derived {
+        var key: ByteArray? = null
+        var tag: ByteArray? = null
+        var complete = false
+        try {
+            val stretched = op.finish(pre)
+            key = try {
+                deriveSlotKey(stretched)
+            } finally {
+                stretched.fill(0)
+            }
+            if (includeTag) tag = deriveCheckTag(pre)
+            return Derived(key, tag).also { complete = true }
+        } finally {
+            pre.fill(0)
+            if (!complete) {
+                key?.fill(0)
+                tag?.fill(0)
+            }
+        }
+    }
 
     private sealed interface Confirmation {
         class Ok(val pre: ByteArray, val op: DeviceKey.Operation) : Confirmation
@@ -676,16 +692,15 @@ class Vault(
                 }
                 Confirmation.Lost, Confirmation.Broken -> return ChangeResult.Failed
             }
-            val stretched = try {
-                confirmed.op.finish(confirmed.pre)
+            val derived = try {
+                confirmed.derive(includeTag = true)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                confirmed.pre.fill(0)
                 return ChangeResult.Failed
             }
-            val newKey = VaultCrypto.slotKey(stretched)
-            val newTag = VaultCrypto.checkTag(confirmed.pre)
-            stretched.fill(0)
-            confirmed.pre.fill(0)
+            val newKey = derived.key
+            val newTag = checkNotNull(derived.tag)
             var kept = false
             try {
                 synchronized(fileLock) {

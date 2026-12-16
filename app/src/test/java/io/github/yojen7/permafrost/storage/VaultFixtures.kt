@@ -162,6 +162,8 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     val pbkdf2Snapshots = CopyOnWriteArrayList<CharArray>()
     val slotTrials = AtomicInteger()
     var onSlotTrial: ((ByteArray) -> Unit)? = null
+    var deriveSlotKey: (ByteArray) -> ByteArray = VaultCrypto::slotKey
+    var deriveCheckTag: (ByteArray) -> ByteArray = VaultCrypto::checkTag
     var appWipes = 0
     var failAppWipe = false
     var standInsMade = 0
@@ -193,6 +195,8 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         },
         standInWallet = { standInsMade++; onStandIn?.invoke(); wallet("stand-in") },
         iterations = iterations,
+        deriveSlotKey = { deriveSlotKey(it) },
+        deriveCheckTag = { deriveCheckTag(it) },
         pbkdf2 = { password, salt, n ->
             pbkdf2Calls.incrementAndGet()
             pbkdf2Inputs += password

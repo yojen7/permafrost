@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.storage
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.CredentialPrompt
+import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.Vault.SetupResult
 import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
 import io.github.yojen7.permafrost.domain.Wallet
@@ -172,6 +173,32 @@ class VaultPasswordWipeTest {
         val new = pw(DECOY)
         assertEquals(ChangeResult.Failed, runBlocking { wallet.changePassword(old, new) })
         assertTrue(old.zeroed() && new.zeroed())
+    }
+
+    @Test
+    fun `setup and change clear every intermediate when tag derivation throws`() {
+        for (changing in listOf(false, true)) {
+            t = TestVault(tmp.newFolder())
+            if (changing) ready()
+            val session = if (changing) (unlockWith(pw(MAIN)) as UnlockResult.Opened).session else null
+            lateinit var stretched: ByteArray
+            lateinit var slot: ByteArray
+            t.deriveSlotKey = {
+                stretched = it
+                VaultCrypto.slotKey(it).also { key -> slot = key }
+            }
+            t.deriveCheckTag = { error("test tag failure") }
+            if (session == null) {
+                assertEquals(SetupResult.Failed, runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) })
+                assertFalse(t.file.exists())
+            } else {
+                assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(MAIN, "test-new-pass-1") })
+                assertTrue(session.checkPassword(MAIN))
+            }
+            assertTrue(stretched.all { it == 0.toByte() })
+            assertTrue(slot.all { it == 0.toByte() })
+            assertTrue(t.pbkdf2Outputs.all { pre -> pre.all { it == 0.toByte() } })
+        }
     }
 
     @Test
