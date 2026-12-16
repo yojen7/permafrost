@@ -198,12 +198,18 @@ class MasterKeyTest {
             ),
             "src/main/java/io/github/yojen7/permafrost/data/repository/WalletRepository.kt" to listOf(
                 Expected("entropy copy", 1, "stored entropy wiped in finally after the session seed is derived"),
+                Expected("Bip39Seed.seed", 1, "derived seed wiped in finally after walletFromSeed"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/manager/PassphraseManager.kt" to listOf(
                 Expected("entropy copy", 2, "canReadKey wipes immediately; seedOf wipes in finally"),
+                Expected("Bip39Seed.seed", 1, "seedOf callers setWalletPassphrase and fingerprint wipe seed in finally"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/manager/WalletCreationManager.kt" to listOf(
                 Expected("secret array copy", 1, "createWallet wipes stored.entropy in finally"),
+                Expected("Bip39Seed.seed", 1, "buildWallet wipes derived seed in finally after fingerprint"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/KnownSeeds.kt" to listOf(
+                Expected("Bip39Seed.indexes", 1, "warning wipes word indexes in finally"),
             ),
             "src/main/java/io/github/yojen7/permafrost/feature/wallet/create/ImportWalletViewModel.kt" to listOf(
                 Expected("SeedWords", 1, "import wizard wipes seed on Back, import success and close"),
@@ -215,6 +221,7 @@ class MasterKeyTest {
             ),
             "src/main/java/io/github/yojen7/permafrost/feature/wallet/create/SeedWords.kt" to listOf(
                 Expected("Bip39Seed.entropy", 1, "caller owns the returned entropy array; indexes wiped in finally"),
+                Expected("word char copy", 1, "add copies wordlist word into taken; zeroed on remove, shrink, backspace and wipe"),
             ),
             "src/main/java/io/github/yojen7/permafrost/feature/wallet/details/PaperBackupScreen.kt" to listOf(
                 Expected("SeedWords", 1, "PaperBackupCheck wipes seed in check finally and close"),
@@ -222,6 +229,7 @@ class MasterKeyTest {
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/BitcoinService.kt" to listOf(
                 Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
+                Expected("Bip39Seed.seed", 1, "fingerprint wipes derived seed in finally"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/service/psbt/SingleSigSigningScope.kt" to listOf(
                 Expected("derivePrivateKey", 2, "account and extended signing temporaries wiped in finally"),
@@ -244,6 +252,9 @@ class MasterKeyTest {
             "entropy copy" to Regex("""\??\.\s*entropy\s*\(\s*\)"""),
             "word index copy" to Regex("""\??\.\s*indexes\s*\(\s*\)"""),
             "Bip39Seed.entropy" to Regex("""\bBip39Seed\s*\??\.\s*entropy\s*\("""),
+            "Bip39Seed.indexes" to Regex("""\bBip39Seed\s*\??\.\s*indexes\s*\(\s*[^)\s]"""),
+            "Bip39Seed.seed" to Regex("""\bBip39Seed\s*\??\.\s*seed\s*\("""),
+            "word char copy" to Regex("""\b\w*word\w*(?:!!)?(?:\s*\[[^\]]*\])?\s*\??\.\s*toCharArray\s*\(""", RegexOption.IGNORE_CASE),
             "SeedWords" to Regex("""\bSeedWords\s*\("""),
         )
         val barePrivateValue = Regex("""(?<![\w.])value\s*\.\s*toByteArray\s*\(""")
@@ -294,8 +305,9 @@ class MasterKeyTest {
             Regex("""\$(?:(?:entered|stored|entropy|typed)\b|\{\s*(?:[\w.]+\.)?(?:entered|stored|entropy|typed)\s*\})"""),
             Regex("""\b(?:masterPrivateKey|master\.key|master|privateKey)(?:!!)?(?:\.value)?\s*\??\.\s*(?:toString|toHex|toBase58)\s*\("""),
             Regex("""\b(?:masterPrivateKey|master\.key|extended|account)(?:!!)?\s*\??\.\s*encode\s*\("""),
-            Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*(?:toString|toHex|toBase58|contentToString|concatToString|joinToString)\s*\("""),
-            Regex("""\b(?:secret|chain|secretKeyBytes|childSecret|childChain|parentSecret|hmacKey|seed|keyBytes|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*contentToString\s*\("""),
+            Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*(?:toString|toHex|toBase58|contentToString|concatToString|joinToString|decodeToString|clone)\s*\("""),
+            Regex("""\b(?:secret|chain|secretKeyBytes|childSecret|childChain|parentSecret|hmacKey|seed|keyBytes|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*(?:contentToString|decodeToString|clone)\s*\("""),
+            Regex("""\b(?:\w*word\w*|taken)(?:!!)?(?:\s*\[[^\]]*\])?\s*\??\.\s*(?:decodeToString|clone)\s*\(""", RegexOption.IGNORE_CASE),
             Regex("""\bHex\s*\.\s*encode\s*\(\s*(?:[\w.]+\.)?(?:privateKey|owned|secret|keyBytes|chain|secretkeybytes|chaincode|data|entered|stored|entropy|typed)\b"""),
             Regex("""\bString\s*\(\s*(?:[\w.]+\.)?(?:entered|stored|entropy|typed)\b"""),
         )
