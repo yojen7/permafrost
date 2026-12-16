@@ -22,7 +22,7 @@ class EmulatorDeviceKey(private val context: Context) : DeviceKey {
     override fun create() {
         KeystoreHmacKey.delete()
         try {
-            KeystoreHmacKey.generate(KeystoreHmacKey.spec().build())
+            KeystoreHmacKey.generate(strongBox = false)
         } catch (e: Exception) {
             runCatching { KeystoreHmacKey.delete() }
             throw KeyRefusedException("The key could not be made", e)
@@ -30,6 +30,8 @@ class EmulatorDeviceKey(private val context: Context) : DeviceKey {
     }
 
     override fun delete() = KeystoreHmacKey.delete()
+
+    override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header)
 
     override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin()
 

@@ -27,7 +27,7 @@ class StrongBoxDeviceKey(private val context: Context) : DeviceKey {
     override fun create() {
         KeystoreHmacKey.delete()
         val key = try {
-            KeystoreHmacKey.generate(KeystoreHmacKey.spec().setIsStrongBoxBacked(true).build())
+            KeystoreHmacKey.generate(strongBox = true)
         } catch (e: Exception) {
             runCatching { KeystoreHmacKey.delete() }
             val strongBox = generateSequence<Throwable>(e) { it.cause?.takeIf { c -> c !== it } }
@@ -42,6 +42,8 @@ class StrongBoxDeviceKey(private val context: Context) : DeviceKey {
     }
 
     override fun delete() = KeystoreHmacKey.delete()
+
+    override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header)
 
     override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin()
 }

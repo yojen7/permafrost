@@ -28,7 +28,7 @@ class VaultRandomnessTest {
     private fun setUp(vault: TestVault) =
         assertTrue(runBlocking { vault.vault.setUp(MAIN, DECOY, null, vault.sessions.generation()) } is SetupResult.Done)
 
-    private fun file(vault: TestVault) = VaultFile.parse(vault.bytes())!!
+    private fun file(vault: TestVault) = VaultFile.decode(vault.bytes(), vault.key)!!
 
     private fun iv(slot: ByteArray) = slot.copyOfRange(0, KeyDerivation.GCM_IV_SIZE).toList()
 

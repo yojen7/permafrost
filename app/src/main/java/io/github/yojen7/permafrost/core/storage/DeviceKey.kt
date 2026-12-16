@@ -44,6 +44,12 @@ interface DeviceKey {
     fun delete()
 
     /**
+     * HMAC of the public header using a separate key, usable before the credential prompt.
+     * Null selects the original untagged format for legacy keys only. Errors must throw.
+     */
+    fun counterTag(header: ByteArray): ByteArray? = null
+
+    /**
      * Starts one operation. It is usable once the device credential has been confirmed through a
      * prompt bound to [Operation.cryptoObject].
      * @throws KeyLostException when the key is gone or permanently invalidated

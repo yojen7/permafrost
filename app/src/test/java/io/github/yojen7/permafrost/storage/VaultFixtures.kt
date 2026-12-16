@@ -31,6 +31,9 @@ import javax.crypto.spec.SecretKeySpec
  */
 class FakeDeviceKey : DeviceKey {
     var unavailable: DeviceKey.Unavailable? = null
+    // Fixed, independent test key so the authenticated header also has a golden vector.
+    override fun counterTag(header: ByteArray) = hmac(ByteArray(32) { it.toByte() }, header)
+
     var refuseCreate = false
     var invalidated = false
     var failFinish = false
@@ -215,7 +218,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
 
     /** Which slot [password] opens, computed here from the fake key: what the vault itself never says. */
     fun slotOf(password: String): Int? {
-        val f = VaultFile.parse(bytes()) ?: return null
+        val f = VaultFile.decode(bytes(), key) ?: return null
         val pre = KeyDerivation.pbkdf2(password.toCharArray(), f.salt, f.iterations)
         val slotKey = VaultCrypto.slotKey(FakeDeviceKey.hmac(key.key ?: return null, pre))
         return (0 until VaultFile.SLOTS).firstOrNull { VaultCrypto.open(slotKey, f.aad(it), f.slot(it)) != null }
@@ -226,12 +229,12 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
      * writes (a v1 JSON record, say) is put in a vault for the tests.
      */
     fun writeBody(password: String, body: ByteArray) {
-        val f = VaultFile.parse(bytes())!!
+        val f = VaultFile.decode(bytes(), key)!!
         val index = slotOf(password)!!
         val pre = KeyDerivation.pbkdf2(password.toCharArray(), f.salt, f.iterations)
         val slotKey = VaultCrypto.slotKey(FakeDeviceKey.hmac(key.key!!, pre))
         val payload = VaultCrypto.payload(Role.MAIN, body)!!
-        file.writeBytes(f.withSlot(index, VaultCrypto.seal(slotKey, f.aad(index), payload)).toBytes())
+        file.writeBytes(f.withSlot(index, VaultCrypto.seal(slotKey, f.aad(index), payload)).encode(key))
     }
 
     fun resetCounts() {

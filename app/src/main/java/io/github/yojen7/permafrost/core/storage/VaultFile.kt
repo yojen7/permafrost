@@ -7,6 +7,7 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.security.MessageDigest
 
 /**
  * The vault file: one fixed-size header and three fixed-size slots, the same size whatever is set up.
@@ -14,13 +15,16 @@ import java.nio.file.StandardOpenOption
  * ```
  * magic "PFV1" (4) | version (1) | PBKDF2 iterations (4) | salt (32) | failures (1)   = 42 bytes
  * slot 0 | slot 1 | slot 2                                                each SLOT_SIZE bytes
+ * v2 device keys append HMAC-SHA256(header), including failures             32 bytes
  * slot    = IV (12) | AES-256-GCM ciphertext of a PAYLOAD_SIZE-byte payload | tag (16)
  * payload = role (1) | body length (2) | body (VaultCrypto.body) | zero padding
  * ```
  *
  * A slot is a vault sealed under its password's slot key, or random bytes; nothing tells the two
  * apart. There is no verifier, no index and no role outside the ciphertext. [failures] counts wrong
- * app passwords since the last main unlock.
+ * app passwords since the last main unlock. The original slot encoding and AAD stay fixed.
+ * A legacy key leaves the counter editable. A tag detects edits but cannot detect replay of a
+ * previously authenticated header with its tag.
  */
 internal class VaultFile(
     val iterations: Int,
@@ -58,6 +62,13 @@ internal class VaultFile(
         slots.forEach { put(it) }
     }.array()
 
+    fun encode(key: DeviceKey): ByteArray {
+        val bytes = toBytes()
+        val tag = key.counterTag(bytes.copyOf(HEADER_SIZE)) ?: return bytes
+        require(tag.size == TAG_SIZE)
+        return bytes + tag
+    }
+
     companion object {
         private val MAGIC = "PFV1".toByteArray(Charsets.US_ASCII)
         private const val VERSION: Byte = 1
@@ -73,6 +84,17 @@ internal class VaultFile(
         const val PAYLOAD_SIZE = 24 * 1024
         const val SLOT_SIZE = 12 + PAYLOAD_SIZE + 16
         const val FILE_SIZE = HEADER_SIZE + SLOTS * SLOT_SIZE
+        private const val TAG_SIZE = 32
+        const val TAGGED_SIZE = FILE_SIZE + TAG_SIZE
+
+        /** Verify before using any header field, especially the terminal count. */
+        fun decode(bytes: ByteArray, key: DeviceKey): VaultFile? {
+            if (bytes.size != FILE_SIZE && bytes.size != TAGGED_SIZE) return null
+            val tag = key.counterTag(bytes.copyOf(HEADER_SIZE)) ?: return parse(bytes)
+            if (bytes.size != TAGGED_SIZE || tag.size != TAG_SIZE) return null
+            if (!MessageDigest.isEqual(tag, bytes.copyOfRange(FILE_SIZE, TAGGED_SIZE))) return null
+            return parse(bytes.copyOf(FILE_SIZE))
+        }
 
         /** The file in [bytes], or null when they are not one this app writes. */
         fun parse(bytes: ByteArray): VaultFile? {

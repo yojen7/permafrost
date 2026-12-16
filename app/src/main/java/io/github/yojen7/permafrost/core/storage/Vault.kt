@@ -254,7 +254,7 @@ class Vault(
                 val payload = VaultCrypto.payload(role, ByteArray(0))!!
                 file = file.withSlot(positions[k], VaultCrypto.seal(slotKeys[k], file.aad(positions[k]), payload))
             }
-            synchronized(fileLock) { store.write(file.toBytes()) }
+            synchronized(fileLock) { store.write(file.encode(deviceKey)) }
             written = true
 
             val session = Open(positions[0], slotKeys[0], mainTag!!, Role.MAIN, ByteArray(0), salt, iterations)
@@ -298,15 +298,15 @@ class Vault(
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
-        val header = readFile() ?: return UnlockResult.Failed
-        // A crash after reserving the last guess must never buy another one.
-        if (header.failures >= MAX_FAILURES) return wipeResult()
         val state = try {
             deviceKey.state()
         } catch (e: Exception) {
             return UnlockResult.Failed
         }
         if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
+        val header = readFile() ?: return UnlockResult.Failed
+        // A crash after reserving the last guess must never buy another one.
+        if (header.failures >= MAX_FAILURES) return wipeResult()
 
         val confirmed = when (val c = confirm(password, header.salt, header.iterations, null)) {
             is Confirmation.Ok -> c
@@ -535,7 +535,7 @@ class Vault(
 
     private fun readFile(): VaultFile? = synchronized(fileLock) {
         try {
-            store.read()?.let(VaultFile::parse)
+            store.read()?.let { VaultFile.decode(it, deviceKey) }
         } catch (e: Exception) {
             null
         }
@@ -551,7 +551,7 @@ class Vault(
         val next = current.withFailures(count)
         try {
             // A guess needs a durable reservation. Session edits follow the visible rename.
-            next.takeIf { store.write(it.toBytes()) == VaultStore.Commit.DURABLE }
+            next.takeIf { store.write(it.encode(deviceKey)) == VaultStore.Commit.DURABLE }
         } catch (e: Exception) {
             null
         }
@@ -619,7 +619,7 @@ class Vault(
                 return false
             }
             try {
-                store.write(file.withSlot(index, VaultCrypto.seal(slotKey, file.aad(index), payload)).toBytes())
+                store.write(file.withSlot(index, VaultCrypto.seal(slotKey, file.aad(index), payload)).encode(deviceKey))
             } catch (e: Exception) {
                 next.fill(0)
                 return false
@@ -705,7 +705,7 @@ class Vault(
                     }
                     val payload = VaultCrypto.payload(role, body) ?: return ChangeResult.Failed
                     try {
-                        store.write(file.withSlot(index, VaultCrypto.seal(newKey, file.aad(index), payload)).toBytes())
+                        store.write(file.withSlot(index, VaultCrypto.seal(newKey, file.aad(index), payload)).encode(deviceKey))
                     } catch (e: Exception) {
                         return ChangeResult.Failed
                     } finally {
@@ -727,7 +727,7 @@ class Vault(
         }
 
         private fun readFileLocked(): VaultFile? = try {
-            store.read()?.let(VaultFile::parse)
+            store.read()?.let { VaultFile.decode(it, deviceKey) }
         } catch (e: Exception) {
             null
         }

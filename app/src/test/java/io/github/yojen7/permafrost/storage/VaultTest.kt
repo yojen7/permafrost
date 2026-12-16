@@ -81,20 +81,20 @@ class VaultTest {
         for (passwords in listOf(listOf(MAIN), listOf(MAIN, DECOY), listOf(MAIN, DECOY, DURESS))) {
             t = TestVault(tmp.newFolder())
             assertTrue(setup(passwords[0], passwords.getOrNull(1), passwords.getOrNull(2)) is SetupResult.Done)
-            assertEquals(VaultFile.FILE_SIZE, t.file.length().toInt())
+            assertEquals(VaultFile.TAGGED_SIZE, t.file.length().toInt())
             val s = t.sessions.current()!!
             s.saveWallet(wallet("w"))
-            assertEquals(VaultFile.FILE_SIZE, t.file.length().toInt())
+            assertEquals(VaultFile.TAGGED_SIZE, t.file.length().toInt())
             s.updateMetadata(wallet("w").metadata.copy(name = "renamed"))
-            assertEquals(VaultFile.FILE_SIZE, t.file.length().toInt())
+            assertEquals(VaultFile.TAGGED_SIZE, t.file.length().toInt())
             runBlocking { s.changePassword(passwords[0], "test-new-pass-1") }
-            assertEquals(VaultFile.FILE_SIZE, t.file.length().toInt())
+            assertEquals(VaultFile.TAGGED_SIZE, t.file.length().toInt())
             s.deleteWallet()
             lock()
             unlock(WRONG)
-            assertEquals(VaultFile.FILE_SIZE, t.file.length().toInt())
+            assertEquals(VaultFile.TAGGED_SIZE, t.file.length().toInt())
             opened("test-new-pass-1")
-            assertEquals(VaultFile.FILE_SIZE, t.file.length().toInt())
+            assertEquals(VaultFile.TAGGED_SIZE, t.file.length().toInt())
         }
         assertEquals(42 + 3 * (12 + 24 * 1024 + 16), VaultFile.FILE_SIZE)
     }
@@ -197,11 +197,30 @@ class VaultTest {
     }
 
     @Test
+    fun `counter edits cannot reset a guess or trigger a wipe before authentication`() {
+        threeVaults()
+        assertEquals(UnlockResult.Wrong, unlock(WRONG))
+        val original = t.bytes()
+        t.resetCounts()
+        for (count in listOf(0, Vault.MAX_FAILURES)) {
+            val edited = original.copyOf()
+            edited[VaultFile.HEADER_SIZE - 1] = count.toByte()
+            t.file.writeBytes(edited)
+            assertEquals(UnlockResult.Failed, unlock(MAIN))
+            assertEquals(0, t.prompt.shown)
+            assertArrayEquals(edited, t.bytes())
+            assertEquals(DeviceKey.State.PRESENT, t.key.state())
+        }
+        t.file.writeBytes(original)
+        assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
     fun `a persisted final reservation wipes before any further credential or key operation`() {
         for (count in listOf(Vault.MAX_FAILURES, 255)) {
             t = TestVault(tmp.newFolder())
             threeVaults()
-            t.store.write(VaultFile.parse(t.bytes())!!.withFailures(count).toBytes())
+            t.store.write(VaultFile.decode(t.bytes(), t.key)!!.withFailures(count).encode(t.key))
             t.resetCounts()
             assertEquals(UnlockResult.Wiped, unlock(MAIN))
             assertEquals(0, t.prompt.shown)
@@ -1114,7 +1133,7 @@ class VaultTest {
         val salted = original.copyOf()
         salted[10] = (salted[10] + 1).toByte()
         t.file.writeBytes(salted)
-        assertEquals(UnlockResult.Wrong, unlock(MAIN))
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
         t.file.writeBytes(original)
         assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
     }

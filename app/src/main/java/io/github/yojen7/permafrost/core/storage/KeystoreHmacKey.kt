@@ -17,11 +17,13 @@ import javax.crypto.SecretKeyFactory
  * caller's [KeyGenParameterSpec.Builder]; [StrongBoxDeviceKey] asks for StrongBox and checks it got it.
  */
 internal object KeystoreHmacKey {
-    const val ALIAS = "permafrost.device.v1"
+    private const val LEGACY = "permafrost.device.v1"
+    private const val ALIAS = "permafrost.device.v2"
+    private const val COUNTER = "permafrost.counter.v2"
     private const val KEYSTORE = "AndroidKeyStore"
 
     /** The key's spec, without its placement. */
-    fun spec(): KeyGenParameterSpec.Builder =
+    private fun spec(): KeyGenParameterSpec.Builder =
         KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
             .setKeySize(256)
             .setUserAuthenticationRequired(true)
@@ -29,7 +31,17 @@ internal object KeystoreHmacKey {
             .setUserAuthenticationParameters(0, KeyProperties.AUTH_DEVICE_CREDENTIAL)
             .setUnlockedDeviceRequired(true)
 
-    fun generate(spec: KeyGenParameterSpec): SecretKey {
+    fun generate(strongBox: Boolean): SecretKey {
+        val device = generate(spec().setIsStrongBoxBacked(strongBox).build())
+        // The counter key never processes a password. The credential-bound key stays single-use.
+        generate(KeyGenParameterSpec.Builder(COUNTER, KeyProperties.PURPOSE_SIGN)
+            .setKeySize(256)
+            .setIsStrongBoxBacked(strongBox)
+            .build())
+        return device
+    }
+
+    private fun generate(spec: KeyGenParameterSpec): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, KEYSTORE)
         generator.init(spec)
         return generator.generateKey()
@@ -43,18 +55,31 @@ internal object KeystoreHmacKey {
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     /** Present or absent. An invalidated key shows up only when [begin] uses it. */
-    fun state(): DeviceKey.State =
-        if (keyStore().containsAlias(ALIAS)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
+    fun state(): DeviceKey.State {
+        val ks = keyStore()
+        return if (ks.containsAlias(ALIAS) || ks.containsAlias(LEGACY)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
+    }
+
+    fun counterTag(header: ByteArray): ByteArray? {
+        val ks = keyStore()
+        // The credential key's alias, never a file byte, decides whether a tag is required.
+        if (!ks.containsAlias(ALIAS) && ks.containsAlias(LEGACY)) return null
+        val key = ks.getKey(COUNTER, null) as? SecretKey ?: throw DeviceKeyException("Missing counter key")
+        return Mac.getInstance("HmacSHA256").apply { init(key) }.doFinal(header)
+    }
 
     fun delete() {
         val ks = keyStore()
-        if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS)
+        for (alias in listOf(ALIAS, LEGACY, COUNTER)) {
+            if (ks.containsAlias(alias)) ks.deleteEntry(alias)
+        }
     }
 
     fun begin(): DeviceKey.Operation {
         // No key under the alias: gone
         val key = try {
-            keyStore().getKey(ALIAS, null) as? SecretKey
+            val ks = keyStore()
+            ks.getKey(if (ks.containsAlias(ALIAS)) ALIAS else LEGACY, null) as? SecretKey
         } catch (e: Exception) {
             throw failure(e, "The device key could not be read")
         } ?: throw KeyLostException()

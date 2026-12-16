@@ -53,6 +53,22 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun `tagged header matches the independent golden vault and cannot be stripped`() {
+        val key = FakeDeviceKey()
+        val legacy = checkNotNull(javaClass.getResourceAsStream("/equivalence/vault-golden-v1.bin")).use { it.readBytes() }
+        val golden = checkNotNull(javaClass.getResourceAsStream("/storage/vault-golden-v2.bin")).use { it.readBytes() }
+        val file = checkNotNull(VaultFile.parse(legacy))
+        assertArrayEquals(golden, file.encode(key))
+        assertArrayEquals(legacy, VaultFile.decode(golden, key)!!.toBytes())
+        assertNull(VaultFile.decode(legacy, key))
+        for (offset in listOf(0, 4, 8, 10, VaultFile.HEADER_SIZE - 1, golden.lastIndex)) {
+            val altered = golden.copyOf()
+            altered[offset] = (altered[offset].toInt() xor 1).toByte()
+            assertNull(VaultFile.decode(altered, key))
+        }
+    }
+
+    @Test
     fun `a file round-trips and anything else is refused`() {
         val f = VaultFile(1000, ByteArray(32) { 9 }, 3, List(3) { i -> ByteArray(VaultFile.SLOT_SIZE) { i.toByte() } })
         val bytes = f.toBytes()
