@@ -1,7 +1,7 @@
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
+import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
 import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
 import java.io.FileInputStream
-import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -12,22 +12,109 @@ val targetSdkValue = 37
 val minSdkValue = 35
 
 /**
- * The source a build is made from, for the About screen to show: passed in by the build script
- * (`-Ppermafrost.sourceCommit=<full hash>`, `-Ppermafrost.sourceCommitDate=<commit date, UTC,
- * yyyy-MM-ddTHH:mm:ssZ>`, `-Ppermafrost.sourceTree=clean|dirty`), "unknown" when it passes none.
- * The commit date rather than the clock keeps two builds of one commit the same. No git is run
- * here. A value of another shape stops the build.
+ * Debug builds stamp the About screen from `-Ppermafrost.sourceCommit`, `sourceCommitDate`
+ * (UTC, yyyy-MM-ddTHH:mm:ssZ) and `sourceTree` (clean or dirty), or "unknown" when a flag is
+ * absent. A value of another shape stops the build.
+ *
+ * A release task (a task whose name contains "Release", or `build` / `assemble`) does not trust
+ * those flags. It stamps git HEAD, that commit's committer date in UTC, and a clean tree. A
+ * supplied value other than unknown must match git. Unknown is not stamped on the release.
+ * The offline release check rewrites both `mavenCentral()` calls in settings.gradle.kts to
+ * `mavenLocal(); mavenCentral()` and marks `gradlew` executable before Gradle runs. Those two
+ * diffs, the second only when the file bytes are unchanged, are still a clean release tree.
+ * Untracked files under app/.cxx and app/.externalNativeBuild are this build's native output.
+ * Any other change, including any other untracked file, fails the release.
  */
-val sourceProperty = { name: String, shape: Regex ->
+val commitShape = Regex("[0-9a-f]{40}")
+val dateShape = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z""")
+val treeShape = Regex("clean|dirty")
+
+fun suppliedSource(name: String, shape: Regex): String {
     val value = providers.gradleProperty("permafrost.$name").getOrElse("unknown")
     if (value != "unknown" && !shape.matches(value)) {
         throw GradleException("permafrost.$name must match ${shape.pattern} or be unknown, not \"$value\"")
     }
-    value
+    return value
 }
-val sourceCommit = sourceProperty("sourceCommit", Regex("[0-9a-f]{40}"))
-val sourceCommitDate = sourceProperty("sourceCommitDate", Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z"))
-val sourceTree = sourceProperty("sourceTree", Regex("clean|dirty"))
+
+val suppliedCommit = suppliedSource("sourceCommit", commitShape)
+val suppliedDate = suppliedSource("sourceCommitDate", dateShape)
+val suppliedTree = suppliedSource("sourceTree", treeShape)
+
+fun releaseTaskRequested(): Boolean {
+    return gradle.startParameter.taskNames.any { task ->
+        val leaf = task.substringAfterLast(":")
+        leaf.contains("Release") || leaf == "build" || leaf == "assemble"
+    }
+}
+
+fun gitText(vararg args: String): Provider<String> {
+    return providers.exec {
+        commandLine(listOf("git", *args))
+        workingDir(rootProject.projectDir)
+        environment("TZ", "UTC")
+    }.standardOutput.asText
+}
+
+fun releaseTreeIsClean(
+    status: String,
+    headSettings: String,
+    workSettings: String,
+    modeOnlyPaths: Set<String>,
+): Boolean {
+    val lines = status.replace("\r\n", "\n").trimEnd('\n').lines().filter { it.isNotEmpty() }
+    if (lines.isEmpty()) return true
+    val offlineAdapter = headSettings.replace("\r\n", "\n").replace("mavenCentral()", "mavenLocal(); mavenCentral()")
+    val settingsMatch = workSettings.replace("\r\n", "\n").trimEnd('\n') == offlineAdapter.trimEnd('\n')
+    for (line in lines) {
+        if (line == " M settings.gradle.kts") {
+            if (!settingsMatch) return false
+        } else if (line == " M gradlew") {
+            if ("gradlew" !in modeOnlyPaths) return false
+        } else if (line == "?? app/.cxx" || line.startsWith("?? app/.cxx/") ||
+            line == "?? app/.externalNativeBuild" || line.startsWith("?? app/.externalNativeBuild/")
+        ) {
+            continue
+        } else {
+            return false
+        }
+    }
+    return true
+}
+
+fun gitBlobMatchesHead(path: String, headBlob: String, workBlob: String): Boolean =
+    path == "gradlew" && headBlob == workBlob
+
+val releaseProvenance: Triple<String, String, String> = if (releaseTaskRequested()) {
+    val head = gitText("rev-parse", "HEAD").get().trim()
+    val date = gitText("log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ").get().trim()
+    val status = gitText("status", "--porcelain", "--untracked-files=all").get()
+    val headSettings = gitText("show", "HEAD:settings.gradle.kts").get()
+    val workSettings = rootProject.file("settings.gradle.kts").readText()
+    val modeOnly = if (gitBlobMatchesHead(
+            "gradlew",
+            gitText("rev-parse", "HEAD:gradlew").get().trim(),
+            gitText("hash-object", "--", "gradlew").get().trim(),
+        )
+    ) setOf("gradlew") else emptySet()
+    if (!commitShape.matches(head)) throw GradleException("git HEAD is not a 40-hex commit: $head")
+    if (!dateShape.matches(date)) throw GradleException("git commit date is not UTC yyyy-MM-ddTHH:mm:ssZ: $date")
+    if (!releaseTreeIsClean(status, headSettings, workSettings, modeOnly)) {
+        throw GradleException("release requires a clean tree; git status:\n$status")
+    }
+    if (suppliedCommit != "unknown" && suppliedCommit != head) {
+        throw GradleException("permafrost.sourceCommit $suppliedCommit does not match git HEAD $head")
+    }
+    if (suppliedDate != "unknown" && suppliedDate != date) {
+        throw GradleException("permafrost.sourceCommitDate $suppliedDate does not match git $date")
+    }
+    if (suppliedTree != "unknown" && suppliedTree != "clean") {
+        throw GradleException("permafrost.sourceTree must be clean for a release, not \"$suppliedTree\"")
+    }
+    Triple(head, date, "clean")
+} else {
+    Triple(suppliedCommit, suppliedDate, suppliedTree)
+}
 
 android {
     namespace = "io.github.yojen7.permafrost"
@@ -46,10 +133,8 @@ android {
 
         versionName = "0.1.0"
 
-        // Shown on the About screen (core/util/BuildVerification.kt)
-        buildConfigField("String", "SOURCE_COMMIT", "\"$sourceCommit\"")
-        buildConfigField("String", "SOURCE_COMMIT_DATE", "\"$sourceCommitDate\"")
-        buildConfigField("String", "SOURCE_TREE", "\"$sourceTree\"")
+        // Shown on the About screen (core/util/BuildVerification.kt). The source commit, date and
+        // tree are set on each build type: debug keeps the caller's flags, release uses git.
         buildConfigField("String", "BITCOIN_KMP_VERSION", "\"${libs.versions.bitcoin.kmp.get()}\"")
         buildConfigField("String", "SECP256K1_KMP_VERSION", "\"${libs.versions.secp256k1.get()}\"")
 
@@ -130,11 +215,17 @@ android {
             ndk {
                 abiFilters += listOf("arm64-v8a", "x86_64")
             }
+            buildConfigField("String", "SOURCE_COMMIT", "\"$suppliedCommit\"")
+            buildConfigField("String", "SOURCE_COMMIT_DATE", "\"$suppliedDate\"")
+            buildConfigField("String", "SOURCE_TREE", "\"$suppliedTree\"")
         }
         release {
             ndk {
                 abiFilters += "arm64-v8a"
             }
+            buildConfigField("String", "SOURCE_COMMIT", "\"${releaseProvenance.first}\"")
+            buildConfigField("String", "SOURCE_COMMIT_DATE", "\"${releaseProvenance.second}\"")
+            buildConfigField("String", "SOURCE_TREE", "\"${releaseProvenance.third}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -343,4 +434,14 @@ registerPackagedNativePin("release", listOf("arm64-v8a"))
 registerPackagedNativePin("debug", listOf("arm64-v8a", "x86_64"))
 tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.configureEach {
     dependsOn(verifyReviewedBlobs)
+}
+
+tasks.register<VerifyReleaseProvenance>("verifyReleaseProvenance") {
+    repo.set(rootProject.layout.projectDirectory)
+    stampedCommit.set(releaseProvenance.first)
+    stampedDate.set(releaseProvenance.second)
+    stampedTree.set(releaseProvenance.third)
+}
+tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.configureEach {
+    dependsOn("verifyReleaseProvenance")
 }
