@@ -21,8 +21,10 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Appended to a refusal for missing previous transactions. Permafrost has no override: the way on
- * is a PSBT that carries them, which Sparrow exports for a keystore it knows as a Jade (or a Krux,
- * but its Krux pane can't read Permafrost's export: it wraps the text, checksum and all, in sh()).
+ * is a PSBT that carries them, which Sparrow exports for a keystore imported through its Jade or
+ * Krux pane. Both panes accept Permafrost's `crypto-output` UR export without going through the
+ * pane's text parser; the Krux pane's `sh()` wrapping applies only to plain descriptor text.
+ * The note below names the Jade pane to match the export screen's instruction.
  */
 private const val PREVIOUS_TRANSACTIONS_NOTE =
     "Permafrost signs a transaction with more than one input only when the PSBT carries the " +
