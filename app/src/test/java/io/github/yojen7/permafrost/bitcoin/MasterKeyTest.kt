@@ -19,6 +19,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.util.Random
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -83,6 +85,31 @@ class MasterKeyTest {
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
         assertTrue(key.chaincode.toByteArray().zeroed())
         assertTrue(key.extendedPublicKey.chaincode.toByteArray().zeroed())
+    }
+
+    @Test
+    fun `a wallet wipe waits for the complete master key operation`() {
+        val path = "m/84'/0'/0'"
+        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, path)!!
+        val state = WalletState("w", path, keys.fingerprint, keys.master, keys.accountPublicKey)
+        val key = state.getMasterPrivateKey()!!
+        lateinit var wiping: Thread
+        val held = try {
+            state.withMasterPrivateKey { borrowed ->
+                wiping = thread { state.wipe() }
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                while (wiping.isAlive && wiping.state != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+                    Thread.yield()
+                }
+                wiping.state == Thread.State.BLOCKED && !state.isWiped() &&
+                    borrowed === key && !borrowed.secretkeybytes.toByteArray().zeroed()
+            }
+        } finally {
+            wiping.join()
+        }
+        assertEquals(true, held)
+        assertTrue(key.secretkeybytes.toByteArray().zeroed())
+        assertNull(state.withMasterPrivateKey<Boolean> { error("used a wiped key") })
     }
 
     @Test

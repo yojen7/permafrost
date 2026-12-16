@@ -26,6 +26,15 @@ class WalletState(
         if (wiped) null else master?.key
     }
 
+    /**
+     * Borrow the live key for one synchronous derivation under the same lock as [wipe].
+     * Do not retain the key or return a view of its backing arrays.
+     */
+    internal fun <T> withMasterPrivateKey(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? =
+        synchronized(lock) {
+            if (wiped) null else master?.key?.let(use)
+        }
+
     fun getAccountPublicKey(): DeterministicWallet.ExtendedPublicKey? = synchronized(lock) {
         if (wiped) null else accountPublicKey
     }
