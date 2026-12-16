@@ -247,24 +247,33 @@ class KeyDerivationTest {
 
     // ==================== AES-GCM ====================
 
+    private val aad = byteArrayOf(1, 2, 3)
+
+    @Test(expected = AEADBadTagException::class)
+    fun `aes gcm rejects changed additional data`() {
+        val key = walletEncryption(ikm)
+        val encrypted = KeyDerivation.encryptAesGcm(byteArrayOf(42), key, aad)
+        KeyDerivation.decryptAesGcm(encrypted, key, byteArrayOf(1, 2, 4))
+    }
+
     @Test
     fun `aes gcm roundtrip and layout`() {
         val key = walletEncryption(ikm)
         val plaintext = "wallet key material".toByteArray()
 
-        val encrypted = KeyDerivation.encryptAesGcm(plaintext, key)
+        val encrypted = KeyDerivation.encryptAesGcm(plaintext, key, aad)
         // Layout: IV (12) + ciphertext (== plaintext length) + GCM tag (16)
         assertEquals(KeyDerivation.GCM_IV_SIZE + plaintext.size + 16, encrypted.size)
 
-        assertArrayEquals(plaintext, KeyDerivation.decryptAesGcm(encrypted, key))
+        assertArrayEquals(plaintext, KeyDerivation.decryptAesGcm(encrypted, key, aad))
     }
 
     @Test
     fun `aes gcm uses a fresh iv per encryption`() {
         val key = walletEncryption(ikm)
         val plaintext = "same plaintext".toByteArray()
-        val a = KeyDerivation.encryptAesGcm(plaintext, key)
-        val b = KeyDerivation.encryptAesGcm(plaintext, key)
+        val a = KeyDerivation.encryptAesGcm(plaintext, key, aad)
+        val b = KeyDerivation.encryptAesGcm(plaintext, key, aad)
         assertFalse(a.copyOfRange(0, 12).contentEquals(b.copyOfRange(0, 12)))
     }
 
@@ -272,15 +281,15 @@ class KeyDerivationTest {
     fun `aes gcm rejects wrong key`() {
         val encrypted = KeyDerivation.encryptAesGcm(
             "secret".toByteArray(),
-            walletEncryption(ikm)
+            walletEncryption(ikm), aad
         )
-        KeyDerivation.decryptAesGcm(encrypted, ByteArray(32) { 0x55 })
+        KeyDerivation.decryptAesGcm(encrypted, ByteArray(32) { 0x55 }, aad)
     }
 
     @Test
     fun `aes gcm rejects truncated ciphertext`() {
         val result = runCatching {
-            KeyDerivation.decryptAesGcm(ByteArray(KeyDerivation.GCM_IV_SIZE), ByteArray(32))
+            KeyDerivation.decryptAesGcm(ByteArray(KeyDerivation.GCM_IV_SIZE), ByteArray(32), aad)
         }
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
     }
