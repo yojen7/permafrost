@@ -6,6 +6,7 @@ import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.WalletMetadata
+import io.github.yojen7.permafrost.domain.Wallet
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -183,6 +184,21 @@ class VaultBodyTest {
         val again = opened()
         assertEquals("renamed", again.metadata()!!.name)
         assertArrayEquals(entropy(20), again.entropy())
+    }
+
+    @Test
+    fun `a damaged body fails Home loading while an empty vault permits import`() {
+        val wallet = Wallet(t.sessions)
+        setUpWith(StoredWallet(entropy(16), fullyPopulated))
+        t.writeBody(MAIN, byteArrayOf(2, 16, 0))
+        val unreadable = opened()
+        assertTrue(unreadable.hasWallet())
+        assertNull(unreadable.metadata())
+        assertFalse(runBlocking { wallet.loadWalletList() })
+        assertTrue(unreadable.deleteWallet())
+        assertTrue(runBlocking { wallet.loadWalletList() })
+        assertTrue(wallet.wallets.value.isEmpty())
+        t.sessions.close()
     }
 
     @Test

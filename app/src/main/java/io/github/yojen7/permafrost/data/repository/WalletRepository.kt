@@ -27,7 +27,10 @@ class WalletRepository(
     /** Loads the open vault's wallet list: its one wallet, or none. */
     suspend fun loadWalletList(): Boolean = withContext(Dispatch.background) {
         val session = sessions.current() ?: return@withContext false
-        walletList.replaceAll(listOfNotNull(session.metadata()))
+        val metadata = session.metadata()
+        // A nonempty body that failed to decode must never lead to the empty Home screen.
+        if (metadata == null && session.hasWallet()) return@withContext false
+        walletList.replaceAll(listOfNotNull(metadata))
         // The session can end while the list is read. Its close comes before the close listeners
         // that empty the list: a list put here after they ran sees it closed here, and goes
         if (!session.isOpen) {
