@@ -152,7 +152,7 @@ class VaultStore(
         return file.readBytes()
     }
 
-    enum class Commit { DURABLE, RENAMED }
+    enum class Commit { DURABLE, RENAMED, UNCHANGED }
 
     /** Throws only before replacement. Both results mean readers now see [bytes]. */
     fun write(bytes: ByteArray): Commit {

@@ -3,12 +3,10 @@ package io.github.yojen7.permafrost.core.storage
 import io.github.yojen7.permafrost.core.crypto.KeyDerivation
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.VaultGate
-import io.github.yojen7.permafrost.core.run.Work
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 
 /** What a wipe destroys besides the key and the vault file: every other file of the app. */
@@ -48,15 +46,15 @@ enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGE
 class Vault(
     private val store: VaultStore,
     private val deviceKey: DeviceKey,
-    private val prompt: CredentialPrompt,
+    prompt: CredentialPrompt,
     private val appData: AppData,
     private val standInWallet: () -> StoredWallet?,
     private val iterations: Int = PBKDF2_ITERATIONS,
     private val pbkdf2: (CharArray, ByteArray, Int) -> ByteArray = KeyDerivation::pbkdf2,
     private val openSlot: (ByteArray, ByteArray, ByteArray) -> ByteArray? = VaultCrypto::open,
     private val random: SecureRandom = SecureRandom(),
-    private val deriveSlotKey: (ByteArray) -> ByteArray = VaultCrypto::slotKey,
-    private val deriveCheckTag: (ByteArray) -> ByteArray = VaultCrypto::checkTag,
+    deriveSlotKey: (ByteArray) -> ByteArray = VaultCrypto::slotKey,
+    deriveCheckTag: (ByteArray) -> ByteArray = VaultCrypto::checkTag,
 ) {
     companion object {
         /** PBKDF2-HMAC-SHA256 iterations for a new vault (OWASP's figure). */
@@ -126,7 +124,9 @@ class Vault(
     val sessions = Sessions()
 
     // Every read and write of the file, and every session's close
-    private val fileLock = Any()
+    private val commits = VaultCommits(store, deviceKey)
+    private val fileLock = commits.lock
+    private val auth = VaultAuthentication(deviceKey, prompt, pbkdf2, deriveSlotKey, deriveCheckTag)
 
     // Setup, unlock and password changes, one at a time
     private val gate = VaultGate()
@@ -237,7 +237,7 @@ class Vault(
         try {
             for ((i, entry) in passwords.withIndex()) {
                 val subtitle = if (passwords.size > 1) "${i + 1} of ${passwords.size}" else null
-                val confirmed = when (val c = confirm(entry.second, salt, iterations, subtitle)) {
+                val confirmed = when (val c = auth.confirm(entry.second, salt, iterations, subtitle)) {
                     is Confirmation.Ok -> c
                     is Confirmation.No -> return when (c.answer) {
                         CredentialPrompt.Result.LOCKED_OUT -> SetupResult.LockedOut
@@ -246,7 +246,7 @@ class Vault(
                     }
                     Confirmation.Lost, Confirmation.Broken -> return SetupResult.Failed
                 }
-                val derived = confirmed.derive(includeTag = i == 0)
+                val derived = auth.derive(confirmed, includeTag = i == 0)
                 slotKeys += derived.key
                 if (i == 0) mainTag = derived.tag
             }
@@ -258,7 +258,7 @@ class Vault(
                 val payload = VaultCrypto.payload(role, ByteArray(0))!!
                 file = file.withSlot(positions[k], VaultCrypto.seal(slotKeys[k], file.aad(positions[k]), payload))
             }
-            synchronized(fileLock) { store.write(file.encode(deviceKey)) }
+            if (commits.replace(file) == VaultStore.Commit.UNCHANGED) return SetupResult.Failed
             written = true
 
             val session = Open(positions[0], slotKeys[0], mainTag!!, Role.MAIN, ByteArray(0), salt, iterations)
@@ -313,7 +313,7 @@ class Vault(
         // A crash after reserving the last guess must never buy another one.
         if (header.failures >= MAX_FAILURES) return wipeResult()
 
-        val confirmed = when (val c = confirm(password, header.salt, header.iterations, null)) {
+        val confirmed = when (val c = auth.confirm(password, header.salt, header.iterations, null)) {
             is Confirmation.Ok -> c
             is Confirmation.No -> return when (c.answer) {
                 CredentialPrompt.Result.LOCKED_OUT -> UnlockResult.LockedOut
@@ -338,7 +338,7 @@ class Vault(
             }
             val roles = arrayOfNulls<Role>(VaultFile.SLOTS)
             try {
-                val derived = confirmed.derive(includeTag = true)
+                val derived = auth.derive(confirmed, includeTag = true)
                 slotKey = derived.key
                 checkTag = checkNotNull(derived.tag)
                 for (i in 0 until VaultFile.SLOTS) {
@@ -476,89 +476,6 @@ class Vault(
     // Shared steps
     // ============================================================================================
 
-    private class Derived(val key: ByteArray, val tag: ByteArray?)
-
-    /** The caller takes ownership only once all requested material is ready. */
-    private fun Confirmation.Ok.derive(includeTag: Boolean): Derived {
-        var key: ByteArray? = null
-        var tag: ByteArray? = null
-        var complete = false
-        try {
-            val stretched = op.finish(pre)
-            key = try {
-                deriveSlotKey(stretched)
-            } finally {
-                stretched.fill(0)
-            }
-            if (includeTag) tag = deriveCheckTag(pre)
-            return Derived(key, tag).also { complete = true }
-        } finally {
-            pre.fill(0)
-            if (!complete) {
-                key?.fill(0)
-                tag?.fill(0)
-            }
-        }
-    }
-
-    private sealed interface Confirmation {
-        class Ok(val pre: ByteArray, val op: DeviceKey.Operation) : Confirmation
-        class No(val answer: CredentialPrompt.Result) : Confirmation
-        data object Lost : Confirmation
-        data object Broken : Confirmation
-    }
-
-    /**
-     * Starts a device key operation and shows the credential prompt bound to it, while PBKDF2 of
-     * [password] runs. Ok means the operation may finish, with `pre` as its input. [password] is
-     * zeroed as soon as PBKDF2 has read it.
-     */
-    private suspend fun confirm(password: CharArray, salt: ByteArray, iterations: Int, subtitle: String?): Confirmation {
-        val op = try {
-            deviceKey.begin()
-        } catch (e: KeyLostException) {
-            return Confirmation.Lost
-        } catch (e: Exception) {
-            return Confirmation.Broken
-        }
-        // PBKDF2 can't be stopped half way: cancelled, it still runs to its end and makes its output.
-        // Nothing here returns or throws before it has ended, and its output is zeroed on every way
-        // out but Ok, which hands it over
-        val made = AtomicReference<ByteArray?>()
-        val pre = Work.start {
-            try {
-                pbkdf2(password, salt, iterations).also(made::set)
-            } finally {
-                password.fill('\u0000')
-            }
-        }
-        var handedOver = false
-        try {
-            val answer = prompt.confirm(op.cryptoObject, subtitle)
-            val output = try {
-                pre.await()
-            } catch (e: IllegalArgumentException) {
-                op.abort()
-                return Confirmation.Broken
-            }
-            if (answer == CredentialPrompt.Result.CONFIRMED) {
-                handedOver = true
-                return Confirmation.Ok(output, op)
-            }
-            op.abort()
-            return Confirmation.No(answer)
-        } catch (e: Throwable) {
-            // Cancelled, or failed, on the way: the operation ends without a result
-            op.abort()
-            throw e
-        } finally {
-            if (!handedOver) {
-                pre.join()
-                made.get()?.fill(0)
-            }
-        }
-    }
-
     private fun readFile(): VaultFile? = synchronized(fileLock) {
         try {
             store.read()?.let { VaultFile.decode(it, deviceKey) }
@@ -572,15 +489,7 @@ class Vault(
     /** Session writes take fileLock but can run during a prompt or key operation. Keep their slots. */
     private fun updateFailures(expected: VaultFile, count: Int): VaultFile? = synchronized(fileLock) {
         val current = readFile() ?: return null
-        if (current.iterations != expected.iterations || !current.salt.contentEquals(expected.salt) ||
-            current.failures != expected.failures) return null
-        val next = current.withFailures(count)
-        try {
-            // A guess needs a durable reservation. Session edits follow the visible rename.
-            next.takeIf { store.write(it.encode(deviceKey)) == VaultStore.Commit.DURABLE }
-        } catch (e: Exception) {
-            null
-        }
+        commits.reserve(current, expected, count)
     }
 
     private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
@@ -645,10 +554,10 @@ class Vault(
                 return false
             }
             try {
-                store.write(file.withSlot(index, VaultCrypto.seal(slotKey, file.aad(index), payload)).encode(deviceKey))
-            } catch (e: Exception) {
-                next.fill(0)
-                return false
+                if (commits.seal(file, index, slotKey, payload) == VaultStore.Commit.UNCHANGED) {
+                    next.fill(0)
+                    return false
+                }
             } finally {
                 payload.fill(0)
             }
@@ -691,7 +600,7 @@ class Vault(
             if (!KeyDerivation.isEncodable(new)) return ChangeResult.Failed
             if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
             if (index < 0) return ChangeResult.Failed
-            val confirmed = when (val c = confirm(new, salt, iterations, null)) {
+            val confirmed = when (val c = auth.confirm(new, salt, iterations, null)) {
                 is Confirmation.Ok -> c
                 is Confirmation.No -> return when (c.answer) {
                     CredentialPrompt.Result.LOCKED_OUT -> ChangeResult.LockedOut
@@ -701,7 +610,7 @@ class Vault(
                 Confirmation.Lost, Confirmation.Broken -> return ChangeResult.Failed
             }
             val derived = try {
-                confirmed.derive(includeTag = true)
+                auth.derive(confirmed, includeTag = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -732,9 +641,9 @@ class Vault(
                     }
                     val payload = VaultCrypto.payload(role, body) ?: return ChangeResult.Failed
                     try {
-                        store.write(file.withSlot(index, VaultCrypto.seal(newKey, file.aad(index), payload)).encode(deviceKey))
-                    } catch (e: Exception) {
-                        return ChangeResult.Failed
+                        if (commits.seal(file, index, newKey, payload) == VaultStore.Commit.UNCHANGED) {
+                            return ChangeResult.Failed
+                        }
                     } finally {
                         payload.fill(0)
                     }

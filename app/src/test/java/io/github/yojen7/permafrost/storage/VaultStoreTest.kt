@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.storage
 
+import io.github.yojen7.permafrost.core.storage.VaultCommits
+import io.github.yojen7.permafrost.core.storage.VaultFile
 import io.github.yojen7.permafrost.core.storage.VaultStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -18,6 +20,18 @@ class VaultStoreTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    @Test
+    fun `failure before the rename is unchanged and keeps the previous file`() {
+        val dir = tmp.newFolder()
+        val file = File(dir, "vault")
+        file.writeBytes(byteArrayOf(9))
+        File(dir, "vault.new").mkdir()
+        val commits = VaultCommits(VaultStore(file), FakeDeviceKey())
+        val next = VaultFile(1, ByteArray(VaultFile.SALT_SIZE), 0, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) })
+        assertEquals(VaultStore.Commit.UNCHANGED, commits.replace(next))
+        assertArrayEquals(byteArrayOf(9), file.readBytes())
+    }
 
     @Test
     fun `a write syncs the directory after the rename, with the new file in place`() {
