@@ -51,14 +51,16 @@ class SecureSeedCache {
      * A copy of the seed for the given wallet ID, in a new array the caller zeroes; null if there
      * is none.
      */
-    fun copy(walletId: String): ByteArray? {
+    fun copy(walletId: String): ByteArray? = copy(walletId, SecureByteArray::copy)
+
+    internal fun copy(walletId: String, read: (SecureByteArray) -> ByteArray): ByteArray? {
         val secureArray = cache[walletId] ?: return null
 
         return try {
-            secureArray.copy()
+            read(secureArray)
         } catch (_: IllegalStateException) {
-            // SecureByteArray was already closed
-            cache.remove(walletId)
+            // A store can replace and close this entry between lookup and copy.
+            if (cache.remove(walletId, secureArray)) secureArray.close()
             null
         }
     }

@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.crypto
 
 import io.github.yojen7.permafrost.core.crypto.SecureSeedCache
+import io.github.yojen7.permafrost.core.crypto.SecureByteArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,6 +16,29 @@ import org.junit.Test
 class SecureSeedCacheLateStoreTest {
 
     private val cache = SecureSeedCache()
+
+    @Test
+    fun `a copy racing a replacement cannot evict the new seed`() {
+        cache.store("key", byteArrayOf(1))
+        assertNull(cache.copy("key") { previous ->
+            assertTrue(cache.store("key", byteArrayOf(2)))
+            previous.copy()
+        })
+        assertArrayEquals(byteArrayOf(2), cache.copy("key"))
+        cache.clear()
+    }
+
+    @Test
+    fun `an entry evicted on read failure is closed`() {
+        cache.store("key", byteArrayOf(1))
+        lateinit var failed: SecureByteArray
+        assertNull(cache.copy("key") {
+            failed = it
+            error("read failed")
+        })
+        assertFalse(cache.containsKey("key"))
+        assertTrue(runCatching { failed.copy() }.exceptionOrNull() is IllegalStateException)
+    }
 
     @Test
     fun `a seed derived before a clear is not stored after it`() {
