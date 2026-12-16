@@ -113,19 +113,7 @@ object KeyDerivation {
     /**
      * Valid UTF-16 without NUL. A trailing zero byte can be indistinguishable from HMAC padding.
      */
-    fun isEncodable(chars: CharArray): Boolean {
-        var i = 0
-        while (i < chars.size) {
-            val c = chars[i]
-            if (c == '\u0000') return false
-            if (c.isSurrogate()) {
-                if (!c.isHighSurrogate() || i + 1 >= chars.size || !chars[i + 1].isLowSurrogate()) return false
-                i++
-            }
-            i++
-        }
-        return true
-    }
+    fun isEncodable(chars: CharArray): Boolean = isEncodable(java.nio.CharBuffer.wrap(chars))
 
     /** The same password rule for text still in a field. */
     fun isEncodable(chars: CharSequence): Boolean {
