@@ -46,7 +46,8 @@
                 android:id="@+id/backup_check_word_count"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/space_4" />
+                android:layout_marginBottom="@dimen/space_4"
+                android:accessibilityDataSensitive="yes" />
 
             <include layout="@layout/seed_area" />
 
@@ -55,6 +56,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
+                android:accessibilityDataSensitive="yes"
                 android:accessibilityLiveRegion="polite"
                 android:text="@string/import_seed_invalid"
                 android:textAppearance="@style/TextAppearance.Permafrost.Error"
@@ -72,6 +74,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_6"
+                android:accessibilityDataSensitive="yes"
                 android:accessibilityLiveRegion="polite"
                 android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong"
                 android:visibility="gone" />

@@ -24,6 +24,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 /** Matching, mismatching and ownership of the paper-backup check's words and entropy. */
 class PaperBackupTest {
@@ -337,6 +340,28 @@ class PaperBackupTest {
         assertTrue(entered!!.zeroed())
         assertTrue(enteredTaken.all { it.zeroed() })
         assertTrue(check.seed.typed.zeroed())
+    }
+
+    @Test
+    fun `backup check layout marks word count, checksum message and result accessibilityDataSensitive`() {
+        val layout = File("src/main/res/layout/screen_backup_check.xml")
+        assertTrue("run from app project dir: ${layout.absolutePath}", layout.isFile)
+        val doc = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+        }.newDocumentBuilder().parse(layout)
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val byId = HashMap<String, Element>()
+        val all = doc.getElementsByTagName("*")
+        for (i in 0 until all.length) {
+            val el = all.item(i) as Element
+            val id = el.getAttributeNS(androidNs, "id")
+            if (id.isNotEmpty()) byId[id] = el
+        }
+        for (id in listOf("@+id/backup_check_word_count", "@+id/backup_check_invalid", "@+id/backup_check_result")) {
+            val el = byId[id]
+            assertNotNull("missing $id", el)
+            assertEquals(id, "yes", el!!.getAttributeNS(androidNs, "accessibilityDataSensitive"))
+        }
     }
 
     private class Session(
