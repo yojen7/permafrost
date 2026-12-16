@@ -732,27 +732,39 @@ class VaultTest {
     }
 
     @Test
-    fun `after a duress unlock nothing reaches the disk, and Change Password still prompts`() {
+    fun `a stand-in refuses durable edits and never recreates the device key`() {
         threeVaults()
         val session = opened(DURESS)
-        assertTrue(session.updateMetadata(session.metadata()!!.copy(name = "renamed")))
-        assertEquals("renamed", nameIn(session))
-        assertTrue(session.deleteWallet())
-        assertTrue(session.saveWallet(wallet("again")))
+        assertFalse(session.updateMetadata(session.metadata()!!.copy(name = "renamed")))
+        assertEquals("stand-in", nameIn(session))
+        assertFalse(session.deleteWallet())
+        assertFalse(session.saveWallet(wallet("again")))
         assertFalse(t.file.exists())
         assertTrue("its prompts take the duress password", session.checkPassword(DURESS))
 
         t.resetCounts()
         val creates = t.key.creates
-        assertEquals(ChangeResult.Changed, runBlocking { session.changePassword(DURESS, "test-new-pass-1") })
-        assertEquals(creates + 1, t.key.creates)
-        assertEquals(1, t.prompt.shown)
-        assertTrue(session.checkPassword("test-new-pass-1"))
+        assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(DURESS, "test-new-pass-1") })
+        assertEquals(creates, t.key.creates)
+        assertEquals(0, t.prompt.shown)
+        assertTrue(session.checkPassword(DURESS))
+        assertFalse(session.checkPassword("test-new-pass-1"))
         assertFalse(t.file.exists())
 
         lock()
         assertEquals(Status.Fresh, t.vault.status())
-        assertEquals("the key it made goes at the next status", DeviceKey.State.ABSENT, t.key.state())
+        assertEquals(DeviceKey.State.ABSENT, t.key.state())
+    }
+
+    @Test
+    fun `a stand-in that could not be built never accepts a new wallet`() {
+        threeVaults()
+        t.onStandIn = { error("unavailable") }
+        val session = opened(DURESS)
+        assertFalse(session.hasWallet())
+        assertFalse(session.saveWallet(wallet("again")))
+        assertFalse(session.hasWallet())
+        assertFalse(t.file.exists())
     }
 
     // ---- 11. setup refusals -----------------------------------------------------------------------

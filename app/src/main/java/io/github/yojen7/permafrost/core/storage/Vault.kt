@@ -603,25 +603,17 @@ class Vault(
 
         /** Seals [next] into this session's slot and keeps it. Holding fileLock. False changes nothing. */
         private fun persist(next: ByteArray): Boolean {
-            val payload = VaultCrypto.payload(role, next)
-            if (payload == null) {
+            val file = if (index < 0) null else readFileLocked()
+            val payload = file?.let { VaultCrypto.payload(role, next) }
+            if (file == null || payload == null) {
                 next.fill(0)
                 return false
             }
             try {
-                if (index >= 0) {
-                    val file = try {
-                        store.read()?.let(VaultFile::parse)
-                    } catch (e: Exception) {
-                        null
-                    } ?: return false.also { next.fill(0) }
-                    try {
-                        store.write(file.withSlot(index, VaultCrypto.seal(slotKey, file.aad(index), payload)).toBytes())
-                    } catch (e: Exception) {
-                        next.fill(0)
-                        return false
-                    }
-                }
+                store.write(file.withSlot(index, VaultCrypto.seal(slotKey, file.aad(index), payload)).toBytes())
+            } catch (e: Exception) {
+                next.fill(0)
+                return false
             } finally {
                 payload.fill(0)
             }
@@ -661,14 +653,7 @@ class Vault(
 
         private suspend fun changePasswordLocked(old: CharArray, new: CharArray): ChangeResult = gate.withLock {
             if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
-            if (index < 0) {
-                // After a duress unlock the wipe took the key; the change still shows the prompt
-                try {
-                    if (deviceKey.state() != DeviceKey.State.PRESENT) deviceKey.create()
-                } catch (e: Exception) {
-                    return ChangeResult.Failed
-                }
-            }
+            if (index < 0) return ChangeResult.Failed
             val confirmed = when (val c = confirm(new, salt, iterations, null)) {
                 is Confirmation.Ok -> c
                 is Confirmation.No -> return when (c.answer) {
@@ -692,28 +677,26 @@ class Vault(
             try {
                 synchronized(fileLock) {
                     if (!open) return ChangeResult.Failed
-                    if (index >= 0) {
-                        val file = readFileLocked() ?: return ChangeResult.Failed
-                        // The main vault only: a new password that opens another slot is another
-                        // vault's, refused so the owner can't lock a vault away or arm a wipe by
-                        // accident. A decoy session tests nothing against other slots: its outcome
-                        // must not depend on them.
-                        if (role == Role.MAIN) {
-                            for (i in 0 until VaultFile.SLOTS) {
-                                if (i == index) continue
-                                val other = openSlot(newKey, file.aad(i), file.slot(i)) ?: continue
-                                other.fill(0)
-                                return ChangeResult.Unavailable
-                            }
+                    val file = readFileLocked() ?: return ChangeResult.Failed
+                    // The main vault only: a new password that opens another slot is another
+                    // vault's, refused so the owner can't lock a vault away or arm a wipe by
+                    // accident. A decoy session tests nothing against other slots: its outcome
+                    // must not depend on them.
+                    if (role == Role.MAIN) {
+                        for (i in 0 until VaultFile.SLOTS) {
+                            if (i == index) continue
+                            val other = openSlot(newKey, file.aad(i), file.slot(i)) ?: continue
+                            other.fill(0)
+                            return ChangeResult.Unavailable
                         }
-                        val payload = VaultCrypto.payload(role, body) ?: return ChangeResult.Failed
-                        try {
-                            store.write(file.withSlot(index, VaultCrypto.seal(newKey, file.aad(index), payload)).toBytes())
-                        } catch (e: Exception) {
-                            return ChangeResult.Failed
-                        } finally {
-                            payload.fill(0)
-                        }
+                    }
+                    val payload = VaultCrypto.payload(role, body) ?: return ChangeResult.Failed
+                    try {
+                        store.write(file.withSlot(index, VaultCrypto.seal(newKey, file.aad(index), payload)).toBytes())
+                    } catch (e: Exception) {
+                        return ChangeResult.Failed
+                    } finally {
+                        payload.fill(0)
                     }
                     slotKey.fill(0)
                     checkTag.fill(0)
