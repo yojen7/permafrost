@@ -98,10 +98,7 @@ class QrEncoderIdentityTest {
         }
         println(lines.joinToString("\n", "== QR encoder results\n", "\n== end"))
         val goldenFile = QrTestImages.resource("encoder-golden.txt")
-        if (!Files.exists(goldenFile)) {
-            println("no golden file yet: $goldenFile")
-            return
-        }
+        assertTrue("missing QR encoder golden file: $goldenFile", Files.isRegularFile(goldenFile))
         val golden = Files.readAllLines(goldenFile).filter { it.isNotBlank() && !it.startsWith("#") }
         assertTrue("payloads: ${lines.size}", lines.size >= 20)
         assertTrue("codes read back", lines.count { it.endsWith(" reads reads") } >= lines.size - 3)

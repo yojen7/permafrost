@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.core.qr
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.util.Base64
@@ -35,10 +36,7 @@ class UrEncoderIdentityTest {
         val lines = frames()
         println(lines.joinToString("\n", "== UR frames\n", "\n== end"))
         val goldenFile = QrTestImages.resource("ur-golden.txt")
-        if (!Files.exists(goldenFile)) {
-            println("no golden file yet: $goldenFile")
-            return
-        }
+        assertTrue("missing UR encoder golden file: $goldenFile", Files.isRegularFile(goldenFile))
         val golden = Files.readAllLines(goldenFile).filter { it.isNotBlank() && !it.startsWith("#") }
         assertEquals(golden.joinToString("\n"), lines.joinToString("\n"))
     }

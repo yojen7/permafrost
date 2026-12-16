@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.core.qr
 
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
@@ -71,10 +72,7 @@ class QrDecoderBlackBoxTest {
         val lines = measure()
         println(lines.joinToString("\n", "== QR black-box results\n", "\n== end"))
         val baselineFile = QrTestImages.resource("blackbox-baseline.txt")
-        if (!Files.exists(baselineFile)) {
-            println("no baseline yet: $baselineFile")
-            return
-        }
+        assertTrue("missing QR black-box baseline: $baselineFile", Files.isRegularFile(baselineFile))
         fun key(line: String) = line.split(' ').take(3).joinToString(" ")
         fun images(line: String) = line.substringAfter(": ").split(' ').filter { it.isNotEmpty() }.toSet()
         val now = lines.associate { key(it) to images(it) }
@@ -85,14 +83,18 @@ class QrDecoderBlackBoxTest {
         println("out of scope (not ASCII): $outOfScope")
         val lost = ArrayList<String>()
         val gained = ArrayList<String>()
+        val checkedKeys = HashSet<String>()
         for (line in Files.readAllLines(baselineFile).filter { it.isNotBlank() && !it.startsWith("#") }) {
             val key = key(line)
-            if (key.endsWith("-misread") || key !in now) continue
+            if (key.endsWith("-misread") || key.endsWith(" tryHarder")) continue
+            assertTrue("missing black-box measurement for baseline key: $key", key in now)
+            checkedKeys += key
             val before = images(line) - outOfScope.getValue(key.substringBefore(' '))
             val after = now.getValue(key)
             (before - after).takeIf { it.isNotEmpty() }?.let { lost += "$key: $it" }
             (after - before).takeIf { it.isNotEmpty() }?.let { gained += "$key: $it" }
         }
+        assertEquals("black-box baseline must cover every measured set, rotation and way", now.keys, checkedKeys)
         println("gained over the baseline: $gained")
         assertTrue("images that no longer decode: $lost", lost.isEmpty())
         assertTrue("images misread: ${lines.filter { "-misread " in it }}", lines.none { "-misread " in it })

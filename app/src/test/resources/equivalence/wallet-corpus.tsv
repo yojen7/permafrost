@@ -1,0 +1,36 @@
+# Stage 0 (R-001) wallet equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
+WALLET_IMPORT	k1-mainnet-acc0	m/84'/0'/0'	73c5da0a	pass=false	accounts=0	active=0
+WALLET_IMPORT_ERR	second-wallet	VAULT_HAS_WALLET	This vault already holds a wallet. Permafrost keeps one seed per vault: Delete All Wallets, in Settings, Advanced, empties it.
+WALLET_IMPORT_ERR	invalid-entropy-len	INVALID_MNEMONIC	Invalid mnemonic phrase. Please check and try again.
+WALLET_IMPORT	k2-testnet-acc7-pass	m/84'/1'/7'	e5ddd654	pass=true	accounts=7	active=7
+WALLET_IMPORT_VM	k1-wizard	KNOWN	73C5DA0A	B4E3F5ED	BIP39 passphrases do not match
+WALLET_IMPORT_ERR	not-authenticated	NOT_AUTHENTICATED	Session not authenticated. Please unlock the app first.
+KNOWN_SEED	k1	KNOWN
+KNOWN_SEED	k2	KNOWN
+KNOWN_SEED	k3	NONE
+KNOWN_SEED	bip39-ff-32	KNOWN
+KNOWN_SEED	pattern-4byte	PATTERN
+KNOWN_SEED	pattern-counting-16	PATTERN
+KNOWN_SEED	pattern-desc-16	PATTERN
+KNOWN_SEED	repeats-all-01	REPEATS
+KNOWN_SEED	clean-deterministic	NONE
+LAST_WORDS	k1-11	128	1b076891a96616822a91137133936c4f58f3bb5751be8bbfc0a890a464337b31	about	wrap
+LAST_WORDS	abandon-23	8	88ff3e49e9215db267f332b7441b3751d11a0c5037b05c7040cedb16bb8070ab	art	trouble
+LAST_WORDS	k2-23	8	c2c71801ab984cbde5634d2437b8135c1119c83f6cef01ae6723f9a45b32e63e	amused	title
+LAST_WORDS	k3-11	128	ef7fe461def7a619759054e7d64f51ae8cbbc43384a6849f3868579a32c1bb18	absorb	youth
+LAST_WORDS	vec-14	64	fd07c58b475adce85555ece6ab6be5ba509deebd3504962d9dfeb7b76260a798	accuse	worth
+LAST_WORDS	vec-17	32	0e671235d770341abae3c1a1b4b86425e4c9fe122f514f23683756941f4da557	adapt	wire
+LAST_WORDS	vec-20	16	263cd64e6707cb19ee926c730275faafea5999b8747917884a6febd67514e546	amused	wisdom
+BIP39_ROUNDTRIP	16	12	393,1551,1676,1237,557,1417,1326,119,1012,355,295,422
+BIP39_ROUNDTRIP	20	15	393,1551,1676,1237,557,1417,1326,119,1012,355,295,426,212,702,1729
+BIP39_ROUNDTRIP	24	18	393,1551,1676,1237,557,1417,1326,119,1012,355,295,426,212,702,1751,1476,1630,1159
+BIP39_ROUNDTRIP	28	21	393,1551,1676,1237,557,1417,1326,119,1012,355,295,426,212,702,1751,1476,1630,1206,961,1662,1803
+BIP39_ROUNDTRIP	32	24	393,1551,1676,1237,557,1417,1326,119,1012,355,295,426,212,702,1751,1476,1630,1206,961,1662,1914,2032,97,649
+PAPER_BACKUP	k2-stored	MATCH	MISMATCH	MATCH	UNAVAILABLE
+PASSPHRASE	k2-flow	before=true	after=false	afterClear=true	preview=e5ddd654	badPreview=NULL	seedSha=063f0a88c4229df67c8880dfb0f7907af3833d8c4f3d940e342864ccb827a22a	wrongMsg=This passphrase gives master fingerprint EAD74EF8, but this wallet's is E5DDD654. Check for a typo: another passphrase opens another wallet.
+SEED_RULE	empty	OK
+SEED_RULE	ascii-ok	OK
+SEED_RULE	leading-space	A passphrase can't start or end with a space. Spaces inside it are fine.
+SEED_RULE	trailing-space	A passphrase can't start or end with a space. Spaces inside it are fine.
+SEED_RULE	non-ascii	A passphrase may hold only printable ASCII characters: the letters A to Z and a to z, digits, punctuation and spaces.
+SEED_RULE	control-tab	A passphrase may hold only printable ASCII characters: the letters A to Z and a to z, digits, punctuation and spaces.
