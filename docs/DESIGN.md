@@ -43,13 +43,14 @@ the phone does step 2. QR codes do the carrying.
   [SIGNING-CHECKS.md](SIGNING-CHECKS.md) lists every check.
 - **The Bitcoin layer is Kotlin, not Bitcoin Core's C++.** Android apps are written in Kotlin or
   Java. Bitcoin Core's wallet code can't be run in an app without carrying a large part of Bitcoin
-  Core. The Kotlin layer was cut down to what signing a P2WPKH PSBT needs, and its output is compared
-  with Bitcoin Core's byte for byte.
+  Core. The Kotlin layer was cut down to what signing a P2WPKH PSBT needs, and its output was
+  compared with Bitcoin Core's byte for byte, on the known-answer kit and on regtest transactions
+  ([TESTING-AND-AUDITS.md](TESTING-AND-AUDITS.md)).
 - **QR instead of files.** A phone has a camera and a screen, and needs no cable or storage medium,
   which keeps the phone's USB and storage out of the signing path.
 - **StrongBox is added.** The offline laptop has nothing like it. On the phone, the vault can only be
   opened with this phone's secure element and its screen lock, so a copy of the vault file alone
-  can't be attacked offline.
+  can't be searched offline.
 - **One wallet type.** One script type, one derivation scheme and one signature type mean fewer code
   paths to get wrong, and fewer to audit.
 
@@ -80,8 +81,8 @@ You can send from it to any of the five standard address types, including a mult
 - it refuses any transaction that spends a multisig input, including one that also spends this
   wallet's own coins (`domain/service/psbt/SigningGate.kt`, check 3).
 
-MetroVault's multisig was removed for 1.0 in commit `f97f462a`, which deleted 94 files and 11,384
-lines, tests included.
+MetroVault's multisig was removed in commit `f97f462a`, which changed 94 files, deleting 11,384
+lines and adding 259, tests included.
 
 **What adding it would involve.** A future version could act as one cosigner of a native SegWit
 multisig wallet (P2WSH, sorted keys, BIP-48):

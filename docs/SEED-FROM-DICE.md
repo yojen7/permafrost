@@ -12,7 +12,7 @@ phone, finishes it.
   - This method uses only odd or even, which a slight lean of the die affects less than it would
     the full face.
   - A die with rounded corners and drilled pips can lean slightly towards some faces. A casino-style
-    die with flat corners is the cleaner choice.
+    die with flat corners and no drilled pips leans less towards some faces.
 - **Pencil and paper.** Work away from cameras and other people, and away from any computer or phone
   that is online.
 - **The English BIP-39 word list,** printed or written out with line numbers 1 to 2048. Permafrost

@@ -46,8 +46,12 @@ How to set up and harden the node is your choice, and outside these docs.
      keystore type is Krux or Jade.
    - Permafrost signs a transaction of several inputs only when it has every previous transaction,
      because without them it can't check the fee ([SIGNING-CHECKS.md](SIGNING-CHECKS.md), check 8).
-   - Sparrow's Krux pane can't read Permafrost's export, because it wraps the text in `sh()`
-     (`feature/transaction/ScanPSBTViewModel.kt`). So the Jade pane is the one that works.
+   - Scan Permafrost's `ur:crypto-output` QR under Airgapped Hardware Wallet, then Jade or Krux.
+     A UR doesn't go through the pane's text parser, and both stamp a keystore type that keeps the
+     previous transactions (read from Sparrow 2.5.7's source, not yet run live).
+   - Don't import through File, Import Wallet, Output Descriptor: that stamps the keystore type
+     Sparrow, which drops the previous transactions, and Permafrost then refuses a PSBT with
+     several inputs.
 
    Don't create the wallet as a plain xpub with a made-up fingerprint. Its PSBTs would carry the
    wrong fingerprint, and Permafrost refuses inputs that aren't this wallet's.
@@ -70,12 +74,11 @@ How to set up and harden the node is your choice, and outside these docs.
    - every output, with its address and badges such as CHANGE or RECEIVE with its index;
    - every input, the size, the fee rate and the locktime.
 
-   Outputs are numbered from 0, as in Sparrow. Sparrow shuffles the outputs, so the change isn't
-   always last.
+   Outputs are numbered from 0. The change output isn't always the last one.
    - **Trust the phone's screen, not the computer's.** Check every output address and every amount
      here.
-   - **Fee warning:** if the fee is over 10% of what you send, or over 1,000 sat/vB, a red warning
-     shows. You can still sign.
+   - **Fee warning:** if the fee is over 10% of what you send (or of the outputs' total, when you
+     send to no one else), or over 1,000 sat/vB, a red warning shows. You can still sign.
    - **A refusal:** the title is "Permafrost won't sign this", the reason names the inputs or
      outputs, and Sign is disabled. [SIGNING-CHECKS.md](SIGNING-CHECKS.md) lists every refusal.
 4. **Sign.** Tap **Sign**. The app then:
@@ -95,9 +98,8 @@ How to set up and harden the node is your choice, and outside these docs.
   "In Sparrow, import this wallet's keystore through the Jade pane (Airgapped Hardware Wallet, then
   Jade), so the PSBTs it exports include them, and export this PSBT again."
 - **Addresses 0 to 1,999 on each branch.** A transaction that pays this wallet at index 2,000 or
-  more is refused. Sparrow's default gap limit is 20, so a personal wallet reaches index 2,000 on
-  one branch only after about 2,000 used addresses there.
-- **PSBT version 0 only.** Sparrow writes version 0. Bitcoin Core's own wallet writes version 2
-  unless you pass `psbt_version=0`.
+  more is refused. A wallet reaches index 2,000 on one branch only after about 2,000 addresses
+  there have been handed out.
+- **PSBT version 0 only.** A version 2 PSBT is refused.
 - **Testnet:** pair a testnet wallet (More options, Testnet, at import) with Sparrow started in
   testnet mode. A testnet PSBT shown to a mainnet wallet is refused, and so is the reverse.

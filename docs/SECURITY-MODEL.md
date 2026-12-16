@@ -80,31 +80,42 @@ The audit's memory scan runs the debug APK on an emulator:
 A control then types the password on the unlock screen without submitting it, to show the scan
 finds text that is there.
 
-Results on commit `111319b2`, whose code is the same as `4dc0e8b8` but for package names (audit
-record, harness report, runs `emu-m4-111319b` and `emu-m4-111319b-pad`):
+Results on commit `111319b2`, whose behaviour matches `4dc0e8b8` apart from package names and
+comments (runs `harness-rename/emu-m4-111319b` and `harness-rename/emu-m4-111319b-pad`; the counts
+are of the raw bytes, except for the entropy row):
 
 | Searched for | Locked, before GC | After GC |
 |---|---:|---:|
 | Password, passphrase, words, sentence, PBKDF2 salt, BIP-39 seed | 0 | 0 |
-| BIP-39 entropy | 1 | 1 |
+| BIP-39 entropy, raw and as hex | 1 and 1 | 1 and 1 |
 | Master private key | 1 | 0 |
 | Master chain code | 1 | 0 |
 | Account private key | 0 | 0 |
 | Account chain code | 2 | 0 |
 | HMAC pads of the password and the seed | 0 | 0 |
 
-- **The one entropy hit** is the app's own list of published test seeds, which holds this test
-  vector. A run with no wallet imported shows the same hit.
+- **The entropy hits** (one raw, one as hex) are the app's own list of published test seeds,
+  which holds this test vector. A run with no wallet imported shows the same hits.
 - **The pads:** a build with the pad wiping deliberately removed shows 2, 2, 6 and 6 pad hits, so
   the scan does see them.
-- **The account chain code** is not secret on its own: it is part of the account's extended public
-  key, which the wallet keeps for the export to Sparrow. Whether that key is where these two copies
-  come from is still being traced.
+- **Where the copies left before GC come from** (cleanup sweep B, commit `dd3517fa`; two more
+  scans with the 64-byte HMAC outputs as extra needles, and a diagnostic build that tracked the
+  app's arrays):
+  - each master private key and master chain code copy is one half of an unreachable 64-byte
+    HMAC-SHA512 output inside the platform's digest. The app's own buffers are already zeroed, and
+    the app never holds these arrays. Those two scans counted 3 such blocks, and a collection
+    takes them all;
+  - one account chain code is the account's extended public key, which the wallet keeps for the
+    export to Sparrow and drops on lock. It is public;
+  - the other is the last BIP-32 step's HMAC output, the same kind of platform temporary;
+  - no copy was found that the app's own code fails to zero.
+  The exact platform method that allocates these temporaries wasn't identified (marked
+  suspected in the sweep's report).
 - **Absorb step 2 moved these numbers.** Before it (commit `28a358da`), the locked process held 12
   copies of the master private key, 4 of the master chain code, 5 of the account private key and 3
   of the account chain code, all gone after GC.
 
-<!-- PENDING: the cleanup sweep (branch sweep-b) traces the copies left before GC (master key 1, master chain code 1, account chain code 2) and fixes those it can; update this table from its report and a scan at rc1. -->
+<!-- PENDING: rerun the memory scan on rc1 and update this table. -->
 
 **Limits:**
 - **Collection timing.** A copy that isn't zeroed lives on the Java heap until garbage collection,

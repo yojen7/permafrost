@@ -1,8 +1,9 @@
 # Permafrost
 
-Permafrost is a minimal offline signing app for Bitcoin, and for Bitcoin only. It is an Android
-wrapper around Bitcoin Core's signing library, libsecp256k1. Its signatures are tested byte for
-byte against Bitcoin Core's own.
+Permafrost is an offline signing app for Bitcoin, and for Bitcoin only. It is an Android wrapper
+around Bitcoin Core's signing library, libsecp256k1. Its signatures were compared byte for byte
+with Bitcoin Core's own, on a known-answer kit and on regtest transactions
+([docs/TESTING-AND-AUDITS.md](docs/TESTING-AND-AUDITS.md)).
 
 With it, a small spare phone can do what an old offline laptop running Bitcoin Core does: hold a
 seed and sign transactions. Sparrow, on another computer, builds the transactions and broadcasts
@@ -58,10 +59,10 @@ Measured at commit `4dc0e8b8` (2026-12-15).
 | | |
 |---|---|
 | Runtime libraries downloaded into the APK | 1: `org.jetbrains.kotlin:kotlin-stdlib` 2.5.0 |
-| The app's own code | 176 Kotlin and Java files, 22,572 lines (`app/src/main/java`), including the QR code reader and writer (6,404 lines, trimmed from ZXing) |
+| The app's own code | 176 Kotlin and Java files, 22,572 lines (`app/src/main/java`), including the QR code reader and writer (`core/qr`, 50 files, 7,711 lines, of which ZXing's encoder and decoder, trimmed, are 6,404) |
 | The Bitcoin layer (absorbed bitcoin-kmp) | 30 Kotlin files, 6,372 lines |
 | The JNI wrapper and glue | 6 Kotlin and Java files (710 lines), plus 659 lines of C |
-| libsecp256k1, unmodified | 66,572 lines of C, built from source |
+| libsecp256k1, unmodified | 66,572 lines of C and headers, built from source |
 | JVM unit tests | 1,142, 0 failures |
 | Release checks on the built APKs | 134 of 134 |
 | Release APK | 1,859,890 bytes, `arm64-v8a` only |

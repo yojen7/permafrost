@@ -38,7 +38,7 @@ flowchart TD
   G7 -- no --> G8{"8. Several inputs without every<br/>previous transaction?"}
   G8 -- yes --> RX
   G8 -- no --> REV["Review: amount sent, fee, outputs with badges,<br/>inputs, size, fee rate, locktime"]
-  REV --> W{"Fee over 10% of the amount<br/>or over 1,000 sat/vB?"}
+  REV --> W{"Fee over 10% of what is sent<br/>or over 1,000 sat/vB?"}
   W -- yes --> WARN["Red warning; Sign still allowed"]
   W -- no --> S
   WARN --> S{"You tap Sign"}
@@ -109,9 +109,9 @@ From `domain/service/psbt/SigningGate.kt`:
 ### The output rule
 
 What is refused:
-- a segwit version 1 output that isn't 32 bytes long;
-- any output of segwit version 2 to 16 (anyone can spend them, though they read as `bc1p…` or
-  `bc1z…` addresses);
+- a segwit version 1 output that isn't 32 bytes long (it starts `bc1p`, like Taproot);
+- any output of segwit version 2 to 16: no consensus rule protects them yet, so anyone can spend
+  them. Version 2 starts `bc1z`; versions 3 to 16 start with other characters;
 - `OP_RETURN` with any amount;
 - bare multisig, bare public keys and every other bare script.
 
@@ -144,7 +144,8 @@ The review shows:
 - **the details:** every input, the size, the fee rate and a non-zero locktime.
 
 **Fee warnings:**
-- A fee over 10% of what is sent, or over 1,000 sat/vB, shows a red warning. You can still sign
+- A fee over 10% of what is sent (or of the outputs' total, when nothing is sent to anyone
+  else), or over 1,000 sat/vB, shows a red warning. You can still sign
   (`feature/transaction/components/PSBTUtils.kt`).
 - When the fee can't be verified, the labels say "(unverified)".
 

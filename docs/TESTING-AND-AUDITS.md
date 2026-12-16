@@ -166,7 +166,7 @@ Its 16 sections check, among others:
 
 The audits were done by AI agents, not by human auditors. The design-phase audits and step reviews
 before the release candidate were fact-finding: they were done by several AI models, and every fix
-from them is already in 1.0.
+from them is already in this tree. The version name is 0.1.0 until the 1.0 candidate is tagged.
 
 **The release candidate's independent audits:**
 

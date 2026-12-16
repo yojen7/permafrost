@@ -12,7 +12,8 @@ used there and can't be exported. Apps reach it through the Android Keystore.
 ## How Permafrost uses it
 
 - **One key, in StrongBox:** an HMAC-SHA256 key with the alias `permafrost.device.v1`, created with
-  the StrongBox flag (`core/storage/KeystoreHmacKey.kt:20-33`, `core/storage/StrongBoxDeviceKey.kt:30`).
+  the StrongBox flag. The alias and the screen-lock parameters are `core/storage/KeystoreHmacKey.kt:20-30`;
+  the StrongBox flag is `core/storage/StrongBoxDeviceKey.kt:30`.
 - **Every use needs the screen lock, and the device must be unlocked.**
   - The key requires your PIN or password for each single operation
     (`setUserAuthenticationParameters(0, AUTH_DEVICE_CREDENTIAL)`).

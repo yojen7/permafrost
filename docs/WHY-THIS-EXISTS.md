@@ -13,9 +13,10 @@ clear properties:
 But a laptop is large, and it carries a whole desktop operating system.
 
 Permafrost aims for the same properties on a small phone:
-- the signing is done by Bitcoin Core's library, libsecp256k1, and checked byte for byte against
-  Bitcoin Core;
-- on top of it is only what working with Sparrow needs, which is reading and showing QR codes;
+- the signing is done by Bitcoin Core's library, libsecp256k1, and was compared byte for byte
+  with Bitcoin Core on a known-answer kit and on regtest transactions;
+- on top of it are the Bitcoin layer (absorbed from bitcoin-kmp), the signing checks, the vault,
+  and QR codes to and from Sparrow;
 - the phone's StrongBox secure element is added, so the stored seed is bound to that phone and its
   screen lock.
 
