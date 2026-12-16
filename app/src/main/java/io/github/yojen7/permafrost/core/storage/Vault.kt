@@ -28,8 +28,9 @@ enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGE
  * stretched = device key operation on pre                           one credential prompt
  * slot key  = HKDF(stretched)                                       tried on all three slots
  * ```
- * Nothing derived from a password is stored, so a copy of the file can't be searched offline, and
- * every guess costs a device-credential prompt and one operation of this device's secure element.
+ * The file contains no password verifier. Each unlock guess requires a device-credential prompt
+ * and a credential-bound key operation. Once open, [VaultSession.checkPassword] compares a tag
+ * in memory. These session checks neither use the device key nor spend unlock attempts.
  *
  * Up to three vaults, set only at first setup: the main one, a decoy and a duress password. When one
  * password opens several slots, the duress slot wins, then the decoy, then the main one. One counter

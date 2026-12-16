@@ -440,6 +440,23 @@ class VaultTest {
     }
 
     @Test
+    fun `open session confirmations never spend unlock attempts or use the device key`() {
+        threeVaults()
+        assertEquals(UnlockResult.Wrong, unlock(WRONG))
+        val session = opened(DECOY)
+        val before = t.bytes()
+        t.resetCounts()
+        repeat(Vault.MAX_FAILURES) { assertFalse(session.checkPassword(WRONG)) }
+        assertTrue(session.checkPassword(DECOY))
+        assertEquals(0, t.prompt.shown)
+        assertEquals(0, t.key.begun.get())
+        assertEquals(1, t.failures())
+        assertArrayEquals(before, t.bytes())
+        lock()
+        assertFalse(session.checkPassword(DECOY))
+    }
+
+    @Test
     fun `a change needs the session's own current password and counts nothing`() {
         threeVaults()
         val session = opened(MAIN)
