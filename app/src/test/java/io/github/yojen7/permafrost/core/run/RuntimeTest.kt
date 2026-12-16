@@ -252,6 +252,26 @@ class RuntimeTest {
     }
 
     @Test
+    fun `fast context return observes caller cancellation after the child ends`() {
+        val loop = TestLoop()
+        val scope = Scope(loop)
+        val inline = Main(immediate = false, post = { step ->
+            step.run()
+            scope.cancel()
+        })
+        scope.launch {
+            try {
+                withContext(inline) { log += "child" }
+                log += "late value"
+            } catch (e: CancellationException) {
+                log += "cancelled"
+            }
+        }
+        loop.runUntilIdle()
+        assertEquals(listOf("child", "cancelled"), log)
+    }
+
+    @Test
     fun `R7 withContext in a cancelled caller throws before the block runs, on another dispatcher or its own`() {
         val loop = TestLoop()
         val other = TestLoop()

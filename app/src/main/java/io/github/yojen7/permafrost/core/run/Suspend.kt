@@ -244,7 +244,10 @@ private class Back<T>(
             }
             result!!
         }
-        return returned.getOrThrow()
+        // The child may have ended before dispatch returned, then the caller was cancelled.
+        val value = returned.getOrThrow()
+        caller.context[Job]?.cancellation()?.let { throw it }
+        return value
     }
 }
 
