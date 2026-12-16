@@ -2825,7 +2825,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/bitcoin-kmp/commonTest/resources/data/tx_invalid.json` | `src/commonTest/resources/data/tx_invalid.json` | unchanged | 9e43130841001b87bbafbcb92ca03900d90bf1c2 |
 | `src/bitcoin-kmp/commonTest/resources/data/tx_valid.json` | `src/commonTest/resources/data/tx_valid.json` | unchanged | 270d5c71217fa2023ae22b1bb91d4b76040eea07 |
 | `src/bitcoin-kmp/commonTest/resources/recid.txt` | `src/commonTest/resources/recid.txt` | unchanged | 44abe073130f9d00d7ed63b7700cb0800110c59e |
-| `src/bitcoin-kmp/LICENSE` | `LICENSE` | rewritten | - |
+| `src/bitcoin-kmp/LICENSE` | `LICENSE` | unchanged | a8ed857aac3bbf99bef807b9b890a7ae58df460d |
 | `src/test/java/io/github/yojen7/permafrost/btc/Base58TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/Base58TestsCommon.kt` | rewritten | 62b552dfc7b8f07775bfa841564408d58b5a57c0 |
 | `src/test/java/io/github/yojen7/permafrost/btc/Bech32TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/Bech32TestsCommon.kt` | rewritten | 715a8da5888bdf0b87cf3f8999e995068acc5085 |
 | `src/test/java/io/github/yojen7/permafrost/btc/BIP49TestsCommon.kt` | `src/commonTest/kotlin/fr/acinq/bitcoin/BIP49TestsCommon.kt` | rewritten | 9c11aee24c9327cff8ac90713f81659dbdd0d118 |
