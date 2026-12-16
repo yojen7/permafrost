@@ -117,35 +117,36 @@ class Sessions internal constructor(
         published.update { current -> if (snapshot.version > current.version) snapshot else current }
     }
 
+    /** Each observer owns its own history. A first null is still a value. */
+    private class Distinct<T> {
+        private var seen = false
+        private var last: T? = null
+
+        fun changed(value: T): Boolean {
+            if (seen && last == value) return false
+            seen = true
+            last = value
+            return true
+        }
+    }
+
     private fun <T> project(source: ReadState<Snapshot>, select: (Snapshot) -> T): ReadState<T> =
         object : ReadState<T> {
             override val value: T get() = select(source.value)
 
             override suspend fun collect(action: suspend (T) -> Unit): Nothing {
-                var hasLast = false
-                var last: T? = null
+                val history = Distinct<T>()
                 source.collect { snapshot ->
                     val next = select(snapshot)
-                    if (!hasLast || last != next) {
-                        hasLast = true
-                        last = next
-                        action(next)
-                    }
+                    if (history.changed(next)) action(next)
                 }
             }
 
             override suspend fun first(predicate: (T) -> Boolean): T {
-                var hasLast = false
-                var last: T? = null
+                val history = Distinct<T>()
                 return select(source.first { snapshot ->
                     val next = select(snapshot)
-                    if (!hasLast || last != next) {
-                        hasLast = true
-                        last = next
-                        predicate(next)
-                    } else {
-                        false
-                    }
+                    history.changed(next) && predicate(next)
                 })
             }
         }

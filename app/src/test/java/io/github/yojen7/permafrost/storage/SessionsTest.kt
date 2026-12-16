@@ -46,6 +46,24 @@ class SessionsTest {
     private val sessions = Sessions()
 
     @Test
+    fun `first delivers initial and changed values just like collect`() {
+        val scope = Scope(TestLoop(immediate = true))
+        val seen = mutableListOf<Boolean>()
+        scope.launch {
+            sessions.isActive.first {
+                seen += it
+                it
+            }
+        }
+        sessions.close()
+        sessions.close()
+        sessions.open(Recorder(), sessions.generation())
+        assertEquals(listOf(false, true), seen)
+        scope.cancel()
+        sessions.close()
+    }
+
+    @Test
     fun `only an unconditional lock advances an empty session generation`() {
         var callbacks = 0
         sessions.onClose { callbacks++ }
