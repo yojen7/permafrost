@@ -66,6 +66,30 @@ class BitcoinKmpTreeTest {
         }
     }
 
+    @Test
+    fun `every changed file is the reviewed blob`() {
+        val sidecar = File("src/bitcoin-kmp-reviewed-blobs.txt")
+        assertTrue(sidecar.isFile)
+        val pinned = sidecar.readLines(Charsets.UTF_8)
+            .map { it.substringBefore("#").trim() }
+            .filter { it.isNotEmpty() }
+            .associate { line ->
+                val parts = line.split(Regex("\\s+"), limit = 2)
+                assertEquals("reviewed blob line: $line", 2, parts.size)
+                assertTrue(parts[0], Regex("[0-9a-f]{40}").matches(parts[0]))
+                parts[1] to parts[0]
+            }
+        val changed = entries.filter { it.status != "unchanged" }
+        assertEquals(changed.map { it.path }.toSet(), pinned.keys)
+        for (entry in changed) {
+            val actual = objectId(File(entry.path).readBytes())
+            assertEquals(entry.path, pinned.getValue(entry.path), actual)
+            if (Regex("[0-9a-f]{40}").matches(entry.blob)) {
+                assertTrue("${entry.path} still has the upstream blob", actual != entry.blob)
+            }
+        }
+    }
+
     private fun objectId(content: ByteArray): String {
         val sha1 = MessageDigest.getInstance("SHA-1")
         sha1.update("blob ${content.size}".toByteArray(Charsets.US_ASCII))

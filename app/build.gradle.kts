@@ -1,4 +1,7 @@
+import io.github.yojen7.permafrost.build.ReleaseSigningAction
+import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
 import java.io.FileInputStream
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -271,4 +274,73 @@ dependencies {
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.json)
+}
+
+// Release signing stays empty at configuration time when neither keystore.properties nor
+// KEYSTORE_PATH is set, so a unit-test run still configures. The package itself refuses an
+// incomplete store: a missing file or a blank password, alias, or key password.
+val releaseStoreFile = android.signingConfigs.getByName("release").storeFile
+val releaseStorePassword = android.signingConfigs.getByName("release").storePassword
+val releaseKeyAlias = android.signingConfigs.getByName("release").keyAlias
+val releaseKeyPassword = android.signingConfigs.getByName("release").keyPassword
+tasks.configureEach {
+    if (name == "packageRelease" || name == "assembleRelease") {
+        doFirst(ReleaseSigningAction(
+            releaseStoreFile?.absolutePath ?: "",
+            releaseStorePassword ?: "",
+            releaseKeyAlias ?: "",
+            releaseKeyPassword ?: "",
+        ))
+    }
+}
+
+val reviewedBlobFile = layout.projectDirectory.file("src/bitcoin-kmp-reviewed-blobs.txt")
+val reviewedBlobRows = providers.fileContents(reviewedBlobFile).asText.map { text ->
+    text.split('\n').map { it.trim().substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { line ->
+        val parts = line.split(Regex("\\s+"), limit = 2)
+        if (parts.size != 2 || !Regex("[0-9a-f]{40}").matches(parts[0])) {
+            throw GradleException("reviewed blob line must be a 40-hex git blob and a path: $line")
+        }
+        parts[1] to parts[0]
+    }
+}
+val reviewedBlobMap = reviewedBlobRows.get().toMap()
+val verifyReviewedBlobs = tasks.register<VerifyReviewedBlobs>("verifyReviewedBlobs") {
+    root.set(layout.projectDirectory)
+    expectedBlobs.set(reviewedBlobMap)
+    inputs.file(reviewedBlobFile)
+    inputs.files(reviewedBlobMap.keys.map { layout.projectDirectory.file(it) })
+}
+
+val nativePin = layout.projectDirectory.file("src/secp256k1/libsecp256k1-jni.sha256")
+val gnuBuildId = layout.projectDirectory.file("gnu-build-id.py")
+
+fun registerPackagedNativePin(variant: String, abis: List<String>) {
+    val cap = variant.replaceFirstChar { it.uppercaseChar() }
+    val apkDir = layout.buildDirectory.dir("outputs/apk/$variant")
+    val verify = tasks.register<Exec>("verify${cap}NativeLibrary") {
+        dependsOn("package$cap")
+        inputs.file(nativePin)
+        inputs.file(gnuBuildId)
+        inputs.dir(apkDir)
+        executable = "python3"
+        args(
+            listOf(
+                "-I",
+                gnuBuildId.asFile.absolutePath,
+                "check",
+                apkDir.get().asFile.absolutePath,
+                nativePin.asFile.absolutePath,
+            ) + abis,
+        )
+    }
+    tasks.matching { it.name == "assemble$cap" }.configureEach {
+        dependsOn(verify)
+    }
+}
+
+registerPackagedNativePin("release", listOf("arm64-v8a"))
+registerPackagedNativePin("debug", listOf("arm64-v8a", "x86_64"))
+tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.configureEach {
+    dependsOn(verifyReviewedBlobs)
 }
