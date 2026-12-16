@@ -40,20 +40,43 @@ public object Secp256k1Context {
      * to C as a JNI byte array; the glue copies it to its stack, gives it to libsecp256k1 and
      * wipes its copy, and the array is zeroed here. This runs once, in this object's initializer,
      * before any other thread can have the context. A context that can't be randomized is not
-     * used: 0 comes back, and [getContext] throws.
+     * used: 0 comes back, and [getContext] throws. Filling the seed or randomizing can also
+     * throw. That path destroys the context and wipes the seed before the exception leaves.
      */
-    private fun createRandomized(): Long {
-        val ctx = Secp256k1CFunctions.secp256k1_context_create(Secp256k1CFunctions.SECP256K1_CONTEXT_SIGN or Secp256k1CFunctions.SECP256K1_CONTEXT_VERIFY)
+    private fun createRandomized(): Long = contextKeptOnlyWhenRandomized(
+        create = {
+            Secp256k1CFunctions.secp256k1_context_create(
+                Secp256k1CFunctions.SECP256K1_CONTEXT_SIGN or Secp256k1CFunctions.SECP256K1_CONTEXT_VERIFY,
+            )
+        },
+        fillSeed = { SecureRandom().nextBytes(it) },
+        randomize = { ctx, seed -> Secp256k1CFunctions.secp256k1_context_randomize(ctx, seed) },
+        destroy = { Secp256k1CFunctions.secp256k1_context_destroy(it) },
+    )
+
+    /**
+     * Returns [create]'s context only when [randomize] returns 1. A 0 from [create] is returned
+     * as-is. Every other result, including a throw from [fillSeed] or [randomize], destroys the
+     * context. The seed array is zeroed on every path that allocated it.
+     */
+    internal fun contextKeptOnlyWhenRandomized(
+        create: () -> Long,
+        fillSeed: (ByteArray) -> Unit,
+        randomize: (ctx: Long, seed: ByteArray) -> Int,
+        destroy: (Long) -> Unit,
+    ): Long {
+        val ctx = create()
         if (ctx == 0L) return 0L
         val seed = ByteArray(32)
+        var keep = false
         try {
-            SecureRandom().nextBytes(seed)
-            if (Secp256k1CFunctions.secp256k1_context_randomize(ctx, seed) == 1) return ctx
+            fillSeed(seed)
+            keep = randomize(ctx, seed) == 1
+            return if (keep) ctx else 0L
         } finally {
             seed.fill(0)
+            if (!keep) destroy(ctx)
         }
-        Secp256k1CFunctions.secp256k1_context_destroy(ctx)
-        return 0L
     }
 
     @JvmStatic
