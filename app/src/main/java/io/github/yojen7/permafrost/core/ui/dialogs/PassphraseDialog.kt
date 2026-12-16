@@ -72,7 +72,9 @@ class PassphraseDialog(
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable) = recheck()
+            override fun afterTextChanged(s: Editable) {
+                if (!field.wiping) recheck()
+            }
         })
         // The keyboard's action, and Enter on a hardware keyboard (once going down, once coming up)
         field.setOnEditorActionListener { _, _, event ->
