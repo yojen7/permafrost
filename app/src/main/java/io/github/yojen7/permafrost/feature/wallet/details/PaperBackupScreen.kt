@@ -3,7 +3,9 @@ package io.github.yojen7.permafrost.feature.wallet.details
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.widget.Button
+import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
@@ -91,10 +93,12 @@ class PaperBackupScreen(
             setOptions(counts.map(Int::toString))
             onSelect = { model.seed.expected = counts[it] }
         }
+        val scroll = page.findViewById<ScrollView>(R.id.backup_check_scroll)
         val check = page.findViewById<Button>(R.id.backup_check_button)
         val entry = SeedEntry(page, model.seed, dialogs, check)
         val invalid = page.findViewById<TextView>(R.id.backup_check_invalid)
         val result = page.findViewById<TextView>(R.id.backup_check_result)
+        var shownResult: PaperBackupResult? = null
         check.setOnClickListener { model.check() }
         model.attach {
             entry.show()
@@ -105,11 +109,24 @@ class PaperBackupScreen(
                 PaperBackupResult.MISMATCH -> result.setText(R.string.backup_check_mismatch)
                 PaperBackupResult.UNAVAILABLE, null -> result.text = ""
             }
-            result.visibility = if (model.result == PaperBackupResult.MATCH || model.result == PaperBackupResult.MISMATCH) {
-                View.VISIBLE
-            } else {
-                View.GONE
+            val visible = model.result == PaperBackupResult.MATCH || model.result == PaperBackupResult.MISMATCH
+            result.visibility = if (visible) View.VISIBLE else View.GONE
+            if (visible && shownResult != model.result) {
+                val reveal = {
+                    val content = scroll.getChildAt(0)
+                    if (content != null && result.visibility == View.VISIBLE) {
+                        scroll.scrollTo(0, maxOf(0, content.height - scroll.height))
+                    }
+                }
+                scroll.viewTreeObserver.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
+                    override fun onGlobalLayout() {
+                        scroll.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                        reveal()
+                        scroll.post(reveal)
+                    }
+                })
             }
+            shownResult = model.result
         }
         return page
     }
