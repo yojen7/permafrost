@@ -31,6 +31,22 @@ class VaultGateTest {
     }
 
     @Test
+    fun `a dispatcher refusing the gate handoff passes ownership to the next waiter`() {
+        assertTrue(gate.tryLock())
+        var reject = false
+        val refused = Main(immediate = false, post = { if (reject) error("closed") else it.run() })
+        scope.launch(refused) { gate.withLock { order += "A" } }
+        enter("B")
+        loop.runUntilIdle()
+        reject = true
+        gate.unlock()
+        loop.runUntilIdle()
+        assertEquals(listOf("B"), order)
+        assertEquals("closed", failures.single().message)
+        assertFree()
+    }
+
+    @Test
     fun `U1 waiters get the gate in the order they came`() {
         val hold = OneShot<Unit>()
         scope.launch { gate.withLock { order += "A"; hold.await() } }

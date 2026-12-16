@@ -77,14 +77,15 @@ object Dispatch {
 internal class Main(
     private val immediate: Boolean,
     private val onMainThread: () -> Boolean = { Looper.myLooper() === Looper.getMainLooper() },
-    private val post: (Runnable) -> Unit = { handler.post(it) },
-    private val postDelayed: (Runnable, Long) -> Unit = { task, ms -> handler.postDelayed(task, ms) },
+    private val post: (Runnable) -> Unit = { check(handler.post(it)) { "Main queue closed" } },
+    private val postDelayed: (Runnable, Long) -> Unit = { task, ms ->
+        check(handler.postDelayed(task, ms)) { "Main queue closed" }
+    },
     private val remove: (Runnable) -> Unit = { handler.removeCallbacks(it) },
 ) : Dispatcher() {
     override fun isDispatchNeeded() = !immediate || !onMainThread()
 
     override fun dispatch(task: Runnable) {
-        // False only once the main looper has quit, when the process is ending
         post(task)
     }
 
@@ -172,7 +173,22 @@ internal fun <T> continueWith(
     val step = Step(cont, result, cancellable, dropped)
     when {
         direct -> step.run()
-        dispatcher.isDispatchNeeded() -> dispatcher.dispatch(step)
+        dispatcher.isDispatchNeeded() -> try {
+            dispatcher.dispatch(step)
+        } catch (failure: Exception) {
+            // The queue refused the step. Unwind this waiter locally so the producer can
+            // resume its other waiters. A dropped gate handoff must pass to the next owner.
+            Trampoline.run {
+                if (result.isSuccess && dropped != null) {
+                    try {
+                        dropped(result.getOrThrow())
+                    } catch (cleanup: Throwable) {
+                        crash(cleanup)
+                    }
+                }
+                Step(cont, Result.failure(result.exceptionOrNull() ?: failure), false, null).run()
+            }
+        }
         else -> Trampoline.run(step)
     }
 }

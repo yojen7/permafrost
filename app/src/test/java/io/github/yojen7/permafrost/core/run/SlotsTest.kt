@@ -124,6 +124,29 @@ class SlotsTest {
     }
 
     @Test
+    fun `a rejected resume fails its waiter without stranding the next one`() {
+        val shot = OneShot<Int>()
+        val boom = IllegalStateException("queue closed")
+        var reject = false
+        val dispatcher = Main(immediate = false, post = {
+            if (reject) throw boom
+            it.run()
+        })
+        var failed: Throwable? = null
+        var second: Int? = null
+        val first = Scope(dispatcher).launch { failed = runCatching { shot.await() }.exceptionOrNull() }
+        val loop = TestLoop()
+        Scope(loop).launch { second = shot.await() }
+        loop.runUntilIdle()
+        reject = true
+        assertTrue(shot.complete(42))
+        loop.runUntilIdle()
+        assertEquals(boom, failed)
+        assertFalse(first.isActive)
+        assertEquals(42, second)
+    }
+
+    @Test
     fun `O4 an error thrown while Work completes reaches crash and join does not hang`() {
         val boom = RuntimeException("dispatch rejected")
         val ready = CountDownLatch(1)
