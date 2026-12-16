@@ -1,4 +1,5 @@
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
+import io.github.yojen7.permafrost.build.VerifyReleaseJniMethods
 import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
 import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
 import io.github.yojen7.permafrost.build.VerifyToolchainDigests
@@ -439,6 +440,16 @@ val verifyToolchainDigests = tasks.register<VerifyToolchainDigests>("verifyToolc
 tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.configureEach {
     dependsOn(verifyReviewedBlobs)
     dependsOn(verifyToolchainDigests)
+}
+// F-047. assembleRelease packages the APK, then this task fails if R8 dropped a native
+// method of Secp256k1CFunctions. Debug unit tests do not build the release APK.
+val verifyReleaseJniMethods = tasks.register<VerifyReleaseJniMethods>("verifyReleaseJniMethods") {
+    dependsOn("packageRelease")
+    apk.set(layout.buildDirectory.file("outputs/apk/release/Permafrost-${android.defaultConfig.versionName}-release.apk"))
+    jniSource.set(layout.projectDirectory.file("src/secp256k1/java/io/github/yojen7/permafrost/secp256k1/Secp256k1CFunctions.java"))
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    dependsOn(verifyReleaseJniMethods)
 }
 if (!rootProject.file("gradle.properties").readText().contains("org.gradle.java.installations.auto-download=false")) {
     throw GradleException("org.gradle.java.installations.auto-download must be false")

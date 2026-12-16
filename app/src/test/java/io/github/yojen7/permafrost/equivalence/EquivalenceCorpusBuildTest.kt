@@ -95,13 +95,14 @@ class EquivalenceCorpusBuildTest {
         assertTrue(releaseTestSrc.contains("ClassNotFoundException::class.java"))
         rows += listOf("RELEASE_FACTORY", "StrongBoxOnly=true", "bannerNull=true", "emulatorAbsent=true", "releaseTestPresent=true").joinToString("\t")
 
-        // 4. Minified JNI loading: ProGuard/R8 keep rules (compatible with R-015/F-130 removing the duplicate rule)
+        // 4. Minified JNI loading: -keep, not -keepclasseswithmembernames, so an unreferenced
+        // native method is not shrunk (F-047). The app-wide duplicate is gone (F-130).
         val proguard = File("proguard-rules.pro")
         assertTrue("missing proguard-rules.pro", proguard.isFile)
         val pgText = proguard.readText(Charsets.UTF_8)
         val keepsException = Regex("""-keep\s+class\s+io\.github\.yojen7\.permafrost\.secp256k1\.Secp256k1Exception\s*\{[^}]*public\s+<init>\(java\.lang\.String\);[^}]*\}""", RegexOption.DOT_MATCHES_ALL)
             .containsMatchIn(pgText)
-        val keepsNativeMethods = Regex("""-keepclasseswithmembernames\s+class\s+(?:io\.github\.yojen7\.permafrost\.secp256k1\.Secp256k1CFunctions|\*)\s*\{[^}]*native\s+<methods>;[^}]*\}""", RegexOption.DOT_MATCHES_ALL)
+        val keepsNativeMethods = Regex("""-keep\s+class\s+io\.github\.yojen7\.permafrost\.secp256k1\.Secp256k1CFunctions\s*\{[^}]*native\s+<methods>;[^}]*\}""", RegexOption.DOT_MATCHES_ALL)
             .containsMatchIn(pgText)
         assertTrue("proguard-rules.pro must keep Secp256k1Exception(String)", keepsException)
         assertTrue("proguard-rules.pro must keep native <methods> for Secp256k1CFunctions", keepsNativeMethods)
