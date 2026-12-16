@@ -178,6 +178,30 @@ class SlotsTest {
     }
 
     @Test
+    fun `a late registration captures its answer before a take can clear the slot`() {
+        for (value in listOf(null, "answer")) {
+            val shot = OneShot<String?>()
+            shot.complete(value)
+            val loop = TestLoop()
+            lateinit var waiter: CancellableContinuation<String?>
+            var captured: Result<String?>? = null
+            var received: String? = "waiting"
+            Scope(loop).launch {
+                received = suspendCancellable {
+                    waiter = it
+                    captured = shot.registerOrRead(it)
+                }
+            }
+            loop.runUntilIdle()
+            assertEquals(value, runBlocking { shot.take() })
+            assertFalse(shot.hasAnswer)
+            waiter.resumeWith(checkNotNull(captured))
+            loop.runUntilIdle()
+            assertEquals(value, received)
+        }
+    }
+
+    @Test
     fun `OneShot take returns the answer and clears it from the slot`() {
         val loop = TestLoop()
         val shot = OneShot<String>()

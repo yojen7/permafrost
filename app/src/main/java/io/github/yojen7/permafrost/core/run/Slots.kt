@@ -49,18 +49,24 @@ class OneShot<T> {
             if (done) return answer as T
         }
         val wait: (CancellableContinuation<T>) -> Unit = { cont ->
-            val given = synchronized(this) {
-                check(!taken) { "answer already taken" }
-                if (!done) waiters += cont
-                done
-            }
-            if (given) {
-                cont.resume(answer as T)
+            val given = registerOrRead(cont)
+            if (given != null) {
+                cont.resumeWith(given)
             } else {
                 cont.invokeOnCancellation { synchronized(this) { waiters.remove(cont) } }
             }
         }
         return if (cancellable) suspendCancellable(wait) else suspendUncancellable(wait)
+    }
+
+    /** A completed null is a result too. Capture it before a concurrent take clears the slot. */
+    @Suppress("UNCHECKED_CAST")
+    internal fun registerOrRead(cont: CancellableContinuation<T>): Result<T>? = synchronized(this) {
+        check(!taken) { "answer already taken" }
+        if (done) Result.success(answer as T) else {
+            waiters += cont
+            null
+        }
     }
 }
 
