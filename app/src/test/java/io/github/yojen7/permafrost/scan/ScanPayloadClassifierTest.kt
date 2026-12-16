@@ -316,15 +316,24 @@ class ScanPayloadClassifierTest {
 
     @Test
     fun urTypesThatCarryNoPsbtAreRefused() {
-        for (frame in listOf(
-            seedUr,
-            accountKeyUr,
-            ur("crypto-sskr", byteArrayOf(1, 2, 3)),
+        val customType = "secret-label-" + "a".repeat(120)
+        for ((type, frame) in listOf(
+            "crypto-bip39" to seedUr,
+            "crypto-hdkey" to accountKeyUr,
+            "crypto-sskr" to ur("crypto-sskr", byteArrayOf(1, 2, 3)),
+            customType to ur(customType, byteArrayOf(1, 2, 3)),
         )) {
             val refused = scan(frame).expect<ScannedPayload.Invalid>()
-            assertEquals(InvalidKind.NOT_A_PSBT, refused.kind)
+            assertEquals(ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT), refused)
+            assertFalse("refusal must not quote UR type: ${refused.reason}", refused.reason.contains(type))
+            assertFalse("refusal must not quote ur: prefix: ${refused.reason}", refused.reason.contains("ur:"))
             assertFalse(refused.reason, refused.reason.contains("abandon"))
         }
+        // Unreadable PSBT UR type also uses a fixed refusal without echoing the scanned type
+        val unreadable = scan(UrTestFrames.single("crypto-psbt", byteArrayOf(0x00))).expect<ScannedPayload.Invalid>()
+        assertEquals(InvalidKind.UNREADABLE, unreadable.kind)
+        assertFalse("unreadable refusal must not quote UR type: ${unreadable.reason}", unreadable.reason.contains("crypto-psbt"))
+
         // ur:bytes that isn't a PSBT, such as a raw transaction, is refused too
         scan(ur("bytes", Transaction.write(rawTransaction()))).expectInvalid(InvalidKind.NOT_A_PSBT)
         scan(ur("bytes", words.joinToString(" ").toByteArray())).expectInvalid(InvalidKind.NOT_A_PSBT)

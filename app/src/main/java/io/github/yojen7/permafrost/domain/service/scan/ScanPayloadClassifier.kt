@@ -36,13 +36,10 @@ object ScanPayloadClassifier {
     }
 
     private fun classifyUr(ur: Ur): ScannedPayload {
-        val type = ur.type
-        if (type !in PSBT_UR_TYPES) {
-            return ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, "This QR code holds a ur:$type, not a transaction to sign.")
-        }
+        if (ur.type !in PSBT_UR_TYPES) return notAPsbt()
         // Each of these types is one CBOR byte string, and nothing else
         val bytes = ur.bytes()
-            ?: return ScannedPayload.Invalid(InvalidKind.UNREADABLE, "The ur:$type QR code couldn't be decoded.")
+            ?: return ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This BC-UR QR code couldn't be decoded.")
         return classifyPsbtBytes(bytes)
     }
 
