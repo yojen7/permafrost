@@ -18,6 +18,22 @@ class SecureSeedCacheLateStoreTest {
     private val cache = SecureSeedCache()
 
     @Test
+    fun `switching wallet closes the previous seed and a clear invalidates a pending read`() {
+        cache.store("first", byteArrayOf(1))
+        assertNull(cache.copy("first") { old ->
+            assertTrue(cache.store("second", byteArrayOf(2)))
+            old.copy()
+        })
+        assertFalse(cache.containsKey("first"))
+        assertArrayEquals(byteArrayOf(2), cache.copy("second"))
+        assertNull(cache.copy("second") { pending ->
+            cache.clear()
+            pending.copy()
+        })
+        assertFalse(cache.containsKey("second"))
+    }
+
+    @Test
     fun `closing twice still denies new copies without clearing caller buffers`() {
         val seed = byteArrayOf(7)
         val owned = SecureByteArray(seed)
