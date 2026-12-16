@@ -3,7 +3,9 @@ package io.github.yojen7.permafrost.navigation
 import android.content.Context
 import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.run.Dispatch
+import io.github.yojen7.permafrost.core.run.Dispatcher
 import io.github.yojen7.permafrost.core.run.ReadState
+import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.domain.Wallet
 
@@ -23,6 +25,10 @@ class AppSession(application: Context) {
      * MainActivity.onPause among other places; MainActivity closes the session gate on it.
      */
     val isSessionActive: ReadState<Boolean> = vault.sessions.isActive
+
+    /** Count ends separately so a replacement is visible even if the session stays active. */
+    internal fun followEnds(scope: Scope, main: Dispatcher, onEnd: () -> Unit) =
+        followSessionEnds(scope, main, vault.sessions, onEnd)
 
     /** Authoritative check under [io.github.yojen7.permafrost.core.storage.Sessions]'s lock. */
     fun hasOpenSession(): Boolean = vault.sessions.current() != null

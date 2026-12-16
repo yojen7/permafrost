@@ -25,7 +25,6 @@ import io.github.yojen7.permafrost.navigation.AppSession
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.navigation.ScreenStack
-import io.github.yojen7.permafrost.navigation.followSessionEnds
 import io.github.yojen7.permafrost.navigation.moveAfterSessionEnd
 
 /**
@@ -94,9 +93,8 @@ class MainActivity : Activity() {
 
         container = FrameLayout(this)
         setContentView(container)
-        val sessions = AppVault.get(applicationContext).sessions
         stack = ScreenStack(
-            sessionActive = { sessions.isActive.value },
+            sessionActive = { session.isSessionActive.value },
             backChanged = { handleBack(stack.handlesBack) },
             display = ::display,
         )
@@ -113,14 +111,14 @@ class MainActivity : Activity() {
             // now: close the gate, then move to the screen for the vault's status. Posted to the
             // main thread, not run inside the call that ended the session; onPause closes the gate
             // itself, at once
-            followSessionEnds(scope, Dispatch.main, sessions) {
+            session.followEnds(scope, Dispatch.main) {
                 stack.endSession()
                 moveForStatus()
             }
             // If the stack is ever left empty when the session goes inactive, retry navigation so
             // the window never stays blank
             scope.launch {
-                sessions.isActive.collect { active ->
+                session.isSessionActive.collect { active ->
                     if (!active && stack.top == null) moveForStatus()
                 }
             }
@@ -199,7 +197,7 @@ class MainActivity : Activity() {
         scope.launch {
             val prefs = startup.preferences.firstNotNull()
             scope.launch {
-                AppVault.get(applicationContext).sessions.isActive.collect { active ->
+                session.isSessionActive.collect { active ->
                     sessionStart = if (active) SystemClock.elapsedRealtime() else null
                     keepAwakeFromNow()
                 }
