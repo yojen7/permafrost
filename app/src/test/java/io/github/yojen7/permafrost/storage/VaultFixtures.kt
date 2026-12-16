@@ -158,6 +158,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     /** Copies of every password array as PBKDF2 received it: proves the vault did not zero early. */
     val pbkdf2Snapshots = CopyOnWriteArrayList<CharArray>()
     val slotTrials = AtomicInteger()
+    var onSlotTrial: ((ByteArray) -> Unit)? = null
     var appWipes = 0
     var failAppWipe = false
     var standInsMade = 0
@@ -196,7 +197,11 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
             beforePbkdf2?.invoke()
             KeyDerivation.pbkdf2(password, salt, n).also { pbkdf2Outputs += it }
         },
-        openSlot = { k, aad, slot -> slotTrials.incrementAndGet(); VaultCrypto.open(k, aad, slot) },
+        openSlot = { k, aad, slot ->
+            slotTrials.incrementAndGet()
+            onSlotTrial?.invoke(k)
+            VaultCrypto.open(k, aad, slot)
+        },
     )
 
     val sessions get() = vault.sessions

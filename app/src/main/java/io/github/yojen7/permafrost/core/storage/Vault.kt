@@ -322,7 +322,8 @@ class Vault(
         var slotKey: ByteArray? = null
         var checkTag: ByteArray? = null
         val bodies = arrayOfNulls<ByteArray>(VaultFile.SLOTS)
-        var handedOver = false
+        var slotHandedOver = false
+        var tagHandedOver = false
         try {
             val before = header.failures
             // Counted first, as Gatekeeper does: from here on a crash still counts the guess
@@ -376,17 +377,23 @@ class Vault(
                             stored?.entropy?.fill(0)
                         }
                         val session = Open(-1, ByteArray(0), checkTag, Role.DURESS, body, file.salt, file.iterations)
-                        handedOver = true
+                        tagHandedOver = true
                         if (sessions.open(session, afterWipe)) UnlockResult.Opened(session) else UnlockResult.Interrupted
                     }
                 }
                 // A decoy unlock puts the count back, a main one clears it, and the session opens only
                 // once that is durable. A failed reset opens nothing.
                 decoy != null -> if (updateFailures(file, before) == null) UnlockResult.Failed else {
-                    openSession(decoy, Role.DECOY, slotKey, checkTag, bodies[decoy]!!, file, generation).also { handedOver = true }
+                    openSession(decoy, Role.DECOY, slotKey, checkTag, bodies[decoy]!!, file, generation).also {
+                        slotHandedOver = true
+                        tagHandedOver = true
+                    }
                 }
                 main != null -> if (updateFailures(file, 0) == null) UnlockResult.Failed else {
-                    openSession(main, Role.MAIN, slotKey, checkTag, bodies[main]!!, file, generation).also { handedOver = true }
+                    openSession(main, Role.MAIN, slotKey, checkTag, bodies[main]!!, file, generation).also {
+                        slotHandedOver = true
+                        tagHandedOver = true
+                    }
                 }
                 file.failures >= MAX_FAILURES -> wipeResult()
                 else -> UnlockResult.Wrong
@@ -394,10 +401,8 @@ class Vault(
         } finally {
             pre.fill(0)
             bodies.forEach { it?.fill(0) }
-            if (!handedOver) {
-                slotKey?.fill(0)
-                checkTag?.fill(0)
-            }
+            if (!slotHandedOver) slotKey?.fill(0)
+            if (!tagHandedOver) checkTag?.fill(0)
         }
     }
 

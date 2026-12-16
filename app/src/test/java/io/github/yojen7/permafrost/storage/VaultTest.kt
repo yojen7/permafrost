@@ -732,6 +732,27 @@ class VaultTest {
     }
 
     @Test
+    fun `duress keeps only the check tag and clears the actual slot key before returning`() {
+        threeVaults()
+        lateinit var key: ByteArray
+        t.onSlotTrial = { key = it }
+        opened(MAIN)
+        assertTrue(key.any { it != 0.toByte() })
+        lock()
+        assertTrue(key.all { it == 0.toByte() })
+        var seenLive = false
+        t.onSlotTrial = {
+            seenLive = it.any { b -> b != 0.toByte() }
+            key = it
+        }
+        val session = opened(DURESS)
+        assertTrue(seenLive)
+        assertTrue(key.all { it == 0.toByte() })
+        assertTrue(session.checkPassword(DURESS))
+        lock()
+    }
+
+    @Test
     fun `a stand-in refuses durable edits and never recreates the device key`() {
         threeVaults()
         val session = opened(DURESS)
