@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.data.repository
 
+import android.content.ComponentCallbacks2
+import io.github.yojen7.permafrost.core.crypto.SecureMemoryManager
 import io.github.yojen7.permafrost.core.run.CrashRule
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.TestLoop
@@ -81,6 +83,18 @@ class LateWalletLoadTest {
         assertTrue(sessions.open(session, sessions.generation()))
         assertTrue(runBlocking { wallet.loadWalletList() })
         return Triple(sessions, wallet, session)
+    }
+
+    @Test
+    fun `the hidden UI callback still closes the wallet session`() {
+        val (sessions, wallet, session) = opened()
+        val memory = SecureMemoryManager()
+        memory.setWallet(wallet)
+        memory.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        assertTrue(session.isOpen)
+        memory.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        assertNull(sessions.current())
+        assertFalse(session.isOpen)
     }
 
     @Test

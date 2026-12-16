@@ -93,14 +93,4 @@ class SecureSeedCache {
             }
         }
     }
-
-    /**
-     * Called during finalization to ensure cleanup.
-     * Note: Always call clear() explicitly - don't rely on this.
-     */
-    protected fun finalize() {
-        if (cache.isNotEmpty()) {
-            clear()
-        }
-    }
 }
