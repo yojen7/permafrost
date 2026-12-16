@@ -128,6 +128,20 @@ class LateWalletLoadTest {
     }
 
     @Test
+    fun `address generation sees no keys if a lock wipes a still-listed wallet`() {
+        val (sessions, wallet, _) = opened()
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
+        assertTrue(wallet.generateAddresses(1)!!.isNotEmpty())
+        // unloadAllWalletKeys wipes each state before clearing the map.
+        val state = wallet.getActiveWalletState()!!
+        state.wipe()
+        assertNull(state.getMasterPrivateKey())
+        assertNull(state.getAccountPublicKey())
+        assertNull(wallet.generateAddresses(1))
+        sessions.close()
+    }
+
+    @Test
     fun `with the session open to the end the wallet loads`() {
         val (_, wallet, _) = opened()
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })

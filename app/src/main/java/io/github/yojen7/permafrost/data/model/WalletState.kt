@@ -23,13 +23,11 @@ class WalletState(
     fun isWiped(): Boolean = wiped
 
     fun getMasterPrivateKey(): DeterministicWallet.ExtendedPrivateKey? = synchronized(lock) {
-        checkNotWiped()
-        master?.key
+        if (wiped) null else master?.key
     }
 
     fun getAccountPublicKey(): DeterministicWallet.ExtendedPublicKey? = synchronized(lock) {
-        checkNotWiped()
-        accountPublicKey
+        if (wiped) null else accountPublicKey
     }
 
     private fun checkNotWiped() {
