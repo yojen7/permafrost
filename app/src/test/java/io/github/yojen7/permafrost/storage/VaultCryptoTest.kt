@@ -40,6 +40,12 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun `invalid AES key errors escape the bad tag path`() {
+        val result = runCatching { VaultCrypto.open(ByteArray(1), ByteArray(0), ByteArray(VaultFile.SLOT_SIZE)) }
+        assertEquals(true, result.exceptionOrNull() is java.security.InvalidKeyException)
+    }
+
+    @Test
     fun `a payload is padded to one size and a body too large is refused`() {
         assertEquals(VaultFile.PAYLOAD_SIZE, VaultCrypto.payload(Role.MAIN, ByteArray(0))!!.size)
         assertEquals(VaultFile.PAYLOAD_SIZE, VaultCrypto.payload(Role.MAIN, ByteArray(VaultCrypto.MAX_BODY))!!.size)

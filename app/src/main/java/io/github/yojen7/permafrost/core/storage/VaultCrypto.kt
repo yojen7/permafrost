@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.core.storage
 import io.github.yojen7.permafrost.core.crypto.KeyDerivation
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import java.nio.ByteBuffer
+import javax.crypto.AEADBadTagException
 
 /**
  * A wallet to store: its BIP-39 entropy (16 to 32 bytes) and its metadata. [entropy] is its maker's
@@ -48,7 +49,7 @@ internal object VaultCrypto {
     /** The payload of [slot] under [slotKey], or null when the key, the AAD or the bytes don't match. */
     fun open(slotKey: ByteArray, aad: ByteArray, slot: ByteArray): ByteArray? = try {
         KeyDerivation.decryptAesGcm(slot, slotKey, aad)
-    } catch (e: Exception) {
+    } catch (e: AEADBadTagException) {
         null
     }
 

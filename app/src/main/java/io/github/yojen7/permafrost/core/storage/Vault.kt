@@ -331,27 +331,31 @@ class Vault(
                 confirmed.op.abort()
                 return UnlockResult.Failed
             }
-            val stretched = try {
-                confirmed.op.finish(pre)
-            } catch (e: Exception) {
-                // No result came back, so no password was tried: the count goes back. Should that
-                // write fail before rename, the reservation stands, including a final guess.
-                updateFailures(file, before)
-                return UnlockResult.Failed
-            }
-            slotKey = VaultCrypto.slotKey(stretched)
-            stretched.fill(0)
-            checkTag = VaultCrypto.checkTag(pre)
-
-            // All three slots, always
             val roles = arrayOfNulls<Role>(VaultFile.SLOTS)
-            for (i in 0 until VaultFile.SLOTS) {
-                val payload = openSlot(slotKey, file.aad(i), file.slot(i)) ?: continue
-                VaultCrypto.parsePayload(payload)?.let { (role, body) ->
-                    roles[i] = role
-                    bodies[i] = body
+            try {
+                val stretched = confirmed.op.finish(pre)
+                slotKey = try {
+                    VaultCrypto.slotKey(stretched)
+                } finally {
+                    stretched.fill(0)
                 }
-                payload.fill(0)
+                checkTag = VaultCrypto.checkTag(pre)
+                for (i in 0 until VaultFile.SLOTS) {
+                    val payload = openSlot(slotKey, file.aad(i), file.slot(i)) ?: continue
+                    try {
+                        VaultCrypto.parsePayload(payload)?.let { (role, body) ->
+                            roles[i] = role
+                            bodies[i] = body
+                        }
+                    } finally {
+                        payload.fill(0)
+                    }
+                }
+            } catch (e: Exception) {
+                // Only a bad tag is a miss. Undo the reservation on provider failure.
+                updateFailures(file, before)
+                if (e is CancellationException) throw e
+                return UnlockResult.Failed
             }
             fun slotOf(role: Role) = roles.indexOf(role).takeIf { it >= 0 }
             val duress = slotOf(Role.DURESS)
@@ -690,7 +694,11 @@ class Vault(
                     if (role == Role.MAIN) {
                         for (i in 0 until VaultFile.SLOTS) {
                             if (i == index) continue
-                            val other = openSlot(newKey, file.aad(i), file.slot(i)) ?: continue
+                            val other = try {
+                                openSlot(newKey, file.aad(i), file.slot(i))
+                            } catch (e: Exception) {
+                                return ChangeResult.Failed
+                            } ?: continue
                             other.fill(0)
                             return ChangeResult.Unavailable
                         }

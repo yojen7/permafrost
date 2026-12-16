@@ -181,6 +181,22 @@ class VaultTest {
     }
 
     @Test
+    fun `a provider failure on the last allowed guess restores the count and opens nothing`() {
+        threeVaults()
+        repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+        t.onSlotTrial = { throw java.security.ProviderException("unavailable") }
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertNull(t.sessions.current())
+        assertEquals(Vault.MAX_FAILURES - 1, t.failures())
+        t.onSlotTrial = null
+        val session = opened(MAIN)
+        val before = t.bytes()
+        t.onSlotTrial = { throw java.security.ProviderException("unavailable") }
+        assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(MAIN, "test-new-pass-1") })
+        assertArrayEquals(before, t.bytes())
+    }
+
+    @Test
     fun `a persisted final reservation wipes before any further credential or key operation`() {
         for (count in listOf(Vault.MAX_FAILURES, 255)) {
             t = TestVault(tmp.newFolder())
