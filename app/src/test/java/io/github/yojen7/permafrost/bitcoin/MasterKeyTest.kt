@@ -184,26 +184,41 @@ class MasterKeyTest {
                 Expected("secret array copy", 2, "hardened data and parent-secret copies wiped in derivePrivateKey finally"),
                 Expected("fromOwned", 3, "child/master transfer; public derivation temporary wiped"),
             ),
+            "src/main/java/io/github/yojen7/permafrost/core/storage/VaultCrypto.kt" to listOf(
+                Expected("secret array copy", 1, "body copies wallet.entropy into vault body zeroed on session close"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/Bip39Seed.kt" to listOf(
+                Expected("secret array copy", 1, "indexes wipes its extended entropy copy in finally"),
+            ),
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/MasterKey.kt" to listOf(
                 Expected("generate", 1, "MasterKey delegates wipe to the extended key"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/Wallet.kt" to listOf(
-                Expected("session entropy copy", 1, "matchesPaperBackup wipes the stored copy in finally"),
+                Expected("entropy copy", 1, "matchesPaperBackup wipes the stored copy in finally"),
             ),
             "src/main/java/io/github/yojen7/permafrost/data/repository/WalletRepository.kt" to listOf(
-                Expected("session entropy copy", 1, "stored entropy wiped in finally after the session seed is derived"),
+                Expected("entropy copy", 1, "stored entropy wiped in finally after the session seed is derived"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/manager/PassphraseManager.kt" to listOf(
-                Expected("session entropy copy", 2, "canReadKey wipes immediately; seedOf wipes in finally"),
+                Expected("entropy copy", 2, "canReadKey wipes immediately; seedOf wipes in finally"),
+            ),
+            "src/main/java/io/github/yojen7/permafrost/domain/manager/WalletCreationManager.kt" to listOf(
+                Expected("secret array copy", 1, "createWallet wipes stored.entropy in finally"),
             ),
             "src/main/java/io/github/yojen7/permafrost/feature/wallet/create/ImportWalletViewModel.kt" to listOf(
-                Expected("seed entropy copy", 3, "validation wipes immediately; fingerprint finally; import launch onEnd"),
+                Expected("SeedWords", 1, "import wizard wipes seed on Back, import success and close"),
+                Expected("entropy copy", 3, "validation wipes immediately; fingerprint finally; import launch onEnd"),
             ),
             "src/main/java/io/github/yojen7/permafrost/feature/wallet/create/LastWordScreen.kt" to listOf(
+                Expected("SeedWords", 1, "LastWordScreen wipes seed in onRemoved"),
                 Expected("word index copy", 1, "calculate wipes word indexes in finally"),
             ),
+            "src/main/java/io/github/yojen7/permafrost/feature/wallet/create/SeedWords.kt" to listOf(
+                Expected("Bip39Seed.entropy", 1, "caller owns the returned entropy array; indexes wiped in finally"),
+            ),
             "src/main/java/io/github/yojen7/permafrost/feature/wallet/details/PaperBackupScreen.kt" to listOf(
-                Expected("seed entropy copy", 2, "validation and entered copies wiped in finally; words wiped on result and close"),
+                Expected("SeedWords", 1, "PaperBackupCheck wipes seed in check finally and close"),
+                Expected("entropy copy", 2, "validation and entered copies wiped in finally; words wiped in check finally and close"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/BitcoinService.kt" to listOf(
                 Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
@@ -222,13 +237,14 @@ class MasterKeyTest {
             "private value copy" to Regex("""\b(?:privateKey|that|this)(?:!!)?\s*\.\s*value\s*\.\s*toByteArray\s*\("""),
             "secretkeybytes copy" to Regex("""\bsecretkeybytes\s*\.\s*toByteArray\s*\("""),
             "chaincode copy" to Regex("""(?:\b(?:masterPrivateKey|master\.key|extended|account|current|child)(?:!!)?\s*\.\s*chaincode|(?<![\w.])chaincode)\s*\.\s*toByteArray\s*\("""),
-            "secret array copy" to Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode|value)(?:!!)?\s*\.\s*(?:copyOf|copyInto)\s*\("""),
+            "secret array copy" to Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode|value|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*(?:copyOf|copyInto|copyOfRange)\s*\("""),
             "fromHex" to Regex("""\bfromHex\s*\("""),
             "fromBase58" to Regex("""\bfromBase58\s*\("""),
             "fromOwned" to Regex("""\bfromOwned\s*\("""),
-            "seed entropy copy" to Regex("""\bseed\s*\.\s*entropy\s*\("""),
-            "session entropy copy" to Regex("""\bsession\s*\.\s*entropy\s*\("""),
-            "word index copy" to Regex("""\bseed\s*\.\s*indexes\s*\("""),
+            "entropy copy" to Regex("""\??\.\s*entropy\s*\(\s*\)"""),
+            "word index copy" to Regex("""\??\.\s*indexes\s*\(\s*\)"""),
+            "Bip39Seed.entropy" to Regex("""\bBip39Seed\s*\??\.\s*entropy\s*\("""),
+            "SeedWords" to Regex("""\bSeedWords\s*\("""),
         )
         val barePrivateValue = Regex("""(?<![\w.])value\s*\.\s*toByteArray\s*\(""")
         val hits = ArrayList<Triple<String, String, Int>>()
@@ -275,11 +291,13 @@ class MasterKeyTest {
         val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"), File("src/secp256k1/java"))
         val patterns = listOf(
             Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|master|privateKey|owned|secret|keyBytes|chain|secretkeybytes|chaincode)\b"""),
-            Regex("""\b(?:masterPrivateKey|master\.key|master|privateKey)(?:!!)?(?:\.value)?\s*\.\s*(?:toString|toHex|toBase58)\s*\("""),
-            Regex("""\b(?:masterPrivateKey|master\.key|extended|account)(?:!!)?\s*\.\s*encode\s*\("""),
-            Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode)(?:!!)?\s*\.\s*(?:toString|toHex|toBase58|contentToString)\s*\("""),
-            Regex("""\b(?:secret|chain|secretKeyBytes|childSecret|childChain|parentSecret|hmacKey|seed|keyBytes)(?:!!)?\s*\.\s*contentToString\s*\("""),
-            Regex("""\bHex\s*\.\s*encode\s*\(\s*(?:privateKey|owned|secret|keyBytes|chain|secretkeybytes|chaincode|data)\b"""),
+            Regex("""\$(?:(?:entered|stored|entropy|typed)\b|\{\s*(?:[\w.]+\.)?(?:entered|stored|entropy|typed)\s*\})"""),
+            Regex("""\b(?:masterPrivateKey|master\.key|master|privateKey)(?:!!)?(?:\.value)?\s*\??\.\s*(?:toString|toHex|toBase58)\s*\("""),
+            Regex("""\b(?:masterPrivateKey|master\.key|extended|account)(?:!!)?\s*\??\.\s*encode\s*\("""),
+            Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*(?:toString|toHex|toBase58|contentToString|concatToString|joinToString)\s*\("""),
+            Regex("""\b(?:secret|chain|secretKeyBytes|childSecret|childChain|parentSecret|hmacKey|seed|keyBytes|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*contentToString\s*\("""),
+            Regex("""\bHex\s*\.\s*encode\s*\(\s*(?:[\w.]+\.)?(?:privateKey|owned|secret|keyBytes|chain|secretkeybytes|chaincode|data|entered|stored|entropy|typed)\b"""),
+            Regex("""\bString\s*\(\s*(?:[\w.]+\.)?(?:entered|stored|entropy|typed)\b"""),
         )
         val hits = ArrayList<String>()
         for (root in roots) {
@@ -299,7 +317,7 @@ class MasterKeyTest {
     // These scans enforce only the direct source spellings above. They cannot see aliases, reflection
     // or wrappers, and a listed wipe site does not by itself prove runtime erasure.
     private fun isDeclaration(source: String, at: Int): Boolean =
-        Regex("""\bfun\s+$""").containsMatchIn(source.substring(0, at).takeLast(30))
+        Regex("""\b(?:fun|class)\s+$""").containsMatchIn(source.substring(0, at).takeLast(30))
 
     private fun String.lineNumber(at: Int): Int = substring(0, at).count { it == '\n' } + 1
 
