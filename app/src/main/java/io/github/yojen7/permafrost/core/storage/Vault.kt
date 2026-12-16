@@ -237,7 +237,7 @@ class Vault(
         try {
             for ((i, entry) in passwords.withIndex()) {
                 val subtitle = if (passwords.size > 1) "${i + 1} of ${passwords.size}" else null
-                val confirmed = when (val c = auth.confirm(entry.second, salt, iterations, subtitle)) {
+                val derived = when (val c = auth.confirm(entry.second, salt, iterations, subtitle, includeTag = i == 0)) {
                     is Confirmation.Ok -> c
                     is Confirmation.No -> return when (c.answer) {
                         CredentialPrompt.Result.LOCKED_OUT -> SetupResult.LockedOut
@@ -246,7 +246,6 @@ class Vault(
                     }
                     Confirmation.Lost, Confirmation.Broken -> return SetupResult.Failed
                 }
-                val derived = auth.derive(confirmed, includeTag = i == 0)
                 slotKeys += derived.key
                 if (i == 0) mainTag = derived.tag
             }
@@ -313,7 +312,18 @@ class Vault(
         // A crash after reserving the last guess must never buy another one.
         if (header.failures >= MAX_FAILURES) return wipeResult()
 
-        val confirmed = when (val c = auth.confirm(password, header.salt, header.iterations, null)) {
+        val before = header.failures
+        var reserved: VaultFile? = null
+        val confirmation = try {
+            auth.confirm(password, header.salt, header.iterations) {
+                reserved = updateFailures(header, before + 1)
+                reserved != null
+            }
+        } catch (e: CancellationException) {
+            reserved?.let { updateFailures(it, before) }
+            throw e
+        }
+        val derived = when (val c = confirmation) {
             is Confirmation.Ok -> c
             is Confirmation.No -> return when (c.answer) {
                 CredentialPrompt.Result.LOCKED_OUT -> UnlockResult.LockedOut
@@ -321,26 +331,20 @@ class Vault(
                 else -> UnlockResult.Cancelled
             }
             Confirmation.Lost -> return UnlockResult.KeyLost
-            Confirmation.Broken -> return UnlockResult.Failed
+            Confirmation.Broken -> {
+                reserved?.let { updateFailures(it, before) }
+                return UnlockResult.Failed
+            }
         }
-        val pre = confirmed.pre
-        var slotKey: ByteArray? = null
-        var checkTag: ByteArray? = null
+        val file = checkNotNull(reserved)
+        val slotKey = derived.key
+        val checkTag = checkNotNull(derived.tag)
         val bodies = arrayOfNulls<ByteArray>(VaultFile.SLOTS)
         var slotHandedOver = false
         var tagHandedOver = false
         try {
-            val before = header.failures
-            // Counted first, as Gatekeeper does: from here on a crash still counts the guess
-            val file = updateFailures(header, before + 1) ?: run {
-                confirmed.op.abort()
-                return UnlockResult.Failed
-            }
             val roles = arrayOfNulls<Role>(VaultFile.SLOTS)
             try {
-                val derived = auth.derive(confirmed, includeTag = true)
-                slotKey = derived.key
-                checkTag = checkNotNull(derived.tag)
                 for (i in 0 until VaultFile.SLOTS) {
                     val payload = openSlot(slotKey, file.aad(i), file.slot(i)) ?: continue
                     try {
@@ -404,10 +408,9 @@ class Vault(
                 else -> UnlockResult.Wrong
             }
         } finally {
-            pre.fill(0)
             bodies.forEach { it?.fill(0) }
-            if (!slotHandedOver) slotKey?.fill(0)
-            if (!tagHandedOver) checkTag?.fill(0)
+            if (!slotHandedOver) slotKey.fill(0)
+            if (!tagHandedOver) checkTag.fill(0)
         }
     }
 
@@ -600,7 +603,7 @@ class Vault(
             if (!KeyDerivation.isEncodable(new)) return ChangeResult.Failed
             if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
             if (index < 0) return ChangeResult.Failed
-            val confirmed = when (val c = auth.confirm(new, salt, iterations, null)) {
+            val derived = when (val c = auth.confirm(new, salt, iterations)) {
                 is Confirmation.Ok -> c
                 is Confirmation.No -> return when (c.answer) {
                     CredentialPrompt.Result.LOCKED_OUT -> ChangeResult.LockedOut
@@ -608,13 +611,6 @@ class Vault(
                     else -> ChangeResult.Cancelled
                 }
                 Confirmation.Lost, Confirmation.Broken -> return ChangeResult.Failed
-            }
-            val derived = try {
-                auth.derive(confirmed, includeTag = true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return ChangeResult.Failed
             }
             val newKey = derived.key
             val newTag = checkNotNull(derived.tag)

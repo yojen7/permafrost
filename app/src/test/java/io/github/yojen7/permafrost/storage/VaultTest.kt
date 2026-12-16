@@ -371,6 +371,8 @@ class VaultTest {
         assertEquals(UnlockResult.Failed, unlock(MAIN))
         assertEquals("no key operation finished", 0, t.key.finished.get())
         assertEquals(aborted + 1, t.key.aborted.get())
+        assertTrue(t.pbkdf2Outputs.isNotEmpty())
+        assertTrue(t.pbkdf2Outputs.all { bytes -> bytes.all { it == 0.toByte() } })
         assertNull(t.sessions.current())
         t.failSync = false
         assertEquals("main", nameIn(opened(MAIN)))

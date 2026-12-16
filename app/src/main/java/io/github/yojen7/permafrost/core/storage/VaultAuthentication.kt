@@ -2,9 +2,10 @@ package io.github.yojen7.permafrost.core.storage
 
 import io.github.yojen7.permafrost.core.run.Work
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.cancellation.CancellationException
 
 internal sealed interface Confirmation {
-    class Ok(val pre: ByteArray, val op: DeviceKey.Operation) : Confirmation
+    class Ok(val key: ByteArray, val tag: ByteArray?) : Confirmation
     class No(val answer: CredentialPrompt.Result) : Confirmation
     data object Lost : Confirmation
     data object Broken : Confirmation
@@ -18,25 +19,21 @@ internal class VaultAuthentication(
     private val deriveSlotKey: (ByteArray) -> ByteArray,
     private val deriveCheckTag: (ByteArray) -> ByteArray,
 ) {
-    class Derived(val key: ByteArray, val tag: ByteArray?)
-
     /** The caller takes ownership only once all requested material is ready. */
-    fun derive(confirmed: Confirmation.Ok, includeTag: Boolean): Derived {
-        val pre = confirmed.pre
+    private fun derive(op: DeviceKey.Operation, pre: ByteArray, includeTag: Boolean): Confirmation.Ok {
         var key: ByteArray? = null
         var tag: ByteArray? = null
         var complete = false
         try {
-            val stretched = confirmed.op.finish(pre)
+            val stretched = op.finish(pre)
             key = try {
                 deriveSlotKey(stretched)
             } finally {
                 stretched.fill(0)
             }
             if (includeTag) tag = deriveCheckTag(pre)
-            return Derived(key, tag).also { complete = true }
+            return Confirmation.Ok(key, tag).also { complete = true }
         } finally {
-            pre.fill(0)
             if (!complete) {
                 key?.fill(0)
                 tag?.fill(0)
@@ -44,12 +41,15 @@ internal class VaultAuthentication(
         }
     }
 
-    /**
-     * Starts a device key operation and shows the credential prompt bound to it, while PBKDF2 of
-     * [password] runs. Ok means the operation may finish, with `pre` as its input. [password] is
-     * zeroed as soon as PBKDF2 has read it.
-     */
-    suspend fun confirm(password: CharArray, salt: ByteArray, iterations: Int, subtitle: String?): Confirmation {
+    /** Only an unlock has a reservation. It must be durable before the operation can finish. */
+    suspend fun confirm(
+        password: CharArray,
+        salt: ByteArray,
+        iterations: Int,
+        subtitle: String? = null,
+        includeTag: Boolean = true,
+        reserve: () -> Boolean = { true },
+    ): Confirmation {
         val op = try {
             deviceKey.begin()
         } catch (e: KeyLostException) {
@@ -57,9 +57,7 @@ internal class VaultAuthentication(
         } catch (e: Exception) {
             return Confirmation.Broken
         }
-        // PBKDF2 can't be stopped half way: cancelled, it still runs to its end and makes its output.
-        // Nothing here returns or throws before it has ended, and its output is zeroed on every way
-        // out but Ok, which hands it over
+        // Join even on cancellation so there can be no late, unwiped PBKDF2 output.
         val made = AtomicReference<ByteArray?>()
         val pre = Work.start {
             try {
@@ -68,27 +66,28 @@ internal class VaultAuthentication(
                 password.fill('\u0000')
             }
         }
-        var handedOver = false
+        var finishing = false
         try {
             val answer = prompt.confirm(op.cryptoObject, subtitle)
             val output = try {
                 pre.await()
-            } catch (e: IllegalArgumentException) {
-                op.abort()
+            } catch (_: IllegalArgumentException) {
                 return Confirmation.Broken
             }
-            if (answer == CredentialPrompt.Result.CONFIRMED) {
-                handedOver = true
-                return Confirmation.Ok(output, op)
+            if (answer != CredentialPrompt.Result.CONFIRMED) return Confirmation.No(answer)
+            if (!reserve()) return Confirmation.Broken
+            finishing = true
+            return try {
+                derive(op, output, includeTag)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Confirmation.Broken
             }
-            op.abort()
-            return Confirmation.No(answer)
-        } catch (e: Throwable) {
-            // Cancelled, or failed, on the way: the operation ends without a result
-            op.abort()
-            throw e
         } finally {
-            if (!handedOver) {
+            try {
+                if (!finishing) op.abort()
+            } finally {
                 pre.join()
                 made.get()?.fill(0)
             }
