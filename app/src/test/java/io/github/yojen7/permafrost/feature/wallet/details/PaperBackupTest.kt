@@ -49,16 +49,28 @@ class PaperBackupTest {
     @Test
     fun `every BIP-39 vector and KAT wallet matches its own words`() {
         assertEquals(24, Bip39Vectors.english.size)
-        for (words in allWords()) {
+        for (vector in Bip39Vectors.english) {
+            val stored = vector.entropy.copyOf()
+            val check = PaperBackupCheck({ entered ->
+                if (sameEntropy(entered, stored)) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
+            })
+            check.seed.expected = vector.words.size
+            vector.words.forEach(check.seed::add)
+            assertTrue(vector.mnemonic, check.valid)
+            check.check()
+            assertEquals(vector.mnemonic, PaperBackupResult.MATCH, check.result)
+        }
+        for (wallet in KatKit.wallets) {
+            val words = wallet.mnemonic.split(" ")
             val stored = entropy(words)
             val check = PaperBackupCheck({ entered ->
                 if (sameEntropy(entered, stored)) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
             })
             check.seed.expected = words.size
             words.forEach(check.seed::add)
-            assertTrue(words.joinToString(" "), check.valid)
+            assertTrue(wallet.id, check.valid)
             check.check()
-            assertEquals(words.joinToString(" "), PaperBackupResult.MATCH, check.result)
+            assertEquals(wallet.id, PaperBackupResult.MATCH, check.result)
         }
     }
 
@@ -117,6 +129,67 @@ class PaperBackupTest {
     }
 
     @Test
+    fun `zero-padded 12-word and 24-word seeds mismatch in both directions`() {
+        val twelveWords = ("abandon ".repeat(11) + "about").split(" ")
+        val twentyFourWords = ("abandon ".repeat(23) + "art").split(" ")
+        val twelve = entropy(twelveWords)
+        val twentyFour = entropy(twentyFourWords)
+        assertTrue(twelve.size == 16 && twelve.zeroed())
+        assertTrue(twentyFour.size == 32 && twentyFour.zeroed())
+
+        for ((a, b) in listOf(twelve to twentyFour, twentyFour to twelve)) {
+            assertFalse(sameEntropy(a, b))
+            val aReads = ArrayList<Int>()
+            val bReads = ArrayList<Int>()
+            assertFalse(sameEntropy(a, b) { bytes, index ->
+                val reads = if (bytes === a) aReads else bReads
+                reads += index
+                if (index < bytes.size) bytes[index] else 0
+            })
+            assertEquals((0 until 32).toList(), aReads)
+            assertEquals((0 until 32).toList(), bReads)
+        }
+
+        val stored24 = buildStored("Zero 24", twentyFour)
+        val (wallet24, _) = openWallet(stored24)
+        assertEquals(PaperBackupResult.MISMATCH, wallet24.matchesPaperBackup(twelve.copyOf()))
+        assertEquals(PaperBackupResult.MATCH, wallet24.matchesPaperBackup(twentyFour.copyOf()))
+
+        val stored12 = buildStored("Zero 12", twelve)
+        val (wallet12, _) = openWallet(stored12)
+        assertEquals(PaperBackupResult.MISMATCH, wallet12.matchesPaperBackup(twentyFour.copyOf()))
+        assertEquals(PaperBackupResult.MATCH, wallet12.matchesPaperBackup(twelve.copyOf()))
+    }
+
+    @Test
+    fun `validation zeroes its temporary entropy copy before show runs`() {
+        val vector = Bip39Vectors.english[1]
+        assertTrue(vector.entropy.any { it != 0.toByte() })
+        var captured: ByteArray? = null
+        var sawValidInShow = false
+        val check = PaperBackupCheck(
+            matchesStored = { PaperBackupResult.MATCH },
+            onValidationEntropy = {
+                assertFalse("validation entropy must be non-zero when captured", it.zeroed())
+                captured = it
+            },
+        )
+        check.attach {
+            if (check.valid) {
+                sawValidInShow = true
+                assertNotNull(captured)
+                assertTrue("validation entropy must be zeroed before show", captured!!.zeroed())
+            }
+        }
+        check.seed.expected = vector.words.size
+        vector.words.forEach(check.seed::add)
+        assertTrue(check.valid)
+        assertTrue(sawValidInShow)
+        assertNotNull(captured)
+        assertTrue(captured!!.zeroed())
+    }
+
+    @Test
     fun `a first or last byte difference never shortens the full-length scan`() {
         for (size in listOf(16, 32)) {
             val entered = ByteArray(size) { (it + 1).toByte() }
@@ -170,32 +243,56 @@ class PaperBackupTest {
 
     @Test
     fun `match and mismatch zero the typed words and both entropy copies before the result`() {
+        val vectorA = Bip39Vectors.english[1]
+        val vectorB = Bip39Vectors.english[2]
+        assertTrue(vectorA.entropy.any { it != 0.toByte() })
+        assertTrue(vectorB.entropy.any { it != 0.toByte() })
         for (matches in listOf(true, false)) {
-            val words = Bip39Vectors.english.first { vector -> vector.entropy.any { it != 0.toByte() } }.words
-            val original = entropy(words)
-            val stored = if (matches) original.copyOf() else original.copyOf().also { it[0] = (it[0] + 1).toByte() }
+            val storedWallet = buildStored("Wallet", if (matches) vectorA.entropy else vectorB.entropy)
+            val (wallet, session) = openWallet(storedWallet)
+            session.lastCopy = null
             var entered: ByteArray? = null
-            val check = PaperBackupCheck({ given ->
-                entered = given
-                try {
-                    if (sameEntropy(given, stored)) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
-                } finally {
-                    stored.fill(0)
-                }
-            })
-            check.seed.expected = words.size
-            words.forEach(check.seed::add)
+            var validationEntropy: ByteArray? = null
+            val check = PaperBackupCheck(
+                matchesStored = { given ->
+                    entered = given
+                    wallet.matchesPaperBackup(given)
+                },
+                onValidationEntropy = { validationEntropy = it },
+            )
+            check.seed.expected = vectorA.words.size
+            vectorA.words.forEach(check.seed::add)
             val taken = check.seed.words.toList()
+            assertTrue(taken.none { it.zeroed() })
+            assertNotNull(validationEntropy)
+            assertTrue(validationEntropy!!.zeroed())
+
+            var sawResult = false
+            check.attach {
+                if (check.result != null) {
+                    sawResult = true
+                    assertTrue("taken words must be zero when show first sees a result", taken.all { it.zeroed() })
+                    assertTrue("typed buffer must be zero when show first sees a result", check.seed.typed.zeroed())
+                    assertTrue("seed words must be empty when show first sees a result", check.seed.words.isEmpty())
+                    assertNotNull(entered)
+                    assertTrue("entered entropy must be zero when show first sees a result", entered!!.zeroed())
+                    assertNotNull(session.lastCopy)
+                    assertTrue("stored entropy must be zero when show first sees a result", session.lastCopy!!.zeroed())
+                }
+            }
+            assertFalse(sawResult)
 
             check.check()
 
+            assertTrue(sawResult)
             assertEquals(if (matches) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH, check.result)
-            assertTrue(taken.all { it.zeroed() })
-            assertTrue(check.seed.typed.zeroed())
-            assertNotNull(entered)
-            assertTrue(entered!!.zeroed())
-            assertTrue(stored.zeroed())
+
+            // Editing after a result starts with empty words and clears the displayed result
+            check.seed.type('a')
+            assertNull(check.result)
             assertTrue(check.seed.words.isEmpty())
+            assertEquals(1, check.seed.typedLength)
+            check.close()
         }
     }
 
@@ -362,6 +459,84 @@ class PaperBackupTest {
             assertNotNull("missing $id", el)
             assertEquals(id, "yes", el!!.getAttributeNS(androidNs, "accessibilityDataSensitive"))
         }
+    }
+
+    @Test
+    fun `Wallet matches non-zero 12 and 24 word wallets, mismatches another wallet of the same length, and zeroes stored copies`() {
+        val twelveA = Bip39Vectors.english[1]
+        val twelveB = Bip39Vectors.english[2]
+        val twentyFourA = Bip39Vectors.english[9]
+        val twentyFourB = Bip39Vectors.english[10]
+        assertEquals(16, twelveA.entropy.size)
+        assertEquals(16, twelveB.entropy.size)
+        assertEquals(32, twentyFourA.entropy.size)
+        assertEquals(32, twentyFourB.entropy.size)
+        assertTrue(twelveA.entropy.any { it != 0.toByte() })
+        assertTrue(twelveB.entropy.any { it != 0.toByte() })
+        assertTrue(twentyFourA.entropy.any { it != 0.toByte() })
+        assertTrue(twentyFourB.entropy.any { it != 0.toByte() })
+
+        val (wallet12A, session12A) = openWallet(buildStored("12A", twelveA.entropy))
+        val (wallet12B, session12B) = openWallet(buildStored("12B", twelveB.entropy))
+        session12A.lastCopy = null
+        assertEquals(PaperBackupResult.MATCH, wallet12A.matchesPaperBackup(twelveA.entropy.copyOf()))
+        assertNotNull(session12A.lastCopy)
+        assertTrue(session12A.lastCopy!!.zeroed())
+        session12A.lastCopy = null
+        assertEquals(PaperBackupResult.MISMATCH, wallet12A.matchesPaperBackup(twelveB.entropy.copyOf()))
+        assertNotNull(session12A.lastCopy)
+        assertTrue(session12A.lastCopy!!.zeroed())
+        session12A.lastCopy = null
+        assertEquals(PaperBackupResult.MISMATCH, wallet12A.matchesPaperBackup(ByteArray(16)))
+        assertNotNull(session12A.lastCopy)
+        assertTrue(session12A.lastCopy!!.zeroed())
+
+        session12B.lastCopy = null
+        assertEquals(PaperBackupResult.MATCH, wallet12B.matchesPaperBackup(twelveB.entropy.copyOf()))
+        assertTrue(session12B.lastCopy!!.zeroed())
+        session12B.lastCopy = null
+        assertEquals(PaperBackupResult.MISMATCH, wallet12B.matchesPaperBackup(twelveA.entropy.copyOf()))
+        assertTrue(session12B.lastCopy!!.zeroed())
+
+        val (wallet24A, session24A) = openWallet(buildStored("24A", twentyFourA.entropy))
+        val (wallet24B, session24B) = openWallet(buildStored("24B", twentyFourB.entropy))
+        session24A.lastCopy = null
+        assertEquals(PaperBackupResult.MATCH, wallet24A.matchesPaperBackup(twentyFourA.entropy.copyOf()))
+        assertNotNull(session24A.lastCopy)
+        assertTrue(session24A.lastCopy!!.zeroed())
+        session24A.lastCopy = null
+        assertEquals(PaperBackupResult.MISMATCH, wallet24A.matchesPaperBackup(twentyFourB.entropy.copyOf()))
+        assertNotNull(session24A.lastCopy)
+        assertTrue(session24A.lastCopy!!.zeroed())
+        session24A.lastCopy = null
+        assertEquals(PaperBackupResult.MISMATCH, wallet24A.matchesPaperBackup(twelveA.entropy.copyOf()))
+        assertNotNull(session24A.lastCopy)
+        assertTrue(session24A.lastCopy!!.zeroed())
+        session24A.lastCopy = null
+        assertEquals(PaperBackupResult.MISMATCH, wallet24A.matchesPaperBackup(ByteArray(16)))
+        assertNotNull(session24A.lastCopy)
+        assertTrue(session24A.lastCopy!!.zeroed())
+
+        session24B.lastCopy = null
+        assertEquals(PaperBackupResult.MATCH, wallet24B.matchesPaperBackup(twentyFourB.entropy.copyOf()))
+        assertTrue(session24B.lastCopy!!.zeroed())
+        session24B.lastCopy = null
+        assertEquals(PaperBackupResult.MISMATCH, wallet24B.matchesPaperBackup(twentyFourA.entropy.copyOf()))
+        assertTrue(session24B.lastCopy!!.zeroed())
+    }
+
+    private fun buildStored(name: String, entropy: ByteArray): StoredWallet = WalletCreationManager.buildWallet(
+        BitcoinService(), name, entropy.copyOf(),
+        DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+    )!!
+
+    private fun openWallet(stored: StoredWallet): Pair<Wallet, Session> {
+        val sessions = Sessions()
+        val wallet = Wallet(sessions)
+        val session = Session(stored.entropy.copyOf(), stored.metadata)
+        assertTrue(sessions.open(session, sessions.generation()))
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        return wallet to session
     }
 
     private class Session(

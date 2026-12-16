@@ -23,6 +23,7 @@ import io.github.yojen7.permafrost.navigation.Screen
 /** The words and one check of a paper backup. The entered entropy copy is wiped here. */
 internal class PaperBackupCheck(
     private val matchesStored: (ByteArray) -> PaperBackupResult,
+    private val onValidationEntropy: (ByteArray) -> Unit = {},
 ) {
     val seed = SeedWords(12, ::wordsChanged)
     var valid = false
@@ -40,7 +41,7 @@ internal class PaperBackupCheck(
         result = null
         val entropy = seed.entropy()
         valid = try {
-            entropy != null
+            entropy?.also(onValidationEntropy) != null
         } finally {
             entropy?.fill(0)
         }
