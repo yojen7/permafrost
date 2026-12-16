@@ -9,8 +9,10 @@
 package io.github.yojen7.permafrost.core.qr.ur
 
 import org.junit.Test
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 
 /**
  * A UR comes from whoever shows the QR code, so what it declares must not decide how much memory
@@ -120,5 +122,37 @@ class DecoderLimitsTest {
         )
         assertFalse(decoder.receive(overflowPart))
         assertEquals(0, decoder.partCount)
+    }
+
+    // ========== Foreign over-long frame mid-scan (F-087) ==========
+
+    @Test
+    fun foreignFrameWithTooManyPartsIsIgnoredWithoutAbortingActiveScan() {
+        val payload = ByteArray(120) { (it * 7).toByte() }
+        val frames = UrEncoder.encode("crypto-psbt", payload, maxFragmentLen = 50, minFragmentLen = 10)
+        assertTrue(frames.size >= 3)
+
+        val decoder = UrDecoder()
+        assertEquals(taken, decoder.receive(frames[0]))
+
+        // Foreign type with an over-long part count (even malformed body) must be ignored
+        assertEquals(ignored, decoder.receive(urPart(seqLen = 2_000_000_000, messageLen = 10)))
+        assertEquals(ignored, decoder.receive("ur:other/1-999999999999999999999/notbytewords"))
+
+        // Same type but mismatched over-long part count must also be ignored
+        val sameTypeOverLong = "ur:crypto-psbt/1-2000000000/" +
+            Bytewords.encode(FountainPart(1L, 2_000_000_000, 10, 0L, ByteArray(10) { 1 }).toCbor())
+        assertEquals(ignored, decoder.receive(sameTypeOverLong))
+        assertEquals(ignored, decoder.receive("ur:crypto-psbt/1-999999999999999999999/notbytewords"))
+
+        // Active scan still finishes cleanly
+        var complete: UrDecoder.Result.Complete? = null
+        for (i in 1 until frames.size) {
+            val res = decoder.receive(frames[i])
+            if (res is UrDecoder.Result.Complete) complete = res
+        }
+        assertTrue("active scan must still complete after foreign over-long frames", complete != null)
+        assertEquals("crypto-psbt", complete!!.ur.type)
+        assertArrayEquals(payload, complete.ur.bytes())
     }
 }

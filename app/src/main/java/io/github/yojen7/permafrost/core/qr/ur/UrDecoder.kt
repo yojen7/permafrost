@@ -87,11 +87,13 @@ class UrDecoder {
 
     private fun readPart(frameType: String, sequence: String, body: String): Result {
         val match = requireNotNull(SEQUENCE.matchEntire(sequence)) { "Not a part number" }
-        // Before the part is read: a count that would size the decoder past the limit fails the scan
+        if (type != null && type != frameType) return Result.Ignored
         val seqLen = match.groupValues[2].toLongOrNull() ?: Long.MAX_VALUE
+        val active = fountain
+        if (active != null && seqLen != active.partCount.toLong()) return Result.Ignored
+        // Before the part is read: a count that would size the decoder past the limit fails the scan
         if (seqLen > MAX_PART_COUNT) return fail(Failure.TOO_MANY_PARTS)
         val seqNum = requireNotNull(match.groupValues[1].toLongOrNull()) { "Part number out of range" }
-        if (type != null && type != frameType) return Result.Ignored
         val part = FountainPart.fromCbor(Bytewords.decode(body))
         if (part.seqNum != seqNum || part.seqLen.toLong() != seqLen) return Result.Ignored
 
