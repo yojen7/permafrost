@@ -18,6 +18,18 @@ class SecureSeedCacheLateStoreTest {
     private val cache = SecureSeedCache()
 
     @Test
+    fun `closing twice still denies new copies without clearing caller buffers`() {
+        val seed = byteArrayOf(7)
+        val owned = SecureByteArray(seed)
+        val copy = owned.copy()
+        owned.close()
+        owned.close()
+        assertArrayEquals(byteArrayOf(7), seed)
+        assertArrayEquals(seed, copy)
+        assertTrue(runCatching { owned.copy() }.exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test
     fun `a copy racing a replacement cannot evict the new seed`() {
         cache.store("key", byteArrayOf(1))
         assertNull(cache.copy("key") { previous ->

@@ -37,8 +37,7 @@ class SecureSeedCache {
     fun store(walletId: String, seed: ByteArray, since: Long = clearCount()): Boolean {
         synchronized(this) {
             if (clears != since) return false
-            val secureArray = SecureByteArray(seed.size)
-            secureArray.copyFrom(seed)
+            val secureArray = SecureByteArray(seed)
             // Atomically replace, then wipe whatever was displaced. put() (not
             // close-then-put) so a concurrent store can never leak an un-wiped
             // array.
