@@ -25,11 +25,6 @@
     native <methods>;
 }
 
-# Keep native method declarations (JNI name-based lookup) app-wide.
--keepclasseswithmembernames class * {
-    native <methods>;
-}
-
 # =====================================
 # Logging — the app logs nothing. These rules strip any `android.util.Log`
 # calls in libraries that survive minification.
