@@ -46,6 +46,22 @@ class SessionsTest {
     private val sessions = Sessions()
 
     @Test
+    fun `only an unconditional lock advances an empty session generation`() {
+        var callbacks = 0
+        sessions.onClose { callbacks++ }
+        val stale = Recorder()
+        val initial = sessions.generation()
+        sessions.close(stale)
+        assertTrue(stale.closed)
+        assertEquals(initial, sessions.generation())
+        assertEquals(0, callbacks)
+        sessions.close()
+        assertEquals(initial + 1, sessions.generation())
+        assertEquals(1, callbacks)
+        assertEquals(0L, sessions.ended.value)
+    }
+
+    @Test
     fun `a session derived across a lock does not open, and is closed`() {
         val generation = sessions.generation() // the unlock starts
         sessions.close() // the app is locked meanwhile

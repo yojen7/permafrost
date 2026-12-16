@@ -87,39 +87,24 @@ class Sessions internal constructor(
     }
 
     /** Locks: closes the open session (zeroing its keys) and moves the generation on. */
-    fun close() {
+    fun close() = closeExpected(null)
+
+    /** A stale session still needs cleanup, but must leave its replacement untouched. */
+    fun close(session: VaultSession) = closeExpected(session)
+
+    private fun closeExpected(expected: VaultSession?) {
         val closing: VaultSession?
         val snapshot = synchronized(lock) {
+            closing = expected ?: current
+            if (expected != null && current !== expected) return@synchronized null
             generation++
-            closing = current
             current = null
+            walletUsed = false
             if (closing != null) endedCount++
-            version++
-            Snapshot(version, active = false, ended = endedCount)
-        }
-        publish(snapshot)
-        closing?.close()
-        listeners.forEach { it() }
-    }
-
-    /**
-     * Closes [session], and ends it as the open session if it is still the current one (leaving any
-     * newer session untouched).
-     */
-    fun close(session: VaultSession) {
-        val snapshot = synchronized(lock) {
-            if (current === session) {
-                generation++
-                current = null
-                endedCount++
-                version++
-                Snapshot(version, active = false, ended = endedCount)
-            } else {
-                null
-            }
+            Snapshot(++version, active = false, ended = endedCount)
         }
         if (snapshot != null) publish(snapshot)
-        session.close()
+        closing?.close()
         if (snapshot != null) listeners.forEach { it() }
     }
 
