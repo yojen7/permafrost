@@ -534,8 +534,8 @@ class Vault(
 
     private fun writeFile(file: VaultFile): Boolean = synchronized(fileLock) {
         try {
-            store.write(file.toBytes())
-            true
+            // A guess needs a durable reservation. Session edits follow the visible rename.
+            store.write(file.toBytes()) == VaultStore.Commit.DURABLE
         } catch (e: Exception) {
             false
         }

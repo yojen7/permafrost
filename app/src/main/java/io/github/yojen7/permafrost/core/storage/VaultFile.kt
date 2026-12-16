@@ -93,8 +93,8 @@ internal class VaultFile(
 /**
  * Where the vault file lives. Every write replaces the whole file at once: the bytes go to a
  * temporary file, which is synced to disk and then renamed over the old one, and then the directory
- * is synced, so a crash or a power cut leaves either the old file or the new one, never a mix, and
- * once [write] has returned, the new one. Callers serialise access.
+ * is synced. A power cut before a successful directory sync can bring the old file back.
+ * Callers serialise access.
  *
  * @param syncDirectory makes a change to the directory's entries durable; tests watch it
  */
@@ -127,8 +127,10 @@ class VaultStore(
         return if (file.isFile) file.readBytes() else null
     }
 
-    /** Replaces the file with [bytes]; on disk, power cut or not, when this returns. Throws when it fails. */
-    fun write(bytes: ByteArray) {
+    enum class Commit { DURABLE, RENAMED }
+
+    /** Throws only before replacement. Both results mean readers now see [bytes]. */
+    fun write(bytes: ByteArray): Commit {
         val dir = file.absoluteFile.parentFile!!
         dir.mkdirs()
         FileOutputStream(pending).use { out ->
@@ -140,7 +142,12 @@ class VaultStore(
         // The rename is a change to the directory, and the sync of the file does not cover it: until
         // the directory is synced too, a power cut can bring the old file back, and the wrong-password
         // count in it
-        syncDirectory(dir)
+        return try {
+            syncDirectory(dir)
+            Commit.DURABLE
+        } catch (e: Exception) {
+            Commit.RENAMED
+        }
     }
 
     fun delete() {

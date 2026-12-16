@@ -257,6 +257,41 @@ class VaultTest {
     }
 
     @Test
+    fun `a sync failure after rename keeps setup, wallet edits and password in step with disk`() {
+        t.prompt.during = { t.failSync = true }
+        val session = (setup() as SetupResult.Done).session
+        t.prompt.during = null
+        assertTrue(session.saveWallet(wallet("before")))
+        assertTrue(session.updateMetadata(session.metadata()!!.copy(name = "after")))
+        assertEquals("after", nameIn(session))
+        val changed = "test-replacement-1"
+        assertEquals(ChangeResult.Changed, runBlocking { session.changePassword(MAIN, changed) })
+        assertFalse(session.checkPassword(MAIN))
+        assertTrue(session.checkPassword(changed))
+        lock()
+        t.failSync = false
+        assertEquals(UnlockResult.Wrong, unlock(MAIN))
+        assertEquals("after", nameIn(opened(changed)))
+    }
+
+    @Test
+    fun `a failure before rename keeps the previous wallet and password`() {
+        threeVaults()
+        val session = opened(MAIN)
+        val before = t.bytes()
+        val block = blockWrites()
+        try {
+            assertFalse(session.deleteWallet())
+            assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(MAIN, "test-replacement-1") })
+            assertTrue(session.checkPassword(MAIN))
+            assertEquals("main", nameIn(session))
+            assertArrayEquals(before, t.bytes())
+        } finally {
+            block.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `a count that can't be made durable stops the unlock before the key operation`() {
         threeVaults()
         t.resetCounts()

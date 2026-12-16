@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.storage
 import io.github.yojen7.permafrost.core.storage.VaultStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -12,7 +11,7 @@ import java.io.IOException
 
 /**
  * The vault file's writes: a temporary file, synced, renamed over the file, then the directory
- * synced, so the rename itself is on disk when a write returns. Without the directory sync a power
+ * synced, so the rename itself is on disk when a write returns DURABLE. Without the directory sync a power
  * cut can bring the old file back, and with it a wrong-password count from before the last guess.
  */
 class VaultStoreTest {
@@ -30,7 +29,7 @@ class VaultStoreTest {
             seen += "sync dir=$same file=${file.readBytes().toList()} temporary=${File(dir, "vault.new").exists()}"
             VaultStore.fsyncDirectory(d)
         }
-        store.write(byteArrayOf(1))
+        assertEquals(VaultStore.Commit.DURABLE, store.write(byteArrayOf(1)))
         store.write(byteArrayOf(2))
         assertEquals(
             listOf("sync dir=true file=[1] temporary=false", "sync dir=true file=[2] temporary=false"),
@@ -39,11 +38,11 @@ class VaultStoreTest {
     }
 
     @Test
-    fun `a write whose directory sync fails throws`() {
+    fun `a directory sync failure reports a visible rename without promising durability`() {
         val file = File(tmp.newFolder(), "vault")
         val store = VaultStore(file) { throw IOException("refused (test)") }
-        val thrown = runCatching { store.write(byteArrayOf(1)) }.exceptionOrNull()
-        assertTrue("$thrown", thrown is IOException)
+        assertEquals(VaultStore.Commit.RENAMED, store.write(byteArrayOf(1)))
+        assertArrayEquals(byteArrayOf(1), store.read())
     }
 
     @Test
