@@ -15,7 +15,7 @@ import org.junit.Test
  * which fields each message is about (it goes when one of them changes).
  *
  * U10b-1: Settings must not show which vault is open. Its screen takes no wallet and no session,
- * so its rows are the same in every session, and no message names a decoy or a duress password.
+ * so its rows are the same in every session. The general warning is independent of every result.
  */
 class ChangePasswordTest {
 
@@ -86,7 +86,12 @@ class ChangePasswordTest {
     }
 
     @Test
-    fun `no message names a decoy or a duress password`() {
+    fun `the static warning explains reuse while no result names a decoy or a duress password`() {
+        for (word in listOf("main", "decoy", "duress", "different", "hide", "erase")) {
+            assertTrue(PASSWORD_REUSE_WARNING.contains(word))
+        }
+        val dialog = java.io.File("src/main/java/io/github/yojen7/permafrost/feature/settings/ChangePasswordDialog.kt")
+        assertTrue(dialog.readText().contains("setMessage(PASSWORD_REUSE_WARNING)"))
         val texts = results.mapNotNull(::changePasswordMessage) +
             Vault.PASSWORD_UNENCODABLE +
             newPasswordError(chars("short"), chars("short"))!!.message +
