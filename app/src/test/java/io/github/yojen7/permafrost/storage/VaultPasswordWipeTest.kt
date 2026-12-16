@@ -121,7 +121,7 @@ class VaultPasswordWipeTest {
     fun `setup zeroes passwords it refuses and when it is cancelled`() {
         val same1 = pw(MAIN)
         val same2 = pw(MAIN)
-        assertTrue(runCatching { runBlocking { t.vault.setUp(same1, same2, null, t.sessions.generation()) } }.isFailure)
+        assertEquals(SetupResult.Failed, runBlocking { t.vault.setUp(same1, same2, null, t.sessions.generation()) })
         assertTrue(same1.zeroed() && same2.zeroed())
 
         t.prompt.answers += CredentialPrompt.Result.CANCELLED

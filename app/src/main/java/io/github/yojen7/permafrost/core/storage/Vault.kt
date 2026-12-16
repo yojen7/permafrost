@@ -211,7 +211,7 @@ class Vault(
         )
         if (passwords.any { !KeyDerivation.isEncodable(it.second) }) return SetupResult.Failed
         for (i in passwords.indices) for (j in i + 1 until passwords.size) {
-            require(!passwords[i].second.contentEquals(passwords[j].second)) { "The passwords must differ" }
+            if (passwords[i].second.contentEquals(passwords[j].second)) return SetupResult.Failed
         }
         // The setup screen with a vault behind it (a lost SetupInterrupted, a restored back stack)
         if (store.wipePending()) return SetupResult.Failed

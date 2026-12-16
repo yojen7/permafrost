@@ -158,8 +158,9 @@ class VaultTest {
 
     @Test
     fun `setup refuses passwords that are not all different`() {
-        val r = runCatching { setup(MAIN, MAIN) }
-        assertTrue(r.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(SetupResult.Failed, setup(MAIN, MAIN))
+        assertEquals(SetupResult.Failed, setup(MAIN, DECOY, MAIN))
+        assertEquals(SetupResult.Failed, setup(MAIN, DECOY, DECOY))
         assertFalse(t.file.exists())
     }
 
