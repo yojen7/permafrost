@@ -2,20 +2,26 @@ package io.github.yojen7.permafrost.feature.wallet.details
 
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.MnemonicCode
+import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
+import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
+import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.navigation.ScreenStack
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,7 +48,9 @@ class PaperBackupTest {
         assertEquals(24, Bip39Vectors.english.size)
         for (words in allWords()) {
             val stored = entropy(words)
-            val check = PaperBackupCheck({ entered -> sameEntropy(entered, stored) })
+            val check = PaperBackupCheck({ entered ->
+                if (sameEntropy(entered, stored)) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
+            })
             check.seed.expected = words.size
             words.forEach(check.seed::add)
             assertTrue(words.joinToString(" "), check.valid)
@@ -133,7 +141,7 @@ class PaperBackupTest {
             val check = PaperBackupCheck({ given ->
                 entered = given
                 try {
-                    sameEntropy(given, stored)
+                    if (sameEntropy(given, stored)) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
                 } finally {
                     stored.fill(0)
                 }
@@ -192,26 +200,121 @@ class PaperBackupTest {
     }
 
     @Test
-    fun `Wallet compares only its own session entropy and zeroes the stored copy`() {
+    fun `Wallet returns match, mismatch, or unavailable based on session and active wallet`() {
+        val vector = Bip39Vectors.english[1]
+        val stored = WalletCreationManager.buildWallet(
+            BitcoinService(), "Wallet A", vector.entropy.copyOf(),
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+        )!!
+        val other = WalletCreationManager.buildWallet(
+            BitcoinService(), "Wallet B", Bip39Vectors.english[2].entropy.copyOf(),
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+        )!!
         val sessions = Sessions()
         val wallet = Wallet(sessions)
-        val session = Session(entropy(Bip39Vectors.english.first().words))
-        assertTrue(sessions.open(session, sessions.generation()))
 
-        assertTrue(wallet.matchesPaperBackup(entropy(Bip39Vectors.english.first().words)))
+        // No session open
+        assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
+
+        // Open session, but no active wallet yet
+        val session = Session(stored.entropy.copyOf(), stored.metadata)
+        assertTrue(sessions.open(session, sessions.generation()))
+        assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
+        assertNull(session.lastCopy)
+
+        // Active wallet open: match and mismatch
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertEquals(PaperBackupResult.MATCH, wallet.matchesPaperBackup(vector.entropy.copyOf()))
+        assertNotNull(session.lastCopy)
         assertTrue(session.lastCopy!!.zeroed())
-        assertFalse(wallet.matchesPaperBackup(ByteArray(32) { 3 }))
+        assertEquals(PaperBackupResult.MISMATCH, wallet.matchesPaperBackup(other.entropy.copyOf()))
         assertTrue(session.lastCopy!!.zeroed())
+
+        // Session's wallet is not the active one (different wallet id or missing metadata)
+        session.lastCopy = null
+        session.currentMetadata = other.metadata
+        assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(other.entropy.copyOf()))
+        assertNull(session.lastCopy)
+        session.currentMetadata = null
+        assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
+        assertNull(session.lastCopy)
+
+        // Entropy cannot be read
+        session.currentMetadata = stored.metadata
+        session.readable = false
+        assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
+        assertNull(session.lastCopy)
+        session.readable = true
+
+        // Active wallet unloaded while session stays open
+        wallet.unloadAllWalletKeys()
+        assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
+        assertNull(session.lastCopy)
+
+        // Closed session
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
         sessions.close()
-        assertFalse(wallet.matchesPaperBackup(ByteArray(16)))
+        assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
     }
 
-    private class Session(private val entropy: ByteArray) : VaultSession {
+    @Test
+    fun `unavailable shows no result, wipes entered words, and lets session end remove the screen`() {
+        val vector = Bip39Vectors.english[1]
+        val stored = WalletCreationManager.buildWallet(
+            BitcoinService(), "Wallet A", vector.entropy.copyOf(),
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+        )!!
+        val sessions = Sessions()
+        val wallet = Wallet(sessions)
+        val session = Session(stored.entropy.copyOf(), stored.metadata)
+        assertTrue(sessions.open(session, sessions.generation()))
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+
+        val screen = PaperBackupScreen(wallet, DialogRegistry(), onBack = {})
+        val stack = ScreenStack(sessionActive = { sessions.isActive.value }, display = {})
+        stack.push(screen)
+        screen.model.seed.expected = vector.words.size
+        vector.words.forEach(screen.model.seed::add)
+        val taken = screen.model.seed.words.toList()
+
+        // Session ends before stack.endSession() runs; Check sees unavailable, wipes, shows no result
+        sessions.close()
+        screen.model.check()
+        assertNull(screen.model.result)
+        assertTrue(taken.all { it.zeroed() })
+        assertTrue(screen.model.seed.words.isEmpty())
+        assertTrue(screen.model.seed.typed.zeroed())
+        assertFalse(screen.model.valid)
+
+        stack.endSession()
+        assertEquals(0, stack.depth)
+
+        var entered: ByteArray? = null
+        val check = PaperBackupCheck({ given ->
+            entered = given
+            PaperBackupResult.UNAVAILABLE
+        })
+        check.seed.expected = vector.words.size
+        vector.words.forEach(check.seed::add)
+        val enteredTaken = check.seed.words.toList()
+        check.check()
+        assertNull(check.result)
+        assertNotNull(entered)
+        assertTrue(entered!!.zeroed())
+        assertTrue(enteredTaken.all { it.zeroed() })
+        assertTrue(check.seed.typed.zeroed())
+    }
+
+    private class Session(
+        private val entropy: ByteArray,
+        var currentMetadata: WalletMetadata? = null,
+    ) : VaultSession {
         private var open = true
+        var readable = true
         var lastCopy: ByteArray? = null
         override val isOpen get() = open
-        override fun metadata(): WalletMetadata? = null
-        override fun entropy(): ByteArray? = if (open) entropy.copyOf().also { lastCopy = it } else null
+        override fun metadata(): WalletMetadata? = if (open) currentMetadata else null
+        override fun entropy(): ByteArray? = if (open && readable) entropy.copyOf().also { lastCopy = it } else null
         override fun hasWallet() = open
         override fun saveWallet(wallet: StoredWallet) = false
         override fun updateMetadata(metadata: WalletMetadata) = false

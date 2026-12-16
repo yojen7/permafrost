@@ -1,5 +1,8 @@
 package io.github.yojen7.permafrost.domain.service.bitcoin
 
+/** Outcome of checking entered seed words against the active wallet's stored entropy. */
+enum class PaperBackupResult { MATCH, MISMATCH, UNAVAILABLE }
+
 /**
  * Whether two entropy arrays are equal. Every byte of both is read, with zero past the end of a
  * shorter one; only the lengths decide how long the loop runs, never their contents.

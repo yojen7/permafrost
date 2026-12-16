@@ -19,6 +19,7 @@ import io.github.yojen7.permafrost.data.model.PsbtDetails
 import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
+import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
@@ -439,12 +440,22 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     fun getActiveWalletId(): String? = activeWalletId
 
-    /** Whether [entered] is the open vault's entropy. The stored copy is zeroed; the caller zeroes [entered]. */
-    fun matchesPaperBackup(entered: ByteArray): Boolean {
-        val session = sessions.current() ?: return false
-        val stored = session.entropy() ?: return false
+    /**
+     * Checks whether [entered] matches the active wallet's stored entropy. Returns
+     * [PaperBackupResult.UNAVAILABLE] when no session is open, no wallet is active and loaded,
+     * the open session's wallet is not the active one, or the stored entropy cannot be read.
+     * The stored copy is zeroed; the caller zeroes [entered].
+     */
+    fun matchesPaperBackup(entered: ByteArray): PaperBackupResult {
+        val session = sessions.current() ?: return PaperBackupResult.UNAVAILABLE
+        val walletId = activeWalletId ?: return PaperBackupResult.UNAVAILABLE
+        if (getActiveWalletState() == null) return PaperBackupResult.UNAVAILABLE
+        if (session.metadata()?.id != walletId) return PaperBackupResult.UNAVAILABLE
+        val stored = session.entropy() ?: return PaperBackupResult.UNAVAILABLE
         return try {
-            sameEntropy(entered, stored)
+            if (!session.isOpen || activeWalletId != walletId) PaperBackupResult.UNAVAILABLE
+            else if (sameEntropy(entered, stored)) PaperBackupResult.MATCH
+            else PaperBackupResult.MISMATCH
         } finally {
             stored.fill(0)
         }

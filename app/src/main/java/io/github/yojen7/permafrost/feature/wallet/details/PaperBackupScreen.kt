@@ -12,16 +12,15 @@ import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
+import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.feature.wallet.create.SeedEntry
 import io.github.yojen7.permafrost.feature.wallet.create.SeedWords
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
-internal enum class PaperBackupResult { MATCH, MISMATCH }
-
 /** The words and one check of a paper backup. The entered entropy copy is wiped here. */
 internal class PaperBackupCheck(
-    private val matchesStored: (ByteArray) -> Boolean,
+    private val matchesStored: (ByteArray) -> PaperBackupResult,
 ) {
     val seed = SeedWords(12, ::wordsChanged)
     var valid = false
@@ -49,13 +48,17 @@ internal class PaperBackupCheck(
     fun check() {
         if (!valid) return
         val entered = seed.entropy() ?: return
-        val matches = try {
+        val outcome = try {
             matchesStored(entered)
         } finally {
             entered.fill(0)
         }
         seed.wipe()
-        result = if (matches) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
+        result = when (outcome) {
+            PaperBackupResult.MATCH -> PaperBackupResult.MATCH
+            PaperBackupResult.MISMATCH -> PaperBackupResult.MISMATCH
+            PaperBackupResult.UNAVAILABLE -> null
+        }
         show()
     }
 
@@ -100,9 +103,13 @@ class PaperBackupScreen(
             when (model.result) {
                 PaperBackupResult.MATCH -> result.setText(R.string.backup_check_match)
                 PaperBackupResult.MISMATCH -> result.setText(R.string.backup_check_mismatch)
-                null -> result.text = ""
+                PaperBackupResult.UNAVAILABLE, null -> result.text = ""
             }
-            result.visibility = if (model.result == null) View.GONE else View.VISIBLE
+            result.visibility = if (model.result == PaperBackupResult.MATCH || model.result == PaperBackupResult.MISMATCH) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
         }
         return page
     }
