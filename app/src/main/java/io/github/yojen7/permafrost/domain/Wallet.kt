@@ -95,15 +95,10 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     // ==================== Session Management ====================
 
-    /** Locks: ends the session, which zeroes its keys, and drops everything held in memory. */
-    fun clearSession() {
-        sessions.close()
-    }
-
-    /** Emergency wipe - clears all sensitive data immediately. */
+    /** Drop cached seeds before close can wait for a write. The listener clears any late store. */
     fun emergencyWipe() {
         passphraseManager.clearAll()
-        clearSession()
+        sessions.close()
     }
 
     /**
