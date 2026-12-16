@@ -63,11 +63,17 @@ internal class FountainDecoder {
 
     /** The first part sizes the decoder, so it is checked before anything is allocated. */
     private fun start(part: FountainPart): Boolean {
-        // A fragment count within the limit, and a message that fills that many fragments of this
-        // part's length, the last one at least in part
-        if (part.seqLen !in 1..UrDecoder.MAX_PART_COUNT || part.data.isEmpty() || part.messageLen < 1) return false
-        if (part.messageLen.toLong() > part.seqLen.toLong() * part.data.size) return false
+        // A fragment count, fragment length, and total message size within limits, and a message
+        // that fills that many fragments of this part's length, the last one at least in part
+        if (part.seqLen !in 1..UrDecoder.MAX_PART_COUNT ||
+            part.data.isEmpty() ||
+            part.data.size > UrDecoder.MAX_FRAGMENT_LEN ||
+            part.messageLen !in 1..UrDecoder.MAX_MESSAGE_LEN
+        ) return false
+        val totalBytes = part.seqLen.toLong() * part.data.size
+        if (part.messageLen.toLong() > totalBytes) return false
         if (part.messageLen.toLong() <= (part.seqLen - 1).toLong() * part.data.size) return false
+        if (totalBytes > UrDecoder.MAX_MESSAGE_LEN.toLong() + UrDecoder.MAX_FRAGMENT_LEN) return false
         seqLen = part.seqLen
         messageLen = part.messageLen
         checksum = part.checksum
@@ -106,7 +112,11 @@ internal class FountainDecoder {
 
     /** Every fragment is known, so each row is that fragment alone. */
     private fun join(): Result {
-        val message = ByteArray(seqLen * fragmentLen)
+        val totalBytes = seqLen.toLong() * fragmentLen
+        if (totalBytes > Int.MAX_VALUE || totalBytes < messageLen.toLong()) {
+            return Result.Failed(UrDecoder.Failure.CHECKSUM)
+        }
+        val message = ByteArray(totalBytes.toInt())
         rows.forEachIndexed { p, row -> row!!.data.copyInto(message, p * fragmentLen) }
         val padding = message.copyOfRange(messageLen, message.size)
         val crc = CRC32().apply { update(message, 0, messageLen) }.value

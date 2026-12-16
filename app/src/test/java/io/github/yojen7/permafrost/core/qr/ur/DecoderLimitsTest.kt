@@ -10,6 +10,7 @@ package io.github.yojen7.permafrost.core.qr.ur
 
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 
 /**
  * A UR comes from whoever shows the QR code, so what it declares must not decide how much memory
@@ -68,5 +69,56 @@ class DecoderLimitsTest {
     fun sequenceNumberZeroIsRefused() {
         // Sequence numbers start at 1; 0 named fragment -1
         assertEquals(ignored, UrDecoder().receive(urPart(seqLen = 3, messageLen = 30, seqNum = 0)))
+    }
+
+    // ========== Fragment length and total message size caps (F-038) ==========
+
+    @Test
+    fun fragmentLengthAboveCapIsRefusedBeforeAllocation() {
+        val atCap = ByteArray(UrDecoder.MAX_FRAGMENT_LEN) { 1 }
+        val aboveCap = ByteArray(UrDecoder.MAX_FRAGMENT_LEN + 1) { 1 }
+
+        assertEquals(taken, UrDecoder().receive(urPart(seqLen = 2, messageLen = atCap.size + 1, data = atCap)))
+
+        val decoder = UrDecoder()
+        assertEquals(ignored, decoder.receive(urPart(seqLen = 2, messageLen = aboveCap.size + 1, data = aboveCap)))
+        assertEquals(0, decoder.partCount)
+    }
+
+    @Test
+    fun totalMessageSizeAboveCapIsRefusedBeforeAllocation() {
+        val frag = ByteArray(2_048) { 1 }
+        val maxParts = UrDecoder.MAX_MESSAGE_LEN / frag.size
+        assertEquals(taken, UrDecoder().receive(urPart(seqLen = maxParts, messageLen = UrDecoder.MAX_MESSAGE_LEN, data = frag)))
+
+        val overCap = UrDecoder()
+        assertEquals(
+            ignored,
+            overCap.receive(urPart(seqLen = maxParts + 1, messageLen = UrDecoder.MAX_MESSAGE_LEN + 1, data = frag)),
+        )
+        assertEquals(0, overCap.partCount)
+
+        // QR v40 hostile sequence: 10,000 parts x 2,100 bytes (~21 MB) is refused before allocation
+        val qrV40Hostile = UrDecoder()
+        assertEquals(
+            ignored,
+            qrV40Hostile.receive(urPart(seqLen = 10_000, messageLen = 21_000_000, data = ByteArray(2_100) { 1 })),
+        )
+        assertEquals(0, qrV40Hostile.partCount)
+    }
+
+    @Test
+    fun intOverflowProductInJoinIsRefusedByStart() {
+        // seqLen * fragmentLen = 10_000 * 214_749 = 2_147_490_000 > Int.MAX_VALUE (wraps negative in 32-bit Int)
+        val decoder = FountainDecoder()
+        val overflowPart = FountainPart(
+            seqNum = 1,
+            seqLen = 10_000,
+            messageLen = Int.MAX_VALUE,
+            checksum = 0L,
+            data = ByteArray(214_749),
+        )
+        assertFalse(decoder.receive(overflowPart))
+        assertEquals(0, decoder.partCount)
     }
 }

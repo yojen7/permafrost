@@ -78,6 +78,7 @@ class UrDecoder {
 
     private fun readSinglePart(frameType: String, body: String): Result {
         if (fountain != null || (type != null && type != frameType)) return Result.Ignored
+        if (body.length > (MAX_MESSAGE_LEN.toLong() + 4) * 2) return Result.Ignored
         val ur = Ur(frameType, Bytewords.decode(body))
         type = frameType
         done = true
@@ -116,6 +117,18 @@ class UrDecoder {
          * part of an hour, and at 100 bytes a part (Sparrow's default) it is a 1 MB message.
          */
         const val MAX_PART_COUNT = 10_000
+
+        /**
+         * Maximum byte length of a single fountain fragment (above a QR v40 frame's ~2.1 KiB
+         * Bytewords payload ceiling, while preventing oversized programmatic fragments).
+         */
+        const val MAX_FRAGMENT_LEN = 4_096
+
+        /**
+         * Maximum total CBOR message length accepted by the UR decoder (2 MiB). Bounds total
+         * fountain row storage and final assembly allocation and prevents 32-bit length overflow.
+         */
+        const val MAX_MESSAGE_LEN = 2 * 1024 * 1024
 
         /** `<seqNum>-<seqLen>`. */
         private val SEQUENCE = Regex("([0-9]+)-([0-9]+)")
