@@ -14,14 +14,29 @@ import java.io.File
 class AndroidAppData(private val context: Context) : AppData {
     override fun wipe() {
         val prefs = File(context.dataDir, "shared_prefs")
-        prefs.listFiles()?.filter { it.name.endsWith(".xml") }?.forEach { file ->
-            runCatching {
-                context.getSharedPreferences(file.name.removeSuffix(".xml"), Context.MODE_PRIVATE)
-                    .edit().clear().commit()
+        var complete = true
+        for (dir in listOf(prefs, context.filesDir, context.cacheDir, context.noBackupFilesDir)) {
+            if (!dir.exists()) continue
+            val files = dir.listFiles()
+            if (files == null) {
+                complete = false
+                continue
+            }
+            for (file in files) {
+                if (dir == context.noBackupFilesDir && file.name == VaultStore.WIPE_MARKER) continue
+                if (dir == prefs && file.name.endsWith(".xml")) {
+                    val cleared = runCatching {
+                        context.getSharedPreferences(file.name.removeSuffix(".xml"), Context.MODE_PRIVATE)
+                            .edit().clear().commit()
+                    }.getOrDefault(false)
+                    if (!cleared) {
+                        complete = false
+                        continue
+                    }
+                }
+                if (!runCatching { file.deleteRecursively() }.getOrDefault(false)) complete = false
             }
         }
-        for (dir in listOf(prefs, context.filesDir, context.cacheDir, context.noBackupFilesDir)) {
-            runCatching { dir.listFiles()?.forEach { it.deleteRecursively() } }
-        }
+        check(complete) { "Could not clear all app data" }
     }
 }

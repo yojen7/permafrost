@@ -159,6 +159,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     val pbkdf2Snapshots = CopyOnWriteArrayList<CharArray>()
     val slotTrials = AtomicInteger()
     var appWipes = 0
+    var failAppWipe = false
     var standInsMade = 0
 
     /** Runs as the duress stand-in wallet is built, after the wipe. */
@@ -182,7 +183,10 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         store = store,
         deviceKey = key,
         prompt = prompt,
-        appData = AppData { appWipes++ },
+        appData = AppData {
+            appWipes++
+            if (failAppWipe) throw IOException("Could not clear app data")
+        },
         standInWallet = { standInsMade++; onStandIn?.invoke(); wallet("stand-in") },
         iterations = iterations,
         pbkdf2 = { password, salt, n ->

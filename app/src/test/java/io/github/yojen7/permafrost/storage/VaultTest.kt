@@ -539,6 +539,53 @@ class VaultTest {
     // ---- 10. wipe ----------------------------------------------------------------------------
 
     @Test
+    fun `duress refuses a stand-in after key deletion fails and restart completes the wipe`() {
+        threeVaults()
+        t.key.onDelete = { error("refused") }
+        assertEquals(UnlockResult.Failed, unlock(DURESS))
+        assertNull(t.sessions.current())
+        assertEquals(0, t.standInsMade)
+        assertFalse(t.file.exists())
+        assertTrue(t.store.wipePending())
+        assertEquals(SetupResult.Failed, setup())
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        t.key.onDelete = null
+        val restarted = Vault(t.store, t.key, t.prompt, { t.appWipes++ }, { null })
+        assertEquals(Status.Fresh, restarted.status())
+        assertFalse(t.store.wipePending())
+        assertEquals(DeviceKey.State.ABSENT, t.key.state())
+    }
+
+    @Test
+    fun `start over fails until both vault files can be deleted`() {
+        threeVaults()
+        t.key.lose()
+        val temp = File(t.dir, "vault.new")
+        assertTrue(temp.mkdir())
+        val child = File(temp, "child").apply { writeText("test") }
+        assertFalse(runBlocking { t.vault.startOver() })
+        assertFalse(t.file.exists())
+        assertTrue(t.store.wipePending())
+        assertEquals(Status.KeyLost, t.vault.status())
+        assertTrue(child.delete())
+        assertTrue(runBlocking { t.vault.startOver() })
+        assertFalse(temp.exists())
+        assertFalse(t.store.wipePending())
+    }
+
+    @Test
+    fun `last miss does not claim a wipe while app cleanup is incomplete`() {
+        threeVaults()
+        repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+        t.failAppWipe = true
+        assertEquals(UnlockResult.Failed, unlock(WRONG))
+        assertTrue(t.store.wipePending())
+        t.failAppWipe = false
+        assertEquals(Status.Fresh, t.vault.status())
+        assertFalse(t.store.wipePending())
+    }
+
+    @Test
     fun `a wipe deletes the key before the file`() {
         threeVaults()
         var fileAtKeyDelete: Boolean? = null

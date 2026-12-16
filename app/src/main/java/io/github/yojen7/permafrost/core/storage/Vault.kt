@@ -134,6 +134,14 @@ class Vault(
 
     /** Where the app stands, at launch and after every session. */
     fun status(): Status {
+        if (store.wipePending()) {
+            if (!gate.tryLock()) return Status.KeyLost
+            try {
+                if (store.wipePending() && !wipe()) return Status.KeyLost
+            } finally {
+                gate.unlock()
+            }
+        }
         if (synchronized(fileLock) { store.exists() }) {
             // A key whose state can't be read now may well be there: Unlock, where an attempt says
             // what is wrong and may be tried again. KeyLost only when the key is known to be gone
@@ -151,8 +159,7 @@ class Vault(
         if (gate.tryLock()) {
             try {
                 if (sessions.current() == null) {
-                    runCatching { if (deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete() }
-                    runCatching { appData.wipe() }
+                    if (!clearKey() || runCatching { appData.wipe() }.isFailure) return Status.KeyLost
                 }
             } finally {
                 gate.unlock()
@@ -193,10 +200,11 @@ class Vault(
             require(!passwords[i].second.contentEquals(passwords[j].second)) { "The passwords must differ" }
         }
         // The setup screen with a vault behind it (a lost SetupInterrupted, a restored back stack)
+        if (store.wipePending()) return SetupResult.Failed
         if (synchronized(fileLock) { store.exists() }) return SetupResult.Exists
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
-        synchronized(fileLock) { store.delete() }
+        if (runCatching { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
         try {
             deviceKey.create()
         } catch (e: KeyRefusedException) {
@@ -283,6 +291,7 @@ class Vault(
     }
 
     private suspend fun unlockLocked(password: CharArray, generation: Long): UnlockResult = gate.withLock {
+        if (store.wipePending()) return if (wipe()) UnlockResult.Wiped else UnlockResult.Failed
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
@@ -346,7 +355,7 @@ class Vault(
 
             return when {
                 duress != null -> {
-                    wipe()
+                    if (!wipe()) return UnlockResult.Failed
                     // The wipe's own close moved the generation on by one. Any other move is a lock
                     // since the user acted, before the wipe or during it; one during the stand-in's
                     // build makes the open below refuse
@@ -378,8 +387,7 @@ class Vault(
                     openSession(main, Role.MAIN, slotKey, checkTag, bodies[main]!!, file, generation).also { handedOver = true }
                 }
                 before + 1 >= MAX_FAILURES -> {
-                    wipe()
-                    UnlockResult.Wiped
+                    if (wipe()) UnlockResult.Wiped else UnlockResult.Failed
                 }
                 else -> UnlockResult.Wrong
             }
@@ -408,12 +416,24 @@ class Vault(
      * Destroys everything, each step tried even when one before it failed: the device key first,
      * then the session, then the vault file and every other file of the app.
      */
-    fun wipe() {
-        runCatching { deviceKey.delete() }
-        runCatching { sessions.close() }
-        runCatching { synchronized(fileLock) { store.delete() } }
-        runCatching { appData.wipe() }
+    internal fun wipe(): Boolean {
+        // Keep the marker through app-data cleanup so a restart retries even a partial wipe.
+        val marked = runCatching { store.beginWipe() }.isSuccess
+        val keyGone = runCatching {
+            deviceKey.delete()
+            deviceKey.state() == DeviceKey.State.ABSENT
+        }.getOrDefault(false)
+        val closed = runCatching { sessions.close() }.isSuccess
+        val deleted = runCatching { synchronized(fileLock) { store.delete() } }.isSuccess
+        val cleared = runCatching { appData.wipe() }.isSuccess
+        if (!marked || !keyGone || !closed || !deleted || !cleared) return false
+        return runCatching { store.finishWipe() }.isSuccess
     }
+
+    private fun clearKey(): Boolean = runCatching {
+        if (deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete()
+        deviceKey.state() == DeviceKey.State.ABSENT
+    }.getOrDefault(false)
 
     /**
      * "Start over" on the lost-key screen: a [wipe], but only when a fresh look still finds the key
@@ -426,6 +446,7 @@ class Vault(
      * @return whether it wiped
      */
     suspend fun startOver(): Boolean = gate.withLock {
+        if (store.wipePending()) return wipe()
         val lost = when (status()) {
             Status.KeyLost -> true
             Status.Ready -> try {
@@ -438,8 +459,7 @@ class Vault(
             }
             else -> false
         }
-        if (lost) wipe()
-        lost
+        lost && wipe()
     }
 
     // ============================================================================================

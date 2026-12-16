@@ -103,6 +103,21 @@ class VaultStore(
     private val syncDirectory: (File) -> Unit = ::fsyncDirectory,
 ) {
     private val pending = File(file.path + ".new")
+    private val directory = file.absoluteFile.parentFile!!
+    private val marker = File(directory, WIPE_MARKER)
+
+    internal fun wipePending() = marker.exists()
+
+    internal fun beginWipe() {
+        directory.mkdirs()
+        FileOutputStream(marker).use { it.fd.sync() }
+        syncDirectory(directory)
+    }
+
+    internal fun finishWipe() {
+        Files.delete(marker.toPath())
+        syncDirectory(directory)
+    }
 
     fun exists(): Boolean = file.isFile
 
@@ -129,11 +144,17 @@ class VaultStore(
     }
 
     fun delete() {
-        pending.delete()
-        file.delete()
+        try {
+            Files.deleteIfExists(pending.toPath())
+        } finally {
+            Files.deleteIfExists(file.toPath())
+        }
+        if (directory.isDirectory) syncDirectory(directory)
     }
 
     companion object {
+        internal const val WIPE_MARKER = "vault.wipe"
+
         /** fsync of [dir] itself (a directory opened read-only). */
         fun fsyncDirectory(dir: File) {
             FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) }
