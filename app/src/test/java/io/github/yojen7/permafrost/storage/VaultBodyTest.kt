@@ -26,6 +26,13 @@ import org.junit.rules.TemporaryFolder
  */
 class VaultBodyTest {
 
+    @Test
+    fun `wallet creation and storage accept exactly the five entropy lengths`() {
+        for (n in -128..255) {
+            assertEquals("size $n", n in setOf(16, 20, 24, 28, 32), VaultCrypto.isEntropySize(n))
+        }
+    }
+
     @get:Rule
     val tmp = TemporaryFolder()
 

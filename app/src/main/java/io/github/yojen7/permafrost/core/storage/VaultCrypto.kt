@@ -77,7 +77,7 @@ internal object VaultCrypto {
     const val BODY_VERSION: Byte = 2
 
     /** The entropy sizes BIP-39 allows: 12 to 24 words. */
-    private val ENTROPY_SIZES = setOf(16, 20, 24, 28, 32)
+    internal fun isEntropySize(size: Int): Boolean = size in 16..32 step 4
 
     /**
      * The body of a vault: empty for a vault without a wallet, else
@@ -89,7 +89,7 @@ internal object VaultCrypto {
     fun body(wallet: StoredWallet?): ByteArray {
         if (wallet == null) return ByteArray(0)
         val n = wallet.entropy.size
-        require(n in ENTROPY_SIZES) { "invalid entropy size $n" }
+        require(isEntropySize(n)) { "invalid entropy size $n" }
         val meta = wallet.metadata.toJson().toByteArray(Charsets.UTF_8)
         return ByteArray(2 + n + meta.size).also { body ->
             body[0] = BODY_VERSION
@@ -103,7 +103,7 @@ internal object VaultCrypto {
     internal fun entropySize(body: ByteArray): Int? {
         if (body.size < 2 || body[0] != BODY_VERSION) return null
         val n = body[1].toInt()
-        return n.takeIf { it in ENTROPY_SIZES && body.size > 2 + it }
+        return n.takeIf { isEntropySize(it) && body.size > 2 + it }
     }
 
     /**

@@ -4,6 +4,7 @@ import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
+import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletCreationError
 import io.github.yojen7.permafrost.data.model.WalletCreationResult
@@ -50,7 +51,7 @@ class WalletCreationManager(
                 return@withContext WalletCreationResult.Error(WalletCreationError.VAULT_HAS_WALLET)
             }
 
-            if (entropy.size !in 16..32 || entropy.size % 4 != 0) {
+            if (!VaultCrypto.isEntropySize(entropy.size)) {
                 return@withContext WalletCreationResult.Error(WalletCreationError.INVALID_MNEMONIC)
             }
             // The record holds a copy: the caller zeroes its own entropy and passphrase
