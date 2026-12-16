@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
-import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
@@ -159,14 +158,15 @@ class QrScannerView(
         private val handler = Handler(thread.looper)
         private val executor = Executor { handler.post(it) }
 
-        // Set on the main thread, read on both
-        @Volatile
-        private var closed = false
+        private val lifecycle = CameraScanLifecycle<CameraDevice, CameraCaptureSession, ImageReader>(
+            closeDevice = { runCatching { it.close() } },
+            closeSession = { runCatching { it.close() } },
+            closeReader = { runCatching { it.close() } },
+            releasePreview = { runCatching { preview.release() } },
+            quitThread = { thread.quitSafely() },
+            notifyUnavailable = { context.mainExecutor.execute { if (!it()) unavailable() } },
+        )
 
-        // The camera thread's own
-        private var opening = true
-        private var device: CameraDevice? = null
-        private var reader: ImageReader? = null
         private val side = min(size.width, size.height)
         private val luminance = ByteArray(side * side)
 
@@ -174,107 +174,211 @@ class QrScannerView(
             try {
                 manager.openCamera(id, executor, object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
-                        opening = false
-                        device = camera
-                        if (closed) release() else configure(camera)
+                        if (lifecycle.onOpened(camera)) configure(camera)
                     }
 
-                    override fun onDisconnected(camera: CameraDevice) = ended(camera)
+                    override fun onDisconnected(camera: CameraDevice) = lifecycle.onFailure(camera)
 
-                    override fun onError(camera: CameraDevice, error: Int) = ended(camera)
+                    override fun onError(camera: CameraDevice, error: Int) = lifecycle.onFailure(camera)
                 })
             } catch (e: Exception) {
-                opening = false
-                handler.post { release() }
+                lifecycle.markClosed()
+                handler.post {
+                    lifecycle.onOpenThrew()
+                    lifecycle.release()
+                }
                 throw e
             }
         }
 
         fun close() {
-            closed = true
-            handler.post { release() }
-        }
-
-        /**
-         * The camera went: disconnected (another app or the system took it) or failed. When the
-         * scan still wants it, this opening is let go as one that threw is, on the main thread,
-         * and the screen is told; the reader and the thread go with it.
-         */
-        private fun ended(camera: CameraDevice) {
-            opening = false
-            camera.close()
-            device = null
-            if (closed) release() else context.mainExecutor.execute { if (!closed) unavailable() }
-        }
-
-        /** Frees what is open. The thread ends with it, unless the camera is still to report. */
-        private fun release() {
-            device?.close()
-            device = null
-            reader?.close()
-            reader = null
-            if (!opening) {
-                preview.release()
-                thread.quitSafely()
-            }
+            lifecycle.markClosed()
+            handler.post { lifecycle.release() }
         }
 
         private fun configure(camera: CameraDevice) {
-            val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
-            this.reader = reader
-            reader.setOnImageAvailableListener({ analyse(it) }, handler)
-            val outputs = listOf(OutputConfiguration(preview), OutputConfiguration(reader.surface))
-            val callback = object : CameraCaptureSession.StateCallback() {
-                override fun onConfigured(session: CameraCaptureSession) {
-                    if (closed) return
-                    val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
-                        addTarget(preview)
-                        addTarget(reader.surface)
-                        if (autofocus) {
-                            set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+            try {
+                val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
+                if (!lifecycle.attachReader(reader)) return
+                reader.setOnImageAvailableListener({ analyse(it) }, handler)
+                val outputs = listOf(OutputConfiguration(preview), OutputConfiguration(reader.surface))
+                val callback = object : CameraCaptureSession.StateCallback() {
+                    override fun onConfigured(session: CameraCaptureSession) {
+                        if (!lifecycle.attachSession(session)) return
+                        try {
+                            val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                                addTarget(preview)
+                                addTarget(reader.surface)
+                                if (autofocus) {
+                                    set(
+                                        CaptureRequest.CONTROL_AF_MODE,
+                                        CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+                                    )
+                                }
+                            }
+                            session.setRepeatingRequest(request.build(), null, null)
+                        } catch (_: Exception) {
+                            lifecycle.onFailure(camera)
                         }
                     }
-                    try {
-                        session.setRepeatingRequest(request.build(), null, null)
-                    } catch (_: CameraAccessException) {
-                    } catch (_: IllegalStateException) {
-                        // Closed meanwhile
+
+                    override fun onConfigureFailed(session: CameraCaptureSession) {
+                        runCatching { session.close() }
+                        lifecycle.onFailure(camera)
                     }
                 }
-
-                override fun onConfigureFailed(session: CameraCaptureSession) {}
-            }
-            try {
                 camera.createCaptureSession(
                     SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs, executor, callback)
                 )
-            } catch (_: CameraAccessException) {
-            } catch (_: IllegalArgumentException) {
-                // The preview's surface went away meanwhile
+            } catch (_: Exception) {
+                lifecycle.onFailure(camera)
             }
         }
 
         private fun analyse(reader: ImageReader) {
-            if (closed) return  // the reader may be closed already
-            val image = reader.acquireLatestImage() ?: return
-            image.use {
-                // Y samples are one byte each, in rows that may be padded to rowStride
-                val plane = it.planes[0]
-                val buffer = plane.buffer
-                val left = (it.width - side) / 2
-                val top = (it.height - side) / 2
-                for (row in 0 until side) {
-                    buffer.position((top + row) * plane.rowStride + left)
-                    buffer.get(luminance, row * side, side)
-                }
-            }
+            if (!lifecycle.isActive) return
             val text = try {
+                val image = reader.acquireLatestImage() ?: return
+                image.use {
+                    // Y samples are one byte each, in rows that may be padded to rowStride
+                    val plane = it.planes[0]
+                    val buffer = plane.buffer
+                    val left = (it.width - side) / 2
+                    val top = (it.height - side) / 2
+                    for (row in 0 until side) {
+                        buffer.position((top + row) * plane.rowStride + left)
+                        buffer.get(luminance, row * side, side)
+                    }
+                }
                 QrDecoder.decode(luminance, side, side)
             } catch (_: Exception) {
-                // A frame that breaks the decoder is skipped like one without a code
+                // A closed reader, malformed plane, or frame that breaks the decoder is skipped
                 null
             } ?: return
-            context.mainExecutor.execute { if (!closed) onCode(text) }
+            context.mainExecutor.execute { if (lifecycle.isActive) onCode(text) }
+        }
+    }
+}
+
+/**
+ * Explicit resource ownership and terminal state transitions for one camera opening (F-039 / R-097).
+ *
+ * Ensures configuration failures, capture-request errors, disconnections, and camera errors share
+ * one idempotent teardown path that releases session, device, reader, preview, and handler thread,
+ * and reports camera unavailability at most once while suppressing notifications after an
+ * intentional [markClosed].
+ */
+internal class CameraScanLifecycle<D, S, R>(
+    private val closeDevice: (D) -> Unit,
+    private val closeSession: (S) -> Unit,
+    private val closeReader: (R) -> Unit,
+    private val releasePreview: () -> Unit,
+    private val quitThread: () -> Unit,
+    private val notifyUnavailable: (isClosed: () -> Boolean) -> Unit,
+) {
+    // Set on the main thread, read on both
+    @Volatile
+    private var closed = false
+
+    // Owned by the camera handler thread (except onOpenThrew before callbacks start)
+    private var opening = true
+    private var failed = false
+    private var previewReleased = false
+    private var threadQuit = false
+    private var device: D? = null
+    private var closedDevice: D? = null
+    private var session: S? = null
+    private var reader: R? = null
+
+    val isActive: Boolean get() = !closed && !failed
+
+    fun markClosed() {
+        closed = true
+    }
+
+    fun onOpenThrew() {
+        opening = false
+        failed = true
+    }
+
+    /** Records an opened camera device. Returns true if configuration should proceed. */
+    fun onOpened(camera: D): Boolean {
+        opening = false
+        if (closed || failed) {
+            closeDeviceOnce(camera)
+            release()
+            return false
+        }
+        device = camera
+        return true
+    }
+
+    /** Registers [newReader] under this lifecycle, closing it immediately if no longer active. */
+    fun attachReader(newReader: R): Boolean {
+        if (!isActive) {
+            closeReader(newReader)
+            release()
+            return false
+        }
+        reader?.let(closeReader)
+        reader = newReader
+        return true
+    }
+
+    /** Registers [newSession] under this lifecycle, closing it immediately if no longer active. */
+    fun attachSession(newSession: S): Boolean {
+        if (!isActive) {
+            closeSession(newSession)
+            release()
+            return false
+        }
+        session?.let(closeSession)
+        session = newSession
+        return true
+    }
+
+    /**
+     * Single terminal failure handler for disconnect, device error, capture-session configuration
+     * failure, and repeating-request errors. Releases all resources idempotently and reports
+     * unavailability once unless the scan was closed intentionally.
+     */
+    fun onFailure(camera: D? = null) {
+        opening = false
+        val firstFailure = !failed
+        failed = true
+        if (camera != null && camera !== device) {
+            closeDeviceOnce(camera)
+        }
+        release()
+        if (firstFailure && !closed) {
+            notifyUnavailable { closed }
+        }
+    }
+
+    /** Frees every held resource idempotently. Quits the thread once openCamera is no longer pending. */
+    fun release() {
+        session?.let(closeSession)
+        session = null
+        device?.let { closeDeviceOnce(it) }
+        device = null
+        reader?.let(closeReader)
+        reader = null
+        if (!opening) {
+            if (!previewReleased) {
+                previewReleased = true
+                releasePreview()
+            }
+            if (!threadQuit) {
+                threadQuit = true
+                quitThread()
+            }
+        }
+    }
+
+    private fun closeDeviceOnce(camera: D) {
+        if (camera !== closedDevice) {
+            closedDevice = camera
+            closeDevice(camera)
         }
     }
 }
