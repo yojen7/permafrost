@@ -3,10 +3,10 @@ package io.github.yojen7.permafrost.equivalence
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.hex
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.unhex
-import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions
 import io.github.yojen7.permafrost.secp256k1.Secp256k1Context
 import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
+import io.github.yojen7.permafrost.secp256k1.loadSecp256k1JniForTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -21,6 +21,12 @@ import java.lang.reflect.Modifier
  * and ProGuard/R8 JNI keep rules + key release build settings.
  */
 class EquivalenceCorpusBuildTest {
+
+    companion object {
+        init {
+            loadSecp256k1JniForTest()
+        }
+    }
 
     private fun jvmDescriptor(clazz: Class<*>): String = when {
         clazz == Void.TYPE -> "V"
@@ -62,7 +68,6 @@ class EquivalenceCorpusBuildTest {
         // 2. Live JNI invocation + Secp256k1Exception(String) constructor reachability
         val ctor = Secp256k1Exception::class.java.getConstructor(String::class.java)
         assertTrue("Secp256k1Exception(String) must be public", Modifier.isPublic(ctor.modifiers))
-        Secp256k1.get() // Loads libsecp256k1-jni even when this test runs first in a filtered JVM run
         val ctx = Secp256k1Context.getContext()
         assertTrue("secp256k1 context must initialize", ctx != 0L)
         val key = unhex("67e56582298859ddae725f972992a07c6c4fb9f62a8fff58ce3ca926a1063530")

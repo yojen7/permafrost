@@ -4,6 +4,12 @@ import java.lang.reflect.Modifier
 import org.junit.Test
 
 class NativeReachabilityTest {
+    companion object {
+        init {
+            loadSecp256k1JniForTest()
+        }
+    }
+
     private val kept = setOf(
         "secp256k1_context_create",
         "secp256k1_context_destroy",

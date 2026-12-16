@@ -4,6 +4,12 @@ import kotlin.random.Random
 import org.junit.Test
 
 class LowRGrindingTest {
+    companion object {
+        init {
+            loadSecp256k1JniForTest()
+        }
+    }
+
     private data class Vector(val name: String, val key: ByteArray, val message: ByteArray, val counter: String, val signature: ByteArray)
 
     private val rows = checkNotNull(javaClass.getResourceAsStream("/low-r-vectors.tsv")).bufferedReader().use { reader ->

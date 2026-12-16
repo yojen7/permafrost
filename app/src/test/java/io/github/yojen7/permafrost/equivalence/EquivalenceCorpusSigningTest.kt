@@ -37,6 +37,7 @@ import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.writePsb
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.writePsbtBytes
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions
+import io.github.yojen7.permafrost.secp256k1.loadSecp256k1JniForTest
 import io.github.yojen7.permafrost.secp256k1.Secp256k1Context
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import org.junit.Assert.assertArrayEquals
@@ -50,6 +51,12 @@ import org.junit.Test
  * ordering, and seed/digest vectors.
  */
 class EquivalenceCorpusSigningTest {
+
+    companion object {
+        init {
+            loadSecp256k1JniForTest()
+        }
+    }
 
     private data class SigningCase(
         val id: String,
@@ -75,7 +82,6 @@ class EquivalenceCorpusSigningTest {
 
     /** Runs the exact null-first, LE counter 1..k low-R grind and returns (retries, attemptFirstBytesHex, compactSig). */
     private fun traceLowR(digest: ByteArray, privKeyBytes: ByteArray): Triple<Int, String, ByteArray> {
-        Secp256k1.get()
         val ctx = Secp256k1Context.getContext()
         val firstBytes = ArrayList<String>()
         var sig = Secp256k1CFunctions.secp256k1_ecdsa_sign(ctx, digest, privKeyBytes, null)

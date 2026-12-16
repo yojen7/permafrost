@@ -11,6 +11,12 @@ import org.junit.Test
 
 class Secp256k1Test {
 
+    companion object {
+        init {
+            loadSecp256k1JniForTest()
+        }
+    }
+
     val random = Random.Default
 
     fun randomBytes(length: Int): ByteArray {

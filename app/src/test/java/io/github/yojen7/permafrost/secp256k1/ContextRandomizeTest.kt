@@ -9,6 +9,12 @@ import org.junit.Test
  */
 class ContextRandomizeTest {
 
+    companion object {
+        init {
+            loadSecp256k1JniForTest()
+        }
+    }
+
     private val flags = Secp256k1CFunctions.SECP256K1_CONTEXT_SIGN or Secp256k1CFunctions.SECP256K1_CONTEXT_VERIFY
     private val key = Hex.decode("67e56582298859ddae725f972992a07c6c4fb9f62a8fff58ce3ca926a1063530")
     private val message = Hex.decode("cf80cd8aed482d5d1527d7dc72fceff84e6326592848447d2dc0b0e87dfc9a90")
