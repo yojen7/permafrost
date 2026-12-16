@@ -128,6 +128,43 @@ class SeedWordsTest {
     }
 
     @Test
+    fun `shrinking expected clears typed letters and suggestions without resurrecting them`() {
+        val seed = SeedWords(24)
+        repeat(12) { seed.add("abandon") }
+        "aban".forEach(seed::type)
+        assertEquals(listOf("abandon"), seed.suggestions())
+
+        seed.expected = 12
+
+        assertTrue(seed.isComplete)
+        assertEquals(0, seed.typedLength)
+        assertTrue(seed.typed.zeroed())
+        assertEquals(emptyList<String>(), seed.suggestions())
+
+        // Growing expected back does not bring the cleared letters back
+        seed.expected = 24
+        assertEquals(0, seed.typedLength)
+        assertTrue(seed.typed.zeroed())
+        assertEquals(emptyList<String>(), seed.suggestions())
+
+        // Shrinking below the current expected even when words remain incomplete also clears typed
+        "abo".forEach(seed::type)
+        assertEquals(listOf("about", "above"), seed.suggestions())
+        seed.expected = 18
+        assertFalse(seed.isComplete)
+        assertEquals(0, seed.typedLength)
+        assertTrue(seed.typed.zeroed())
+        assertEquals(emptyList<String>(), seed.suggestions())
+
+        // Growing expected keeps letters currently being typed
+        "ab".forEach(seed::type)
+        seed.expected = 24
+        assertEquals(2, seed.typedLength)
+        assertEquals("ab", String(seed.typed, 0, seed.typedLength))
+        assertTrue(seed.suggestions().isNotEmpty())
+    }
+
+    @Test
     fun `a wipe zeroes every word and the letters typed`() {
         listOf("abandon", "about").forEach(seed::add)
         type("zo")

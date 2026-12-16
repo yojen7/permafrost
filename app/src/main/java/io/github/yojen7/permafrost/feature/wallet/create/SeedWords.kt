@@ -28,11 +28,13 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
     var typedLength = 0
         private set
 
-    /** How many words are wanted. Words past a smaller number are dropped. */
+    /** How many words are wanted. Shrinking drops words past the new count and clears any typed letters. */
     var expected: Int = expected
         set(value) {
+            val shrank = value < field
             field = value
             while (taken.size > value) taken.removeAt(taken.lastIndex).fill(NUL)
+            if (shrank) clearTyped()
             onChange()
         }
 
