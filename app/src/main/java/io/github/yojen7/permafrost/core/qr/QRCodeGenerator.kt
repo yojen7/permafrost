@@ -6,12 +6,22 @@ import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 
 /**
- * Basic QR code bitmap generation utilities.
+ * Basic QR code module and bitmap generation utilities.
  */
 object QRCodeGenerator {
 
     /** The quiet zone around the code, in modules. */
-    private const val MARGIN = 1
+    internal const val MARGIN = 1
+
+    /** Encodes [content] to a square QR module grid at error correction M, or null if invalid/too large. */
+    internal fun encodeModules(content: String): Array<BooleanArray>? {
+        if (content.isEmpty()) return null
+        return try {
+            QrEncoder.encode(content, ErrorCorrectionLevel.M)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
 
     /**
      * What [generateQRCode] draws, [size] by [size] row by row, true for the foreground: the code
@@ -33,8 +43,8 @@ object QRCodeGenerator {
     }
 
     /**
-     * Generates QR code bitmap from text.
-     * For large content, returns null - use animated QR generation instead.
+     * Generates QR code bitmap from text, writing one row at a time from the module matrix to
+     * avoid full-frame temporary pixel buffers.
      */
     fun generateQRCode(
         content: String,
@@ -42,47 +52,35 @@ object QRCodeGenerator {
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE
     ): Bitmap? {
+        if (size <= 0) return null
+        val modules = encodeModules(content) ?: return null
         return try {
-            val drawn = draw(content, size)
-            val pixels = IntArray(size * size) { if (drawn[it]) foregroundColor else backgroundColor }
-
+            val n = modules.size
+            val output = maxOf(size, n + 2 * MARGIN)
+            val multiple = output / (n + 2 * MARGIN)
+            val padding = (output - n * multiple) / 2
+            val span = n * multiple
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
-            bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
-            bitmap
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    /**
-     * Generates multiple QR codes for animated sequences.
-     * Uses parallel processing for improved performance with multiple frames.
-     */
-    fun generateConsistentQRCodes(
-        contents: List<String>,
-        size: Int = 768,
-        foregroundColor: Int = Color.BLACK,
-        backgroundColor: Int = Color.WHITE
-    ): List<Bitmap>? {
-        if (contents.isEmpty()) return null
-
-        return try {
-            // Use parallel stream for faster multi-frame generation
-            val results = contents.parallelStream()
-                .map { content ->
-                    content to generateQRCode(content, size, foregroundColor, backgroundColor)
+            val rowPixels = IntArray(size)
+            for (y in 0 until size) {
+                val my = y - padding
+                if (my in 0 until span) {
+                    val moduleRow = modules[my / multiple]
+                    for (x in 0 until size) {
+                        val mx = x - padding
+                        rowPixels[x] = if (mx in 0 until span && moduleRow[mx / multiple]) {
+                            foregroundColor
+                        } else {
+                            backgroundColor
+                        }
+                    }
+                } else {
+                    rowPixels.fill(backgroundColor)
                 }
-                .collect(java.util.stream.Collectors.toList())
-
-            // Check if all succeeded and maintain order
-            val bitmaps = results.map { it.second }
-            if (bitmaps.all { it != null }) {
-                @Suppress("UNCHECKED_CAST")
-                bitmaps as List<Bitmap>
-            } else {
-                null
+                bitmap.setPixels(rowPixels, 0, size, 0, y, size, 1)
             }
-        } catch (_: Exception) {
+            bitmap
+        } catch (_: IllegalArgumentException) {
             null
         }
     }

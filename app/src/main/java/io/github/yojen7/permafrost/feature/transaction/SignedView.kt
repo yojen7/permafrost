@@ -11,9 +11,11 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.qr.AnimatedQRResult
 import io.github.yojen7.permafrost.core.qr.QRDensity
+import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Job
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.delay
+import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.QrView
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
@@ -51,6 +53,8 @@ class SignedView(
     private var paused = false
     private var shownPaused: Boolean? = null
     private var playing: Job? = null
+    private var rendering: Job? = null
+    private var prefetching: Job? = null
 
     init {
         LayoutInflater.from(context).inflate(R.layout.sign_signed, this)
@@ -96,6 +100,7 @@ class SignedView(
         code.visibility = if (signed.isDrawingQr) INVISIBLE else VISIBLE
         density.selectedIndex = drawn.ordinal
         if (signed.qr !== qr) {
+            qr?.clearCache()
             qr = signed.qr
             frame = 0
             restart()
@@ -103,17 +108,27 @@ class SignedView(
         show()
     }
 
-    /** Ends the playback; [update] with another QR would start it again. */
+    /** Ends the playback and cancels pending frame encoding; [update] with another QR starts again. */
     fun stop() {
         playing?.cancel()
         playing = null
+        rendering?.cancel()
+        rendering = null
+        prefetching?.cancel()
+        prefetching = null
+        qr?.clearCache()
     }
 
     /** Plays the frames at the QR's pace, unless paused or there is only one. */
     private fun restart() {
-        stop()
+        playing?.cancel()
+        playing = null
+        rendering?.cancel()
+        rendering = null
+        prefetching?.cancel()
+        prefetching = null
         val result = qr ?: return
-        if (paused || !result.isAnimated || result.frames.size < 2) return
+        if (paused || !result.isAnimated || result.totalParts < 2) return
         playing = scope.launch {
             while (true) {
                 delay(result.recommendedFrameDelayMs)
@@ -123,14 +138,30 @@ class SignedView(
     }
 
     private fun step(by: Int) {
-        val count = qr?.frames?.size ?: 0
+        val count = qr?.totalParts ?: 0
         if (count > 0) frame = (frame + by + count) % count
         show()
     }
 
     private fun show() {
         val result = qr ?: return
-        code.setImageBitmap(result.frames.getOrNull(frame))
+        val targetFrame = frame
+        val cached = result.cachedModules(targetFrame)
+        if (cached != null) {
+            rendering?.cancel()
+            rendering = null
+            code.setModules(cached, result.foregroundColor, result.backgroundColor)
+            prefetchNext(result, targetFrame)
+        } else {
+            rendering?.cancel()
+            rendering = scope.launch {
+                val modules = withContext(Dispatch.background) { result.modules(targetFrame) }
+                if (qr === result && frame == targetFrame && modules != null) {
+                    code.setModules(modules, result.foregroundColor, result.backgroundColor)
+                    prefetchNext(result, targetFrame)
+                }
+            }
+        }
         playback.visibility = if (result.isAnimated) VISIBLE else GONE
         part.text = String.format(Locale.US, context.getString(R.string.signed_part), frame + 1, result.totalParts)
         previous.isEnabled = paused
@@ -139,6 +170,16 @@ class SignedView(
             shownPaused = paused
             play.setImageResource(if (paused) R.drawable.ic_play_arrow else R.drawable.ic_pause)
             play.contentDescription = context.getString(if (paused) R.string.signed_play else R.string.signed_pause)
+        }
+    }
+
+    private fun prefetchNext(result: AnimatedQRResult, currentFrame: Int) {
+        if (result.totalParts < 2) return
+        val nextFrame = (currentFrame + 1) % result.totalParts
+        if (result.cachedModules(nextFrame) != null) return
+        prefetching?.cancel()
+        prefetching = scope.launch {
+            withContext(Dispatch.background) { result.modules(nextFrame) }
         }
     }
 }

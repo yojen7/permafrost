@@ -1,9 +1,9 @@
 package io.github.yojen7.permafrost.core.qr
 
 import android.graphics.Color
-import android.util.Base64
 import io.github.yojen7.permafrost.core.qr.ur.UrEncoder
 import io.github.yojen7.permafrost.core.qr.ur.UrTypes
+import java.util.Base64
 
 /**
  * Encodes a signed PSBT as BC-UR `ur:crypto-psbt` ([UrTypes.SIGNED_PSBT]), the one format Sparrow
@@ -12,8 +12,8 @@ import io.github.yojen7.permafrost.core.qr.ur.UrTypes
 object PSBTQREncoder {
 
     /**
-     * Draws [psbt] (base64) as one QR, or as fountain-coded frames when it doesn't fit in one.
-     * Null if it can't be drawn; there is no other format to fall back to.
+     * Prepares [psbt] (base64) as one QR, or as fountain-coded frames rendered on demand with a
+     * bounded cache when it doesn't fit in one. Null if it can't be encoded.
      *
      * @param density Controls QR code density: LOW (easy scan), MEDIUM (balanced), HIGH (dense)
      */
@@ -36,46 +36,39 @@ object PSBTQREncoder {
     }
 
     /**
-     * Generate QR code(s) in BC-UR v1 format (ur:crypto-psbt/), fountain-coded when the PSBT takes
-     * several frames: the format Sparrow and other wallets read.
+     * Prepares QR frame strings in BC-UR v1 format (ur:crypto-psbt/) without allocating a Bitmap
+     * per frame. Validates the longest frame (last) fits QR capacity and warms frame 0.
      */
     private fun generateURPsbtQRv1(
         psbt: String,
-        size: Int = 768,
+        @Suppress("UNUSED_PARAMETER") size: Int = 768,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
         density: QRDensity = QRDensity.MEDIUM
     ): AnimatedQRResult? {
         return try {
-            val frameStrings = urFrames(Base64.decode(psbt, Base64.NO_WRAP), density)
+            val bytes = Base64.getDecoder().decode(psbt)
+            if (bytes.isEmpty()) return null
+            val frameStrings = urFrames(bytes, density)
+            if (frameStrings.isEmpty()) return null
 
-            if (frameStrings.size == 1) {
-                // Single frame - simple case
-                val bitmap = QRCodeGenerator.generateQRCode(frameStrings[0], size, foregroundColor, backgroundColor)
-                if (bitmap != null) {
-                    AnimatedQRResult(
-                        frames = listOf(bitmap),
-                        totalParts = 1,
-                        isAnimated = false
-                    )
-                } else {
-                    null
-                }
-            } else {
-                // Multi-frame with fountain codes: generate QR codes for all frames
-                val bitmaps = QRCodeGenerator.generateConsistentQRCodes(frameStrings, size, foregroundColor, backgroundColor)
-                if (!bitmaps.isNullOrEmpty()) {
-                    AnimatedQRResult(
-                        frames = bitmaps,
-                        totalParts = bitmaps.size,
-                        isAnimated = true,
-                        recommendedFrameDelayMs = if (bitmaps.size > 5) 600 else 500
-                    )
-                } else {
-                    null
-                }
+            val result = AnimatedQRResult(
+                frameTexts = frameStrings,
+                totalParts = frameStrings.size,
+                isAnimated = frameStrings.size > 1,
+                recommendedFrameDelayMs = if (frameStrings.size > 5) 600 else 500,
+                foregroundColor = foregroundColor,
+                backgroundColor = backgroundColor,
+            )
+            // Pure fountain parts have identical fragment length and monotonically non-decreasing
+            // sequence-number length, so the last frame is the longest. Verifying it guarantees
+            // every frame fits QR capacity without pre-rendering the whole sequence.
+            if (frameStrings.size > 1 && QRCodeGenerator.encodeModules(frameStrings.last()) == null) {
+                return null
             }
-        } catch (_: Exception) {
+            if (result.modules(0) == null) return null
+            result
+        } catch (_: IllegalArgumentException) {
             null
         }
     }
