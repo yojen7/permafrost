@@ -9,7 +9,7 @@ public class Secp256k1CFunctions {
     /**
      * All flags' lower 8 bits indicate what they're for. Do not use directly.
      */
-    public static int SECP256K1_FLAGS_TYPE_MASK = ((1 << 8) - 1);
+    public static final int SECP256K1_FLAGS_TYPE_MASK = ((1 << 8) - 1);
     public static final int SECP256K1_FLAGS_TYPE_CONTEXT = (1 << 0);
     public static final int SECP256K1_FLAGS_TYPE_COMPRESSION = (1 << 1);
 

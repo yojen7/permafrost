@@ -139,11 +139,10 @@ android {
         buildConfigField("String", "BITCOIN_KMP_VERSION", "\"${libs.versions.bitcoin.kmp.get()}\"")
         buildConfigField("String", "SECP256K1_KMP_VERSION", "\"${libs.versions.secp256k1.get()}\"")
 
-        // The native library is built the way ACINQ built the one in secp256k1-kmp-jni-android
-        // 0.26.0, whatever the build type or the app's minSdk, so that it comes out the same
-        // file as theirs but for the linker's build id: optimized with debug information
-        // (which packaging strips), for API level 21. src/secp256k1/CMakeLists.txt refuses
-        // anything else.
+        // Whatever the build type or the app's minSdk, the library is built one way: optimized
+        // with debug information (which packaging strips), for API level 21.
+        // src/secp256k1/CMakeLists.txt refuses anything else. The glue and the modules are not
+        // secp256k1-kmp 0.26.0's release, so the file is not that Maven Central library.
         externalNativeBuild {
             cmake {
                 arguments += listOf(

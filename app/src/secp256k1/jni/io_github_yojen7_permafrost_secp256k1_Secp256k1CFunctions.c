@@ -17,14 +17,16 @@
 #include "include/secp256k1.h"
 
 /*
- * Installed on every context we create, replacing the default callback that aborts the process.
- * Returning from here makes the libsecp256k1 return undefined values, but in practice calls fail with 0,
- * which the bindings below already turn into a Secp256k1Exception.
+ * Installed on every context we create. The header says a callback that returns leaves the
+ * API's return value and output arguments undefined, and the same call may invoke it again.
+ * This one does what the library's own default does: write the message and abort, so control
+ * never returns into libsecp256k1.
  */
 static void JNI_IllegalArgumentCallback(const char* message, void* data)
 {
-    (void)message;
     (void)data;
+    fprintf(stderr, "[libsecp256k1] illegal argument: %s\n", message);
+    abort();
 }
 
 static void JNI_ThrowByName(JNIEnv* penv, const char* name, const char* msg)
@@ -97,7 +99,11 @@ static void wipe(void* ptr, size_t len)
 static inline jbyteArray copy_bytes_to_java(JNIEnv* penv, const unsigned char* from, size_t size)
 {
     jbyteArray dest = (*penv)->NewByteArray(penv, (jsize)size);
-    CHECKRESULT(dest == NULL, "memory allocation failed");
+    /* NewByteArray already left an exception pending. CHECKRESULT would call FindClass, which
+       the JNI spec leaves undefined while an exception is pending, so return the null array. */
+    if (dest == NULL) {
+        return NULL;
+    }
     (*penv)->SetByteArrayRegion(penv, dest, 0, (jsize)size, (const jbyte*)from);
     return dest;
 }
@@ -506,7 +512,7 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
     CHECKRESULT(!result, "secp256k1_ecdsa_signature_parse_der failed");
 
     result = secp256k1_ecdsa_signature_serialize_compact(ctx, compact, &signature);
-    CHECKRESULT(!result, "secp256k1_ecdsa_signature_serialize_der failed");
+    CHECKRESULT(!result, "secp256k1_ecdsa_signature_serialize_compact failed");
 
     return copy_bytes_to_java(penv, compact, 64);
 }

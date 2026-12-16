@@ -5,10 +5,10 @@
 # This file stands in for three of secp256k1-kmp's: native/build.gradle.kts (the options),
 # native/build-android.sh (libsecp256k1 as a static library, for API level 21, in its own default
 # build type, RelWithDebInfo) and jni/android/src/main/CMakeLists.txt (the glue, linked with it
-# into one shared library). Built this way with NDK 30.0.16248370, from secp256k1-kmp's glue as
-# released and with the modules it builds, the library is the file in secp256k1-kmp-jni-android
-# 0.26.0 on Maven Central but for the linker's build id. libsecp256k1-jni.sha256 pins what the
-# build must make, and its history has each change since that first build.
+# into one shared library). Built with NDK 30.0.16248370. The glue is not secp256k1-kmp 0.26.0's
+# release, and the modules below are off, so this library is not the file in
+# secp256k1-kmp-jni-android 0.26.0 even after the linker's build id is ignored.
+# libsecp256k1-jni.sha256 pins the stripped library this tree must make.
 #
 # Without the Android toolchain file the same two sources make the library for the build machine,
 # which JVM unit tests load (the buildSecp256k1Host task in app/build.gradle.kts, standing in for
