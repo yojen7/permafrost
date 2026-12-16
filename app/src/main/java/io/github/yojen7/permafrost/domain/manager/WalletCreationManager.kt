@@ -54,9 +54,9 @@ class WalletCreationManager(
                 return@withContext WalletCreationResult.Error(WalletCreationError.INVALID_MNEMONIC)
             }
             // The record holds a copy: the caller zeroes its own entropy and passphrase
-            val stored = buildWallet(bitcoinService, name, entropy.copyOf(), derivationPath, passphrase, accountNumber)
-                ?: return@withContext WalletCreationResult.Error(WalletCreationError.WALLET_CREATION_FAILED)
-            try {
+            withEntropyCopy(entropy) { copy ->
+                val stored = buildWallet(bitcoinService, name, copy, derivationPath, passphrase, accountNumber)
+                    ?: return@withContext WalletCreationResult.Error(WalletCreationError.WALLET_CREATION_FAILED)
                 if (!session.saveWallet(stored)) {
                     return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
                 }
@@ -69,8 +69,6 @@ class WalletCreationManager(
                     return@withContext WalletCreationResult.Error(WalletCreationError.NOT_AUTHENTICATED)
                 }
                 WalletCreationResult.Success(stored.metadata)
-            } finally {
-                stored.entropy.fill(0)
             }
         } catch (e: Exception) {
             WalletCreationResult.Error(WalletCreationError.UNKNOWN_ERROR)
@@ -78,6 +76,15 @@ class WalletCreationManager(
     }
 
     companion object {
+        internal inline fun <T> withEntropyCopy(entropy: ByteArray, use: (ByteArray) -> T): T {
+            val copy = entropy.copyOf()
+            try {
+                return use(copy)
+            } finally {
+                copy.fill(0)
+            }
+        }
+
         /** The name every import gets (the import wizard's), and the stand-in wallet too. */
         const val IMPORTED_WALLET_NAME = "Imported Wallet"
 

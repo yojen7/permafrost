@@ -15,6 +15,7 @@ import io.github.yojen7.permafrost.storage.TestVault
 import io.github.yojen7.permafrost.storage.setUp
 import io.github.yojen7.permafrost.storage.wallet
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -22,6 +23,29 @@ import org.junit.rules.TemporaryFolder
 
 class WalletCreationSessionTest {
     @get:Rule val tmp = TemporaryFolder()
+
+    @Test
+    fun `rejected construction and exceptions erase the working copy only`() {
+        val entropy = ByteArray(16) { 7 }
+        lateinit var working: ByteArray
+        val result = WalletCreationManager.withEntropyCopy(entropy) { copy ->
+            working = copy
+            WalletCreationManager.buildWallet(
+                BitcoinService(), "test", copy, DerivationPaths.forNetwork(false), charArrayOf('\n'), 0
+            )
+        }
+        assertNull(result)
+        assertTrue(working.all { it == 0.toByte() })
+        val thrown = runCatching {
+            WalletCreationManager.withEntropyCopy<Unit>(entropy) {
+                working = it
+                error("test failure")
+            }
+        }
+        assertTrue(thrown.isFailure)
+        assertTrue(working.all { it == 0.toByte() })
+        assertTrue(entropy.all { it == 7.toByte() })
+    }
 
     @Test
     fun `a close during publication retracts only the new metadata`() {

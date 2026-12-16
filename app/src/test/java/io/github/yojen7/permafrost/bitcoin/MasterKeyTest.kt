@@ -205,7 +205,7 @@ class MasterKeyTest {
                 Expected("Bip39Seed.seed", 1, "seedOf callers setWalletPassphrase and fingerprint wipe seed in finally"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/manager/WalletCreationManager.kt" to listOf(
-                Expected("secret array copy", 1, "createWallet wipes stored.entropy in finally"),
+                Expected("secret array copy", 1, "withEntropyCopy wipes the copy in finally even when buildWallet fails"),
                 Expected("Bip39Seed.seed", 1, "buildWallet wipes derived seed in finally after fingerprint"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/KnownSeeds.kt" to listOf(
