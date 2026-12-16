@@ -2,9 +2,13 @@ package io.github.yojen7.permafrost.feature.auth
 
 import android.content.Context
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.app.AppVault
+import io.github.yojen7.permafrost.core.run.Dispatch
+import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
@@ -19,6 +23,8 @@ fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
     UnsupportedReason.NO_SCREEN_LOCK ->
         "Set a screen lock (PIN or password) in the system settings, then open Permafrost again."
     UnsupportedReason.KEY_REFUSED -> "The secure element refused the key."
+    UnsupportedReason.DAMAGED_VAULT ->
+        "The stored vault is damaged or has an unsupported format. To restore from your paper seed, start over."
 }
 
 /**
@@ -47,11 +53,59 @@ class UnsupportedScreen(
     private val onResumed: () -> Unit,
 ) : Screen(Route.UNSUPPORTED) {
     private val resumes = ResumeAfterPause()
+    private val scope = screenScope()
+    private var cancelConfirmation: (() -> Unit)? = null
 
-    override fun createView(context: Context): View =
-        messagePage(context, context.getString(R.string.unsupported_title), unsupportedReasonText(reason))
+    override fun createView(context: Context): View {
+        val text = unsupportedReasonText(reason)
+        if (reason != UnsupportedReason.DAMAGED_VAULT) {
+            return messagePage(context, context.getString(R.string.unsupported_title), text)
+        }
+        val page = messagePage(context, "Cannot read vault", text)
+        val message = page.findViewById<TextView>(R.id.message_text)
+        val action = page.findViewById<Button>(R.id.message_action)
+        val erase = Button(context).apply {
+            setText(R.string.erase)
+            visibility = View.GONE
+        }
+        (action.parent as ViewGroup).addView(erase)
+        action.visibility = View.VISIBLE
+        action.setText(R.string.start_over)
+        action.setOnClickListener {
+            if (erase.visibility == View.VISIBLE) {
+                cancelConfirmation?.invoke()
+            } else {
+                message.text = START_OVER_TEXT
+                action.setText(android.R.string.cancel)
+                erase.visibility = View.VISIBLE
+            }
+        }
+        cancelConfirmation = {
+            message.text = text
+            action.setText(R.string.start_over)
+            erase.visibility = View.GONE
+        }
+        erase.setOnClickListener {
+            action.isEnabled = false
+            erase.isEnabled = false
+            scope.launch {
+                val erased = withContext(Dispatch.background) { AppVault.get(context).startOverDamaged() }
+                cancelConfirmation?.invoke()
+                if (!erased) message.text = "Could not erase the vault. Try again."
+                action.isEnabled = true
+                erase.isEnabled = true
+                onResumed()
+            }
+        }
+        return page
+    }
 
-    override fun onPause() = resumes.onPause()
+    override fun onPause() {
+        cancelConfirmation?.invoke()
+        resumes.onPause()
+    }
+
+    override fun onRemoved() = scope.cancel()
 
     // Coming back with a screen lock set, say, the reason may be gone
     override fun onResume() {

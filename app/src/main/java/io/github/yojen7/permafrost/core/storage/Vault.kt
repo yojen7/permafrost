@@ -16,8 +16,8 @@ fun interface AppData {
     fun wipe()
 }
 
-/** Why this device can't hold a vault. */
-enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED }
+/** Why the vault is unavailable on this device. */
+enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGED_VAULT }
 
 /**
  * The app's one vault file and the one device key behind it, process-wide (it owns the file lock).
@@ -164,13 +164,20 @@ class Vault(
     }
 
     private fun existingStatus(): Status {
-        // A transient error leaves the key eligible for a retry at unlock.
-        val state = try {
-            deviceKey.state()
+        // Only a successful read with a bad format or tag permits destructive recovery.
+        return try {
+            if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
+            val bytes = synchronized(fileLock) { store.read() } ?: return Status.Ready
+            if (VaultFile.decode(bytes, deviceKey) == null) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
+            else Status.Ready
         } catch (e: Exception) {
-            DeviceKey.State.PRESENT
+            Status.Ready
         }
-        return if (state == DeviceKey.State.PRESENT) Status.Ready else Status.KeyLost
+    }
+
+    /** Called only after the damaged-file confirmation. A recovered or newly opened vault stays. */
+    internal suspend fun startOverDamaged(): Boolean = gate.withLock {
+        sessions.current() == null && existingStatus() == Status.Unsupported(UnsupportedReason.DAMAGED_VAULT) && wipe()
     }
 
     // ============================================================================================

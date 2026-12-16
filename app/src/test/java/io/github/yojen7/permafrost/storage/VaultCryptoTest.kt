@@ -69,6 +69,16 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun `parser bounds the iteration count on legacy files too`() {
+        val bytes = VaultFile(1, ByteArray(32), 0, List(3) { ByteArray(VaultFile.SLOT_SIZE) }).toBytes()
+        val buf = java.nio.ByteBuffer.wrap(bytes)
+        buf.putInt(5, io.github.yojen7.permafrost.core.storage.Vault.PBKDF2_ITERATIONS)
+        assertArrayEquals(bytes, VaultFile.parse(bytes)!!.toBytes())
+        buf.putInt(5, Int.MAX_VALUE)
+        assertNull(VaultFile.parse(bytes))
+    }
+
+    @Test
     fun `a file round-trips and anything else is refused`() {
         val f = VaultFile(1000, ByteArray(32) { 9 }, 3, List(3) { i -> ByteArray(VaultFile.SLOT_SIZE) { i.toByte() } })
         val bytes = f.toBytes()

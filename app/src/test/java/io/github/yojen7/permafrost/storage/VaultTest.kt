@@ -1139,7 +1139,7 @@ class VaultTest {
     }
 
     @Test
-    fun `a file that does not read as this app's is a failure that may pass, not a lost key`() {
+    fun `a truncated file offers recovery and a repaired file survives stale confirmation`() {
         setup(MAIN)
         lock()
         val original = t.bytes()
@@ -1147,8 +1147,32 @@ class VaultTest {
         t.resetCounts()
         assertEquals(UnlockResult.Failed, unlock(MAIN))
         assertEquals("nothing tried", 0, t.prompt.shown)
-        assertEquals(Status.Ready, t.vault.status())
+        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+        assertFalse(runBlocking { t.vault.startOver() })
         t.file.writeBytes(original)
+        assertFalse(runBlocking { t.vault.startOverDamaged() })
+        assertEquals(Status.Ready, t.vault.status())
         assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
+    }
+
+    @Test
+    fun `an authenticated excessive iteration count is rejected before stretching and needs explicit erasure`() {
+        threeVaults()
+        val bytes = t.bytes()
+        java.nio.ByteBuffer.wrap(bytes).putInt(5, Int.MAX_VALUE)
+        t.key.counterTag(bytes.copyOf(VaultFile.HEADER_SIZE)).copyInto(bytes, VaultFile.FILE_SIZE)
+        t.file.writeBytes(bytes)
+        t.resetCounts()
+        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+        assertArrayEquals(bytes, t.bytes())
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertEquals(0, t.pbkdf2Calls.get())
+        assertEquals(0, t.prompt.shown)
+        t.key.failState = true
+        assertFalse(runBlocking { t.vault.startOverDamaged() })
+        assertArrayEquals(bytes, t.bytes())
+        t.key.failState = false
+        assertTrue(runBlocking { t.vault.startOverDamaged() })
+        assertEquals(Status.Fresh, t.vault.status())
     }
 }

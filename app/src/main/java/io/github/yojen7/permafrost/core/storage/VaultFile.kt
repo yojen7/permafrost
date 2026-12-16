@@ -34,7 +34,7 @@ internal class VaultFile(
 ) {
     init {
         require(salt.size == SALT_SIZE && slots.size == SLOTS && slots.all { it.size == SLOT_SIZE })
-        require(failures in 0..255 && iterations > 0)
+        require(failures in 0..255 && iterations in 1..Vault.PBKDF2_ITERATIONS)
     }
 
     fun slot(index: Int): ByteArray = slots[index]
@@ -103,7 +103,7 @@ internal class VaultFile(
             val magic = ByteArray(4).also { buf.get(it) }
             if (!magic.contentEquals(MAGIC) || buf.get() != VERSION) return null
             val iterations = buf.getInt()
-            if (iterations <= 0) return null
+            if (iterations !in 1..Vault.PBKDF2_ITERATIONS) return null
             val salt = ByteArray(SALT_SIZE).also { buf.get(it) }
             val failures = buf.get().toInt() and 0xFF
             val slots = List(SLOTS) { ByteArray(SLOT_SIZE).also { buf.get(it) } }
@@ -146,7 +146,10 @@ class VaultStore(
     /** The file's bytes, or null when there is none. A temporary file left by a cut-short write goes. */
     fun read(): ByteArray? {
         if (pending.exists()) pending.delete()
-        return if (file.isFile) file.readBytes() else null
+        if (!file.isFile) return null
+        // An overlong file is malformed. Never allocate its declared length.
+        if (file.length() > VaultFile.TAGGED_SIZE) return ByteArray(0)
+        return file.readBytes()
     }
 
     enum class Commit { DURABLE, RENAMED }
