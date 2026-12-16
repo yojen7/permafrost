@@ -111,6 +111,7 @@ class WalletRepository(
                     if (!handedOver) walletResult.wipe()
                 }
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 Pair(false, null)
             }
         }
@@ -150,6 +151,7 @@ class WalletRepository(
                     true
                 } else false
             } catch (e: Exception) {
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 false
             }
         }

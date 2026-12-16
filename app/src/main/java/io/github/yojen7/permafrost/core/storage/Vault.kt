@@ -155,7 +155,7 @@ class Vault(
                 // A setup could have completed and locked since the first file check.
                 if (synchronized(fileLock) { store.exists() }) return existingStatus()
                 if (sessions.current() == null) {
-                    if (!clearKey() || runCatching { appData.wipe() }.isFailure) return Status.KeyLost
+                    if (!clearKey() || storageAttempt { appData.wipe() }.isFailure) return Status.KeyLost
                 }
             } finally {
                 gate.unlock()
@@ -166,13 +166,11 @@ class Vault(
 
     private fun existingStatus(): Status {
         // Only a successful read with a bad format or tag permits destructive recovery.
-        return try {
+        return storageAttempt {
             if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
             if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             else Status.Ready
-        } catch (e: Exception) {
-            Status.Ready
-        }
+        }.getOrDefault(Status.Ready)
     }
 
     /** Called only after the damaged-file confirmation. A recovered or newly opened vault stays. */
@@ -217,14 +215,15 @@ class Vault(
         if (synchronized(fileLock) { store.exists() }) return SetupResult.Exists
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
-        if (runCatching { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
+        if (storageAttempt { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
         try {
             deviceKey.create()
         } catch (e: KeyRefusedException) {
-            runCatching { deviceKey.delete() }
+            storageAttempt { deviceKey.delete() }
             return SetupResult.Unsupported(UnsupportedReason.KEY_REFUSED)
         } catch (e: Exception) {
-            runCatching { deviceKey.delete() }
+            if (e is CancellationException) throw e
+            storageAttempt { deviceKey.delete() }
             return SetupResult.Failed
         }
 
@@ -270,8 +269,8 @@ class Vault(
             slotKeys.forEachIndexed { k, key -> if (!(handedOver && k == 0)) key.fill(0) }
             if (!handedOver) mainTag?.fill(0)
             if (!written) {
-                runCatching { synchronized(fileLock) { store.delete() } }
-                runCatching { deviceKey.delete() }
+                storageAttempt { synchronized(fileLock) { store.delete() } }
+                storageAttempt { deviceKey.delete() }
             }
         }
     }
@@ -301,11 +300,7 @@ class Vault(
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
-        val state = try {
-            deviceKey.state()
-        } catch (e: Exception) {
-            return UnlockResult.Failed
-        }
+        val state = storageAttempt { deviceKey.state() }.getOrElse { return UnlockResult.Failed }
         if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
         val header = commits.current() ?: return UnlockResult.Failed
         // A crash after reserving the last guess must never buy another one.
@@ -378,7 +373,7 @@ class Vault(
                     } else {
                         // Nothing on disk behind it. It keeps the duress password's check tag, so the
                         // prompts in the session take the password that was just typed
-                        val stored = runCatching { standInWallet() }.getOrNull()
+                        val stored = storageAttempt { standInWallet() }.getOrNull()
                         val body = try {
                             VaultCrypto.body(stored)
                         } finally {
@@ -430,19 +425,27 @@ class Vault(
      */
     internal fun wipe(): Boolean {
         // Keep the marker through app-data cleanup so a restart retries even a partial wipe.
-        val marked = runCatching { store.beginWipe() }.isSuccess
-        val keyGone = runCatching {
+        var cancelled: CancellationException? = null
+        fun step(block: () -> Unit): Boolean = try {
+            storageAttempt(block).isSuccess
+        } catch (e: CancellationException) {
+            cancelled = e
+            false
+        }
+        val marked = step { store.beginWipe() }
+        val keyGone = step {
             deviceKey.delete()
-            deviceKey.state() == DeviceKey.State.ABSENT
-        }.getOrDefault(false)
-        val closed = runCatching { sessions.close() }.isSuccess
-        val deleted = runCatching { synchronized(fileLock) { store.delete() } }.isSuccess
-        val cleared = runCatching { appData.wipe() }.isSuccess
+            check(deviceKey.state() == DeviceKey.State.ABSENT)
+        }
+        val closed = step { sessions.close() }
+        val deleted = step { synchronized(fileLock) { store.delete() } }
+        val cleared = step { appData.wipe() }
+        cancelled?.let { throw it }
         if (!marked || !keyGone || !closed || !deleted || !cleared) return false
-        return runCatching { store.finishWipe() }.isSuccess
+        return storageAttempt { store.finishWipe() }.isSuccess
     }
 
-    private fun clearKey(): Boolean = runCatching {
+    private fun clearKey(): Boolean = storageAttempt {
         if (deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete()
         deviceKey.state() == DeviceKey.State.ABSENT
     }.getOrDefault(false)
@@ -467,6 +470,7 @@ class Vault(
             } catch (e: KeyLostException) {
                 true
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 false
             }
             else -> false
@@ -620,6 +624,7 @@ class Vault(
                             val other = try {
                                 openSlot(newKey, file.aad(i), file.slot(i))
                             } catch (e: Exception) {
+                                if (e is CancellationException) throw e
                                 return ChangeResult.Failed
                             } ?: continue
                             other.fill(0)

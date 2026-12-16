@@ -3,6 +3,15 @@ package io.github.yojen7.permafrost.core.storage
 import io.github.yojen7.permafrost.core.storage.VaultStore.Commit
 import kotlin.coroutines.cancellation.CancellationException
 
+/** Translate recoverable failures only. Cancellation and fatal errors belong to the caller. */
+internal inline fun <T> storageAttempt(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
+}
+
 /** All replacements share the lock held from reading the current file until updating memory.
  * Slot edits follow visible renames. A guess requires a durable counter replacement. */
 internal class VaultCommits(private val store: VaultStore, private val deviceKey: DeviceKey) {
@@ -16,15 +25,11 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
     }
 
     fun read(): Read = synchronized(lock) {
-        try {
+        storageAttempt {
             val bytes = store.read() ?: return Read.Missing
             val file = VaultFile.decode(bytes, deviceKey) ?: return Read.Damaged
             Read.Loaded(file)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            Read.Unavailable
-        }
+        }.getOrDefault(Read.Unavailable)
     }
 
     fun current(): VaultFile? = (read() as? Read.Loaded)?.file
@@ -41,11 +46,6 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
         return current.withFailures(count).takeIf { replace(it) == Commit.DURABLE }
     }
 
-    private inline fun commit(file: () -> VaultFile): Commit = try {
-        store.write(file().encode(deviceKey))
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        Commit.UNCHANGED
-    }
+    private inline fun commit(file: () -> VaultFile): Commit =
+        storageAttempt { store.write(file().encode(deviceKey)) }.getOrDefault(Commit.UNCHANGED)
 }

@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.storage
 import io.github.yojen7.permafrost.core.storage.VaultCommits
 import io.github.yojen7.permafrost.core.storage.VaultFile
 import io.github.yojen7.permafrost.core.storage.VaultStore
+import io.github.yojen7.permafrost.core.storage.storageAttempt
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -20,6 +21,16 @@ class VaultStoreTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    @Test
+    fun `storage failures preserve cancellation and fatal errors`() {
+        val io = IOException("unavailable")
+        assertEquals(io, storageAttempt<Unit> { throw io }.exceptionOrNull())
+        for (failure in listOf(kotlin.coroutines.cancellation.CancellationException(), AssertionError())) {
+            val caught = runCatching { storageAttempt<Unit> { throw failure } }.exceptionOrNull()
+            assertEquals(failure, caught)
+        }
+    }
 
     @Test
     fun `an absent vault and a malformed vault are different read outcomes`() {

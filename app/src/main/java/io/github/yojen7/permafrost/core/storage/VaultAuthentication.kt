@@ -55,6 +55,7 @@ internal class VaultAuthentication(
         } catch (e: KeyLostException) {
             return Confirmation.Lost
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             return Confirmation.Broken
         }
         // Join even on cancellation so there can be no late, unwiped PBKDF2 output.

@@ -72,6 +72,7 @@ class WalletCreationManager(
                 WalletCreationResult.Success(stored.metadata)
             }
         } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             WalletCreationResult.Error(WalletCreationError.UNKNOWN_ERROR)
         }
     }
