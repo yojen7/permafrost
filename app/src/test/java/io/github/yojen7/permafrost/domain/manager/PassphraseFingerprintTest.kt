@@ -17,6 +17,16 @@ import org.junit.Test
  */
 class PassphraseFingerprintTest {
 
+    @Test
+    fun `every edit clears the prior result before the next check is scheduled`() {
+        val path = "src/main/java/io/github/yojen7/permafrost/core/ui/dialogs/PassphraseDialog.kt"
+        val reset = java.io.File(path).readText().substringAfter("private fun recheck() {")
+            .substringBefore("pending = scope.launch")
+        assertTrue(reset.contains("positive.isEnabled = false"))
+        assertTrue(reset.contains("fingerprint.text = null"))
+        assertTrue(reset.lines().any { it.trim() == "fingerprintRow.visibility = View.INVISIBLE" })
+    }
+
     private val bitcoinService = BitcoinService()
     private val mnemonic = List(11) { "abandon" } + "about"
 

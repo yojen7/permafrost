@@ -91,7 +91,9 @@ class PassphraseDialog(
         pending?.cancel()
         forget()
         positive.isEnabled = false
-        if (field.length() == 0) fingerprintRow.visibility = View.INVISIBLE
+        fingerprintRow.visibility = View.INVISIBLE
+        fingerprint.text = null
+        problem.show(null)
         pending = scope.launch {
             delay(150)
             val chars = field.chars()
