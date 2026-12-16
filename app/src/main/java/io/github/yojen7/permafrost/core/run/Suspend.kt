@@ -20,7 +20,7 @@ import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
  * It may be resumed or cancelled from any thread. Its state is under its own monitor, and nothing is
  * called while that is held.
  */
-class CancellableContinuation<T> internal constructor(
+internal class CancellableContinuation<T> internal constructor(
     private val cont: Continuation<T>,
     cancellable: Boolean,
 ) : Continuation<T> {
@@ -160,7 +160,7 @@ class CancellableContinuation<T> internal constructor(
  * Suspends the coroutine until [block]'s continuation is resumed, or the coroutine's job is
  * cancelled (kotlinx's suspendCancellableCoroutine). A job cancelled already ends it at once.
  */
-suspend fun <T> suspendCancellable(block: (CancellableContinuation<T>) -> Unit): T = suspendWith(true, block)
+internal suspend fun <T> suspendCancellable(block: (CancellableContinuation<T>) -> Unit): T = suspendWith(true, block)
 
 /** The same, but the job's cancellation neither ends the wait nor stops the value (kotlinx's NonCancellable). */
 internal suspend fun <T> suspendUncancellable(block: (CancellableContinuation<T>) -> Unit): T =

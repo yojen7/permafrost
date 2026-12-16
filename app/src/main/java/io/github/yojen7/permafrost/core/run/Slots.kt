@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.core.run
 
 /** One answer, given once and waited for (kotlinx's CompletableDeferred). */
-class OneShot<T> {
+internal class OneShot<T> {
     // Guarded by this
     private var done = false
     private var taken = false
@@ -74,7 +74,7 @@ class OneShot<T> {
  * The newest value not yet taken: a new one replaces it (kotlinx's conflated Channel). One taker at
  * a time.
  */
-class LatestSlot<T : Any> {
+internal class LatestSlot<T : Any> {
     // Guarded by this
     private var value: T? = null
     private var closed = false
@@ -140,7 +140,7 @@ class LatestSlot<T : Any> {
  * Blocking work started on the background pool and never cancelled, such as a PBKDF2 that can't be
  * stopped half way: [await] waits for its value, [join] for its end whatever becomes of the caller.
  */
-class Work<T> private constructor() {
+internal class Work<T> private constructor() {
     private val end = OneShot<Result<T>>()
 
     /** Its value, or what it threw; cancelling the coroutine ends the wait, not the work. */

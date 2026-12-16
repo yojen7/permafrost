@@ -225,7 +225,7 @@ internal var onCrash: ((Throwable) -> Unit)? = null
  * ends the app. This is kotlinx's last resort (CoroutineExceptionHandlerImpl); the Android
  * pre-handler kotlinx calls first acts only on API 26 and 27.
  */
-fun crash(e: Throwable) {
+internal fun crash(e: Throwable) {
     onCrash?.let { sink ->
         sink(e)
         return

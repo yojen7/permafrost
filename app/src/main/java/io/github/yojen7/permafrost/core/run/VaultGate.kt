@@ -14,7 +14,7 @@ import kotlin.coroutines.coroutineContext
  *   withContext block), is an error, where kotlinx's would wait forever.
  * - [lock] on a free gate takes it without checking for cancellation, as kotlinx's does.
  */
-class VaultGate {
+internal class VaultGate {
     private val lock = Any()
 
     // Guarded by lock. Null while free; else the holder's job, or a token for a holder without one.
