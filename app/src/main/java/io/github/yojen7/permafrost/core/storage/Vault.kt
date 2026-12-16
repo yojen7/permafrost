@@ -294,11 +294,13 @@ class Vault(
     }
 
     private suspend fun unlockLocked(password: CharArray, generation: Long): UnlockResult = gate.withLock {
-        if (store.wipePending()) return if (wipe()) UnlockResult.Wiped else UnlockResult.Failed
+        if (store.wipePending()) return wipeResult()
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
-        val file = readFile() ?: return UnlockResult.Failed
+        val header = readFile() ?: return UnlockResult.Failed
+        // A crash after reserving the last guess must never buy another one.
+        if (header.failures >= MAX_FAILURES) return wipeResult()
         val state = try {
             deviceKey.state()
         } catch (e: Exception) {
@@ -306,7 +308,7 @@ class Vault(
         }
         if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
 
-        val confirmed = when (val c = confirm(password, file.salt, file.iterations, null)) {
+        val confirmed = when (val c = confirm(password, header.salt, header.iterations, null)) {
             is Confirmation.Ok -> c
             is Confirmation.No -> return when (c.answer) {
                 CredentialPrompt.Result.LOCKED_OUT -> UnlockResult.LockedOut
@@ -322,9 +324,9 @@ class Vault(
         val bodies = arrayOfNulls<ByteArray>(VaultFile.SLOTS)
         var handedOver = false
         try {
-            val before = file.failures
+            val before = header.failures
             // Counted first, as Gatekeeper does: from here on a crash still counts the guess
-            if (!writeFile(file.withFailures(before + 1))) {
+            val file = updateFailures(header, before + 1) ?: run {
                 confirmed.op.abort()
                 return UnlockResult.Failed
             }
@@ -332,9 +334,8 @@ class Vault(
                 confirmed.op.finish(pre)
             } catch (e: Exception) {
                 // No result came back, so no password was tried: the count goes back. Should that
-                // write fail too, the guess stays counted, the safe side, and the user is told that
-                // the unlock failed; the next main unlock clears it
-                writeFile(file.withFailures(before))
+                // write fail before rename, the reservation stands, including a final guess.
+                updateFailures(file, before)
                 return UnlockResult.Failed
             }
             slotKey = VaultCrypto.slotKey(stretched)
@@ -380,18 +381,14 @@ class Vault(
                     }
                 }
                 // A decoy unlock puts the count back, a main one clears it, and the session opens only
-                // once that is on disk. Should the write fail, nothing opens and the user is told
-                // (Failed), the guess still counted: never a session over a count that was not put
-                // back or cleared, which would spend the owner's guesses unseen. Main and decoy alike
-                decoy != null -> if (!writeFile(file.withFailures(before))) UnlockResult.Failed else {
+                // once that is durable. A failed reset opens nothing.
+                decoy != null -> if (updateFailures(file, before) == null) UnlockResult.Failed else {
                     openSession(decoy, Role.DECOY, slotKey, checkTag, bodies[decoy]!!, file, generation).also { handedOver = true }
                 }
-                main != null -> if (!writeFile(file.withFailures(0))) UnlockResult.Failed else {
+                main != null -> if (updateFailures(file, 0) == null) UnlockResult.Failed else {
                     openSession(main, Role.MAIN, slotKey, checkTag, bodies[main]!!, file, generation).also { handedOver = true }
                 }
-                before + 1 >= MAX_FAILURES -> {
-                    if (wipe()) UnlockResult.Wiped else UnlockResult.Failed
-                }
+                file.failures >= MAX_FAILURES -> wipeResult()
                 else -> UnlockResult.Wrong
             }
         } finally {
@@ -535,12 +532,19 @@ class Vault(
         }
     }
 
-    private fun writeFile(file: VaultFile): Boolean = synchronized(fileLock) {
+    private fun wipeResult() = if (wipe()) UnlockResult.Wiped else UnlockResult.Failed
+
+    /** Session writes take fileLock but can run during a prompt or key operation. Keep their slots. */
+    private fun updateFailures(expected: VaultFile, count: Int): VaultFile? = synchronized(fileLock) {
+        val current = readFile() ?: return null
+        if (current.iterations != expected.iterations || !current.salt.contentEquals(expected.salt) ||
+            current.failures != expected.failures) return null
+        val next = current.withFailures(count)
         try {
             // A guess needs a durable reservation. Session edits follow the visible rename.
-            store.write(file.toBytes()) == VaultStore.Commit.DURABLE
+            next.takeIf { store.write(it.toBytes()) == VaultStore.Commit.DURABLE }
         } catch (e: Exception) {
-            false
+            null
         }
     }
 

@@ -181,6 +181,40 @@ class VaultTest {
     }
 
     @Test
+    fun `a persisted final reservation wipes before any further credential or key operation`() {
+        for (count in listOf(Vault.MAX_FAILURES, 255)) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            t.store.write(VaultFile.parse(t.bytes())!!.withFailures(count).toBytes())
+            t.resetCounts()
+            assertEquals(UnlockResult.Wiped, unlock(MAIN))
+            assertEquals(0, t.prompt.shown)
+            assertEquals(0, t.key.begun.get())
+            assertEquals(0, t.pbkdf2Calls.get())
+            assertEquals(0, t.slotTrials.get())
+            assertFalse(t.file.exists())
+            assertNull(t.sessions.current())
+        }
+    }
+
+    @Test
+    fun `counter reservation and reset preserve wallet edits made while unlocking`() {
+        threeVaults()
+        val main = opened(MAIN)
+        t.prompt.during = { assertTrue(main.updateMetadata(main.metadata()!!.copy(name = "at prompt"))) }
+        assertEquals(UnlockResult.Wrong, unlock(WRONG))
+        t.prompt.during = null
+        lock()
+        val edited = opened(MAIN)
+        assertEquals("at prompt", nameIn(edited))
+        t.key.onFinish = { assertTrue(edited.updateMetadata(edited.metadata()!!.copy(name = "at finish"))) }
+        opened(DECOY)
+        t.key.onFinish = null
+        lock()
+        assertEquals("at finish", nameIn(opened(MAIN)))
+    }
+
+    @Test
     fun `the tenth wrong password wipes`() {
         threeVaults()
         repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
