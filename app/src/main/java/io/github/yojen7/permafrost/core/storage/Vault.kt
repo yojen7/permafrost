@@ -142,22 +142,15 @@ class Vault(
                 gate.unlock()
             }
         }
-        if (synchronized(fileLock) { store.exists() }) {
-            // A key whose state can't be read now may well be there: Unlock, where an attempt says
-            // what is wrong and may be tried again. KeyLost only when the key is known to be gone
-            val state = try {
-                deviceKey.state()
-            } catch (e: Exception) {
-                DeviceKey.State.PRESENT
-            }
-            return if (state == DeviceKey.State.PRESENT) Status.Ready else Status.KeyLost
-        }
+        if (synchronized(fileLock) { store.exists() }) return existingStatus()
         // No vault. A key, or any other file, is left over from a setup or wipe cut short, or was
         // written by a session that had no file (the one after a duress unlock): it goes before setup.
         // Holding the gate meanwhile, so no setup can start and make its key in between; while a
         // setup, an unlock or a change holds it, nothing goes
         if (gate.tryLock()) {
             try {
+                // A setup could have completed and locked since the first file check.
+                if (synchronized(fileLock) { store.exists() }) return existingStatus()
                 if (sessions.current() == null) {
                     if (!clearKey() || runCatching { appData.wipe() }.isFailure) return Status.KeyLost
                 }
@@ -166,6 +159,16 @@ class Vault(
             }
         }
         return deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
+    }
+
+    private fun existingStatus(): Status {
+        // A transient error leaves the key eligible for a retry at unlock.
+        val state = try {
+            deviceKey.state()
+        } catch (e: Exception) {
+            DeviceKey.State.PRESENT
+        }
+        return if (state == DeviceKey.State.PRESENT) Status.Ready else Status.KeyLost
     }
 
     // ============================================================================================

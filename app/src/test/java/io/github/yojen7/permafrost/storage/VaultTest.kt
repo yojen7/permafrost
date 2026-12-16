@@ -14,6 +14,7 @@ import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.VaultFile
 import io.github.yojen7.permafrost.core.storage.VaultSession
+import io.github.yojen7.permafrost.core.storage.VaultStore
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertArrayEquals
@@ -528,6 +529,26 @@ class VaultTest {
         assertEquals(0, t.prompt.shown)
         assertEquals(0, t.failures())
         t.key.failBegin = false
+        assertEquals("main", nameIn(opened(MAIN)))
+    }
+
+    @Test
+    fun `startup rechecks a stale absence under the gate before deleting any data`() {
+        threeVaults()
+        val before = t.bytes()
+        val stale = object : File(t.file.path) {
+            var first = true
+            override fun isFile(): Boolean {
+                if (!first) return super.isFile()
+                first = false
+                return false
+            }
+        }
+        var wiped = false
+        val vault = Vault(VaultStore(stale), t.key, t.prompt, { wiped = true }, { null })
+        assertEquals(Status.Ready, vault.status())
+        assertFalse(wiped)
+        assertArrayEquals(before, t.bytes())
         assertEquals("main", nameIn(opened(MAIN)))
     }
 
