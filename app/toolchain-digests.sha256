@@ -1,0 +1,11 @@
+# Binaries of the pinned toolchain image a local container image
+# with the SDK volume mv-sdk-local mounted at /opt/android-sdk.
+# Each line is the SHA-256 of that path (symlinks followed). Hashed in the container
+# Runtime and compiler identities were measured in the pinned container.
+# clang-21; cmake is 3.31.5; cc is the image's gcc 14.2.0.
+4b384afb65f3d79edb5b8d0a089e7d50073c954e7a0b2775fc4c47ca50355d70  /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+7c62f38a96da5ad023e5884844cf1b64b05d01b346065ae234d3b330995a7a11  /usr/lib/jvm/java-21-openjdk-amd64/release
+ad535f0b6fc303edba958b51636169ff0291c6e36463236c99ff8abcaa34247c  /opt/android-sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/clang
+292a420b0919afa5618cf3a2ed949402b81b7d6356c9a18cac23753d8087e0ee  /opt/android-sdk/cmake/3.31.5/bin/cmake
+6fa84be1efc3ab25d1cf397d0bb35891e5f99316a35d89cd8c04be5898730174  /opt/android-sdk/cmake/3.31.5/bin/ninja
+a23ecab8ff08f09ad8c80602c2c5df7f49e09c25905cb8975902e101bf72635f  /usr/bin/cc

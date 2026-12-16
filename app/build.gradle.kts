@@ -1,6 +1,7 @@
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
 import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
 import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
+import io.github.yojen7.permafrost.build.VerifyToolchainDigests
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -432,8 +433,16 @@ fun registerPackagedNativePin(variant: String, abis: List<String>) {
 
 registerPackagedNativePin("release", listOf("arm64-v8a"))
 registerPackagedNativePin("debug", listOf("arm64-v8a", "x86_64"))
+val toolchainDigests = layout.projectDirectory.file("toolchain-digests.sha256")
+val verifyToolchainDigests = tasks.register<VerifyToolchainDigests>("verifyToolchainDigests") {
+    pin.set(toolchainDigests)
+}
 tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.configureEach {
     dependsOn(verifyReviewedBlobs)
+    dependsOn(verifyToolchainDigests)
+}
+if (!rootProject.file("gradle.properties").readText().contains("org.gradle.java.installations.auto-download=false")) {
+    throw GradleException("org.gradle.java.installations.auto-download must be false")
 }
 
 tasks.register<VerifyReleaseProvenance>("verifyReleaseProvenance") {
