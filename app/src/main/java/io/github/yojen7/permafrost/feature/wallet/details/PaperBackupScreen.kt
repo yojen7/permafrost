@@ -52,8 +52,8 @@ internal class PaperBackupCheck(
             matchesStored(entered)
         } finally {
             entered.fill(0)
+            seed.wipe()
         }
-        seed.wipe()
         result = when (outcome) {
             PaperBackupResult.MATCH -> PaperBackupResult.MATCH
             PaperBackupResult.MISMATCH -> PaperBackupResult.MISMATCH

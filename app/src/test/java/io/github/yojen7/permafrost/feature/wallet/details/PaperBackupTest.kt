@@ -115,20 +115,54 @@ class PaperBackupTest {
 
     @Test
     fun `a first or last byte difference never shortens the full-length scan`() {
-        for (last in listOf(false, true)) {
-            val entered = ByteArray(32) { (it + 1).toByte() }
-            val stored = entered.copyOf().also { it[if (last) 31 else 0] = 99 }
-            val enteredReads = ArrayList<Int>()
-            val storedReads = ArrayList<Int>()
-            assertFalse(sameEntropy(entered, stored) { bytes, index ->
-                val reads = if (bytes === entered) enteredReads else storedReads
+        for (size in listOf(16, 32)) {
+            val entered = ByteArray(size) { (it + 1).toByte() }
+            for (last in listOf(false, true)) {
+                val stored = entered.copyOf().also { it[if (last) size - 1 else 0] = 99 }
+                val enteredReads = ArrayList<Int>()
+                val storedReads = ArrayList<Int>()
+                assertFalse(sameEntropy(entered, stored) { bytes, index ->
+                    val reads = if (bytes === entered) enteredReads else storedReads
+                    reads += index
+                    if (index < bytes.size) bytes[index] else 0
+                })
+                assertEquals((0 until 32).toList(), enteredReads)
+                assertEquals((0 until 32).toList(), storedReads)
+            }
+            val equalEntered = ArrayList<Int>()
+            val equalStored = ArrayList<Int>()
+            val copy = entered.copyOf()
+            assertTrue(sameEntropy(entered, copy) { bytes, index ->
+                val reads = if (bytes === entered) equalEntered else equalStored
                 reads += index
-                bytes[index]
+                if (index < bytes.size) bytes[index] else 0
             })
-            assertEquals((0 until 32).toList(), enteredReads)
-            assertEquals((0 until 32).toList(), storedReads)
-            assertTrue(sameEntropy(entered, entered.copyOf()))
+            assertEquals((0 until 32).toList(), equalEntered)
+            assertEquals((0 until 32).toList(), equalStored)
+            assertTrue(sameEntropy(entered, copy))
         }
+    }
+
+    @Test
+    fun `an exception during check still zeroes entered entropy and wipes the words`() {
+        val vector = Bip39Vectors.english[1]
+        var entered: ByteArray? = null
+        val check = PaperBackupCheck({ given ->
+            entered = given
+            throw IllegalStateException("storage failure")
+        })
+        check.seed.expected = vector.words.size
+        vector.words.forEach(check.seed::add)
+        val taken = check.seed.words.toList()
+
+        val thrown = runCatching { check.check() }.exceptionOrNull()
+        assertTrue(thrown is IllegalStateException)
+        assertNull(check.result)
+        assertNotNull(entered)
+        assertTrue(entered!!.zeroed())
+        assertTrue(taken.all { it.zeroed() })
+        assertTrue(check.seed.words.isEmpty())
+        assertTrue(check.seed.typed.zeroed())
     }
 
     @Test
