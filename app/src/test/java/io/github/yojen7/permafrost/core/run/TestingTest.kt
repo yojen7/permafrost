@@ -43,6 +43,33 @@ class TestingTest {
     }
 
     @Test
+    fun `a child remains attached until cleanup on the real background pool finishes`() {
+        val loop = TestLoop()
+        val scope = Scope(loop)
+        val cleaning = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val cleaned = CountDownLatch(1)
+        val child = scope.launch(Dispatch.background, onEnd = {
+            cleaning.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            cleaned.countDown()
+        }) {}
+        try {
+            assertTrue(cleaning.await(5, TimeUnit.SECONDS))
+            assertTrue(scope.job.hasChildren)
+            assertFalse(child.isCompleted)
+        } finally {
+            release.countDown()
+        }
+        assertTrue(cleaned.await(5, TimeUnit.SECONDS))
+        loop.runUntil { !scope.job.hasChildren }
+        assertTrue(child.isCompleted)
+        val secret = ByteArray(16) { 1 }
+        runBlocking { launch(Dispatch.background, onEnd = { secret.fill(0) }) {} }
+        assertTrue(secret.all { it == 0.toByte() })
+    }
+
+    @Test
     fun `runBlocking throws what a launched coroutine threw`() {
         val boom = IllegalStateException("boom")
         try {

@@ -145,14 +145,18 @@ private class Launched(
     private val onEnd: (() -> Unit)?,
 ) : Continuation<Unit> {
     override fun resumeWith(result: Result<Unit>) {
-        job.end()
         try {
-            onEnd?.invoke()
-        } catch (e: Throwable) {
-            onFailure(e)
+            try {
+                onEnd?.invoke()
+            } catch (e: Throwable) {
+                onFailure(e)
+            }
+            val failure = result.exceptionOrNull()
+            if (failure != null && failure !is CancellationException) onFailure(failure)
+        } finally {
+            // Parent completion must include secret cleanup and failure reporting.
+            job.end()
         }
-        val failure = result.exceptionOrNull()
-        if (failure != null && failure !is CancellationException) onFailure(failure)
     }
 }
 

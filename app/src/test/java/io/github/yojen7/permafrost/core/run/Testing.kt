@@ -75,7 +75,8 @@ class TestLoop(private val immediate: Boolean = false) : Dispatcher() {
             val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
             if (left <= 0) throw AssertionError("still running after $timeoutMs ms")
             val next = synchronized(timers) { timers.peek() }
-            val wait = if (next == null) left else minOf(left, next.at - now)
+            // A child on the real pool can finish without posting a step to this test loop.
+            val wait = if (next == null) minOf(10L, left) else minOf(left, next.at - now)
             val step = ready.poll(wait.coerceAtLeast(0), TimeUnit.MILLISECONDS)
             if (step != null) step.run() else if (next != null) advanceBy(next.at - now)
         }
@@ -138,7 +139,8 @@ class CrashRule : TestRule {
 /**
  * Runs [block] as a coroutine on a [TestLoop] driven by the calling thread, and returns its value once
  * it and every coroutine launched in its scope have ended (kotlinx's runBlocking). What any of them
- * throws, other than a cancellation, cancels the rest and is thrown here.
+ * throws, other than a cancellation, cancels the rest and is thrown here. Timers and default
+ * launches use this test loop. Explicit Dispatch.background launches use the real pool.
  */
 fun <T> runBlocking(block: suspend Scope.() -> T): T {
     val loop = TestLoop()
