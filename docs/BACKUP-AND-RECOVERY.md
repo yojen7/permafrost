@@ -10,7 +10,7 @@ would add a screen that shows the secret. MetroVault's seed screen was removed f
 
 ## Checking your paper backup
 
-<!-- PENDING: the "Check paper backup" flow is being built on branch backup-check. Describe it from the merged code: where the item is, what it shows, and how it was tested (match and mismatch tests, constant-time comparison, wiping). Until it is merged, only the method below works. -->
+<!-- PENDING: the "Check paper backup" flow is being built on branch backup-check. Describe it from the merged code: where the item is, what it shows, and how it was tested (match and mismatch tests, constant-time comparison, wiping). -->
 
 **The planned flow:**
 1. With the wallet open, you type your words on the app's own seed keyboard.
@@ -19,11 +19,8 @@ would add a screen that shows the secret. MetroVault's seed screen was removed f
 
 The flow never shows the seed, and never says which word is wrong.
 
-**The method that works today:**
-1. Note the wallet's master fingerprint and its first receive address.
-2. Delete the wallet (**Settings**, **Danger zone**, **Delete wallet**).
-3. Import it again from your paper.
-4. Check that the fingerprint and the first address are the same.
+**Don't check a backup by deleting the wallet and importing it again.** If the paper is wrong,
+the deletion destroys the only correct copy of the seed.
 
 If you use a passphrase, it is part of the backup. A wrong passphrase gives a different fingerprint,
 and the app refuses it ([PASSPHRASE.md](PASSPHRASE.md)).
