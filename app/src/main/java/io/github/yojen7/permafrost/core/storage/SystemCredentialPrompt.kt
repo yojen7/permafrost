@@ -26,7 +26,8 @@ object SystemCredentialPrompt : CredentialPrompt {
     // Main thread only
     private var activity: Activity? = null
     // Ends the prompt showing, if any: cancels it and answers CANCELLED
-    private var endShowing: (() -> Unit)? = null
+    private class Showing(val host: Activity, val cancel: () -> Unit)
+    private var endShowing: Showing? = null
 
     /** Whether a prompt's cancel closure is currently registered (for tests). */
     internal val hasShowing: Boolean get() = endShowing != null
@@ -41,9 +42,8 @@ object SystemCredentialPrompt : CredentialPrompt {
      * once rather than waiting for the system to report the cancel.
      */
     fun detach(activity: Activity) {
-        endShowing?.invoke()
-        endShowing = null
         if (this.activity === activity) this.activity = null
+        endShowing?.takeIf { it.host === activity }?.cancel?.invoke()
     }
 
     override suspend fun confirm(crypto: BiometricPrompt.CryptoObject?, subtitle: String?): CredentialPrompt.Result =
@@ -86,14 +86,14 @@ object SystemCredentialPrompt : CredentialPrompt {
         suspendCancellable { cont ->
             var ended = false
             var cancelSignal: (() -> Unit)? = null
-            lateinit var mine: () -> Unit
+            lateinit var mine: Showing
             fun end(result: CredentialPrompt.Result) {
                 if (ended) return
                 ended = true
                 if (endShowing === mine) endShowing = null
                 if (cont.isActive) cont.resume(result)
             }
-            mine = {
+            mine = Showing(host) {
                 cancelSignal?.invoke()
                 end(CredentialPrompt.Result.CANCELLED)
             }

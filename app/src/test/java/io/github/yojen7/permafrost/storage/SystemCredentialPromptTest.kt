@@ -38,6 +38,41 @@ class SystemCredentialPromptTest {
     }
 
     @Test
+    fun `detach cancels only the prompt started on that host even when attach overlaps`() {
+        val main = TestLoop()
+        val caller = TestLoop(immediate = true)
+        val next = Activity()
+        val cancelled = mutableListOf<Activity>()
+        fun startPrompt() {
+            Scope(caller).launch {
+                SystemCredentialPrompt.confirmWith(main) { host, _ ->
+                    { cancelled.add(host) }
+                }
+            }
+            main.runUntilIdle()
+            assertTrue(SystemCredentialPrompt.hasShowing)
+        }
+        try {
+            startPrompt()
+            SystemCredentialPrompt.attach(next)
+            SystemCredentialPrompt.detach(activity)
+            assertEquals(listOf(activity), cancelled)
+            assertFalse(SystemCredentialPrompt.hasShowing)
+            startPrompt()
+            SystemCredentialPrompt.detach(activity)
+            assertTrue(SystemCredentialPrompt.hasShowing)
+            assertEquals(listOf(activity), cancelled)
+            SystemCredentialPrompt.detach(next)
+            assertEquals(listOf(activity, next), cancelled)
+            assertFalse(SystemCredentialPrompt.hasShowing)
+        } finally {
+            SystemCredentialPrompt.detach(next)
+            main.runUntilIdle()
+            caller.runUntilIdle()
+        }
+    }
+
+    @Test
     fun `a late callback for a job-cancelled prompt does not clobber a newer prompt's detach handler`() {
         val caller = TestLoop(immediate = true)
         val main = TestLoop()
