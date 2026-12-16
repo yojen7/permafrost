@@ -65,9 +65,7 @@ Each row gives what its source says, about that product at that time only.
 | Product or library | When | What happened | Source |
 |---|---|---|---|
 | Android's Java `SecureRandom`, as Bitcoin wallet apps on Android used it | August 2013 | The platform's random generator wasn't always seeded properly, so apps that used it for signing or key generation could get weak values. Wallet apps were updated, and their users were told to move their coins to new keys | bitcoin.org's alert of 11 August 2013: https://bitcoin.org/en/alert/2013-08-11-android; Google's Android Developers Blog, "Some SecureRandom Thoughts", 14 August 2013: https://android-developers.googleblog.com/2013/08/some-securerandom-thoughts.html |
-| Trust Wallet browser extension | Wallets made 14 to 23 November 2022; post-mortem April 2023 | New wallets were made from a generator with too little entropy, so their keys could be searched for (CVE-2023-31290) | https://community.trustwallet.com/t/browser-extension-wasm-vulnerability-postmortem/750787 |
-| Libbitcoin Explorer (`bx`) 3.0.0 to 3.6.0, the `bx seed` command | Thefts from July 2023; disclosed August 2023 | Seeds came from a Mersenne Twister generator seeded with 32 bits of the system time, so they could be searched for (CVE-2023-39910) | https://milksad.info/disclosure.html; https://nvd.nist.gov/vuln/detail/CVE-2023-39910 |
-| BitcoinJS, with the JSBN library, in wallets made in the early 2010s ("Randstorm") | Disclosed in 2023 | Weak browser randomness in key generation | Unciphered's disclosure: https://www.unciphered.com/responsible-rescue/ |
+| Libbitcoin Explorer (`bx`) 3.0.0 to 3.6.0, the `bx seed` command | Main thefts on 12 July 2023; disclosed 8 August 2023 | Seeds came from a Mersenne Twister generator (MT19937) seeded with 32 bits of the system time, so they could be searched for (CVE-2023-39910) | https://milksad.info/disclosure.html |
 
 **A note on the 2013 incident:** it was in the Android platform, which Permafrost runs on. Permafrost
 takes no randomness from the platform for anything that touches a Bitcoin key:
@@ -82,22 +80,22 @@ The platform's generator is also used for the vault's random values (`core/stora
 
 | Product or library | When | What happened | Source |
 |---|---|---|---|
-| Ledger's Bitcoin app, Taproot (Schnorr) signing | Fix merged 19 October 2026 | The pull request moves Taproot signing to BIP-340's default nonce, derived from the key, the message and auxiliary randomness, and verifies each signature before it is returned | https://github.com/LedgerHQ/app-bitcoin/pull/574 |
+| Ledger's Bitcoin app (repository `LedgerHQ/app-bitcoin`, formerly `app-bitcoin-new`), Schnorr (BIP-340) signing, which Bitcoin uses for Taproot | Merged 19 October 2026 | Pull request #574, "Improve BIP-340 conformance", makes Schnorr signing use BIP-340's synthetic nonces, built from auxiliary randomness and the message, and verifies each signature before it is returned | https://github.com/LedgerHQ/app-bitcoin/pull/574 |
 
 ### Vendor data
 
 | Product or library | When | What happened | Source |
 |---|---|---|---|
-| Ledger's e-commerce and marketing database | Accessed in June 2020; data published in December 2020 | Customer contact and order data were exposed. Ledger said the breach concerned e-commerce data only | https://www.ledger.com/addressing-the-july-2020-e-commerce-and-marketing-data-breach; https://www.ledger.com/message-ledgers-ceo-data-leak |
-| Trezor's newsletter provider | September 2026 | An attacker used the provider's systems to send phishing emails from customer accounts, Trezor's among them. Trezor said no Trezor product, wallet or account system was affected | https://trezor.io/blog/news/security-incident-at-brevo-our-third-party-email-provider |
+| Ledger's e-commerce and marketing database | Accessed from 25 June 2020, disclosed July 2020; a dump of the database appeared on a forum in December 2020 | Customer contact and order details were exposed. Ledger said the breach concerned e-commerce data only | https://www.ledger.com/addressing-the-july-2020-e-commerce-and-marketing-data-breach; https://www.ledger.com/message-ledgers-ceo-data-leak |
+| Trezor's newsletter provider | 9 September 2026 | An attacker used the provider's (Brevo's) systems to send phishing emails from customer accounts, Trezor's among them. Trezor said no Trezor product, wallet or account system was affected | https://trezor.io/blog/news/security-incident-at-brevo-our-third-party-email-provider |
 
 ### Software supply chain
 
 | Product or library | When | What happened | Source |
 |---|---|---|---|
-| Ledger Connect Kit (npm), versions 1.1.5 to 1.1.7 | 14 December 2023 | Malicious versions were published to npm and drained funds through applications that loaded the library | https://www.ledger.com/blog/security-incident-report |
+| Ledger Connect Kit (npm), versions 1.1.5 to 1.1.7 | 14 December 2023 | Malicious versions were published to npm. Applications that loaded the library at run time showed users transactions that drained their funds when signed | https://www.ledger.com/blog/security-incident-report |
 
-Incidents with no primary source were left out.
+Incidents with no primary source that could be read were left out. The sources were read on 2026-12-15.
 
 ## What Permafrost does about each kind of problem
 
