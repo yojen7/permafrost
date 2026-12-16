@@ -18,11 +18,9 @@ import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.feature.auth.MIN_PASSWORD_LENGTH
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.feature.auth.onDone
-
-/** The shortest new password taken. */
-internal const val MIN_PASSWORD_LENGTH = 8
 
 /** Always visible, regardless of which passwords were set up or which vault is open. */
 internal const val PASSWORD_REUSE_WARNING =
