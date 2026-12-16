@@ -10,14 +10,32 @@ would add a screen that shows the secret. MetroVault's seed screen was removed f
 
 ## Checking your paper backup
 
-<!-- PENDING: the "Check paper backup" flow is being built on branch backup-check. Describe it from the merged code: where the item is, what it shows, and how it was tested (match and mismatch tests, constant-time comparison, wiping). -->
+With the wallet open, choose **Check paper backup** on the wallet's screen:
+1. Pick the number of words, and type them on the app's own seed keyboard. No system keyboard is
+   used.
+2. Tap **Check**. The app answers with one sentence:
+   - "This matches the wallet's seed.";
+   - or "This doesn't match the wallet's seed. Check each word and its order."
+3. The typed words are cleared as the answer appears. To check again, type them again.
 
-**The planned flow:**
-1. With the wallet open, you type your words on the app's own seed keyboard.
-2. The app compares them with the stored seed and answers only "This matches the wallet's seed." or
-   "This doesn't match the wallet's seed."
+What the check does and doesn't do:
+- **It never shows the seed,** and never says which word is wrong or how many are wrong.
+- **It compares** the entropy of the typed words with the open wallet's stored entropy, over a fixed
+  32-byte scan that doesn't stop at the first difference
+  (`domain/service/bitcoin/PaperBackup.kt`, `domain/Wallet.kt`, `matchesPaperBackup`).
+- **It wipes** the typed words, their entropy and the stored copy before the answer shows: after a
+  match, a mismatch, an error, Back, a lock or leaving the app
+  (`feature/wallet/details/PaperBackupScreen.kt`).
+- **It gives no answer** when no wallet session is open, rather than saying "doesn't match".
+- **It doesn't check the passphrase,** which isn't stored. Opening the wallet already refuses a
+  passphrase whose fingerprint doesn't match ([PASSPHRASE.md](PASSPHRASE.md)).
+- **Words with a bad checksum** get the import's message, "These words don't form a valid seed.
+  Check each word.", and can't be checked.
 
-The flow never shows the seed, and never says which word is wrong.
+How it was tested: match and mismatch tests over the 24 BIP-39 test vectors and the kit's wallets,
+same-length and wrong-length mismatches, a fixed scan length, wiping on every path, and ten broken
+variants of the code, each caught (`PaperBackupTest`, `a private run folder`). It was
+run on an emulator at two font sizes ([TESTING-AND-AUDITS.md](TESTING-AND-AUDITS.md)).
 
 **Don't check a backup by deleting the wallet and importing it again.** If the paper is wrong,
 the deletion destroys the only correct copy of the seed.

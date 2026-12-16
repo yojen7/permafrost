@@ -53,8 +53,8 @@ focused tests.
 | Secrets and runtime follow-ups | 21 | 21 | `a private run folder` |
 | Their fix round | 10 | 10 | `a private run folder` |
 | Wipeable keys and strict parsing (absorb step 2) | 34 | 34 | `a private run folder` |
-
-<!-- PENDING: the cleanup sweep's and the backup check's variants. -->
+| The paper-backup check | 10 | 10 | `a private run folder` |
+| The regenerated kit (one signature byte flipped) | 1 | 1 | `a private run folder` |
 
 ## The known-answer kit
 

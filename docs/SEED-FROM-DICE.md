@@ -108,13 +108,16 @@ still be used (`domain/service/bitcoin/KnownSeeds.kt`).
 
 ## Step 6. Test the backup before you send coins to it
 
-1. Note the master fingerprint and the first receive address on the phone.
-2. Delete the wallet (**Settings**, **Danger zone**, **Delete wallet**), and import it again from
-   your paper. The fingerprint and the first address must match.
+1. **Check the paper against the wallet:** **Check paper backup** on the wallet's screen. Type the
+   words from the paper; the app answers only whether they match
+   ([BACKUP-AND-RECOVERY.md](BACKUP-AND-RECOVERY.md)).
+2. Note the master fingerprint and the first receive address on the phone.
 3. Pair the wallet with Sparrow ([COMPANION-SETUP.md](COMPANION-SETUP.md)), and check the same
    address there.
-
-<!-- PENDING: once the "Check paper backup" flow (branch backup-check) is merged, add it here as the way to check the paper without deleting the wallet; see BACKUP-AND-RECOVERY.md. -->
+4. **A full restore test, only while the wallet holds no coins:** delete the wallet (**Settings**,
+   **Danger zone**, **Delete wallet**), and import it again from your paper. The fingerprint and
+   the first address must match. Once coins are on the wallet, use step 1 instead: if the paper
+   were wrong, deleting the wallet would lose the only correct copy.
 
 ## Mistakes to avoid
 
