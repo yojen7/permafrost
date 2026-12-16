@@ -65,7 +65,7 @@ class Vault(
         /** What a refused new password says, in every session alike. */
         const val PASSWORD_UNAVAILABLE = "This password is unavailable — choose a different one"
 
-        /** What a password containing an unpaired UTF-16 surrogate says before touching the vault. */
+        /** Shown for an unpaired surrogate or NUL before touching the vault. */
         const val PASSWORD_UNENCODABLE = "The password contains a character the app can't use"
     }
 
@@ -199,6 +199,7 @@ class Vault(
             decoy?.let { Role.DECOY to it },
             duress?.let { Role.DURESS to it }
         )
+        if (passwords.any { !KeyDerivation.isEncodable(it.second) }) return SetupResult.Failed
         for (i in passwords.indices) for (j in i + 1 until passwords.size) {
             require(!passwords[i].second.contentEquals(passwords[j].second)) { "The passwords must differ" }
         }
@@ -294,6 +295,7 @@ class Vault(
     }
 
     private suspend fun unlockLocked(password: CharArray, generation: Long): UnlockResult = gate.withLock {
+        if (!KeyDerivation.isEncodable(password)) return UnlockResult.Failed
         if (store.wipePending()) return wipeResult()
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
@@ -634,6 +636,7 @@ class Vault(
 
         override fun checkPassword(password: CharArray): Boolean {
             try {
+                if (!KeyDerivation.isEncodable(password)) return false
                 val tag = synchronized(fileLock) { if (!open) return false else checkTag.copyOf() }
                 val pre = try {
                     pbkdf2(password, salt, iterations)
@@ -661,6 +664,7 @@ class Vault(
         }
 
         private suspend fun changePasswordLocked(old: CharArray, new: CharArray): ChangeResult = gate.withLock {
+            if (!KeyDerivation.isEncodable(new)) return ChangeResult.Failed
             if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
             if (index < 0) return ChangeResult.Failed
             val confirmed = when (val c = confirm(new, salt, iterations, null)) {

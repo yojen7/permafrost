@@ -175,6 +175,28 @@ class VaultPasswordWipeTest {
     }
 
     @Test
+    fun `NUL cannot alias a credential at setup, unlock, check or change`() {
+        val alias = MAIN + '\u0000'
+        val bad = pw(alias)
+        assertEquals(SetupResult.Failed, runBlocking { t.vault.setUp(pw(MAIN), bad, null, t.sessions.generation()) })
+        assertTrue(bad.zeroed())
+        assertEquals(0, t.key.creates)
+        ready()
+        t.resetCounts()
+        val typed = pw(alias)
+        assertEquals(UnlockResult.Failed, unlockWith(typed))
+        assertTrue(typed.zeroed())
+        assertEquals(0, t.prompt.shown)
+        assertEquals(0, t.failures())
+        val session = (unlockWith(pw(MAIN)) as UnlockResult.Opened).session
+        assertFalse(session.checkPassword(pw(alias)))
+        val replacement = pw(alias)
+        assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(pw(MAIN), replacement) })
+        assertTrue(replacement.zeroed())
+        assertTrue(session.checkPassword(pw(MAIN)))
+    }
+
+    @Test
     fun `a password with an unpaired UTF-16 surrogate is refused and zeroed on every vault path`() {
         val badSetup = pw("bad-\uD83D-pass")
         assertEquals(SetupResult.Failed, runBlocking { t.vault.setUp(badSetup, null, null, t.sessions.generation()) })

@@ -216,6 +216,21 @@ class KeyDerivationTest {
     }
 
     @Test
+    fun `password validation rejects NUL while raw PBKDF2 retains its specified padding`() {
+        val password = "test-main-pass-1"
+        val padded = password + '\u0000'
+        val salt = ByteArray(16)
+        assertArrayEquals(
+            KeyDerivation.pbkdf2(password.toCharArray(), salt, 2),
+            KeyDerivation.pbkdf2(padded.toCharArray(), salt, 2)
+        )
+        for (bad in listOf(padded, "\u0000$password", "test-\u0000pass")) {
+            assertFalse(KeyDerivation.isEncodable(bad))
+            assertFalse(KeyDerivation.isEncodable(bad.toCharArray()))
+        }
+    }
+
+    @Test
     fun `utf8 and pbkdf2 refuse unpaired UTF-16 surrogates and accept valid 4-byte pairs`() {
         for (bad in listOf("a\uD83Db", "\uDD11x", "end\uD83D", "\uDD11\uD83D", "\uD83D\uD83D\uDD11")) {
             assertFalse("isEncodable(CharArray) refuses $bad", KeyDerivation.isEncodable(bad.toCharArray()))

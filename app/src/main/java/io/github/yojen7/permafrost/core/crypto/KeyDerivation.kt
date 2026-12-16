@@ -111,13 +111,13 @@ object KeyDerivation {
     internal fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-256", key, data, 64)
 
     /**
-     * Whether [chars] is valid UTF-16 (contains no unpaired surrogate) and can be encoded by [utf8].
-     * Screens check this before touching the vault; [utf8] keeps throwing as a backstop.
+     * Valid UTF-16 without NUL. A trailing zero byte can be indistinguishable from HMAC padding.
      */
     fun isEncodable(chars: CharArray): Boolean {
         var i = 0
         while (i < chars.size) {
             val c = chars[i]
+            if (c == '\u0000') return false
             if (c.isSurrogate()) {
                 if (!c.isHighSurrogate() || i + 1 >= chars.size || !chars[i + 1].isLowSurrogate()) return false
                 i++
@@ -127,11 +127,12 @@ object KeyDerivation {
         return true
     }
 
-    /** Whether [chars] is valid UTF-16 (contains no unpaired surrogate) and can be encoded by [utf8]. */
+    /** The same password rule for text still in a field. */
     fun isEncodable(chars: CharSequence): Boolean {
         var i = 0
         while (i < chars.length) {
             val c = chars[i]
+            if (c == '\u0000') return false
             if (c.isSurrogate()) {
                 if (!c.isHighSurrogate() || i + 1 >= chars.length || !chars[i + 1].isLowSurrogate()) return false
                 i++
