@@ -54,19 +54,18 @@ flowchart LR
 
 ## The layers
 
-Measured at commit `4dc0e8b8`, in lines of source including comments and blank lines.
-
-<!-- PENDING: re-measure this table at rc1 (after the cleanup sweep and the backup check). -->
+Measured at commit `9ded1fbd` (2026-12-16) from `git archive 9ded1fbd`, in lines of source
+including comments and blank lines (newline count, as `wc -l`).
 
 | Layer | Path | Files | Lines | What it does |
 |---|---|---|---:|---|
 | App entry | `app/` | 4 | 399 | The activity, start-up and the vault's single instance |
-| Navigation | `navigation/` | 5 | 505 | The screen stack, and the session gate that closes every screen needing a session when it ends |
-| Features | `feature/` | 29 | 4,248 | Unlock and setup, home, settings, import and wallet screens, and the sign flow (scan, review, signed QR) |
-| Domain | `domain/` | 39 | 3,903 | The wallet, passphrases, the signing checks and the signer, address and fee logic, and the few pieces carried from vaultovich |
+| Navigation | `navigation/` | 5 | 510 | The screen stack, and the session gate that closes every screen needing a session when it ends |
+| Features | `feature/` | 30 | 4,475 | Unlock and setup, home, settings, import, wallet and paper-backup check screens, and the sign flow (scan, review, signed QR) |
+| Domain | `domain/` | 40 | 3,951 | The wallet, passphrases, the paper-backup check, the signing checks and the signer, address and fee logic, and the few pieces carried from vaultovich |
 | Data | `data/` | 10 | 1,065 | Models, the wallet repository, refusal texts |
 | Storage | `core/storage/` | 11 | 1,606 | The vault file, its encryption, the StrongBox key and the screen-lock prompt |
-| Crypto helpers | `core/crypto/` | 4 | 514 | PBKDF2, HMAC and HKDF, and the session's seed cache |
+| Crypto helpers | `core/crypto/` | 4 | 515 | PBKDF2, HMAC and HKDF, and the session's seed cache |
 | Task runtime | `core/run/` | 6 | 1,053 | The app's own small replacement for kotlinx.coroutines |
 | QR | `core/qr/` | 50 | 7,711 | The camera reader, frame assembly, UR, and ZXing's QR encoder and decoder, trimmed (6,404 lines) |
 | UI parts | `core/ui/`, `core/util/` | 18 | 1,568 | Text fields for secrets, the seed keyboard, dialogs, keep-awake and build facts |

@@ -5,25 +5,28 @@ Code paths are relative to `app/src/main/java/io/github/yojen7/permafrost/` unle
 
 ## Size
 
-Measured at commit `4dc0e8b8`. Lines are lines of source, including comments and blank lines
-(`git ls-files … | xargs cat | wc -l`).
-
-<!-- PENDING: re-measure at rc1, and add the release APK size and dex size from the rc1 release check. -->
+Measured at commit `9ded1fbd` (2026-12-16) from `git archive 9ded1fbd`. Lines are lines of source,
+including comments and blank lines (newline count per tracked file, equivalent to
+`git ls-files … | xargs cat | wc -l`; `.kt` and `.java` files for unit tests, `.c` and `.h` lines
+for `libsecp256k1`).
 
 | Part | Files | Lines | Built into the APK |
 |---|---:|---:|---|
-| The app (`app/src/main/java`) | 176 | 22,572 | yes |
+| The app (`app/src/main/java`) | 178 | 22,853 | yes |
 | of which QR: the reader, the UR code and ZXing's encoder and decoder, trimmed (`core/qr/`) | 50 | 7,711 | yes |
-| The app's resources (`app/src/main/res`, XML) | 84 | 2,545 | yes |
+| The app's resources (`app/src/main/res`, XML) | 86 | 2,642 | yes |
 | The Bitcoin layer, absorbed bitcoin-kmp (`app/src/bitcoin-kmp/commonMain`) | 30 | 6,372 | yes |
 | The JNI wrapper (`app/src/secp256k1/java`) | 6 | 710 | yes |
 | The JNI glue, C (`app/src/secp256k1/jni`) | 2 | 659 | yes, as native code |
 | libsecp256k1, unmodified (`app/src/secp256k1/libsecp256k1`) | 189 | 66,572 (C and headers) | the modules the app uses, as native code |
-| Unit tests (`app/src/test`, `app/src/testRelease`) | 215 | 32,714 | no |
+| Unit tests (`app/src/test`, `app/src/testRelease`) | 216 | 33,447 | no |
 
-R8 shrinks the release build, removing every class that nothing reaches. The release APK is
-1,859,890 bytes, with one native library, `lib/arm64-v8a/libsecp256k1-jni.so`
-(`a private run folder`).
+R8 shrinks the release build, removing every class that nothing reaches. At commit `9ded1fbd`
+(`a private run folder/out/Permafrost-0.1.0-release.apk`), the release APK is 1,866,082 bytes,
+with one dex file (`classes.dex`, 566,036 bytes) and one native library,
+`lib/arm64-v8a/libsecp256k1-jni.so` (1,273,352 bytes uncompressed, 1,224,348 bytes compressed;
+build-id-masked SHA-256 `1bf7a3025d0fa386b0691a7443479febe167b315c3e070f9df5681c8d0764a15`,
+`a private run folder/out/so-id.txt`).
 
 **The structure:**
 - **One Gradle module, `:app`.** It has four source sets that end up in the APK:

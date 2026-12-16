@@ -25,14 +25,19 @@ and gives the positives and negatives of this split.
 
 ## Build
 
-<!-- PENDING: the exact toolchain image or SDK package list for rc1, and the release tag name. -->
+<!-- PENDING: the release tag name once tagged, and the exact Android build container image / full SDK package list (including build-tools) if published; rc1 offline runs recorded SDK_TAG=local and CACHE_TAG=local. -->
 
 1. **Use a Linux machine.** The JVM unit tests build libsecp256k1 for the host with its C compiler,
-   and the build is set up for Linux only. Install:
-   - a JDK;
-   - the Android SDK, with platform 37;
-   - NDK 30.0.16248370;
-   - CMake 3.31.5, from the SDK manager.
+   and the build is set up for Linux only. Install (matching `app/build.gradle.kts`,
+   `gradle/gradle-daemon-jvm.properties` and `a private run folder/out/gradle.log`):
+   - JDK 21 (JetBrains, for the Gradle daemon);
+   - the Android SDK, with platform 37 (minor level 1; `compileSdk` 37.1, `targetSdk` 37, `minSdk` 35);
+   - NDK `30.0.16248370` (Clang 21.0.0);
+   - CMake `3.31.5` (and Ninja), from the SDK manager.
+
+   The rc1 offline container builds (`--network=none`) ran with SDK volume tag
+   `SDK_TAG=local` and Gradle cache volume tag `CACHE_TAG=local`
+   (`a private run record`, `a private run record`).
 2. **Clone the repository, check out the release tag, and verify the tag's signature.** Release tags
    and the release's `SHA256SUMS` file are signed with the maintainer's OpenPGP key.
 
@@ -75,9 +80,10 @@ and gives the positives and negatives of this split.
    - English resources only;
    - without a dependency-info block.
 
-   Its name starts with `Permafrost-0.1.0`. At commit `4dc0e8b8` it was 1,859,890 bytes.
-
-   <!-- PENDING: the version name and APK size at rc1. -->
+   At commit `9ded1fbd`, `versionName` is `0.1.0` (`versionCode` `1`), the file is
+   `Permafrost-0.1.0-release.apk`, and its size is 1,866,082 bytes (`a private run folder`,
+   identical in size to `a private run folder`; the APK's SHA-256 under that run's throwaway
+   container signing key is `849f4f9a5c4e9339f533f861f80aeb2021e0f3d1c9ddb807603b3a315ec3b392`).
 
 ## Check the signed APK
 

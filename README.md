@@ -52,25 +52,35 @@ The app is always dark. It has no appearance settings.
 
 ## Key numbers
 
-Measured at commit `4dc0e8b8` (2026-12-15).
-
-<!-- PENDING: re-measure every number in this table at rc1 (sizes with `git ls-files | wc -l`, tests from the rc1 pf-test run, release check and APK size from the rc1 pf-release-check run). -->
+Measured at commit `9ded1fbd` (2026-12-16); file and line counts from `git archive 9ded1fbd`
+(lines including comments and blank lines), unit tests from `a private test run`, release check
+and APK size from `a private run folder`.
 
 | | |
 |---|---|
-| Runtime libraries downloaded into the APK | 1: `org.jetbrains.kotlin:kotlin-stdlib` 2.5.0 |
-| The app's own code | 176 Kotlin and Java files, 22,572 lines (`app/src/main/java`), including the QR code reader and writer (`core/qr`, 50 files, 7,711 lines, of which ZXing's encoder and decoder, trimmed, are 6,404) |
+| Runtime libraries downloaded into the APK | 1: `org.jetbrains.kotlin:kotlin-stdlib` 2.5.0 (`a private run folder/out/releaseRuntimeClasspath.txt`) |
+| The app's own code | 178 Kotlin and Java files, 22,853 lines (`app/src/main/java`), including the QR code reader and writer (`core/qr`, 50 files, 7,711 lines, of which ZXing's encoder and decoder, trimmed, are 6,404) |
 | The Bitcoin layer (absorbed bitcoin-kmp) | 30 Kotlin files, 6,372 lines |
 | The JNI wrapper and glue | 6 Kotlin and Java files (710 lines), plus 659 lines of C |
 | libsecp256k1, unmodified | 66,572 lines of C and headers, built from source |
-| JVM unit tests | 1,142, 0 failures |
-| Release checks on the built APKs | 134 of 134 |
-| Release APK | 1,859,890 bytes, `arm64-v8a` only |
-| Permissions | 3: camera, the screen-lock prompt (`USE_BIOMETRIC`, used for the device credential only), and hiding other apps' overlays |
+| JVM unit tests | 1,158, 0 failures (`a private test run`); 1,160, 0 failures in `testReleaseUnitTest` (`a private run folder`) |
+| Release checks on the built APKs | 134 of 134 (`a private run folder`) |
+| Release APK | 1,866,082 bytes, `arm64-v8a` only (`a private run folder`) |
+| Permissions | 3: camera, the screen-lock prompt (`USE_BIOMETRIC`, used for the device credential only), and hiding other apps' overlays (`a private run folder/out/release-badging.txt`) |
 
 ## Screenshots
 
-<!-- PENDING: a strip of five screenshots (unlock, calculate last word, review, refusal, signed QR), taken on an emulator with a public test seed. See docs/TESTING-AND-AUDITS.md, "Screenshots", for the method. -->
+Taken on an emulator at commit `9ded1fbd` with public KAT test seeds (`K1` and `K3` testnet); see
+[docs/TESTING-AND-AUDITS.md](docs/TESTING-AND-AUDITS.md#screenshots) for the capture method,
+seeds and APK hash. The red debug banner on screenshots 01 and 04 appears on debug builds without
+StrongBox and is absent from release builds.
+
+| | | |
+|---|---|---|
+| ![First-run welcome](docs/images/rc1/01-first-run-welcome.png)<br>01. First-run welcome (debug banner at top) | ![Seed keyboard](docs/images/rc1/02-seed-keyboard.png)<br>02. Import: in-app BIP-39 seed keyboard | ![Published seed warning](docs/images/rc1/03-published-seed-warning.png)<br>03. Import: published example seed warning (`K1`) |
+| ![Unlock](docs/images/rc1/04-unlock.png)<br>04. Unlock screen (debug banner at top) | ![Wallet details](docs/images/rc1/05-wallet-details.png)<br>05. Wallet details (`K3` testnet, `m/84'/1'/0'`, `A379DFA9`) | ![Account export QR](docs/images/rc1/06-account-export-qr.png)<br>06. Export to Sparrow: QR and `wpkh(...)` descriptor |
+| ![PSBT review](docs/images/rc1/07-psbt-review.png)<br>07. Transaction review (`kat-02`: verified fee, `CHANGE #2`) | ![Refusal](docs/images/rc1/08-refusal.png)<br>08. Refusal (`kat-05`: missing previous transactions, unverified fee) | ![Signed PSBT QR](docs/images/rc1/09-signed-psbt-qr.png)<br>09. Signed PSBT as animated `ur:crypto-psbt` QR |
+| ![Check paper backup](docs/images/rc1/10-check-paper-backup.png)<br>10. Check paper backup: match shown, words wiped | ![Settings](docs/images/rc1/11-settings.png)<br>11. Settings: security, tools, delete wallet, About (`0.1.0`) | |
 
 ## Reading order
 

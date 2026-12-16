@@ -80,42 +80,73 @@ The audit's memory scan runs the debug APK on an emulator:
 A control then types the password on the unlock screen without submitting it, to show the scan
 finds text that is there.
 
-Results on commit `111319b2`, whose behaviour matches `4dc0e8b8` apart from package names and
-comments (runs `harness-rename/emu-m4-111319b` and `harness-rename/emu-m4-111319b-pad`; the counts
-are of the raw bytes, except for the entropy row):
+Results on commit `9ded1fbd` (`rc1/emu-rc1/out/m4-memscan.jsonl`, pid 2403, 407 regions,
+857,321,472 bytes, `same_pid=true`; debug APK `a private run folder/out/Permafrost-0.1.0-debug.apk`,
+SHA-256 `c0f584cc81d0c74341089e1f61e377611d1d833c05dcc9151ce4309507ec4e82`, `a private run record`),
+using the public BIP-39 ozone vector (`ozone drill grab fiber curtain grace pudding thank cruise
+elder eight picnic`), passphrase `qzjxkvwpmhpp`, password `qzjxkvwpmhpw`, account `m/84'/0'/0'`
+(fingerprint `08CDBE4D`):
 
-| Searched for | Locked, before GC | After GC |
+| Needle | Locked, before GC | After `SIGUSR1` GC | Password control |
+|---|---:|---:|---:|
+| `password:bytes` / `password:utf16` | 0 / 0 | 0 / 0 | 0 / 1 |
+| `passphrase:bytes` / `passphrase:utf16` | 1 / 0 | 0 / 0 | 0 / 0 |
+| `sentence`, `salt` (bytes, UTF-16) | 0 | 0 | 0 |
+| `seed`, `seed-bare` (raw, hex, UTF-16) | 0 | 0 | 0 |
+| `entropy:raw` / `entropy:hex` (`entropy:hex16`) | 1 / 1 (0) | 1 / 1 (0) | 1 / 1 (0) |
+| `master-secret:raw` (hex, UTF-16: 0) | 3 | 0 | 0 |
+| `master-chain:raw` (hex, UTF-16: 0) | 3 | 0 | 0 |
+| `account-secret:raw` (hex, UTF-16: 0) | 0 | 0 | 0 |
+| `account-chain:raw` (hex, UTF-16: 0) | 2 | 0 | 0 |
+| `master-hmac:raw` (64-byte) | 3 | 0 | — |
+| `ckd0-hmac:raw`, `ckd1-hmac:raw`, `ckd2-hmac:raw` (64-byte) | 1, 1, 1 | 0, 0, 0 | — |
+| `password:hmac-sha256-ipad` / `opad` | 0 / 0 | 0 / 0 | 0 / 0 |
+| `sentence:hmac-sha512-ipad` / `opad` | 0 / 0 | 0 / 0 | 0 / 0 |
+
+The four 64-byte HMAC needles are not included in the password-control step (matching
+`sweep-b/emu-ctrl`).
+
+Pad control on commit `9ded1fbd` (`rc1/emu-pad/out/m4-memscan.jsonl`, pid 2379, 406 regions,
+859,574,272 bytes, `same_pid=true`; debug APK
+`a private run folder/out/Permafrost-0.1.0-debug.apk`, SHA-256
+`9721dd99ebd91d7865b1c81ef32a11ae6c82397420849757ac3261bae37cbb6a`, built with
+`rc1/pad-control.patch` leaving `pbkdf2Hmac`'s inner and outer pads unzeroed):
+
+| Pad | Clean (before / after / control) | Pad control (before / after / control) |
 |---|---:|---:|
-| Password, passphrase, words, sentence, PBKDF2 salt, BIP-39 seed | 0 | 0 |
-| BIP-39 entropy, raw and as hex | 1 and 1 | 1 and 1 |
-| Master private key | 1 | 0 |
-| Master chain code | 1 | 0 |
-| Account private key | 0 | 0 |
-| Account chain code | 2 | 0 |
-| HMAC pads of the password and the seed | 0 | 0 |
+| `password:hmac-sha256-ipad` | 0 / 0 / 0 | 2 / 2 / 2 |
+| `password:hmac-sha256-opad` | 0 / 0 / 0 | 2 / 2 / 2 |
+| `sentence:hmac-sha512-ipad` | 0 / 0 / 0 | 6 / 6 / 6 |
+| `sentence:hmac-sha512-opad` | 0 / 0 / 0 | 6 / 6 / 6 |
 
+- **`passphrase:bytes`:** `1` hit before GC and `0` after `SIGUSR1` GC on both the clean rc1 APK
+  and the pad-control APK (compared with `0` on the earlier `sweep-b` tip scans at commit
+  `2122c77b`). Which buffer held that copy has not been traced yet (`a private run record`).
+- **Password control:** found the typed 12-character password as `password:utf16` (`1` hit,
+  `found=true`, `password:bytes=0`) on both the clean and pad-control runs.
 - **The entropy hits** (one raw, one as hex) are the app's own list of published test seeds,
   which holds this test vector. A run with no wallet imported shows the same hits.
-- **The pads:** a build with the pad wiping deliberately removed shows 2, 2, 6 and 6 pad hits, so
-  the scan does see them.
-- **Where the copies left before GC come from** (cleanup sweep B, commit `dd3517fa`; two more
-  scans with the 64-byte HMAC outputs as extra needles, and a diagnostic build that tracked the
-  app's arrays):
-  - each master private key and master chain code copy is one half of an unreachable 64-byte
-    HMAC-SHA512 output inside the platform's digest. The app's own buffers are already zeroed, and
-    the app never holds these arrays. Those two scans counted 3 such blocks, and a collection
-    takes them all;
-  - one account chain code is the account's extended public key, which the wallet keeps for the
+- **The pads:** clean rc1 is `0` for all four pads; with pad wiping deliberately removed
+  (`rc1/pad-control.patch`), the four pads show `2, 2, 6, 6` and survive `SIGUSR1` GC and the
+  password control, showing the scan detects them. Every other needle on the pad-control APK
+  matched the clean rc1 scan at each phase.
+- **Where the copies left before GC came from in cleanup sweep B** (commit `dd3517fa`; two scans
+  with the 64-byte HMAC outputs as extra needles on `2122c77b`, and a diagnostic build that tracked
+  the app's arrays — not re-measured with a diagnostic build on `9ded1fbd`, though every non-`passphrase:bytes`
+  count matches `2122c77b`):
+  - each master private key and master chain code copy was one half of an unreachable 64-byte
+    HMAC-SHA512 output inside the platform's digest. The app's own buffers were already zeroed, and
+    the app never held those arrays. Those scans counted 3 such blocks, and a collection took them
+    all;
+  - one account chain code was the account's extended public key, which the wallet keeps for the
     export to Sparrow and drops on lock. It is public;
-  - the other is the last BIP-32 step's HMAC output, the same kind of platform temporary;
-  - no copy was found that the app's own code fails to zero.
+  - the other was the last BIP-32 step's HMAC output, the same kind of platform temporary;
+  - no copy was found that the app's own code failed to zero.
   The exact platform method that allocates these temporaries wasn't identified (marked
   suspected in the sweep's report).
 - **Absorb step 2 moved these numbers.** Before it (commit `28a358da`), the locked process held 12
   copies of the master private key, 4 of the master chain code, 5 of the account private key and 3
   of the account chain code, all gone after GC.
-
-<!-- PENDING: rerun the memory scan on rc1 and update this table. -->
 
 **Limits:**
 - **Collection timing.** A copy that isn't zeroed lives on the Java heap until garbage collection,
