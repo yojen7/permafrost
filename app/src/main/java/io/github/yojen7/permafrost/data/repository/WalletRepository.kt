@@ -81,7 +81,7 @@ class WalletRepository(
                     if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
                         return@withContext Pair(false, null)
                     }
-                    if (!session.isOpen) {
+                    if (!session.isOpen || !sessions.markWalletUse(session)) {
                         return@withContext Pair(false, null)
                     }
 

@@ -108,6 +108,26 @@ class LateWalletLoadTest {
     }
 
     @Test
+    fun `first Home permits loading but returning closes the session even after unloading`() {
+        val (sessions, wallet, session) = opened()
+        sessions.closeAfterWalletUse()
+        assertTrue(session.isOpen)
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
+        wallet.unloadWallet(stored.metadata.id)
+        sessions.closeAfterWalletUse()
+        assertFalse(session.isOpen)
+        assertNull(wallet.getActiveWalletState())
+        assertFalse(runBlocking { wallet.openWallet(stored.metadata.id) })
+        val replacement = Session(sessions, stored)
+        assertTrue(sessions.open(replacement, sessions.generation()))
+        sessions.closeAfterWalletUse()
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
+        sessions.closeAfterWalletUse()
+        assertNull(wallet.getActiveWalletState())
+        assertNull(sessions.current())
+    }
+
+    @Test
     fun `with the session open to the end the wallet loads`() {
         val (_, wallet, _) = opened()
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })

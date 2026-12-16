@@ -47,8 +47,8 @@ class AppSession(application: Context) {
         entryFor(vault.status())
     }
 
-    /** Wipe loaded wallet keys from memory when returning to Home (security). */
+    /** Returning from a loaded wallet requires a new unlock before its keys can be derived again. */
     fun onHomeOpened() {
-        wallet.unloadAllWalletKeys()
+        if (!vault.sessions.closeAfterWalletUse()) wallet.unloadAllWalletKeys()
     }
 }

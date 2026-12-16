@@ -21,6 +21,7 @@ class Sessions internal constructor(
     private val lock = Any()
     private var generation = 0L
     private var current: VaultSession? = null
+    private var walletUsed = false
     private var endedCount = 0L
     private var version = 0L
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -41,6 +42,20 @@ class Sessions internal constructor(
     /** The open session. Take it once per operation and use that reference throughout. */
     fun current(): VaultSession? = synchronized(lock) { current }
 
+    /** Bind the return to Home to this session, even if signing unloads the wallet first. */
+    internal fun markWalletUse(session: VaultSession): Boolean = synchronized(lock) {
+        if (current !== session) return false
+        walletUsed = true
+        true
+    }
+
+    /** The first visit to Home after unlock must still allow the user to open a wallet. */
+    internal fun closeAfterWalletUse(): Boolean {
+        val used = synchronized(lock) { current.takeIf { walletUsed } } ?: return false
+        close(used)
+        return true
+    }
+
     /**
      * Makes [session] the open one, unless the app was locked since [generation] was read: then
      * [session] is closed and false returned. A session it replaces ends as at a [close]: closed,
@@ -53,6 +68,7 @@ class Sessions internal constructor(
                 null
             } else {
                 replaced = current
+                if (current !== session) walletUsed = false
                 current = session
                 if (replaced != null && replaced !== session) endedCount++
                 version++
