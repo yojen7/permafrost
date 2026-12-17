@@ -50,6 +50,7 @@ class WalletRepository(
         withContext(Dispatch.background) {
             try {
                 val session = sessions.current() ?: return@withContext Pair(false, null)
+                if (!sessions.markWalletUse(session)) return@withContext Pair(false, null)
                 val metadata = session.metadata()?.takeIf { it.id == walletId }
                     ?: return@withContext Pair(false, null)
 
@@ -84,7 +85,7 @@ class WalletRepository(
                     if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
                         return@withContext Pair(false, null)
                     }
-                    if (!session.isOpen || !sessions.markWalletUse(session)) {
+                    if (!session.isOpen) {
                         return@withContext Pair(false, null)
                     }
 
