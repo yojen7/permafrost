@@ -194,6 +194,19 @@ class VaultBodyTest {
     }
 
     @Test
+    fun `a valid entropy length with unreadable metadata never releases the entropy`() {
+        setUpWith(StoredWallet(entropy(16), fullyPopulated))
+        t.writeBody(MAIN, byteArrayOf(2, 16) + entropy(16) + "{invalid".toByteArray())
+        val session = opened()
+        assertTrue(session.hasWallet())
+        assertNull(session.metadata())
+        assertNull(session.entropy())
+        assertTrue(session.deleteWallet())
+        assertNull(session.entropy())
+        t.sessions.close()
+    }
+
+    @Test
     fun `a damaged body fails Home loading while an empty vault permits import`() {
         val wallet = Wallet(t.sessions)
         setUpWith(StoredWallet(entropy(16), fullyPopulated))

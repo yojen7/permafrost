@@ -212,10 +212,9 @@ object KeyDerivation {
     fun decryptAesGcm(encrypted: ByteArray, key: ByteArray, aad: ByteArray): ByteArray {
         require(encrypted.size > GCM_IV_SIZE) { "Ciphertext too short" }
         val iv = encrypted.copyOfRange(0, GCM_IV_SIZE)
-        val ciphertext = encrypted.copyOfRange(GCM_IV_SIZE, encrypted.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
         cipher.updateAAD(aad)
-        return cipher.doFinal(ciphertext)
+        return cipher.doFinal(encrypted, GCM_IV_SIZE, encrypted.size - GCM_IV_SIZE)
     }
 }

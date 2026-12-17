@@ -531,12 +531,16 @@ class Vault(
         @Volatile
         private var open = true
         private var meta: WalletMetadata? = VaultCrypto.metadata(body)
+        private var entropyLength: Int? = if (meta == null) null else VaultCrypto.entropySize(body)
 
         override val isOpen: Boolean get() = open
 
         override fun metadata(): WalletMetadata? = synchronized(fileLock) { if (open) meta else null }
 
-        override fun entropy(): ByteArray? = synchronized(fileLock) { if (open) VaultCrypto.entropy(body) else null }
+        override fun entropy(): ByteArray? = synchronized(fileLock) {
+            val size = entropyLength
+            if (open && size != null) body.copyOfRange(2, 2 + size) else null
+        }
 
         override fun hasWallet(): Boolean = synchronized(fileLock) { open && body.isNotEmpty() }
 
@@ -547,7 +551,7 @@ class Vault(
         override fun updateMetadata(metadata: WalletMetadata): Boolean = synchronized(fileLock) {
             val current = meta
             if (!open || current == null || current.id != metadata.id) return false
-            val entropy = VaultCrypto.entropy(body) ?: return false
+            val entropy = entropy() ?: return false
             try {
                 persist(VaultCrypto.body(StoredWallet(entropy, metadata)))
             } finally {
@@ -577,6 +581,7 @@ class Vault(
             body.fill(0)
             body = next
             meta = VaultCrypto.metadata(next)
+            entropyLength = if (meta == null) null else VaultCrypto.entropySize(next)
             return true
         }
 
@@ -676,6 +681,7 @@ class Vault(
             body.fill(0)
             body = ByteArray(0)
             meta = null
+            entropyLength = null
         }
     }
 }
