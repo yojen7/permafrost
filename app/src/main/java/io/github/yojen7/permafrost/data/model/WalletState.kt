@@ -29,6 +29,7 @@ class WalletState(
     /**
      * Borrow the live key for one synchronous derivation under the same lock as [wipe].
      * Do not retain the key or return a view of its backing arrays.
+     * The use block must acquire no other lock and perform no I/O. A wipe waits for it to finish.
      */
     internal fun <T> withMasterPrivateKey(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? =
         synchronized(lock) {
