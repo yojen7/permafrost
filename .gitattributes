@@ -4,3 +4,5 @@
 app/src/secp256k1/** -text
 # bitcoin-kmp, vendored unmodified: every file is the blob of ACINQ's tag.
 app/src/bitcoin-kmp/** -text
+# Imported tests are also pinned by their Git blob IDs.
+app/src/test/java/io/github/yojen7/permafrost/btc/** -text
