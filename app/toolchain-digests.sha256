@@ -1,3 +1,7 @@
+# Release toolchain for the rc1 comparison, measured with OpenJDK 21.0.13.1+2
+# and NDK 30.0.16248370. The executable and module digests below identify the build.
+# apksigner and zipalign are SDK checks. The packaging plugin uses its own signing
+# and ZIP libraries, covered by dependency verification.
 # Pinned tool bytes. VerifyToolchainDigests resolves the tools selected by the build.
 4b384afb65f3d79edb5b8d0a089e7d50073c954e7a0b2775fc4c47ca50355d70 java
 0837c63f1df4a6c0c0c55e2bd8ca6baf7d3155121d5ce55e70c62078e60ee8a2 javac
