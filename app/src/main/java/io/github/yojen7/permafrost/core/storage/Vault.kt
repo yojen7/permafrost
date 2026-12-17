@@ -126,7 +126,11 @@ class Vault(
     // Every read and write of the file, and every session's close
     private val commits = VaultCommits(store, deviceKey)
     private val fileLock = commits.lock
-    private val auth = VaultAuthentication(deviceKey, prompt, pbkdf2, deriveSlotKey, deriveCheckTag)
+    internal var observeSecret: ((String, ByteArray) -> Unit)? = null
+    private fun secret(kind: String, bytes: ByteArray) = bytes.also { observeSecret?.invoke(kind, it) }
+    private val auth = VaultAuthentication(deviceKey, prompt, pbkdf2, deriveSlotKey, deriveCheckTag) { kind, bytes ->
+        observeSecret?.invoke(kind, bytes)
+    }
 
     // Setup, unlock and password changes, one at a time
     private val gate = VaultGate()
@@ -257,8 +261,12 @@ class Vault(
             val positions = (0 until VaultFile.SLOTS).shuffled(random)
             var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) })
             passwords.forEachIndexed { k, (role, _) ->
-                val payload = VaultCrypto.payload(role, ByteArray(0))!!
-                file = file.withSlot(positions[k], VaultCrypto.seal(slotKeys[k], file.aad(positions[k]), payload))
+                val payload = secret("setup payload", VaultCrypto.payload(role, ByteArray(0))!!)
+                try {
+                    file = file.withSlot(positions[k], VaultCrypto.seal(slotKeys[k], file.aad(positions[k]), payload))
+                } finally {
+                    payload.fill(0)
+                }
             }
             if (commits.replace(file) == VaultStore.Commit.UNCHANGED) return SetupResult.Failed
             written = true
@@ -345,11 +353,11 @@ class Vault(
             val roles = arrayOfNulls<Role>(VaultFile.SLOTS)
             try {
                 for (i in 0 until VaultFile.SLOTS) {
-                    val payload = openSlot(slotKey, file.aad(i), file.slot(i)) ?: continue
+                    val payload = openSlot(slotKey, file.aad(i), file.slot(i))?.let { secret("opened payload", it) } ?: continue
                     try {
                         VaultCrypto.parsePayload(payload)?.let { (role, body) ->
                             roles[i] = role
-                            bodies[i] = body
+                            bodies[i] = secret("opened body", body)
                         }
                     } finally {
                         payload.fill(0)
@@ -519,6 +527,7 @@ class Vault(
         private val salt: ByteArray,
         private val iterations: Int,
     ) : VaultSession {
+        init { secret("session body", body) }
         @Volatile
         private var open = true
         private var meta: WalletMetadata? = VaultCrypto.metadata(body)
@@ -550,8 +559,9 @@ class Vault(
 
         /** Seals [next] into this session's slot and keeps it. Holding fileLock. False changes nothing. */
         private fun persist(next: ByteArray): Boolean {
+            secret("pending body", next)
             val file = if (index < 0) null else commits.current()
-            val payload = file?.let { VaultCrypto.payload(role, next) }
+            val payload = file?.let { VaultCrypto.payload(role, next)?.let { secret("write payload", it) } }
             if (file == null || payload == null) {
                 next.fill(0)
                 return false
@@ -573,15 +583,15 @@ class Vault(
         override fun checkPassword(password: CharArray): Boolean {
             try {
                 if (!KeyDerivation.isEncodable(password)) return false
-                val tag = synchronized(fileLock) { if (!open) return false else checkTag.copyOf() }
+                val tag = synchronized(fileLock) { if (!open) return false else secret("password tag copy", checkTag.copyOf()) }
                 val pre = try {
-                    pbkdf2(password, salt, iterations)
+                    secret("password pre", pbkdf2(password, salt, iterations))
                 } catch (e: IllegalArgumentException) {
                     tag.fill(0)
                     return false
                 }
                 password.fill('\u0000')
-                val typed = VaultCrypto.checkTag(pre)
+                val typed = secret("password check", VaultCrypto.checkTag(pre))
                 pre.fill(0)
                 val same = MessageDigest.isEqual(typed, tag)
                 typed.fill(0)
@@ -636,7 +646,7 @@ class Vault(
                             return ChangeResult.Unavailable
                         }
                     }
-                    val payload = VaultCrypto.payload(role, body) ?: return ChangeResult.Failed
+                    val payload = VaultCrypto.payload(role, body)?.let { secret("change payload", it) } ?: return ChangeResult.Failed
                     try {
                         if (commits.seal(file, index, newKey, payload) == VaultStore.Commit.UNCHANGED) {
                             return ChangeResult.Failed

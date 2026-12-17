@@ -158,6 +158,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
 
     /** Every PBKDF2 output, the arrays themselves: whoever got one must zero it. */
     val pbkdf2Outputs = CopyOnWriteArrayList<ByteArray>()
+    val secrets = CopyOnWriteArrayList<Pair<String, ByteArray>>()
 
     /** Every password array PBKDF2 was given, the arrays themselves: the vault must zero each. */
     val pbkdf2Inputs = CopyOnWriteArrayList<CharArray>()
@@ -214,6 +215,10 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
             VaultCrypto.open(k, aad, slot)
         },
     )
+
+    init {
+        vault.observeSecret = { kind, bytes -> secrets += kind to bytes }
+    }
 
     val sessions get() = vault.sessions
 

@@ -18,6 +18,7 @@ internal class VaultAuthentication(
     private val pbkdf2: (CharArray, ByteArray, Int) -> ByteArray,
     private val deriveSlotKey: (ByteArray) -> ByteArray,
     private val deriveCheckTag: (ByteArray) -> ByteArray,
+    private val observe: (String, ByteArray) -> Unit,
 ) {
     /** The caller takes ownership only once all requested material is ready. */
     private fun derive(op: DeviceKey.Operation, pre: ByteArray, includeTag: Boolean): Confirmation.Ok {
@@ -25,13 +26,13 @@ internal class VaultAuthentication(
         var tag: ByteArray? = null
         var complete = false
         try {
-            val stretched = op.finish(pre)
+            val stretched = op.finish(pre).also { observe("stretched", it) }
             key = try {
-                deriveSlotKey(stretched)
+                deriveSlotKey(stretched).also { observe("slot key", it) }
             } finally {
                 stretched.fill(0)
             }
-            if (includeTag) tag = deriveCheckTag(pre)
+            if (includeTag) tag = deriveCheckTag(pre).also { observe("check tag", it) }
             return Confirmation.Ok(key, tag).also { complete = true }
         } finally {
             if (!complete) {
@@ -62,7 +63,7 @@ internal class VaultAuthentication(
         val made = AtomicReference<ByteArray?>()
         val pre = Work.start {
             try {
-                pbkdf2(password, salt, iterations).also(made::set)
+                pbkdf2(password, salt, iterations).also(made::set).also { observe("pre", it) }
             } finally {
                 password.fill('\u0000')
             }
