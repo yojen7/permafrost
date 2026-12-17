@@ -5,6 +5,7 @@ import io.github.yojen7.permafrost.build.VerifyReleaseJniMethods
 import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
 import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
 import io.github.yojen7.permafrost.build.VerifyToolchainDigests
+import com.android.build.api.variant.BuildConfigField
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -20,14 +21,7 @@ val minSdkValue = 35
  * (UTC, yyyy-MM-ddTHH:mm:ssZ) and `sourceTree` (clean or dirty), or "unknown" when a flag is
  * absent. A value of another shape stops the build.
  *
- * A release task (a task whose name contains "Release", or `build` / `assemble`) does not trust
- * those flags. It stamps git HEAD, that commit's committer date in UTC, and a clean tree. A
- * supplied value other than unknown must match git. Unknown is not stamped on the release.
- * The offline release check rewrites both `mavenCentral()` calls in settings.gradle.kts to
- * `mavenLocal(); mavenCentral()` and marks `gradlew` executable before Gradle runs. Those two
- * diffs, the second only when the file bytes are unchanged, are still a clean release tree.
- * Untracked files under app/.cxx and app/.externalNativeBuild are this build's native output.
- * Any other change, including any other untracked file, fails the release.
+ * Release builds use Git provenance. VerifyReleaseProvenance checks it again before packaging.
  */
 val commitShape = Regex("[0-9a-f]{40}")
 val dateShape = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z""")
@@ -45,12 +39,6 @@ val suppliedCommit = suppliedSource("sourceCommit", commitShape)
 val suppliedDate = suppliedSource("sourceCommitDate", dateShape)
 val suppliedTree = suppliedSource("sourceTree", treeShape)
 
-fun releaseTaskRequested(): Boolean {
-    return gradle.startParameter.taskNames.any { task ->
-        val leaf = task.substringAfterLast(":")
-        leaf.contains("Release") || leaf == "build" || leaf == "assemble"
-    }
-}
 
 fun gitText(vararg args: String): Provider<String> {
     return providers.exec {
@@ -60,64 +48,15 @@ fun gitText(vararg args: String): Provider<String> {
     }.standardOutput.asText
 }
 
-fun releaseTreeIsClean(
-    status: String,
-    headSettings: String,
-    workSettings: String,
-    modeOnlyPaths: Set<String>,
-): Boolean {
-    val lines = status.replace("\r\n", "\n").trimEnd('\n').lines().filter { it.isNotEmpty() }
-    if (lines.isEmpty()) return true
-    val offlineAdapter = headSettings.replace("\r\n", "\n").replace("mavenCentral()", "mavenLocal(); mavenCentral()")
-    val settingsMatch = workSettings.replace("\r\n", "\n").trimEnd('\n') == offlineAdapter.trimEnd('\n')
-    for (line in lines) {
-        if (line == " M settings.gradle.kts") {
-            if (!settingsMatch) return false
-        } else if (line == " M gradlew") {
-            if ("gradlew" !in modeOnlyPaths) return false
-        } else if (line == "?? app/.cxx" || line.startsWith("?? app/.cxx/") ||
-            line == "?? app/.externalNativeBuild" || line.startsWith("?? app/.externalNativeBuild/")
-        ) {
-            continue
-        } else {
-            return false
-        }
-    }
-    return true
-}
-
-fun gitBlobMatchesHead(path: String, headBlob: String, workBlob: String): Boolean =
-    path == "gradlew" && headBlob == workBlob
-
-val releaseProvenance: Triple<String, String, String> = if (releaseTaskRequested()) {
-    val head = gitText("rev-parse", "HEAD").get().trim()
-    val date = gitText("log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ").get().trim()
-    val status = gitText("status", "--porcelain", "--untracked-files=all").get()
-    val headSettings = gitText("show", "HEAD:settings.gradle.kts").get()
-    val workSettings = rootProject.file("settings.gradle.kts").readText()
-    val modeOnly = if (gitBlobMatchesHead(
-            "gradlew",
-            gitText("rev-parse", "HEAD:gradlew").get().trim(),
-            gitText("hash-object", "--", "gradlew").get().trim(),
-        )
-    ) setOf("gradlew") else emptySet()
-    if (!commitShape.matches(head)) throw GradleException("git HEAD is not a 40-hex commit: $head")
-    if (!dateShape.matches(date)) throw GradleException("git commit date is not UTC yyyy-MM-ddTHH:mm:ssZ: $date")
-    if (!releaseTreeIsClean(status, headSettings, workSettings, modeOnly)) {
-        throw GradleException("release requires a clean tree; git status:\n$status")
-    }
-    if (suppliedCommit != "unknown" && suppliedCommit != head) {
-        throw GradleException("permafrost.sourceCommit $suppliedCommit does not match git HEAD $head")
-    }
-    if (suppliedDate != "unknown" && suppliedDate != date) {
-        throw GradleException("permafrost.sourceCommitDate $suppliedDate does not match git $date")
-    }
-    if (suppliedTree != "unknown" && suppliedTree != "clean") {
-        throw GradleException("permafrost.sourceTree must be clean for a release, not \"$suppliedTree\"")
-    }
-    Triple(head, date, "clean")
-} else {
-    Triple(suppliedCommit, suppliedDate, suppliedTree)
+// Release fields are wired to this variant irrespective of how Gradle selected the tasks.
+// Only the packaging graph enforces a clean checkout and checks caller-supplied values.
+val releaseCommit = gitText("rev-parse", "HEAD").map { it.trim() }
+val releaseDate = gitText("log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ").map { it.trim() }
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val fields = checkNotNull(variant.buildConfigFields) { "Release BuildConfig generation must stay enabled" }
+    fields.put("SOURCE_COMMIT", releaseCommit.map { BuildConfigField("String", "\"$it\"", null) })
+    fields.put("SOURCE_COMMIT_DATE", releaseDate.map { BuildConfigField("String", "\"$it\"", null) })
+    fields.put("SOURCE_TREE", BuildConfigField("String", "\"clean\"", null))
 }
 
 android {
@@ -230,9 +169,6 @@ android {
             ndk {
                 abiFilters += "arm64-v8a"
             }
-            buildConfigField("String", "SOURCE_COMMIT", "\"${releaseProvenance.first}\"")
-            buildConfigField("String", "SOURCE_COMMIT_DATE", "\"${releaseProvenance.second}\"")
-            buildConfigField("String", "SOURCE_TREE", "\"${releaseProvenance.third}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -439,9 +375,11 @@ if (!rootProject.file("gradle.properties").readText().contains("org.gradle.java.
 }
 tasks.register<VerifyReleaseProvenance>("verifyReleaseProvenance") {
     repo.set(rootProject.layout.projectDirectory)
-    stampedCommit.set(releaseProvenance.first)
-    stampedDate.set(releaseProvenance.second)
-    stampedTree.set(releaseProvenance.third)
+    stampedCommit.set(releaseCommit)
+    stampedDate.set(releaseDate)
+    suppliedSourceCommit.set(suppliedCommit)
+    suppliedSourceDate.set(suppliedDate)
+    suppliedSourceTree.set(suppliedTree)
 }
 
 // Remove only the current variant outputs so a failed release cannot leave a stale signed file.

@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.build;
 
+import io.github.yojen7.permafrost.build.checks.ReleaseTree;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
@@ -34,7 +35,13 @@ public abstract class VerifyReleaseProvenance extends DefaultTask {
     public abstract Property<String> getStampedDate();
 
     @Input
-    public abstract Property<String> getStampedTree();
+    public abstract Property<String> getSuppliedSourceCommit();
+
+    @Input
+    public abstract Property<String> getSuppliedSourceDate();
+
+    @Input
+    public abstract Property<String> getSuppliedSourceTree();
 
     public VerifyReleaseProvenance() {
         getOutputs().upToDateWhen(task -> false);
@@ -53,45 +60,16 @@ public abstract class VerifyReleaseProvenance extends DefaultTask {
         Set<String> modeOnly = headGradlew.equals(workGradlew) ? Collections.singleton("gradlew") : Collections.<String>emptySet();
         String stampedCommit = getStampedCommit().get();
         String stampedDate = getStampedDate().get();
-        String stampedTree = getStampedTree().get();
         if (!head.matches("[0-9a-f]{40}") || !date.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z")
-                || !"clean".equals(stampedTree) || !head.equals(stampedCommit) || !date.equals(stampedDate)
-                || !treeIsClean(status, headSettings, workSettings, modeOnly)) {
+                || !head.equals(stampedCommit) || !date.equals(stampedDate)
+                || !ReleaseTree.matches(getSuppliedSourceCommit().get(), head)
+                || !ReleaseTree.matches(getSuppliedSourceDate().get(), date)
+                || !ReleaseTree.matches(getSuppliedSourceTree().get(), "clean")
+                || !ReleaseTree.treeIsClean(status, headSettings, workSettings, modeOnly)) {
             throw new GradleException(
-                    "release provenance changed after configuration (stamped " + stampedCommit + " " + stampedDate
-                            + " " + stampedTree + ", git HEAD " + head + " " + date + ")\n" + status);
+                    "release requires a clean tree and matching provenance (stamped " + stampedCommit + " " + stampedDate
+                            + ", git HEAD " + head + " " + date + ")\n" + status);
         }
-    }
-
-    static boolean treeIsClean(String status, String headSettings, String workSettings, Set<String> modeOnlyPaths) {
-        String offline = headSettings.replace("\r\n", "\n").replace("mavenCentral()", "mavenLocal(); mavenCentral()");
-        boolean settingsMatch = trimEndNewlines(workSettings.replace("\r\n", "\n")).equals(trimEndNewlines(offline));
-        for (String line : status.replace("\r\n", "\n").split("\n", -1)) {
-            if (line.isEmpty()) continue;
-            if (line.equals(" M settings.gradle.kts")) {
-                if (!settingsMatch) return false;
-            } else if (line.equals(" M gradlew")) {
-                if (!modeOnlyPaths.contains("gradlew")) return false;
-            } else if (isNativeBuildOutput(line)) {
-                continue;
-            } else {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    static boolean isNativeBuildOutput(String line) {
-        if (!line.startsWith("?? ")) return false;
-        String path = line.substring(3);
-        return path.equals("app/.cxx") || path.startsWith("app/.cxx/")
-                || path.equals("app/.externalNativeBuild") || path.startsWith("app/.externalNativeBuild/");
-    }
-
-    private static String trimEndNewlines(String text) {
-        int end = text.length();
-        while (end > 0 && text.charAt(end - 1) == '\n') end--;
-        return text.substring(0, end);
     }
 
     private static String git(File repo, String... args) throws Exception {
