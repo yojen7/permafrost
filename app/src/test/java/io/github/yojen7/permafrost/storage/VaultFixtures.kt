@@ -29,13 +29,42 @@ import javax.crypto.spec.SecretKeySpec
  * The JVM stand-in for the secure element: an HMAC-SHA256 key in memory. Its state can be set, and
  * it counts what is done with it.
  */
-class FakeDeviceKey : DeviceKey {
+class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
+    private var active: Int? = null
+    private val pair = arrayOfNulls<ByteArray>(2)
+    private var legacyKey: ByteArray? = null
+    private var counter: ByteArray? = null
+    val aliasCount get() = pair.count { it != null }
+    override val aliases: DeviceKey.Aliases? = if (!paired) null else object : DeviceKey.Aliases {
+        override fun select(active: Int?) { require(active == null || active in 0..1); this@FakeDeviceKey.active = active }
+        override fun createPair(active: Int) {
+            delete()
+            creates++
+            if (refuseCreate) throw KeyRefusedException("refused")
+            for (i in pair.indices) pair[i] = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            select(active)
+        }
+        override fun preserve(active: Int) {
+            deletes++
+            onDelete?.invoke()
+            if (failDelete) throw DeviceKeyException("deletion refused (test)")
+            check(pair[active] != null)
+            pair[1 - active]?.fill(0)
+            pair[1 - active] = null
+            legacyKey?.fill(0)
+            legacyKey = null
+            counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            select(active)
+        }
+    }
     var unavailable: DeviceKey.Unavailable? = null
     // Fixed, independent test key so the authenticated header also has a golden vector.
     var missingCounter = false
     override fun counterTag(header: ByteArray): ByteArray {
         if (missingCounter) throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException()
-        return hmac(ByteArray(32) { it.toByte() }, header)
+        return hmac(if (active == null) ByteArray(32) { it.toByte() } else
+            counter ?: throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException(), header)
     }
 
     var refuseCreate = false
@@ -53,8 +82,9 @@ class FakeDeviceKey : DeviceKey {
     /** state() and begin() throw what may pass (the Keystore not answering, say). */
     var failState = false
     var failBegin = false
-    var key: ByteArray? = null
-        private set
+    var key: ByteArray?
+        get() = active?.let { pair[it] } ?: if (active == null) legacyKey else null
+        private set(value) { val index = active; if (index == null) legacyKey = value else pair[index] = value }
 
     val begun = AtomicInteger()
     val finished = AtomicInteger()
@@ -96,7 +126,12 @@ class FakeDeviceKey : DeviceKey {
         deletes++
         onDelete?.invoke()
         if (failDelete) throw DeviceKeyException("deletion refused (test)")
-        key = null
+        pair.forEach { it?.fill(0) }
+        pair.fill(null)
+        legacyKey?.fill(0)
+        legacyKey = null
+        active = null
+        counter = null
         invalidated = false
         invalidatedAtBegin = false
     }
@@ -149,8 +184,9 @@ class FakePrompt : CredentialPrompt {
 }
 
 /** A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. */
-class TestVault(val dir: File, val iterations: Int = 1000) {
-    val key = FakeDeviceKey()
+// Existing fixtures exercise the legacy format too. Paired-key tests request the current format.
+class TestVault(val dir: File, val iterations: Int = 1000, paired: Boolean = false, random: SecureRandom = SecureRandom()) {
+    val key = FakeDeviceKey(paired)
     val prompt = FakePrompt()
     val pbkdf2Calls = AtomicInteger()
 
@@ -202,6 +238,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         },
         standInWallet = { standInsMade++; onStandIn?.invoke(); wallet("stand-in") },
         iterations = iterations,
+        random = random,
         deriveSlotKey = { deriveSlotKey(it) },
         deriveCheckTag = { deriveCheckTag(it) },
         pbkdf2 = { password, salt, n ->

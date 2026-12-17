@@ -41,7 +41,7 @@ enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGE
  * A wipe deletes the device key first: from then on no slot can be opened by anyone, from this file
  * or any copy of it.
  *
- * @param standInWallet the wallet a duress unlock shows, in a session with nothing on disk
+ * @param standInWallet the wallet a duress unlock writes into its replacement vault
  */
 class Vault(
     private val store: VaultStore,
@@ -176,6 +176,7 @@ class Vault(
     private fun existingStatus(): Status {
         // Only a successful read with a bad format or tag permits destructive recovery.
         return storageAttempt {
+            commits.selectKey()
             if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
             if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             else Status.Ready
@@ -192,7 +193,8 @@ class Vault(
     // ============================================================================================
 
     /**
-     * First setup: a new device key, then one credential prompt per password, then the file written
+     * First setup: two new device keys, one credential prompt per password and one extra for the
+     * prepared replacement when duress is set, then the file written
      * once, with each password's slot in a random position and the unused slots random. A failure or
      * a cancel at any step leaves no key and no file. On success the main vault's session opens,
      * unless the app was locked since [generation].
@@ -225,8 +227,9 @@ class Vault(
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
         if (storageAttempt { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
+        val keyAlias = deviceKey.aliases?.let { random.nextInt(2) }
         try {
-            deviceKey.create()
+            if (keyAlias == null) deviceKey.create() else deviceKey.aliases!!.createPair(keyAlias)
         } catch (e: KeyRefusedException) {
             storageAttempt { deviceKey.delete() }
             return SetupResult.Unsupported(UnsupportedReason.KEY_REFUSED)
@@ -241,9 +244,12 @@ class Vault(
         var mainTag: ByteArray? = null
         var written = false
         var handedOver = false
+        val replacementPassword = if (keyAlias != null) duress?.copyOf() else null
+        var replacement: DuressMaterial? = null
         try {
             for ((i, entry) in passwords.withIndex()) {
-                val subtitle = if (passwords.size > 1) "${i + 1} of ${passwords.size}" else null
+                val total = passwords.size + if (replacementPassword == null) 0 else 1
+                val subtitle = if (total > 1) "${i + 1} of $total" else null
                 val derived = when (val c = auth.confirm(entry.second, salt, iterations, subtitle, includeTag = i == 0)) {
                     is Confirmation.Ok -> c
                     is Confirmation.No -> return when (c.answer) {
@@ -257,11 +263,35 @@ class Vault(
                 if (i == 0) mainTag = derived.tag
             }
 
+            if (replacementPassword != null) {
+                val secondSalt = randomBytes(VaultFile.SALT_SIZE)
+                deviceKey.aliases!!.select(1 - keyAlias!!)
+                val derived = try {
+                    auth.confirm(replacementPassword, secondSalt, iterations, "${passwords.size + 1} of ${passwords.size + 1}")
+                } finally {
+                    deviceKey.aliases!!.select(keyAlias)
+                }
+                when (derived) {
+                    is Confirmation.Ok -> replacement = DuressMaterial(secondSalt, derived.key, checkNotNull(derived.tag))
+                    is Confirmation.No -> return when (derived.answer) {
+                        CredentialPrompt.Result.LOCKED_OUT -> SetupResult.LockedOut
+                        CredentialPrompt.Result.FAILED -> SetupResult.Failed
+                        else -> SetupResult.Cancelled
+                    }
+                    else -> return SetupResult.Failed
+                }
+            }
+
             // Roles in random positions; every slot starts as random bytes
             val positions = (0 until VaultFile.SLOTS).shuffled(random)
-            var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) })
+            var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) }, keyAlias)
             passwords.forEachIndexed { k, (role, _) ->
-                val payload = secret("setup payload", VaultCrypto.payload(role, ByteArray(0))!!)
+                val material = if (role == Role.DURESS) replacement?.encode()?.let { secret("replacement material", it) } else null
+                val payload = try {
+                    secret("setup payload", VaultCrypto.payload(role, material ?: ByteArray(0))!!)
+                } finally {
+                    material?.fill(0)
+                }
                 try {
                     file = file.withSlot(positions[k], VaultCrypto.seal(slotKeys[k], file.aad(positions[k]), payload))
                 } finally {
@@ -279,6 +309,8 @@ class Vault(
         } catch (e: Exception) {
             return SetupResult.Failed
         } finally {
+            replacementPassword?.fill('\u0000')
+            replacement?.close()
             slotKeys.forEachIndexed { k, key -> if (!(handedOver && k == 0)) key.fill(0) }
             if (!handedOver) mainTag?.fill(0)
             if (!written) {
@@ -313,7 +345,7 @@ class Vault(
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
-        val state = storageAttempt { deviceKey.state() }.getOrElse { return UnlockResult.Failed }
+        val state = storageAttempt { commits.selectKey(); deviceKey.state() }.getOrElse { return UnlockResult.Failed }
         if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
         val header = commits.current() ?: return UnlockResult.Failed
         // A crash after reserving the last guess must never buy another one.
@@ -376,25 +408,33 @@ class Vault(
 
             return when {
                 duress != null -> {
-                    if (!wipe()) return UnlockResult.Failed
-                    // The wipe's own close moved the generation on by one. Any other move is a lock
-                    // since the user acted, before the wipe or during it; one during the stand-in's
-                    // build makes the open below refuse
-                    val afterWipe = sessions.generation()
-                    if (afterWipe != generation + 1) {
-                        UnlockResult.Interrupted
-                    } else {
-                        // Nothing on disk behind it. It keeps the duress password's check tag, so the
-                        // prompts in the session take the password that was just typed
+                    val material = DuressMaterial.parse(bodies[duress]!!)?.also {
+                        secret("prepared slot key", it.key)
+                        secret("prepared check tag", it.tag)
+                    }
+                    try {
+                        val keep = file.keyAlias?.takeIf { material != null && deviceKey.aliases != null }?.let { 1 - it }
+                        if (!wipe(keep)) return UnlockResult.Failed
+                        val afterWipe = sessions.generation()
+                        // Legacy vaults have no prepared replacement. Keep their original fallback.
+                        if (keep == null && afterWipe != generation + 1) return UnlockResult.Interrupted
                         val stored = storageAttempt { standInWallet() }.getOrNull()
                         val body = try {
                             VaultCrypto.body(stored)
                         } finally {
                             stored?.entropy?.fill(0)
                         }
-                        val session = Open(-1, ByteArray(0), checkTag, Role.DURESS, body, file.salt, file.iterations)
-                        tagHandedOver = true
-                        if (sessions.open(session, afterWipe)) UnlockResult.Opened(session) else UnlockResult.Interrupted
+                        val session = if (keep != null) replacement(body, material!!, file.iterations, keep) else null
+                        val opened = session ?: Open(-1, ByteArray(0), checkTag, Role.DURESS, body, file.salt, file.iterations)
+                            .also { tagHandedOver = true }
+                        if (afterWipe == generation + 1 && sessions.open(opened, afterWipe))
+                            UnlockResult.Opened(opened)
+                        else {
+                            opened.close()
+                            UnlockResult.Interrupted
+                        }
+                    } finally {
+                        material?.close()
                     }
                 }
                 // A decoy unlock puts the count back, a main one clears it, and the session opens only
@@ -421,6 +461,32 @@ class Vault(
         }
     }
 
+    /** No credential operation occurs here. Its key and check tag were prepared at setup. */
+    private fun replacement(body: ByteArray, material: DuressMaterial, iterations: Int, alias: Int): Open? {
+        val position = random.nextInt(VaultFile.SLOTS)
+        val file = VaultFile(iterations, material.salt, 0,
+            List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) }, alias)
+        val payload = secret("replacement payload", VaultCrypto.payload(Role.MAIN, body)!!)
+        val result = try {
+            commits.seal(file, position, material.key, payload)
+        } finally {
+            payload.fill(0)
+        }
+        if (result == VaultStore.Commit.DURABLE)
+            return Open(position, secret("replacement slot key", material.key.copyOf()),
+                secret("replacement check tag", material.tag.copyOf()), Role.MAIN, body, material.salt, iterations)
+
+        // A renamed but unsynced file must not survive alongside an in-memory fallback.
+        // Keep a marker if cleanup fails so a restart finishes it before using any file.
+        storageAttempt {
+            store.beginWipe()
+            deviceKey.delete()
+            synchronized(fileLock) { store.delete() }
+            store.finishWipe()
+        }
+        return null
+    }
+
     private fun openSession(
         index: Int, role: Role, slotKey: ByteArray, checkTag: ByteArray, body: ByteArray, file: VaultFile, generation: Long
     ): UnlockResult {
@@ -436,7 +502,7 @@ class Vault(
      * Destroys everything, each step tried even when one before it failed: the device key first,
      * then the session, then the vault file and every other file of the app.
      */
-    internal fun wipe(): Boolean {
+    internal fun wipe(keepAlias: Int? = null): Boolean {
         // Keep the marker through app-data cleanup so a restart retries even a partial wipe.
         var cancelled: CancellationException? = null
         fun step(block: () -> Unit): Boolean = try {
@@ -447,8 +513,13 @@ class Vault(
         }
         val marked = step { store.beginWipe() }
         val keyGone = step {
-            deviceKey.delete()
-            check(deviceKey.state() == DeviceKey.State.ABSENT)
+            if (keepAlias == null) {
+                deviceKey.delete()
+                check(deviceKey.state() == DeviceKey.State.ABSENT)
+            } else {
+                deviceKey.aliases!!.preserve(keepAlias)
+                check(deviceKey.state() == DeviceKey.State.PRESENT)
+            }
         }
         val closed = step { sessions.close() }
         val deleted = step { synchronized(fileLock) { store.delete() } }
@@ -459,7 +530,7 @@ class Vault(
     }
 
     private fun clearKey(): Boolean = storageAttempt {
-        if (deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete()
+        if (deviceKey.aliases != null || deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete()
         deviceKey.state() == DeviceKey.State.ABSENT
     }.getOrDefault(false)
 

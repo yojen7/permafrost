@@ -20,22 +20,51 @@ internal object KeystoreHmacKey {
     private const val LEGACY = "permafrost.device.v1"
     private const val ALIAS = "permafrost.device.v2"
     private const val COUNTER = "permafrost.counter.v2"
+    private val PAIR = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
     private const val KEYSTORE = "AndroidKeyStore"
 
     fun generate(strongBox: Boolean): SecretKey {
         val device = generate(deviceKeySpec(ALIAS, strongBox))
         // The counter key never processes a password. The credential-bound key stays single-use.
         try {
-            val counter = generate(KeyGenParameterSpec.Builder(COUNTER, KeyProperties.PURPOSE_SIGN)
-                .setKeySize(256)
-                .setIsStrongBoxBacked(strongBox)
-                .build())
-            if (strongBox) requireStrongBoxLevel(securityLevel(counter))
+            generateCounter(strongBox)
             return device
         } catch (e: Exception) {
             runCatching { delete() }
             throw e
         }
+    }
+
+    fun generatePair(strongBox: Boolean) {
+        delete()
+        try {
+            for (alias in PAIR) {
+                val key = generate(deviceKeySpec(alias, strongBox))
+                if (strongBox && securityLevel(key) != KeyProperties.SECURITY_LEVEL_STRONGBOX)
+                    throw KeyRefusedException("The key is not in StrongBox")
+            }
+            generateCounter(strongBox)
+        } catch (e: Exception) {
+            runCatching { delete() }
+            throw e
+        }
+    }
+
+    private fun generateCounter(strongBox: Boolean) {
+        val counter = generate(KeyGenParameterSpec.Builder(COUNTER, KeyProperties.PURPOSE_SIGN)
+            .setKeySize(256)
+            .setIsStrongBoxBacked(strongBox)
+            .build())
+        if (strongBox) requireStrongBoxLevel(securityLevel(counter))
+    }
+
+    fun preserve(active: Int, strongBox: Boolean) {
+        val keep = PAIR[active]
+        val ks = keyStore()
+        check(ks.containsAlias(keep))
+        for (alias in listOf(ALIAS, LEGACY, COUNTER) + PAIR.filter { it != keep })
+            if (ks.containsAlias(alias)) ks.deleteEntry(alias)
+        generateCounter(strongBox)
     }
 
     internal fun requireStrongBoxLevel(level: Int) {
@@ -57,31 +86,32 @@ internal object KeystoreHmacKey {
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     /** Present or absent. An invalidated key shows up only when [begin] uses it. */
-    fun state(): DeviceKey.State {
+    fun state(active: Int? = null): DeviceKey.State {
         val ks = keyStore()
-        return if (ks.containsAlias(ALIAS) || ks.containsAlias(LEGACY)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
+        return if (if (active == null) ks.containsAlias(ALIAS) || ks.containsAlias(LEGACY)
+            else ks.containsAlias(PAIR[active])) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
     }
 
-    fun counterTag(header: ByteArray): ByteArray? {
+    fun counterTag(header: ByteArray, active: Int? = null): ByteArray? {
         val ks = keyStore()
         // The credential key's alias, never a file byte, decides whether a tag is required.
-        if (!ks.containsAlias(ALIAS) && ks.containsAlias(LEGACY)) return null
+        if (active == null && !ks.containsAlias(ALIAS) && ks.containsAlias(LEGACY)) return null
         val key = ks.getKey(COUNTER, null) as? SecretKey ?: throw CounterKeyLostException()
         return Mac.getInstance("HmacSHA256").apply { init(key) }.doFinal(header)
     }
 
     fun delete() {
         val ks = keyStore()
-        for (alias in listOf(ALIAS, LEGACY, COUNTER)) {
+        for (alias in listOf(ALIAS, LEGACY, COUNTER) + PAIR) {
             if (ks.containsAlias(alias)) ks.deleteEntry(alias)
         }
     }
 
-    fun begin(): DeviceKey.Operation {
+    fun begin(active: Int? = null): DeviceKey.Operation {
         // No key under the alias: gone
         val key = try {
             val ks = keyStore()
-            ks.getKey(if (ks.containsAlias(ALIAS)) ALIAS else LEGACY, null) as? SecretKey
+            ks.getKey(active?.let { PAIR[it] } ?: if (ks.containsAlias(ALIAS)) ALIAS else LEGACY, null) as? SecretKey
         } catch (e: Exception) {
             throw failure(e, "The device key could not be read")
         } ?: throw KeyLostException()

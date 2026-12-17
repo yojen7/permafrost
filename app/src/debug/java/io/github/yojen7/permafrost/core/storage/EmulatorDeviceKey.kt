@@ -11,15 +11,35 @@ import android.content.Context
  *
  * The release source set has no such class, and the release APK check looks for [MARKER].
  */
-class EmulatorDeviceKey(private val context: Context) : DeviceKey {
+class EmulatorDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Aliases {
+
+    private var active: Int? = null
+    override val aliases: DeviceKey.Aliases get() = this
+
+    override fun select(active: Int?) { require(active == null || active in 0..1); this.active = active }
+
+    override fun createPair(active: Int) {
+        select(active)
+        try {
+            KeystoreHmacKey.generatePair(strongBox = false)
+        } catch (e: Exception) {
+            throw KeyRefusedException("The keys could not be made", e)
+        }
+    }
+
+    override fun preserve(active: Int) {
+        select(active)
+        KeystoreHmacKey.preserve(active, strongBox = false)
+    }
 
     override fun unavailable(): DeviceKey.Unavailable? =
         if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) null
         else DeviceKey.Unavailable.NO_SCREEN_LOCK
 
-    override fun state(): DeviceKey.State = KeystoreHmacKey.state()
+    override fun state(): DeviceKey.State = KeystoreHmacKey.state(active)
 
     override fun create() {
+        select(null)
         KeystoreHmacKey.delete()
         try {
             KeystoreHmacKey.generate(strongBox = false)
@@ -29,11 +49,11 @@ class EmulatorDeviceKey(private val context: Context) : DeviceKey {
         }
     }
 
-    override fun delete() = KeystoreHmacKey.delete()
+    override fun delete() { KeystoreHmacKey.delete(); active = null }
 
-    override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header)
+    override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header, active)
 
-    override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin()
+    override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin(active)
 
     companion object {
         /** Found in a debug APK's dex, never in a release one's. */

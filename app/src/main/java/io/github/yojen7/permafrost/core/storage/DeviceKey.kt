@@ -32,6 +32,18 @@ interface DeviceKey {
     /** Null when a key may be created here; otherwise why not. */
     fun unavailable(): Unavailable?
 
+    /** New implementations prepare two aliases. Null retains the original single-key format. */
+    val aliases: Aliases? get() = null
+
+    interface Aliases {
+        /** Creates both credential keys and a counter key, selecting [active]. */
+        fun createPair(active: Int)
+        /** Selects the header's key without creating, deleting or using it. Null is a legacy file. */
+        fun select(active: Int?)
+        /** Deletes every other credential key and replaces the counter key without prompting. */
+        fun preserve(active: Int)
+    }
+
     fun state(): State
 
     /**

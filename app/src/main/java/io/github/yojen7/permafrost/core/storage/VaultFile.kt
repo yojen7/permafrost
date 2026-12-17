@@ -14,6 +14,7 @@ import java.security.MessageDigest
  *
  * ```
  * magic "PFV1" (4) | version (1) | PBKDF2 iterations (4) | salt (32) | failures (1)   = 42 bytes
+ * v3 uses version bit 7 to choose credential alias A or B; the header size stays fixed.
  * slot 0 | slot 1 | slot 2                                                each SLOT_SIZE bytes
  * v2 device keys append HMAC-SHA256(header), including failures             32 bytes
  * slot    = IV (12) | AES-256-GCM ciphertext of a PAYLOAD_SIZE-byte payload | tag (16)
@@ -22,7 +23,7 @@ import java.security.MessageDigest
  *
  * A slot is a vault sealed under its password's slot key, or random bytes; nothing tells the two
  * apart. There is no verifier, no index and no role outside the ciphertext. [failures] counts wrong
- * app passwords since the last main unlock. The original slot encoding and AAD stay fixed.
+ * app passwords since the last main unlock. The v1 slot encoding and AAD stay readable. The v3 version and alias bit are in the AAD.
  * A legacy key leaves the counter editable. A tag detects edits but cannot detect replay of a
  * previously authenticated header with its tag.
  * Readers accept 1 through 2,000,000 PBKDF2 iterations, independently of the creation default.
@@ -32,23 +33,27 @@ internal class VaultFile(
     val salt: ByteArray,
     val failures: Int,
     private val slots: List<ByteArray>,
+    val keyAlias: Int? = null,
 ) {
     init {
         require(salt.size == SALT_SIZE && slots.size == SLOTS && slots.all { it.size == SLOT_SIZE })
+        require(keyAlias == null || keyAlias in 0..1)
         require(failures in 0..255 && iterations in 1..MAX_READ_ITERATIONS)
     }
+
+    private val version: Byte get() = keyAlias?.let { (3 or (it shl 7)).toByte() } ?: VERSION
 
     fun slot(index: Int): ByteArray = slots[index]
 
     fun withSlot(index: Int, sealed: ByteArray): VaultFile =
-        VaultFile(iterations, salt, failures, slots.mapIndexed { i, s -> if (i == index) sealed else s })
+        VaultFile(iterations, salt, failures, slots.mapIndexed { i, s -> if (i == index) sealed else s }, keyAlias)
 
-    fun withFailures(count: Int): VaultFile = VaultFile(iterations, salt, count.coerceIn(0, 255), slots)
+    fun withFailures(count: Int): VaultFile = VaultFile(iterations, salt, count.coerceIn(0, 255), slots, keyAlias)
 
     /** What each slot's tag also covers: the header without the counter, and the slot's index. */
     fun aad(index: Int): ByteArray = ByteBuffer.allocate(HEADER_SIZE).apply {
         put(MAGIC)
-        put(VERSION)
+        put(version)
         putInt(iterations)
         put(salt)
         put(index.toByte())
@@ -56,7 +61,7 @@ internal class VaultFile(
 
     fun toBytes(): ByteArray = ByteBuffer.allocate(FILE_SIZE).apply {
         put(MAGIC)
-        put(VERSION)
+        put(version)
         putInt(iterations)
         put(salt)
         put(failures.toByte())
@@ -89,6 +94,11 @@ internal class VaultFile(
         private const val TAG_SIZE = 32
         const val TAGGED_SIZE = FILE_SIZE + TAG_SIZE
 
+        /** Untrusted selection only. Authentication still covers this byte before any counter is used. */
+        fun keyAlias(bytes: ByteArray): Int? =
+            if (bytes.size >= HEADER_SIZE && (bytes[4] == 3.toByte() || bytes[4] == 0x83.toByte()))
+                (bytes[4].toInt() ushr 7) and 1 else null
+
         /** Verify before using any header field, especially the terminal count. */
         fun decode(bytes: ByteArray, key: DeviceKey): VaultFile? {
             if (bytes.size != FILE_SIZE && bytes.size != TAGGED_SIZE) return null
@@ -103,13 +113,15 @@ internal class VaultFile(
             if (bytes.size != FILE_SIZE) return null
             val buf = ByteBuffer.wrap(bytes)
             val magic = ByteArray(4).also { buf.get(it) }
-            if (!magic.contentEquals(MAGIC) || buf.get() != VERSION) return null
+            if (!magic.contentEquals(MAGIC)) return null
+            val version = buf.get()
+            if (version != VERSION && version != 3.toByte() && version != 0x83.toByte()) return null
             val iterations = buf.getInt()
             if (iterations !in 1..MAX_READ_ITERATIONS) return null
             val salt = ByteArray(SALT_SIZE).also { buf.get(it) }
             val failures = buf.get().toInt() and 0xFF
             val slots = List(SLOTS) { ByteArray(SLOT_SIZE).also { buf.get(it) } }
-            return VaultFile(iterations, salt, failures, slots)
+            return VaultFile(iterations, salt, failures, slots, if (version == VERSION) null else (version.toInt() ushr 7) and 1)
         }
     }
 }
