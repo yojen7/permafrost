@@ -15,10 +15,11 @@ import io.github.yojen7.permafrost.domain.Wallet
  *
  * @param application the application context
  */
-class AppSession(application: Context) {
+class AppSession internal constructor(private val vault: io.github.yojen7.permafrost.core.storage.Vault, walletProvider: () -> Wallet) {
 
-    private val wallet: Wallet by lazy { Wallet.getInstance(application) }
-    private val vault = AppVault.get(application)
+    constructor(application: Context) : this(AppVault.get(application), { Wallet.getInstance(application) })
+
+    private val wallet: Wallet by lazy(walletProvider)
 
     /**
      * Whether a session is open. It turns false the moment one ends, inside
@@ -49,8 +50,12 @@ class AppSession(application: Context) {
      * (or why it can't run) after a wipe, Unlock when the vault turned out to be fine.
      */
     suspend fun startOver(): Entry = withContext(Dispatch.background) {
-        vault.startOver()
-        entryFor(vault.status())
+        val erased = vault.startOver()
+        val status = vault.status()
+        entryFor(if (!erased && status == io.github.yojen7.permafrost.core.storage.Vault.Status.KeyLost)
+            io.github.yojen7.permafrost.core.storage.Vault.Status.Unsupported(
+                io.github.yojen7.permafrost.core.storage.UnsupportedReason.CLEANUP_FAILED)
+        else status)
     }
 
     /** Returning from a loaded wallet requires a new unlock before its keys can be derived again. */

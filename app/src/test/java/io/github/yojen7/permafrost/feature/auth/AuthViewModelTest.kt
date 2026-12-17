@@ -55,6 +55,15 @@ class AuthViewModelTest {
 
     private val none get() = CharArray(0)
 
+    @Test
+    fun `a missing counter key reroutes unlock to the damaged vault recovery`() {
+        runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) }
+        t.sessions.close()
+        t.key.missingCounter = true
+        model { it.unlockWithPassword(MAIN.toCharArray()) }
+        assertEquals(listOf(AuthEvent.Reroute), events)
+    }
+
     // ---- setup --------------------------------------------------------------------------------
 
     @Test

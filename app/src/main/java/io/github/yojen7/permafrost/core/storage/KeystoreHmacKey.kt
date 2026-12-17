@@ -64,7 +64,7 @@ internal object KeystoreHmacKey {
         val ks = keyStore()
         // The credential key's alias, never a file byte, decides whether a tag is required.
         if (!ks.containsAlias(ALIAS) && ks.containsAlias(LEGACY)) return null
-        val key = ks.getKey(COUNTER, null) as? SecretKey ?: throw DeviceKeyException("Missing counter key")
+        val key = ks.getKey(COUNTER, null) as? SecretKey ?: throw CounterKeyLostException()
         return Mac.getInstance("HmacSHA256").apply { init(key) }.doFinal(header)
     }
 

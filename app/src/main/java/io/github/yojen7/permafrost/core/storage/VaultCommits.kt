@@ -29,7 +29,7 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
             val bytes = store.read() ?: return Read.Missing
             val file = VaultFile.decode(bytes, deviceKey) ?: return Read.Damaged
             Read.Loaded(file)
-        }.getOrDefault(Read.Unavailable)
+        }.getOrElse { if (it is CounterKeyLostException) Read.Damaged else Read.Unavailable }
     }
 
     fun current(): VaultFile? = (read() as? Read.Loaded)?.file

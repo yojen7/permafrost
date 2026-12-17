@@ -15,7 +15,7 @@ fun interface AppData {
 }
 
 /** Why the vault is unavailable on this device. */
-enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGED_VAULT }
+enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGED_VAULT, CLEANUP_FAILED }
 
 /**
  * The app's one vault file and the one device key behind it, process-wide (it owns the file lock).
@@ -136,11 +136,15 @@ class Vault(
     // ============================================================================================
 
     /** Where the app stands, at launch and after every session. */
-    fun status(): Status {
+    @Volatile private var previousStatus: Status = Status.Fresh
+
+    fun status(): Status = computeStatus().also { previousStatus = it }
+
+    private fun computeStatus(): Status {
         if (store.wipePending()) {
-            if (!gate.tryLock()) return Status.KeyLost
+            if (!gate.tryLock()) return previousStatus
             try {
-                if (store.wipePending() && !wipe()) return Status.KeyLost
+                if (store.wipePending() && !wipe()) return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
             } finally {
                 gate.unlock()
             }
@@ -155,7 +159,8 @@ class Vault(
                 // A setup could have completed and locked since the first file check.
                 if (synchronized(fileLock) { store.exists() }) return existingStatus()
                 if (sessions.current() == null) {
-                    if (!clearKey() || storageAttempt { appData.wipe() }.isFailure) return Status.KeyLost
+                    if (!clearKey() || storageAttempt { appData.wipe() }.isFailure)
+                        return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
                 }
             } finally {
                 gate.unlock()

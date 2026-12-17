@@ -25,6 +25,8 @@ fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
     UnsupportedReason.KEY_REFUSED -> "The secure element refused the key."
     UnsupportedReason.DAMAGED_VAULT ->
         "The stored vault is damaged or has an unsupported format. To restore from your paper seed, start over."
+    UnsupportedReason.CLEANUP_FAILED ->
+        "The app could not finish clearing stored data. Retry cleanup before continuing."
 }
 
 /**
@@ -58,6 +60,24 @@ class UnsupportedScreen(
 
     override fun createView(context: Context): View {
         val text = unsupportedReasonText(reason)
+        if (reason == UnsupportedReason.CLEANUP_FAILED) {
+            return messagePage(context, "Cleanup incomplete", text).also { page ->
+                page.findViewById<Button>(R.id.message_action).apply {
+                    this.text = "Retry cleanup"
+                    visibility = View.VISIBLE
+                    setOnClickListener {
+                        isEnabled = false
+                        scope.launch {
+                            val status = withContext(Dispatch.background) { AppVault.get(context).status() }
+                            if (status == io.github.yojen7.permafrost.core.storage.Vault.Status.Unsupported(reason)) {
+                                page.findViewById<TextView>(R.id.message_text).text = text
+                                isEnabled = true
+                            } else onResumed()
+                        }
+                    }
+                }
+            }
+        }
         if (reason != UnsupportedReason.DAMAGED_VAULT) {
             return messagePage(context, context.getString(R.string.unsupported_title), text)
         }
@@ -94,7 +114,7 @@ class UnsupportedScreen(
                 if (!erased) message.text = "Could not erase the vault. Try again."
                 action.isEnabled = true
                 erase.isEnabled = true
-                onResumed()
+                if (erased) onResumed()
             }
         }
         return page

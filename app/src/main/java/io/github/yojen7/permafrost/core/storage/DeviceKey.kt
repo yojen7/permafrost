@@ -75,6 +75,9 @@ interface DeviceKey {
 /** The key is gone or permanently invalidated: no vault on this device can be opened again. */
 class KeyLostException(cause: Throwable? = null) : Exception("The device key is gone", cause)
 
+/** The password key remains, but the authenticated file header can no longer be checked. */
+internal class CounterKeyLostException : Exception("The counter key is gone")
+
 /** The secure element would not create or hold the key. */
 class KeyRefusedException(message: String, cause: Throwable? = null) : Exception(message, cause)
 

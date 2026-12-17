@@ -32,7 +32,11 @@ import javax.crypto.spec.SecretKeySpec
 class FakeDeviceKey : DeviceKey {
     var unavailable: DeviceKey.Unavailable? = null
     // Fixed, independent test key so the authenticated header also has a golden vector.
-    override fun counterTag(header: ByteArray) = hmac(ByteArray(32) { it.toByte() }, header)
+    var missingCounter = false
+    override fun counterTag(header: ByteArray): ByteArray {
+        if (missingCounter) throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException()
+        return hmac(ByteArray(32) { it.toByte() }, header)
+    }
 
     var refuseCreate = false
     var invalidated = false

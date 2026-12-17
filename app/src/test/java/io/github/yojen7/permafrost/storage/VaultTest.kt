@@ -706,6 +706,36 @@ class VaultTest {
     // ---- 10. wipe ----------------------------------------------------------------------------
 
     @Test
+    fun `cleanup failure has a retry state and a busy wipe keeps the prior status`() {
+        threeVaults()
+        assertEquals(Status.Ready, t.vault.status())
+        t.prompt.during = {
+            t.store.beginWipe()
+            assertEquals(Status.Ready, t.vault.status())
+            t.store.finishWipe()
+        }
+        opened(MAIN)
+        t.prompt.during = null
+        lock()
+        t.key.lose()
+        t.failAppWipe = true
+        assertFalse(runBlocking { t.vault.startOver() })
+        assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), t.vault.status())
+        t.failAppWipe = false
+        assertEquals(Status.Fresh, t.vault.status())
+    }
+
+    @Test
+    fun `a lost counter key routes to damaged vault recovery without guessing`() {
+        threeVaults()
+        t.key.missingCounter = true
+        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        t.key.missingCounter = false
+        assertEquals(Status.Ready, t.vault.status())
+    }
+
+    @Test
     fun `duress refuses a stand-in after key deletion fails and restart completes the wipe`() {
         threeVaults()
         t.key.onDelete = { error("refused") }
@@ -733,7 +763,7 @@ class VaultTest {
         assertFalse(runBlocking { t.vault.startOver() })
         assertFalse(t.file.exists())
         assertTrue(t.store.wipePending())
-        assertEquals(Status.KeyLost, t.vault.status())
+        assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), t.vault.status())
         assertTrue(child.delete())
         assertTrue(runBlocking { t.vault.startOver() })
         assertFalse(temp.exists())

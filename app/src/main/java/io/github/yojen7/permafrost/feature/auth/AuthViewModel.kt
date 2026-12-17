@@ -210,7 +210,13 @@ class AuthViewModel(
                     ""
                 }
                 UnlockResult.LockedOut -> "Too many wrong screen lock attempts. Try again later"
-                UnlockResult.Failed -> "Unlock the device and try again"
+                UnlockResult.Failed -> {
+                    val status = withContext(Dispatch.background) { vault.status() }
+                    if (status is Vault.Status.Unsupported) {
+                        onEvent(AuthEvent.Reroute)
+                        ""
+                    } else "Unlock the device and try again"
+                }
             }
             _unlockState.update { it.copy(isAuthenticating = false, errorMessage = error) }
         }
