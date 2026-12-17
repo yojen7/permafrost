@@ -11,6 +11,7 @@ import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.State
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
+import io.github.yojen7.permafrost.core.storage.InputEnvironmentBaseline
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.storage.Vault.SetupResult
 import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
@@ -21,6 +22,10 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** The shortest app password setup takes, for every one of the three. */
 const val MIN_PASSWORD_LENGTH = 8
+
+internal const val INPUT_ENVIRONMENT_WARNING =
+    "The keyboard or accessibility services changed, or could not be verified. " +
+        "They may read your password. Check the system settings before entering it."
 
 /**
  * What is wrong with the passwords typed at setup, or null. [decoy] and [duress] are null when not
@@ -63,18 +68,30 @@ fun setupPasswordError(
  * @param loadWallets loads the wallet list of the session just opened; false when it can't
  * @param onEvent where the screen goes next, called on the main thread
  */
-class AuthViewModel(
+class AuthViewModel internal constructor(
     private val vault: Vault,
     private val loadWallets: suspend () -> Boolean,
     private val scope: Scope,
+    private val inputEnvironment: InputEnvironmentBaseline?,
     private val onEvent: (AuthEvent) -> Unit,
 ) {
+    internal constructor(
+        vault: Vault,
+        loadWallets: suspend () -> Boolean,
+        scope: Scope,
+        onEvent: (AuthEvent) -> Unit,
+    ) : this(vault, loadWallets, scope, null, onEvent)
+
     constructor(context: Context, scope: Scope, onEvent: (AuthEvent) -> Unit) : this(
         AppVault.get(context),
         Wallet.getInstance(context.applicationContext)::loadWalletList,
         scope,
+        InputEnvironmentBaseline.from(context),
         onEvent,
     )
+
+    private val setupInputSnapshot = inputEnvironment?.capture()
+    private var inputCheck: io.github.yojen7.permafrost.core.run.Job? = null
 
     // ========== UI State ==========
 
@@ -83,6 +100,7 @@ class AuthViewModel(
         val isAuthenticating: Boolean = false,
         val walletDamaged: Boolean = false,
         val confirmDelete: Boolean = false,
+        val inputWarning: String = "",
     )
 
     /** Setup: a warning to confirm, then the passwords. */
@@ -96,10 +114,21 @@ class AuthViewModel(
         val isProcessing: Boolean = false
     )
 
-    private val _unlockState = State(UnlockUiState())
+    private val _unlockState = State(UnlockUiState(
+        inputWarning = if (inputEnvironment == null) "" else INPUT_ENVIRONMENT_WARNING))
     val unlockState: ReadState<UnlockUiState> = _unlockState
     private var damagedSession: VaultSession? = null
     private var recoveryJob: io.github.yojen7.permafrost.core.run.Job? = null
+
+    fun refreshInputEnvironmentWarning() {
+        val baseline = inputEnvironment ?: return
+        inputCheck?.cancel()
+        _unlockState.update { it.copy(inputWarning = INPUT_ENVIRONMENT_WARNING) }
+        inputCheck = scope.launch {
+            val changed = withContext(Dispatch.background) { baseline.changed() }
+            _unlockState.update { it.copy(inputWarning = if (changed) INPUT_ENVIRONMENT_WARNING else "") }
+        }
+    }
 
     fun requestDamagedWalletDeletion() {
         if (_unlockState.value.walletDamaged) _unlockState.update { it.copy(confirmDelete = true) }
@@ -242,9 +271,9 @@ class AuthViewModel(
                     if (damaged) {
                         damagedSession = result.session
                         handedToUi = true
-                        _unlockState.value = UnlockUiState(
+                        _unlockState.value = _unlockState.value.copy(
                             errorMessage = "This vault's wallet record is damaged. Delete it to restore from your paper seed.",
-                            walletDamaged = true)
+                            isAuthenticating = false, walletDamaged = true, confirmDelete = false)
                         return@launch
                     }
                     "Failed to load wallets"
@@ -363,6 +392,8 @@ class AuthViewModel(
             val result = withContext(Dispatch.background) {
                 vault.setUp(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }, generation).also { r ->
                     if (r is SetupResult.Done) opened.set(r.session)
+                    if (r is SetupResult.Done || r == SetupResult.Interrupted)
+                        inputEnvironment?.record(setupInputSnapshot)
                 }
             }
             val message = when (result) {

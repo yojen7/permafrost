@@ -60,6 +60,11 @@ class UnlockScreen(
         }, 0)
         val busy = page.findViewById<View>(R.id.unlock_busy)
         val error = page.findViewById<TextView>(R.id.unlock_error)
+        val inputWarning = TextView(context).apply {
+            setTextAppearance(R.style.TextAppearance_Permafrost_Body)
+            visibility = View.GONE
+        }
+        form.addView(inputWarning, 0)
         val recover = Button(context).apply {
             visibility = View.GONE
             setOnClickListener {
@@ -79,6 +84,8 @@ class UnlockScreen(
                 form.visibility = if (state.isAuthenticating) View.GONE else View.VISIBLE
                 busy.visibility = if (state.isAuthenticating) View.VISIBLE else View.GONE
                 error.showMessage(state.errorMessage)
+                inputWarning.text = state.inputWarning
+                inputWarning.visibility = if (state.inputWarning.isEmpty()) View.GONE else View.VISIBLE
                 password.visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 page.findViewById<View>(R.id.unlock_button).visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 recover.visibility = if (state.walletDamaged) View.VISIBLE else View.GONE
@@ -94,7 +101,10 @@ class UnlockScreen(
      * lock an open session (the scanner never asks). Only once the app is in the foreground: a lock
      * by Home brings this screen up in the background, and the dialog must not pull the app forward.
      */
-    override fun onResume() = activity.askForCamera(model)
+    override fun onResume() {
+        model.refreshInputEnvironmentWarning()
+        activity.askForCamera(model)
+    }
 
     override fun onPause() = model.closeRecovery()
 
