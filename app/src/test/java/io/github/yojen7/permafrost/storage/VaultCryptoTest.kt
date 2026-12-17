@@ -92,6 +92,10 @@ class VaultCryptoTest {
         val buf = java.nio.ByteBuffer.wrap(bytes)
         buf.putInt(5, io.github.yojen7.permafrost.core.storage.Vault.PBKDF2_ITERATIONS)
         assertArrayEquals(bytes, VaultFile.parse(bytes)!!.toBytes())
+        buf.putInt(5, VaultFile.MAX_READ_ITERATIONS)
+        assertArrayEquals(bytes, VaultFile.parse(bytes)!!.toBytes())
+        buf.putInt(5, VaultFile.MAX_READ_ITERATIONS + 1)
+        assertNull(VaultFile.parse(bytes))
         buf.putInt(5, Int.MAX_VALUE)
         assertNull(VaultFile.parse(bytes))
     }

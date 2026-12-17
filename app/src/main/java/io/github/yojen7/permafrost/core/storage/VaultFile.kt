@@ -25,6 +25,7 @@ import java.security.MessageDigest
  * app passwords since the last main unlock. The original slot encoding and AAD stay fixed.
  * A legacy key leaves the counter editable. A tag detects edits but cannot detect replay of a
  * previously authenticated header with its tag.
+ * Readers accept 1 through 2,000,000 PBKDF2 iterations, independently of the creation default.
  */
 internal class VaultFile(
     val iterations: Int,
@@ -34,7 +35,7 @@ internal class VaultFile(
 ) {
     init {
         require(salt.size == SALT_SIZE && slots.size == SLOTS && slots.all { it.size == SLOT_SIZE })
-        require(failures in 0..255 && iterations in 1..Vault.PBKDF2_ITERATIONS)
+        require(failures in 0..255 && iterations in 1..MAX_READ_ITERATIONS)
     }
 
     fun slot(index: Int): ByteArray = slots[index]
@@ -73,6 +74,7 @@ internal class VaultFile(
         private val MAGIC = "PFV1".toByteArray(Charsets.US_ASCII)
         private const val VERSION: Byte = 1
         const val SALT_SIZE = 32
+        const val MAX_READ_ITERATIONS = 2_000_000
         const val SLOTS = 3
         const val HEADER_SIZE = 4 + 1 + 4 + SALT_SIZE + 1
 
@@ -103,7 +105,7 @@ internal class VaultFile(
             val magic = ByteArray(4).also { buf.get(it) }
             if (!magic.contentEquals(MAGIC) || buf.get() != VERSION) return null
             val iterations = buf.getInt()
-            if (iterations !in 1..Vault.PBKDF2_ITERATIONS) return null
+            if (iterations !in 1..MAX_READ_ITERATIONS) return null
             val salt = ByteArray(SALT_SIZE).also { buf.get(it) }
             val failures = buf.get().toInt() and 0xFF
             val slots = List(SLOTS) { ByteArray(SLOT_SIZE).also { buf.get(it) } }
