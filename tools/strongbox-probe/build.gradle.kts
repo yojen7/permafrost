@@ -18,6 +18,11 @@ plugins {
     id("com.android.application") version "9.5.3"
 }
 
+val sharedDeviceKeySpec = tasks.register<Sync>("copyDeviceKeySpec") {
+    from("../../app/src/main/java/io/github/yojen7/permafrost/core/storage/DeviceKeySpec.kt")
+    into(layout.buildDirectory.dir("generated/deviceKeySpec"))
+}
+
 android {
     namespace = "io.github.yojen7.permafrost.probe"
     // Same compile SDK as the app (Android 37.1).
@@ -34,6 +39,8 @@ android {
         versionCode = 1
         versionName = "0.0.1"
     }
+
+    sourceSets.getByName("main").java.srcDir(sharedDeviceKeySpec)
 
     dependenciesInfo {
         includeInApk = false

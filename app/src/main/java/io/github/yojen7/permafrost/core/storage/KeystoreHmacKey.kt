@@ -22,17 +22,8 @@ internal object KeystoreHmacKey {
     private const val COUNTER = "permafrost.counter.v2"
     private const val KEYSTORE = "AndroidKeyStore"
 
-    /** The key's spec, without its placement. */
-    private fun spec(): KeyGenParameterSpec.Builder =
-        KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
-            .setKeySize(256)
-            .setUserAuthenticationRequired(true)
-            // 0 seconds: an authentication for every operation, and by the device credential only
-            .setUserAuthenticationParameters(0, KeyProperties.AUTH_DEVICE_CREDENTIAL)
-            .setUnlockedDeviceRequired(true)
-
     fun generate(strongBox: Boolean): SecretKey {
-        val device = generate(spec().setIsStrongBoxBacked(strongBox).build())
+        val device = generate(deviceKeySpec(ALIAS, strongBox))
         // The counter key never processes a password. The credential-bound key stays single-use.
         generate(KeyGenParameterSpec.Builder(COUNTER, KeyProperties.PURPOSE_SIGN)
             .setKeySize(256)

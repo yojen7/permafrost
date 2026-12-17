@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
+import io.github.yojen7.permafrost.core.storage.deviceKeySpec
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
@@ -132,13 +133,7 @@ class Probe(
         step(2, "HMAC-SHA256 key, 256 bits, PURPOSE_SIGN, $placement") {
             detail("setIsStrongBoxBacked($strongBox), setUserAuthenticationRequired(true),")
             detail("setUserAuthenticationParameters(0, AUTH_DEVICE_CREDENTIAL), setUnlockedDeviceRequired(true)")
-            val spec = KeyGenParameterSpec.Builder(HMAC_ALIAS, KeyProperties.PURPOSE_SIGN)
-                .setKeySize(256)
-                .setIsStrongBoxBacked(strongBox)
-                .setUserAuthenticationRequired(true)
-                .setUserAuthenticationParameters(0, KeyProperties.AUTH_DEVICE_CREDENTIAL)
-                .setUnlockedDeviceRequired(true)
-                .build()
+            val spec = deviceKeySpec(HMAC_ALIAS, strongBox)
             val (key, result) = generate(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, spec)
             hmac = key
             result
