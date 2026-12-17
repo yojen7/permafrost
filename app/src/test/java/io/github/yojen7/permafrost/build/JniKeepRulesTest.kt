@@ -33,7 +33,7 @@ class JniKeepRulesTest {
 
         val gradle = File("build.gradle.kts").readText(Charsets.UTF_8)
         assertTrue(gradle, gradle.contains("tasks.register<VerifyReleaseJniMethods>(\"verifyReleaseJniMethods\")"))
-        assertTrue(gradle, gradle.contains("dependsOn(\"packageRelease\")"))
+        assertTrue(gradle, gradle.contains("apk.set(checkedPayload)"))
         assertTrue(gradle, gradle.contains("dependsOn(verifyReleaseJniMethods)"))
         val task = File("../buildSrc/src/main/java/io/github/yojen7/permafrost/build/VerifyReleaseJniMethods.java")
             .readText(Charsets.UTF_8)

@@ -1,3 +1,4 @@
+import io.github.yojen7.permafrost.build.CheckSignedPayload
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
 import io.github.yojen7.permafrost.build.VerifyReleaseJniMethods
 import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
@@ -167,6 +168,10 @@ android {
 
     // bitcoin-kmp's Kotlin is absorbed and compiled with the app (ABSORBED.md).
     sourceSets {
+        // Exercise the same pure Java checks as buildSrc without adding Gradle to the test classpath.
+        getByName("test").java.srcDir(
+            rootProject.file("buildSrc/src/main/java/io/github/yojen7/permafrost/build/checks"),
+        )
         getByName("main") {
             java.srcDir("src/secp256k1/java")
             kotlin.srcDir("src/secp256k1/java")
@@ -368,24 +373,6 @@ dependencies {
     testImplementation(libs.json)
 }
 
-// Release signing stays empty at configuration time when neither keystore.properties nor
-// KEYSTORE_PATH is set, so a unit-test run still configures. The package itself refuses an
-// incomplete store: a missing file or a blank password, alias, or key password.
-val releaseStoreFile = android.signingConfigs.getByName("release").storeFile
-val releaseStorePassword = android.signingConfigs.getByName("release").storePassword
-val releaseKeyAlias = android.signingConfigs.getByName("release").keyAlias
-val releaseKeyPassword = android.signingConfigs.getByName("release").keyPassword
-tasks.configureEach {
-    if (name == "packageRelease" || name == "assembleRelease") {
-        doFirst(ReleaseSigningAction(
-            releaseStoreFile?.absolutePath ?: "",
-            releaseStorePassword ?: "",
-            releaseKeyAlias ?: "",
-            releaseKeyPassword ?: "",
-        ))
-    }
-}
-
 val reviewedBlobFile = layout.projectDirectory.file("src/bitcoin-kmp-reviewed-blobs.txt")
 val reviewedBlobRows = providers.fileContents(reviewedBlobFile).asText.map { text ->
     text.split('\n').map { it.trim().substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { line ->
@@ -407,60 +394,93 @@ val verifyReviewedBlobs = tasks.register<VerifyReviewedBlobs>("verifyReviewedBlo
 val nativePin = layout.projectDirectory.file("src/secp256k1/libsecp256k1-jni.sha256")
 val gnuBuildId = layout.projectDirectory.file("gnu-build-id.py")
 
-fun registerPackagedNativePin(variant: String, abis: List<String>) {
-    val cap = variant.replaceFirstChar { it.uppercaseChar() }
-    val apkDir = layout.buildDirectory.dir("outputs/apk/$variant")
-    val verify = tasks.register<Exec>("verify${cap}NativeLibrary") {
-        dependsOn("package$cap")
-        inputs.file(nativePin)
-        inputs.file(gnuBuildId)
-        inputs.dir(apkDir)
-        executable = "python3"
-        args(
-            listOf(
-                "-I",
-                gnuBuildId.asFile.absolutePath,
-                "check",
-                apkDir.get().asFile.absolutePath,
-                nativePin.asFile.absolutePath,
-            ) + abis,
-        )
+// Use AGP producer outputs, before any signed artifact can be written. Only the stripped
+// libraries and the shrunk dex belong here. Duplicate entries fail instead of shadowing.
+val stageReleasePayload = tasks.register<Zip>("stageReleasePayload") {
+    destinationDirectory.set(layout.buildDirectory.dir("verification"))
+    archiveFileName.set("release-payload.zip")
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    includeEmptyDirs = false
+    from(tasks.named { it == "stripReleaseDebugSymbols" }) {
+        include("**/*.so")
+        eachFile { path = "lib/${file.parentFile.name}/$name" }
     }
-    tasks.matching { it.name == "assemble$cap" }.configureEach {
-        dependsOn(verify)
+    from(tasks.named { it == "minifyReleaseWithR8" }) {
+        include("**/classes*.dex")
+        eachFile { path = name }
     }
 }
+val checkedPayload = stageReleasePayload.flatMap { it.archiveFile }
+val releaseApk = layout.buildDirectory.file("outputs/apk/release/${base.archivesName.get()}-release.apk")
+val releaseBundle = layout.buildDirectory.file("outputs/bundle/release/${base.archivesName.get()}-release.aab")
+val debugApk = layout.buildDirectory.file("outputs/apk/debug/${base.archivesName.get()}-debug.apk")
 
-registerPackagedNativePin("release", listOf("arm64-v8a"))
-registerPackagedNativePin("debug", listOf("arm64-v8a", "x86_64"))
+fun registerNativePin(cap: String, archive: Provider<RegularFile>, abis: List<String>) =
+    tasks.register<Exec>("verify${cap}NativeLibrary") {
+        inputs.files(nativePin, gnuBuildId, archive)
+        executable = "python3"
+        args(listOf("-I", gnuBuildId.asFile.absolutePath, "check",
+            archive.get().asFile.absolutePath, nativePin.asFile.absolutePath) + abis)
+    }
+
+val verifyReleaseNativeLibrary = registerNativePin("Release", checkedPayload, listOf("arm64-v8a"))
+val verifyDebugNativeLibrary = registerNativePin("Debug", debugApk, listOf("arm64-v8a", "x86_64"))
+verifyDebugNativeLibrary.configure { dependsOn("packageDebug") }
+
 val toolchainDigests = layout.projectDirectory.file("toolchain-digests.sha256")
 val verifyToolchainDigests = tasks.register<VerifyToolchainDigests>("verifyToolchainDigests") {
     pin.set(toolchainDigests)
 }
-tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.configureEach {
-    dependsOn(verifyReviewedBlobs)
-    dependsOn(verifyToolchainDigests)
-}
-// F-047. assembleRelease packages the APK, then this task fails if R8 dropped a native
-// method of Secp256k1CFunctions. Debug unit tests do not build the release APK.
 val verifyReleaseJniMethods = tasks.register<VerifyReleaseJniMethods>("verifyReleaseJniMethods") {
-    dependsOn("packageRelease")
-    apk.set(layout.buildDirectory.file("outputs/apk/release/Permafrost-${android.defaultConfig.versionName}-release.apk"))
+    apk.set(checkedPayload)
     jniSource.set(layout.projectDirectory.file("src/secp256k1/java/io/github/yojen7/permafrost/secp256k1/Secp256k1CFunctions.java"))
-}
-tasks.matching { it.name == "assembleRelease" }.configureEach {
-    dependsOn(verifyReleaseJniMethods)
 }
 if (!rootProject.file("gradle.properties").readText().contains("org.gradle.java.installations.auto-download=false")) {
     throw GradleException("org.gradle.java.installations.auto-download must be false")
 }
-
 tasks.register<VerifyReleaseProvenance>("verifyReleaseProvenance") {
     repo.set(rootProject.layout.projectDirectory)
     stampedCommit.set(releaseProvenance.first)
     stampedDate.set(releaseProvenance.second)
     stampedTree.set(releaseProvenance.third)
 }
-tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.configureEach {
+
+// Remove only the current variant outputs so a failed release cannot leave a stale signed file.
+val clearReleaseOutputs = tasks.register<Delete>("clearReleaseOutputs") {
+    delete(releaseApk, releaseBundle)
+}
+tasks.matching { it.name in setOf("verifyReleaseProvenance", "verifyReviewedBlobs",
+    "verifyToolchainDigests", "verifyReleaseNativeLibrary", "verifyReleaseJniMethods") }.configureEach {
+    mustRunAfter(clearReleaseOutputs)
+}
+
+val verifyRelease = tasks.register("verifyRelease") {
+    dependsOn(clearReleaseOutputs)
     dependsOn("verifyReleaseProvenance")
+    dependsOn(verifyReviewedBlobs)
+    dependsOn(verifyToolchainDigests)
+    dependsOn(verifyReleaseNativeLibrary)
+    dependsOn(verifyReleaseJniMethods)
+    val signing = android.signingConfigs.getByName("release")
+    doFirst(ReleaseSigningAction(
+        signing.storeFile?.absolutePath.orEmpty(), signing.storePassword.orEmpty(),
+        signing.keyAlias.orEmpty(), signing.keyPassword.orEmpty(),
+    ))
+}
+
+tasks.configureEach {
+    when (name) {
+        "packageRelease", "signReleaseBundle" -> {
+            dependsOn(verifyRelease)
+            inputs.file(checkedPayload)
+            val output = if (name == "packageRelease") releaseApk else releaseBundle
+            doLast(CheckSignedPayload(checkedPayload.get().asFile, output.get().asFile))
+        }
+        "assembleRelease", "bundleRelease", "packageReleaseBundle", "installRelease" ->
+            dependsOn(verifyRelease)
+        "assembleDebug" -> {
+            dependsOn(verifyDebugNativeLibrary, verifyReviewedBlobs)
+            dependsOn(verifyToolchainDigests)
+        }
+    }
 }

@@ -1,5 +1,11 @@
 package io.github.yojen7.permafrost.build
 
+import io.github.yojen7.permafrost.build.checks.ReleasePayload
+import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -50,29 +56,62 @@ class ReleaseBuildGuardsTest {
     }
 
     @Test
-    fun assembleReleaseChecksThePackagedLibraryTheReviewedBlobsAndTheKeystore() {
-        val gradle = File("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue(gradle.contains("""name == "packageRelease" || name == "assembleRelease""""))
-        assertTrue(gradle.contains("doFirst(ReleaseSigningAction("))
-        assertTrue(gradle.contains("releaseStoreFile?.absolutePath ?: \"\""))
-        assertTrue(gradle.contains("releaseStorePassword ?: \"\""))
-        assertTrue(gradle.contains("releaseKeyAlias ?: \"\""))
-        assertTrue(gradle.contains("releaseKeyPassword ?: \"\""))
-        val signing = File("../buildSrc/src/main/java/io/github/yojen7/permafrost/build/ReleaseSigningAction.java")
-            .readText(Charsets.UTF_8)
-        assertTrue(signing.contains("""if (storePath.isEmpty() || !new File(storePath).isFile()) missing.add("storeFile")"""))
-        assertTrue(signing.contains("""if (storePassword.isEmpty()) missing.add("storePassword")"""))
-        assertTrue(signing.contains("""if (keyAlias.isEmpty()) missing.add("keyAlias")"""))
-        assertTrue(signing.contains("""if (keyPassword.isEmpty()) missing.add("keyPassword")"""))
-        assertTrue(gradle.contains("dependsOn(\"package" + "\$" + "cap\")"))
-        assertTrue(gradle.contains("""registerPackagedNativePin("release", listOf("arm64-v8a"))"""))
-        assertTrue(gradle.contains("""registerPackagedNativePin("debug", listOf("arm64-v8a", "x86_64"))"""))
-        assertTrue(gradle.contains("verify${'$'}{cap}NativeLibrary"))
-        assertTrue(gradle.contains("verifyReviewedBlobs"))
-        assertTrue(gradle.contains("gnu-build-id.py"))
-        assertTrue(gradle.contains(""""check""""))
-        assertTrue(gradle.contains("""dependsOn(verifyReviewedBlobs)"""))
-        assertTrue(gradle.contains("""dependsOn(verify)"""))
+    fun allReleaseProducersRequireVerificationBeforeSigning() {
+        val gradle = File("build.gradle.kts").readText()
+        val gate = gradle.substringAfter("val verifyRelease = tasks.register(").substringBefore("\n}")
+        for (guard in listOf("clearReleaseOutputs", "verifyReleaseProvenance", "verifyReviewedBlobs", "verifyToolchainDigests",
+                "verifyReleaseNativeLibrary", "verifyReleaseJniMethods", "ReleaseSigningAction(")) {
+            assertTrue(guard, gate.contains(guard))
+        }
+        val routes = gradle.substringAfterLast("when (name) {")
+        val lines = routes.lines()
+        for (name in listOf("packageRelease", "signReleaseBundle", "packageReleaseBundle",
+                "bundleRelease", "installRelease", "assembleRelease")) {
+            val branch = lines.indexOfFirst { line ->
+                line.contains("->") && line.substringBefore("->").contains("\"$name\"")
+            }
+            assertTrue("No task branch for $name", branch >= 0)
+            val edge = lines.drop(branch).joinToString("\n").substringAfter("->")
+                .trimStart().removePrefix("{").trimStart()
+            assertTrue(name, edge.startsWith("dependsOn(verifyRelease)"))
+        }
+        assertTrue(routes.contains("doLast(CheckSignedPayload("))
+        assertTrue(gradle.contains("registerNativePin(\"Release\", checkedPayload"))
+        assertTrue(gradle.contains("apk.set(checkedPayload)"))
+        assertTrue(gradle.contains("stripReleaseDebugSymbols"))
+        assertTrue(gradle.contains("minifyReleaseWithR8"))
+        assertTrue(!gradle.substringAfter("tasks.withType<Test>").substringBefore("\n}").contains("verifyRelease"))
+    }
+
+    @Test
+    fun signedOutputsMustMatchTheCheckedDexAndNativeLibrary() {
+        val dir = kotlin.io.path.createTempDirectory("payload").toFile()
+        fun archive(name: String, dex: Int, lib: Int): File {
+            val file = File(dir, name)
+            val bundle = name.endsWith(".aab")
+            ZipOutputStream(file.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry(if (bundle) "base/dex/classes.dex" else "classes.dex"))
+                zip.write(dex)
+                zip.putNextEntry(ZipEntry((if (bundle) "base/" else "") + "lib/arm64-v8a/libsecp256k1-jni.so"))
+                zip.write(lib)
+            }
+            return file
+        }
+        try {
+            val checked = archive("checked.zip", 1, 2)
+            for (name in listOf("release.apk", "release.aab")) {
+                val output = archive(name, 1, 2)
+                ReleasePayload.verify(checked, output)
+                assertTrue(output.isFile)
+                for ((dex, lib) in listOf(0 to 2, 1 to 0)) {
+                    archive(name, dex, lib)
+                    assertThrows(IOException::class.java) { ReleasePayload.verify(checked, output) }
+                    assertFalse(output.exists())
+                }
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     private fun pythonId(elf: ByteArray): String {
