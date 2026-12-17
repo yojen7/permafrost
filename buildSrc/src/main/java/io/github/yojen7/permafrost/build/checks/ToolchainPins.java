@@ -15,6 +15,12 @@ import java.util.regex.Pattern;
 public final class ToolchainPins {
     private ToolchainPins() {}
 
+    public static void requireOfflineJdk(String property, String systemOverride) {
+        if (!"false".equals(property) || (systemOverride != null && !"false".equals(systemOverride))) {
+            throw new IllegalArgumentException("org.gradle.java.installations.auto-download must be false");
+        }
+    }
+
     public static void verify(File pin, Map<String, File> tools) throws IOException {
         Map<String, String> expected = new HashMap<>();
         for (String raw : Files.readAllLines(pin.toPath())) {

@@ -71,6 +71,16 @@ class ToolchainDigestTest {
     }
 
     @Test
+    fun rejectJdkDownloadOverrides() {
+        ToolchainPins.requireOfflineJdk("false", null)
+        ToolchainPins.requireOfflineJdk("false", "false")
+        for (value in listOf(null, "true", "", "false # comment")) {
+            assertThrows(IllegalArgumentException::class.java) { ToolchainPins.requireOfflineJdk(value, null) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { ToolchainPins.requireOfflineJdk("false", "true") }
+    }
+
+    @Test
     fun theBuildCannotDownloadAJdkOrAskFoojayForOne() {
         val properties = File("../gradle.properties").readText()
         val settings = File("../settings.gradle.kts").readText()

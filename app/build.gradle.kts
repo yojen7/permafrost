@@ -5,6 +5,7 @@ import io.github.yojen7.permafrost.build.VerifyReleaseJniMethods
 import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
 import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
 import io.github.yojen7.permafrost.build.VerifyToolchainDigests
+import io.github.yojen7.permafrost.build.checks.ToolchainPins
 import com.android.build.api.variant.BuildConfigField
 import java.io.FileInputStream
 import java.util.Properties
@@ -391,9 +392,11 @@ val verifyReleaseJniMethods = tasks.register<VerifyReleaseJniMethods>("verifyRel
     apk.set(checkedPayload)
     jniSource.set(layout.projectDirectory.file("src/secp256k1/java/io/github/yojen7/permafrost/secp256k1/Secp256k1CFunctions.java"))
 }
-if (!rootProject.file("gradle.properties").readText().contains("org.gradle.java.installations.auto-download=false")) {
-    throw GradleException("org.gradle.java.installations.auto-download must be false")
-}
+val autoDownload = "org.gradle.java.installations.auto-download"
+ToolchainPins.requireOfflineJdk(
+    providers.gradleProperty(autoDownload).orNull,
+    providers.systemProperty(autoDownload).orNull,
+)
 tasks.register<VerifyReleaseProvenance>("verifyReleaseProvenance") {
     repo.set(rootProject.layout.projectDirectory)
     stampedCommit.set(releaseCommit)
