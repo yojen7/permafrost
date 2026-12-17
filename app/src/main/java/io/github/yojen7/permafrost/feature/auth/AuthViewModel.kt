@@ -80,7 +80,9 @@ class AuthViewModel(
 
     data class UnlockUiState(
         val errorMessage: String = "",
-        val isAuthenticating: Boolean = false
+        val isAuthenticating: Boolean = false,
+        val walletDamaged: Boolean = false,
+        val confirmDelete: Boolean = false,
     )
 
     /** Setup: a warning to confirm, then the passwords. */
@@ -96,6 +98,41 @@ class AuthViewModel(
 
     private val _unlockState = State(UnlockUiState())
     val unlockState: ReadState<UnlockUiState> = _unlockState
+    private var damagedSession: VaultSession? = null
+
+    fun requestDamagedWalletDeletion() {
+        if (_unlockState.value.walletDamaged) _unlockState.update { it.copy(confirmDelete = true) }
+    }
+
+    fun cancelDamagedWalletDeletion() {
+        _unlockState.update { it.copy(confirmDelete = false) }
+    }
+
+    /** Deletes only the record in the session that failed to load, after a separate confirmation. */
+    fun deleteDamagedWalletConfirmed() {
+        if (!_unlockState.value.confirmDelete || _unlockState.value.isAuthenticating) return
+        val damaged = damagedSession ?: return
+        _unlockState.update { it.copy(isAuthenticating = true, confirmDelete = false) }
+        scope.launch {
+            val deleted = withContext(Dispatch.background) {
+                vault.sessions.current() === damaged && damaged.isOpen && damaged.deleteWallet()
+            }
+            if (deleted && withContext(Dispatch.background) { loadWallets() }) {
+                damagedSession = null
+                _unlockState.value = UnlockUiState()
+                onEvent(AuthEvent.UnlockSuccess)
+            } else {
+                _unlockState.update { it.copy(isAuthenticating = false,
+                    errorMessage = "Could not delete the wallet record. Unlock and try again.") }
+            }
+        }
+    }
+
+    /** A recovery page never leaves its open keys behind when it is removed. */
+    fun closeRecovery() {
+        damagedSession?.let(vault.sessions::close)
+        damagedSession = null
+    }
 
     private val _setupState = State(SetupUiState())
     val setupState: ReadState<SetupUiState> = _setupState
@@ -143,6 +180,10 @@ class AuthViewModel(
 
     /** Unlock with [typed], a copy of what is in the password field; it is zeroed. */
     fun unlockWithPassword(typed: CharArray) {
+        if (_unlockState.value.walletDamaged) {
+            typed.fill('\u0000')
+            return
+        }
         if (_unlockState.value.isAuthenticating) {
             typed.fill('\u0000')
             return
@@ -186,6 +227,17 @@ class AuthViewModel(
                     if (withContext(Dispatch.background) { loadWallets() }) {
                         handedToUi = true
                         onEvent(AuthEvent.UnlockSuccess)
+                        return@launch
+                    }
+                    val damaged = withContext(Dispatch.background) {
+                        result.session.isOpen && result.session.hasWallet() && result.session.metadata() == null
+                    }
+                    if (damaged) {
+                        damagedSession = result.session
+                        handedToUi = true
+                        _unlockState.value = UnlockUiState(
+                            errorMessage = "This vault's wallet record is damaged. Delete it to restore from your paper seed.",
+                            walletDamaged = true)
                         return@launch
                     }
                     "Failed to load wallets"

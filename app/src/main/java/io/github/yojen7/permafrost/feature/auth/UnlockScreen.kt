@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.feature.auth
 import android.app.Activity
 import android.content.Context
 import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
@@ -59,11 +60,30 @@ class UnlockScreen(
         }, 0)
         val busy = page.findViewById<View>(R.id.unlock_busy)
         val error = page.findViewById<TextView>(R.id.unlock_error)
+        val recover = Button(context).apply {
+            visibility = View.GONE
+            setOnClickListener {
+                if (model.unlockState.value.confirmDelete) model.deleteDamagedWalletConfirmed()
+                else model.requestDamagedWalletDeletion()
+            }
+        }
+        val cancelDelete = Button(context).apply {
+            setText(android.R.string.cancel)
+            visibility = View.GONE
+            setOnClickListener { model.cancelDamagedWalletDeletion() }
+        }
+        form.addView(recover)
+        form.addView(cancelDelete)
         scope.launch {
             model.unlockState.collect { state ->
                 form.visibility = if (state.isAuthenticating) View.GONE else View.VISIBLE
                 busy.visibility = if (state.isAuthenticating) View.VISIBLE else View.GONE
                 error.showMessage(state.errorMessage)
+                password.visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
+                page.findViewById<View>(R.id.unlock_button).visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
+                recover.visibility = if (state.walletDamaged) View.VISIBLE else View.GONE
+                recover.text = if (state.confirmDelete) "Confirm delete wallet" else "Delete wallet"
+                cancelDelete.visibility = if (state.confirmDelete) View.VISIBLE else View.GONE
             }
         }
         return page
@@ -76,5 +96,8 @@ class UnlockScreen(
      */
     override fun onResume() = activity.askForCamera(model)
 
-    override fun onRemoved() = scope.cancel()
+    override fun onRemoved() {
+        model.closeRecovery()
+        scope.cancel()
+    }
 }
