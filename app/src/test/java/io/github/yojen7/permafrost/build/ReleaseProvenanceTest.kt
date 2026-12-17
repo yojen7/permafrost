@@ -18,7 +18,7 @@ class ReleaseProvenanceTest {
         assertTrue(ReleaseTree.treeIsClean(" M settings.gradle.kts\n", head, adapted, emptySet()))
         assertTrue(ReleaseTree.treeIsClean(" M gradlew\n M settings.gradle.kts\n", head, adapted, mode))
         assertTrue(ReleaseTree.treeIsClean(" M gradlew\n", head, head, mode))
-        assertTrue(ReleaseTree.treeIsClean(" M gradlew\n?? app/.cxx/RelWithDebInfo/arm64-v8a/build.ninja\n", head, head, mode))
+        assertFalse(ReleaseTree.treeIsClean(" M gradlew\n?? app/.cxx/RelWithDebInfo/arm64-v8a/build.ninja\n", head, head, mode))
         assertFalse(ReleaseTree.treeIsClean(" M gradlew\n", head, head, emptySet()))
         assertFalse(ReleaseTree.treeIsClean(" M settings.gradle.kts\n?? extra.txt\n", head, adapted, mode))
         assertFalse(ReleaseTree.treeIsClean(" M settings.gradle.kts\n", head, adapted.replace("pluginManagement", "plugins"), mode))

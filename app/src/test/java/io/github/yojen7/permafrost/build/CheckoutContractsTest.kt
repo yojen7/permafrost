@@ -27,4 +27,12 @@ class CheckoutContractsTest {
         val attrs = git("-c", "core.autocrlf=true", "check-attr", "text", "--", *paths.map { "app/$it" }.toTypedArray())
         assertEquals(paths.map { "app/$it: text: unset" }, attrs)
     }
+
+    @Test fun ignoreOnlyNativeOutputDirectories() {
+        git("init", "--quiet")
+        File("../.gitignore").copyTo(checkout.root.resolve(".gitignore"))
+        val ignored = listOf("app/.cxx/fixture", "app/.externalNativeBuild/fixture")
+        assertEquals(ignored, git("check-ignore", "--no-index", "--", *ignored.toTypedArray(),
+            "app/.cxx-other/fixture", "app/src/.cxx/fixture"))
+    }
 }

@@ -21,8 +21,7 @@ import java.util.Set;
 
 /**
  * Re-reads git at execution. Configuration can be restored from cache; this task always runs.
- * app/.cxx and app/.externalNativeBuild are this build's own native output, so an untracked
- * file there is not a dirty source tree. Any other untracked path still fails.
+ * Git ignores generated native outputs. Reject any untracked file it reports.
  */
 public abstract class VerifyReleaseProvenance extends DefaultTask {
     @Internal

@@ -18,20 +18,11 @@ public final class ReleaseTree {
                 if (!settingsMatch) return false;
             } else if (line.equals(" M gradlew")) {
                 if (!modeOnlyPaths.contains("gradlew")) return false;
-            } else if (isNativeBuildOutput(line)) {
-                continue;
             } else {
                 return false;
             }
         }
         return true;
-    }
-
-    static boolean isNativeBuildOutput(String line) {
-        if (!line.startsWith("?? ")) return false;
-        String path = line.substring(3);
-        return path.equals("app/.cxx") || path.startsWith("app/.cxx/")
-                || path.equals("app/.externalNativeBuild") || path.startsWith("app/.externalNativeBuild/");
     }
 
     private static String trimEndNewlines(String text) {
