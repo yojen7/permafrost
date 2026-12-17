@@ -1,3 +1,4 @@
+import io.github.yojen7.permafrost.build.VerifyNativeLibrary
 import io.github.yojen7.permafrost.build.CheckSignedPayload
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
 import io.github.yojen7.permafrost.build.VerifyReleaseJniMethods
@@ -392,7 +393,6 @@ val verifyReviewedBlobs = tasks.register<VerifyReviewedBlobs>("verifyReviewedBlo
 }
 
 val nativePin = layout.projectDirectory.file("src/secp256k1/libsecp256k1-jni.sha256")
-val gnuBuildId = layout.projectDirectory.file("gnu-build-id.py")
 
 // Use AGP producer outputs, before any signed artifact can be written. Only the stripped
 // libraries and the shrunk dex belong here. Duplicate entries fail instead of shadowing.
@@ -415,12 +415,11 @@ val releaseApk = layout.buildDirectory.file("outputs/apk/release/${base.archives
 val releaseBundle = layout.buildDirectory.file("outputs/bundle/release/${base.archivesName.get()}-release.aab")
 val debugApk = layout.buildDirectory.file("outputs/apk/debug/${base.archivesName.get()}-debug.apk")
 
-fun registerNativePin(cap: String, archive: Provider<RegularFile>, abis: List<String>) =
-    tasks.register<Exec>("verify${cap}NativeLibrary") {
-        inputs.files(nativePin, gnuBuildId, archive)
-        executable = "python3"
-        args(listOf("-I", gnuBuildId.asFile.absolutePath, "check",
-            archive.get().asFile.absolutePath, nativePin.asFile.absolutePath) + abis)
+fun registerNativePin(cap: String, payload: Provider<RegularFile>, expectedAbis: List<String>) =
+    tasks.register<VerifyNativeLibrary>("verify${cap}NativeLibrary") {
+        archive.set(payload)
+        pin.set(nativePin)
+        abis.set(expectedAbis)
     }
 
 val verifyReleaseNativeLibrary = registerNativePin("Release", checkedPayload, listOf("arm64-v8a"))

@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.build
 
+import io.github.yojen7.permafrost.build.checks.NativePin
 import io.github.yojen7.permafrost.build.checks.ReleasePayload
 import java.io.IOException
 import java.util.zip.ZipEntry
@@ -12,9 +13,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 class ReleaseBuildGuardsTest {
+    @Test
+    fun archiveChecksRejectWrongPinsAndUnexpectedOrMissingAbis() {
+        val dir = kotlin.io.path.createTempDirectory("pin").toFile()
+        try {
+            val (elf, _) = elfWithBuildId(ByteArray(20) { 3 })
+            val pin = File(dir, "pins")
+            val apk = File(dir, "test.apk")
+            val arm = listOf("arm64-v8a")
+            val both = arm + "x86_64"
+            val hash = NativePin.maskedHash(elf)
+            fun pack(abis: List<String>) {
+                ZipOutputStream(apk.outputStream()).use { zip ->
+                    for (abi in abis) {
+                        zip.putNextEntry(ZipEntry("lib/$abi/libsecp256k1-jni.so"))
+                        zip.write(elf)
+                    }
+                }
+            }
+            pin.writeText(both.joinToString("\n") { "$hash $it" })
+            pack(both)
+            NativePin.verify(apk, pin, both)
+            assertThrows(IOException::class.java) { NativePin.verify(apk, pin, arm) }
+            pack(arm)
+            NativePin.verify(apk, pin, arm)
+            pin.writeText("$hash\tarm64-v8a")
+            NativePin.verify(apk, pin, arm)
+            assertThrows(IOException::class.java) { NativePin.verify(apk, pin, both) }
+            pin.writeText("${"0".repeat(64)} arm64-v8a")
+            assertThrows(IOException::class.java) { NativePin.verify(apk, pin, arm) }
+            pin.writeText("$hash arm64-v8a\n$hash arm64-v8a")
+            assertThrows(IOException::class.java) { NativePin.verify(apk, pin, arm) }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 
     @Test
     fun maskedHashZeroesTheGnuBuildIdAndLeavesTheOtherBytes() {
@@ -24,10 +60,10 @@ class ReleaseBuildGuardsTest {
         for (i in desc) masked[i] = 0
         val expected = sha256(masked)
         assertNotEquals(plain, expected)
-        val output = pythonId(elf)
-        assertTrue(output, Regex("build-id=1{40}@").containsMatchIn(output))
-        assertEquals(output, expected, Regex("masked=([0-9a-f]{64})").find(output)!!.groupValues[1])
-        assertEquals(output, plain, Regex("sha256=([0-9a-f]{64})").find(output)!!.groupValues[1])
+        assertEquals(expected, NativePin.maskedHash(elf))
+        assertEquals(plain, sha256(elf))
+        elf[desc.first - 12] = 21
+        assertThrows(IOException::class.java) { NativePin.maskedHash(elf) }
     }
 
     @Test
@@ -39,11 +75,7 @@ class ReleaseBuildGuardsTest {
         elf[3] = 'F'.code.toByte()
         elf[4] = 2
         elf[5] = 1
-        val output = pythonId(elf)
-        assertTrue(output, output.contains("build-id=none"))
-        val hash = sha256(elf)
-        assertEquals(output, hash, Regex("masked=([0-9a-f]{64})").find(output)!!.groupValues[1])
-        assertEquals(output, hash, Regex("sha256=([0-9a-f]{64})").find(output)!!.groupValues[1])
+        assertEquals(sha256(elf), NativePin.maskedHash(elf))
     }
 
     @Test
@@ -114,27 +146,6 @@ class ReleaseBuildGuardsTest {
         }
     }
 
-    private fun pythonId(elf: ByteArray): String {
-        val script = File("gnu-build-id.py")
-        assertTrue(script.isFile)
-        val elfFile = File.createTempFile("pf-elf", ".so")
-        try {
-            elfFile.writeBytes(elf)
-            val process = ProcessBuilder(
-                "python3",
-                "-I",
-                script.absolutePath,
-                "id",
-                elfFile.absolutePath,
-            ).redirectErrorStream(true).start()
-            val finished = process.waitFor(30, TimeUnit.SECONDS)
-            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-            assertTrue(output, finished && process.exitValue() == 0)
-            return output
-        } finally {
-            elfFile.delete()
-        }
-    }
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
