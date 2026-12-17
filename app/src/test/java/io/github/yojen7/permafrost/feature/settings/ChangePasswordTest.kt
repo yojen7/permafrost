@@ -86,7 +86,7 @@ class ChangePasswordTest {
     }
 
     @Test
-    fun `the static warning explains reuse while no result names a decoy or a duress password`() {
+    fun `source contract wires the reuse warning and results do not reveal a vault role`() {
         for (word in listOf("main", "decoy", "duress", "different", "hide", "erase")) {
             assertTrue(PASSWORD_REUSE_WARNING.contains(word))
         }

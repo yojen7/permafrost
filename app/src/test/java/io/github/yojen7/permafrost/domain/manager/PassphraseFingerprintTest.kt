@@ -18,7 +18,7 @@ import org.junit.Test
 class PassphraseFingerprintTest {
 
     @Test
-    fun `every edit clears the prior result before the next check is scheduled`() {
+    fun `source contract clears the prior result before the next check is scheduled`() {
         val path = "src/main/java/io/github/yojen7/permafrost/core/ui/dialogs/PassphraseDialog.kt"
         val dialog = java.io.File(path).readText()
         assertTrue(dialog.contains("if (!field.wiping) recheck()"))

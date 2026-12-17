@@ -8,7 +8,7 @@ import java.io.File
 /** Source contract for the framework callback. The JVM has no working system clipboard. */
 class PauseClipboardTest {
     @Test
-    fun `the activity requests clipboard cleanup only on pause`() {
+    fun `source contract requests clipboard cleanup only on pause`() {
         val root = File("src/main/java/io/github/yojen7/permafrost")
         val activity = root.resolve("app/MainActivity.kt").readText()
         val clear = "SecurityUtils.clearClipboard(this)"
