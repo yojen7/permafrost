@@ -96,6 +96,8 @@ class UnlockScreen(
      */
     override fun onResume() = activity.askForCamera(model)
 
+    override fun onPause() = model.closeRecovery()
+
     override fun onRemoved() {
         model.closeRecovery()
         scope.cancel()

@@ -16,6 +16,63 @@ class WalletRecoveryTest {
     @get:Rule val tmp = TemporaryFolder()
     @get:Rule val crashes = CrashRule()
 
+    @Test
+    fun `closing recovery allows a new unlock after pause`() = runBlocking {
+        val t = TestVault(tmp.newFolder())
+        t.vault.setUp(MAIN, null, null, t.sessions.generation())
+        t.sessions.close()
+        damage(t, MAIN)
+        val model = AuthViewModel(t.vault, { false }, this) {}
+        model.unlockWithPassword(MAIN.toCharArray())
+        model.unlockState.first { it.walletDamaged }
+        model.requestDamagedWalletDeletion()
+        model.closeRecovery()
+        assertFalse(model.unlockState.value.walletDamaged)
+        assertFalse(model.unlockState.value.confirmDelete)
+        assertNull(t.sessions.current())
+        model.unlockWithPassword(MAIN.toCharArray())
+        model.unlockState.first { it.walletDamaged }
+        assertTrue(t.sessions.current()!!.isOpen)
+        model.closeRecovery()
+    }
+
+    @Test
+    fun `closing recovery cancels an outstanding delete before it can update the resumed screen`() {
+        val t = TestVault(tmp.newFolder())
+        runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) }
+        t.sessions.close()
+        damage(t, MAIN)
+        val loop = io.github.yojen7.permafrost.core.run.TestLoop(immediate = true)
+        val scope = io.github.yojen7.permafrost.core.run.Scope(loop)
+        val release = io.github.yojen7.permafrost.core.run.OneShot<Unit>()
+        val loads = java.util.concurrent.atomic.AtomicInteger()
+        val events = mutableListOf<AuthViewModel.AuthEvent>()
+        val model = AuthViewModel(t.vault, {
+            if (loads.incrementAndGet() == 1) false else {
+                release.await()
+                false
+            }
+        }, scope) { events += it }
+        try {
+            model.unlockWithPassword(MAIN.toCharArray())
+            loop.runUntil { model.unlockState.value.walletDamaged }
+            model.requestDamagedWalletDeletion()
+            model.deleteDamagedWalletConfirmed()
+            loop.runUntil { loads.get() == 2 }
+            model.closeRecovery()
+            release.complete(Unit)
+            loop.runUntil { !scope.job.hasChildren }
+            assertEquals(AuthViewModel.UnlockUiState(), model.unlockState.value)
+            assertTrue(events.isEmpty())
+            assertNull(t.sessions.current())
+        } finally {
+            release.complete(Unit)
+            model.closeRecovery()
+            scope.cancel()
+            loop.runUntil { !scope.job.hasChildren }
+        }
+    }
+
     private fun damage(t: TestVault, password: String): Int {
         val file = VaultFile.decode(t.bytes(), t.key)!!
         val index = t.slotOf(password)!!

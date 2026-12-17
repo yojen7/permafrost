@@ -99,6 +99,7 @@ class AuthViewModel(
     private val _unlockState = State(UnlockUiState())
     val unlockState: ReadState<UnlockUiState> = _unlockState
     private var damagedSession: VaultSession? = null
+    private var recoveryJob: io.github.yojen7.permafrost.core.run.Job? = null
 
     fun requestDamagedWalletDeletion() {
         if (_unlockState.value.walletDamaged) _unlockState.update { it.copy(confirmDelete = true) }
@@ -113,7 +114,7 @@ class AuthViewModel(
         if (!_unlockState.value.confirmDelete || _unlockState.value.isAuthenticating) return
         val damaged = damagedSession ?: return
         _unlockState.update { it.copy(isAuthenticating = true, confirmDelete = false) }
-        scope.launch {
+        recoveryJob = scope.launch {
             val deleted = withContext(Dispatch.background) {
                 vault.sessions.current() === damaged && damaged.isOpen && damaged.deleteWallet()
             }
@@ -130,8 +131,14 @@ class AuthViewModel(
 
     /** A recovery page never leaves its open keys behind when it is removed. */
     fun closeRecovery() {
+        recoveryJob?.cancel()
+        recoveryJob = null
         damagedSession?.let(vault.sessions::close)
         damagedSession = null
+        _unlockState.update {
+            if (it.walletDamaged) it.copy(walletDamaged = false, confirmDelete = false,
+                isAuthenticating = false, errorMessage = "") else it
+        }
     }
 
     private val _setupState = State(SetupUiState())
