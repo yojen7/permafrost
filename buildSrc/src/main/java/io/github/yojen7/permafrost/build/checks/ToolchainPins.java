@@ -36,6 +36,10 @@ public final class ToolchainPins {
             throw new IOException("Toolchain pin names differ from the tools used by this build");
         }
         for (var tool : tools.entrySet()) {
+            if (!tool.getValue().isFile()) {
+                throw new IOException("Unsupported or incomplete release toolchain. Missing " + tool.getKey() +
+                        " at " + tool.getValue() + ". Use the pinned release toolchain.");
+            }
             String actual = sha256(tool.getValue());
             if (!actual.equals(expected.get(tool.getKey()))) {
                 throw new IOException("Toolchain digest mismatch for " + tool.getKey() + " at " + tool.getValue() +

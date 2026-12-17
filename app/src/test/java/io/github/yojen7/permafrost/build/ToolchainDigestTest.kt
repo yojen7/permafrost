@@ -39,6 +39,20 @@ class ToolchainDigestTest {
     }
 
     @Test
+    fun unsupportedRuntimeLayoutNamesTheMissingPinAndExpectedPath() {
+        val dir = kotlin.io.path.createTempDirectory("jdk").toFile()
+        try {
+            val missing = File(dir, "lib/server/libjvm.so")
+            val pin = File(dir, "pins").apply { writeText("${"0".repeat(64)} jvm") }
+            val failure = assertThrows(IOException::class.java) {
+                ToolchainPins.verify(pin, mapOf("jvm" to missing))
+            }
+            assertTrue(failure.message.orEmpty().contains("Missing jvm at $missing"))
+            assertTrue(failure.message.orEmpty().contains("Use the pinned release toolchain"))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test
     fun toolPathsComeFromCmakeCompilerAndCacheRecords() {
         val dir = kotlin.io.path.createTempDirectory("cmake-tools").toFile()
         try {
