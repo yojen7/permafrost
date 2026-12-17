@@ -53,7 +53,13 @@ class ToolchainDigestTest {
             assertEquals(compiler.canonicalFile, ToolchainPins.cachedTool(setOf(cache), "CMAKE_LINKER"))
             assertThrows(IOException::class.java) { ToolchainPins.cachedTool(setOf(cache), "CMAKE_COMMAND") }
             val second = File(dir, "other").apply { writeText("set(CMAKE_C_COMPILER \"other\")\n") }
-            assertThrows(IOException::class.java) { ToolchainPins.compiler(setOf(metadata, second)) }
+            val error = assertThrows(IOException::class.java) { ToolchainPins.compiler(setOf(metadata, second)) }
+            assertTrue(error.message.orEmpty().contains("Delete app/.cxx"))
+            val otherCache = File(dir, "other-cache").apply { writeText("CMAKE_LINKER:FILEPATH=other") }
+            val conflict = assertThrows(IOException::class.java) {
+                ToolchainPins.cachedTool(setOf(cache, otherCache), "CMAKE_LINKER")
+            }
+            assertTrue(conflict.message.orEmpty().contains("Delete app/.cxx"))
             assertThrows(IOException::class.java) { ToolchainPins.compiler(emptySet()) }
         } finally { dir.deleteRecursively() }
     }
