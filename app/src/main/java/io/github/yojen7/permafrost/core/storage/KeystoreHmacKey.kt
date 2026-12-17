@@ -25,11 +25,22 @@ internal object KeystoreHmacKey {
     fun generate(strongBox: Boolean): SecretKey {
         val device = generate(deviceKeySpec(ALIAS, strongBox))
         // The counter key never processes a password. The credential-bound key stays single-use.
-        generate(KeyGenParameterSpec.Builder(COUNTER, KeyProperties.PURPOSE_SIGN)
-            .setKeySize(256)
-            .setIsStrongBoxBacked(strongBox)
-            .build())
-        return device
+        try {
+            val counter = generate(KeyGenParameterSpec.Builder(COUNTER, KeyProperties.PURPOSE_SIGN)
+                .setKeySize(256)
+                .setIsStrongBoxBacked(strongBox)
+                .build())
+            if (strongBox) requireStrongBoxLevel(securityLevel(counter))
+            return device
+        } catch (e: Exception) {
+            runCatching { delete() }
+            throw e
+        }
+    }
+
+    internal fun requireStrongBoxLevel(level: Int) {
+        if (level != KeyProperties.SECURITY_LEVEL_STRONGBOX)
+            throw KeyRefusedException("The counter key is not in StrongBox")
     }
 
     private fun generate(spec: KeyGenParameterSpec): SecretKey {
