@@ -13,7 +13,7 @@ internal inline fun <T> storageAttempt(block: () -> T): Result<T> = try {
 }
 
 /** All replacements share the lock held from reading the current file until updating memory.
- * Slot edits follow visible renames. A guess requires a durable counter replacement. */
+ * A visible counter replacement reserves a guess even if directory sync fails. */
 internal class VaultCommits(private val store: VaultStore, private val deviceKey: DeviceKey) {
     val lock = Any()
 
@@ -43,7 +43,7 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
     fun reserve(current: VaultFile, expected: VaultFile, count: Int): VaultFile? {
         if (current.iterations != expected.iterations || !current.salt.contentEquals(expected.salt) ||
             current.failures != expected.failures) return null
-        return current.withFailures(count).takeIf { replace(it) == Commit.DURABLE }
+        return current.withFailures(count).takeIf { replace(it) != Commit.UNCHANGED }
     }
 
     private inline fun commit(file: () -> VaultFile): Commit =

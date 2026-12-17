@@ -363,19 +363,41 @@ class VaultTest {
     }
 
     @Test
-    fun `a count that can't be made durable stops the unlock before the key operation`() {
+    fun `a visible reservation still checks a password when every directory sync fails`() {
         threeVaults()
         t.resetCounts()
-        val aborted = t.key.aborted.get()
         t.failSync = true
-        assertEquals(UnlockResult.Failed, unlock(MAIN))
-        assertEquals("no key operation finished", 0, t.key.finished.get())
-        assertEquals(aborted + 1, t.key.aborted.get())
-        assertTrue(t.pbkdf2Outputs.isNotEmpty())
-        assertTrue(t.pbkdf2Outputs.all { bytes -> bytes.all { it == 0.toByte() } })
-        assertNull(t.sessions.current())
-        t.failSync = false
+        repeat(Vault.MAX_FAILURES + 2) {
+            assertEquals("main", nameIn(opened(MAIN)))
+            lock()
+            assertEquals(0, t.failures())
+        }
+        assertEquals(Vault.MAX_FAILURES + 2, t.key.finished.get())
+        assertEquals(UnlockResult.Wrong, unlock(WRONG))
+        assertEquals(1, t.failures())
+        assertEquals("decoy", nameIn(opened(DECOY)))
+        lock()
+        assertEquals(1, t.failures())
         assertEquals("main", nameIn(opened(MAIN)))
+        lock()
+        assertEquals(0, t.failures())
+        t.failSync = false
+    }
+
+    @Test
+    fun `a reservation that leaves the file unchanged stops before checking the password`() {
+        threeVaults()
+        t.resetCounts()
+        val before = t.bytes()
+        val blocker = blockWrites()
+        try {
+            assertEquals(UnlockResult.Failed, unlock(MAIN))
+            assertEquals(0, t.key.finished.get())
+            assertNull(t.sessions.current())
+            assertArrayEquals(before, t.bytes())
+        } finally {
+            blocker.deleteRecursively()
+        }
     }
 
     // ---- 4. U02-1: a decoy session's Change Password is no oracle ------------------------------
