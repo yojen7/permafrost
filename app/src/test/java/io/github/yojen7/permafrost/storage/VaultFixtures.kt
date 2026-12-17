@@ -41,6 +41,7 @@ class FakeDeviceKey : DeviceKey {
     var refuseCreate = false
     var invalidated = false
     var failFinish = false
+    var failDelete = false
 
     /**
      * Invalidated the way the Keystore key is: its alias stays, so [state] says PRESENT, and only
@@ -94,6 +95,7 @@ class FakeDeviceKey : DeviceKey {
     override fun delete() {
         deletes++
         onDelete?.invoke()
+        if (failDelete) throw DeviceKeyException("deletion refused (test)")
         key = null
         invalidated = false
         invalidatedAtBegin = false
