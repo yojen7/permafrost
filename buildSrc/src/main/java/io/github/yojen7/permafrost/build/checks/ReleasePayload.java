@@ -9,6 +9,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -17,6 +18,10 @@ import java.util.zip.ZipInputStream;
 /** Compare the signed package with the exact dex and library bytes checked before signing. */
 public final class ReleasePayload {
     private ReleasePayload() {}
+
+    public static List<File> sidecars(File apk) {
+        return List.of(new File(apk.getPath() + ".idsig"), new File(apk.getParentFile(), "output-metadata.json"));
+    }
 
     public static void verify(File checked, File output) throws IOException {
         try {

@@ -150,6 +150,14 @@ class ReleaseBuildGuardsTest {
     }
 
     @Test
+    fun clearOnlySidecarsBesideEachReleaseApk() {
+        for (path in listOf("apk/release/app.apk", "apk_from_bundle/release/app-universal.apk")) {
+            assertEquals(listOf(File("$path.idsig"), File(path).resolveSibling("output-metadata.json")),
+                ReleasePayload.sidecars(File(path)))
+        }
+    }
+
+    @Test
     fun signedOutputsMustMatchTheCheckedDexAndNativeLibrary() {
         val dir = kotlin.io.path.createTempDirectory("payload").toFile()
         fun archive(name: String, dex: Int, lib: Int): File {

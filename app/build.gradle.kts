@@ -5,6 +5,7 @@ import io.github.yojen7.permafrost.build.VerifyReleaseJniMethods
 import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
 import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
 import io.github.yojen7.permafrost.build.VerifyToolchainDigests
+import io.github.yojen7.permafrost.build.checks.ReleasePayload
 import io.github.yojen7.permafrost.build.checks.ToolchainPins
 import com.android.build.api.variant.BuildConfigField
 import java.io.FileInputStream
@@ -414,6 +415,10 @@ tasks.register<VerifyReleaseProvenance>("verifyReleaseProvenance") {
 // Remove only the current variant outputs so a failed release cannot leave a stale signed file.
 val clearReleaseOutputs = tasks.register<Delete>("clearReleaseOutputs") {
     delete(releaseApk, releaseBundle, universalApk, splitApks)
+    for (apk in listOf(releaseApk, universalApk)) {
+        delete(apk.map { ReleasePayload.sidecars(it.asFile) })
+    }
+    delete(layout.buildDirectory.file("intermediates/apk_from_bundle_ide_model/release/extractApksFromBundleForRelease/output-metadata.json"))
     delete(layout.buildDirectory.file("intermediates/incremental/packageReleaseUniversalApk/universal_bundle.apks"))
     delete(layout.buildDirectory.dir("intermediates/extracted_apks/release/extractApksFromBundleForRelease"))
 }
