@@ -3,11 +3,53 @@ package io.github.yojen7.permafrost.build
 import io.github.yojen7.permafrost.build.checks.ReleaseTree
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 class ReleaseProvenanceTest {
+
+    @Test
+    fun recheckGitAtVerificationTime() {
+        val repo = kotlin.io.path.createTempDirectory("release fixture").toFile()
+        fun git(vararg args: String): String {
+            val process = ProcessBuilder("git", *args).directory(repo).redirectErrorStream(true).apply {
+                environment()["TZ"] = "UTC"
+            }.start()
+            val text = process.inputStream.bufferedReader().use { it.readText() }
+            assertEquals(text, 0, process.waitFor())
+            return text.trim()
+        }
+        fun commit() = git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "--quiet", "--no-gpg-sign", "--allow-empty", "-m", "fixture")
+        try {
+            git("init", "--quiet")
+            repo.resolve("gradlew").writeText("wrapper")
+            repo.resolve("settings.gradle.kts").writeText("mavenCentral()")
+            git("add", "gradlew", "settings.gradle.kts")
+            commit()
+            val head = git("rev-parse", "HEAD")
+            fun date() = git("log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ")
+            fun checkStamp(stamp: String = head) =
+                ReleaseTree.verify(repo, stamp, date(), "unknown", "unknown", "clean")
+            checkStamp()
+            val extra = repo.resolve("untracked")
+            extra.writeText("extra")
+            assertThrows(IOException::class.java) { checkStamp() }
+            assertTrue(extra.delete())
+            repo.resolve("gradlew").appendText("edited")
+            assertThrows(IOException::class.java) { checkStamp() }
+            git("restore", "gradlew")
+            checkStamp()
+            commit()
+            assertThrows(IOException::class.java) { checkStamp() }
+            checkStamp(git("rev-parse", "HEAD"))
+        } finally {
+            repo.deleteRecursively()
+        }
+    }
 
     @Test
     fun aCleanTreeAndTheOfflineAdapterAreReleaseClean() {
