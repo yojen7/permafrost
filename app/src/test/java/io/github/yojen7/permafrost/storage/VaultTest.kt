@@ -1,6 +1,8 @@
 package io.github.yojen7.permafrost.storage
 
 import io.github.yojen7.permafrost.core.run.Job
+import io.github.yojen7.permafrost.core.run.Scope
+import io.github.yojen7.permafrost.core.run.TestLoop
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.CredentialPrompt
@@ -666,29 +668,29 @@ class VaultTest {
     @Test
     fun `a setup that starts while the status clears a leftover key keeps its own key`() {
         t.key.create() // left over: no file
-        val inPrompt = CountDownLatch(1)
-        val release = CountDownLatch(1)
+        val loop = TestLoop()
+        val scope = Scope(loop)
         var result: SetupResult? = null
-        var setupThread: Thread? = null
         var first = true
         // The status reads the leftover key's state, then deletes it. A setup starting in between
         // would make its key, and lose it to that delete, unless it has to wait for the status
         t.key.onState = {
             if (first) {
                 first = false
-                setupThread = thread { result = setup(MAIN) }
-                inPrompt.await(1, TimeUnit.SECONDS) // reached only when the setup did not have to wait
+                scope.launch { result = t.vault.setUp(MAIN, null, null, t.sessions.generation()) }
+                loop.runUntilIdle()
+                assertNull(result)
+                assertEquals("setup has suspended at the held gate", 0, t.prompt.shown)
             }
         }
-        t.prompt.during = {
-            inPrompt.countDown()
-            release.await()
+        try {
+            assertEquals(Status.Fresh, t.vault.status())
+            loop.runUntil { result != null }
+        } finally {
+            t.key.onState = null
+            scope.cancel()
+            loop.runUntil { !scope.job.hasChildren }
         }
-        assertEquals(Status.Fresh, t.vault.status())
-        release.countDown()
-        setupThread!!.join()
-        t.key.onState = null
-        t.prompt.during = null
         assertTrue("$result", result is SetupResult.Done)
         lock()
         assertEquals(Status.Ready, t.vault.status())

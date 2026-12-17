@@ -40,6 +40,24 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun `a slot tag binds the file salt independently of the derived key`() {
+        val file = VaultFile(1000, ByteArray(32) { 9 }, 0, List(3) { ByteArray(VaultFile.SLOT_SIZE) })
+        val other = VaultFile(file.iterations, file.salt.copyOf().also { it[0] = 10 }, 0,
+            List(3) { file.slot(it) })
+        val key = VaultCrypto.slotKey(ikm)
+        val payload = VaultCrypto.payload(Role.MAIN, byteArrayOf(42))!!
+        try {
+            val sealed = VaultCrypto.seal(key, file.aad(0), payload)
+            assertFalse(file.aad(0).contentEquals(other.aad(0)))
+            assertArrayEquals(payload, VaultCrypto.open(key, file.aad(0), sealed))
+            assertNull(VaultCrypto.open(key, other.aad(0), sealed))
+        } finally {
+            key.fill(0)
+            payload.fill(0)
+        }
+    }
+
+    @Test
     fun `invalid AES key errors escape the bad tag path`() {
         val result = runCatching { VaultCrypto.open(ByteArray(1), ByteArray(0), ByteArray(VaultFile.SLOT_SIZE)) }
         assertEquals(true, result.exceptionOrNull() is java.security.InvalidKeyException)
