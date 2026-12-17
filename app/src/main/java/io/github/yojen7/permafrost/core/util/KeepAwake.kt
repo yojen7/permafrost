@@ -8,12 +8,12 @@ package io.github.yojen7.permafrost.core.util
 object KeepAwake {
     const val DEFAULT_MINUTES = 10
     private const val MIN_MINUTES = 1
-    private const val MAX_MINUTES = 180
+    private const val MAX_MINUTES = 60
 
     /** The idle times offered in Settings. */
-    val PRESETS = listOf(1, 2, 5, 10, 15, 30, 60, 120, 180)
+    val PRESETS = listOf(1, 2, 5, 10, 15, 30, 60)
 
-    /** [minutes] when it is within 1 minute to 3 hours, else the 10-minute default. */
+    /** [minutes] within 1 to 60 minutes, else the 10-minute default. */
     fun sanitize(minutes: Int): Int =
         if (minutes in MIN_MINUTES..MAX_MINUTES) minutes else DEFAULT_MINUTES
 

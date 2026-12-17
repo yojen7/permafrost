@@ -9,21 +9,21 @@ class KeepAwakeTest {
     private val minute = 60_000L
 
     @Test
-    fun theOfferedTimesRunFromOneMinuteToThreeHours() {
-        assertEquals(listOf(1, 2, 5, 10, 15, 30, 60, 120, 180), KeepAwake.PRESETS)
+    fun theOfferedTimesRunFromOneMinuteToOneHour() {
+        assertEquals(listOf(1, 2, 5, 10, 15, 30, 60), KeepAwake.PRESETS)
         assertEquals(10, KeepAwake.DEFAULT_MINUTES)
         for (preset in KeepAwake.PRESETS) assertEquals(preset, KeepAwake.sanitize(preset))
     }
 
     @Test
-    fun aStoredTimeOutsideOneMinuteToThreeHoursFallsBackToTen() {
-        for (bad in listOf(Int.MIN_VALUE, -5, 0, 181, 1_000, Int.MAX_VALUE)) {
+    fun aStoredTimeOutsideOneMinuteToOneHourFallsBackToTen() {
+        for (bad in listOf(Int.MIN_VALUE, -5, 0, 61, 120, 180, 181, 1_000, Int.MAX_VALUE)) {
             assertEquals("$bad", 10, KeepAwake.sanitize(bad))
         }
         // Inside the range a value that isn't offered is still honoured
         assertEquals(7, KeepAwake.sanitize(7))
         assertEquals(1, KeepAwake.sanitize(1))
-        assertEquals(180, KeepAwake.sanitize(180))
+        assertEquals(60, KeepAwake.sanitize(60))
     }
 
     @Test
@@ -65,7 +65,7 @@ class KeepAwakeTest {
     @Test
     fun labelsReadAsMinutesOrHours() {
         assertEquals(
-            listOf("1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "1 h", "2 h", "3 h"),
+            listOf("1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "1 h"),
             KeepAwake.PRESETS.map(KeepAwake::label)
         )
     }
