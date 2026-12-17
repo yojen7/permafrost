@@ -353,9 +353,14 @@ tasks.withType<Test>().matching { it.name == "testReleaseUnitTest" }.configureEa
     inputs.file(checkedPayload)
     environment("JNI_RELEASE_FIXTURE", checkedPayload.get().asFile.absolutePath)
 }
-val releaseApk = layout.buildDirectory.file("outputs/apk/release/${base.archivesName.get()}-release.apk")
-val releaseBundle = layout.buildDirectory.file("outputs/bundle/release/${base.archivesName.get()}-release.aab")
-val debugApk = layout.buildDirectory.file("outputs/apk/debug/${base.archivesName.get()}-debug.apk")
+fun namedOutput(path: String, suffix: String) = layout.buildDirectory.file(
+    base.archivesName.map { "$path/$it-$suffix" },
+)
+val releaseApk = namedOutput("outputs/apk/release", "release.apk")
+val releaseBundle = namedOutput("outputs/bundle/release", "release.aab")
+val debugApk = namedOutput("outputs/apk/debug", "debug.apk")
+val universalApk = namedOutput("outputs/apk_from_bundle/release", "release-universal.apk")
+val splitApks = layout.buildDirectory.file("intermediates/apks_from_bundle/release/makeApkFromBundleForRelease/bundle.apks")
 
 fun registerNativePin(cap: String, payload: Provider<RegularFile>, expectedAbis: List<String>) =
     tasks.register<VerifyNativeLibrary>("verify${cap}NativeLibrary") {
@@ -408,7 +413,9 @@ tasks.register<VerifyReleaseProvenance>("verifyReleaseProvenance") {
 
 // Remove only the current variant outputs so a failed release cannot leave a stale signed file.
 val clearReleaseOutputs = tasks.register<Delete>("clearReleaseOutputs") {
-    delete(releaseApk, releaseBundle)
+    delete(releaseApk, releaseBundle, universalApk, splitApks)
+    delete(layout.buildDirectory.file("intermediates/incremental/packageReleaseUniversalApk/universal_bundle.apks"))
+    delete(layout.buildDirectory.dir("intermediates/extracted_apks/release/extractApksFromBundleForRelease"))
 }
 tasks.matching { it.name in setOf("verifyReleaseProvenance", "verifyReviewedBlobs",
     "verifyToolchainDigests", "verifyReleaseNativeLibrary", "verifyReleaseJniMethods") }.configureEach {
@@ -431,13 +438,18 @@ val verifyRelease = tasks.register("verifyRelease") {
 
 tasks.configureEach {
     when (name) {
-        "packageRelease", "signReleaseBundle" -> {
+        "packageRelease", "signReleaseBundle", "packageReleaseUniversalApk", "makeApkFromBundleForRelease" -> {
             dependsOn(verifyRelease)
             inputs.file(checkedPayload)
-            val output = if (name == "packageRelease") releaseApk else releaseBundle
+            val output = when (name) {
+                "packageRelease" -> releaseApk
+                "signReleaseBundle" -> releaseBundle
+                "packageReleaseUniversalApk" -> universalApk
+                else -> splitApks
+            }
             doLast(CheckSignedPayload(checkedPayload.get().asFile, output.get().asFile))
         }
-        "assembleRelease", "bundleRelease", "packageReleaseBundle", "installRelease" ->
+        "assembleRelease", "bundleRelease", "packageReleaseBundle", "installRelease", "extractApksFromBundleForRelease" ->
             dependsOn(verifyRelease)
         "assembleDebug" -> {
             dependsOn(verifyDebugNativeLibrary, verifyReviewedBlobs)

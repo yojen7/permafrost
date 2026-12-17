@@ -95,10 +95,11 @@ class ReleaseBuildGuardsTest {
                 "verifyReleaseNativeLibrary", "verifyReleaseJniMethods", "ReleaseSigningAction(")) {
             assertTrue(guard, gate.contains(guard))
         }
-        val routes = gradle.substringAfterLast("when (name) {")
+        val routes = gradle.substringAfter("when (name) {")
         val lines = routes.lines()
         for (name in listOf("packageRelease", "signReleaseBundle", "packageReleaseBundle",
-                "bundleRelease", "installRelease", "assembleRelease")) {
+                "bundleRelease", "installRelease", "assembleRelease", "packageReleaseUniversalApk",
+                "makeApkFromBundleForRelease", "extractApksFromBundleForRelease")) {
             val branch = lines.indexOfFirst { line ->
                 line.contains("->") && line.substringBefore("->").contains("\"$name\"")
             }
@@ -113,6 +114,39 @@ class ReleaseBuildGuardsTest {
         assertTrue(gradle.contains("stripReleaseDebugSymbols"))
         assertTrue(gradle.contains("minifyReleaseWithR8"))
         assertTrue(!gradle.substringAfter("tasks.withType<Test>").substringBefore("\n}").contains("verifyRelease"))
+    }
+
+    @Test
+    fun splitArchivesMustContainExactlyTheCheckedPayloadAcrossAllApks() {
+        val dir = kotlin.io.path.createTempDirectory("splits").toFile()
+        val dex = "classes.dex" to byteArrayOf(1)
+        val lib = "lib/arm64-v8a/libsecp256k1-jni.so" to byteArrayOf(2)
+        fun zip(vararg files: Pair<String, ByteArray>): ByteArray {
+            val buffer = java.io.ByteArrayOutputStream()
+            ZipOutputStream(buffer).use { output ->
+                for ((name, bytes) in files) {
+                    output.putNextEntry(ZipEntry(name))
+                    output.write(bytes)
+                }
+            }
+            return buffer.toByteArray()
+        }
+        try {
+            val checked = File(dir, "checked.zip").apply { writeBytes(zip(dex, lib)) }
+            val output = File(dir, "bundle.apks")
+            val master = "splits/base-master.apk" to zip(dex)
+            val arm = "splits/base-arm64_v8a.apk" to zip(lib)
+            output.writeBytes(zip(master, arm))
+            ReleasePayload.verify(checked, output)
+            for (bad in listOf(zip(master), zip(arm), zip(master, arm.first to zip(lib.first to byteArrayOf(3))),
+                    zip(master, arm, "extra.apk" to zip(dex)), zip(master, arm, "extra.apk" to zip("other.so" to byteArrayOf(0))))) {
+                output.writeBytes(bad)
+                assertThrows(IOException::class.java) { ReleasePayload.verify(checked, output) }
+                assertFalse(output.exists())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test
