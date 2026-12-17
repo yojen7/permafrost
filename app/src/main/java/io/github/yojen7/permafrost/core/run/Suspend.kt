@@ -187,6 +187,10 @@ private suspend fun <T> suspendWith(cancellable: Boolean, block: (CancellableCon
  * while [block] runs cancels the block's job, which stops only what checks it; blocking work runs to
  * its end, and the caller waits for it. Then the caller gets the cancellation, not the value, and the
  * value is dropped (prompt cancellation). An exception from [block] reaches the caller as it is.
+ *
+ * Keep secret allocation and use inside the block, and zero its buffers in the block's finally.
+ * A secret returned here can be discarded before delivery, so cleanup only in the caller is
+ * insufficient. A necessary handoff must retain a separate cleanup owner until delivery is acknowledged.
  */
 suspend fun <T> withContext(dispatcher: Dispatcher, block: suspend () -> T): T {
     val context = coroutineContext
