@@ -48,6 +48,35 @@ class WalletCreationSessionTest {
     }
 
     @Test
+    fun `createWallet erases its owned entropy when storage throws after construction`() {
+        val t = TestVault(tmp.newFolder())
+        val original = runBlocking {
+            t.vault.setUp(MAIN, null, null, t.sessions.generation())
+        } as Vault.SetupResult.Done
+        lateinit var working: ByteArray
+        val saving = object : VaultSession by original.session {
+            override fun saveWallet(wallet: StoredWallet): Boolean {
+                working = wallet.entropy
+                throw java.io.IOException("test storage refusal")
+            }
+        }
+        val sessions = Sessions()
+        sessions.open(saving, sessions.generation())
+        val list = WalletListStore()
+        val entropy = ByteArray(16) { 7 }
+        val result = runBlocking {
+            WalletCreationManager(sessions, BitcoinService(), list).createWallet(
+                "test", entropy, DerivationPaths.forNetwork(false), CharArray(0), 0
+            )
+        }
+        assertEquals(WalletCreationResult.Error(WalletCreationError.UNKNOWN_ERROR), result)
+        assertTrue(working.all { it == 0.toByte() })
+        assertTrue(entropy.all { it == 7.toByte() })
+        assertTrue(list.current.isEmpty())
+        sessions.close()
+    }
+
+    @Test
     fun `a close during publication retracts only the new metadata`() {
         val vault = TestVault(tmp.newFolder())
         val original = runBlocking {
