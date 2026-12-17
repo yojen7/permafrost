@@ -35,6 +35,7 @@ public abstract class VerifyToolchainDigests extends DefaultTask {
         tools.put("javac", new File(jdk, "bin/javac"));
         tools.put("java-release", new File(jdk, "release"));
         tools.put("jvm", new File(jdk, "lib/server/libjvm.so"));
+        tools.put("java-modules", new File(jdk, "lib/modules"));
         tools.put("clang", ToolchainPins.compiler(getNativeCompilerMetadata().getFiles()));
         tools.put("host-cc", ToolchainPins.compiler(getHostCompilerMetadata().getFiles()));
         tools.put("lld", ToolchainPins.cachedTool(getNativeCaches().getFiles(), "CMAKE_LINKER"));

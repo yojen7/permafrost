@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ToolchainDigestTest {
-    private val names = setOf("java", "javac", "java-release", "jvm", "clang", "host-cc",
+    private val names = setOf("java", "javac", "java-release", "jvm", "java-modules", "clang", "host-cc",
         "lld", "cmake", "ninja", "apksigner", "apksigner-jar", "zipalign", "android-jar")
 
     @Test
