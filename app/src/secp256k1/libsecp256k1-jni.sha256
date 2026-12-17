@@ -1,3 +1,7 @@
+# Only libsecp256k1-jni.so is permitted for each listed ABI. Adding any other library
+# requires a reviewed pin for it and an update to the expected paths in NativePin.
+# An extra .so fails verification even if the existing library still matches.
+#
 # libsecp256k1-jni.so as the build packages it, per ABI: the SHA-256 of the stripped library with
 # the 20 bytes of its GNU build id set to zero. The build id is the linker's hash of everything
 # it wrote, debug information and its directory names included, so it changes with the place of
