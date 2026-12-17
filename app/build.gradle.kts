@@ -364,7 +364,23 @@ verifyDebugNativeLibrary.configure { dependsOn("packageDebug") }
 
 val toolchainDigests = layout.projectDirectory.file("toolchain-digests.sha256")
 val verifyToolchainDigests = tasks.register<VerifyToolchainDigests>("verifyToolchainDigests") {
+    dependsOn(stageReleasePayload, buildSecp256k1Host)
     pin.set(toolchainDigests)
+    jdk.set(File(System.getProperty("java.home")))
+    sdk.set(androidComponents.sdkComponents.sdkDirectory)
+    buildToolsVersion.set(android.buildToolsVersion)
+    androidJar.set(androidComponents.sdkComponents.bootClasspath.map { classpath ->
+        classpath.single { it.asFile.name == "android.jar" }
+    })
+    nativeCompilerMetadata.from(fileTree(layout.projectDirectory.dir(".cxx")) {
+        include("**/arm64-v8a/CMakeFiles/*/CMakeCCompiler.cmake")
+    })
+    nativeCaches.from(fileTree(layout.projectDirectory.dir(".cxx")) {
+        include("**/arm64-v8a/CMakeCache.txt")
+    })
+    hostCompilerMetadata.from(fileTree(secp256k1HostDir) {
+        include("CMakeFiles/*/CMakeCCompiler.cmake")
+    })
 }
 val verifyReleaseJniMethods = tasks.register<VerifyReleaseJniMethods>("verifyReleaseJniMethods") {
     apk.set(checkedPayload)
@@ -417,7 +433,6 @@ tasks.configureEach {
             dependsOn(verifyRelease)
         "assembleDebug" -> {
             dependsOn(verifyDebugNativeLibrary, verifyReviewedBlobs)
-            dependsOn(verifyToolchainDigests)
         }
     }
 }

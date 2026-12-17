@@ -1,69 +1,51 @@
 package io.github.yojen7.permafrost.build;
 
+import io.github.yojen7.permafrost.build.checks.ToolchainPins;
+import java.io.File;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.gradle.api.DefaultTask;
-import org.gradle.api.GradleException;
+import org.gradle.api.file.ConfigurableFileCollection;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
+import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
-import org.gradle.api.tasks.PathSensitive;
-import org.gradle.api.tasks.PathSensitivity;
+import org.gradle.api.tasks.InputFiles;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.TaskAction;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.List;
-
+/** No outputs. Every release rechecks the actual tools, including restored configuration. */
 public abstract class VerifyToolchainDigests extends DefaultTask {
-    @InputFile
-    @PathSensitive(PathSensitivity.NONE)
-    public abstract RegularFileProperty getPin();
+    @InputFile public abstract RegularFileProperty getPin();
+    @InputFile public abstract RegularFileProperty getAndroidJar();
+    @Internal public abstract DirectoryProperty getSdk();
+    @Internal public abstract DirectoryProperty getJdk();
+    @Input public abstract Property<String> getBuildToolsVersion();
+    @InputFiles public abstract ConfigurableFileCollection getNativeCompilerMetadata();
+    @InputFiles public abstract ConfigurableFileCollection getNativeCaches();
+    @InputFiles public abstract ConfigurableFileCollection getHostCompilerMetadata();
 
     @TaskAction
-    public void run() throws Exception {
-        List<String> mismatches = new ArrayList<String>();
-        File pin = getPin().get().getAsFile();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(pin), StandardCharsets.UTF_8))) {
-            String raw;
-            while ((raw = reader.readLine()) != null) {
-                String line = raw.split("#", 2)[0].trim();
-                if (line.isEmpty()) continue;
-                String[] parts = line.split("\\s+", 2);
-                if (parts.length != 2 || !parts[0].matches("[0-9a-f]{64}")) {
-                    mismatches.add("bad digest line: " + raw);
-                    continue;
-                }
-                File file = new File(parts[1]);
-                if (!file.isFile()) {
-                    mismatches.add("missing " + parts[1]);
-                    continue;
-                }
-                String actual = sha256(file);
-                if (!actual.equals(parts[0])) mismatches.add(parts[1] + " is " + actual + ", pin is " + parts[0]);
-            }
-        }
-        if (!mismatches.isEmpty()) {
-            throw new GradleException("toolchain digests:\n" + String.join("\n", mismatches));
-        }
-    }
-
-    static String sha256(File file) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream input = new FileInputStream(file)) {
-            byte[] buffer = new byte[1 << 16];
-            int read;
-            while ((read = input.read(buffer)) >= 0) digest.update(buffer, 0, read);
-        }
-        return hex(digest.digest());
-    }
-
-    static String hex(byte[] bytes) {
-        StringBuilder out = new StringBuilder(bytes.length * 2);
-        for (byte b : bytes) out.append(String.format("%02x", b));
-        return out.toString();
+    public void verify() throws IOException {
+        Map<String, File> tools = new LinkedHashMap<>();
+        File jdk = getJdk().get().getAsFile();
+        tools.put("java", new File(jdk, "bin/java"));
+        tools.put("javac", new File(jdk, "bin/javac"));
+        tools.put("java-release", new File(jdk, "release"));
+        tools.put("jvm", new File(jdk, "lib/server/libjvm.so"));
+        tools.put("clang", ToolchainPins.compiler(getNativeCompilerMetadata().getFiles()));
+        tools.put("host-cc", ToolchainPins.compiler(getHostCompilerMetadata().getFiles()));
+        tools.put("lld", ToolchainPins.cachedTool(getNativeCaches().getFiles(), "CMAKE_LINKER"));
+        tools.put("cmake", ToolchainPins.cachedTool(getNativeCaches().getFiles(), "CMAKE_COMMAND"));
+        tools.put("ninja", ToolchainPins.cachedTool(getNativeCaches().getFiles(), "CMAKE_MAKE_PROGRAM"));
+        File buildTools = new File(getSdk().get().getAsFile(), "build-tools/" + getBuildToolsVersion().get());
+        tools.put("apksigner", new File(buildTools, "apksigner"));
+        tools.put("apksigner-jar", new File(buildTools, "lib/apksigner.jar"));
+        tools.put("zipalign", new File(buildTools, "zipalign"));
+        tools.put("android-jar", getAndroidJar().get().getAsFile());
+        ToolchainPins.verify(getPin().get().getAsFile(), tools);
+        for (var tool : tools.entrySet()) getLogger().lifecycle("verified tool {} {}", tool.getKey(), tool.getValue());
     }
 }

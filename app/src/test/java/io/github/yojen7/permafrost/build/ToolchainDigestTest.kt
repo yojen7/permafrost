@@ -1,71 +1,84 @@
 package io.github.yojen7.permafrost.build
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import io.github.yojen7.permafrost.build.checks.ToolchainPins
 import java.io.File
-import java.security.MessageDigest
+import java.io.IOException
+import org.junit.Assert.*
+import org.junit.Test
 
 class ToolchainDigestTest {
-
-    private val required = listOf(
-        "/usr/lib/jvm/java-21-openjdk-amd64/bin/java",
-        "/usr/lib/jvm/java-21-openjdk-amd64/release",
-        "/opt/android-sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
-        "/opt/android-sdk/cmake/3.31.5/bin/cmake",
-        "/opt/android-sdk/cmake/3.31.5/bin/ninja",
-        "/usr/bin/cc",
-    )
+    private val names = setOf("java", "javac", "java-release", "jvm", "clang", "host-cc",
+        "lld", "cmake", "ninja", "apksigner", "apksigner-jar", "zipalign", "android-jar")
 
     @Test
-    fun pinnedToolchainBinariesMatchTheirDigests() {
-        val lines = File("toolchain-digests.sha256").readLines(Charsets.UTF_8)
-            .map { it.substringBefore("#").trim() }
-            .filter { it.isNotEmpty() }
-        val pinned = lines.associate { line ->
-            val parts = line.split(Regex("\\s+"), limit = 2)
-            assertEquals(line, 2, parts.size)
-            assertTrue(parts[0], Regex("[0-9a-f]{64}").matches(parts[0]))
-            parts[1] to parts[0]
-        }
-        assertEquals(required.toSet(), pinned.keys)
-        val mismatches = ArrayList<String>()
-        for ((path, expected) in pinned) {
-            val file = File(path)
-            assertTrue("missing $path", file.isFile)
-            val actual = sha256(file)
-            if (actual != expected) mismatches.add("$path is $actual")
-        }
-        assertEquals(mismatches.joinToString("\n"), emptyList<String>(), mismatches)
+    fun thePinListsEveryToolWithoutFixingItsLocation() {
+        val lines = File("toolchain-digests.sha256").readLines()
+            .map { it.substringBefore("#").trim() }.filter { it.isNotEmpty() }
+        val rows = lines.map { it.split(Regex("[ \t]+")) }
+        assertTrue(rows.all { it.size == 2 && it[0].matches(Regex("[0-9a-f]{64}")) })
+        assertEquals(names, rows.map { it[1] }.toSet())
+        assertEquals(names.size, rows.size)
+    }
+
+    @Test
+    fun pinsFollowTheActualFilesAndRejectChangesOrMissingTools() {
+        val dir = kotlin.io.path.createTempDirectory("tools").toFile()
+        try {
+            val relocated = File(dir, "relocated ' tools").apply { mkdirs() }
+            val tool = File(relocated, "java").apply { writeText("tool bytes") }
+            val pin = File(dir, "pins").apply { writeText("${ToolchainPins.sha256(tool)} java") }
+            ToolchainPins.verify(pin, mapOf("java" to tool))
+            val copy = File(dir, "another java").apply { writeBytes(tool.readBytes()) }
+            ToolchainPins.verify(pin, mapOf("java" to copy))
+            copy.appendText("changed")
+            assertThrows(IOException::class.java) { ToolchainPins.verify(pin, mapOf("java" to copy)) }
+            assertThrows(IOException::class.java) { ToolchainPins.verify(pin, emptyMap()) }
+            pin.appendText("\n${pin.readText()}")
+            assertThrows(IOException::class.java) { ToolchainPins.verify(pin, mapOf("java" to tool)) }
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test
+    fun toolPathsComeFromCmakeCompilerAndCacheRecords() {
+        val dir = kotlin.io.path.createTempDirectory("cmake-tools").toFile()
+        try {
+            val compiler = File(dir, "compiler ' path")
+            val metadata = File(dir, "CMakeCCompiler.cmake").apply {
+                writeText("set(CMAKE_C_COMPILER \"${compiler.invariantSeparatorsPath}\")\n")
+            }
+            assertEquals(compiler.canonicalFile, ToolchainPins.compiler(setOf(metadata)))
+            val cache = File(dir, "CMakeCache.txt").apply {
+                writeText("CMAKE_LINKER:FILEPATH=${compiler.invariantSeparatorsPath}\n")
+            }
+            assertEquals(compiler.canonicalFile, ToolchainPins.cachedTool(setOf(cache), "CMAKE_LINKER"))
+            assertThrows(IOException::class.java) { ToolchainPins.cachedTool(setOf(cache), "CMAKE_COMMAND") }
+            val second = File(dir, "other").apply { writeText("set(CMAKE_C_COMPILER \"other\")\n") }
+            assertThrows(IOException::class.java) { ToolchainPins.compiler(setOf(metadata, second)) }
+            assertThrows(IOException::class.java) { ToolchainPins.compiler(emptySet()) }
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test
+    fun onlyReleaseVerificationDependsOnToolchainPins() {
+        val gradle = File("build.gradle.kts").readText()
+        val debug = gradle.substringAfterLast("\"assembleDebug\" ->").substringBefore("\n        }")
+        assertFalse(debug.contains("verifyToolchainDigests"))
+        assertTrue(gradle.substringAfter("val verifyRelease =").contains("dependsOn(verifyToolchainDigests)"))
+        assertTrue(gradle.contains("System.getProperty(\"java.home\")"))
+        assertTrue(gradle.contains("androidComponents.sdkComponents.sdkDirectory"))
+        assertTrue(gradle.contains("android.buildToolsVersion"))
+        assertTrue(gradle.contains("sdkComponents.bootClasspath"))
     }
 
     @Test
     fun theBuildCannotDownloadAJdkOrAskFoojayForOne() {
-        val properties = File("../gradle.properties").readText(Charsets.UTF_8)
-        val settings = File("../settings.gradle.kts").readText(Charsets.UTF_8)
-        val daemon = File("../gradle/gradle-daemon-jvm.properties").readText(Charsets.UTF_8)
-        val gradle = File("build.gradle.kts").readText(Charsets.UTF_8)
+        val properties = File("../gradle.properties").readText()
+        val settings = File("../settings.gradle.kts").readText()
+        val daemon = File("../gradle/gradle-daemon-jvm.properties").readText()
         assertTrue(properties.contains("org.gradle.java.installations.auto-download=false"))
         assertFalse(settings.contains("foojay"))
         assertFalse(daemon.lineSequence().any { it.trimStart().startsWith("toolchainUrl") })
-        assertFalse(daemon.lineSequence().any { it.contains("foojay") })
+        assertFalse(daemon.contains("foojay"))
         assertTrue(daemon.contains("toolchainVersion=21"))
-        assertTrue(gradle.contains("org.gradle.java.installations.auto-download must be false"))
-        assertTrue(gradle.contains("verifyToolchainDigests"))
-        assertTrue(gradle.contains("dependsOn(verifyToolchainDigests)"))
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(1 shl 16)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }
