@@ -34,6 +34,11 @@ class SecureByteArray(source: ByteArray) : Closeable {
         cleaner.register(this) { bytes.fill(0) }
     }
 
+    /** Tests retain the owned buffer to verify the cleaner actually overwrites it on close. */
+    internal constructor(source: ByteArray, observe: (ByteArray) -> Unit) : this(source) {
+        observe(checkNotNull(data))
+    }
+
     /** An independent copy, which the caller zeroes. */
     fun copy(): ByteArray = synchronized(stateLock) {
         checkNotNull(data) { "SecureByteArray has been closed" }.copyOf()

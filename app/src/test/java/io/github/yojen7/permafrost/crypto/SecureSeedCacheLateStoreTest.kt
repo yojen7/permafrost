@@ -36,9 +36,12 @@ class SecureSeedCacheLateStoreTest {
     @Test
     fun `closing twice still denies new copies without clearing caller buffers`() {
         val seed = byteArrayOf(7)
-        val owned = SecureByteArray(seed)
+        lateinit var backing: ByteArray
+        val owned = SecureByteArray(seed) { backing = it }
         val copy = owned.copy()
+        assertArrayEquals(seed, backing)
         owned.close()
+        assertArrayEquals(byteArrayOf(0), backing)
         owned.close()
         assertArrayEquals(byteArrayOf(7), seed)
         assertArrayEquals(seed, copy)
