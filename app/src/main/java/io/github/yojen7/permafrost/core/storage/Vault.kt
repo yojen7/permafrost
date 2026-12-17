@@ -12,6 +12,9 @@ import kotlin.coroutines.cancellation.CancellationException
 /** What a wipe destroys besides the key and the vault file: every other file of the app. */
 fun interface AppData {
     fun wipe()
+
+    /** Records the current public input settings after a replacement vault is written. */
+    fun recordInputEnvironment() {}
 }
 
 /** Why the vault is unavailable on this device. */
@@ -478,9 +481,11 @@ class Vault(
         } finally {
             payload.fill(0)
         }
-        if (result == VaultStore.Commit.DURABLE)
+        if (result == VaultStore.Commit.DURABLE) {
+            storageAttempt { appData.recordInputEnvironment() }
             return Open(position, secret("replacement slot key", material.key.copyOf()),
                 secret("replacement check tag", material.tag.copyOf()), Role.MAIN, body, material.salt, iterations)
+        }
 
         // A renamed but unsynced file must not survive alongside an in-memory fallback.
         // Keep a marker if cleanup fails so a restart finishes it before using any file.
