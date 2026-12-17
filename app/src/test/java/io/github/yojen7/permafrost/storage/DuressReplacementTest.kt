@@ -159,6 +159,23 @@ class DuressReplacementTest {
     }
 
     @Test
+    fun `cancelled replacement construction wipes the stand-in body before propagating`() = runBlocking {
+        val t = ready()
+        t.onStandIn = {
+            t.key.onCounterTag = { throw kotlin.coroutines.cancellation.CancellationException("test cancellation") }
+        }
+        val failure = runCatching { t.vault.unlock(DURESS, t.sessions.generation()) }.exceptionOrNull()
+        assertTrue(failure is kotlin.coroutines.cancellation.CancellationException)
+        assertNull(t.sessions.current())
+        val bodies = t.secrets.filter { it.first == "stand-in body" }
+        assertEquals(1, bodies.size)
+        assertTrue(t.secrets.all { (_, bytes) -> bytes.all { it == 0.toByte() } })
+        t.key.onCounterTag = null
+        assertEquals(Vault.Status.Fresh, t.vault.status())
+        assertEquals(0, t.key.aliasCount)
+    }
+
+    @Test
     fun `legacy duress without prepared material retains the in-memory fallback`() = runBlocking {
         val t = TestVault(tmp.newFolder())
         t.vault.setUp(MAIN, null, DURESS, t.sessions.generation())

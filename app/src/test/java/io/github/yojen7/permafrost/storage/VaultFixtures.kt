@@ -61,7 +61,9 @@ class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
     var unavailable: DeviceKey.Unavailable? = null
     // Fixed, independent test key so the authenticated header also has a golden vector.
     var missingCounter = false
+    var onCounterTag: (() -> Unit)? = null
     override fun counterTag(header: ByteArray): ByteArray {
+        onCounterTag?.invoke()
         if (missingCounter) throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException()
         return hmac(if (active == null) ByteArray(32) { it.toByte() } else
             counter ?: throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException(), header)

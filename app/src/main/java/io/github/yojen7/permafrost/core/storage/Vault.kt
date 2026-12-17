@@ -420,18 +420,24 @@ class Vault(
                         if (keep == null && afterWipe != generation + 1) return UnlockResult.Interrupted
                         val stored = storageAttempt { standInWallet() }.getOrNull()
                         val body = try {
-                            VaultCrypto.body(stored)
+                            secret("stand-in body", VaultCrypto.body(stored))
                         } finally {
                             stored?.entropy?.fill(0)
                         }
-                        val session = if (keep != null) replacement(body, material!!, file.iterations, keep) else null
-                        val opened = session ?: Open(-1, ByteArray(0), checkTag, Role.DURESS, body, file.salt, file.iterations)
-                            .also { tagHandedOver = true }
-                        if (afterWipe == generation + 1 && sessions.open(opened, afterWipe))
-                            UnlockResult.Opened(opened)
-                        else {
-                            opened.close()
-                            UnlockResult.Interrupted
+                        var bodyHandedOver = false
+                        try {
+                            val session = if (keep != null) replacement(body, material!!, file.iterations, keep) else null
+                            val opened = session ?: Open(-1, ByteArray(0), checkTag, Role.DURESS, body, file.salt, file.iterations)
+                                .also { tagHandedOver = true }
+                            bodyHandedOver = true
+                            if (afterWipe == generation + 1 && sessions.open(opened, afterWipe))
+                                UnlockResult.Opened(opened)
+                            else {
+                                opened.close()
+                                UnlockResult.Interrupted
+                            }
+                        } finally {
+                            if (!bodyHandedOver) body.fill(0)
                         }
                     } finally {
                         material?.close()
