@@ -10,7 +10,7 @@ import java.io.File
  * mode left on. The keep retains every native method, and assembleRelease checks the release
  * dex for each one. The app-wide native keep was the same rule a second time.
  */
-class JniKeepRulesTest {
+class R8ConfigurationTest {
 
     @Test
     fun oneNativeKeepAndStrictFullMode() {
@@ -30,14 +30,5 @@ class JniKeepRulesTest {
         val properties = File("../gradle.properties").readText(Charsets.UTF_8)
         assertFalse(properties, properties.contains("strictFullModeForKeepRules"))
         assertTrue(properties, properties.contains("android.dependency.useConstraints=false"))
-
-        val gradle = File("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue(gradle, gradle.contains("tasks.register<VerifyReleaseJniMethods>(\"verifyReleaseJniMethods\")"))
-        assertTrue(gradle, gradle.contains("apk.set(checkedPayload)"))
-        assertTrue(gradle, gradle.contains("dependsOn(verifyReleaseJniMethods)"))
-        val task = File("../buildSrc/src/main/java/io/github/yojen7/permafrost/build/VerifyReleaseJniMethods.java")
-            .readText(Charsets.UTF_8)
-        assertTrue(task, task.contains("JNI methods missing from the release dex"))
-        assertTrue(task, task.contains("classes") && task.contains(".dex"))
     }
 }

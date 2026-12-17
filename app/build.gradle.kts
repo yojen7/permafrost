@@ -347,6 +347,11 @@ val stageReleasePayload = tasks.register<Zip>("stageReleasePayload") {
     }
 }
 val checkedPayload = stageReleasePayload.flatMap { it.archiveFile }
+// Exercise the real shrunk classes in the release suite alongside the synthetic DEX cases.
+tasks.withType<Test>().matching { it.name == "testReleaseUnitTest" }.configureEach {
+    inputs.file(checkedPayload)
+    environment("JNI_RELEASE_FIXTURE", checkedPayload.get().asFile.absolutePath)
+}
 val releaseApk = layout.buildDirectory.file("outputs/apk/release/${base.archivesName.get()}-release.apk")
 val releaseBundle = layout.buildDirectory.file("outputs/bundle/release/${base.archivesName.get()}-release.aab")
 val debugApk = layout.buildDirectory.file("outputs/apk/debug/${base.archivesName.get()}-debug.apk")
