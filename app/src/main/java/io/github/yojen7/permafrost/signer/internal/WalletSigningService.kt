@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.signer.internal
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
@@ -67,11 +68,13 @@ class WalletSigningService {
     /**
      * Why [signSingleSig] won't sign [psbtString] for the open wallet, or null when it signs every
      * input: the signing gate (`SigningGate`), asked with the keys and scope signing uses.
+     *
+     * A wallet whose key was wiped, before the gate was asked or while it answered, has checked
+     * nothing, and the review says that ([WALLET_CHECK_FAILED]) whatever the gate answered.
      */
     fun signingRefusal(psbtString: String, key: WalletKey): SigningRefusal? {
-        // A wallet that is gone is refused as that, whatever the PSBT is
-        releaseRefusal(key)?.let { return it }
-        return PsbtSigner.signingRefusal(psbtString, key, singleSigScope(key.accountPath.toString()))
+        val refusal = PsbtSigner.signingRefusal(psbtString, key, singleSigScope(key.accountPath.toString()))
+        return if (key.isOpen) refusal else SigningRefusal(WALLET_CHECK_FAILED)
     }
 
     /**

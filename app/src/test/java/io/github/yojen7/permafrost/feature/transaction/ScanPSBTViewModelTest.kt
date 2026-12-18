@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.feature.transaction
 
 import android.app.Application
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
@@ -139,6 +140,14 @@ class ScanPSBTViewModelTest {
         // The gate alone throwing closes it as well
         val judged = { listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3)) }
         assertEquals(WALLET_CHECK_FAILED, reviewOf("cHNidP8=", twoOutputs, judged, wiped).signBlockedReason)
+    }
+
+    @Test
+    fun withoutTheWalletsKeysTheReviewIsUncheckedEvenIfTheGateDoesNotRefuse() {
+        // V-D4: no ownerships at all (the key is wiped) is an unchecked review, as a throw is
+        val review = reviewOf("cHNidP8=", twoOutputs, ownership = { null }, refusal = { null })
+        assertEquals(WALLET_CHECK_FAILED, review.signBlockedReason)
+        assertTrue(review.outputs.none { it.isOurAddress })
     }
 
     @Test

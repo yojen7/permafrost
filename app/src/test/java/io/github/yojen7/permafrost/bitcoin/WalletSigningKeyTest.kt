@@ -8,6 +8,7 @@ import io.github.yojen7.permafrost.testdata.TestEntropy
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
@@ -125,6 +126,23 @@ class PsbtBase64Test {
             assertEquals(rows, wallet.classifyPsbtOutputs(text))
             assertEquals(refusal, wallet.signingRefusal(text)?.message)
         }
+    }
+
+    @Test
+    fun aWalletWipedBeforeTheReviewLeavesItUncheckedAndSaysSo() {
+        // V-D4: as rc1 did. The review said "Failed to access wallet keys" for a while instead,
+        // with every output as someone else's and nothing to say they had not been checked
+        val wallet = opened()
+        // What a session end does to the state, before the wallet forgets it
+        wallet.getActiveWalletState()!!.wipe()
+        assertEquals(2, wallet.getPsbtDetails(kat06)?.outputs?.size)
+        assertNull(wallet.classifyPsbtOutputs(kat06))
+        assertEquals(WALLET_CHECK_FAILED, wallet.signingRefusal(kat06)?.message)
+        // Whatever the PSBT is: one the gate refuses by itself is not blamed either
+        assertEquals(WALLET_CHECK_FAILED, wallet.signingRefusal(Kat06.write(Kat06.falseChangeClaim()))?.message)
+        // And nothing is signed
+        val signing = wallet.signPsbt(kat06) as Wallet.PsbtSigningResult.Failure
+        assertEquals("Failed to access wallet keys. Try reloading the wallet.", signing.message)
     }
 
     @Test
