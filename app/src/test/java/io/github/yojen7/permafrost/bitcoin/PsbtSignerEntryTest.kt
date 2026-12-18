@@ -8,11 +8,11 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningResult
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.SigningResult
+import io.github.yojen7.permafrost.signer.internal.WalletSigningService
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

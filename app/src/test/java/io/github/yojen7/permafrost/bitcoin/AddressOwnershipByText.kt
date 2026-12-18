@@ -3,7 +3,7 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
-import io.github.yojen7.permafrost.domain.service.bitcoin.OutputScripts
+import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 import io.github.yojen7.permafrost.btc.DeterministicWallet

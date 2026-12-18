@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
+import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet

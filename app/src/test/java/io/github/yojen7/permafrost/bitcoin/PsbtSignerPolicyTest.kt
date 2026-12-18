@@ -1,9 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -30,7 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * The previous-transaction rule for segwit v0 inputs as Permafrost applies it on top of

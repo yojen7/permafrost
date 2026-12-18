@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
 import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
 import io.github.yojen7.permafrost.btc.DeterministicWallet

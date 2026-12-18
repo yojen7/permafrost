@@ -1,10 +1,10 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.PsbtDetails
-import io.github.yojen7.permafrost.domain.service.psbt.FeeVerification
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSizeCalculator
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.signer.internal.FeeVerification
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtSizeCalculator
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32

@@ -1,11 +1,11 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath

@@ -1,8 +1,8 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.PsbtOutput
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.PsbtOutput
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.isSelfSend
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal

@@ -1,9 +1,9 @@
 package io.github.yojen7.permafrost.feature.transaction
 
 import io.github.yojen7.permafrost.bitcoin.Kat06
-import io.github.yojen7.permafrost.data.model.PsbtDetails
-import io.github.yojen7.permafrost.data.model.PsbtOutput
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.signer.PsbtOutput
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.feature.transaction.components.FeeWarning
 import io.github.yojen7.permafrost.feature.transaction.components.feeWarnings
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal

@@ -1,10 +1,10 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.PsbtOutput
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.PsbtOutput
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType

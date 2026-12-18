@@ -1,13 +1,13 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.OutputSigningRefusal
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
-import io.github.yojen7.permafrost.domain.service.bitcoin.OutputScripts
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
+import io.github.yojen7.permafrost.signer.internal.OutputScripts
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
@@ -37,7 +37,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * A witness program is decided by its bytes, as BIP-141 defines it: `OP_0` or `OP_1`..`OP_16`,

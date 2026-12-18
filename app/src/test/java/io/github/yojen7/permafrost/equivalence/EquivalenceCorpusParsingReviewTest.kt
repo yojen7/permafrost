@@ -21,11 +21,11 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.signerCheckVectors
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.internal.WalletSigningService
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils

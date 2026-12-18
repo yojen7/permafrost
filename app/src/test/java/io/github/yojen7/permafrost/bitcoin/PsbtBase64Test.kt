@@ -7,13 +7,13 @@ import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.testdata.TestEntropy
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.btc.psbt.Psbt

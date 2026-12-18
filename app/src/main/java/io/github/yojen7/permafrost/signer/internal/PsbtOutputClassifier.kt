@@ -1,7 +1,7 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.data.model.OutputSigningRefusal
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
 import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput

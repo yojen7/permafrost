@@ -1,4 +1,4 @@
-package io.github.yojen7.permafrost.data.model
+package io.github.yojen7.permafrost.signer
 
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure

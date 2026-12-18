@@ -1,6 +1,6 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 

@@ -1,4 +1,4 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SignPolicy
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -15,9 +15,9 @@ import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningResult
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.SigningResult
 
 /**
  * Signs a PSBT for the open wallet: every input, or none ([SigningGate]).

@@ -258,7 +258,7 @@ class MasterKeyTest {
                 Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
                 Expected("Bip39Seed.seed", 1, "fingerprint wipes derived seed in finally"),
             ),
-            "src/main/java/io/github/yojen7/permafrost/domain/service/psbt/SingleSigSigningScope.kt" to listOf(
+            "src/main/java/io/github/yojen7/permafrost/signer/internal/SingleSigSigningScope.kt" to listOf(
                 Expected("derivePrivateKey", 2, "account and extended signing temporaries wiped in finally"),
                 Expected("privateKey property", 1, "gate owns success; signingKey wipes every other path"),
             ),

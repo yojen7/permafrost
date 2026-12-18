@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.domain.service.psbt.SilentPaymentFieldGate
+import io.github.yojen7.permafrost.signer.internal.SilentPaymentFieldGate
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.psbt.DataEntry

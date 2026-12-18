@@ -1,9 +1,9 @@
 package io.github.yojen7.permafrost.feature.transaction.components
 
-import io.github.yojen7.permafrost.data.model.PsbtDetails
-import io.github.yojen7.permafrost.data.model.PsbtOutput
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.psbt.TransactionValidity
+import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.signer.PsbtOutput
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.internal.TransactionValidity
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Satoshi
 import java.math.BigDecimal

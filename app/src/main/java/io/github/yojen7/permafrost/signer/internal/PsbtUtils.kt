@@ -1,6 +1,6 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.domain.service.bitcoin.OutputScripts
+import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.btc.psbt.*
 import io.github.yojen7.permafrost.btc.utils.Either

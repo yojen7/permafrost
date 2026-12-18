@@ -18,9 +18,9 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
+import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.bip143WitnessV0All
@@ -115,7 +115,7 @@ class EquivalenceCorpusSigningTest {
             // The entry point the app calls gives the same bytes, as base64
             assertEquals(
                 case.id,
-                Either.Right(io.github.yojen7.permafrost.data.model.SigningResult(signedB64)),
+                Either.Right(io.github.yojen7.permafrost.signer.SigningResult(signedB64)),
                 PsbtSigner.signPsbt(writePsbtBase64(unsigned), master, case.isTestnet, scope),
             )
 

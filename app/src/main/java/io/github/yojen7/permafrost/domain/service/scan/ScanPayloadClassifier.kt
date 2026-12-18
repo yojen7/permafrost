@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.domain.service.scan
 
 import io.github.yojen7.permafrost.core.qr.AssembledQR
 import io.github.yojen7.permafrost.core.qr.ur.Ur
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
+import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import java.util.Base64
 

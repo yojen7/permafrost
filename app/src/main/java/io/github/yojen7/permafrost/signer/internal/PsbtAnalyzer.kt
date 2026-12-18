@@ -1,8 +1,8 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.data.model.PsbtDetails
-import io.github.yojen7.permafrost.data.model.PsbtInput
-import io.github.yojen7.permafrost.data.model.PsbtOutput
+import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.signer.PsbtInput
+import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.btc.psbt.*
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
