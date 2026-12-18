@@ -92,8 +92,11 @@ class QRFrameAssembler {
             // A part count that would size the decoder past its limit (one `ur:bytes/1-2000000000/…`
             // frame), parts that contradict each other, or a joined message that isn't the one declared
             is UrDecoder.Result.Failed -> FrameResult.Failed(
-                if (result.failure == UrDecoder.Failure.TOO_MANY_PARTS) "This BC-UR has too many parts."
-                else "The BC-UR frames couldn't be joined."
+                when (result.failure) {
+                    UrDecoder.Failure.TOO_MANY_PARTS -> "This BC-UR has too many parts."
+                    UrDecoder.Failure.TOO_LARGE -> "This BC-UR is too large."
+                    else -> "The BC-UR frames couldn't be joined."
+                }
             )
         }
     }

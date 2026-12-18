@@ -32,6 +32,9 @@ class UrDecoder {
         /** A frame declares more than [MAX_PART_COUNT] parts. */
         TOO_MANY_PARTS,
 
+        /** The first part declares a fragment over [MAX_FRAGMENT_LEN] bytes or a message over [MAX_MESSAGE_LEN]. */
+        TOO_LARGE,
+
         /** A part contradicts the parts taken before it. */
         CONTRADICTION,
 
@@ -97,6 +100,9 @@ class UrDecoder {
         val part = FountainPart.fromCbor(Bytewords.decode(body))
         if (part.seqNum != seqNum || part.seqLen.toLong() != seqLen) return Result.Ignored
 
+        // Like an over-count first part, an over-size one fails the scan visibly; once a scan is
+        // active, such a part is a foreign frame and is ignored (F-087)
+        if (active == null && FountainDecoder.exceedsSizeCaps(part)) return fail(Failure.TOO_LARGE)
         val decoder = fountain ?: FountainDecoder()
         if (!decoder.receive(part)) return Result.Ignored
         fountain = decoder
@@ -127,8 +133,14 @@ class UrDecoder {
         const val MAX_FRAGMENT_LEN = 4_096
 
         /**
-         * Maximum total CBOR message length accepted by the UR decoder (2 MiB). Bounds total
-         * fountain row storage and final assembly allocation and prevents 32-bit length overflow.
+         * Maximum total CBOR message length accepted by the UR decoder (2 MiB). Bounds the fragment
+         * data the rows hold (at most seqLen x fragment length, within 2 MiB + 4 KiB, by the checks
+         * in FountainDecoder.start), the final assembly, and prevents 32-bit length overflow.
+         *
+         * It does not bound the rows' index sets: each stored row also holds a BitSet of up to
+         * [MAX_PART_COUNT] bits, so a decoder at 10,000 parts can hold up to 10,000 x 10,000 / 8
+         * bytes, about 12.5 MB, besides the 2 MiB of fragments (and per-row object overhead). The
+         * ceiling on a decoder's memory is therefore about 15 MB.
          */
         const val MAX_MESSAGE_LEN = 2 * 1024 * 1024
 

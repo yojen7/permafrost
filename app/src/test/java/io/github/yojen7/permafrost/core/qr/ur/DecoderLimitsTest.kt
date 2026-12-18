@@ -29,6 +29,7 @@ class DecoderLimitsTest {
     private val taken = UrDecoder.Result.Taken
     private val ignored = UrDecoder.Result.Ignored
     private val tooMany = UrDecoder.Result.Failed(UrDecoder.Failure.TOO_MANY_PARTS)
+    private val tooLarge = UrDecoder.Result.Failed(UrDecoder.Failure.TOO_LARGE)
 
     // ========== Fragment counts ==========
 
@@ -83,7 +84,7 @@ class DecoderLimitsTest {
         assertEquals(taken, UrDecoder().receive(urPart(seqLen = 2, messageLen = atCap.size + 1, data = atCap)))
 
         val decoder = UrDecoder()
-        assertEquals(ignored, decoder.receive(urPart(seqLen = 2, messageLen = aboveCap.size + 1, data = aboveCap)))
+        assertEquals(tooLarge, decoder.receive(urPart(seqLen = 2, messageLen = aboveCap.size + 1, data = aboveCap)))
         assertEquals(0, decoder.partCount)
     }
 
@@ -95,7 +96,7 @@ class DecoderLimitsTest {
 
         val overCap = UrDecoder()
         assertEquals(
-            ignored,
+            tooLarge,
             overCap.receive(urPart(seqLen = maxParts + 1, messageLen = UrDecoder.MAX_MESSAGE_LEN + 1, data = frag)),
         )
         assertEquals(0, overCap.partCount)
@@ -103,7 +104,7 @@ class DecoderLimitsTest {
         // QR v40 hostile sequence: 10,000 parts x 2,100 bytes (~21 MB) is refused before allocation
         val qrV40Hostile = UrDecoder()
         assertEquals(
-            ignored,
+            tooLarge,
             qrV40Hostile.receive(urPart(seqLen = 10_000, messageLen = 21_000_000, data = ByteArray(2_100) { 1 })),
         )
         assertEquals(0, qrV40Hostile.partCount)
@@ -154,5 +155,31 @@ class DecoderLimitsTest {
         assertTrue("active scan must still complete after foreign over-long frames", complete != null)
         assertEquals("crypto-psbt", complete!!.ur.type)
         assertArrayEquals(payload, complete.ur.bytes())
+    }
+
+    // ========== An over-size first part fails visibly; mid-scan it is ignored (Q-D2) ==========
+
+    @Test
+    fun anOverSizeFirstPartFailsTheScanOnlyWhenNoScanIsActive() {
+        val payload = ByteArray(120) { (it * 7).toByte() }
+        val frames = UrEncoder.encode("crypto-psbt", payload, maxFragmentLen = 50, minFragmentLen = 10)
+        val big = urPart(seqLen = 2, messageLen = UrDecoder.MAX_FRAGMENT_LEN + 2, data = ByteArray(UrDecoder.MAX_FRAGMENT_LEN + 1) { 1 })
+
+        assertEquals(tooLarge, UrDecoder().receive(big))
+
+        val active = UrDecoder()
+        assertEquals(taken, active.receive(frames[0]))
+        assertEquals(ignored, active.receive(big))
+        // Of the same type and part count, so only the size caps decide: still ignored
+        val sameScan = urPart(seqLen = active.partCount, messageLen = UrDecoder.MAX_MESSAGE_LEN + 1, data = ByteArray(2_048) { 1 })
+            .replace("ur:bytes/", "ur:crypto-psbt/")
+        assertEquals(ignored, active.receive(sameScan))
+    }
+
+    @Test
+    fun theAssemblerSaysWhyAnOverSizeFirstPartFailed() {
+        val big = urPart(seqLen = 2, messageLen = UrDecoder.MAX_MESSAGE_LEN + 1, data = ByteArray(2_048) { 1 })
+        val result = io.github.yojen7.permafrost.core.qr.QRFrameAssembler().receive(big)
+        assertEquals(io.github.yojen7.permafrost.core.qr.QRFrameAssembler.FrameResult.Failed("This BC-UR is too large."), result)
     }
 }

@@ -67,7 +67,7 @@ internal class FountainDecoder {
         // that fills that many fragments of this part's length, the last one at least in part
         if (part.seqLen !in 1..UrDecoder.MAX_PART_COUNT ||
             part.data.isEmpty() ||
-            part.data.size > UrDecoder.MAX_FRAGMENT_LEN ||
+            exceedsSizeCaps(part) ||
             part.messageLen !in 1..UrDecoder.MAX_MESSAGE_LEN
         ) return false
         val totalBytes = part.seqLen.toLong() * part.data.size
@@ -134,8 +134,12 @@ internal class FountainDecoder {
 
     private class Row(val indexes: BitSet, val data: ByteArray)
 
-    private companion object {
-        fun xorInto(target: ByteArray, other: ByteArray) {
+    companion object {
+        /** Whether [part], as a first part, declares a fragment or a message over the size caps. */
+        fun exceedsSizeCaps(part: FountainPart): Boolean =
+            part.seqNum >= 1 && (part.data.size > UrDecoder.MAX_FRAGMENT_LEN || part.messageLen > UrDecoder.MAX_MESSAGE_LEN)
+
+        private fun xorInto(target: ByteArray, other: ByteArray) {
             for (i in target.indices) target[i] = (target[i].toInt() xor other[i].toInt()).toByte()
         }
     }
