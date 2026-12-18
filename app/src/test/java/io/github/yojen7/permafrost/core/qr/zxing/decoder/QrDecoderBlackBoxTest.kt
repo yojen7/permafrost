@@ -1,6 +1,7 @@
-package io.github.yojen7.permafrost.core.qr
+package io.github.yojen7.permafrost.core.qr.zxing.decoder
 
-import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
+import io.github.yojen7.permafrost.core.qr.Luminance
+import io.github.yojen7.permafrost.core.qr.QrTestImages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,12 +26,22 @@ import java.nio.file.Files
  * plain. ZXing's own QRCodeBlackBoxNTestCase asked only for a count of these images per set and
  * rotation, each count the size of the baseline's plain list, so this test stands for them.
  */
+/**
+ * Dark on light only, as ZXing's QRCodeReader read an image: QrDecoder.decode without its retries.
+ * Here, in the decoder's package, since only tests read an image this way.
+ */
+internal fun decodePlain(luminance: ByteArray, width: Int, height: Int): String? = try {
+    Decoder.decode(Detector(HybridBinarizer.binarize(luminance, width, height)).detect())
+} catch (_: ReaderException) {
+    null
+}
+
 class QrDecoderBlackBoxTest {
 
     private enum class Way { PLAIN, SCANNER }
 
     private fun decode(image: Luminance, way: Way): String? = when (way) {
-        Way.PLAIN -> QrDecoder.decodePlain(image.bytes, image.width, image.height)
+        Way.PLAIN -> decodePlain(image.bytes, image.width, image.height)
         Way.SCANNER -> QrDecoder.decode(image.bytes, image.width, image.height)
     }
 

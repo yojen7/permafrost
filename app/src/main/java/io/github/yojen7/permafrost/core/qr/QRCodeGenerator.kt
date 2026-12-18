@@ -45,9 +45,9 @@ object QRCodeGenerator {
 
     /**
      * Row [y] of the [size] by [size] drawing of [modules], true for the foreground, written to
-     * [out]. The one place that decides where a module lands: [draw], [generateQRCode] and
-     * [io.github.yojen7.permafrost.core.ui.views.QrView] all scale with it, so what the golden
-     * identity test records is what the app shows.
+     * [out]. The one place that decides where a module lands: [generateQRCode],
+     * [io.github.yojen7.permafrost.core.ui.views.QrView] and the tests' drawing all scale with it,
+     * so what the golden identity test records is what the app shows.
      */
     internal fun fillRow(modules: Array<BooleanArray>, scale: Scale, size: Int, y: Int, out: BooleanArray) {
         val my = y - scale.padding
@@ -60,24 +60,6 @@ object QRCodeGenerator {
             val mx = x - scale.padding
             out[x] = mx in 0 until scale.span && moduleRow[mx / scale.multiple]
         }
-    }
-
-    /**
-     * What [generateQRCode] draws, [size] by [size] row by row, true for the foreground: the code
-     * at error correction M with a one-module margin, scaled by the largest whole number that
-     * fits and centred, as ZXing's QRCodeWriter drew it.
-     */
-    internal fun draw(content: String, size: Int): BooleanArray {
-        require(content.isNotEmpty()) { "Found empty contents" }
-        val modules = QrEncoder.encode(content, ErrorCorrectionLevel.M)
-        val scale = Scale(modules.size, size)
-        val output = BooleanArray(size * size)
-        val row = BooleanArray(size)
-        for (y in 0 until size) {
-            fillRow(modules, scale, size, y, row)
-            row.copyInto(output, y * size)
-        }
-        return output
     }
 
     /**

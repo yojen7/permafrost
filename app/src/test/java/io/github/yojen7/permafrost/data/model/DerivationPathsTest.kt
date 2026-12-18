@@ -27,15 +27,15 @@ class DerivationPathsTest {
 
     @Test
     fun theImportNetworkPicksTheCoinType() {
-        assertEquals(DerivationPaths.NATIVE_SEGWIT, DerivationPaths.forNetwork(testnet = false))
-        assertEquals(DerivationPaths.NATIVE_SEGWIT_TESTNET, DerivationPaths.forNetwork(testnet = true))
-        assertTrue(DerivationPaths.isTestnet(DerivationPaths.NATIVE_SEGWIT_TESTNET))
-        assertFalse(DerivationPaths.isTestnet(DerivationPaths.NATIVE_SEGWIT))
+        assertEquals("m/84'/0'/0'", DerivationPaths.forNetwork(testnet = false))
+        assertEquals("m/84'/1'/0'", DerivationPaths.forNetwork(testnet = true))
+        assertTrue(DerivationPaths.isTestnet("m/84'/1'/0'"))
+        assertFalse(DerivationPaths.isTestnet("m/84'/0'/0'"))
     }
 
     @Test
     fun anotherAccountKeepsTheNetwork() {
-        assertEquals("m/84'/1'/3'", DerivationPaths.withAccountNumber(DerivationPaths.NATIVE_SEGWIT_TESTNET, 3))
+        assertEquals("m/84'/1'/3'", DerivationPaths.withAccountNumber("m/84'/1'/0'", 3))
         assertEquals("m/84'/0'/0'", DerivationPaths.withAccountNumber("m/84'/0'/5'", 0))
     }
 

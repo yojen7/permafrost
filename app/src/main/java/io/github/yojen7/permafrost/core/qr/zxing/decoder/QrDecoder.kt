@@ -24,10 +24,6 @@ object QrDecoder {
         return read(turned(image, inverted = true))
     }
 
-    /** Dark on light only, as ZXing's QRCodeReader reads an image: for the tests of ZXing's decoder. */
-    internal fun decodePlain(luminance: ByteArray, width: Int, height: Int): String? =
-        binarize(luminance, width, height)?.let(::read)
-
     private fun binarize(luminance: ByteArray, width: Int, height: Int): BitMatrix? = try {
         HybridBinarizer.binarize(luminance, width, height)
     } catch (_: ReaderException) {

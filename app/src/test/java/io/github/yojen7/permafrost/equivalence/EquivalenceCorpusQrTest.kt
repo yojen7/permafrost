@@ -5,12 +5,12 @@ import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.core.qr.Luminance
 import io.github.yojen7.permafrost.core.qr.PSBTQREncoder
 import io.github.yojen7.permafrost.core.qr.QRDensity
-import io.github.yojen7.permafrost.core.qr.QRCodeGenerator
 import io.github.yojen7.permafrost.core.qr.QrTestImages
 import io.github.yojen7.permafrost.core.qr.ur.FragmentChooser
 import io.github.yojen7.permafrost.core.qr.ur.UrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
+import io.github.yojen7.permafrost.core.qr.zxing.decoder.decodePlain
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
@@ -62,7 +62,7 @@ class EquivalenceCorpusQrTest {
 
     private fun encodeAndMeasure(content: String): String {
         val modules = QrEncoder.encode(content, ErrorCorrectionLevel.M)
-        val drawn = QRCodeGenerator.draw(content, RENDER_SIZE)
+        val drawn = QrTestImages.draw(content, RENDER_SIZE)
         val drawnImage = Luminance(ByteArray(drawn.size) { if (drawn[it]) 0 else 0xFF.toByte() }, RENDER_SIZE, RENDER_SIZE)
         val cleanStatus = decodeStatus(QrTestImages.picture(modules), content)
         val drawnStatus = decodeStatus(drawnImage, content)
@@ -185,7 +185,7 @@ class EquivalenceCorpusQrTest {
                 for ((path, expected) in asciiImages) {
                     val name = QrTestImages.baseName(path)
                     val lum = QrTestImages.luminance(QrTestImages.rotate(QrTestImages.read(path), rotation))
-                    val p = QrDecoder.decodePlain(lum.bytes, lum.width, lum.height)
+                    val p = decodePlain(lum.bytes, lum.width, lum.height)
                     if (p == expected) plainOk += name else if (p != null) misreads += "plain:$name"
                     val s = QrDecoder.decode(lum.bytes, lum.width, lum.height)
                     if (s == expected) scannerOk += name else if (s != null) misreads += "scanner:$name"

@@ -68,7 +68,7 @@ class QrEncoderIdentityTest {
     private fun modules(content: String): Array<BooleanArray> = QrEncoder.encode(content, ErrorCorrectionLevel.M)
 
     /** What QRCodeGenerator draws, row by row, true for the foreground colour. */
-    private fun drawing(content: String): BooleanArray = QRCodeGenerator.draw(content, SIZE)
+    private fun drawing(content: String): BooleanArray = QrTestImages.draw(content, SIZE)
 
     /** As QrScannerView decodes a frame. */
     private fun decode(image: Luminance): String? = QrDecoder.decode(image.bytes, image.width, image.height)

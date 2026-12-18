@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.core.qr
 
+import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
+import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import java.awt.geom.AffineTransform
 import java.awt.image.AffineTransformOp
 import java.awt.image.BufferedImage
@@ -103,6 +105,23 @@ object QrTestImages {
             }
         }
         return Luminance(out, side, side)
+    }
+
+    /**
+     * What QRCodeGenerator.generateQRCode draws, [size] by [size] row by row, true for the
+     * foreground: the code at error correction M with a one-module margin, scaled by the largest
+     * whole number that fits and centred, as ZXing's QRCodeWriter drew it.
+     */
+    fun draw(content: String, size: Int): BooleanArray {
+        val modules = QrEncoder.encode(content, ErrorCorrectionLevel.M)
+        val scale = QRCodeGenerator.Scale(modules.size, size)
+        val output = BooleanArray(size * size)
+        val row = BooleanArray(size)
+        for (y in 0 until size) {
+            QRCodeGenerator.fillRow(modules, scale, size, y, row)
+            row.copyInto(output, y * size)
+        }
+        return output
     }
 
     fun sha256(bytes: ByteArray): String =

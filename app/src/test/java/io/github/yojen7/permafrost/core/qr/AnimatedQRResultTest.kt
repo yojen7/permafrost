@@ -34,7 +34,7 @@ class AnimatedQRResultTest {
         assertTrue("expected hundreds of frames, got ${result.totalParts}", result.totalParts >= 600)
         assertTrue(result.isAnimated)
         assertEquals(600L, result.recommendedFrameDelayMs)
-        assertEquals("only frame 0 should be warmed initially", 1, result.cachedFrameCount)
+        assertEquals("only frame 0 should be warmed initially", 1, cachedFrameCount(result))
         assertNotNull(result.cachedModules(0))
         assertNull(result.cachedModules(result.totalParts - 1))
 
@@ -50,14 +50,14 @@ class AnimatedQRResultTest {
             val modules = result.modules(idx)
             assertNotNull("frame $idx should encode", modules)
             assertTrue(
-                "cached frame count ${result.cachedFrameCount} exceeded bound ${AnimatedQRResult.MAX_CACHED_FRAMES}",
-                result.cachedFrameCount <= AnimatedQRResult.MAX_CACHED_FRAMES,
+                "cached frame count ${cachedFrameCount(result)} exceeded bound ${AnimatedQRResult.MAX_CACHED_FRAMES}",
+                cachedFrameCount(result) <= AnimatedQRResult.MAX_CACHED_FRAMES,
             )
         }
-        assertEquals(AnimatedQRResult.MAX_CACHED_FRAMES, result.cachedFrameCount)
+        assertEquals(AnimatedQRResult.MAX_CACHED_FRAMES, cachedFrameCount(result))
 
         result.clearCache()
-        assertEquals(0, result.cachedFrameCount)
+        assertEquals(0, cachedFrameCount(result))
         assertNull(result.cachedModules(0))
         assertNull(result.modules(-1))
         assertNull(result.modules(result.totalParts))
@@ -86,7 +86,7 @@ class AnimatedQRResultTest {
                 for (y in expected.indices) {
                     assertArrayEquals("row $y for $density #$index", expected[y], actual[y])
                 }
-                assertTrue(result.cachedFrameCount <= AnimatedQRResult.MAX_CACHED_FRAMES)
+                assertTrue(cachedFrameCount(result) <= AnimatedQRResult.MAX_CACHED_FRAMES)
             }
         }
     }
@@ -140,4 +140,7 @@ class AnimatedQRResultTest {
             }
         }
     }
+
+    /** How many frames [result] holds encoded. */
+    private fun cachedFrameCount(result: AnimatedQRResult) = (0 until result.totalParts).count { result.cachedModules(it) != null }
 }

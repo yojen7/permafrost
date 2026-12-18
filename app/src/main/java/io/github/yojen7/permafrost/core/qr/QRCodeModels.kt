@@ -57,11 +57,6 @@ class AnimatedQRResult internal constructor(
             size > maxCachedFrames
     }
 
-    /** Number of encoded frame matrices currently retained in memory. */
-    @get:Synchronized
-    internal val cachedFrameCount: Int
-        get() = cache.size
-
     /** Returns the cached module matrix for [index], or null if not yet encoded. */
     @Synchronized
     fun cachedModules(index: Int): Array<BooleanArray>? = cache[index]

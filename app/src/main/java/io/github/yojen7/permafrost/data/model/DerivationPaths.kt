@@ -15,12 +15,6 @@ object DerivationPaths {
     private const val COIN_TYPE_MAINNET = 0
     private const val COIN_TYPE_TESTNET = 1
 
-    // BIP84 - Native SegWit (bc1q...), account 0
-    const val NATIVE_SEGWIT = "m/84'/0'/0'"
-
-    // BIP84 - Native SegWit (tb1q...), account 0
-    const val NATIVE_SEGWIT_TESTNET = "m/84'/1'/0'"
-
     /** Build the Native SegWit path of [account], on testnet or mainnet. */
     fun nativeSegwit(account: Int = 0, testnet: Boolean = false): String {
         require(account >= 0) { "Account number must not be negative" }
