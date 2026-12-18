@@ -492,14 +492,14 @@ class Vault(
                 secret("replacement check tag", material.tag.copyOf()), Role.MAIN, body, material.salt, iterations)
         }
 
-        // A renamed but unsynced file must not survive alongside an in-memory fallback.
-        // Keep a marker if cleanup fails so a restart finishes it before using any file.
-        storageAttempt {
-            store.beginWipe()
-            deviceKey.delete()
-            synchronized(fileLock) { store.delete() }
-            store.finishWipe()
-        }
+        // A renamed but unsynced file must not survive alongside an in-memory fallback. Each step
+        // is tried even when one before it failed (L-2): a marker that can't be made or synced
+        // still lets the keys and the file go. The marker stays unless every step worked, so a
+        // restart finishes the cleanup before using any file.
+        val marked = storageAttempt { store.beginWipe() }.isSuccess
+        val keysGone = storageAttempt { deviceKey.delete() }.isSuccess
+        val deleted = storageAttempt { synchronized(fileLock) { store.delete() } }.isSuccess
+        if (marked && keysGone && deleted) storageAttempt { store.finishWipe() }
         return null
     }
 

@@ -176,6 +176,11 @@ class DuressReplacementTest {
             assertFalse(opened.session.updateMetadata(opened.session.metadata()!!.copy(name = "refused")))
             assertEquals(failure, 1, t.appWipes)
             assertFalse(failure, oldKey.contentEquals(t.key.keyUnder(oldAlias) ?: ByteArray(0)))
+            // L-2: each cleanup step runs, even after a marker that could not be synced: no key and
+            // no file are left beside the session in memory, and the marker stays for a restart
+            assertEquals(failure, emptySet<String>(), t.key.aliasSet)
+            assertFalse(failure, t.file.exists())
+            assertTrue(failure, File(t.dir, VaultStore.WIPE_MARKER).exists())
             t.sessions.close()
             t.failSync = false
             blocker.deleteRecursively()
