@@ -117,13 +117,18 @@ internal class FountainDecoder {
             return Result.Failed(UrDecoder.Failure.CHECKSUM)
         }
         val message = ByteArray(totalBytes.toInt())
-        rows.forEachIndexed { p, row -> row!!.data.copyInto(message, p * fragmentLen) }
-        val padding = message.copyOfRange(messageLen, message.size)
+        for (p in 0 until seqLen) {
+            val row = rows[p] ?: return Result.Failed(UrDecoder.Failure.CHECKSUM)
+            row.data.copyInto(message, p * fragmentLen)
+        }
+        // The padding is checked where it lies, with no copy of it
+        var paddingIsZero = true
+        for (i in messageLen until message.size) if (message[i] != 0.toByte()) paddingIsZero = false
         val crc = CRC32().apply { update(message, 0, messageLen) }.value
-        return if (padding.any { it != 0.toByte() } || crc != checksum) {
+        return if (!paddingIsZero || crc != checksum) {
             Result.Failed(UrDecoder.Failure.CHECKSUM)
         } else {
-            Result.Complete(message.copyOf(messageLen))
+            Result.Complete(if (messageLen == message.size) message else message.copyOf(messageLen))
         }
     }
 
