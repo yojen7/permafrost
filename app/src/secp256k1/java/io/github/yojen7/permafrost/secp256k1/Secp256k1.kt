@@ -1,9 +1,6 @@
 // Copyright 2020 ACINQ SAS
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): the
-// multiplatform `expect` declaration of getSecpk256k1 is gone; the function is in Secp256k1Jvm.kt.
-
 // Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
 
 package io.github.yojen7.permafrost.secp256k1
@@ -12,24 +9,13 @@ import kotlin.jvm.JvmStatic
 
 public interface Secp256k1 {
 
-    /**
-     * Verify an ECDSA signature.
-     *
-     * @param signature signature in compact encoding (64 bytes).
-     * @param message message signed.
-     * @param pubkey signer's public key.
-     */
+    /** [signature] is in compact encoding (64 bytes). */
     public fun verify(signature: ByteArray, message: ByteArray, pubkey: ByteArray): Boolean
 
     /**
-     * Create a normalized ECDSA signature.
-     *
-     * @param message message to sign.
-     * @param privkey signer's private key.
-     * With no [ndata], grinds for a low R as Bitcoin Core's CKey::Sign does: the first attempt has
-     * no extra data, then attempts 1, 2, ... use a little-endian 32-bit counter followed by zeros.
-     * @param ndata optional 32 bytes of auxiliary data passed to the nonce generation function.
-     *              Supplying it makes one attempt without low-R grinding.
+     * Creates a normalized ECDSA signature. With no [ndata], grinds for a low R as Bitcoin Core's CKey::Sign does:
+     * the first attempt has no extra data, then attempts 1, 2, ... use a little-endian 32-bit counter followed by
+     * zeros. [ndata] is 32 bytes of auxiliary nonce data; supplying it makes one attempt without low-R grinding.
      */
     public fun sign(message: ByteArray, privkey: ByteArray, ndata: ByteArray? = null): ByteArray
 
@@ -51,29 +37,15 @@ public interface Secp256k1 {
      */
     public fun signSchnorr(data: ByteArray, sec: ByteArray, auxrand32: ByteArray?): ByteArray
 
-    /**
-     * Convert an ECDSA signature to a normalized lower-S form (bitcoin standardness rule).
-     * Returns the normalized signature and a boolean set to true if the input signature was not normalized.
-     *
-     * @param sig signature that should be normalized.
-     */
+    /** Converts to lower-S form (a bitcoin standardness rule). Returns the signature and true if the input was not normalized. */
     public fun signatureNormalize(sig: ByteArray): Pair<ByteArray, Boolean>
 
-    /**
-     * Verify the validity of a private key.
-     */
     public fun secKeyVerify(privkey: ByteArray): Boolean
 
-    /**
-     * Get the public key corresponding to the given private key.
-     * Returns the uncompressed public key (65 bytes).
-     */
+    /** Returns the uncompressed public key (65 bytes). */
     public fun pubkeyCreate(privkey: ByteArray): ByteArray
 
-    /**
-     * Parse a serialized public key.
-     * Returns the uncompressed public key (65 bytes).
-     */
+    /** Returns the uncompressed public key (65 bytes). */
     public fun pubkeyParse(pubkey: ByteArray): ByteArray
 
     /**
@@ -81,9 +53,6 @@ public interface Secp256k1 {
      */
     public fun privKeyNegate(privkey: ByteArray): ByteArray
 
-    /**
-     * Tweak a private key by adding tweak to it.
-     */
     public fun privKeyTweakAdd(privkey: ByteArray, tweak: ByteArray): ByteArray
 
     /**
@@ -109,10 +78,7 @@ public interface Secp256k1 {
      */
     public fun pubKeyTweakMul(pubkey: ByteArray, tweak: ByteArray): ByteArray
 
-    /**
-     * Add a number of public keys together.
-     * Returns the uncompressed public key (65 bytes).
-     */
+    /** Returns the uncompressed public key (65 bytes). */
     public fun pubKeyCombine(pubkeys: Array<ByteArray>): ByteArray
 
     /**
@@ -137,19 +103,11 @@ public interface Secp256k1 {
      */
     public fun ecdsaRecover(sig: ByteArray, message: ByteArray, recid: Int): ByteArray
 
-    /**
-     * Convert a compact ECDSA signature (64 bytes) to a der-encoded ECDSA signature.
-     */
     public fun compact2der(sig: ByteArray): ByteArray
 
-    /**
-     * Convert a DER signature to compact format (64 bytes)
-     */
     public fun der2compact(sig: ByteArray): ByteArray
 
-    /**
-     * Serialize a public key to compact form (33 bytes).
-     */
+    /** Returns the 33-byte compressed form. */
     public fun pubKeyCompress(pubkey: ByteArray): ByteArray {
         return when {
             pubkey.size == 33 && (pubkey[0] == 2.toByte() || pubkey[0] == 3.toByte()) -> pubkey

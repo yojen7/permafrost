@@ -1,10 +1,7 @@
 /*
  * secp256k1-kmp 0.26.0's JNI glue (jni/c/src, commit 9f6c8564), Apache License 2.0.
- * Modified for Permafrost by yojen7, 2026: every copy of a secret this file makes (a secret key,
- * a tweak, a context seed or nonce data) is wiped with wipe() before the function returns, on the
- * error paths too. Only the native functions the app reaches remain; the Kotlin wrapper fails
- * closed for every other operation. One function more, secp256k1_context_randomize, which
- * Secp256k1Context calls once on the context it creates.
+ * Modified for Permafrost; see ABSORBED.md. Every copy of a secret this file makes (a secret key, a tweak,
+ * a context seed or nonce data) is wiped with wipe() before the function returns, on the error paths too.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -108,11 +105,6 @@ static inline jbyteArray copy_bytes_to_java(JNIEnv* penv, const unsigned char* f
     return dest;
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_context_create
- * Signature: (I)J
- */
 JNIEXPORT jlong JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1create(JNIEnv* penv, jclass clazz, jint flags)
 {
     secp256k1_context* ctx = secp256k1_context_create(flags);
@@ -124,11 +116,6 @@ JNIEXPORT jlong JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFun
     return (jlong)ctx;
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_context_destroy
- * Signature: (J)V
- */
 JNIEXPORT void JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1destroy(JNIEnv* penv, jclass clazz, jlong ctx)
 {
     if (ctx != 0) {
@@ -194,10 +181,6 @@ static inline int get_signature(JNIEnv* penv, const secp256k1_context* ctx, jbyt
 }
 
 /*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_context_randomize
- * Signature: (J[B)I
- *
  * Blinds the context with the caller's 32 random bytes (secp256k1_context_randomize). It needs
  * exclusive access to the context, like secp256k1_context_set_illegal_callback above: the caller
  * runs it before the context is shared. Returns libsecp256k1's result, 1 or 0.
@@ -218,11 +201,6 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
     return result;
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_seckey_verify
- * Signature: (J[B)I
- */
 JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -239,11 +217,6 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
     return result;
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_pubkey_parse
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1parse(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jpubkey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -261,11 +234,6 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
     return copy_bytes_to_java(penv, pubkeyBytes, 65);
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_pubkey_create
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1create(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -290,11 +258,6 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
     return copy_bytes_to_java(penv, pubkey, 65);
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ecdsa_sign
- * Signature: (J[B[B[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1sign(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jmsg, jbyteArray jseckey, jbyteArray jndata)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -327,11 +290,6 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
     return copy_bytes_to_java(penv, sig, 64);
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ecdsa_verify
- * Signature: (J[B[B[B)I
- */
 JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1verify(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig, jbyteArray jmsg, jbyteArray jpubkey)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -349,11 +307,6 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
     return result;
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ecdsa_signature_normalize
- * Signature: (J[B[B)I
- */
 JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1signature_1normalize(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsigin, jbyteArray jsigout)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -382,11 +335,6 @@ JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunc
     return return_value;
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_seckey_tweak_add
- * Signature: (J[B[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1tweak_1add(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jseckey, jbyteArray jtweak)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -414,11 +362,6 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
     return jresult;
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_pubkey_combine
- * Signature: (J[[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1combine(JNIEnv* penv, jclass clazz, jlong jctx, jobjectArray jpubkeys)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -463,11 +406,6 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
     return copy_bytes_to_java(penv, pub, 65);
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_compact_to_der
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1compact_1to_1der(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;
@@ -485,11 +423,6 @@ JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k
     return copy_bytes_to_java(penv, der, size);
 }
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_der_to_compact
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1der_1to_1compact(JNIEnv* penv, jclass clazz, jlong jctx, jbyteArray jsig)
 {
     const secp256k1_context* ctx = (const secp256k1_context*)jctx;

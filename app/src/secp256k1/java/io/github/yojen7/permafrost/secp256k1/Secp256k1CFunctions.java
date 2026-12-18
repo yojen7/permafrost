@@ -1,21 +1,13 @@
-// Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): one native
-// method more, secp256k1_context_randomize; native declarations limited to the app's runtime paths.
-
 // Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
 
 package io.github.yojen7.permafrost.secp256k1;
 
 public class Secp256k1CFunctions {
-    /**
-     * All flags' lower 8 bits indicate what they're for. Do not use directly.
-     */
+    /** Flag internals: do not use directly. */
     public static final int SECP256K1_FLAGS_TYPE_MASK = ((1 << 8) - 1);
     public static final int SECP256K1_FLAGS_TYPE_CONTEXT = (1 << 0);
     public static final int SECP256K1_FLAGS_TYPE_COMPRESSION = (1 << 1);
 
-    /**
-     * The higher bits contain the actual data. Do not use directly.
-     */
     public static final int SECP256K1_FLAGS_BIT_CONTEXT_VERIFY = (1 << 8);
     public static final int SECP256K1_FLAGS_BIT_CONTEXT_SIGN = (1 << 9);
     public static final int SECP256K1_FLAGS_BIT_COMPRESSION = (1 << 8);
@@ -34,24 +26,16 @@ public class Secp256k1CFunctions {
     public static final int SECP256K1_EC_COMPRESSED = (SECP256K1_FLAGS_TYPE_COMPRESSION | SECP256K1_FLAGS_BIT_COMPRESSION);
     public static final int SECP256K1_EC_UNCOMPRESSED = (SECP256K1_FLAGS_TYPE_COMPRESSION);
 
-    /**
-     * A musig2 public nonce is simply two elliptic curve points.
-     */
+    /** Two elliptic curve points. */
     public static final int SECP256K1_MUSIG_PUBLIC_NONCE_SIZE = 66;
 
-    /**
-     * A musig2 private nonce is basically two scalars, but should be treated as an opaque blob.
-     */
+    /** Two scalars, but treat as an opaque blob. */
     public static final int SECP256K1_MUSIG_SECRET_NONCE_SIZE = 132;
 
-    /**
-     * When aggregating public keys, we cache information in an opaque blob (must not be interpreted).
-     */
+    /** Key aggregation cache: opaque, must not be interpreted. */
     public static final int SECP256K1_MUSIG_KEYAGG_CACHE_SIZE = 197;
 
-    /**
-     * When creating partial signatures and aggregating them, session data is kept in an opaque blob (must not be interpreted).
-     */
+    /** Signing session data: opaque, must not be interpreted. */
     public static final int SECP256K1_MUSIG_SESSION_SIZE = 133;
 
     public static native long secp256k1_context_create(int flags);
@@ -59,9 +43,8 @@ public class Secp256k1CFunctions {
     public static native void secp256k1_context_destroy(long ctx);
 
     /**
-     * Permafrost's addition: libsecp256k1's secp256k1_context_randomize, which blinds the context's
-     * secret-key multiplications with a 32-byte seed. Call it on a context no other thread uses
-     * yet. Returns 1, or 0 if the context could not be randomized.
+     * Not in upstream: blinds the context's secret-key multiplications with a 32-byte seed. Call it on a context no
+     * other thread uses yet. Returns 1, or 0 if the context could not be randomized.
      */
     public static native int secp256k1_context_randomize(long ctx, byte[] seed32);
 

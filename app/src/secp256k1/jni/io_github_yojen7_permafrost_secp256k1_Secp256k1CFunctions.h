@@ -37,107 +37,42 @@ extern "C" {
 #define io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_KEYAGG_CACHE_SIZE 197L
 #undef io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SESSION_SIZE
 #define io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_SECP256K1_MUSIG_SESSION_SIZE 133L
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_context_create
- * Signature: (I)J
- */
 JNIEXPORT jlong JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1create
   (JNIEnv *, jclass, jint);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_context_randomize
- * Signature: (J[B)I
- */
 JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1randomize
   (JNIEnv *, jclass, jlong, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_context_destroy
- * Signature: (J)V
- */
 JNIEXPORT void JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1context_1destroy
   (JNIEnv *, jclass, jlong);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_seckey_verify
- * Signature: (J[B)I
- */
 JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1verify
   (JNIEnv *, jclass, jlong, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_pubkey_parse
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1parse
   (JNIEnv *, jclass, jlong, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_pubkey_create
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1create
   (JNIEnv *, jclass, jlong, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ecdsa_sign
- * Signature: (J[B[B[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1sign
   (JNIEnv *, jclass, jlong, jbyteArray, jbyteArray, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ecdsa_verify
- * Signature: (J[B[B[B)I
- */
 JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1verify
   (JNIEnv *, jclass, jlong, jbyteArray, jbyteArray, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ecdsa_signature_normalize
- * Signature: (J[B[B)I
- */
 JNIEXPORT jint JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ecdsa_1signature_1normalize
   (JNIEnv *, jclass, jlong, jbyteArray, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_seckey_tweak_add
- * Signature: (J[B[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1seckey_1tweak_1add
   (JNIEnv *, jclass, jlong, jbyteArray, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_ec_pubkey_combine
- * Signature: (J[[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1ec_1pubkey_1combine
   (JNIEnv *, jclass, jlong, jobjectArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_compact_to_der
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1compact_1to_1der
   (JNIEnv *, jclass, jlong, jbyteArray);
 
-/*
- * Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions
- * Method:    secp256k1_der_to_compact
- * Signature: (J[B)[B
- */
 JNIEXPORT jbyteArray JNICALL Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_secp256k1_1der_1to_1compact
   (JNIEnv *, jclass, jlong, jbyteArray);
 

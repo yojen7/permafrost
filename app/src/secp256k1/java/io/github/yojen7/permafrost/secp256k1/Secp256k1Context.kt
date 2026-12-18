@@ -1,7 +1,5 @@
 // Copyright 2014-2016 the libsecp256k1 contributors
 // SPDX-License-Identifier: Apache-2.0
-// Changed for Permafrost by yojen7, 2026, from secp256k1-kmp 0.26.0 (commit 9f6c8564): the context
-// is randomized when it is created.
 
 // Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
 
@@ -9,26 +7,20 @@ package io.github.yojen7.permafrost.secp256k1
 
 import java.security.SecureRandom
 
-/**
- * This class holds the secp256k1 context reference used in JNI code
- */
+/** Holds the secp256k1 context reference used in JNI code. */
 public object Secp256k1Context {
-    //static initializer
     @JvmStatic
     private val context: Long = createRandomized()
 
     /**
-     * The one context, created and then randomized as libsecp256k1's header recommends
-     * (secp256k1_context_randomize): every secret-key multiplication (public key from secret key,
-     * signing) then runs on values blinded by a secret this process alone holds, which protects
-     * the key against side-channel analysis. The results are the same bytes as without it.
+     * The one context, randomized as libsecp256k1's header recommends (secp256k1_context_randomize): secret-key
+     * multiplications (public key from secret key, signing) then run on blinded values, which protects the key
+     * against side-channel analysis. Results are unchanged.
      *
-     * The seed is 32 bytes from the platform's secure random generator ([SecureRandom]). It goes
-     * to C as a JNI byte array; the glue copies it to its stack, gives it to libsecp256k1 and
-     * wipes its copy, and the array is zeroed here. This runs once, in this object's initializer,
-     * before any other thread can have the context. A context that can't be randomized is not
-     * used: 0 comes back, and [getContext] throws. Filling the seed or randomizing can also
-     * throw. That path destroys the context and wipes the seed before the exception leaves.
+     * The seed is 32 bytes from [SecureRandom]; the JNI glue wipes its copy and the array is zeroed here. This runs
+     * once, in this object's initializer, before any other thread can have the context. A context that can't be
+     * randomized is not used: 0 comes back and [getContext] throws. If filling the seed or randomizing throws, the
+     * context is destroyed and the seed wiped before the exception leaves.
      */
     private fun createRandomized(): Long = contextKeptOnlyWhenRandomized(
         create = {
