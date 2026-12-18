@@ -21,6 +21,7 @@
     <string name="addresses_receive">Receive</string>
     <string name="addresses_change">Change</string>
     <string name="addresses_index">#%1$d</string>
+    <string name="addresses_reuse_note">Permafrost doesn\'t track which addresses have been used. Use a new address for each payment.</string>
     <string name="addresses_more">Show 20 more</string>
     <string name="address_receive_title">Receive address #%1$d</string>
     <string name="address_change_title">Change address #%1$d</string>
