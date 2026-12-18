@@ -1,7 +1,7 @@
 # StrongBox
 
 Code paths are relative to `app/src/main/java/io/github/yojen7/permafrost/` unless they start with
-`app/` or `tools/`.
+`app/`.
 
 ## What it is
 
@@ -73,14 +73,6 @@ These docs name no phone brand or model: check the phone you have.
    and look for `feature:android.hardware.strongbox_keystore`. If it isn't there, the phone can't run
    Permafrost. (The command is standard Android tooling; the exact output format is **suspected**,
    not checked here.)
-2. **Full check with the StrongBox probe.** `tools/strongbox-probe` is a separate small test app in
-   this repository, with its own build. It stores nothing, handles no seed and has no network
-   permission. It:
-   - makes an HMAC-SHA256 key in StrongBox that needs the screen lock for every use;
-   - reads where the key lives;
-   - checks that the key can't be used without the prompt, and that it works with the prompt;
-   - then deletes it.
-
-   Build and install steps are in `tools/strongbox-probe/README.md`.
-3. **The app itself.** Installing Permafrost and starting setup is a check too: it refuses on a phone
-   without StrongBox or without a screen lock.
+2. **The app itself.** Setup is the full check. It makes the vault's key in StrongBox, an
+   HMAC-SHA256 key that needs the screen lock for every use, and refuses on a phone without StrongBox
+   or without a screen lock.
