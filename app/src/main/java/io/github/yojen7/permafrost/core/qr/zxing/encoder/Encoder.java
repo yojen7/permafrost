@@ -106,10 +106,7 @@ final class Encoder {
     terminateBits(numDataBytes, headerAndDataBits);
 
     // Interleave data bits with error correction code.
-    BitArray finalBits = interleaveWithECBytes(headerAndDataBits,
-                                               version.getTotalCodewords(),
-                                               numDataBytes,
-                                               ecBlocks.getNumBlocks());
+    BitArray finalBits = interleaveWithECBytes(headerAndDataBits, version.getTotalCodewords(), ecBlocks);
 
     //  Choose the mask pattern.
     int dimension = version.getDimensionForVersion();
@@ -252,73 +249,14 @@ final class Encoder {
   }
 
   /**
-   * Get number of data bytes and number of error correction bytes for block id "blockID". Store
-   * the result in "numDataBytesInBlock", and "numECBytesInBlock". See table 12 in 8.5.1 of
-   * JISX0510:2004 (p.30)
-   */
-  static void getNumDataBytesAndNumECBytesForBlockID(int numTotalBytes,
-                                                     int numDataBytes,
-                                                     int numRSBlocks,
-                                                     int blockID,
-                                                     int[] numDataBytesInBlock,
-                                                     int[] numECBytesInBlock) {
-    if (blockID >= numRSBlocks) {
-      throw new IllegalArgumentException("Block ID too large");
-    }
-    // numRsBlocksInGroup2 = 196 % 5 = 1
-    int numRsBlocksInGroup2 = numTotalBytes % numRSBlocks;
-    // numRsBlocksInGroup1 = 5 - 1 = 4
-    int numRsBlocksInGroup1 = numRSBlocks - numRsBlocksInGroup2;
-    // numTotalBytesInGroup1 = 196 / 5 = 39
-    int numTotalBytesInGroup1 = numTotalBytes / numRSBlocks;
-    // numTotalBytesInGroup2 = 39 + 1 = 40
-    int numTotalBytesInGroup2 = numTotalBytesInGroup1 + 1;
-    // numDataBytesInGroup1 = 66 / 5 = 13
-    int numDataBytesInGroup1 = numDataBytes / numRSBlocks;
-    // numDataBytesInGroup2 = 13 + 1 = 14
-    int numDataBytesInGroup2 = numDataBytesInGroup1 + 1;
-    // numEcBytesInGroup1 = 39 - 13 = 26
-    int numEcBytesInGroup1 = numTotalBytesInGroup1 - numDataBytesInGroup1;
-    // numEcBytesInGroup2 = 40 - 14 = 26
-    int numEcBytesInGroup2 = numTotalBytesInGroup2 - numDataBytesInGroup2;
-    // Sanity checks.
-    // 26 = 26
-    if (numEcBytesInGroup1 != numEcBytesInGroup2) {
-      throw new IllegalArgumentException("EC bytes mismatch");
-    }
-    // 5 = 4 + 1.
-    if (numRSBlocks != numRsBlocksInGroup1 + numRsBlocksInGroup2) {
-      throw new IllegalArgumentException("RS blocks mismatch");
-    }
-    // 196 = (13 + 26) * 4 + (14 + 26) * 1
-    if (numTotalBytes !=
-        ((numDataBytesInGroup1 + numEcBytesInGroup1) *
-            numRsBlocksInGroup1) +
-            ((numDataBytesInGroup2 + numEcBytesInGroup2) *
-                numRsBlocksInGroup2)) {
-      throw new IllegalArgumentException("Total bytes mismatch");
-    }
-
-    if (blockID < numRsBlocksInGroup1) {
-      numDataBytesInBlock[0] = numDataBytesInGroup1;
-      numECBytesInBlock[0] = numEcBytesInGroup1;
-    } else {
-      numDataBytesInBlock[0] = numDataBytesInGroup2;
-      numECBytesInBlock[0] = numEcBytesInGroup2;
-    }
-  }
-
-  /**
    * Interleave "bits" with corresponding error correction bytes. On success, store the result in
    * "result". The interleave rule is complicated. See 8.6 of JISX0510:2004 (p.37) for details.
+   * The blocks and their sizes are the version's own for the level (table 12 in 8.5.1, p.30).
    */
-  static BitArray interleaveWithECBytes(BitArray bits,
-                                        int numTotalBytes,
-                                        int numDataBytes,
-                                        int numRSBlocks) {
+  static BitArray interleaveWithECBytes(BitArray bits, int numTotalBytes, Version.ECBlocks ecBlocks) {
 
-    // "bits" must have "getNumDataBytes" bytes of data.
-    if (bits.getSizeInBytes() != numDataBytes) {
+    // "bits" must have the blocks' bytes of data.
+    if (bits.getSizeInBytes() != numTotalBytes - ecBlocks.getTotalECCodewords()) {
       throw new IllegalArgumentException("Number of bits and data bytes does not match");
     }
 
@@ -326,30 +264,20 @@ final class Encoder {
     // store the divided data bytes blocks and error correction bytes blocks into "blocks".
     int dataBytesOffset = 0;
     int maxNumDataBytes = 0;
-    int maxNumEcBytes = 0;
+    int numEcBytes = ecBlocks.ecCodewordsPerBlock();
 
-    // Since, we know the number of reedsolmon blocks, we can initialize the vector with the number.
-    Collection<BlockPair> blocks = new ArrayList<>(numRSBlocks);
+    Collection<BlockPair> blocks = new ArrayList<>(ecBlocks.getNumBlocks());
 
-    for (int i = 0; i < numRSBlocks; ++i) {
-      int[] numDataBytesInBlock = new int[1];
-      int[] numEcBytesInBlock = new int[1];
-      getNumDataBytesAndNumECBytesForBlockID(
-          numTotalBytes, numDataBytes, numRSBlocks, i,
-          numDataBytesInBlock, numEcBytesInBlock);
+    for (Version.ECB ecBlock : ecBlocks.ecBlocks()) {
+      for (int i = 0; i < ecBlock.count(); ++i) {
+        int size = ecBlock.dataCodewords();
+        byte[] dataBytes = new byte[size];
+        bits.toBytes(8 * dataBytesOffset, dataBytes, 0, size);
+        blocks.add(new BlockPair(dataBytes, generateECBytes(dataBytes, numEcBytes)));
 
-      int size = numDataBytesInBlock[0];
-      byte[] dataBytes = new byte[size];
-      bits.toBytes(8 * dataBytesOffset, dataBytes, 0, size);
-      byte[] ecBytes = generateECBytes(dataBytes, numEcBytesInBlock[0]);
-      blocks.add(new BlockPair(dataBytes, ecBytes));
-
-      maxNumDataBytes = Math.max(maxNumDataBytes, size);
-      maxNumEcBytes = Math.max(maxNumEcBytes, ecBytes.length);
-      dataBytesOffset += numDataBytesInBlock[0];
-    }
-    if (numDataBytes != dataBytesOffset) {
-      throw new IllegalArgumentException("Data bytes does not match offset");
+        maxNumDataBytes = Math.max(maxNumDataBytes, size);
+        dataBytesOffset += size;
+      }
     }
 
     BitArray result = new BitArray();
@@ -364,12 +292,9 @@ final class Encoder {
       }
     }
     // Then, place error correction blocks.
-    for (int i = 0; i < maxNumEcBytes; ++i) {
+    for (int i = 0; i < numEcBytes; ++i) {
       for (BlockPair block : blocks) {
-        byte[] ecBytes = block.errorCorrectionBytes();
-        if (i < ecBytes.length) {
-          result.appendBits(ecBytes[i], 8);
-        }
+        result.appendBits(block.errorCorrectionBytes()[i], 8);
       }
     }
     if (numTotalBytes != result.getSizeInBytes()) {  // Should be same.

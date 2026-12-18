@@ -218,50 +218,15 @@ public final class EncoderTestCase extends Assert {
   }
 
   @Test
-  public void testGetNumDataBytesAndNumECBytesForBlockID() {
-    int[] numDataBytes = new int[1];
-    int[] numEcBytes = new int[1];
-    // Version 1-H.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(26, 9, 1, 0, numDataBytes, numEcBytes);
-    assertEquals(9, numDataBytes[0]);
-    assertEquals(17, numEcBytes[0]);
-
-    // Version 3-H.  2 blocks.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(70, 26, 2, 0, numDataBytes, numEcBytes);
-    assertEquals(13, numDataBytes[0]);
-    assertEquals(22, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(70, 26, 2, 1, numDataBytes, numEcBytes);
-    assertEquals(13, numDataBytes[0]);
-    assertEquals(22, numEcBytes[0]);
-
-    // Version 7-H. (4 + 1) blocks.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(196, 66, 5, 0, numDataBytes, numEcBytes);
-    assertEquals(13, numDataBytes[0]);
-    assertEquals(26, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(196, 66, 5, 4, numDataBytes, numEcBytes);
-    assertEquals(14, numDataBytes[0]);
-    assertEquals(26, numEcBytes[0]);
-
-    // Version 40-H. (20 + 61) blocks.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(3706, 1276, 81, 0, numDataBytes, numEcBytes);
-    assertEquals(15, numDataBytes[0]);
-    assertEquals(30, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(3706, 1276, 81, 20, numDataBytes, numEcBytes);
-    assertEquals(16, numDataBytes[0]);
-    assertEquals(30, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(3706, 1276, 81, 80, numDataBytes, numEcBytes);
-    assertEquals(16, numDataBytes[0]);
-    assertEquals(30, numEcBytes[0]);
-  }
-
-  @Test
   public void testInterleaveWithECBytes() {
     byte[] dataBytes = bytes(32, 65, 205, 69, 41, 220, 46, 128, 236);
     BitArray in = new BitArray();
     for (byte dataByte: dataBytes) {
       in.appendBits(dataByte, 8);
     }
-    BitArray out = Encoder.interleaveWithECBytes(in, 26, 9, 1);
+    // Version 1-H: one block of 9 data bytes
+    BitArray out = Encoder.interleaveWithECBytes(in, 26,
+        Version.getVersionForNumber(1).getECBlocksForLevel(ErrorCorrectionLevel.H));
     byte[] expected = bytes(
         // Data bytes.
         32, 65, 205, 69, 41, 220, 46, 128, 236,
@@ -290,7 +255,9 @@ public final class EncoderTestCase extends Assert {
       in.appendBits(dataByte, 8);
     }
 
-    out = Encoder.interleaveWithECBytes(in, 134, 62, 4);
+    // Version 5-Q: two blocks of 15 data bytes, then two of 16
+    out = Encoder.interleaveWithECBytes(in, 134,
+        Version.getVersionForNumber(5).getECBlocksForLevel(ErrorCorrectionLevel.Q));
     expected = bytes(
         // Data bytes.
         67, 230, 54, 55, 70, 247, 70, 71, 22, 7, 86, 87, 38, 23, 102, 103, 54, 39,
