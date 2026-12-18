@@ -54,7 +54,6 @@ class QRFrameAssemblerTest {
         for (frame in listOf("B\$ZP0200" + "A".repeat(40), "p1/2 cHNidP8BAH", "p2/2 AAAA")) {
             val assembler = QRFrameAssembler()
             assertEquals(frame, (assembler.receive(frame) as FrameResult.Complete).payload.asText().text)
-            assertFalse(assembler.isAnimated)
         }
     }
 
@@ -79,7 +78,6 @@ class QRFrameAssemblerTest {
         assertEquals("bytes", ur.ur.type)
         assertArrayEquals(byteArrayOf(1, 2, 3), ur.ur.bytes())
         assertFalse(ur.isMultipart)
-        assertFalse(assembler.isAnimated)
     }
 
     @Test
@@ -99,7 +97,6 @@ class QRFrameAssemblerTest {
         assertEquals("crypto-psbt", ur.ur.type)
         assertArrayEquals(payload, ur.ur.bytes())
         assertTrue(ur.isMultipart)
-        assertTrue(assembler.isAnimated)
     }
 
     @Test

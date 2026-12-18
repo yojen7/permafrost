@@ -49,10 +49,6 @@ class QRFrameAssembler {
     private var urDecoder: UrDecoder? = null
     private var urFramesAccepted = 0
 
-    /** True once a second frame is needed: a multi-part UR scan in progress. */
-    val isAnimated: Boolean
-        get() = urFramesAccepted > 1 || (urDecoder?.partCount ?: 0) > 1
-
     /** Short progress text for the viewfinder, e.g. `42% BC-UR`. */
     val progressLabel: String
         get() = urDecoder?.let { "${it.percent}% BC-UR" }
