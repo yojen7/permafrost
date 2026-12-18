@@ -2,8 +2,6 @@ package io.github.yojen7.permafrost.feature.auth
 
 import android.app.Activity
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -15,6 +13,7 @@ import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.storage.DeviceKeyFactory
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 
 /*
@@ -54,13 +53,9 @@ internal fun TextView.showMessage(message: String) {
  * not count: that is also what wiping the field looks like, and neither does what a wipe writes
  * over the text first.
  */
-internal fun EditText.onTyped(typed: () -> Unit) = addTextChangedListener(object : TextWatcher {
-    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-    override fun afterTextChanged(s: Editable) {
-        if (s.isNotEmpty() && (this@onTyped as? SecureEditText)?.wiping != true) typed()
-    }
-})
+internal fun EditText.onTyped(typed: () -> Unit) = afterTextChanged {
+    if (it.isNotEmpty() && (this as? SecureEditText)?.wiping != true) typed()
+}
 
 /**
  * Calls [done] for the field's keyboard action, and for Enter on a hardware keyboard (which comes

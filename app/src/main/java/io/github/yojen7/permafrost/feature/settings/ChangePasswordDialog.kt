@@ -1,8 +1,6 @@
 package io.github.yojen7.permafrost.feature.settings
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -18,6 +16,7 @@ import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.feature.auth.MIN_PASSWORD_LENGTH
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
@@ -135,13 +134,7 @@ class ChangePasswordDialog(
         window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         for ((which, field) in fields) {
             field.revealable = true
-            field.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable) {
-                    if (error?.about?.contains(which) == true) error = null
-                }
-            })
+            field.afterTextChanged { if (error?.about?.contains(which) == true) error = null }
         }
         fields.getValue(PasswordField.AGAIN).onDone(::submit)
         fields.getValue(PasswordField.CURRENT).requestFocus()

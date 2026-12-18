@@ -1,8 +1,6 @@
 package io.github.yojen7.permafrost.core.ui.dialogs
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -11,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 
 /**
  * The body of a dialog that asks for one thing: [label] over [input], and under it what is wrong
@@ -63,11 +62,7 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
     }
 
     /** Calls [changed] after every change to the text. */
-    fun onChange(changed: () -> Unit) = input.addTextChangedListener(object : TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        override fun afterTextChanged(s: Editable) = changed()
-    })
+    fun onChange(changed: () -> Unit) = input.afterTextChanged { changed() }
 
     /** Calls [done] for the keyboard's action, and for Enter on a hardware keyboard (once, going down). */
     fun onDone(done: () -> Unit) = input.setOnEditorActionListener { _, _, event ->

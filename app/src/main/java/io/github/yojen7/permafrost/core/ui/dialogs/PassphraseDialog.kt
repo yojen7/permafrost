@@ -1,8 +1,6 @@
 package io.github.yojen7.permafrost.core.ui.dialogs
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -16,6 +14,7 @@ import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
@@ -71,13 +70,7 @@ class PassphraseDialog(
         // The keyboard comes up only for a field that has the focus when the window gets it
         field.requestFocus()
 
-        field.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable) {
-                if (!field.wiping) recheck()
-            }
-        })
+        field.afterTextChanged { if (!field.wiping) recheck() }
         // The keyboard's action, and Enter on a hardware keyboard (once going down, once coming up)
         field.setOnEditorActionListener { _, _, event ->
             if (event == null || event.action == KeyEvent.ACTION_DOWN) open()

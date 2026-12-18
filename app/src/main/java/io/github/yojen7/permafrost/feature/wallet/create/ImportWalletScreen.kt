@@ -2,8 +2,6 @@ package io.github.yojen7.permafrost.feature.wallet.create
 
 import android.app.Application
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -12,6 +10,7 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
@@ -183,10 +182,4 @@ class ImportWalletScreen(
  * Calls [changed] after every change of the field's text, an emptying one included, but not for
  * what a wipe writes over the text on its way to emptying it.
  */
-private fun SecureEditText.afterChange(changed: () -> Unit) = addTextChangedListener(object : TextWatcher {
-    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-    override fun afterTextChanged(s: Editable) {
-        if (!wiping) changed()
-    }
-})
+private fun SecureEditText.afterChange(changed: () -> Unit) = afterTextChanged { if (!wiping) changed() }
