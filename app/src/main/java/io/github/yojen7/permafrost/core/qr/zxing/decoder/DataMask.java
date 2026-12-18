@@ -31,7 +31,7 @@ package io.github.yojen7.permafrost.core.qr.zxing.decoder;
  *
  * @author Sean Owen
  */
-enum DataMask {
+public enum DataMask {
 
   // See ISO 18004:2006 6.8.1
 
@@ -40,7 +40,7 @@ enum DataMask {
    */
   DATA_MASK_000() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return ((i + j) & 0x01) == 0;
     }
   },
@@ -50,7 +50,7 @@ enum DataMask {
    */
   DATA_MASK_001() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return (i & 0x01) == 0;
     }
   },
@@ -60,7 +60,7 @@ enum DataMask {
    */
   DATA_MASK_010() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return j % 3 == 0;
     }
   },
@@ -70,7 +70,7 @@ enum DataMask {
    */
   DATA_MASK_011() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return (i + j) % 3 == 0;
     }
   },
@@ -80,7 +80,7 @@ enum DataMask {
    */
   DATA_MASK_100() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return (((i / 2) + (j / 3)) & 0x01) == 0;
     }
   },
@@ -91,7 +91,7 @@ enum DataMask {
    */
   DATA_MASK_101() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return (i * j) % 6 == 0;
     }
   },
@@ -102,7 +102,7 @@ enum DataMask {
    */
   DATA_MASK_110() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return ((i * j) % 6) < 3;
     }
   },
@@ -113,7 +113,7 @@ enum DataMask {
    */
   DATA_MASK_111() {
     @Override
-    boolean isMasked(int i, int j) {
+    public boolean isMasked(int i, int j) {
       return ((i + j + ((i * j) % 3)) & 0x01) == 0;
     }
   };
@@ -138,6 +138,6 @@ enum DataMask {
     }
   }
 
-  abstract boolean isMasked(int i, int j);
+  public abstract boolean isMasked(int i, int j);
 
 }
