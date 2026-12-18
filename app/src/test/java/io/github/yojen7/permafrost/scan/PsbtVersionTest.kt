@@ -1,5 +1,9 @@
 package io.github.yojen7.permafrost.scan
 
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.Review
+import io.github.yojen7.permafrost.signer.Signer
+import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Kat06
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -48,10 +52,10 @@ class PsbtVersionTest {
 
     @Test
     fun `a version 2 PSBT is never read, so never signed`() {
-        val base64 = Base64.getEncoder().encodeToString(v2)
-        assertNull(PsbtUtils.parsePsbt(base64))
         assertNull(PsbtUtils.readPsbt(v2))
-        assertTrue(PsbtSigner.signPsbt(base64, walletKey(Kat06.master, true), scope = Kat06.scope) is Either.Left)
+        val key = walletKey(Kat06.master, true)
+        assertEquals(Signed.Refused(SigningRefusal(PsbtSigner.UNREADABLE)), Signer.sign(v2, key))
+        assertEquals(Review.Unreadable(SigningRefusal(Signer.CANNOT_REVIEW)), Signer.review(v2, key))
     }
 
     @Test

@@ -5,7 +5,6 @@ import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.ReadState
 import io.github.yojen7.permafrost.core.run.State
 import io.github.yojen7.permafrost.core.run.withContext
-import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.data.model.WalletCreationResult
@@ -15,8 +14,6 @@ import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
-import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
@@ -24,14 +21,9 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.signer.Network
-import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
-import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
-import io.github.yojen7.permafrost.signer.internal.PsbtUtils
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.data.repository.WalletListStore
 import io.github.yojen7.permafrost.data.repository.WalletRepository
 import io.github.yojen7.permafrost.domain.manager.PassphraseManager
@@ -68,7 +60,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     // Managers for better separation of concerns
     private val passphraseManager = PassphraseManager(sessions, bitcoinService)
     private val accountManager = WalletAccountManager(sessions, walletList)
-    private val signingService = WalletSigningService()
     private val keyEncodingService = KeyEncodingService()
 
     // Repository for wallet CRUD and state management, sharing the in-memory wallet state.
@@ -297,31 +288,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     /**
-     * Result of PSBT signing operation.
-     */
-    sealed class PsbtSigningResult {
-        /**
-         * Every input is signed.
-         * @property signedPsbt The signed PSBT in base64 format
-         */
-        data class Success(val signedPsbt: String) : PsbtSigningResult()
-
-        /**
-         * Nothing is signed.
-         * @property error The error type (from WalletSigningService.SigningError)
-         * @property message Human-readable error message
-         */
-        data class Failure(
-            val error: WalletSigningService.SigningError,
-            val message: String,
-            /** The inputs that stopped signing, when the reason is theirs. */
-            val refusals: List<InputSigningRefusal> = emptyList(),
-        ) : PsbtSigningResult()
-    }
-
-    /**
-     * The open wallet's key, as the signing core takes it. The review of a PSBT and its signing
-     * are given the same one: it is closed once this wallet's keys are wiped (the session ended, a
+     * The open wallet's key, as the signing core takes it (`Signer`). The review of a PSBT and its
+     * signing are given the same one: it is closed once this wallet's keys are wiped (the session ended, a
      * lock) or another wallet or account was opened in its place, and a closed key signs nothing.
      * With no wallet open, a key that was never open.
      */
@@ -338,36 +306,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         override val isOpen = false
     }
 
-    /**
-     * Signs every input of [psbtString] with the wallet whose key is [key], the one its review
-     * was given ([signingKey]), or none.
-     *
-     * Each input must be a coin of the wallet, and the PSBT must pass every gate of
-     * `SigningGate`: no silent-payment fields, not shaped like a message-signing request, native
-     * segwit inputs only, keys of this network, no output passed off as this wallet's, and the
-     * previous transaction of every input when there are several. Otherwise nothing is signed and
-     * the reason is returned. There is no override. A key that is no longer open is refused too:
-     * the wallet that reviewed the PSBT is not there to sign it.
-     */
-    fun signPsbt(psbtString: String, key: WalletKey): PsbtSigningResult {
-        return when (val result = signingService.signSingleSig(psbtString, key)) {
-            is WalletSigningService.SigningResult.Success -> PsbtSigningResult.Success(result.signedPsbt)
-            is WalletSigningService.SigningResult.Failure ->
-                PsbtSigningResult.Failure(result.error, result.message, result.refusals)
-        }
-    }
-
-    /**
-     * Why the wallet whose key is [key] won't sign [psbtString], for the review to show before
-     * Sign is pressed; null when it signs every input. It is the gate [signPsbt] applies
-     * (`SigningGate`), asked with the same key, so the review and the signer can't disagree.
-     */
-    fun signingRefusal(psbtString: String, key: WalletKey): SigningRefusal? =
-        signingService.signingRefusal(psbtString, key)
-
-    fun getPsbtDetails(psbtString: String, key: WalletKey): PsbtDetails? =
-        PsbtAnalyzer.getPsbtDetails(psbtString, key.network == Network.TESTNET)
-
     fun generateAddresses(
         count: Int,
         offset: Int = 0,
@@ -380,18 +318,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         return (0 until count).mapNotNull { i ->
             bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, scriptType, isTestnet)
         }
-    }
-
-    /**
-     * Which outputs of [psbtString] pay the wallet whose key is [key], in output order, as the
-     * review shows them ([PsbtOutputClassifier.classify]). Worked out from the key and the signing
-     * scope that [signingRefusal]'s gate is given, so the review and the gate check the outputs
-     * against one account key, with one scan. Null when the key is wiped or the PSBT can't be
-     * read; the gate refuses it then too.
-     */
-    fun classifyPsbtOutputs(psbtString: String, key: WalletKey): List<PsbtOutputOwnership>? {
-        val psbt = PsbtUtils.parsePsbt(psbtString) ?: return null
-        return PsbtOutputClassifier.classify(psbt, key, WalletSigningService.singleSigScope(key.accountPath.toString()))
     }
 
     // ==================== Wallet Info ====================

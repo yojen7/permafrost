@@ -69,7 +69,7 @@ class SigningGateWipeLockTest {
         assertEquals(unavailable, SigningGate.check(Kat06.psbt, key, Kat06.scope) { derived++ })
         assertEquals(0, derived)
         assertEquals(unavailable, PsbtSigner.signParsedPsbt(Kat06.psbt, key, Kat06.scope))
-        assertEquals(unavailable.value, PsbtSigner.signingRefusal(Kat06.write(Kat06.psbt), key, Kat06.scope))
+        assertEquals(unavailable.value, SigningGate.refusal(Kat06.psbt, key, Kat06.scope))
         assertNull(PsbtOutputClassifier.classify(Kat06.psbt, key, Kat06.scope))
         assertFalse(key.isOpen)
     }

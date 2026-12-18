@@ -26,15 +26,7 @@ internal object PsbtAnalyzer {
             "spends. Permafrost can size and check only native segwit inputs, so it doesn't sign this " +
             "transaction."
 
-    /**
-     * Extracts details from a PSBT for display purposes.
-     */
-    fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? {
-        val psbt = try { PsbtUtils.parsePsbt(psbtBase64) } catch (_: Exception) { null } ?: return null
-        return getPsbtDetails(psbt, isTestnet)
-    }
-
-    /** [getPsbtDetails] once decoded ([PsbtUtils.parsePsbt]). */
+    /** The details of [psbt] for the review to show; null when they can't be worked out. */
     internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {
             val chainHash = BitcoinUtils.getChainHash(isTestnet)

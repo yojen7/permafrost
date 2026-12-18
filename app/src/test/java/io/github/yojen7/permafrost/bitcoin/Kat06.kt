@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -39,7 +38,7 @@ internal object Kat06 {
     val accountPath = KeyPath(ACCOUNT_PATH)
     val accountKey: DeterministicWallet.ExtendedPublicKey = master.derivePrivateKey(accountPath).extendedPublicKey
     val account = SingleSigAccount(fingerprint, accountPath, accountKey)
-    val scope get() = WalletSigningService.singleSigScope(ACCOUNT_PATH)
+    val scope get() = singleSigScope(ACCOUNT_PATH)
 
     val psbt: Psbt = read(KatKit.case("kat-06").unsignedPsbt)
 
@@ -92,7 +91,7 @@ internal object Kat06 {
     fun sign(psbt: Psbt): Either<SigningRefusal, Psbt> = PsbtSigner.signParsedPsbt(psbt, walletKey(master, true), scope = scope)
 
     /**
-     * The review's rows for [psbt], as the view model builds them: `Wallet.classifyPsbtOutputs`'s
+     * The review's rows for [psbt], as the view model builds them: `Signer.review`'s
      * classification ([PsbtOutputClassifier.classify]), from the master key and signing scope the
      * gate is given ([gate]).
      */

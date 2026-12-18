@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
@@ -66,7 +65,7 @@ class OutputAddressRuleTest {
     private inner class Wallet(val isTestnet: Boolean) {
         private val path = if (isTestnet) "m/84'/1'/0'" else "m/84'/0'/0'"
         private val accountPath = KeyPath(path)
-        private val scope get() = WalletSigningService.singleSigScope(path)
+        private val scope get() = singleSigScope(path)
         val name = if (isTestnet) "testnet" else "mainnet"
 
         fun key(branch: Long, index: Long): PublicKey =

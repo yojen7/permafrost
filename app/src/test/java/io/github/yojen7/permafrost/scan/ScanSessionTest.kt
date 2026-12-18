@@ -213,7 +213,7 @@ class ScanSessionTest {
             if (update is Update.Complete) break
         }
         assertTrue("new animated scan B must complete after A stalled: $update", update is Update.Complete)
-        assertEquals(ScannedPayload.Psbt(signedB64), (update as Update.Complete).payload)
+        assertEquals(ScannedPayload.Psbt(Base64.getDecoder().decode(signedB64)), (update as Update.Complete).payload)
     }
 
     @Test

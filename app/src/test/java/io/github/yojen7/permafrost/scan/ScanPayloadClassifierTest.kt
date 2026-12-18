@@ -32,6 +32,7 @@ import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.byteVector
 import io.github.yojen7.permafrost.btc.utils.Either
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -159,7 +160,7 @@ class ScanPayloadClassifierTest {
         val bytes = spendPsbt()
         val psbt = text(Base64.getEncoder().encodeToString(bytes)).expect<ScannedPayload.Psbt>()
 
-        assertEquals(Base64.getEncoder().encodeToString(bytes), psbt.base64)
+        assertArrayEquals(bytes, psbt.bytes)
     }
 
     @Test
@@ -167,13 +168,13 @@ class ScanPayloadClassifierTest {
         val bytes = spendPsbt()
         val psbt = text(bytes.hex()).expect<ScannedPayload.Psbt>()
 
-        assertEquals(Base64.getEncoder().encodeToString(bytes), psbt.base64)
+        assertArrayEquals(bytes, psbt.bytes)
     }
 
     @Test
     fun aPsbtIsTakenFromEveryUrTypeThatCarriesOne() {
         val bytes = spendPsbt()
-        val expected = ScannedPayload.Psbt(Base64.getEncoder().encodeToString(bytes))
+        val expected = ScannedPayload.Psbt(bytes)
 
         assertEquals(expected, scan(ur("crypto-psbt", bytes)))
         assertEquals(expected, scan(ur("psbt", bytes)))
@@ -213,7 +214,7 @@ class ScanPayloadClassifierTest {
 
         val psbt = text(Base64.getEncoder().encodeToString(bytes)).expect<ScannedPayload.Psbt>()
         // Signing reads the original again, as leniently
-        assertEquals(Base64.getEncoder().encodeToString(bytes), psbt.base64)
+        assertArrayEquals(bytes, psbt.bytes)
     }
 
     @Test
@@ -258,7 +259,7 @@ class ScanPayloadClassifierTest {
         )
         for (scanned in wrapped) {
             assertTrue(scanned, scanned.lines().size > 1 || ' ' in scanned)
-            assertEquals(scanned, base64, text(scanned).expect<ScannedPayload.Psbt>().base64)
+            assertEquals(scanned, base64, Base64.getEncoder().encodeToString(text(scanned).expect<ScannedPayload.Psbt>().bytes))
         }
     }
 

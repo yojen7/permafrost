@@ -1,72 +1,59 @@
 package io.github.yojen7.permafrost.bitcoin
 
+import io.github.yojen7.permafrost.btc.LegacyMnemonicCode
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
-import io.github.yojen7.permafrost.testdata.TestEntropy
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
-import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.data.model.WalletMetadata
+import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.signer.internal.PsbtSigner
-import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
-import io.github.yojen7.permafrost.btc.psbt.Psbt
-import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.signingKeyOf
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.Review
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.Signer
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
+import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.testdata.TestEntropy
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A PSBT's text reaches the review and the signer as `ScanPayloadClassifier` hands it on: the
- * scanned bytes, encoded again as canonical base64. `PsbtUtils.parsePsbt` reads it as strictly as
- * the classifier read the scan. That takes no Android, so the review's entry points are called
- * here as the view model calls them, on a wallet opened as the app opens it:
- * `Wallet.classifyPsbtOutputs` beside `Wallet.signingRefusal`. On KAT kat-06 ([Kat06]) and copies.
+ * The signing core's door ([Signer]) as the view model uses it, on a wallet opened as the app
+ * opens it: the key `Wallet.signingKey` hands out, given to the review and then to the signing
+ * (M5), with the bytes `ScanPayloadClassifier` hands on. That takes no Android. On KAT kat-06
+ * ([Kat06]) and copies.
  */
-class PsbtBase64Test {
+class WalletSigningKeyTest {
 
-    private val kat06 = Kat06.write(Kat06.psbt)
+    private val kat06 = bytes(Kat06.psbt)
+    private val kat06Signed = java.util.Base64.getDecoder().decode(KatKit.case("kat-06").signedPsbt!!)
 
-    private fun written(psbt: Psbt?) = psbt?.let { Psbt.write(it) }
+    private fun bytes(psbt: Psbt): ByteArray = Psbt.write(psbt).toByteArray()
 
-    @Test
-    fun theTextTheClassifierHandsOnIsRead() {
-        // Wrapped, as a coordinator may show it: the classifier hands on the bytes as canonical base64
-        val handedOn = (ScanPayloadClassifier.classifyText(kat06.chunked(76).joinToString("\n")) as ScannedPayload.Psbt).base64
-        assertEquals(kat06, handedOn)
-        assertEquals(written(Kat06.psbt), written(PsbtUtils.parsePsbt(handedOn)))
-    }
+    private fun review(psbt: ByteArray, key: WalletKey) = Signer.review(psbt, key) as Review.Readable
 
     @Test
-    fun anythingOutsideTheBase64AlphabetIsUnreadable() {
-        val cases = listOf(
-            "a line break" to kat06.chunked(76).joinToString("\n"),
-            "a space" to kat06.substring(0, 40) + " " + kat06.substring(40),
-            "a character outside base64" to kat06.substring(0, 40) + "*" + kat06.substring(40),
-            "a no-break space in front" to " " + kat06,
-            "padding in the middle" to kat06.substring(0, 40) + "=" + kat06.substring(40),
-        )
-        for ((label, text) in cases) {
-            assertNotEquals(label, kat06, text)
-            assertNull(label, PsbtUtils.parsePsbt(text))
-        }
-        val urlSafe = kat06.replace('+', '-').replace('/', '_')
-        if (urlSafe != kat06) assertNull("URL-safe base64", PsbtUtils.parsePsbt(urlSafe))
+    fun theBytesTheClassifierHandsOnAreTheBytesScanned() {
+        // Wrapped, as a coordinator may show it
+        val text = Kat06.write(Kat06.psbt).chunked(76).joinToString("\n")
+        assertArrayEquals(kat06, (ScanPayloadClassifier.classifyText(text) as ScannedPayload.Psbt).bytes)
     }
 
-    // ==================== The review's entry points, on an open wallet ====================
+    // ==================== The review, on an open wallet ====================
 
     private val falseClaim =
         "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
@@ -106,7 +93,7 @@ class PsbtBase64Test {
     }
 
     @Test
-    fun theReviewAndTheGateOfAnOpenWallet() {
+    fun theReviewOfAnOpenWallet() {
         val wallet = opened()
         val cases = listOf(
             Triple(Kat06.psbt, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 0)), null),
@@ -126,52 +113,57 @@ class PsbtBase64Test {
         )
         val key = wallet.signingKey()
         for ((psbt, rows, refusal) in cases) {
-            val text = Kat06.write(psbt)
-            assertEquals(2, wallet.getPsbtDetails(text, key)?.outputs?.size)
-            assertEquals(rows, wallet.classifyPsbtOutputs(text, key))
-            assertEquals(refusal, wallet.signingRefusal(text, key)?.message)
+            val review = review(bytes(psbt), key)
+            assertEquals(2, review.details.outputs.size)
+            assertTrue(review.details.outputs.all { it.address.startsWith("tb1") })
+            assertEquals(rows, review.outputs)
+            assertEquals(refusal, review.refusal?.message)
         }
     }
 
     // ==================== M5: the key that reviewed is the key that signs ====================
 
-    private val keysUnavailable = "Failed to access wallet keys. Try reloading the wallet."
+    private val keysUnavailable = Signed.Refused(SigningRefusal("Failed to access wallet keys. Try reloading the wallet."))
+
+    private fun assertSigned(result: Signed) {
+        assertTrue("$result", result is Signed.Ok)
+        assertArrayEquals(kat06Signed, (result as Signed.Ok).psbt)
+    }
 
     @Test
     fun theKeyThatReviewedSignsWhileItsWalletIsOpen() {
         val wallet = opened()
         val key = wallet.signingKey()
         assertTrue(key.isOpen)
-        assertNull(wallet.signingRefusal(kat06, key))
-        assertEquals(Wallet.PsbtSigningResult.Success(KatKit.case("kat-06").signedPsbt!!), wallet.signPsbt(kat06, key))
+        assertNull(review(kat06, key).refusal)
+        assertSigned(Signer.sign(kat06, key))
     }
 
     @Test
     fun aSessionEndBetweenReviewAndSignRefusesEvenOnceTheWalletIsOpenAgain() {
         val wallet = opened()
         val reviewed = wallet.signingKey()
-        assertNull(wallet.signingRefusal(kat06, reviewed))
+        assertNull(review(kat06, reviewed).refusal)
 
         // Leaving the wallet wipes its keys; it is then opened again, as the same wallet
         wallet.unloadAllWalletKeys()
         assertFalse(reviewed.isOpen)
-        assertEquals(keysUnavailable, (wallet.signPsbt(kat06, reviewed) as Wallet.PsbtSigningResult.Failure).message)
+        assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
         assertFalse(reviewed.isOpen)
-        val refused = wallet.signPsbt(kat06, reviewed) as Wallet.PsbtSigningResult.Failure
-        assertEquals(keysUnavailable, refused.message)
-        assertTrue(refused.refusals.isEmpty())
+        assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
 
         // A review made now signs
         val again = wallet.signingKey()
-        assertNull(wallet.signingRefusal(kat06, again))
-        assertTrue(wallet.signPsbt(kat06, again) is Wallet.PsbtSigningResult.Success)
+        assertNull(review(kat06, again).refusal)
+        assertSigned(Signer.sign(kat06, again))
     }
 
     @Test
     fun anotherWalletInItsPlaceClosesTheKeyThoughNothingWasWiped() {
         fun state(): WalletState {
-            val keys = BitcoinService().walletFromSeed(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), ""), "m/84'/1'/0'")!!
+            val seed = LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
+            val keys = BitcoinService().walletFromSeed(seed, "m/84'/1'/0'")!!
             return WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
         }
         val reviewedBy = state()
@@ -179,20 +171,20 @@ class PsbtBase64Test {
         var active: WalletState? = reviewedBy
         val key = signingKeyOf(reviewedBy, { active })
         assertTrue(key.isOpen)
-        assertNull(WalletSigningService().signingRefusal(kat06, key))
+        assertNull(review(kat06, key).refusal)
 
         // The same seed and account, even: it is not the wallet the review asked
         active = other
         assertFalse(reviewedBy.isWiped())
         assertFalse(key.isOpen)
-        val refused = WalletSigningService().signSingleSig(kat06, key) as WalletSigningService.SigningResult.Failure
-        assertEquals(keysUnavailable, refused.message)
+        assertEquals(keysUnavailable, Signer.sign(kat06, key))
 
         active = null
         assertFalse(key.isOpen)
+        assertEquals(keysUnavailable, Signer.sign(kat06, key))
         active = reviewedBy
         assertTrue(key.isOpen)
-        assertTrue(WalletSigningService().signSingleSig(kat06, key) is WalletSigningService.SigningResult.Success)
+        assertSigned(Signer.sign(kat06, key))
     }
 
     @Test
@@ -200,36 +192,34 @@ class PsbtBase64Test {
         // V-D4: as rc1 did. The review said "Failed to access wallet keys" for a while instead,
         // with every output as someone else's and nothing to say they had not been checked
         val wallet = opened()
-        // What a session end does to the state, before the wallet forgets it
         val key = wallet.signingKey()
+        // What a session end does to the state, before the wallet forgets it
         wallet.getActiveWalletState()!!.wipe()
-        assertEquals(2, wallet.getPsbtDetails(kat06, key)?.outputs?.size)
-        assertNull(wallet.classifyPsbtOutputs(kat06, key))
-        assertEquals(WALLET_CHECK_FAILED, wallet.signingRefusal(kat06, key)?.message)
+        val unchecked = review(kat06, key)
+        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unchecked.outputs)
+        assertEquals(SigningRefusal(WALLET_CHECK_FAILED), unchecked.refusal)
         // Whatever the PSBT is: one the gate refuses by itself is not blamed either
-        assertEquals(WALLET_CHECK_FAILED, wallet.signingRefusal(Kat06.write(Kat06.falseChangeClaim()), key)?.message)
+        assertEquals(SigningRefusal(WALLET_CHECK_FAILED), review(bytes(Kat06.falseChangeClaim()), key).refusal)
         // And nothing is signed
-        val signing = wallet.signPsbt(kat06, key) as Wallet.PsbtSigningResult.Failure
-        assertEquals(keysUnavailable, signing.message)
+        assertEquals(keysUnavailable, Signer.sign(kat06, key))
     }
 
     @Test
-    fun unreadableTextIsNoReviewAndNoSignature() {
+    fun unreadableBytesAreNoReviewAndNoSignature() {
         val wallet = opened()
-        val damaged = kat06.substring(0, 40) + "*" + kat06.substring(40)
+        val damaged = kat06.copyOf(kat06.size - 6)
         val key = wallet.signingKey()
-        assertNull(wallet.getPsbtDetails(damaged, key))
-        assertNull(wallet.classifyPsbtOutputs(damaged, key))
-        assertEquals(PsbtSigner.UNREADABLE, wallet.signingRefusal(damaged, key)?.message)
+        assertEquals(Review.Unreadable(SigningRefusal("Failed to parse PSBT. Invalid format or unsupported transaction type.")), Signer.review(damaged, key))
+        assertEquals(Signed.Refused(SigningRefusal("Couldn't read this PSBT, so nothing was signed.")), Signer.sign(damaged, key))
     }
 
     @Test
     fun withoutAnOpenWalletNoOutputIsTheWalletsAndNothingIsSigned() {
-        val wallet = Wallet(Sessions())
-        val key = wallet.signingKey()
+        val key = Wallet(Sessions()).signingKey()
         assertFalse(key.isOpen)
-        assertNull(wallet.classifyPsbtOutputs(kat06, key))
-        assertEquals(WALLET_CHECK_FAILED, wallet.signingRefusal(kat06, key)?.message)
-        assertEquals(keysUnavailable, (wallet.signPsbt(kat06, key) as Wallet.PsbtSigningResult.Failure).message)
+        val unchecked = review(kat06, key)
+        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unchecked.outputs)
+        assertEquals(SigningRefusal(WALLET_CHECK_FAILED), unchecked.refusal)
+        assertEquals(keysUnavailable, Signer.sign(kat06, key))
     }
 }

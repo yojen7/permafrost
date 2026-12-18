@@ -1,9 +1,9 @@
 package io.github.yojen7.permafrost.feature.transaction
 
+import io.github.yojen7.permafrost.bitcoin.singleSigScope
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
@@ -103,7 +103,7 @@ class ReviewFeeNoteTest {
     }
 
     private fun refusal(psbt: Psbt) =
-        SigningGate.check(psbt, walletKey(master, false), scope = WalletSigningService.singleSigScope(account)).left
+        SigningGate.check(psbt, walletKey(master, false), scope = singleSigScope(account)).left
 
     private fun details(fee: Long?, feeVerified: Boolean, amountsInRange: Boolean = true) = PsbtDetails(
         inputs = emptyList(),

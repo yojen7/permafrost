@@ -21,7 +21,7 @@ import org.junit.Test
  * index 2000 or more (M2), stops the whole transaction, at review (the signing gate, as
  * `Wallet.signingRefusal` asks it) and again at signing (`PsbtSigner`, which then signs nothing),
  * and the review flags that same output (`PsbtOutputClassifier.classify`, as
- * `Wallet.classifyPsbtOutputs` calls it, from the same master key and scope). On copies of KAT
+ * `Signer.review` calls it, from the same master key and scope). On copies of KAT
  * kat-06 ([Kat06]) for the testnet wallet of the test mnemonic; kat-06 itself signs.
  */
 class OutputRefusalGateTest {

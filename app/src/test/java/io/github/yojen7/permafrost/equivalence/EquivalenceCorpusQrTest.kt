@@ -20,6 +20,7 @@ import io.github.yojen7.permafrost.domain.service.scan.ScanSession
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.b64Decode
+import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.b64Encode
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.escape
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.hex
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katMaster
@@ -106,7 +107,7 @@ class EquivalenceCorpusQrTest {
                     if (upd is ScanSession.Update.Complete) completed = upd.payload
                 }
                 assertTrue("$caseId ${density.name} must reassemble", completed is ScannedPayload.Psbt)
-                assertEquals("$caseId ${density.name} round-trip", signedB64, (completed as ScannedPayload.Psbt).base64)
+                assertEquals("$caseId ${density.name} round-trip", signedB64, b64Encode((completed as ScannedPayload.Psbt).bytes))
             }
         }
 

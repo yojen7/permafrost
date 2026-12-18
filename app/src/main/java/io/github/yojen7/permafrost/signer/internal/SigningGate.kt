@@ -39,6 +39,19 @@ import io.github.yojen7.permafrost.btc.utils.Either
  */
 internal object SigningGate {
 
+    /**
+     * Why [check] refuses [psbt], for the review to show before Sign is offered; null when the
+     * signer signs every input. The keys [check] derived are wiped: nothing is signed here.
+     */
+    fun refusal(psbt: Psbt, key: WalletKey, scope: SingleSigSigningScope): SigningRefusal? =
+        when (val gate = check(psbt, key, scope)) {
+            is Either.Left -> gate.value
+            is Either.Right -> {
+                gate.value.forEach { it.wipe() }
+                null
+            }
+        }
+
     /** What a wallet whose key is wiped, or which is no longer open, is refused with. */
     const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
 

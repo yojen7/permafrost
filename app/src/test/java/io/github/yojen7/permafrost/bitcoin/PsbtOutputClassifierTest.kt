@@ -34,7 +34,7 @@ import org.junit.Test
  * How the review screen decides which outputs are the wallet's: `Psbt.verifyOutput` (carried)
  * first, then the gap scan, once, for everything it does not prove ours. The decision table on
  * given verdicts and scan results ([PsbtOutputClassifier.classifyScripts]), then end to end on
- * real PSBTs ([PsbtOutputClassifier.classify], as `Wallet.classifyPsbtOutputs` calls it).
+ * real PSBTs ([PsbtOutputClassifier.classify], as `Signer.review` calls it).
  */
 class PsbtOutputClassifierTest {
 

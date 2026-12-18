@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.core.qr
 import android.graphics.Color
 import io.github.yojen7.permafrost.core.qr.ur.UrEncoder
 import io.github.yojen7.permafrost.core.qr.ur.UrTypes
-import java.util.Base64
 
 /**
  * Encodes a signed PSBT as BC-UR `ur:crypto-psbt` ([UrTypes.SIGNED_PSBT]), the one format Sparrow
@@ -12,13 +11,13 @@ import java.util.Base64
 object PSBTQREncoder {
 
     /**
-     * Prepares [psbt] (base64) as one QR, or as fountain-coded frames rendered on demand with a
+     * Prepares [psbt] (the signed PSBT's bytes) as one QR, or as fountain-coded frames rendered on demand with a
      * bounded cache when it doesn't fit in one. Null if it can't be encoded.
      *
      * @param density Controls QR code density: LOW (easy scan), MEDIUM (balanced), HIGH (dense)
      */
     fun generateSmartPSBTQR(
-        psbt: String,
+        psbt: ByteArray,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
         density: QRDensity = QRDensity.MEDIUM
@@ -39,13 +38,12 @@ object PSBTQREncoder {
      * per frame. Validates the longest frame (last) fits QR capacity and warms frame 0.
      */
     private fun generateURPsbtQRv1(
-        psbt: String,
+        bytes: ByteArray,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
         density: QRDensity = QRDensity.MEDIUM
     ): AnimatedQRResult? {
         return try {
-            val bytes = Base64.getDecoder().decode(psbt)
             if (bytes.isEmpty()) return null
             val frameStrings = urFrames(bytes, density)
             if (frameStrings.isEmpty()) return null

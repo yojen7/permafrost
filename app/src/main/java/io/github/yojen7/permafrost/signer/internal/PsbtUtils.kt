@@ -12,26 +12,8 @@ import java.io.ByteArrayOutputStream
 internal object PsbtUtils {
 
     /**
-     * Parses a PSBT from base64, with fallback to strip malformed global xpubs ([readPsbt]).
-     *
-     * Every PSBT the app reviews and signs reaches here as `ScanPayloadClassifier` hands it on:
-     * the scanned bytes, encoded again as canonical base64. So it is decoded strictly, as the
-     * classifier decodes what was scanned (`java.util.Base64`'s basic decoder): a character outside
-     * the base64 alphabet, whitespace included, makes the text unreadable, where
-     * `android.util.Base64` skipped it.
-     * @return Parsed Psbt or null if parsing fails
-     */
-    fun parsePsbt(psbtBase64: String): Psbt? {
-        val psbtBytes = try {
-            java.util.Base64.getDecoder().decode(psbtBase64)
-        } catch (_: IllegalArgumentException) {
-            return null
-        }
-        return readPsbt(psbtBytes)
-    }
-
-    /**
-     * Reads a PSBT from [psbtBytes], or null when they hold none Permafrost can read: retried with
+     * Reads a PSBT from [psbtBytes], the bytes that were scanned, as the scan (`ScanPayloadClassifier`),
+     * the review and the signer all read them. Null when they hold none Permafrost can read: retried with
      * the global xpubs stripped ([stripGlobalXpubs]) when it fails as it is. bitcoin-kmp reads
      * PSBT version 0 only and converts malformed-input exceptions to a parse failure.
      */

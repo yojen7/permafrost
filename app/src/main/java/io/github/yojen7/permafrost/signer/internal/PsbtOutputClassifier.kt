@@ -45,7 +45,7 @@ internal object PsbtOutputClassifier {
      * gate scans only those whose entry is false, the only ones whose refusal depends on it. An
      * output whose check throws is left to the scan (the gate refuses the PSBT then).
      *
-     * No Android and no wallet state: `Wallet.classifyPsbtOutputs` calls it with the open wallet's
+     * No Android and no wallet state: `Signer.review` calls it with the open wallet's
      * keys, and the tests call it as it does.
      */
     fun classify(

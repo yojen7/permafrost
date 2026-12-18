@@ -10,10 +10,11 @@ import io.github.yojen7.permafrost.core.run.ReadState
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.State
 import io.github.yojen7.permafrost.core.run.withContext
-import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.Review
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.domain.Wallet
@@ -36,57 +37,24 @@ private const val PREVIOUS_TRANSACTIONS_NOTE =
 
 private const val QR_FAILED = "Couldn't draw that QR code. The previous one is still shown."
 
-/** Whether this refusal is for missing previous transactions. */
-internal val Wallet.PsbtSigningResult.Failure.missesPreviousTransactions: Boolean
-    get() = refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }
-
-/** What the review shows for this refusal; missing previous transactions say how to get them. */
-internal val Wallet.PsbtSigningResult.Failure.reviewMessage: String
-    get() = withPreviousTransactionsNote(message, refusals)
-
-/** What the review shows, before Sign, for this refusal of the signing gate. */
+/**
+ * What the review shows for this refusal of the signing gate, before Sign and after it: missing
+ * previous transactions say how to get them.
+ */
 internal val SigningRefusal.reviewMessage: String
     get() = withPreviousTransactionsNote(message, inputs)
 
 /**
- * The review of [psbt] for the wallet whose key is [key], whose [details] were read: each output with what the wallet says of it
- * ([ownership]: null without a wallet's keys, and no output is then shown as its own), and why the
- * signing gate refuses it ([refusal]).
- *
- * Without the wallet's keys (wiped as the session ended, say), or when either answer throws, the
- * outputs were not checked. That is no fault of the PSBT, so the review is still shown, and it
- * stays closed: an output that couldn't be judged is shown as someone else's, and Sign is off with
- * the gate's own reason when it gave one, else with [WALLET_CHECK_FAILED]. A gate that answers "no
- * refusal" after the outputs couldn't be judged is not taken at its word.
+ * The review stage for [psbt], as the signing core reviewed it for the wallet whose key is [key]:
+ * each output with what the wallet says of it, and why Sign is off, if it is.
  */
-internal fun reviewOf(
-    psbt: String,
-    key: WalletKey,
-    details: PsbtDetails,
-    ownership: () -> List<PsbtOutputOwnership>?,
-    refusal: () -> SigningRefusal?,
-): ScanPSBTViewModel.Stage.Reviewing {
-    val judged = try {
-        ownership()
-    } catch (_: Exception) {
-        null
-    }
-    val owners = judged ?: details.outputs.map { PsbtOutputOwnership.External }
-    val refused = try {
-        refusal()?.reviewMessage
-    } catch (_: Exception) {
-        WALLET_CHECK_FAILED
-    }
-    // zip would drop the outputs past the shorter list without a word
-    require(owners.size == details.outputs.size) { "an ownership for every output" }
-    return ScanPSBTViewModel.Stage.Reviewing(
-        psbt = psbt,
-        key = key,
-        details = details,
-        outputs = details.outputs.zip(owners) { output, owner -> OutputWithType.of(output, owner) },
-        signBlockedReason = refused ?: WALLET_CHECK_FAILED.takeIf { judged == null }
-    )
-}
+internal fun reviewing(psbt: ByteArray, key: WalletKey, review: Review.Readable) = ScanPSBTViewModel.Stage.Reviewing(
+    psbt = psbt,
+    key = key,
+    details = review.details,
+    outputs = review.details.outputs.zip(review.outputs) { output, owner -> OutputWithType.of(output, owner) },
+    signBlockedReason = review.refusal?.reviewMessage,
+)
 
 private fun withPreviousTransactionsNote(message: String, refusals: List<InputSigningRefusal>): String =
     if (refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
@@ -113,14 +81,16 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         data object Parsing : Stage
 
         /**
+         * @property psbt The PSBT as it was scanned: the bytes that were reviewed are the bytes
+         *   Sign is given
          * @property key The key of the wallet that was open when the PSBT was scanned, which the
          *   review was checked against. Sign is given this same one, so a wallet opened in its
          *   place since, or a session that has ended, signs nothing ([Wallet.signingKey]).
-         * @property signBlockedReason Why the wallet won't sign it ([Wallet.signingRefusal], the
-         *   signing gate); Sign is then disabled, and [Wallet.signPsbt] checks again
+         * @property signBlockedReason Why the wallet won't sign it ([Signer.review], the signing
+         *   gate); Sign is then disabled, and [Signer.sign] checks again
          */
         data class Reviewing(
-            val psbt: String,
+            val psbt: ByteArray,
             val key: WalletKey,
             val details: PsbtDetails,
             val outputs: List<OutputWithType>,
@@ -129,8 +99,9 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
             val error: String = ""
         ) : Stage
 
+        /** @property psbt The signed PSBT's bytes, zeroed when this stage is left ([forget]). */
         data class Signed(
-            val signing: Wallet.PsbtSigningResult.Success,
+            val psbt: ByteArray,
             val qr: AnimatedQRResult,
             val isDrawingQr: Boolean = false,
             val error: String = ""
@@ -152,7 +123,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
     /** Whether [payload] is a PSBT to review; otherwise says why not, and the camera keeps scanning. */
     fun onScan(payload: ScannedPayload): Boolean = when (payload) {
         is ScannedPayload.Psbt -> {
-            open(payload.base64)
+            open(payload.bytes)
             true
         }
         is ScannedPayload.Invalid -> {
@@ -164,10 +135,11 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
     /** Back to the camera, for Cancel on the review and "Sign another". */
     fun scanAgain() {
         work?.cancel()
+        forget()
         setStage(Stage.Scanning())
     }
 
-    private fun open(psbt: String) {
+    private fun open(psbt: ByteArray) {
         setStage(Stage.Parsing)
         work?.cancel()
         work = scope.launch {
@@ -175,11 +147,12 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
             val review = inBackground {
                 // The wallet that is open now: the review and the signing both ask this key
                 val key = wallet.signingKey()
-                val details = wallet.getPsbtDetails(psbt, key) ?: return@inBackground null
-                // Without the wallet's keys no output can be shown as its own; the gate refuses then
-                reviewOf(psbt, key, details, { wallet.classifyPsbtOutputs(psbt, key) }, { wallet.signingRefusal(psbt, key) })
+                when (val review = Signer.review(psbt, key)) {
+                    is Review.Readable -> reviewing(psbt, key, review)
+                    is Review.Unreadable -> Stage.Scanning(review.refusal.message)
+                }
             }
-            setStage(review ?: Stage.Scanning("Failed to parse PSBT. Invalid format or unsupported transaction type."))
+            setStage(review ?: Stage.Scanning(Signer.CANNOT_REVIEW))
         }
     }
 
@@ -203,22 +176,23 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         setStage(review.copy(isSigning = true))
         work?.cancel()
         work = scope.launch {
-            val signing = inBackground { wallet.signPsbt(review.psbt, review.key) }
+            val signing = inBackground { Signer.sign(review.psbt, review.key) }
             setStage(outcome(review, signing))
         }
     }
 
     /** Where signing [review] goes next: the signed QR, or the review saying why not. */
-    private suspend fun outcome(review: Stage.Reviewing, signing: Wallet.PsbtSigningResult?): Stage {
+    private suspend fun outcome(review: Stage.Reviewing, signing: Signed?): Stage {
         val state = _uiState.value
         return when (signing) {
             null -> review.copy(error = "Something went wrong while signing. Try again.")
-            is Wallet.PsbtSigningResult.Failure -> review.copy(error = signing.reviewMessage)
-            is Wallet.PsbtSigningResult.Success -> {
+            is Signed.Refused -> review.copy(error = signing.refusal.reviewMessage)
+            is Signed.Ok -> {
                 val shown = inBackground {
-                    drawQr(signing.signedPsbt, state.density)
-                        ?.let { qr -> Stage.Signed(signing, qr) }
+                    drawQr(signing.psbt, state.density)
+                        ?.let { qr -> Stage.Signed(signing.psbt, qr) }
                 }
+                if (shown == null) signing.psbt.fill(0)
                 shown ?: review.copy(error = "Failed to generate QR code")
             }
         }
@@ -241,7 +215,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         setStage(signed.copy(isDrawingQr = true))
         work?.cancel()
         work = scope.launch {
-            val qr = inBackground { drawQr(signed.signing.signedPsbt, density) }
+            val qr = inBackground { drawQr(signed.psbt, density) }
             if (qr == null) {
                 setStage(signed.copy(error = QR_FAILED))
             } else {
@@ -252,16 +226,22 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         }
     }
 
-    private fun drawQr(content: String, density: QRDensity) =
+    private fun drawQr(content: ByteArray, density: QRDensity) =
         QRCodeUtils.generateSmartPSBTQR(content, density = density)
 
     /** The screen is gone: stops any parsing, signing or drawing. Nothing is shown after it. */
     fun close() {
         work = null
         scope.cancel()
+        forget()
     }
 
     // ==================== Helpers ====================
+
+    /** Zeroes the signed PSBT on screen, if there is one: it was shown, and is not kept. */
+    private fun forget() {
+        (_uiState.value.stage as? Stage.Signed)?.psbt?.fill(0)
+    }
 
     private fun setStage(stage: Stage) = _uiState.update { it.copy(stage = stage) }
 

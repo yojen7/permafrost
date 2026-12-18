@@ -16,7 +16,7 @@ import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.signer.SigningResult
+import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.WalletKey
 
 /**
@@ -28,35 +28,32 @@ internal object PsbtSigner {
     const val UNREADABLE = "Couldn't read this PSBT, so nothing was signed."
 
     /**
-     * Signs every input of a PSBT with the key [SigningGate] finds for it, within [scope].
+     * Signs every input of the PSBT in [psbt] with the key [SigningGate] finds for it, within
+     * [scope], for the wallet whose key is [walletKey]. See [signParsedPsbt]; [signInput] is its.
      *
-     * @param psbtBase64 Base64 encoded PSBT
-     * @param walletKey The open wallet's key, from which each declared path is derived ([SigningGate.check])
-     * @param scope See [signParsedPsbt]
-     * @param signInput See [signParsedPsbt]
-     * @return the signed PSBT, or why nothing was signed
+     * @return the signed PSBT's bytes, or why nothing was signed. A wallet that is gone is
+     *   refused as that, whatever the PSBT is.
      */
     fun signPsbt(
-        psbtBase64: String,
+        psbt: ByteArray,
         walletKey: WalletKey,
         scope: SingleSigSigningScope,
-        releaseRefusal: () -> SigningRefusal? = { null },
         signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
-    ): Either<SigningRefusal, SigningResult> {
+    ): Signed {
+        closedRefusal(walletKey)?.let { return Signed.Refused(it) }
         return try {
-            val psbt = PsbtUtils.parsePsbt(psbtBase64) ?: return Either.Left(SigningRefusal(UNREADABLE))
-            when (val result = signParsedPsbt(psbt, walletKey, scope, signInput, releaseRefusal)) {
-                is Either.Left -> result
+            val parsed = PsbtUtils.readPsbt(psbt) ?: return Signed.Refused(SigningRefusal(UNREADABLE))
+            when (val result = signParsedPsbt(parsed, walletKey, scope, signInput)) {
+                is Either.Left -> Signed.Refused(result.value)
                 is Either.Right -> {
                     var released = false
                     try {
                         val signedBytes = Psbt.write(result.value).toByteArray()
                         try {
-                            releaseRefusal()?.let { return Either.Left(it) }
-                            Either.Right(SigningResult(java.util.Base64.getEncoder().encodeToString(signedBytes)))
-                                .also { released = true }
+                            closedRefusal(walletKey)?.let { return Signed.Refused(it) }
+                            Signed.Ok(signedBytes).also { released = true }
                         } finally {
-                            signedBytes.fill(0)
+                            if (!released) signedBytes.fill(0)
                         }
                     } finally {
                         // Signatures that are not released are zeroed, whatever stopped them
@@ -66,55 +63,32 @@ internal object PsbtSigner {
             }
         } catch (e: Exception) {
             // Keep internal exception text out of the UI
-            Either.Left(SigningRefusal(UNREADABLE))
+            Signed.Refused(SigningRefusal(UNREADABLE))
         }
     }
 
-    /**
-     * Why [signPsbt] won't sign [psbtBase64], or null when it signs every input: [SigningGate]'s
-     * refusal, for the review to show before Sign is offered.
-     */
-    fun signingRefusal(
-        psbtBase64: String,
-        walletKey: WalletKey,
-        scope: SingleSigSigningScope,
-    ): SigningRefusal? = try {
-        val psbt = PsbtUtils.parsePsbt(psbtBase64)
-        if (psbt == null) {
-            SigningRefusal(UNREADABLE)
-        } else {
-            when (val gate = SigningGate.check(psbt, walletKey, scope)) {
-                is Either.Left -> gate.value
-                is Either.Right -> {
-                    gate.value.forEach { it.wipe() }
-                    null
-                }
-            }
-        }
-    } catch (e: Exception) {
-        SigningRefusal(UNREADABLE)
-    }
+    /** Why nothing signed for [walletKey] is released, once its wallet is gone or was replaced. */
+    private fun closedRefusal(walletKey: WalletKey): SigningRefusal? =
+        if (walletKey.isOpen) null else SigningRefusal(SigningGate.KEYS_UNAVAILABLE)
 
     /**
      * Signs every input of an already-parsed PSBT.
      *
      * @param scope Which inputs this session may sign, and with which keys: the open wallet's
-     *   (`WalletSigningService.signSingleSig`)
+     *   (`Signer.sign`)
      * @param signInput What makes one input's signature: bitcoin-kmp's `Psbt.sign`. Only a test
      *   passes another, to hand back a faulty signature.
-     * @param releaseRefusal Why the result may not be released, checked again after signing.
      * @return the psbt with every input signed, or why nothing was signed: [SigningGate]'s
      *   refusal, the signing policy's or bitcoin-kmp's for an input they then declined, or a
      *   signature that failed its check ([signatureVerifies]). No signature leaves the device
-     *   unless every input has one, every one verifies, and [releaseRefusal] permits release;
-     *   otherwise every signature made is zeroed.
+     *   unless every input has one, every one verifies, and [walletKey] is still open once they
+     *   are made; otherwise every signature made is zeroed.
      */
     internal fun signParsedPsbt(
         psbt: Psbt,
         walletKey: WalletKey,
         scope: SingleSigSigningScope,
         signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
-        releaseRefusal: () -> SigningRefusal? = { null },
     ): Either<SigningRefusal, Psbt> {
         // The gate derives the input keys under the wallet's wipe lock; they are signed with here,
         // outside it, and wiped below
@@ -158,7 +132,7 @@ internal object PsbtSigner {
             if (unverified.isNotEmpty()) {
                 return Either.Left(SigningRefusal.of(unverified.map { InputSigningRefusal.SignatureNotVerified(it) }))
             }
-            releaseRefusal()?.let { return Either.Left(it) }
+            closedRefusal(walletKey)?.let { return Either.Left(it) }
             released = true
             Either.Right(signed)
         } finally {

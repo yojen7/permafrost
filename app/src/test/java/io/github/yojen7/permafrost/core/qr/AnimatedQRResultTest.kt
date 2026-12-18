@@ -25,9 +25,7 @@ class AnimatedQRResultTest {
         // ~60 KB PSBT produces >600 frames at LOW density; previously >675 MiB of 768x768 bitmaps.
         val largePsbt = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) +
             ByteArray(60_000).also { Random(20261216L).nextBytes(it) }
-        val encoded = Base64.getEncoder().encodeToString(largePsbt)
-
-        val result = PSBTQREncoder.generateSmartPSBTQR(encoded, density = QRDensity.LOW)
+        val result = PSBTQREncoder.generateSmartPSBTQR(largePsbt, density = QRDensity.LOW)
         assertNotNull(result)
         result!!
 
@@ -70,7 +68,7 @@ class AnimatedQRResultTest {
 
         for (density in QRDensity.entries) {
             val expectedFrames = PSBTQREncoder.urFrames(kat06Bytes, density)
-            val result = PSBTQREncoder.generateSmartPSBTQR(kat06B64, density = density)
+            val result = PSBTQREncoder.generateSmartPSBTQR(kat06Bytes, density = density)
             assertNotNull("density $density", result)
             result!!
 
@@ -94,10 +92,7 @@ class AnimatedQRResultTest {
     @Test
     fun singleFrameAndFiveSixFrameDelayBoundaryArePreserved() {
         val smallPsbt = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) + ByteArray(40) { it.toByte() }
-        val single = PSBTQREncoder.generateSmartPSBTQR(
-            Base64.getEncoder().encodeToString(smallPsbt),
-            density = QRDensity.HIGH,
-        )!!
+        val single = PSBTQREncoder.generateSmartPSBTQR(smallPsbt, density = QRDensity.HIGH)!!
         assertEquals(1, single.totalParts)
         assertFalse(single.isAnimated)
         assertEquals(500L, single.recommendedFrameDelayMs)
@@ -112,9 +107,8 @@ class AnimatedQRResultTest {
     }
 
     @Test
-    fun invalidOrEmptyBase64ReturnsNull() {
-        assertNull(PSBTQREncoder.generateSmartPSBTQR(""))
-        assertNull(PSBTQREncoder.generateSmartPSBTQR("!!!not-base64!!!"))
+    fun noBytesReturnNull() {
+        assertNull(PSBTQREncoder.generateSmartPSBTQR(ByteArray(0)))
     }
 
     /**

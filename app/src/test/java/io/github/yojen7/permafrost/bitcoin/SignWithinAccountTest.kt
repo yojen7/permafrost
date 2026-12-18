@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -56,8 +55,8 @@ import org.junit.Test
  * and a PSBT that declares a path under the seed's fingerprint used to be signed with whatever key
  * that path gave. Inputs that are not the wallet's used to be skipped while the rest were signed.
  *
- * Every case signs within the scope `WalletSigningService.signSingleSig` passes to the signer
- * ([WalletSigningService.singleSigScope]); the call itself takes base64, which these JVM tests
+ * Every case signs within the scope `Signer.sign` passes to the signer
+ * ([singleSigScope]); the call itself takes the PSBT's bytes, which these JVM tests
  * cannot decode.
  */
 class SignWithinAccountTest {
@@ -143,13 +142,13 @@ class SignWithinAccountTest {
     }
 
     /**
-     * Signs as `WalletSigningService.signSingleSig` does for the wallet at [accountPath], within the
+     * Signs as `Signer.sign` does for the wallet at [accountPath], within the
      * scope it passes: the wallet's own.
      */
     private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'") =
         PsbtSigner.signParsedPsbt(
             psbt, walletKey(master, DerivationPaths.isTestnet(accountPath)),
-            scope = WalletSigningService.singleSigScope(accountPath),
+            scope = singleSigScope(accountPath),
         )
 
     private fun signedInputs(result: Either<SigningRefusal, Psbt>): List<Int> =
@@ -350,7 +349,7 @@ class SignWithinAccountTest {
     @Test
     fun anUnexpectedPublicKeyFailureIsNotAKeyMismatch() {
         val input = p2wpkhSpend("m/84'/0'/0'/0/0").second
-        val scope = WalletSigningService.singleSigScope("m/84'/0'/0'")
+        val scope = singleSigScope("m/84'/0'/0'")
         assertThrows(IllegalStateException::class.java) {
             scope.signingKey(0, input, master, fingerprint) { throw IllegalStateException("internal fault") }
         }
@@ -380,7 +379,7 @@ class SignWithinAccountTest {
         // without its own check, or one that left the key behind, went unseen. The gate is asked alone.
         val own = "m/84'/0'/0'/0/0"
         val prevTx = prevTx(Script.pay2wpkh(key(own)))
-        val scope = WalletSigningService.singleSigScope("m/84'/0'/0'")
+        val scope = singleSigScope("m/84'/0'/0'")
         for (type in listOf(SigHash.SIGHASH_NONE, SigHash.SIGHASH_SINGLE, SigHash.SIGHASH_ALL or SigHash.SIGHASH_ANYONECANPAY, 0x00, 0x41, -1)) {
             val label = "0x${type.toUInt().toString(16)}"
             val derived = ArrayList<PrivateKey>()
@@ -415,7 +414,7 @@ class SignWithinAccountTest {
         // Permafrost has only BIP-84 accounts: BIP-44, BIP-49, BIP-86 and BIP-352 are refused
         // before anything is signed, rather than read as native segwit
         for (accountPath in listOf("m/44'/0'/0'", "m/49'/0'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "m/84'/2'/0'")) {
-            assertThrows(accountPath, IllegalArgumentException::class.java) { WalletSigningService.singleSigScope(accountPath) }
+            assertThrows(accountPath, IllegalArgumentException::class.java) { singleSigScope(accountPath) }
             assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.getScriptType(accountPath) }
         }
     }
@@ -443,7 +442,7 @@ class SignWithinAccountTest {
             "silent-payment field" to psbt(ownPrevTx to witnessInput(ownPrevTx, claim("m/84'/0'/0'/0/0"), unknown = listOf(spField))),
             "message-signing shape" to ordinary.copy(global = ordinary.global.copy(tx = ordinary.global.tx.copy(version = 0))),
         )
-        val scope = WalletSigningService.singleSigScope("m/84'/0'/0'")
+        val scope = singleSigScope("m/84'/0'/0'")
         for ((label, psbt) in cases) {
             val review = SigningGate.check(psbt, walletKey(master, false), scope = scope).left
             assertTrue("$label: the review offers Sign", review != null)

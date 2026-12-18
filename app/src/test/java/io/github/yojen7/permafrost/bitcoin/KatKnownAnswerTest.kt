@@ -7,7 +7,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
@@ -55,7 +54,7 @@ class KatKnownAnswerTest {
         val wallet = KatKit.wallet(case.wallet)
         return PsbtSigner.signParsedPsbt(
             psbt(case.unsignedPsbt), walletKey(master(wallet), accountPath == testnet),
-            scope = WalletSigningService.singleSigScope(accountPath),
+            scope = singleSigScope(accountPath),
         )
     }
 
@@ -102,7 +101,7 @@ class KatKnownAnswerTest {
     fun theTestnetWalletSignsItsCasesWithTheKitsBytes() {
         for (case in KatKit.cases.filter { it.id in setOf("kat-01", "kat-02", "kat-06", "kat-07") }) {
             val wallet = KatKit.wallet(case.wallet)
-            assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), walletKey(master(wallet), true), WalletSigningService.singleSigScope(testnet)).left)
+            assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), walletKey(master(wallet), true), singleSigScope(testnet)).left)
             val signed = (sign(case, testnet) as Either.Right).value
             assertEquals(case.id, case.signedPsbt, written(signed))
         }

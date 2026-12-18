@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
+import io.github.yojen7.permafrost.signer.Signer
+import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
@@ -140,6 +142,12 @@ class PsbtSignerPolicyTest {
         assertTrue("signing entry points found", entryPoints.isNotEmpty())
         for (method in entryPoints) {
             assertEquals(method.toString(), 0, method.parameterTypes.count { it == java.lang.Boolean.TYPE })
+        }
+        // The door the app uses takes the PSBT's bytes and the wallet's key, and nothing else
+        val door = Signer::class.java.declaredMethods.filter { it.name == "sign" || it.name == "review" }
+        assertEquals(2, door.size)
+        for (method in door) {
+            assertEquals(method.toString(), listOf(ByteArray::class.java, WalletKey::class.java), method.parameterTypes.toList())
         }
     }
 

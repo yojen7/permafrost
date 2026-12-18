@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.equivalence
 
+import io.github.yojen7.permafrost.bitcoin.singleSigScope
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -20,7 +21,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.bip143WitnessV0All
@@ -102,7 +102,7 @@ class EquivalenceCorpusSigningTest {
         for (case in signingCases()) {
             val wallet = KatKit.wallet(case.walletId)
             val master = katMaster(wallet)
-            val scope = WalletSigningService.singleSigScope(case.accountPath)
+            val scope = singleSigScope(case.accountPath)
             val unsigned = case.psbt()
 
             val gateKeys = (SigningGate.check(unsigned, walletKey(master, case.isTestnet), scope) as Either.Right).value
@@ -112,12 +112,9 @@ class EquivalenceCorpusSigningTest {
             if (case.expectedKatSignedBase64 != null) {
                 assertEquals(case.id, case.expectedKatSignedBase64, signedB64)
             }
-            // The entry point the app calls gives the same bytes, as base64
-            assertEquals(
-                case.id,
-                Either.Right(io.github.yojen7.permafrost.signer.SigningResult(signedB64)),
-                PsbtSigner.signPsbt(writePsbtBase64(unsigned), walletKey(master, case.isTestnet), scope),
-            )
+            // The entry point the app calls gives the same bytes
+            val entry = PsbtSigner.signPsbt(writePsbtBytes(unsigned), walletKey(master, case.isTestnet), scope)
+            assertArrayEquals(case.id, signedBytes, (entry as io.github.yojen7.permafrost.signer.Signed.Ok).psbt)
 
             try {
                 for (i in unsigned.inputs.indices) {

@@ -4,7 +4,6 @@ import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.signer.internal.WalletSigningService
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
@@ -248,7 +247,6 @@ class PsbtSignerSignatureCheckTest {
                     state.wipe()
                 }
             },
-            releaseRefusal = { WalletSigningService.releaseRefusal(state.key()) },
         )
         assertTrue("a signature was released: $result", result is Either.Left)
         assertEquals("Failed to access wallet keys. Try reloading the wallet.", (result as Either.Left).value.message)
@@ -293,7 +291,7 @@ class PsbtSignerSignatureCheckTest {
     }
 
     private fun signTwoInputs(signer: ((Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>)? = null): Either<SigningRefusal, Psbt> {
-        val scope = WalletSigningService.singleSigScope(path)
+        val scope = singleSigScope(path)
         return if (signer == null) {
             PsbtSigner.signParsedPsbt(twoInputs, walletKey(master, false), scope = scope)
         } else {
@@ -318,7 +316,7 @@ class PsbtSignerSignatureCheckTest {
         val second = twoInputs.inputs[1] as Input.WitnessInput.PartiallySignedWitnessInput
         val malformed = twoInputs.copy(inputs = listOf(twoInputs.inputs[0], second.copy(derivationPaths = emptyMap())))
         val seen = ArrayList<PrivateKey>()
-        val result = SigningGate.check(malformed, walletKey(master, false), scope = WalletSigningService.singleSigScope(path)) {
+        val result = SigningGate.check(malformed, walletKey(master, false), scope = singleSigScope(path)) {
             seen += it
         }
         assertTrue(result is Either.Left)

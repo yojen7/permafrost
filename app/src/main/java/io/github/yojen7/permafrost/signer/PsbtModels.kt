@@ -72,9 +72,6 @@ sealed interface PsbtOutputOwnership {
     data class UntrackedIndex(val isChange: Boolean, val index: Long) : PsbtOutputOwnership
 }
 
-/** A PSBT signed by this wallet: every input carries this wallet's signature. */
-data class SigningResult(val signedPsbt: String)
-
 /**
  * Why Permafrost won't sign a PSBT. Nothing of it is signed: Permafrost signs a transaction only
  * when every input is a coin of the open wallet, and then signs every input.
