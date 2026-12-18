@@ -122,34 +122,16 @@ internal class Ripemd160 : Digest {
         return DIGEST_SIZE
     }
 
-    /*
-       * rotate int x left n bits.
-       */
     private fun RL(x: Int, n: Int): Int = x shl n or x.ushr(32 - n)
 
-    /*
-       * rounds 0-15
-       */
     private fun f1(x: Int, y: Int, z: Int): Int = x xor y xor z
 
-    /*
-       * rounds 16-31
-       */
     private fun f2(x: Int, y: Int, z: Int): Int = x and y or (x.inv() and z)
 
-    /*
-       * rounds 32-47
-       */
     private fun f3(x: Int, y: Int, z: Int): Int = x or y.inv() xor z
 
-    /*
-       * rounds 48-63
-       */
     private fun f4(x: Int, y: Int, z: Int): Int = x and z or (y and z.inv())
 
-    /*
-       * rounds 64-79
-       */
     private fun f5(x: Int, y: Int, z: Int): Int = x xor (y or z.inv())
 
     private fun processBlock() {
@@ -163,9 +145,6 @@ internal class Ripemd160 : Digest {
         var c = cc
         var d = dd
         var e = ee
-        //
-        // Rounds 1 - 16
-        //
         // left
         a = RL(a + f1(b, c, d) + X[0], 11) + e
         c = RL(c, 10)
@@ -234,9 +213,6 @@ internal class Ripemd160 : Digest {
         aa = RL(aa + f5(bb, cc, dd) + X[12] + 0x50a28be6, 6) + ee
         cc = RL(cc, 10)
 
-        //
-        // Rounds 16-31
-        //
         // left
         e = RL(e + f2(a, b, c) + X[7] + 0x5a827999, 7) + d
         b = RL(b, 10)
@@ -305,9 +281,6 @@ internal class Ripemd160 : Digest {
         ee = RL(ee + f4(aa, bb, cc) + X[2] + 0x5c4dd124, 11) + dd
         bb = RL(bb, 10)
 
-        //
-        // Rounds 32-47
-        //
         // left
         d = RL(d + f3(e, a, b) + X[3] + 0x6ed9eba1, 11) + c
         a = RL(a, 10)
@@ -376,9 +349,6 @@ internal class Ripemd160 : Digest {
         dd = RL(dd + f3(ee, aa, bb) + X[13] + 0x6d703ef3, 5) + cc
         aa = RL(aa, 10)
 
-        //
-        // Rounds 48-63
-        //
         // left
         c = RL(c + f4(d, e, a) + X[1] + -0x70e44324, 11) + b
         e = RL(e, 10)
@@ -447,9 +417,6 @@ internal class Ripemd160 : Digest {
         cc = RL(cc + f2(dd, ee, aa) + X[14] + 0x7a6d76e9, 8) + bb
         ee = RL(ee, 10)
 
-        //
-        // Rounds 64-79
-        //
         // left
         b = RL(b + f5(c, d, e) + X[4] + -0x56ac02b2, 9) + a
         d = RL(d, 10)
@@ -524,9 +491,6 @@ internal class Ripemd160 : Digest {
         H4 = H0 + b + cc
         H0 = dd
 
-        //
-        // reset the offset and clean out the word buffer.
-        //
         xOff = 0
         for (i in X.indices) {
             X[i] = 0

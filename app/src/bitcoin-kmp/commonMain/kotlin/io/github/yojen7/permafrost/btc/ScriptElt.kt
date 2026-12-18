@@ -10,9 +10,6 @@ import kotlin.jvm.JvmStatic
 public sealed class ScriptElt {
     public abstract val code: Int
 
-    /**
-     * @return the pushed item size, only for a minimal OP_PUSHDATA push
-     */
     public fun pushSize(): Int? = when {
         this is OP_PUSHDATA && OP_PUSHDATA.isMinimal(this.data, this.opCode) -> this.data.size()
         else -> null

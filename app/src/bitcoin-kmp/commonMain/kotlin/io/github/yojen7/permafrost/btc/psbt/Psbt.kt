@@ -14,13 +14,7 @@ import io.github.yojen7.permafrost.btc.utils.getOrElse
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 
-/**
- * A partially signed bitcoin transaction: see https://github.com/bitcoin/bips/blob/master/bip-0174.mediawiki.
- *
- * @param global global psbt data containing the transaction to be signed.
- * @param inputs signing data for each input of the transaction to be signed (order matches the unsigned tx).
- * @param outputs signing data for each output of the transaction to be signed (order matches the unsigned tx).
- */
+/** A partially signed bitcoin transaction: see BIP 174 (https://github.com/bitcoin/bips/blob/master/bip-0174.mediawiki). */
 public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<Input>, @JvmField val outputs: List<Output>) {
 
     init {
@@ -28,12 +22,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         require(global.tx.txOut.size == outputs.size) { "there must be one partially signed output per output of the unsigned tx" }
     }
 
-    /**
-     * Implements the PSBT creator role; initializes a PSBT for the given unsigned transaction.
-     *
-     * @param tx unsigned transaction skeleton.
-     * @return the psbt with empty inputs and outputs.
-     */
+    /** Implements the PSBT creator role. */
     public constructor(tx: Transaction) : this(
         Global(Version, tx.copy(txIn = tx.txIn.map { it.copy(signatureScript = ByteVector.empty, witness = ScriptWitness.empty) }), listOf(), listOf()),
         tx.txIn.map { Input.PartiallySignedInputWithoutUtxo(null, mapOf(), setOf(), setOf(), setOf(), setOf(), null, mapOf(), null, listOf()) },
@@ -44,10 +33,6 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
      * Implements the PSBT signer role: sign a given input.
      * The caller needs to carefully verify that it wants to spend that input, and that the unsigned transaction matches
      * what it expects.
-     *
-     * @param priv private key used to sign the input.
-     * @param outPoint input that should be signed.
-     * @return the psbt with a partial signature added (other inputs will not be modified).
      */
     public fun sign(priv: PrivateKey, outPoint: OutPoint): Either<UpdateFailure, SignPsbtResult> {
         val inputIndex = global.tx.txIn.indexOfFirst { it.outPoint == outPoint }
@@ -55,15 +40,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         return sign(priv, inputIndex)
     }
 
-    /**
-     * Implements the PSBT signer role: sign a given input.
-     * The caller needs to carefully verify that it wants to spend that input, and that the unsigned transaction matches
-     * what it expects.
-     *
-     * @param priv private key used to sign the input.
-     * @param inputIndex index of the input that should be signed.
-     * @return the psbt with a partial signature added (other inputs will not be modified).
-     */
+    /** Same as above, selecting the input by index. */
     public fun sign(priv: PrivateKey, inputIndex: Int): Either<UpdateFailure, SignPsbtResult> {
         if (inputIndex >= inputs.size) return Either.Left(UpdateFailure.InvalidInput("input index must exist in the input tx"))
         val input = inputs[inputIndex]
@@ -122,14 +99,12 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
 
         @JvmStatic
         public fun write(psbt: Psbt, out: io.github.yojen7.permafrost.btc.io.Output) {
-            /********** Magic header **********/
             out.write(0x70)
             out.write(0x73)
             out.write(0x62)
             out.write(0x74)
             out.write(0xff)
 
-            /********** Global types **********/
             writeDataEntry(DataEntry(ByteVector("00"), ByteVector(Transaction.write(psbt.global.tx, Protocol.PROTOCOL_VERSION or Transaction.SERIALIZE_TRANSACTION_NO_WITNESS))), out)
             psbt.global.extendedPublicKeys.forEach { xpub ->
                 val key = ByteArrayOutput()
@@ -147,7 +122,6 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
             psbt.global.unknown.forEach { writeDataEntry(it, out) }
             out.write(0x00) // separator
 
-            /********** Inputs **********/
             psbt.inputs.forEach { input ->
                 input.nonWitnessUtxo?.let { writeDataEntry(DataEntry(ByteVector("00"), ByteVector(Transaction.write(it))), out) }
                 input.witnessUtxo?.let { writeDataEntry(DataEntry(ByteVector("01"), ByteVector(TxOut.write(it))), out) }
@@ -177,7 +151,6 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                 out.write(0x00) // separator
             }
 
-            /********** Outputs **********/
             psbt.outputs.forEach { output ->
                 output.redeemScript?.let { writeDataEntry(DataEntry(ByteVector("00"), ByteVector(Script.write(it))), out) }
                 output.witnessScript?.let { writeDataEntry(DataEntry(ByteVector("01"), ByteVector(Script.write(it))), out) }
@@ -228,7 +201,6 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         }
 
         private fun readOrThrow(input: io.github.yojen7.permafrost.btc.io.Input): Either<ParseFailure, Psbt> {
-            /********** Magic header **********/
             if (input.read() != 0x70 || input.read() != 0x73 || input.read() != 0x62 || input.read() != 0x74) {
                 return Either.Left(ParseFailure.InvalidMagicBytes)
             }
@@ -236,7 +208,6 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                 return Either.Left(ParseFailure.InvalidSeparator)
             }
 
-            /********** Global types **********/
             val global = run {
                 val globalMap = readDataMap(input).getOrElse {
                     return when (it) {
@@ -307,7 +278,6 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                 Global(version, tx, xpubs, unknown)
             }
 
-            /********** Inputs **********/
             val inputs = global.tx.txIn.map { txIn ->
                 val keyTypes = setOf<Byte>(0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x13, 0x16, 0x17, 0x0a, 0x0b, 0x0c, 0x0d)
                 val entries = readDataMap(input).getOrElse {
@@ -475,7 +445,6 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                 )
             }
 
-            /********** Outputs **********/
             val outputs = global.tx.txOut.map {
                 val keyTypes = setOf<Byte>(0x00, 0x01, 0x02, 0x05, 0x07)
                 val entries = readDataMap(input).getOrElse {
@@ -639,23 +608,10 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
 
 }
 
-/**
- * @param prefix extended public key version bytes.
- * @param masterKeyFingerprint fingerprint of the master key.
- * @param extendedPublicKey BIP32 extended public key.
- */
 public data class ExtendedPublicKeyWithMaster(@JvmField val prefix: Long, @JvmField val masterKeyFingerprint: Long, @JvmField val extendedPublicKey: DeterministicWallet.ExtendedPublicKey)
 
-/**
- * @param masterKeyFingerprint fingerprint of the master key.
- * @param keyPath bip 32 derivation path.
- */
 public data class KeyPathWithMaster(@JvmField val masterKeyFingerprint: Long, @JvmField val keyPath: KeyPath)
 
-/**
- * @param masterKeyFingerprint fingerprint of the master key.
- * @param keyPath bip 32 derivation path.
- */
 public data class TaprootBip32DerivationPath(@JvmField val leaves: List<ByteVector32>, @JvmField val masterKeyFingerprint: Long, @JvmField val keyPath: KeyPath) {
     public fun write(): ByteArray {
         val out = ByteArrayOutput()
@@ -685,14 +641,7 @@ public data class TaprootBip32DerivationPath(@JvmField val leaves: List<ByteVect
 
 public data class DataEntry(@JvmField val key: ByteVector, @JvmField val value: ByteVector)
 
-/**
- * Global data for the PSBT.
- *
- * @param version psbt version.
- * @param tx partially signed transaction. NB: the transaction must be serialized with the "old" format (without witnesses).
- * @param extendedPublicKeys (optional) extended public keys used when signing inputs and producing outputs.
- * @param unknown (optional) unknown global entries.
- */
+/** [tx] must be serialized in the "old" format (without witnesses). */
 public data class Global(
     @JvmField val version: Long,
     @JvmField val tx: Transaction,
@@ -705,17 +654,12 @@ public sealed class Input {
     // @formatter:off
     /** Non-witness utxo, used when spending non-segwit outputs (may also be included when spending segwit outputs). */
     public abstract val nonWitnessUtxo: Transaction?
-    /** Witness utxo, used when spending segwit outputs. */
     public abstract val witnessUtxo: TxOut?
-    /** Sighash type to be used when producing signatures for this output. */
     public abstract val sighashType: Int?
     /** Signatures as would be pushed to the stack from a scriptSig or witness. */
     public abstract val partialSigs: Map<PublicKey, ByteVector>
-    /** Derivation paths used for the signatures. */
     public abstract val derivationPaths: Map<PublicKey, KeyPathWithMaster>
-    /** Redeem script for this input (when using p2sh). */
     public abstract val redeemScript: List<ScriptElt>?
-    /** Witness script for this input (when using p2wsh). */
     public abstract val witnessScript: List<ScriptElt>?
     /** Fully constructed scriptSig with signatures and any other scripts necessary for the input to pass validation. */
     public abstract val scriptSig: List<ScriptElt>?
@@ -729,13 +673,9 @@ public sealed class Input {
     public abstract val hash160: Set<ByteVector>
     /** Hash256 preimages (e.g. for miniscript hash challenges). */
     public abstract val hash256: Set<ByteVector>
-    /** taproot keypath signature */
     public abstract val taprootKeySignature: ByteVector?
-    /** Derivation paths used for taproot signatures, key is the internal key */
     public abstract val taprootDerivationPaths: Map<XonlyPublicKey, TaprootBip32DerivationPath>
-    /** Internal key used for taproot signatures */
     public abstract val taprootInternalKey: XonlyPublicKey?
-    /** (optional) Unknown global entries. */
     public abstract val unknown: List<DataEntry>
     // @formatter:on
 
@@ -790,13 +730,11 @@ public sealed class Input {
         override val witnessScript: List<ScriptElt>? = null
     }
 
-    /** An input spending a segwit output. */
     public sealed class WitnessInput : Input() {
         public abstract val txOut: TxOut
         public val amount: Satoshi by lazy { txOut.amount }
         override val witnessUtxo: TxOut? by lazy { txOut }
 
-        /** A partially signed segwit input. More signatures may need to be added before it can be finalized. */
         public data class PartiallySignedWitnessInput(
             override val txOut: TxOut,
             override val nonWitnessUtxo: Transaction?,
@@ -818,7 +756,6 @@ public sealed class Input {
             override val scriptWitness: ScriptWitness? = null
         }
 
-        /** A fully signed segwit input. */
         public data class FinalizedWitnessInput(
             override val txOut: TxOut,
             override val nonWitnessUtxo: Transaction?,
@@ -841,7 +778,6 @@ public sealed class Input {
         }
     }
 
-    /** An input spending a non-segwit output. */
     public sealed class NonWitnessInput : Input() {
         public abstract val inputTx: Transaction
         public abstract val outputIndex: Int
@@ -855,7 +791,6 @@ public sealed class Input {
         override val taprootDerivationPaths: Map<XonlyPublicKey, TaprootBip32DerivationPath> = mapOf()
         override val taprootInternalKey: XonlyPublicKey? = null
 
-        /** A partially signed non-segwit input. More signatures may need to be added before it can be finalized. */
         public data class PartiallySignedNonWitnessInput(
             override val inputTx: Transaction,
             override val outputIndex: Int,
@@ -873,7 +808,6 @@ public sealed class Input {
             override val scriptWitness: ScriptWitness? = null
         }
 
-        /** A fully signed non-segwit input. */
         public data class FinalizedNonWitnessInput(
             override val inputTx: Transaction,
             override val outputIndex: Int,
@@ -897,21 +831,14 @@ public sealed class Input {
 /** A PSBT output. A valid PSBT must contain one such output per output of the [[Global.tx]]. */
 public sealed class Output {
     // @formatter:off
-    /** Redeem script for this output (when using p2sh). */
     public abstract val redeemScript: List<ScriptElt>?
-    /** Witness script for this output (when using p2wsh). */
     public abstract val witnessScript: List<ScriptElt>?
-    /** Derivation paths used to produce the public keys associated to this output. */
     public abstract val derivationPaths: Map<PublicKey, KeyPathWithMaster>
-    /** Internal key used to produce the public key associated to this output. */
     public abstract val taprootInternalKey: XonlyPublicKey?
-    /** Taproot Derivation paths used to produce the public keys associated to this output. */
     public abstract val taprootDerivationPaths: Map<XonlyPublicKey, TaprootBip32DerivationPath>
-    /** (optional) Unknown global entries. */
     public abstract val unknown: List<DataEntry>
     // @formatter:on
 
-    /** A non-segwit output. */
     public data class NonWitnessOutput(
         override val redeemScript: List<ScriptElt>?,
         override val derivationPaths: Map<PublicKey, KeyPathWithMaster>,
@@ -922,7 +849,6 @@ public sealed class Output {
         override val taprootDerivationPaths: Map<XonlyPublicKey, TaprootBip32DerivationPath> = mapOf()
     }
 
-    /** A segwit output. */
     public data class WitnessOutput(
         override val witnessScript: List<ScriptElt>?,
         override val redeemScript: List<ScriptElt>?,

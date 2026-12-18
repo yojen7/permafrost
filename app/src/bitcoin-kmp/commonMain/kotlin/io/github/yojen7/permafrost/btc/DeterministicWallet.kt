@@ -106,10 +106,6 @@ public object DeterministicWallet {
             }
         }
 
-        /**
-         * @param index  index of the child key
-         * @return the derived private key at the specified index
-         */
         public fun derivePrivateKey(index: Long): ExtendedPrivateKey = derivePrivateKey(index) { }
 
         internal fun derivePrivateKey(index: Long, onFinally: (PrivateDerivationBuffers) -> Unit): ExtendedPrivateKey =
@@ -256,10 +252,6 @@ public object DeterministicWallet {
 
         val publicKey: PublicKey get() = PublicKey(publickeybytes)
 
-        /**
-         * @param index  index of the child key
-         * @return the derived public key at the specified index
-         */
         public fun derivePublicKey(index: Long): ExtendedPublicKey {
             require(depth < 255) { "cannot derive a key beyond depth 255" }
             require(isValidChildNumber(index)) { "child number must be between 0 and 2^32 - 1" }
@@ -346,10 +338,6 @@ public object DeterministicWallet {
         val chain: ByteArray?,
     )
 
-    /**
-     * @param seed random seed
-     * @return a "master" private key
-     */
     @JvmStatic
     public fun generate(seed: ByteArray): ExtendedPrivateKey = generate(seed) { }
 
@@ -375,10 +363,6 @@ public object DeterministicWallet {
         }
     }
 
-    /**
-     * @param seed random seed
-     * @return a "master" private key
-     */
     @JvmStatic
     public fun generate(seed: ByteVector): ExtendedPrivateKey {
         val bytes = seed.toByteArray()

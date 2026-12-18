@@ -26,10 +26,6 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
     /** Zeroes this key's secret. Cached public keys and caller-owned copies are independent. */
     public fun wipe(): Unit = owned.fill(0)
 
-    /**
-     * A private key is valid if it is not 0 and less than the secp256k1 curve order when interpreted as an integer (most significant byte first).
-     * The probability of choosing a 32-byte string uniformly at random which is an invalid private key is negligible.
-     */
     public fun isValid(): Boolean {
         val input = value.toByteArray()
         return try {

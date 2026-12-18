@@ -74,12 +74,6 @@ public object Bech32 {
         return chk
     }
 
-    /**
-     * @param hrp human readable prefix
-     * @param int5s 5-bit data
-     * @param encoding encoding to use (bech32 or bech32m)
-     * @return hrp + data encoded as a Bech32 string
-     */
     @JvmStatic
     public fun encode(hrp: String, int5s: Array<Int5>, encoding: Encoding): String {
         require(hrp.lowercase() == hrp || hrp.uppercase() == hrp) { "mixed case strings are not valid bech32 prefixes" }
@@ -91,21 +85,10 @@ public object Bech32 {
         return hrp + "1" + (data + checksum).map { i -> alphabet[i.toInt()] }.toCharArray().concatToString()
     }
 
-    /**
-     * @param hrp human readable prefix
-     * @param data data to encode
-     * @param encoding encoding to use (bech32 or bech32m)
-     * @return hrp + data encoded as a Bech32 string
-     */
     @JvmStatic
     public fun encodeBytes(hrp: String, data: ByteArray, encoding: Encoding): String = encode(hrp, eight2five(data), encoding)
 
-    /**
-     * decodes a bech32 string
-     * @param bech32 bech32 string
-     * @param noChecksum if true, the bech32 string doesn't have a checksum
-     * @return a (hrp, data, encoding) tuple
-     */
+    /** Returns (hrp, data, encoding); with [noChecksum] the string carries no checksum. */
     @JvmStatic
     public fun decode(bech32: String, noChecksum: Boolean = false): Triple<String, Array<Int5>, Encoding> {
         require(bech32.lowercase() == bech32 || bech32.uppercase() == bech32) { "mixed case strings are not valid bech32" }
@@ -129,34 +112,19 @@ public object Bech32 {
         }
     }
 
-    /**
-     * decodes a bech32 string
-     * @param bech32 bech32 string
-     * @param noChecksum if true, the bech32 string doesn't have a checksum
-     * @return a (hrp, data, encoding) tuple
-     */
+    /** Returns (hrp, data, encoding); with [noChecksum] the string carries no checksum. */
     @JvmStatic
     public fun decodeBytes(bech32: String, noChecksum: Boolean = false): Triple<String, ByteArray, Encoding> {
         val (hrp, int5s, encoding) = decode(bech32, noChecksum)
         return Triple(hrp, five2eight(int5s, 0), encoding)
     }
 
-    /**
-     * @param hrp Human Readable Part
-     * @param data data (a sequence of 5 bits integers)
-     * @param encoding encoding to use (bech32 or bech32m)
-     * @return a checksum computed over hrp and data
-     */
     private fun checksum(hrp: String, data: Array<Int5>, encoding: Encoding): Array<Int5> {
         val values = expand(hrp) + data
         val poly = polymod(values, arrayOf(0.toByte(), 0.toByte(), 0.toByte(), 0.toByte(), 0.toByte(), 0.toByte())) xor encoding.constant
         return Array(6) { i -> (poly.shr(5 * (5 - i)) and 31).toByte() }
     }
 
-    /**
-     * @param input a sequence of 8 bits integers
-     * @return a sequence of 5 bits integers
-     */
     @JvmStatic
     public fun eight2five(input: ByteArray): Array<Int5> {
         var buffer = 0L
@@ -174,10 +142,6 @@ public object Bech32 {
         return output.toTypedArray()
     }
 
-    /**
-     * @param input a sequence of 5 bits integers
-     * @return a sequence of 8 bits integers
-     */
     @JvmStatic
     public fun five2eight(input: Array<Int5>, offset: Int): ByteArray {
         var buffer = 0L
@@ -197,13 +161,7 @@ public object Bech32 {
         return output.toByteArray()
     }
 
-    /**
-     * encode a bitcoin witness address
-     * @param hrp should be "bc" or "tb"
-     * @param witnessVersion witness version (0 to 16)
-     * @param data witness program: if version is 0, either 20 bytes (P2WPKH) or 32 bytes (P2WSH)
-     * @return a bech32 encoded witness address
-     */
+    /** Encodes a witness address; [hrp] is "bc" or "tb", [data] the witness program (version 0: 20 bytes P2WPKH or 32 bytes P2WSH). */
     @JvmStatic
     public fun encodeWitnessAddress(hrp: String, witnessVersion: Byte, data: ByteArray): String {
         require(witnessVersion in 0..16) { "invalid segwit version" }
@@ -219,12 +177,7 @@ public object Bech32 {
         return hrp + "1" + sb.toString()
     }
 
-    /**
-     * decode a bitcoin witness address
-     * @param address witness address
-     * @return a (prefix, version, program) tuple where prefix is the human-readable prefix, version is the witness version and program the decoded witness program.
-     *         If version is 0, it will be either 20 bytes (P2WPKH) or 32 bytes (P2WSH).
-     */
+    /** Returns (hrp, version, program); a version 0 program is 20 bytes (P2WPKH) or 32 bytes (P2WSH). */
     @JvmStatic
     public fun decodeWitnessAddress(address: String): Triple<String, Byte, ByteArray> {
         val (hrp, data, encoding) = decode(address)

@@ -14,22 +14,10 @@ import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 public abstract class BtcSerializer<T> {
-    /**
-     * write a message to a stream
-     *
-     * @param message   message
-     * @param out output stream
-     */
     public abstract fun write(message: T, out: Output, protocolVersion: Long)
 
     public fun write(message: T, out: Output): Unit = write(message, out, Protocol.PROTOCOL_VERSION)
 
-    /**
-     * write a message to a byte array
-     *
-     * @param message message
-     * @return a serialized message
-     */
     public fun write(message: T, protocolVersion: Long): ByteArray {
         val out = ByteArrayOutput()
         write(message, out, protocolVersion)
@@ -38,32 +26,14 @@ public abstract class BtcSerializer<T> {
 
     public open fun write(message: T): ByteArray = write(message, Protocol.PROTOCOL_VERSION)
 
-    /**
-     * read a message from a stream
-     *
-     * @param input input stream
-     * @return a deserialized message
-     */
     public abstract fun read(input: Input, protocolVersion: Long): T
 
     public fun read(input: Input): T = read(input, Protocol.PROTOCOL_VERSION)
 
-    /**
-     * read a message from a byte array
-     *
-     * @param input serialized message
-     * @return a deserialized message
-     */
     public fun read(input: ByteArray, protocolVersion: Long): T = read(ByteArrayInput(input), protocolVersion)
 
     public open fun read(input: ByteArray): T = read(input, Protocol.PROTOCOL_VERSION)
 
-    /**
-     * read a message from a hex string
-     *
-     * @param input message binary data in hex format
-     * @return a deserialized message of type T
-     */
     public fun read(input: String, protocolVersion: Long): T = read(Hex.decode(input), protocolVersion)
 
     public open fun read(input: String): T = read(input, Protocol.PROTOCOL_VERSION)
@@ -126,10 +96,7 @@ public abstract class BtcSerializer<T> {
         @JvmOverloads
         public fun varint(blob: ByteArray, rangeCheck: Boolean = true): ULong = varint(ByteArrayInput(blob), rangeCheck)
 
-        /**
-         * @param input stream to read from
-         * @param rangeCheck if true, perform the same range check as bitcoin core. Should be set to false when used as a generic number encoding
-         */
+        /** With [rangeCheck], applies Bitcoin Core's range check; set it false when used as a generic number encoding. */
         @JvmStatic
         @JvmOverloads
         public fun varint(input: Input, rangeCheck: Boolean = true): ULong {

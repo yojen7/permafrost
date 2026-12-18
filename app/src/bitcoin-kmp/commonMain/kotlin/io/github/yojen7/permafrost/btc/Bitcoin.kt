@@ -59,23 +59,12 @@ public object Bitcoin {
     @JvmStatic
     public fun computeBIP44Address(pub: PublicKey, chainHash: BlockHash): String = computeP2PkhAddress(pub, chainHash)
 
-    /**
-     * @param pub public key
-     * @param chainHash chain hash (i.e. hash of the genesic block of the chain we're on)
-     * @return the p2swh-of-p2pkh address for this key. It is a Base58 address that is compatible with most bitcoin wallets
-     */
     @JvmStatic
     public fun computeP2ShOfP2WpkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2shOfP2wpkhAddress(chainHash)
 
     @JvmStatic
     public fun computeBIP49Address(pub: PublicKey, chainHash: BlockHash): String = computeP2ShOfP2WpkhAddress(pub, chainHash)
 
-    /**
-     * @param pub public key
-     * @param chainHash chain hash (i.e. hash of the genesis block of the chain we're on)
-     * @return the BIP84 address for this key (i.e. the p2wpkh address for this key). It is a Bech32 address that will be
-     *         understood only by native segwit wallets
-     */
     @JvmStatic
     public fun computeP2WpkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2wpkhAddress(chainHash)
 
@@ -83,11 +72,6 @@ public object Bitcoin {
     public fun computeBIP84Address(pub: PublicKey, chainHash: BlockHash): String = computeP2WpkhAddress(pub, chainHash)
 
 
-    /**
-     * Compute an address from a public key script
-     * @param chainHash chain hash (i.e. hash of the genesis block of the chain we're on)
-     * @param pubkeyScript public key script
-     */
     @JvmStatic
     public fun addressFromPublicKeyScript(chainHash: BlockHash, pubkeyScript: List<ScriptElt>): Either<BitcoinError, String> {
         try {

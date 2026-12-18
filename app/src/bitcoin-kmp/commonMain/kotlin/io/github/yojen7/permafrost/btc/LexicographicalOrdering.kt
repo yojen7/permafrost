@@ -64,10 +64,6 @@ public object LexicographicalOrdering {
     @JvmStatic
     public fun compare(a: XonlyPublicKey, b: XonlyPublicKey): Int = if (a == b) 0 else if (isLessThan(a, b)) -1 else 1
 
-    /**
-     * @param tx input transaction
-     * @return the input tx with inputs and outputs sorted in lexicographical order
-     */
     @JvmStatic
     public fun sort(tx: Transaction): Transaction = tx.copy(
         txIn = tx.txIn.sortedWith { a, b -> compare(a, b) },

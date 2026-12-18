@@ -83,9 +83,6 @@ public object Script {
         }
     }
 
-    /**
-     * parse a script from a input stream of binary data
-     */
     @JvmStatic
     public fun parse(input: Input): List<ScriptElt> = scriptIterator(input).asSequence().toList()
 
@@ -315,14 +312,7 @@ public object Script {
     @JvmStatic
     public fun getWitnessVersion(script: ByteVector): Int? = runCatching { parse(script) }.map { getWitnessVersion(it) }.getOrDefault(null)
 
-    /**
-     * Creates a m-of-n multisig script.
-     *
-     * @param m       is the number of required signatures
-     * @param pubkeys are the public keys signatures will be checked against (there should be at least as many public keys
-     *                as required signatures)
-     * @return a multisig redeem script
-     */
+    /** Creates an m-of-n multisig script; [pubkeys] should hold at least m keys. */
     @JvmStatic
     public fun createMultiSigMofN(m: Int, pubkeys: List<PublicKey>): List<ScriptElt> {
         require(m in 1..16) { "number of required signatures is $m, should be between 1 and 16" }
@@ -334,11 +324,6 @@ public object Script {
         return listOf(op_m) + pubkeys.map { OP_PUSHDATA(it) } + listOf(op_n, OP_CHECKMULTISIG)
     }
 
-    /**
-     * @param pubKeys are the public keys signatures will be checked against.
-     * @param sigs    are the signatures for a subset of the public keys.
-     * @return script witness for the pay-to-witness-script-hash script containing a multisig script.
-     */
     @JvmStatic
     public fun witnessMultiSigMofN(pubKeys: List<PublicKey>, sigs: List<ByteVector>): ScriptWitness {
         val redeemScript = write(createMultiSigMofN(sigs.size, pubKeys))
@@ -431,80 +416,39 @@ public object Script {
     @JvmStatic
     public fun pay2trOutputKey(script: ByteVector): XonlyPublicKey? = pay2trOutputKey(script.toByteArray())
 
-    /**
-     * @param pubKeyHash public key hash
-     * @return a pay-to-public-key-hash script
-     */
     @JvmStatic
     public fun pay2pkh(pubKeyHash: ByteArray): List<ScriptElt> {
         require(pubKeyHash.size == 20) { "pubkey hash length must be 20 bytes" }
         return listOf(OP_DUP, OP_HASH160, OP_PUSHDATA(pubKeyHash), OP_EQUALVERIFY, OP_CHECKSIG)
     }
 
-    /**
-     * @param pubKey public key
-     * @return a pay-to-public-key-hash script
-     */
     @JvmStatic
     public fun pay2pkh(pubKey: PublicKey): List<ScriptElt> = pay2pkh(pubKey.hash160())
 
-    /**
-     * @param script bitcoin script
-     * @return a pay-to-script script
-     */
     @JvmStatic
     public fun pay2sh(script: List<ScriptElt>): List<ScriptElt> = pay2sh(write(script))
 
-    /**
-     * @param script bitcoin script
-     * @return a pay-to-script script
-     */
     @JvmStatic
     public fun pay2sh(script: ByteArray): List<ScriptElt> = listOf(OP_HASH160, OP_PUSHDATA(Crypto.hash160(script)), OP_EQUAL)
 
-    /**
-     * @param script bitcoin script
-     * @return a pay-to-witness-script script
-     */
     @JvmStatic
     public fun pay2wsh(script: List<ScriptElt>): List<ScriptElt> = pay2wsh(write(script))
 
-    /**
-     * @param script bitcoin script
-     * @return a pay-to-witness-script script
-     */
     @JvmStatic
     public fun pay2wsh(script: ByteArray): List<ScriptElt> = listOf(OP_0, OP_PUSHDATA(Crypto.sha256(script)))
 
-    /**
-     * @param script bitcoin script
-     * @return a pay-to-witness-script script
-     */
     @JvmStatic
     public fun pay2wsh(script: ByteVector): List<ScriptElt> = pay2wsh(script.toByteArray())
 
-    /**
-     * @param pubKeyHash public key hash
-     * @return a pay-to-witness-public-key-hash script
-     */
     @JvmStatic
     public fun pay2wpkh(pubKeyHash: ByteArray): List<ScriptElt> {
         require(pubKeyHash.size == 20) { "pubkey hash length must be 20 bytes" }
         return listOf(OP_0, OP_PUSHDATA(pubKeyHash))
     }
 
-    /**
-     * @param pubKey public key
-     * @return a pay-to-witness-public-key-hash script
-     */
     @JvmStatic
     public fun pay2wpkh(pubKey: PublicKey): List<ScriptElt> = pay2wpkh(pubKey.hash160())
 
-    /**
-     * @param pubKey public key
-     * @param sig signature matching the public key
-     * @return script witness for the corresponding pay-to-witness-public-key-hash script
-     */
     @JvmStatic
     public fun witnessPay2wpkh(pubKey: PublicKey, sig: ByteVector): ScriptWitness = ScriptWitness(listOf(sig, pubKey.value))
 

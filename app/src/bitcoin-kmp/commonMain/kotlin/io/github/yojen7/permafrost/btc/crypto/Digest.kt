@@ -8,48 +8,17 @@ import java.security.MessageDigest
 import kotlin.jvm.JvmStatic
 
 public interface Digest {
-    /**
-     * return the algorithm name
-     *
-     * @return the algorithm name
-     */
     public fun getAlgorithmName(): String
 
-    /**
-     * return the size, in bytes, of the digest produced by this message digest.
-     *
-     * @return the size, in bytes, of the digest produced by this message digest.
-     */
     public fun getDigestSize(): Int
 
-    /**
-     * update the message digest with a single byte.
-     *
-     * @param input the input byte to be entered.
-     */
     public fun update(input: Byte)
 
-    /**
-     * update the message digest with a block of bytes.
-     *
-     * @param input the byte array containing the data.
-     * @param inputOffset the offset into the byte array where the data starts.
-     * @param len the length of the data.
-     */
     public fun update(input: ByteArray, inputOffset: Int, len: Int)
 
-    /**
-     * close the digest, producing the final digest value. The doFinal
-     * call leaves the digest reset.
-     *
-     * @param out the array the digest is to be copied into.
-     * @param outOffset the offset into the out array the digest is to start at.
-     */
+    /** Writes the final digest into [out] at [outOffset] and leaves the digest reset. */
     public fun doFinal(out: ByteArray, outOffset: Int): Int
 
-    /**
-     * reset the digest back to it's initial state.
-     */
     public fun reset()
 
     public fun hash(input: ByteArray, inputOffset: Int, len: Int): ByteArray {

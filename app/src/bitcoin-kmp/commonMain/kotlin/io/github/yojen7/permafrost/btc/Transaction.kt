@@ -41,12 +41,6 @@ public data class TxId(@JvmField val value: ByteVector32) {
     override fun toString(): String = value.toString()
 }
 
-/**
- * An OutPoint is a reference to a specific output in a specific transaction.
- *
- * @param hash  sha256(sha256(tx)) where tx is the transaction we want to refer to.
- * @param index index of the output in tx that we want to refer to.
- */
 public data class OutPoint(@JvmField val hash: TxHash, @JvmField val index: Long) : BtcSerializable<OutPoint> {
     public constructor(tx: Transaction, index: Long) : this(tx.hash, index)
     public constructor(txid: TxId, index: Long) : this(TxHash(txid), index)
@@ -135,15 +129,7 @@ public data class ScriptWitness(@JvmField val stack: List<ByteVector>) : BtcSeri
     override fun serializer(): BtcSerializer<ScriptWitness> = ScriptWitness
 }
 
-/**
- * Transaction input
- *
- * @param outPoint        Previous output transaction reference
- * @param signatureScript Signature script which should match the public key script of the output that we want to spend
- * @param sequence        Transaction version as defined by the sender. Intended for "replacement" of transactions when
- *                        information is updated before inclusion into a block. Repurposed for OP_CSV (see BIPs 68 & 112)
- * @param witness         Transaction witness (i.e. what is in sig script for standard transactions).
- */
+/** [TxIn.sequence] is repurposed for relative lock-time by OP_CSV (BIPs 68 & 112). */
 public data class TxIn(
     @JvmField val outPoint: OutPoint,
     @JvmField val signatureScript: ByteVector,
@@ -301,7 +287,6 @@ public data class Transaction(
 
     // the following hashes are used in the computation of the hash that is signed when a specific input is signed
     // they are independent of the input being signed and can be computed only once, and only when needed
-    // each lazy values adds a memory overhead of a few dozen bytes for the "by lazy" delegate, plus 32 bytes once it has been initialized
     private val hashPrevOut: ByteArray by lazy {
         Crypto.sha256(prevoutsSha256)
     }
@@ -353,20 +338,10 @@ public data class Transaction(
 
     public val txid: TxId by lazy { TxId(hash) }
 
-    /**
-     * @param i         index of the tx input to update
-     * @param sigScript new signature script
-     * @return a new transaction that is of copy of this one but where the signature script of the ith input has been replaced by sigscript
-     */
     public fun updateSigScript(i: Int, sigScript: ByteArray): Transaction {
         return this.copy(txIn = txIn.updated(i, txIn[i].copy(signatureScript = sigScript.byteVector())))
     }
 
-    /**
-     * @param i         index of the tx input to update
-     * @param sigScript new signature script
-     * @return a new transaction that is of copy of this one but where the signature script of the ith input has been replaced by sigscript
-     */
     public fun updateSigScript(i: Int, sigScript: List<ScriptElt>): Transaction = updateSigScript(i, Script.write(sigScript))
 
     public fun updateWitness(i: Int, witness: ScriptWitness): Transaction {
@@ -386,29 +361,14 @@ public data class Transaction(
 
     public fun addOutput(output: TxOut): Transaction = this.copy(txOut = this.txOut + output)
 
-    /**
-     * @return the total size of the transaction without witness data
-     */
     public fun baseSize(protocolVersion: Long): Int = write(this, protocolVersion or SERIALIZE_TRANSACTION_NO_WITNESS).size
 
-    /**
-     * @return the total size of the transaction without witness data
-     */
     public fun baseSize(): Int = baseSize(PROTOCOL_VERSION)
 
-    /**
-     * @return the total size of the transaction with witness data, if any
-     */
     public fun totalSize(protocolVersion: Long): Int = write(this, protocolVersion).size
 
-    /**
-     * @return the total size of the transaction with witness data, if any
-     */
     public fun totalSize(): Int = totalSize(PROTOCOL_VERSION)
 
-    /**
-     * @return the weight of the transaction (witness data uses 1 weight unit, while non-witness data uses 4 weight units)
-     */
     public fun weight(protocolVersion: Long): Int {
         // Witness data uses 1 weight unit, while non-witness data uses 4 weight units.
         // We thus serialize once with witness data and 3 times without witness data.
@@ -417,30 +377,10 @@ public data class Transaction(
 
     public fun weight(): Int = weight(PROTOCOL_VERSION)
 
-    /**
-     * @return true if this is coibase transaction
-     */
     public fun isCoinbase(): Boolean = txIn.count() == 1 && txIn.first().outPoint.isCoinbase
 
 
-    /**
-     * prepare a transaction for signing a specific input
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type
-     * @return a new transaction with proper inputs and outputs according to SIGHASH_TYPE rules
-     */
 
-    /**
-     * hash a tx for signing
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type
-     * @param amount               amount of the output claimed by this input
-     * @return a hash which can be used to sign the referenced tx input
-     */
     public fun hashForSigning(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, signatureVersion: Int): ByteArray {
         when (signatureVersion) {
             SigVersion.SIGVERSION_WITNESS_V0 -> {
@@ -477,74 +417,23 @@ public data class Transaction(
         }
     }
 
-    /**
-     * hash a tx for signing
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type
-     * @param amount               amount of the output claimed by this input
-     * @return a hash which can be used to sign the referenced tx input
-     */
     public fun hashForSigning(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, signatureVersion: Int): ByteArray =
         hashForSigning(inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion)
 
-    /**
-     * sign a tx input
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type, which will be appended to the signature
-     * @param amount               amount of the output claimed by this tx input
-     * @param signatureVersion     signature version (1: segwit, 0: pre-segwit)
-     * @param privateKey           private key
-     * @return the ECDSA signature (in compact 64 bytes format) of this tx for this specific tx input
-     */
+    /** Returns the ECDSA signature in compact 64-byte format. [signatureVersion]: 1 segwit, 0 pre-segwit. */
     public fun signInputCompact(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteVector64 {
         val hash = hashForSigning(inputIndex, previousOutputScript, sighashType, amount, signatureVersion)
         val sig = Crypto.sign(hash, privateKey)
         return sig
     }
 
-    /**
-     * sign a tx input
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type, which will be appended to the signature
-     * @param amount               amount of the output claimed by this tx input
-     * @param signatureVersion     signature version (1: segwit, 0: pre-segwit)
-     * @param privateKey           private key
-     * @return the ECDSA signature (in compact 64 bytes format) of this tx for this specific tx input
-     */
     public fun signInputCompact(inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteVector64 =
         signInputCompact(inputIndex, previousOutputScript.toByteArray(), sighashType, amount, signatureVersion, privateKey)
 
-    /**
-     * sign a tx input
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type, which will be appended to the signature
-     * @param amount               amount of the output claimed by this tx input
-     * @param signatureVersion     signature version (1: segwit, 0: pre-segwit)
-     * @param privateKey           private key
-     * @return the ECDSA signature (in compact 64 bytes format) of this tx for this specific tx input
-     */
     public fun signInputCompact(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteVector64 =
         signInputCompact(inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion, privateKey)
 
-    /**
-     * sign a tx input
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type, which will be appended to the signature
-     * @param amount               amount of the output claimed by this tx input
-     * @param signatureVersion     signature version (1: segwit, 0: pre-segwit)
-     * @param privateKey           private key
-     * @return the encoded (in DER format followed by sighash byte) ECDSA signature of this tx for this specific tx input
-     */
+    /** Returns the DER-encoded ECDSA signature followed by the sighash byte. */
     public fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteArray {
         val sig = signInputCompact(inputIndex, previousOutputScript, sighashType, amount, signatureVersion, privateKey)
         return encodeWitnessEcdsaSig(sig, sighashType)
@@ -553,28 +442,9 @@ public data class Transaction(
     public fun signInput(inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteArray =
         signInput(inputIndex, previousOutputScript.toByteArray(), sighashType, amount, signatureVersion, privateKey)
 
-    /**
-     * sign a tx input
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type, which will be appended to the signature
-     * @param amount               amount of the output claimed by this tx input
-     * @param signatureVersion     signature version (1: segwit, 0: pre-segwit)
-     * @param privateKey           private key
-     * @return the encoded (in DER format followed by sighash byte) ECDSA signature of this tx for this specific tx input
-     */
     public fun signInput(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteArray =
         signInput(inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion, privateKey)
 
-    /**
-     *
-     * @param inputIndex           index of the tx input that is being processed
-     * @param previousOutputScript public key script of the output claimed by this tx input
-     * @param sighashType          signature hash type, which will be appended to the signature
-     * @param privateKey           private key
-     * @return the encoded (in DER format followed by sighash byte) ECDSA signature of this tx for this specific tx input
-     */
 
 
     override fun toString(): String {
@@ -588,10 +458,7 @@ public data class Transaction(
         // if lockTime >= LOCKTIME_THRESHOLD it is a unix timestamp otherwise it is a block height
         public const val LOCKTIME_THRESHOLD: Long = 500000000L
 
-        /**
-         * @param version protocol version (and NOT transaction version !)
-         * @return true if protocol version specifies that witness data is to be serialized
-         */
+        /** [version] is the protocol version, not the transaction version. */
         @JvmStatic
         public fun serializeTxWitness(version: Long): Boolean = (version and SERIALIZE_TRANSACTION_NO_WITNESS) == 0L
 
@@ -658,8 +525,6 @@ public data class Transaction(
         override fun validate(input: Transaction) {
             require(input.txIn.isNotEmpty()) { "input list cannot be empty" }
             require(input.txOut.isNotEmpty()) { "output list cannot be empty" }
-            // require(Transaction.write(input).size <= Bitcoin.MaxBlockSize)
-            // require(input.txOut.map { it.amount }.sum().toLong() <= Bitcoin.MaxMoney) { "sum of outputs amount is invalid" }
             input.txIn.forEach { TxIn.validate(it) }
             input.txOut.forEach { TxOut.validate(it) }
             val outPoints = input.txIn.map { it.outPoint }
@@ -675,11 +540,7 @@ public data class Transaction(
 
 
 
-        /**
-         * @param sig ECDSA signature in compact format
-         * @param sighashType signature hash type, which will be appended to the signature
-         * @return an ECDSA signature in the format used in transaction witnesses and scripts: DER encoded followed by a sighash byte
-         */
+        /** [sig] is in compact format; returns it DER-encoded followed by the sighash byte. */
         @JvmStatic
         public fun encodeWitnessEcdsaSig(sig: ByteVector64, sighashType: Int): ByteArray {
             return Secp256k1.compact2der(sig.toByteArray()) + sighashType.toByte()
