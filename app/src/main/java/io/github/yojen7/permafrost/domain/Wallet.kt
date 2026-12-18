@@ -24,6 +24,7 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.data.model.SigningRefusal
+import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
 import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
 import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
 import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
@@ -55,7 +56,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     // Managers for better separation of concerns
     private val passphraseManager = PassphraseManager(sessions, bitcoinService)
     private val accountManager = WalletAccountManager(sessions, walletList)
-    private val signingService = WalletSigningService(bitcoinService)
+    private val signingService = WalletSigningService()
     private val keyEncodingService = KeyEncodingService()
 
     // Repository for wallet CRUD and state management, sharing the in-memory wallet state.
@@ -342,7 +343,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     fun getPsbtDetails(psbtString: String): PsbtDetails? =
-        bitcoinService.getPsbtDetails(psbtString, isActiveWalletTestnet())
+        PsbtAnalyzer.getPsbtDetails(psbtString, isActiveWalletTestnet())
 
     fun generateAddresses(
         count: Int,

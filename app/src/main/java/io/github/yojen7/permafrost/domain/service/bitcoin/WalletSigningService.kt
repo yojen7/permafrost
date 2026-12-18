@@ -4,6 +4,7 @@ import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.InputSigningRefusal
 import io.github.yojen7.permafrost.data.model.SigningRefusal
 import io.github.yojen7.permafrost.data.model.WalletState
+import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
 import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.utils.Either
@@ -13,9 +14,7 @@ import io.github.yojen7.permafrost.btc.utils.Either
  *
  * Extracted from Wallet.kt to follow single responsibility principle.
  */
-class WalletSigningService(
-    private val bitcoinService: BitcoinService
-) {
+class WalletSigningService {
     companion object {
         /**
          * What [signSingleSig] lets the signer sign for the wallet at [derivationPath]: the keys of
@@ -77,7 +76,7 @@ class WalletSigningService(
         isTestnet: Boolean,
     ): SigningRefusal? {
         val masterPrivateKey = walletState.getMasterPrivateKey() ?: return SigningRefusal(KEYS_UNAVAILABLE)
-        return bitcoinService.signingRefusal(psbtString, masterPrivateKey, isTestnet, singleSigScope(walletState.derivationPath))
+        return PsbtSigner.signingRefusal(psbtString, masterPrivateKey, isTestnet, singleSigScope(walletState.derivationPath))
     }
 
     /**
@@ -92,7 +91,7 @@ class WalletSigningService(
         val masterPrivateKey = walletState.getMasterPrivateKey()
             ?: return SigningResult.Failure(SigningError.KEY_DERIVATION_FAILED, KEYS_UNAVAILABLE)
 
-        val signingResult = bitcoinService.signPsbt(
+        val signingResult = PsbtSigner.signPsbt(
             psbtString,
             masterPrivateKey,
             isTestnet,

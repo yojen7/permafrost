@@ -3,14 +3,8 @@ package io.github.yojen7.permafrost.domain.service.bitcoin
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.data.model.DerivedWalletKeys
-import io.github.yojen7.permafrost.data.model.PsbtDetails
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningResult
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtService
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
-import io.github.yojen7.permafrost.btc.utils.Either
 
 /**
  * Facade service for all Bitcoin-related operations.
@@ -18,7 +12,6 @@ import io.github.yojen7.permafrost.btc.utils.Either
  * - Bip39Seed and MasterKey: the seed and the master key, in arrays that are zeroed
  * - AddressService: Address generation and verification
  * - KeyEncodingService: Extended key encoding and descriptors
- * - PsbtService: PSBT parsing and signing
  *
  * This class maintains backward compatibility with existing callers.
  */
@@ -27,7 +20,6 @@ class BitcoinService {
 
     // Delegate services
     private val addressService = AddressService()
-    private val psbtService = PsbtService()
 
     // ==================== Seeds ====================
 
@@ -101,25 +93,4 @@ class BitcoinService {
         scriptType: ScriptType,
         isTestnet: Boolean = false
     ): BitcoinAddress? = addressService.generateAddress(accountPublicKey, index, isChange, scriptType, isTestnet)
-
-    // ==================== PSBT Operations (delegated to PsbtService) ====================
-
-    fun signPsbt(
-        psbtBase64: String,
-        masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        isTestnet: Boolean,
-        scope: SingleSigSigningScope,
-        releaseRefusal: () -> SigningRefusal? = { null },
-    ): Either<SigningRefusal, SigningResult> =
-        psbtService.signPsbt(psbtBase64, masterPrivateKey, isTestnet, scope, releaseRefusal)
-
-    fun signingRefusal(
-        psbtBase64: String,
-        masterPrivateKey: DeterministicWallet.ExtendedPrivateKey,
-        isTestnet: Boolean,
-        scope: SingleSigSigningScope,
-    ): SigningRefusal? = psbtService.signingRefusal(psbtBase64, masterPrivateKey, isTestnet, scope)
-
-    fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? =
-        psbtService.getPsbtDetails(psbtBase64, isTestnet)
 }
