@@ -47,6 +47,8 @@ internal object Fountain {
      * most [maxFragmentLen] each, and no more fragments than [minFragmentLen]-byte ones would make.
      */
     fun fragmentLength(messageLen: Int, minFragmentLen: Int, maxFragmentLen: Int): Int {
+        // A zero minimum divided by zero below: the caller's mistake, said as one
+        require(minFragmentLen > 0 && maxFragmentLen > 0) { "Fragment lengths must be positive" }
         val maxFragmentCount = maxOf(1, messageLen / minFragmentLen)
         var fragmentLen = 0
         for (fragmentCount in 1..maxFragmentCount) {

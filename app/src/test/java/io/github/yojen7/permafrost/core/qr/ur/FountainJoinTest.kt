@@ -49,4 +49,15 @@ class FountainJoinTest {
         val decoder = decode(message, 10) { last -> last[0] = (last[0] + 1).toByte() }
         assertEquals(FountainDecoder.Result.Failed(UrDecoder.Failure.CHECKSUM), decoder.result)
     }
+
+    @Test
+    fun fragmentLengthRefusesAZeroMinimumInsteadOfDividingByZero() {
+        for ((min, max) in listOf(0 to 100, 10 to 0, -1 to 100)) {
+            try {
+                Fountain.fragmentLength(100, min, max)
+                org.junit.Assert.fail("expected IllegalArgumentException for $min, $max")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
 }

@@ -104,7 +104,7 @@ class QrScannerView(
             val autofocus = CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE in
                 (camera[CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES] ?: IntArray(0))
             val orientation = camera[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0
-            val texture = surfaceTexture!!
+            val texture = surfaceTexture ?: throw IllegalStateException("no preview surface")
             texture.setDefaultBufferSize(size.width, size.height)
             fit(size, orientation)
             scan = Scan(Surface(texture), size, orientation, autofocus).also { it.open(manager, id) }
