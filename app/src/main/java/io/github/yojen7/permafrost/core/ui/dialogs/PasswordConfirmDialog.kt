@@ -10,6 +10,7 @@ import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.inputNeedsWarning
 
 /**
  * The confirm of a step that removes something, in two stages of one dialog: the question
@@ -45,7 +46,8 @@ class PasswordConfirmDialog(
 
     private fun askPassword() {
         setTitle(context.getString(R.string.confirm_password_title))
-        setMessage(null)
+        // The same warning as where the password is typed elsewhere: shown while the rule says so
+        setMessage(if (inputNeedsWarning(context)) context.getString(R.string.input_environment_warning) else null)
         setBody(body)
         setPositive(context.getString(R.string.confirm_password_action), onClick = ::confirm)
         positive.isEnabled = false

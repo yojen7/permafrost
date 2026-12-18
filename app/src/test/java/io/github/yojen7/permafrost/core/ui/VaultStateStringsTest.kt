@@ -17,7 +17,7 @@ class VaultStateStringsTest {
     fun theMovedTextsAreUnchanged() {
         val expected = mapOf(
             "password_reuse_warning" to "Keep your main, decoy and duress passwords different. Reusing one can hide a wallet or erase it on unlock.",
-            "input_environment_warning" to "The keyboard or accessibility services changed, or could not be verified. They may read your password. Check the system settings before entering it.",
+            "input_environment_warning" to "A keyboard or accessibility service that is not part of the system is active. It may read what you type. Check the system settings before you enter your password.",
             "unlock_warning" to "%1\$d incorrect unlock attempts erase the vault.",
             "confirm_delete_wallet" to "Confirm delete wallet",
             "delete_wallet" to "Delete wallet",
