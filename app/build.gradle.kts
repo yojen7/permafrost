@@ -1,3 +1,4 @@
+import io.github.yojen7.permafrost.build.BuildHostSecp256k1
 import io.github.yojen7.permafrost.build.VerifyNativeLibrary
 import io.github.yojen7.permafrost.build.CheckSignedPayload
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
@@ -248,27 +249,13 @@ base.archivesName.set("Permafrost-${android.defaultConfig.versionName}")
 // and Ninja and the machine's C compiler. Linux only, as the build is. System.loadLibrary finds
 // the library through java.library.path.
 val secp256k1HostDir = layout.buildDirectory.dir("secp256k1-host")
-val buildSecp256k1Host = tasks.register<Exec>("buildSecp256k1Host") {
-    val source = layout.projectDirectory.dir("src/secp256k1")
-    inputs.file(source.file("CMakeLists.txt"))
-    inputs.dir(source.dir("jni"))
-    inputs.dir(source.dir("libsecp256k1"))
-    outputs.dir(secp256k1HostDir)
-    val cmakeBin = androidComponents.sdkComponents.sdkDirectory.map { it.dir("cmake/3.31.5/bin").asFile.absolutePath }
-    val jniInclude = File(System.getProperty("java.home"), "include").absolutePath
-    val sourcePath = source.asFile.absolutePath
-    val buildPath = secp256k1HostDir.map { it.asFile.absolutePath }
-    executable = "sh"
-    argumentProviders.add(CommandLineArgumentProvider {
-        val cmake = "${cmakeBin.get()}/cmake"
-        listOf(
-            "-c",
-            "set -e; '$cmake' -S '$sourcePath' -B '${buildPath.get()}' -G Ninja " +
-                "-DCMAKE_MAKE_PROGRAM='${cmakeBin.get()}/ninja' -DCMAKE_C_COMPILER=cc " +
-                "-DPF_JNI_INCLUDE='$jniInclude' -DCMAKE_LIBRARY_OUTPUT_DIRECTORY='${buildPath.get()}'; " +
-                "'$cmake' --build '${buildPath.get()}' --target secp256k1-jni",
-        )
-    })
+val buildSecp256k1Host = tasks.register<BuildHostSecp256k1>("buildSecp256k1Host") {
+    source.set(layout.projectDirectory.dir("src/secp256k1"))
+    destination.set(secp256k1HostDir)
+    jniInclude.set(File(System.getProperty("java.home"), "include"))
+    val tools = androidComponents.sdkComponents.sdkDirectory.map { it.dir("cmake/3.31.5/bin") }
+    cmake.set(tools.map { it.file("cmake") })
+    ninja.set(tools.map { it.file("ninja") })
 }
 val bitcoinKmpTestsNotBuilt = providers.fileContents(layout.projectDirectory.file("src/test/bitcoin-kmp-not-built.tsv")).asText.map { text ->
     text.lines().filter { it.isNotEmpty() && !it.startsWith("#") }.map { line ->
