@@ -45,22 +45,10 @@ final class MathUtils {
    * @param aY point A y coordinate
    * @param bX point B x coordinate
    * @param bY point B y coordinate
-   * @return Euclidean distance between points A and B
+   * @return Euclidean distance between points A and B. Pixel positions given as ints widen to
+   *  floats exactly, so one method serves both.
    */
   public static float distance(float aX, float aY, float bX, float bY) {
-    double xDiff = aX - bX;
-    double yDiff = aY - bY;
-    return (float) Math.sqrt(xDiff * xDiff + yDiff * yDiff);
-  }
-
-  /**
-   * @param aX point A x coordinate
-   * @param aY point A y coordinate
-   * @param bX point B x coordinate
-   * @param bY point B y coordinate
-   * @return Euclidean distance between points A and B
-   */
-  public static float distance(int aX, int aY, int bX, int bY) {
     double xDiff = aX - bX;
     double yDiff = aY - bY;
     return (float) Math.sqrt(xDiff * xDiff + yDiff * yDiff);

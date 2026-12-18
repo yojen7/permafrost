@@ -285,19 +285,11 @@ final class MatrixUtil {
     }
   }
 
-  private static void embedPositionAdjustmentPattern(int xStart, int yStart, ByteMatrix matrix) {
-    for (int y = 0; y < 5; ++y) {
-      int[] patternY = POSITION_ADJUSTMENT_PATTERN[y];
-      for (int x = 0; x < 5; ++x) {
-        matrix.set(xStart + x, yStart + y, patternY[x]);
-      }
-    }
-  }
-
-  private static void embedPositionDetectionPattern(int xStart, int yStart, ByteMatrix matrix) {
-    for (int y = 0; y < 7; ++y) {
-      int[] patternY = POSITION_DETECTION_PATTERN[y];
-      for (int x = 0; x < 7; ++x) {
+  // Embed "pattern", a square, with its left top corner at "xStart", "yStart".
+  private static void embedPattern(int[][] pattern, int xStart, int yStart, ByteMatrix matrix) {
+    for (int y = 0; y < pattern.length; ++y) {
+      int[] patternY = pattern[y];
+      for (int x = 0; x < patternY.length; ++x) {
         matrix.set(xStart + x, yStart + y, patternY[x]);
       }
     }
@@ -308,11 +300,11 @@ final class MatrixUtil {
     // Embed three big squares at corners.
     int pdpWidth = POSITION_DETECTION_PATTERN[0].length;
     // Left top corner.
-    embedPositionDetectionPattern(0, 0, matrix);
+    embedPattern(POSITION_DETECTION_PATTERN, 0, 0, matrix);
     // Right top corner.
-    embedPositionDetectionPattern(matrix.getWidth() - pdpWidth, 0, matrix);
+    embedPattern(POSITION_DETECTION_PATTERN, matrix.getWidth() - pdpWidth, 0, matrix);
     // Left bottom corner.
-    embedPositionDetectionPattern(0, matrix.getWidth() - pdpWidth, matrix);
+    embedPattern(POSITION_DETECTION_PATTERN, 0, matrix.getWidth() - pdpWidth, matrix);
 
     // Embed horizontal separation patterns around the squares.
     int hspWidth = 8;
@@ -348,7 +340,7 @@ final class MatrixUtil {
           // If the cell is unset, we embed the position adjustment pattern here.
           // -2 is necessary since the x/y coordinates point to the center of the pattern, not the
           // left top corner.
-          embedPositionAdjustmentPattern(x - 2, y - 2, matrix);
+          embedPattern(POSITION_ADJUSTMENT_PATTERN, x - 2, y - 2, matrix);
         }
       }
     }

@@ -119,9 +119,6 @@ public final class GenericGFPoly {
   }
 
   public GenericGFPoly addOrSubtract(GenericGFPoly other) {
-    if (!field.equals(other.field)) {
-      throw new IllegalArgumentException("GenericGFPolys do not have same GenericGF field");
-    }
     if (isZero()) {
       return other;
     }
@@ -149,9 +146,6 @@ public final class GenericGFPoly {
   }
 
   public GenericGFPoly multiply(GenericGFPoly other) {
-    if (!field.equals(other.field)) {
-      throw new IllegalArgumentException("GenericGFPolys do not have same GenericGF field");
-    }
     if (isZero() || other.isZero()) {
       return field.getZero();
     }
@@ -201,9 +195,6 @@ public final class GenericGFPoly {
   }
 
   public GenericGFPoly[] divide(GenericGFPoly other) {
-    if (!field.equals(other.field)) {
-      throw new IllegalArgumentException("GenericGFPolys do not have same GenericGF field");
-    }
     if (other.isZero()) {
       throw new IllegalArgumentException("Divide by 0");
     }
