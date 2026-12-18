@@ -58,6 +58,12 @@ internal class QrFrame(context: Context, description: CharSequence) : FrameLayou
     private val code = QrView(context).apply { contentDescription = description }
     private val ring = ProgressBar(context)
 
+    // Said in place of a code that could not be made: never an empty white square (F-092)
+    private val failure = text(context, R.style.TextAppearance_Permafrost_Body, context.getString(R.string.qr_failed)).apply {
+        visibility = View.GONE
+        setTextColor(context.getColor(R.color.qr_dark))
+    }
+
     init {
         setBackgroundColor(context.getColor(R.color.qr_light))
         // White around the code, for the quiet zone a scanner looks for: the page is black
@@ -65,10 +71,14 @@ internal class QrFrame(context: Context, description: CharSequence) : FrameLayou
         setPadding(quiet, quiet, quiet, quiet)
         addView(code, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         addView(ring, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER))
+        addView(failure, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER))
     }
 
+    /** Shows [bitmap]; a null one (the code could not be made) shows the failure instead of an empty frame. */
     fun show(bitmap: android.graphics.Bitmap?) {
         ring.visibility = View.GONE
         code.setImageBitmap(bitmap)
+        code.visibility = if (bitmap == null) View.INVISIBLE else View.VISIBLE
+        failure.visibility = if (bitmap == null) View.VISIBLE else View.GONE
     }
 }
