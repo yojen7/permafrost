@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.scan
 
+import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.core.qr.UrTestFrames
 import io.github.yojen7.permafrost.core.qr.ur.UrEncoder
 import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
@@ -177,5 +178,129 @@ class ScanSessionTest {
         assertTrue("expected Complete(Invalid), got $update", update is Update.Complete)
         val payload = (update as Update.Complete).payload
         assertEquals(ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."), payload)
+    }
+
+    // ========== Stall timeout for incomplete animated QRs (F-089) ==========
+
+    @Test
+    fun stalledPartialAnimatedScanResetsAfterTimeoutSoNewQrCompletes() {
+        var now = 1_000L
+        val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
+        val framesA = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val signedB64 = KatKit.case("kat-06").signedPsbt!!
+        val framesB = UrEncoder.encode("crypto-psbt", Base64.getDecoder().decode(signedB64), 100, 10)
+        assertTrue(framesB.size >= 3)
+
+        // Start animated scan A
+        assertTrue(timed.receive(framesA[0]) is Update.Progress)
+
+        // Before timeout: stray plain QR and foreign animated UR are still ignored, and do not extend timeout
+        now = 10_999L
+        assertEquals(Update.Ignored, timed.receive("plain"))
+        assertEquals(Update.Ignored, timed.receive(framesB[0]))
+
+        // At timeout (elapsed >= 10_000 from last accepted part at 1_000): plain QR completes
+        now = 11_000L
+        val plainDone = timed.receive("plain") as Update.Complete
+        assertEquals(notAPsbt, plainDone.payload)
+
+        // Start A again, stall past timeout, then switch to animated scan B and verify exact completed PSBT
+        assertTrue(timed.receive(framesA[0]) is Update.Progress)
+        now = 21_000L
+        var update: Update = Update.Ignored
+        for (frame in framesB) {
+            update = timed.receive(frame)
+            if (update is Update.Complete) break
+        }
+        assertTrue("new animated scan B must complete after A stalled: $update", update is Update.Complete)
+        assertEquals(ScannedPayload.Psbt(signedB64), (update as Update.Complete).payload)
+    }
+
+    @Test
+    fun receivingProgressRefreshesStallTimeoutAndStillCompletesUnchanged() {
+        var now = 0L
+        val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        assertTrue(frames.size >= 3)
+
+        assertTrue(timed.receive(frames[0]) is Update.Progress)
+        now = 6_000L
+        assertTrue(timed.receive(frames[1]) is Update.Progress)
+        // 9_999 ms after the second accepted part (15_999 ms after the first): still active
+        now = 15_999L
+        assertEquals(Update.Ignored, timed.receive("stray"))
+
+        var update: Update = Update.Ignored
+        for (i in 2 until frames.size) {
+            // The first at once (the stray frame did not refresh the clock), the rest 5 s apart
+            if (i > 2) now += 5_000L
+            update = timed.receive(frames[i])
+            if (update is Update.Complete) break
+        }
+        assertTrue("active animated scan with regular frames must complete", update is Update.Complete)
+        val payload = (update as Update.Complete).payload as ScannedPayload.Invalid
+        assertEquals(InvalidKind.PSBT, payload.kind)
+    }
+
+    // ========== One clock: expireIfStalled and the generation race (F-089) ==========
+
+    @Test
+    fun expireIfStalledHasTheSameBoundaryAsReceive() {
+        var now = 1_000L
+        val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
+        assertEquals("nothing to expire", false, timed.expireIfStalled())
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        assertTrue(timed.receive(frames[0]) is Update.Progress)
+        val gen = timed.currentGeneration()
+
+        now = 10_999L
+        assertEquals("one ms short", false, timed.expireIfStalled())
+        assertTrue(timed.isCurrent(gen))
+        now = 11_000L
+        assertEquals("at the timeout", true, timed.expireIfStalled())
+        assertEquals("expiring ends the generation", false, timed.isCurrent(gen))
+        assertEquals("only once", false, timed.expireIfStalled())
+
+        // The next scan, with the new generation, starts clean: a plain QR is refused, not ignored
+        val fresh = timed.currentGeneration()
+        assertEquals(notAPsbt, (timed.receive("plain", fresh) as Update.Complete).payload)
+    }
+
+    @Test
+    fun aFrameOfAnExpiredGenerationIsIgnoredAndDoesNotRearmTheClock() {
+        var now = 0L
+        val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val gen = timed.currentGeneration()
+        assertTrue(timed.receive(frames[0], gen) is Update.Progress)
+        now = 10_000L
+        assertTrue(timed.expireIfStalled())
+        now = 10_500L
+        assertEquals(Update.Ignored, timed.receive(frames[1], gen))
+        now = 99_000L
+        assertEquals("a stale frame left no partial scan to expire", false, timed.expireIfStalled())
+    }
+
+    @Test
+    fun anUpdateDecodedWhileTheTimerExpiredTheScanIsIgnored() {
+        var now = 0L
+        lateinit var timed: ScanSession
+        var expireDuringDecode = false
+        timed = ScanSession(
+            onDecode = { if (expireDuringDecode) { now += 10_000L; assertTrue(timed.expireIfStalled()) } },
+            clockMs = { now },
+            stallTimeoutMs = 10_000L,
+        )
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val gen = timed.currentGeneration()
+        assertTrue(timed.receive(frames[0], gen) is Update.Progress)
+        expireDuringDecode = true
+        // The decode of frame 1 would be Progress; the timer ended the scan meanwhile
+        assertEquals(Update.Ignored, timed.receive(frames[1], gen))
+        assertEquals(false, timed.isCurrent(gen))
+        // and nothing of the abandoned scan is left to resume
+        expireDuringDecode = false
+        val next = timed.currentGeneration()
+        assertEquals(notAPsbt, (timed.receive("plain", next) as Update.Complete).payload)
     }
 }

@@ -49,14 +49,15 @@ class ScannerHost(
     // The camera reports codes on the main thread, where joining a frame (fountain codes) could
     // stall the UI, so they go to the loop in start(). Only the newest waits: one the loop has no
     // time for is dropped, and an animated code shows it again.
-    private var frames = LatestSlot<String>()
+    private var frames = LatestSlot<Pair<Long, String>>()
+    private var currentGeneration = 0L
 
     // The camera decodes the code it is held at many times over
     private var lastFrame: String? = null
     private val camera = QrScannerView(context, onCameraUnavailable) { text ->
         if (text != lastFrame) {
             lastFrame = text
-            frames.offer(text)
+            frames.offer(currentGeneration to text)
         }
     }
 
@@ -78,6 +79,7 @@ class ScannerHost(
     }
 
     private val endFlash = Runnable { viewfinder.isActivated = false }
+    private val stallReset = Runnable { expireStalledScan() }
 
     /** Says under the camera why the last scan wasn't taken; nothing for an empty [message]. */
     fun showError(message: String) {
@@ -88,19 +90,25 @@ class ScannerHost(
     /** Starts the camera and a new scan, in [scope], which is on the main thread. */
     fun start(scope: Scope) {
         stop()
-        val generation = session.invalidate()
-        val queue = LatestSlot<String>()
+        currentGeneration = session.invalidate()
+        val queue = LatestSlot<Pair<Long, String>>()
         frames = queue
         loop = scope.launch {
             while (true) {
-                val frame = queue.take() ?: break
-                when (val update = withContext(Dispatch.background) { session.receive(frame, generation) }) {
+                val (frameGeneration, frame) = queue.take() ?: break
+                val update = withContext(Dispatch.background) { session.receive(frame, frameGeneration) }
+                // A reset on the main thread may have come after the decode returned: an update of
+                // an ended scan never reaches the screen
+                if (!session.isCurrent(frameGeneration)) continue
+                when (update) {
                     is ScanSession.Update.Ignored -> {}
                     is ScanSession.Update.Progress -> {
                         flash()
                         showProgress(update.percent)
+                        armStallTimeout()
                     }
                     is ScanSession.Update.Complete -> {
+                        removeCallbacks(stallReset)
                         flash()
                         showProgress(0)
                         if (onScan(update.payload)) {
@@ -117,14 +125,29 @@ class ScannerHost(
 
     /** Releases the camera and drops the scan so far off the main thread: whatever its frames hold is not kept. */
     fun stop() {
+        removeCallbacks(stallReset)
         camera.stop()
         loop?.cancel()
         loop = null
         frames.close()
-        session.invalidate()
+        currentGeneration = session.invalidate()
         Work.start { session.clearStale() }
         lastFrame = null
         showProgress(0)
+    }
+
+    /** The timer's end: the session decides whether the scan stalled; this only shows it. */
+    private fun expireStalledScan() {
+        if (!session.expireIfStalled()) return
+        currentGeneration = session.currentGeneration()
+        Work.start { session.clearStale() }
+        lastFrame = null
+        showProgress(0)
+    }
+
+    private fun armStallTimeout() {
+        removeCallbacks(stallReset)
+        postDelayed(stallReset, ScanSession.DEFAULT_STALL_TIMEOUT_MS)
     }
 
     /** The progress of an animated QR, over the camera; nothing before its first part counts. */
