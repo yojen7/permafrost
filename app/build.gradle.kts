@@ -8,7 +8,6 @@ import io.github.yojen7.permafrost.build.VerifyToolchainDigests
 import io.github.yojen7.permafrost.build.checks.ReleasePayload
 import io.github.yojen7.permafrost.build.checks.ToolchainPins
 import com.android.build.api.variant.BuildConfigField
-import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
@@ -134,13 +133,14 @@ android {
         create("release") {
             val keystorePropertiesFile = rootProject.file("keystore.properties")
             if (keystorePropertiesFile.exists()) {
-                val keystoreProperties = Properties()
-                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
+                val signing = Properties().apply {
+                    keystorePropertiesFile.inputStream().use { load(it) }
+                }
+                // The file takes precedence as a whole. The release gate lists any missing fields.
+                storeFile = signing.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let { file(it) }
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
             } else {
                 val envStorePath = System.getenv("KEYSTORE_PATH")
                 if (!envStorePath.isNullOrEmpty()) {
