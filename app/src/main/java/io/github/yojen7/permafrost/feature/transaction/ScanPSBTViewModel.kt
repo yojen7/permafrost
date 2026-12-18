@@ -84,6 +84,8 @@ internal fun reviewOf(
     } catch (_: Exception) {
         WALLET_CHECK_FAILED
     }
+    // zip would drop the outputs past the shorter list without a word
+    require(owners.size == details.outputs.size) { "an ownership for every output" }
     return ScanPSBTViewModel.Stage.Reviewing(
         psbt = psbt,
         details = details,

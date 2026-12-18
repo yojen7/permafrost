@@ -142,6 +142,15 @@ class ScanPSBTViewModelTest {
     }
 
     @Test
+    fun aReviewIsNotBuiltFromFewerOrMoreOwnershipsThanOutputs() {
+        // M2: zip would show only the first output, or drop an ownership, without a word
+        for (owners in listOf(listOf(PsbtOutputOwnership.External), List(3) { PsbtOutputOwnership.External }, emptyList())) {
+            val thrown = runCatching { reviewOf("cHNidP8=", twoOutputs, ownership = { owners }, refusal = { null }) }.exceptionOrNull()
+            assertTrue("${owners.size} ownerships: $thrown", thrown is IllegalArgumentException)
+        }
+    }
+
+    @Test
     fun aReviewThatBothAnswersAllowIsOpenAsBefore() {
         val owners = listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3))
         val review = reviewOf("cHNidP8=", twoOutputs, ownership = { owners }, refusal = { null })
