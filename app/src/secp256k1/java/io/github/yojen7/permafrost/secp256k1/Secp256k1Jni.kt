@@ -38,19 +38,8 @@ public object Secp256k1Jni : Secp256k1 {
         require(message.size == 32) { "message must be 32 bytes" }
         ndata?.let { require(it.size == 32) { "ndata must be 32 bytes" } }
         val context = Secp256k1Context.getContext()
-        var signature = Secp256k1CFunctions.secp256k1_ecdsa_sign(context, message, privkey, ndata)
-        if (ndata != null || signature[0] >= 0) return signature
-        val counterData = ByteArray(32)
-        try {
-            var counter = 1
-            while (signature[0] < 0) {
-                for (i in 0..3) counterData[i] = (counter ushr (8 * i)).toByte()
-                signature = Secp256k1CFunctions.secp256k1_ecdsa_sign(context, message, privkey, counterData)
-                counter++
-            }
-            return signature
-        } finally {
-            counterData.fill(0)
+        return lowRSignature(ndata) { data ->
+            Secp256k1CFunctions.secp256k1_ecdsa_sign(context, message, privkey, data)
         }
     }
 
