@@ -28,8 +28,12 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * The JVM stand-in for the secure element: an HMAC-SHA256 key in memory. Its state can be set, and
  * it counts what is done with it.
+ *
+ * [paired] (the default, V-D9) is the format every setup writes since F-139: two credential aliases
+ * and a counter key, a v3 file. False is the single legacy key of a v1 or v2 file, which only the
+ * legacy suite asks for (LegacyVaultTest, the v1 and v2 golden vectors, legacy duress fallbacks).
  */
-class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
+class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
     private var active: Int? = null
     private val pair = arrayOfNulls<ByteArray>(2)
     private var legacyKey: ByteArray? = null
@@ -44,6 +48,13 @@ class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
 
     /** A copy of the credential key under [alias], or null when there is none. */
     fun keyUnder(alias: Int): ByteArray? = pair[alias]?.copyOf()
+
+    /** Fixed keys, for golden vectors: [pairKeys] under the two aliases, [counterKey], [active] selected. */
+    fun install(pairKeys: List<ByteArray>, counterKey: ByteArray, active: Int) {
+        pairKeys.forEachIndexed { i, k -> pair[i] = k.copyOf() }
+        counter = counterKey.copyOf()
+        this.active = active
+    }
     var refuseSpare = false
     override val aliases: DeviceKey.Aliases? = if (!paired) null else object : DeviceKey.Aliases {
         override fun select(active: Int?) { require(active == null || active in 0..1); this@FakeDeviceKey.active = active }
@@ -207,9 +218,11 @@ class FakePrompt : CredentialPrompt {
     }
 }
 
-/** A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. */
-// Existing fixtures exercise the legacy format too. Paired-key tests request the current format.
-class TestVault(val dir: File, val iterations: Int = 1000, paired: Boolean = false, random: SecureRandom = SecureRandom()) {
+/**
+ * A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. The
+ * current (v3, paired) format unless [paired] is false: see [FakeDeviceKey].
+ */
+class TestVault(val dir: File, val iterations: Int = 1000, paired: Boolean = true, random: SecureRandom = SecureRandom()) {
     val key = FakeDeviceKey(paired)
     val prompt = FakePrompt()
     val pbkdf2Calls = AtomicInteger()

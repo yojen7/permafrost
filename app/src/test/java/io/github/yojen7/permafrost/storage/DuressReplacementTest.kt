@@ -233,7 +233,7 @@ class DuressReplacementTest {
 
     @Test
     fun `legacy duress without prepared material retains the in-memory fallback`() = runBlocking {
-        val t = TestVault(tmp.newFolder())
+        val t = TestVault(tmp.newFolder(), paired = false)
         t.vault.setUp(MAIN, null, DURESS, t.sessions.generation())
         t.sessions.close()
         t.resetCounts()

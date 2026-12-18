@@ -159,7 +159,8 @@ class EquivalenceCorpusWalletVaultTest {
         val wordlist = MnemonicCode.englishWordlist
 
         // 1. Wallet import via WalletCreationManager + ImportWalletViewModel
-        val tv = TestVault(File(workDir, "wallet-import").apply { mkdirs() })
+        // The corpus is Stage 0's record of rc1's behaviour: the legacy (pre-v3) vault format
+        val tv = TestVault(File(workDir, "wallet-import").apply { mkdirs() }, paired = false)
         assertTrue(runBlocking { tv.vault.setUp(MAIN, null, null, tv.sessions.generation()) } is SetupResult.Done)
         val listStore = WalletListStore()
         val creator = WalletCreationManager(tv.sessions, bitcoinService, listStore)
@@ -396,7 +397,7 @@ class EquivalenceCorpusWalletVaultTest {
 
         // 2. Unlocks, counter to 10th-failure wipe, prompt outcomes, corrupt file
         fun freshVault(label: String): TestVault {
-            val tv = TestVault(File(workDir, label).apply { mkdirs() })
+            val tv = TestVault(File(workDir, label).apply { mkdirs() }, paired = false)
             assertTrue(runBlocking { tv.vault.setUp(MAIN, DECOY, DURESS, tv.sessions.generation()) } is SetupResult.Done)
             assertTrue(tv.sessions.current()!!.saveWallet(distinctWallet("main", 0x10)))
             tv.sessions.close()
@@ -449,7 +450,7 @@ class EquivalenceCorpusWalletVaultTest {
         vStandInRace.onStandIn = { vStandInRace.sessions.close() }
         val standInRaceRes = runBlocking { vStandInRace.vault.unlock(DURESS, vStandInRace.sessions.generation()) }
 
-        val vSetupRace = TestVault(File(workDir, "v-setup-race").apply { mkdirs() })
+        val vSetupRace = TestVault(File(workDir, "v-setup-race").apply { mkdirs() }, paired = false)
         var setupPromptIdx = 0
         vSetupRace.prompt.during = { if (++setupPromptIdx == 2) vSetupRace.sessions.close() }
         val setupRaceRes = runBlocking { vSetupRace.vault.setUp(MAIN, DECOY, null, vSetupRace.sessions.generation()) }

@@ -109,7 +109,8 @@ class VaultPasswordWipeTest {
         val c = pw(DURESS)
         assertTrue(runBlocking { t.vault.setUp(a, b, c, t.sessions.generation()) } is SetupResult.Done)
         assertTrue(a.zeroed() && b.zeroed() && c.zeroed())
-        assertPbkdf2InputsZeroed(MAIN, DECOY, DURESS)
+        // The duress password twice: its slot, then the replacement prepared under the spare key
+        assertPbkdf2InputsZeroed(MAIN, DECOY, DURESS, DURESS)
 
         // A vault is there: nothing is done, and still zeroed
         val again = pw(MAIN)

@@ -72,7 +72,7 @@ class VaultCryptoTest {
 
     @Test
     fun `tagged header matches the independent golden vault and cannot be stripped`() {
-        val key = FakeDeviceKey()
+        val key = FakeDeviceKey(paired = false)
         val legacy = checkNotNull(javaClass.getResourceAsStream("/equivalence/vault-golden-v1.bin")).use { it.readBytes() }
         val golden = checkNotNull(javaClass.getResourceAsStream("/storage/vault-golden-v2.bin")).use { it.readBytes() }
         val file = checkNotNull(VaultFile.parse(legacy))

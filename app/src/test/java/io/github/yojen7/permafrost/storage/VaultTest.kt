@@ -133,15 +133,24 @@ class VaultTest {
         lock()
         val duress = opened(DURESS)
         assertEquals("stand-in", nameIn(duress))
-        assertFalse("the duress unlock wiped the file", t.file.exists())
-        assertEquals(DeviceKey.State.ABSENT, t.key.state())
+        // v3: the old vault is gone, a replacement holds the stand-in (LegacyVaultTest: no file)
         assertEquals(1, t.standInsMade)
+        assertTrue(t.file.exists())
+        assertEquals(DeviceKey.State.PRESENT, t.key.state())
+        lock()
+        assertEquals(UnlockResult.Wrong, unlock(MAIN))
+        assertEquals(UnlockResult.Wrong, unlock(DECOY))
+        assertEquals("stand-in", nameIn(opened(DURESS)))
     }
 
     @Test
     fun `setup asks once per password and numbers the prompts`() {
         setup(MAIN, DECOY, DURESS)
-        assertEquals(listOf("1 of 3", "2 of 3", "3 of 3"), t.prompt.subtitles)
+        // v3: one more for the replacement prepared under the spare key (LegacyVaultTest: 3)
+        assertEquals(listOf("1 of 4", "2 of 4", "3 of 4", "4 of 4"), t.prompt.subtitles)
+        t = TestVault(tmp.newFolder())
+        setup(MAIN, DECOY)
+        assertEquals(listOf("1 of 2", "2 of 2"), t.prompt.subtitles)
         t = TestVault(tmp.newFolder())
         setup(MAIN)
         assertEquals(listOf<String?>(null), t.prompt.subtitles)
@@ -447,8 +456,11 @@ class VaultTest {
         threeVaults()
         assertEquals(ChangeResult.Changed, runBlocking { opened(DECOY).changePassword(DECOY, DURESS) })
         lock()
+        // The duress slot wins: the old vault goes, and the replacement holds the stand-in
         assertEquals("stand-in", nameIn(opened(DURESS)))
-        assertFalse(t.file.exists())
+        lock()
+        assertEquals(UnlockResult.Wrong, unlock(MAIN))
+        assertEquals(1, t.standInsMade)
     }
 
     // ---- 5. a main session refuses another vault's password ---------------------------------------
@@ -862,39 +874,15 @@ class VaultTest {
     }
 
     @Test
-    fun `a stand-in refuses durable edits and never recreates the device key`() {
-        threeVaults()
-        val session = opened(DURESS)
-        assertFalse(session.updateMetadata(session.metadata()!!.copy(name = "renamed")))
-        assertEquals("stand-in", nameIn(session))
-        assertFalse(session.deleteWallet())
-        assertFalse(session.saveWallet(wallet("again")))
-        assertFalse(t.file.exists())
-        assertTrue("its prompts take the duress password", session.checkPassword(DURESS))
-
-        t.resetCounts()
-        val creates = t.key.creates
-        assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(DURESS, "test-new-pass-1") })
-        assertEquals(creates, t.key.creates)
-        assertEquals(0, t.prompt.shown)
-        assertTrue(session.checkPassword(DURESS))
-        assertFalse(session.checkPassword("test-new-pass-1"))
-        assertFalse(t.file.exists())
-
-        lock()
-        assertEquals(Status.Fresh, t.vault.status())
-        assertEquals(DeviceKey.State.ABSENT, t.key.state())
-    }
-
-    @Test
-    fun `a stand-in that could not be built never accepts a new wallet`() {
+    fun `a duress replacement whose stand-in could not be built is an empty vault, as after setup`() {
         threeVaults()
         t.onStandIn = { error("unavailable") }
         val session = opened(DURESS)
         assertFalse(session.hasWallet())
-        assertFalse(session.saveWallet(wallet("again")))
-        assertFalse(session.hasWallet())
-        assertFalse(t.file.exists())
+        // v3: an ordinary main vault with no wallet yet (LegacyVaultTest: the in-memory one refuses)
+        assertTrue(session.saveWallet(wallet("again")))
+        lock()
+        assertEquals("again", nameIn(opened(DURESS)))
     }
 
     // ---- 11. setup refusals -----------------------------------------------------------------------
@@ -1057,7 +1045,7 @@ class VaultTest {
 
     @Test
     fun `whatever setup or an unlock ends in, its PBKDF2 outputs are zeroed`() {
-        threeVaults() // three setup prompts and a decoy unlock
+        threeVaults() // four setup prompts (the fourth the duress replacement's) and a decoy unlock
         for (password in listOf(MAIN, DECOY, WRONG)) {
             unlock(password)
             lock()
@@ -1068,7 +1056,7 @@ class VaultTest {
         }
         unlock(DURESS)
         lock()
-        assertEquals(4 + 3 + 3 + 1, t.pbkdf2Outputs.size)
+        assertEquals(5 + 3 + 3 + 1, t.pbkdf2Outputs.size)
         t.pbkdf2Outputs.forEachIndexed { i, out -> assertTrue("output $i", out.all { it == 0.toByte() }) }
     }
 
@@ -1086,9 +1074,12 @@ class VaultTest {
         assertEquals(UnlockResult.Interrupted, unlock(DECOY))
         assertEquals("a decoy match puts it back", 1, t.failures())
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))
-        assertFalse(t.file.exists())
-        assertEquals(DeviceKey.State.ABSENT, t.key.state())
         assertNull(t.sessions.current())
+        // v3: the old vault is wiped and its replacement written, ready for the next unlock
+        t.prompt.during = null
+        assertEquals(Status.Ready, t.vault.status())
+        assertEquals(UnlockResult.Wrong, unlock(MAIN))
+        assertEquals("stand-in", nameIn(opened(DURESS)))
     }
 
     @Test
@@ -1099,8 +1090,11 @@ class VaultTest {
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         assertNull("no session may be open after the lock", t.sessions.current())
         assertFalse(t.sessions.isActive.value)
-        assertFalse("the duress match still wiped", t.file.exists())
-        assertEquals(DeviceKey.State.ABSENT, t.key.state())
+        // v3: the duress match still wiped the old vault; its replacement is ready
+        t.onStandIn = null
+        assertEquals(Status.Ready, t.vault.status())
+        assertEquals(UnlockResult.Wrong, unlock(MAIN))
+        assertEquals("stand-in", nameIn(opened(DURESS)))
     }
 
     @Test
@@ -1110,8 +1104,12 @@ class VaultTest {
         t.key.onDelete = { lock() }
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         assertNull(t.sessions.current())
-        assertEquals("no stand-in is built for a session that won't open", 0, t.standInsMade)
-        assertFalse(t.file.exists())
+        // v3: the replacement is written all the same, so the next start finds a vault (LegacyVaultTest:
+        // no stand-in is built and nothing is left)
+        assertEquals(1, t.standInsMade)
+        t.key.onDelete = null
+        assertEquals(Status.Ready, t.vault.status())
+        assertEquals(UnlockResult.Wrong, unlock(MAIN))
     }
 
     @Test
@@ -1120,11 +1118,13 @@ class VaultTest {
         t.prompt.during = { lock() } // the app is paused as the prompt is confirmed
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         t.prompt.during = null
-        // The unlock screen may still be up; the user types again
+        // The unlock screen may still be up; the user types again. v3: the replacement is there, so
+        // this is an ordinary wrong password, as on any vault (LegacyVaultTest: no vault, setup next)
         t.resetCounts()
-        assertEquals(UnlockResult.NoVault, unlock(WRONG))
-        assertEquals("nothing tried", 0, t.prompt.shown)
-        assertEquals("and the status, which the app then follows, is setup", Status.Fresh, t.vault.status())
+        assertEquals(UnlockResult.Wrong, unlock(WRONG))
+        assertEquals(1, t.prompt.shown)
+        assertEquals(Status.Ready, t.vault.status())
+        assertEquals(1, t.failures())
     }
 
     @Test
