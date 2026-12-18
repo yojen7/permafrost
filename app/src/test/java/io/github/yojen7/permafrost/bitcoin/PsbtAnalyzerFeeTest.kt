@@ -125,6 +125,8 @@ class PsbtAnalyzerFeeTest {
         val other = p2wpkhCoin(2, 100_000_000)
         val unproven = mapOf(
             "another transaction" to (b.outPoint to sound.copy(nonWitnessUtxo = other.prevTx)),
+            // The same output, so only the transaction id tells them apart
+            "another transaction with the same output" to (b.outPoint to sound.copy(nonWitnessUtxo = b.prevTx.copy(lockTime = 1L))),
             "outpoint past the outputs" to (OutPoint(b.prevTx, 1L) to sound),
             "another amount" to (b.outPoint to sound.copy(txOut = b.txOut.copy(amount = Satoshi(1)))),
         )
