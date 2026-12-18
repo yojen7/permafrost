@@ -22,10 +22,6 @@ import io.github.yojen7.permafrost.feature.auth.MIN_PASSWORD_LENGTH
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.feature.auth.onDone
 
-/** Always visible, regardless of which passwords were set up or which vault is open. */
-internal const val PASSWORD_REUSE_WARNING =
-    "Keep your main, decoy and duress passwords different. Reusing one can hide a wallet or erase it on unlock."
-
 /** The three fields of Change password. */
 internal enum class PasswordField { CURRENT, NEW, AGAIN }
 
@@ -127,7 +123,8 @@ class ChangePasswordDialog(
 
     init {
         setTitle(R.string.change_password)
-        setMessage(PASSWORD_REUSE_WARNING)
+        // Always visible, whichever passwords were set up and whichever vault is open
+        setMessage(context.getString(R.string.password_reuse_warning))
         setBody(ScrollView(context).apply { addView(body) })
         setNegative()
         setPositive(context.getString(R.string.change), onClick = ::submit)

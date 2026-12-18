@@ -39,10 +39,10 @@ class InputEnvironmentAuthTest {
             model.refreshInputEnvironmentWarning()
             assertTrue(entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
             model.refreshInputEnvironmentWarning()
-            loop.runUntil { model.unlockState.value.inputWarning.isEmpty() }
+            loop.runUntil { !model.unlockState.value.inputWarning }
             release.countDown()
             loop.runUntil { !scope.job.hasChildren }
-            assertEquals("", model.unlockState.value.inputWarning)
+            assertEquals(false, model.unlockState.value.inputWarning)
         } finally {
             release.countDown()
             scope.cancel()
@@ -72,14 +72,14 @@ class InputEnvironmentAuthTest {
                 it.refreshInputEnvironmentWarning()
             }
         }
-        assertEquals("", unchanged.unlockState.value.inputWarning)
+        assertEquals(false, unchanged.unlockState.value.inputWarning)
         current = original.copy(accessibility = listOf("changed/Reader"))
         val changed = runBlocking {
             AuthViewModel(t.vault, { true }, this, baseline, {}).also {
                 it.refreshInputEnvironmentWarning()
             }
         }
-        assertEquals(INPUT_ENVIRONMENT_WARNING, changed.unlockState.value.inputWarning)
+        assertEquals(true, changed.unlockState.value.inputWarning)
         t.sessions.close()
     }
 }

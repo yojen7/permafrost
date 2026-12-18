@@ -88,10 +88,10 @@ class ChangePasswordTest {
     @Test
     fun `source contract wires the reuse warning and results do not reveal a vault role`() {
         for (word in listOf("main", "decoy", "duress", "different", "hide", "erase")) {
-            assertTrue(PASSWORD_REUSE_WARNING.contains(word))
+            assertTrue(io.github.yojen7.permafrost.core.ui.ResStrings["password_reuse_warning"].contains(word))
         }
         val dialog = java.io.File("src/main/java/io/github/yojen7/permafrost/feature/settings/ChangePasswordDialog.kt")
-        assertTrue(dialog.readText().contains("setMessage(PASSWORD_REUSE_WARNING)"))
+        assertTrue(dialog.readText().contains("setMessage(context.getString(R.string.password_reuse_warning))"))
         val texts = results.mapNotNull(::changePasswordMessage) +
             Vault.PASSWORD_UNENCODABLE +
             newPasswordError(chars("short"), chars("short"))!!.message +

@@ -18,6 +18,23 @@
         android:layout_marginTop="@dimen/space_6"
         android:orientation="vertical">
 
+        <!-- Shown when the keyboard or accessibility services are not what they were -->
+        <TextView
+            android:id="@+id/unlock_input_warning"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/input_environment_warning"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body"
+            android:visibility="gone" />
+
+        <!-- The text has the number of attempts in it: set in code -->
+        <TextView
+            android:id="@+id/unlock_warning"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingBottom="@dimen/space_3"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -48,6 +65,21 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_6"
             android:text="@string/unlock" />
+
+        <!-- In place of the password when the wallet is damaged: delete it, after asking -->
+        <Button
+            android:id="@+id/unlock_delete"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/delete_wallet"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/unlock_delete_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@android:string/cancel"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout

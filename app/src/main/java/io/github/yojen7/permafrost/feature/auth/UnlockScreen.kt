@@ -13,8 +13,6 @@ import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
-internal const val UNLOCK_WARNING = "${Vault.MAX_FAILURES} incorrect unlock attempts erase the vault."
-
 /**
  * Unlock: the app password, then the system's screen lock prompt. The password is taken out of the
  * field, and the field wiped, the moment the user acts; what is typed and not sent is wiped when
@@ -53,43 +51,29 @@ class UnlockScreen(
         page.findViewById<View>(R.id.unlock_button).setOnClickListener { unlock() }
 
         val form = page.findViewById<LinearLayout>(R.id.unlock_form)
-        form.addView(TextView(context).apply {
-            setTextAppearance(R.style.TextAppearance_Permafrost_Body)
-            text = UNLOCK_WARNING
-            setPadding(0, 0, 0, resources.getDimension(R.dimen.space_3).toInt())
-        }, 0)
         val busy = page.findViewById<View>(R.id.unlock_busy)
         val error = page.findViewById<TextView>(R.id.unlock_error)
-        val inputWarning = TextView(context).apply {
-            setTextAppearance(R.style.TextAppearance_Permafrost_Body)
-            visibility = View.GONE
-        }
-        form.addView(inputWarning, 0)
-        val recover = Button(context).apply {
-            visibility = View.GONE
+        page.findViewById<TextView>(R.id.unlock_warning).text = context.getString(R.string.unlock_warning, Vault.MAX_FAILURES)
+        val inputWarning = page.findViewById<TextView>(R.id.unlock_input_warning)
+        val recover = page.findViewById<Button>(R.id.unlock_delete).apply {
             setOnClickListener {
                 if (model.unlockState.value.confirmDelete) model.deleteDamagedWalletConfirmed()
                 else model.requestDamagedWalletDeletion()
             }
         }
-        val cancelDelete = Button(context).apply {
-            setText(android.R.string.cancel)
-            visibility = View.GONE
+        val cancelDelete = page.findViewById<Button>(R.id.unlock_delete_cancel).apply {
             setOnClickListener { model.cancelDamagedWalletDeletion() }
         }
-        form.addView(recover)
-        form.addView(cancelDelete)
         scope.launch {
             model.unlockState.collect { state ->
                 form.visibility = if (state.isAuthenticating) View.GONE else View.VISIBLE
                 busy.visibility = if (state.isAuthenticating) View.VISIBLE else View.GONE
                 error.showMessage(state.errorMessage)
-                inputWarning.text = state.inputWarning
-                inputWarning.visibility = if (state.inputWarning.isEmpty()) View.GONE else View.VISIBLE
+                inputWarning.visibility = if (state.inputWarning) View.VISIBLE else View.GONE
                 password.visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 page.findViewById<View>(R.id.unlock_button).visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 recover.visibility = if (state.walletDamaged) View.VISIBLE else View.GONE
-                recover.text = if (state.confirmDelete) "Confirm delete wallet" else "Delete wallet"
+                recover.setText(if (state.confirmDelete) R.string.confirm_delete_wallet else R.string.delete_wallet)
                 cancelDelete.visibility = if (state.confirmDelete) View.VISIBLE else View.GONE
             }
         }

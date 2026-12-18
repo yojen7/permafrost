@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Unlock -->
+    <string name="unlock_warning">%1$d incorrect unlock attempts erase the vault.</string>
+    <string name="input_environment_warning">The keyboard or accessibility services changed, or could not be verified. They may read your password. Check the system settings before entering it.</string>
+    <string name="confirm_delete_wallet">Confirm delete wallet</string>
+    <!-- Change password -->
+    <string name="password_reuse_warning">Keep your main, decoy and duress passwords different. Reusing one can hide a wallet or erase it on unlock.</string>
+    <!-- The vault can't be used: Unsupported and Key lost -->
+    <string name="unsupported_no_strongbox">Permafrost keeps seeds only under a key in a StrongBox secure element, and this device does not report one. There is no software fallback.</string>
+    <string name="unsupported_no_screen_lock">Set a screen lock (PIN or password) in the system settings, then open Permafrost again.</string>
+    <string name="unsupported_key_refused">The secure element refused the key.</string>
+    <string name="unsupported_damaged_vault">The stored vault is damaged or has an unsupported format. To restore from your paper seed, start over.</string>
+    <string name="unsupported_cleanup_failed">The app could not finish clearing stored data. Retry cleanup before continuing.</string>
+    <string name="cleanup_incomplete_title">Cleanup incomplete</string>
+    <string name="retry_cleanup">Retry cleanup</string>
+    <string name="cannot_read_vault_title">Cannot read vault</string>
+    <string name="erase_vault_failed">Could not erase the vault. Try again.</string>
+    <string name="start_over_title">Erase the stored wallet?</string>
+    <string name="start_over_text">Start over erases the stored wallet from this device for good. It can then be restored only from your paper seed.</string>
+</resources>

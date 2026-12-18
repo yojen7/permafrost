@@ -23,9 +23,6 @@ import java.util.concurrent.atomic.AtomicReference
 /** The shortest app password setup takes, for every one of the three. */
 const val MIN_PASSWORD_LENGTH = 8
 
-internal const val INPUT_ENVIRONMENT_WARNING =
-    "The keyboard or accessibility services changed, or could not be verified. " +
-        "They may read your password. Check the system settings before entering it."
 
 /**
  * What is wrong with the passwords typed at setup, or null. [decoy] and [duress] are null when not
@@ -100,7 +97,8 @@ class AuthViewModel internal constructor(
         val isAuthenticating: Boolean = false,
         val walletDamaged: Boolean = false,
         val confirmDelete: Boolean = false,
-        val inputWarning: String = "",
+        /** The keyboard or accessibility services changed, or could not be verified. */
+        val inputWarning: Boolean = false,
     )
 
     /** Setup: a warning to confirm, then the passwords. */
@@ -115,7 +113,7 @@ class AuthViewModel internal constructor(
     )
 
     private val _unlockState = State(UnlockUiState(
-        inputWarning = if (inputEnvironment == null) "" else INPUT_ENVIRONMENT_WARNING))
+        inputWarning = inputEnvironment != null))
     val unlockState: ReadState<UnlockUiState> = _unlockState
     private var damagedSession: VaultSession? = null
     private var recoveryJob: io.github.yojen7.permafrost.core.run.Job? = null
@@ -123,10 +121,10 @@ class AuthViewModel internal constructor(
     fun refreshInputEnvironmentWarning() {
         val baseline = inputEnvironment ?: return
         inputCheck?.cancel()
-        _unlockState.update { it.copy(inputWarning = INPUT_ENVIRONMENT_WARNING) }
+        _unlockState.update { it.copy(inputWarning = true) }
         inputCheck = scope.launch {
             val changed = withContext(Dispatch.background) { baseline.changed() }
-            _unlockState.update { it.copy(inputWarning = if (changed) INPUT_ENVIRONMENT_WARNING else "") }
+            _unlockState.update { it.copy(inputWarning = changed) }
         }
     }
 

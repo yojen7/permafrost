@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.feature.auth
 
 import android.content.Context
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
@@ -16,18 +15,15 @@ import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
 /** What the unsupported screen says for each [UnsupportedReason]. */
-fun unsupportedReasonText(reason: UnsupportedReason): String = when (reason) {
-    UnsupportedReason.NO_STRONGBOX ->
-        "Permafrost keeps seeds only under a key in a StrongBox secure element, and this device " +
-            "does not report one. There is no software fallback."
-    UnsupportedReason.NO_SCREEN_LOCK ->
-        "Set a screen lock (PIN or password) in the system settings, then open Permafrost again."
-    UnsupportedReason.KEY_REFUSED -> "The secure element refused the key."
-    UnsupportedReason.DAMAGED_VAULT ->
-        "The stored vault is damaged or has an unsupported format. To restore from your paper seed, start over."
-    UnsupportedReason.CLEANUP_FAILED ->
-        "The app could not finish clearing stored data. Retry cleanup before continuing."
-}
+fun unsupportedReasonText(context: Context, reason: UnsupportedReason): String = context.getString(
+    when (reason) {
+        UnsupportedReason.NO_STRONGBOX -> R.string.unsupported_no_strongbox
+        UnsupportedReason.NO_SCREEN_LOCK -> R.string.unsupported_no_screen_lock
+        UnsupportedReason.KEY_REFUSED -> R.string.unsupported_key_refused
+        UnsupportedReason.DAMAGED_VAULT -> R.string.unsupported_damaged_vault
+        UnsupportedReason.CLEANUP_FAILED -> R.string.unsupported_cleanup_failed
+    }
+)
 
 /**
  * Tells a resume that follows a pause from the resume that comes as a screen is first shown (a
@@ -59,11 +55,11 @@ class UnsupportedScreen(
     private var cancelConfirmation: (() -> Unit)? = null
 
     override fun createView(context: Context): View {
-        val text = unsupportedReasonText(reason)
+        val text = unsupportedReasonText(context, reason)
         if (reason == UnsupportedReason.CLEANUP_FAILED) {
-            return messagePage(context, "Cleanup incomplete", text).also { page ->
+            return messagePage(context, context.getString(R.string.cleanup_incomplete_title), text).also { page ->
                 page.findViewById<Button>(R.id.message_action).apply {
-                    this.text = "Retry cleanup"
+                    setText(R.string.retry_cleanup)
                     visibility = View.VISIBLE
                     setOnClickListener {
                         isEnabled = false
@@ -81,21 +77,17 @@ class UnsupportedScreen(
         if (reason != UnsupportedReason.DAMAGED_VAULT) {
             return messagePage(context, context.getString(R.string.unsupported_title), text)
         }
-        val page = messagePage(context, "Cannot read vault", text)
+        val page = messagePage(context, context.getString(R.string.cannot_read_vault_title), text)
         val message = page.findViewById<TextView>(R.id.message_text)
         val action = page.findViewById<Button>(R.id.message_action)
-        val erase = Button(context).apply {
-            setText(R.string.erase)
-            visibility = View.GONE
-        }
-        (action.parent as ViewGroup).addView(erase)
+        val erase = page.findViewById<Button>(R.id.message_erase)
         action.visibility = View.VISIBLE
         action.setText(R.string.start_over)
         action.setOnClickListener {
             if (erase.visibility == View.VISIBLE) {
                 cancelConfirmation?.invoke()
             } else {
-                message.text = START_OVER_TEXT
+                message.setText(R.string.start_over_text)
                 action.setText(android.R.string.cancel)
                 erase.visibility = View.VISIBLE
             }
@@ -111,7 +103,7 @@ class UnsupportedScreen(
             scope.launch {
                 val erased = withContext(Dispatch.background) { AppVault.get(context).startOverDamaged() }
                 cancelConfirmation?.invoke()
-                if (!erased) message.text = "Could not erase the vault. Try again."
+                if (!erased) message.setText(R.string.erase_vault_failed)
                 action.isEnabled = true
                 erase.isEnabled = true
                 if (erased) onResumed()
@@ -132,11 +124,6 @@ class UnsupportedScreen(
         if (resumes.onResume()) onResumed()
     }
 }
-
-/** What "Start over" asks before it erases: the same whatever vaults existed. */
-const val START_OVER_TITLE = "Erase the stored wallet?"
-const val START_OVER_TEXT = "Start over erases the stored wallet from this device for good. " +
-    "It can then be restored only from your paper seed."
 
 /**
  * The vault's key is gone, whatever vaults existed. "Start over" asks first, then wipes what is left
@@ -159,8 +146,8 @@ class KeyLostScreen(
         startOver.setOnClickListener {
             if (confirm?.isShowing == true) return@setOnClickListener
             confirm = SecureDialog(context, dialogs).apply {
-                setTitle(START_OVER_TITLE)
-                setMessage(START_OVER_TEXT)
+                setTitle(R.string.start_over_title)
+                setMessage(context.getString(R.string.start_over_text))
                 setNegative()
                 setPositive(context.getString(R.string.erase), danger = true) {
                     dismiss()

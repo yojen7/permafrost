@@ -21,4 +21,12 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_6"
         android:visibility="gone" />
+
+    <!-- Beside "Start over" on a damaged vault, once the question is asked -->
+    <Button
+        android:id="@+id/message_erase"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/erase"
+        android:visibility="gone" />
 </merge>

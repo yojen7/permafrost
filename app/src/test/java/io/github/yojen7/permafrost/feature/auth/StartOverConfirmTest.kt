@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.feature.auth
 
+import io.github.yojen7.permafrost.core.ui.ResStrings
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,7 +12,7 @@ import org.junit.Test
  */
 class StartOverConfirmTest {
 
-    private val text = (START_OVER_TITLE + " " + START_OVER_TEXT).lowercase()
+    private val text = (ResStrings["start_over_title"] + " " + ResStrings["start_over_text"]).lowercase()
 
     @Test
     fun `the question says it erases, and that only the paper seed restores`() {
