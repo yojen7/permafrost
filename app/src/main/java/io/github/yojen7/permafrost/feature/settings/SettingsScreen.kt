@@ -2,17 +2,17 @@ package io.github.yojen7.permafrost.feature.settings
 
 import android.content.Context
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.BuildConfig
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
-import io.github.yojen7.permafrost.core.ui.views.TopBar
-import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 import io.github.yojen7.permafrost.core.util.KeepAwake
 import io.github.yojen7.permafrost.data.repository.UserPreferencesRepository
+import io.github.yojen7.permafrost.feature.wallet.details.column
+import io.github.yojen7.permafrost.feature.wallet.details.page
+import io.github.yojen7.permafrost.feature.wallet.details.scrolling
+import io.github.yojen7.permafrost.feature.wallet.details.topBar
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
@@ -37,11 +37,7 @@ class SettingsScreen(
     private var idleTime: TextView? = null
 
     override fun createView(context: Context): View {
-        val margin = context.resources.getDimensionPixelSize(R.dimen.screen_margin)
-        val column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(margin, 0, margin, margin)
-        }
+        val column = column(context)
         fun group(title: Int, rows: Card.() -> Unit) {
             column.addView(TextView(context).apply {
                 setText(title)
@@ -65,15 +61,7 @@ class SettingsScreen(
         group(R.string.group_about) {
             addRow(context.getString(R.string.about), value = BuildConfig.VERSION_NAME, onClick = onAbout)
         }
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TopBar(context).also {
-                it.title = context.getString(R.string.settings)
-                it.onBack = onBack
-            })
-            addView(ScrollView(context).apply { addView(column) })
-            padForSystemBars()
-        }
+        return page(context, topBar(context, context.getString(R.string.settings), onBack), scrolling(column))
     }
 
     /** The time chosen is stored at once, and the row says it as the dialog closes. */
