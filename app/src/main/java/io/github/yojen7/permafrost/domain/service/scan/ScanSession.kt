@@ -108,7 +108,7 @@ class ScanSession internal constructor(
             // and an Error (say, an OutOfMemoryError) would crash the app. If the generation moved
             // meanwhile, drop the stale failure; otherwise report an unreadable scan.
             if (generation.get() != forGeneration) Update.Ignored
-            else unreadable("This QR code couldn't be read.")
+            else unreadable(ScanPayloadClassifier.UNREADABLE_QR)
         } finally {
             val after = generation.get()
             if (after != forGeneration) {

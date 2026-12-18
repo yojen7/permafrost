@@ -15,6 +15,9 @@ import java.util.Base64
  */
 object ScanPayloadClassifier {
 
+    /** The refusal for a QR code that can't be read, whatever the reason: one fixed text. */
+    const val UNREADABLE_QR = "This QR code couldn't be read."
+
     /** Classify a scan from [io.github.yojen7.permafrost.core.qr.QRFrameAssembler]. */
     fun classify(assembled: AssembledQR): ScannedPayload = when (assembled) {
         is AssembledQR.Text -> classifyText(assembled.text)
@@ -39,7 +42,7 @@ object ScanPayloadClassifier {
         if (ur.type !in PSBT_UR_TYPES) return notAPsbt()
         // Each of these types is one CBOR byte string, and nothing else
         val bytes = ur.bytes()
-            ?: return ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This BC-UR QR code couldn't be decoded.")
+            ?: return ScannedPayload.Invalid(InvalidKind.UNREADABLE, UNREADABLE_QR)
         return classifyPsbtBytes(bytes)
     }
 
