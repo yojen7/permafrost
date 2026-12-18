@@ -15,6 +15,7 @@ import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
@@ -48,7 +49,7 @@ internal val SigningRefusal.reviewMessage: String
     get() = withPreviousTransactionsNote(message, inputs)
 
 /**
- * The review of [psbt], whose [details] were read: each output with what the wallet says of it
+ * The review of [psbt] for the wallet whose key is [key], whose [details] were read: each output with what the wallet says of it
  * ([ownership]: null without a wallet's keys, and no output is then shown as its own), and why the
  * signing gate refuses it ([refusal]).
  *
@@ -60,6 +61,7 @@ internal val SigningRefusal.reviewMessage: String
  */
 internal fun reviewOf(
     psbt: String,
+    key: WalletKey,
     details: PsbtDetails,
     ownership: () -> List<PsbtOutputOwnership>?,
     refusal: () -> SigningRefusal?,
@@ -79,6 +81,7 @@ internal fun reviewOf(
     require(owners.size == details.outputs.size) { "an ownership for every output" }
     return ScanPSBTViewModel.Stage.Reviewing(
         psbt = psbt,
+        key = key,
         details = details,
         outputs = details.outputs.zip(owners) { output, owner -> OutputWithType.of(output, owner) },
         signBlockedReason = refused ?: WALLET_CHECK_FAILED.takeIf { judged == null }
@@ -110,11 +113,15 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         data object Parsing : Stage
 
         /**
+         * @property key The key of the wallet that was open when the PSBT was scanned, which the
+         *   review was checked against. Sign is given this same one, so a wallet opened in its
+         *   place since, or a session that has ended, signs nothing ([Wallet.signingKey]).
          * @property signBlockedReason Why the wallet won't sign it ([Wallet.signingRefusal], the
          *   signing gate); Sign is then disabled, and [Wallet.signPsbt] checks again
          */
         data class Reviewing(
             val psbt: String,
+            val key: WalletKey,
             val details: PsbtDetails,
             val outputs: List<OutputWithType>,
             val signBlockedReason: String?,
@@ -166,9 +173,11 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         work = scope.launch {
             // Classifying outputs can scan the wallet's addresses, so both run off the main thread
             val review = inBackground {
-                val details = wallet.getPsbtDetails(psbt) ?: return@inBackground null
+                // The wallet that is open now: the review and the signing both ask this key
+                val key = wallet.signingKey()
+                val details = wallet.getPsbtDetails(psbt, key) ?: return@inBackground null
                 // Without the wallet's keys no output can be shown as its own; the gate refuses then
-                reviewOf(psbt, details, { wallet.classifyPsbtOutputs(psbt) }, { wallet.signingRefusal(psbt) })
+                reviewOf(psbt, key, details, { wallet.classifyPsbtOutputs(psbt, key) }, { wallet.signingRefusal(psbt, key) })
             }
             setStage(review ?: Stage.Scanning("Failed to parse PSBT. Invalid format or unsupported transaction type."))
         }
@@ -194,7 +203,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         setStage(review.copy(isSigning = true))
         work?.cancel()
         work = scope.launch {
-            val signing = inBackground { wallet.signPsbt(review.psbt) }
+            val signing = inBackground { wallet.signPsbt(review.psbt, review.key) }
             setStage(outcome(review, signing))
         }
     }

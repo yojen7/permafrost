@@ -23,7 +23,11 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
+import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
@@ -35,8 +39,16 @@ import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import java.util.concurrent.ConcurrentHashMap
 
-/** Why nothing is signed, and the review offers no Sign, when the active wallet's keys aren't loaded. */
-private const val WALLET_NOT_LOADED = "Wallet is not loaded. Please open the wallet first."
+/**
+ * The key of [state] ([WalletState.key]), open only while [state] is not wiped and is still the
+ * wallet [active] answers: another wallet in its place closes it, wiped or not.
+ */
+internal fun signingKeyOf(state: WalletState, active: () -> WalletState?): WalletKey {
+    val key = state.key()
+    return object : WalletKey by key {
+        override val isOpen: Boolean get() = key.isOpen && active() === state
+    }
+}
 
 /**
  * Main Wallet Manager for the application.
@@ -308,24 +320,37 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     /**
-     * Signs every input of [psbtString] with the active wallet, or none.
+     * The open wallet's key, as the signing core takes it. The review of a PSBT and its signing
+     * are given the same one: it is closed once this wallet's keys are wiped (the session ended, a
+     * lock) or another wallet or account was opened in its place, and a closed key signs nothing.
+     * With no wallet open, a key that was never open.
+     */
+    fun signingKey(): WalletKey {
+        val state = getActiveWalletState() ?: return NoWalletKey
+        return signingKeyOf(state, ::getActiveWalletState)
+    }
+
+    /** The key when no wallet is open: nothing is derived from it, and nothing is signed. */
+    private object NoWalletKey : WalletKey {
+        override val network = Network.MAINNET
+        override val accountPath = KeyPath(DerivationPaths.NATIVE_SEGWIT)
+        override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? = null
+        override val isOpen = false
+    }
+
+    /**
+     * Signs every input of [psbtString] with the wallet whose key is [key], the one its review
+     * was given ([signingKey]), or none.
      *
      * Each input must be a coin of the wallet, and the PSBT must pass every gate of
      * `SigningGate`: no silent-payment fields, not shaped like a message-signing request, native
      * segwit inputs only, keys of this network, no output passed off as this wallet's, and the
      * previous transaction of every input when there are several. Otherwise nothing is signed and
-     * the reason is returned. There is no override.
+     * the reason is returned. There is no override. A key that is no longer open is refused too:
+     * the wallet that reviewed the PSBT is not there to sign it.
      */
-    fun signPsbt(psbtString: String): PsbtSigningResult {
-        if (activeWalletId?.let(::storedMetadata) == null) {
-            return PsbtSigningResult.Failure(
-                WalletSigningService.SigningError.NO_ACTIVE_WALLET,
-                "No wallet is currently active. Please open a wallet first."
-            )
-        }
-        val state = getActiveWalletState()
-            ?: return PsbtSigningResult.Failure(WalletSigningService.SigningError.WALLET_NOT_LOADED, WALLET_NOT_LOADED)
-        return when (val result = signingService.signSingleSig(psbtString, state.key())) {
+    fun signPsbt(psbtString: String, key: WalletKey): PsbtSigningResult {
+        return when (val result = signingService.signSingleSig(psbtString, key)) {
             is WalletSigningService.SigningResult.Success -> PsbtSigningResult.Success(result.signedPsbt)
             is WalletSigningService.SigningResult.Failure ->
                 PsbtSigningResult.Failure(result.error, result.message, result.refusals)
@@ -333,17 +358,15 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     /**
-     * Why the active wallet won't sign [psbtString], for the review to show before Sign is
-     * pressed; null when it signs every input. It is the gate [signPsbt] applies (`SigningGate`),
-     * asked with the same keys, so the review and the signer can't disagree.
+     * Why the wallet whose key is [key] won't sign [psbtString], for the review to show before
+     * Sign is pressed; null when it signs every input. It is the gate [signPsbt] applies
+     * (`SigningGate`), asked with the same key, so the review and the signer can't disagree.
      */
-    fun signingRefusal(psbtString: String): SigningRefusal? {
-        val state = getActiveWalletState() ?: return SigningRefusal(WALLET_NOT_LOADED)
-        return signingService.signingRefusal(psbtString, state.key())
-    }
+    fun signingRefusal(psbtString: String, key: WalletKey): SigningRefusal? =
+        signingService.signingRefusal(psbtString, key)
 
-    fun getPsbtDetails(psbtString: String): PsbtDetails? =
-        PsbtAnalyzer.getPsbtDetails(psbtString, isActiveWalletTestnet())
+    fun getPsbtDetails(psbtString: String, key: WalletKey): PsbtDetails? =
+        PsbtAnalyzer.getPsbtDetails(psbtString, key.network == Network.TESTNET)
 
     fun generateAddresses(
         count: Int,
@@ -360,16 +383,15 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     /**
-     * Which outputs of [psbtString] pay the active wallet, in output order, as the review shows
-     * them ([PsbtOutputClassifier.classify]). Worked out from the master key and the signing scope
-     * that [signingRefusal]'s gate is given, so the review and the gate check the outputs against
-     * one account key, with one scan. Null when no wallet is open or the PSBT can't be read; the
-     * gate refuses it then too.
+     * Which outputs of [psbtString] pay the wallet whose key is [key], in output order, as the
+     * review shows them ([PsbtOutputClassifier.classify]). Worked out from the key and the signing
+     * scope that [signingRefusal]'s gate is given, so the review and the gate check the outputs
+     * against one account key, with one scan. Null when the key is wiped or the PSBT can't be
+     * read; the gate refuses it then too.
      */
-    fun classifyPsbtOutputs(psbtString: String): List<PsbtOutputOwnership>? {
+    fun classifyPsbtOutputs(psbtString: String, key: WalletKey): List<PsbtOutputOwnership>? {
         val psbt = PsbtUtils.parsePsbt(psbtString) ?: return null
-        val state = getActiveWalletState() ?: return null
-        return PsbtOutputClassifier.classify(psbt, state.key(), WalletSigningService.singleSigScope(state.derivationPath))
+        return PsbtOutputClassifier.classify(psbt, key, WalletSigningService.singleSigScope(key.accountPath.toString()))
     }
 
     // ==================== Wallet Info ====================

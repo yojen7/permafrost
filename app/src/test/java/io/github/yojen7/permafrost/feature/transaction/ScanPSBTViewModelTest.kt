@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.feature.transaction
 
+import io.github.yojen7.permafrost.bitcoin.Kat06
+import io.github.yojen7.permafrost.bitcoin.walletKey
 import android.app.Application
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
@@ -46,10 +48,13 @@ class ScanPSBTViewModelTest {
         assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
     }
 
+    private val key = walletKey(Kat06.master, isTestnet = true)
+
     @Test
     fun aSecondSignWhileSigningStartsNothing() {
         val signing = Stage.Reviewing(
             psbt = "cHNidP8=",
+            key = key,
             details = PsbtDetails(emptyList(), emptyList(), fee = null, feeVerified = false, virtualSize = null),
             outputs = emptyList(),
             signBlockedReason = null,
@@ -108,7 +113,7 @@ class ScanPSBTViewModelTest {
 
     @Test
     fun whenTheOutputsCantBeJudgedTheReviewShowsTheGatesReason() {
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = wiped, refusal = { SigningRefusal("Refused by the gate.") })
+        val review = reviewOf("cHNidP8=", key, twoOutputs, ownership = wiped, refusal = { SigningRefusal("Refused by the gate.") })
 
         assertEquals("Refused by the gate.", review.signBlockedReason)
         assertEquals(twoOutputs, review.details)
@@ -118,7 +123,7 @@ class ScanPSBTViewModelTest {
 
     @Test
     fun whenTheWalletCantBeAskedAtAllSignIsOffAndThePsbtIsNotBlamed() {
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = wiped, refusal = wiped)
+        val review = reviewOf("cHNidP8=", key, twoOutputs, ownership = wiped, refusal = wiped)
 
         assertEquals(WALLET_CHECK_FAILED, review.signBlockedReason)
         assertFalse(review.signBlockedReason!!, "parse" in review.signBlockedReason!!.lowercase())
@@ -134,18 +139,18 @@ class ScanPSBTViewModelTest {
 
     @Test
     fun aGateWithNoRefusalIsNotBelievedOnceTheOutputsCouldntBeJudged() {
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = wiped, refusal = { null })
+        val review = reviewOf("cHNidP8=", key, twoOutputs, ownership = wiped, refusal = { null })
         assertEquals(WALLET_CHECK_FAILED, review.signBlockedReason)
 
         // The gate alone throwing closes it as well
         val judged = { listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3)) }
-        assertEquals(WALLET_CHECK_FAILED, reviewOf("cHNidP8=", twoOutputs, judged, wiped).signBlockedReason)
+        assertEquals(WALLET_CHECK_FAILED, reviewOf("cHNidP8=", key, twoOutputs, judged, wiped).signBlockedReason)
     }
 
     @Test
     fun withoutTheWalletsKeysTheReviewIsUncheckedEvenIfTheGateDoesNotRefuse() {
         // V-D4: no ownerships at all (the key is wiped) is an unchecked review, as a throw is
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = { null }, refusal = { null })
+        val review = reviewOf("cHNidP8=", key, twoOutputs, ownership = { null }, refusal = { null })
         assertEquals(WALLET_CHECK_FAILED, review.signBlockedReason)
         assertTrue(review.outputs.none { it.isOurAddress })
     }
@@ -154,7 +159,7 @@ class ScanPSBTViewModelTest {
     fun aReviewIsNotBuiltFromFewerOrMoreOwnershipsThanOutputs() {
         // M2: zip would show only the first output, or drop an ownership, without a word
         for (owners in listOf(listOf(PsbtOutputOwnership.External), List(3) { PsbtOutputOwnership.External }, emptyList())) {
-            val thrown = runCatching { reviewOf("cHNidP8=", twoOutputs, ownership = { owners }, refusal = { null }) }.exceptionOrNull()
+            val thrown = runCatching { reviewOf("cHNidP8=", key, twoOutputs, ownership = { owners }, refusal = { null }) }.exceptionOrNull()
             assertTrue("${owners.size} ownerships: $thrown", thrown is IllegalArgumentException)
         }
     }
@@ -162,14 +167,14 @@ class ScanPSBTViewModelTest {
     @Test
     fun aReviewThatBothAnswersAllowIsOpenAsBefore() {
         val owners = listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3))
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = { owners }, refusal = { null })
+        val review = reviewOf("cHNidP8=", key, twoOutputs, ownership = { owners }, refusal = { null })
 
         assertEquals(null, review.signBlockedReason)
         assertEquals(twoOutputs.outputs.zip(owners) { output, owner -> OutputWithType.of(output, owner) }, review.outputs)
         assertEquals("CHANGE #3", review.outputs[1].addressLabel)
 
         // No keys to ask (no wallet open): nothing is the wallet's own, and the gate's reason shows
-        val closed = reviewOf("cHNidP8=", twoOutputs, ownership = { null }, refusal = { SigningRefusal("No wallet.") })
+        val closed = reviewOf("cHNidP8=", key, twoOutputs, ownership = { null }, refusal = { SigningRefusal("No wallet.") })
         assertEquals("No wallet.", closed.signBlockedReason)
         assertTrue(closed.outputs.none { it.isOurAddress })
     }
