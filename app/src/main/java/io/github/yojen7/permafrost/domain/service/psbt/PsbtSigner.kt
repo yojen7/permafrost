@@ -48,15 +48,19 @@ internal object PsbtSigner {
             when (val result = signParsedPsbt(psbt, masterPrivateKey, isTestnet, scope, releaseRefusal = releaseRefusal)) {
                 is Either.Left -> result
                 is Either.Right -> {
-                    val signedBytes = Psbt.write(result.value).toByteArray()
+                    var released = false
                     try {
-                        releaseRefusal()?.let {
-                            wipeSignatures(result.value.inputs.flatMap { input -> input.partialSigs.values })
-                            return Either.Left(it)
+                        val signedBytes = Psbt.write(result.value).toByteArray()
+                        try {
+                            releaseRefusal()?.let { return Either.Left(it) }
+                            Either.Right(SigningResult(android.util.Base64.encodeToString(signedBytes, android.util.Base64.NO_WRAP)))
+                                .also { released = true }
+                        } finally {
+                            signedBytes.fill(0)
                         }
-                        Either.Right(SigningResult(android.util.Base64.encodeToString(signedBytes, android.util.Base64.NO_WRAP)))
                     } finally {
-                        signedBytes.fill(0)
+                        // Signatures that are not released are zeroed, whatever stopped them
+                        if (!released) wipeSignatures(result.value.inputs.flatMap { input -> input.partialSigs.values })
                     }
                 }
             }
@@ -100,12 +104,12 @@ internal object PsbtSigner {
      *   (`WalletSigningService.signSingleSig`)
      * @param signInput What makes one input's signature: bitcoin-kmp's `Psbt.sign`. Only a test
      *   passes another, to hand back a faulty signature.
-     * @param releaseRefusal Why the result may not be released, checked again after signing. Its
-     *   produced signatures are zeroed before that refusal is returned.
+     * @param releaseRefusal Why the result may not be released, checked again after signing.
      * @return the psbt with every input signed, or why nothing was signed: [SigningGate]'s
      *   refusal, the signing policy's or bitcoin-kmp's for an input they then declined, or a
      *   signature that failed its check ([signatureVerifies]). No signature leaves the device
-     *   unless every input has one, every one verifies, and [releaseRefusal] permits release.
+     *   unless every input has one, every one verifies, and [releaseRefusal] permits release;
+     *   otherwise every signature made is zeroed.
      */
     internal fun signParsedPsbt(
         psbt: Psbt,
@@ -128,10 +132,11 @@ internal object PsbtSigner {
         // there is. Sparrow omits previous transactions for segwit wallets over QR, so demanding
         // them for single-input spends would refuse every ordinary transaction for no gain. A
         // multi-input spend must carry them (the gate has checked); Permafrost has no override.
+        val producedSignatures = ArrayList<ByteVector>()
+        var released = false
         return try {
             val trustWitnessUtxo = psbt.inputs.size == 1
             var signed = psbt
-            val producedSignatures = ArrayList<ByteVector>()
             keys.forEachIndexed { index, key ->
                 SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
                 val result = try {
@@ -154,13 +159,14 @@ internal object PsbtSigner {
             if (unverified.isNotEmpty()) {
                 return Either.Left(SigningRefusal.of(unverified.map { InputSigningRefusal.SignatureNotVerified(it) }))
             }
-            releaseRefusal()?.let {
-                wipeSignatures(producedSignatures)
-                return Either.Left(it)
-            }
+            releaseRefusal()?.let { return Either.Left(it) }
+            released = true
             Either.Right(signed)
         } finally {
             keys.forEach { it.wipe() }
+            // Every signature made is zeroed on every way out but the release: a refusal after
+            // some inputs were signed, a signature that failed its check, or an exception
+            if (!released) wipeSignatures(producedSignatures)
         }
     }
 

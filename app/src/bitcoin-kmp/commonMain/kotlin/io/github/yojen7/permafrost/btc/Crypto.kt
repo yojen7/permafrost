@@ -123,8 +123,13 @@ public object Crypto {
     internal fun sign(data: ByteArray, privateKey: PrivateKey, signer: (ByteArray, ByteArray) -> ByteArray): ByteVector64 {
         val keyBytes = privateKey.value.toByteArray()
         return try {
-            val signature = ByteVector64(signer(data, keyBytes))
-            if (!verifySignature(data, signature, privateKey.publicKey())) throw SignatureVerificationException()
+            val compact = signer(data, keyBytes)
+            val signature = ByteVector64(compact)
+            if (!verifySignature(data, signature, privateKey.publicKey())) {
+                // A signature that fails its check is zeroed, not left behind
+                compact.fill(0)
+                throw SignatureVerificationException()
+            }
             signature
         } finally {
             keyBytes.fill(0)

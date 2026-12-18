@@ -348,6 +348,83 @@ class PsbtSignerSignatureCheckTest {
         )
     }
 
+    // ==================== F-022: a signature that is not released is zeroed ====================
+
+    private fun ByteVector.isZeroed() = size() > 0 && toByteArray().all { it == 0.toByte() }
+
+    /** [signer], with every signature it hands back kept in [made]. */
+    private fun recording(
+        made: MutableList<ByteVector>,
+        signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
+    ): (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index ->
+        signer(unsigned, key, index).also { result -> result.right?.let { made += it.sig } }
+    }
+
+    @Test
+    fun releasedSignaturesAreLeftAsTheyAre() {
+        val made = ArrayList<ByteVector>()
+        val signed = (signTwoInputs(recording(made)) as Either.Right).value
+        assertEquals(2, made.size)
+        assertTrue(made.none { it.isZeroed() })
+        assertEquals(made, signed.inputs.flatMap { it.partialSigs.values })
+    }
+
+    @Test
+    fun aSignatureThatFailsItsCheckIsZeroedWithTheSoundOneBesideIt() {
+        for (faulty in listOf(0, 1)) {
+            val made = ArrayList<ByteVector>()
+            val result = signTwoInputs(recording(made, faultySigner(onInput = faulty, spoil = flipLastBit)))
+            assertNothingReleased("input $faulty", result, inputs = listOf(faulty))
+            assertEquals(2, made.size)
+            assertTrue("input $faulty", made.all { it.isZeroed() })
+        }
+    }
+
+    @Test
+    fun anInputTheLibraryDeclinesZeroesTheSignaturesAlreadyMade() {
+        val made = ArrayList<ByteVector>()
+        val result = signTwoInputs(recording(made) { unsigned, key, index ->
+            if (index == 1) Either.Left(UpdateFailure.CannotSignInput(1, "declined")) else unsigned.sign(key, index)
+        })
+        assertTrue("a signature was released: $result", result is Either.Left)
+        assertEquals(1, made.size)
+        assertTrue(made.single().isZeroed())
+    }
+
+    @Test
+    fun aLibraryVerificationFailureZeroesTheSignaturesAlreadyMade() {
+        val made = ArrayList<ByteVector>()
+        val result = signTwoInputs(recording(made) { unsigned, key, index ->
+            if (index == 1) throw Crypto.SignatureVerificationException() else unsigned.sign(key, index)
+        })
+        assertNothingReleased("library self-verification", result, inputs = listOf(1))
+        assertEquals(1, made.size)
+        assertTrue(made.single().isZeroed())
+    }
+
+    @Test
+    fun anExceptionWhileSigningZeroesTheSignaturesAlreadyMade() {
+        val made = ArrayList<ByteVector>()
+        val thrown = runCatching {
+            signTwoInputs(recording(made) { unsigned, key, index ->
+                if (index == 1) throw IllegalStateException("fault") else unsigned.sign(key, index)
+            })
+        }.exceptionOrNull()
+        assertTrue("$thrown", thrown is IllegalStateException)
+        assertEquals(1, made.size)
+        assertTrue(made.single().isZeroed())
+    }
+
+    @Test
+    fun theLibraryZeroesASignatureThatFailsItsOwnCheck() {
+        // Crypto.sign verifies what libsecp256k1 hands back; here the signer hands back 64 bytes
+        // that are no signature of this hash
+        val made = ByteArray(64) { 0x11 }
+        val thrown = runCatching { Crypto.sign(ByteArray(32) { 1 }, key(0).privateKey) { _, _ -> made } }.exceptionOrNull()
+        assertTrue("$thrown", thrown is Crypto.SignatureVerificationException)
+        assertTrue(made.all { it == 0.toByte() })
+    }
+
     @Test
     fun theSignaturesOfTwoInputsSwappedAreRefused() {
         // Each a sound signature by the right key, for the other input's hash

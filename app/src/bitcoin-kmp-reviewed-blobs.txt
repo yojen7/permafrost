@@ -11,7 +11,7 @@ f28719c7eb7cf2d49613c2ce2a806297d519d5e4  src/bitcoin-kmp/commonMain/kotlin/io/g
 4906c32df02d428f52c46e7346b5b7056a92f587  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/crypto/HMac.kt
 bdb742e1a81a881ad54dc771c607a4c74a481b56  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/crypto/Pack.kt
 18d491acd6f247c39a93e1e240f36b66db761bd7  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/crypto/Ripemd160.kt
-67e0e96dafefaec6372ab772d93426baf50be0d7  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/Crypto.kt
+05658d52c709e85ef0ae84ec7c594a514571f96e  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/Crypto.kt
 fb47ab5835f62ba94387ffd509907dc804d47e75  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/Descriptor.kt
 d7fc96ca01d908bb28097042cc9509a287b89fe8  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/DeterministicWallet.kt
 26225521169680147bf24107a1523e0b3629e94c  src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/io/ByteArrayInput.kt
