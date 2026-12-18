@@ -1,8 +1,7 @@
 // Copyright 2008 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 
@@ -56,7 +55,6 @@ final class MatrixUtil {
   };
 
   private MatrixUtil() {
-    // do nothing
   }
 
   // Set all cells to -1.  -1 means that the cell is empty (not set yet).
@@ -67,8 +65,6 @@ final class MatrixUtil {
     matrix.clear((byte) -1);
   }
 
-  // Build 2D matrix of QR Code from "dataBits" with "ecLevel", "version" and "getMaskPattern". On
-  // success, store the result in "matrix" and return true.
   static void buildMatrix(BitArray dataBits,
                           ErrorCorrectionLevel ecLevel,
                           Version version,
@@ -76,33 +72,19 @@ final class MatrixUtil {
                           ByteMatrix matrix) {
     clearMatrix(matrix);
     embedBasicPatterns(version, matrix);
-    // Type information appear with any version.
     embedTypeInfo(ecLevel, maskPattern, matrix);
-    // Version info appear if version >= 7.
     maybeEmbedVersionInfo(version, matrix);
-    // Data should be embedded at end.
     embedDataBits(dataBits, maskPattern, matrix);
   }
 
-  // Embed basic patterns. On success, modify the matrix and return true.
-  // The basic patterns are:
-  // - Position detection patterns
-  // - Timing patterns
-  // - Dark dot at the left bottom corner
-  // - Position adjustment patterns, if need be
   static void embedBasicPatterns(Version version, ByteMatrix matrix) {
-    // Let's get started with embedding big squares at corners.
     embedPositionDetectionPatternsAndSeparators(matrix);
-    // Then, embed the dark dot at the left bottom corner.
     embedDarkDotAtLeftBottomCorner(matrix);
 
-    // Position adjustment patterns appear if version >= 2.
     maybeEmbedPositionAdjustmentPatterns(version, matrix);
-    // Timing patterns should be embedded after position adj. patterns.
     embedTimingPatterns(matrix);
   }
 
-  // Embed type information. On success, modify the matrix.
   static void embedTypeInfo(ErrorCorrectionLevel ecLevel, int maskPattern, ByteMatrix matrix) {
     BitArray typeInfoBits = new BitArray();
     makeTypeInfoBits(ecLevel, maskPattern, typeInfoBits);
@@ -121,11 +103,9 @@ final class MatrixUtil {
       int x2;
       int y2;
       if (i < 8) {
-        // Right top corner.
         x2 = matrix.getWidth() - i - 1;
         y2 = 8;
       } else {
-        // Left bottom corner.
         x2 = 8;
         y2 = matrix.getHeight() - 7 + (i - 8);
       }
@@ -133,11 +113,10 @@ final class MatrixUtil {
     }
   }
 
-  // Embed version information if need be. On success, modify the matrix and return true.
   // See 8.10 of JISX0510:2004 (p.47) for how to embed version information.
   static void maybeEmbedVersionInfo(Version version, ByteMatrix matrix) {
-    if (version.getVersionNumber() < 7) {  // Version info is necessary if version >= 7.
-      return;  // Don't need version info.
+    if (version.getVersionNumber() < 7) {
+      return;
     }
     BitArray versionInfoBits = new BitArray();
     makeVersionInfoBits(version, versionInfoBits);
@@ -145,35 +124,28 @@ final class MatrixUtil {
     int bitIndex = 6 * 3 - 1;  // It will decrease from 17 to 0.
     for (int i = 0; i < 6; ++i) {
       for (int j = 0; j < 3; ++j) {
-        // Place bits in LSB (least significant bit) to MSB order.
         boolean bit = versionInfoBits.get(bitIndex);
         bitIndex--;
-        // Left bottom corner.
         matrix.set(i, matrix.getHeight() - 11 + j, bit);
-        // Right bottom corner.
         matrix.set(matrix.getHeight() - 11 + j, i, bit);
       }
     }
   }
 
-  // Embed "dataBits" using "getMaskPattern". On success, modify the matrix and return true.
   // For debugging purposes, it skips masking process if "getMaskPattern" is -1.
   // See 8.7 of JISX0510:2004 (p.38) for how to embed data bits.
   static void embedDataBits(BitArray dataBits, int maskPattern, ByteMatrix matrix) {
     int bitIndex = 0;
     int direction = -1;
-    // Start from the right bottom cell.
     int x = matrix.getWidth() - 1;
     int y = matrix.getHeight() - 1;
     while (x > 0) {
-      // Skip the vertical timing pattern.
       if (x == 6) {
         x -= 1;
       }
       while (y >= 0 && y < matrix.getHeight()) {
         for (int i = 0; i < 2; ++i) {
           int xx = x - i;
-          // Skip the cell if it's not empty.
           if (!isEmpty(matrix.get(xx, y))) {
             continue;
           }
@@ -187,7 +159,6 @@ final class MatrixUtil {
             bit = false;
           }
 
-          // Skip masking if mask_pattern is -1.
           if (maskPattern != -1 && MaskUtil.getDataMaskBit(maskPattern, xx, y)) {
             bit = !bit;
           }
@@ -195,17 +166,15 @@ final class MatrixUtil {
         }
         y += direction;
       }
-      direction = -direction;  // Reverse the direction.
+      direction = -direction;
       y += direction;
-      x -= 2;  // Move to the left.
+      x -= 2;
     }
-    // All bits should be consumed.
     if (bitIndex != dataBits.getSize()) {
       throw new IllegalArgumentException("Not all bits consumed: " + bitIndex + '/' + dataBits.getSize());
     }
   }
 
-  // Make bit vector of type information. On success, store the result in "bits" and return true.
   // Encode error correction level and mask pattern. See 8.9 of
   // JISX0510:2004 (p.45) for details.
   static void makeTypeInfoBits(ErrorCorrectionLevel ecLevel, int maskPattern, BitArray bits) {
@@ -215,13 +184,11 @@ final class MatrixUtil {
     bits.appendBits(BchCode.formatInfo((ecLevel.getBits() << 3) | maskPattern), 15);
   }
 
-  // Make bit vector of version information. On success, store the result in "bits" and return true.
   // See 8.10 of JISX0510:2004 (p.45) for details.
   static void makeVersionInfoBits(Version version, BitArray bits) {
     bits.appendBits(BchCode.versionInfo(version.getVersionNumber()), 18);
   }
 
-  // Check if "value" is empty.
   private static boolean isEmpty(int value) {
     return value == -1;
   }
@@ -231,11 +198,9 @@ final class MatrixUtil {
     // separation patterns (size 1). Thus, 8 = 7 + 1.
     for (int i = 8; i < matrix.getWidth() - 8; ++i) {
       int bit = (i + 1) % 2;
-      // Horizontal line.
       if (isEmpty(matrix.get(i, 6))) {
         matrix.set(i, 6, bit);
       }
-      // Vertical line.
       if (isEmpty(matrix.get(6, i))) {
         matrix.set(6, i, bit);
       }
@@ -272,7 +237,6 @@ final class MatrixUtil {
     }
   }
 
-  // Embed "pattern", a square, with its left top corner at "xStart", "yStart".
   private static void embedPattern(int[][] pattern, int xStart, int yStart, ByteMatrix matrix) {
     for (int y = 0; y < pattern.length; ++y) {
       int[] patternY = pattern[y];
@@ -282,39 +246,25 @@ final class MatrixUtil {
     }
   }
 
-  // Embed position detection patterns and surrounding vertical/horizontal separators.
   private static void embedPositionDetectionPatternsAndSeparators(ByteMatrix matrix) {
-    // Embed three big squares at corners.
     int pdpWidth = POSITION_DETECTION_PATTERN[0].length;
-    // Left top corner.
     embedPattern(POSITION_DETECTION_PATTERN, 0, 0, matrix);
-    // Right top corner.
     embedPattern(POSITION_DETECTION_PATTERN, matrix.getWidth() - pdpWidth, 0, matrix);
-    // Left bottom corner.
     embedPattern(POSITION_DETECTION_PATTERN, 0, matrix.getWidth() - pdpWidth, matrix);
 
-    // Embed horizontal separation patterns around the squares.
     int hspWidth = 8;
-    // Left top corner.
     embedHorizontalSeparationPattern(0, hspWidth - 1, matrix);
-    // Right top corner.
     embedHorizontalSeparationPattern(matrix.getWidth() - hspWidth,
         hspWidth - 1, matrix);
-    // Left bottom corner.
     embedHorizontalSeparationPattern(0, matrix.getWidth() - hspWidth, matrix);
 
-    // Embed vertical separation patterns around the squares.
     int vspSize = 7;
-    // Left top corner.
     embedVerticalSeparationPattern(vspSize, 0, matrix);
-    // Right top corner.
     embedVerticalSeparationPattern(matrix.getHeight() - vspSize - 1, 0, matrix);
-    // Left bottom corner.
     embedVerticalSeparationPattern(vspSize, matrix.getHeight() - vspSize,
         matrix);
   }
 
-  // Embed position adjustment patterns if need be.
   private static void maybeEmbedPositionAdjustmentPatterns(Version version, ByteMatrix matrix) {
     if (version.getVersionNumber() < 2) {  // The patterns appear if version >= 2
       return;

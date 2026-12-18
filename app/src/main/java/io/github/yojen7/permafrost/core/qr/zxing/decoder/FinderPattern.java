@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -37,10 +36,6 @@ final class FinderPattern extends ResultPoint {
     return count;
   }
 
-  /**
-   * <p>Determines if this finder pattern "about equals" a finder pattern at the stated
-   * position and size -- meaning, it is at nearly the same center with nearly the same size.</p>
-   */
   boolean aboutEquals(float moduleSize, float i, float j) {
     if (Math.abs(i - getY()) <= moduleSize && Math.abs(j - getX()) <= moduleSize) {
       float moduleSizeDiff = Math.abs(moduleSize - estimatedModuleSize);

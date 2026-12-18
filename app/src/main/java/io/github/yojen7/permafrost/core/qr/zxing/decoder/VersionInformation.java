@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -24,7 +23,6 @@ final class VersionInformation {
    * <p>Deduces version information purely from QR Code dimensions.</p>
    *
    * @param dimension dimension in modules
-   * @return Version for a QR Code of that dimension
    * @throws ReaderException if dimension is not 1 mod 4
    */
   static Version getProvisionalVersionForDimension(int dimension) throws ReaderException {
@@ -44,7 +42,6 @@ final class VersionInformation {
     // The version information of versions 7 to 40, as an encoder writes it (ISO 18004:2006 Annex D)
     for (int version = 7; version <= 40; version++) {
       int targetVersion = BchCode.versionInfo(version);
-      // Do the version info bits match exactly? done.
       if (targetVersion == versionBits) {
         return Version.getVersionForNumber(version);
       }

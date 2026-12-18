@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -46,14 +45,11 @@ class ResultPoint {
   }
 
   /**
-   * Orders an array of three ResultPoints in an order [A,B,C] such that AB is less than AC
-   * and BC is less than AC, and the angle between BC and BA is less than 180 degrees.
-   *
-   * @param patterns array of three {@code ResultPoint} to order
+   * Orders three points as [A,B,C] such that AB and BC are each less than AC, and the angle
+   * between BC and BA is less than 180 degrees.
    */
   public static void orderBestPatterns(ResultPoint[] patterns) {
 
-    // Find distances between pattern centers
     float zeroOneDistance = distance(patterns[0], patterns[1]);
     float oneTwoDistance = distance(patterns[1], patterns[2]);
     float zeroTwoDistance = distance(patterns[0], patterns[2]);
@@ -91,18 +87,10 @@ class ResultPoint {
     patterns[2] = pointC;
   }
 
-  /**
-   * @param pattern1 first pattern
-   * @param pattern2 second pattern
-   * @return distance between two points
-   */
   public static float distance(ResultPoint pattern1, ResultPoint pattern2) {
     return MathUtils.distance(pattern1.x, pattern1.y, pattern2.x, pattern2.y);
   }
 
-  /**
-   * Returns the z component of the cross product between vectors BC and BA.
-   */
   private static float crossProductZ(ResultPoint pointA,
                                      ResultPoint pointB,
                                      ResultPoint pointC) {

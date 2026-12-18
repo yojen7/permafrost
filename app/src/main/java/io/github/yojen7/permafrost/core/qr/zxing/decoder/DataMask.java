@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -105,15 +104,11 @@ public enum DataMask {
     }
   };
 
-  // End of enum constants.
 
 
   /**
    * <p>Implementations of this method reverse the data masking process applied to a QR Code and
    * make its bits ready to read.</p>
-   *
-   * @param bits representation of QR Code bits
-   * @param dimension dimension of QR Code, represented by bits, being unmasked
    */
   final void unmaskBitMatrix(BitMatrix bits, int dimension) {
     for (int i = 0; i < dimension; i++) {

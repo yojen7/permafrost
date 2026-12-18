@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -30,8 +29,6 @@ final class BitMatrix {
 
   /**
    * Creates an empty square {@code BitMatrix}.
-   *
-   * @param dimension height and width
    */
   public BitMatrix(int dimension) {
     this(dimension, dimension);
@@ -39,9 +36,6 @@ final class BitMatrix {
 
   /**
    * Creates an empty {@code BitMatrix}.
-   *
-   * @param width bit matrix width
-   * @param height bit matrix height
    */
   public BitMatrix(int width, int height) {
     if (width < 1 || height < 1) {
@@ -55,41 +49,22 @@ final class BitMatrix {
 
   /**
    * <p>Gets the requested bit, where true means black.</p>
-   *
-   * @param x The horizontal component (i.e. which column)
-   * @param y The vertical component (i.e. which row)
-   * @return value of given bit in matrix
    */
   public boolean get(int x, int y) {
     int offset = y * rowSize + (x / 32);
     return ((bits[offset] >>> (x & 0x1f)) & 1) != 0;
   }
 
-  /**
-   * <p>Sets the given bit to true.</p>
-   *
-   * @param x The horizontal component (i.e. which column)
-   * @param y The vertical component (i.e. which row)
-   */
   public void set(int x, int y) {
     int offset = y * rowSize + (x / 32);
     bits[offset] |= 1 << (x & 0x1f);
   }
 
-  /**
-   * <p>Flips the given bit.</p>
-   *
-   * @param x The horizontal component (i.e. which column)
-   * @param y The vertical component (i.e. which row)
-   */
   public void flip(int x, int y) {
     int offset = y * rowSize + (x / 32);
     bits[offset] ^= 1 << (x & 0x1f);
   }
 
-  /**
-   * <p>Flips every bit in the matrix.</p>
-   */
   public void flip() {
     int max = bits.length;
     for (int i = 0; i < max; i++) {
@@ -97,14 +72,6 @@ final class BitMatrix {
     }
   }
 
-  /**
-   * <p>Sets a square region of the bit matrix to true.</p>
-   *
-   * @param left The horizontal position to begin at (inclusive)
-   * @param top The vertical position to begin at (inclusive)
-   * @param width The width of the region
-   * @param height The height of the region
-   */
   public void setRegion(int left, int top, int width, int height) {
     if (top < 0 || left < 0) {
       throw new IllegalArgumentException("Left and top must be nonnegative");
@@ -125,16 +92,10 @@ final class BitMatrix {
     }
   }
 
-  /**
-   * @return The width of the matrix
-   */
   public int getWidth() {
     return width;
   }
 
-  /**
-   * @return The height of the matrix
-   */
   public int getHeight() {
     return height;
   }

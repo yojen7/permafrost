@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -19,15 +18,8 @@ import io.github.yojen7.permafrost.core.qr.zxing.common.Version;
 record DataBlock(int numDataCodewords, byte[] codewords) {
 
   /**
-   * <p>When QR Codes use multiple data blocks, they are actually interleaved.
-   * That is, the first byte of data block 1 to n is written, then the second bytes, and so on. This
-   * method will separate the data into original blocks.</p>
-   *
-   * @param rawCodewords bytes as read directly from the QR Code
-   * @param version version of the QR Code
-   * @param ecLevel error-correction level of the QR Code
-   * @return DataBlocks containing original bytes, "de-interleaved" from representation in the
-   *         QR Code
+   * The data of a QR code with several blocks is interleaved: the first byte of each block, then
+   * the second, and so on. This separates it into the original blocks.
    */
   static DataBlock[] getDataBlocks(byte[] rawCodewords,
                                    Version version,
@@ -37,18 +29,14 @@ record DataBlock(int numDataCodewords, byte[] codewords) {
       throw new IllegalArgumentException();
     }
 
-    // Figure out the number and size of data blocks used by this version and
-    // error correction level
     Version.ECBlocks ecBlocks = version.getECBlocksForLevel(ecLevel);
 
-    // First count the total number of data blocks
     int totalBlocks = 0;
     Version.ECB[] ecBlockArray = ecBlocks.ecBlocks();
     for (Version.ECB ecBlock : ecBlockArray) {
       totalBlocks += ecBlock.count();
     }
 
-    // Now establish DataBlocks of the appropriate size and number of data codewords
     DataBlock[] result = new DataBlock[totalBlocks];
     int numResultBlocks = 0;
     for (Version.ECB ecBlock : ecBlockArray) {
@@ -81,11 +69,9 @@ record DataBlock(int numDataCodewords, byte[] codewords) {
         result[j].codewords[i] = rawCodewords[rawCodewordsOffset++];
       }
     }
-    // Fill out the last data block in the longer ones
     for (int j = longerBlocksStartAt; j < numResultBlocks; j++) {
       result[j].codewords[shorterBlocksNumDataCodewords] = rawCodewords[rawCodewordsOffset++];
     }
-    // Now add in error correction blocks
     int max = result[0].codewords.length;
     for (int i = shorterBlocksNumDataCodewords; i < max; i++) {
       for (int j = 0; j < numResultBlocks; j++) {

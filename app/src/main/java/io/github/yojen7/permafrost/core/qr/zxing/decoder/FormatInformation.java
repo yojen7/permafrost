@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -34,9 +33,6 @@ final class FormatInformation {
   }
 
   /**
-   * @param maskedFormatInfo1 format info indicator, with mask still applied
-   * @param maskedFormatInfo2 second copy of same info; both are checked at the same time
-   *  to establish best match
    * @return information about the format it specifies, or {@code null}
    *  if doesn't seem to match any known pattern
    */
@@ -60,7 +56,6 @@ final class FormatInformation {
     for (int formatInfo = 0; formatInfo < 32; formatInfo++) {
       int targetInfo = BchCode.formatInfo(formatInfo);
       if (targetInfo == maskedFormatInfo1 || targetInfo == maskedFormatInfo2) {
-        // Found an exact match
         return new FormatInformation(formatInfo);
       }
       int bitsDifference = numBitsDiffering(maskedFormatInfo1, targetInfo);
@@ -69,7 +64,6 @@ final class FormatInformation {
         bestDifference = bitsDifference;
       }
       if (maskedFormatInfo1 != maskedFormatInfo2) {
-        // also try the other option
         bitsDifference = numBitsDiffering(maskedFormatInfo2, targetInfo);
         if (bitsDifference < bestDifference) {
           bestFormatInfo = formatInfo;

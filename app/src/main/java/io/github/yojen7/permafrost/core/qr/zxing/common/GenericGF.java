@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.common;
 
@@ -29,12 +28,9 @@ public final class GenericGF {
   private final int size;
 
   /**
-   * Create a representation of GF(size) using the given primitive polynomial.
-   *
    * @param primitive irreducible polynomial whose coefficients are represented by
    *  the bits of an int, where the least-significant bit represents the constant
    *  coefficient
-   * @param size the size of the field
    */
   private GenericGF(int primitive, int size) {
     this.size = size;
@@ -66,9 +62,6 @@ public final class GenericGF {
     return one;
   }
 
-  /**
-   * @return the monomial representing coefficient * x^degree
-   */
   public GenericGFPoly buildMonomial(int degree, int coefficient) {
     if (degree < 0) {
       throw new IllegalArgumentException();
@@ -83,23 +76,15 @@ public final class GenericGF {
 
   /**
    * Implements both addition and subtraction -- they are the same in GF(size).
-   *
-   * @return sum/difference of a and b
    */
   public static int addOrSubtract(int a, int b) {
     return a ^ b;
   }
 
-  /**
-   * @return 2 to the power of a in GF(size)
-   */
   public int exp(int a) {
     return expTable[a];
   }
 
-  /**
-   * @return base 2 log of a in GF(size)
-   */
   public int log(int a) {
     if (a == 0) {
       throw new IllegalArgumentException();
@@ -107,9 +92,6 @@ public final class GenericGF {
     return logTable[a];
   }
 
-  /**
-   * @return multiplicative inverse of a
-   */
   public int inverse(int a) {
     if (a == 0) {
       throw new ArithmeticException();
@@ -117,9 +99,6 @@ public final class GenericGF {
     return expTable[size - logTable[a] - 1];
   }
 
-  /**
-   * @return product of a and b in GF(size)
-   */
   public int multiply(int a, int b) {
     if (a == 0 || b == 0) {
       return 0;

@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -22,13 +21,6 @@ final class Detector {
     this.image = image;
   }
 
-  /**
-   * <p>Detects a QR Code in an image.</p>
-   *
-   * @return the QR Code's modules, sampled from the image
-   * @throws ReaderException if QR Code cannot be found
-   * @throws ReaderException if a QR Code cannot be decoded
-   */
   public BitMatrix detect() throws ReaderException {
     FinderPatternFinder finder = new FinderPatternFinder(image);
     FinderPatternInfo info = finder.find();
@@ -52,10 +44,8 @@ final class Detector {
     int modulesBetweenFPCenters = provisionalVersion.getDimensionForVersion() - 7;
 
     AlignmentPattern alignmentPattern = null;
-    // Anything above version 1 has an alignment pattern
     if (provisionalVersion.getAlignmentPatternCenters().length > 0) {
 
-      // Guess where a "bottom right" finder pattern would have been
       float bottomRightX = topRight.getX() - topLeft.getX() + bottomLeft.getX();
       float bottomRightY = topRight.getY() - topLeft.getY() + bottomLeft.getY();
 
@@ -150,7 +140,6 @@ final class Detector {
       case 0:
         dimension++;
         break;
-        // 1? do nothing
       case 2:
         dimension--;
         break;
@@ -164,16 +153,10 @@ final class Detector {
   /**
    * <p>Computes an average estimated module size based on estimated derived from the positions
    * of the three finder patterns.</p>
-   *
-   * @param topLeft detected top-left finder pattern center
-   * @param topRight detected top-right finder pattern center
-   * @param bottomLeft detected bottom-left finder pattern center
-   * @return estimated module size
    */
   private float calculateModuleSize(ResultPoint topLeft,
                                             ResultPoint topRight,
                                             ResultPoint bottomLeft) {
-    // Take the average
     return (calculateModuleSizeOneWay(topLeft, topRight) +
         calculateModuleSizeOneWay(topLeft, bottomLeft)) / 2.0f;
   }
@@ -212,7 +195,6 @@ final class Detector {
 
     float result = sizeOfBlackWhiteBlackRun(fromX, fromY, toX, toY);
 
-    // Now count other way -- don't run off image though of course
     float scale = 1.0f;
     int otherToX = fromX - (toX - fromX);
     if (otherToX < 0) {
@@ -269,13 +251,11 @@ final class Detector {
 
     // In black pixels, looking for white, first or second time.
     int state = 0;
-    // Loop up until x == toX, but not beyond
     int xLimit = toX + xstep;
     for (int x = fromX, y = fromY; x != xLimit; x += xstep) {
       int realX = steep ? y : x;
       int realY = steep ? x : y;
 
-      // Does current pixel mean we have moved white to black or vice versa?
       // Scanning black in state 0,2 and white in state 1, so if we find the wrong
       // color, advance to next state or end if we are in state 2 already
       if ((state == 1) == image.get(realX, realY)) {
@@ -308,20 +288,13 @@ final class Detector {
    * <p>Attempts to locate an alignment pattern in a limited region of the image, which is
    * guessed to contain it. This method uses {@link AlignmentPattern}.</p>
    *
-   * @param overallEstModuleSize estimated module size so far
-   * @param estAlignmentX x coordinate of center of area probably containing alignment pattern
-   * @param estAlignmentY y coordinate of above
    * @param allowanceFactor number of pixels in all directions to search from the center
-   * @return {@link AlignmentPattern} if found, or null otherwise
-   * @throws ReaderException if an unexpected error occurs during detection
    */
   private AlignmentPattern findAlignmentInRegion(float overallEstModuleSize,
                                                          int estAlignmentX,
                                                          int estAlignmentY,
                                                          float allowanceFactor)
       throws ReaderException {
-    // Look for an alignment pattern (3 modules in size) around where it
-    // should be
     int allowance = (int) (allowanceFactor * overallEstModuleSize);
     int alignmentAreaLeftX = Math.max(0, estAlignmentX - allowance);
     int alignmentAreaRightX = Math.min(image.getWidth() - 1, estAlignmentX + allowance);

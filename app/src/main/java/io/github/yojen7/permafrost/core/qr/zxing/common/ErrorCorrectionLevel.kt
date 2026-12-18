@@ -27,7 +27,6 @@ enum class ErrorCorrectionLevel(val bits: Int) {
     companion object {
         private val FOR_BITS = arrayOf(M, L, H, Q)
 
-        /** The level the two format bits [bits] encode. */
         @JvmStatic
         fun forBits(bits: Int): ErrorCorrectionLevel = FOR_BITS.getOrNull(bits) ?: throw IllegalArgumentException()
     }

@@ -1,8 +1,7 @@
 // Copyright 2008 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.common;
 
@@ -39,27 +38,6 @@ public final class BchCode {
   }
 
   // Calculate BCH code for "value" using polynomial "poly".
-  // Example: Calculation of version information of 7.
-  // f(x) is created from 7.
-  //   - 7 = 000111 in 6 bits
-  //   - f(x) = x^2 + x^1 + x^0
-  // g(x) is given by the standard (p. 67)
-  //   - g(x) = x^12 + x^11 + x^10 + x^9 + x^8 + x^5 + x^2 + 1
-  // Multiply f(x) by x^(18 - 6)
-  //   - f'(x) = f(x) * x^(18 - 6)
-  //   - f'(x) = x^14 + x^13 + x^12
-  // Calculate the remainder of f'(x) / g(x)
-  //         x^2
-  //         __________________________________________________
-  //   g(x) )x^14 + x^13 + x^12
-  //         x^14 + x^13 + x^12 + x^11 + x^10 + x^7 + x^4 + x^2
-  //         --------------------------------------------------
-  //                              x^11 + x^10 + x^7 + x^4 + x^2
-  //
-  // The remainder is x^11 + x^10 + x^7 + x^4 + x^2
-  // Encode it in binary: 110010010100
-  // The return value is 0xc94 (1100 1001 0100)
-  //
   // Since all coefficients in the polynomials are 1 or 0, we can do the calculation by bit
   // operations. We don't care if coefficients are positive or negative.
   public static int calculateBCHCode(int value, int poly) {
@@ -70,11 +48,9 @@ public final class BchCode {
     // from 13 to make it 12.
     int msbSetInPoly = findMSBSet(poly);
     value <<= msbSetInPoly - 1;
-    // Do the division business using exclusive-or operations.
     while (findMSBSet(value) >= msbSetInPoly) {
       value ^= poly << (findMSBSet(value) - msbSetInPoly);
     }
-    // Now the "value" is the remainder (i.e. the BCH code)
     return value;
   }
 

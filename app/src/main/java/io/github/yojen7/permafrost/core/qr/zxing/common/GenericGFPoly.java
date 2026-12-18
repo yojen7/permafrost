@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.common;
 
@@ -21,10 +20,6 @@ public final class GenericGFPoly {
   private final int[] coefficients;
 
   /**
-   * @param field the {@link GenericGF} instance representing the field to use
-   * to perform computations
-   * @param coefficients coefficients as ints representing elements of GF(size), arranged
-   * from most significant (highest-power term) coefficient to least significant
    * @throws IllegalArgumentException if argument is null or empty,
    * or if leading coefficient is 0 and this is not a
    * constant polynomial (that is, it is not the monomial "0")
@@ -60,37 +55,23 @@ public final class GenericGFPoly {
     return coefficients;
   }
 
-  /**
-   * @return degree of this polynomial
-   */
   public int getDegree() {
     return coefficients.length - 1;
   }
 
-  /**
-   * @return true iff this polynomial is the monomial "0"
-   */
   public boolean isZero() {
     return coefficients[0] == 0;
   }
 
-  /**
-   * @return coefficient of x^degree term in this polynomial
-   */
   public int getCoefficient(int degree) {
     return coefficients[coefficients.length - 1 - degree];
   }
 
-  /**
-   * @return evaluation of this polynomial at a given point
-   */
   public int evaluateAt(int a) {
     if (a == 0) {
-      // Just return the x^0 coefficient
       return getCoefficient(0);
     }
     if (a == 1) {
-      // Just the sum of the coefficients
       int result = 0;
       for (int coefficient : coefficients) {
         result = GenericGF.addOrSubtract(result, coefficient);

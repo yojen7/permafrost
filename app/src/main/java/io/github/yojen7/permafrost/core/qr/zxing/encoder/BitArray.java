@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 
@@ -40,10 +39,6 @@ final class BitArray {
     }
   }
 
-  /**
-   * @param i bit to get
-   * @return true iff bit i is set
-   */
   public boolean get(int i) {
     return (bits[i / 32] & (1 << (i & 0x1F))) != 0;
   }
@@ -57,12 +52,8 @@ final class BitArray {
   }
 
   /**
-   * Appends the least-significant bits, from value, in order from most-significant to
-   * least-significant. For example, appending 6 bits from 0x000001E will append the bits
-   * 0, 1, 1, 1, 1, 0 in that order.
-   *
-   * @param value {@code int} containing bits to append
-   * @param numBits bits from value to append
+   * Appends the least-significant bits, from value, most-significant first: 6 bits of 0x1E
+   * append 0, 1, 1, 1, 1, 0 in that order.
    */
   public void appendBits(int value, int numBits) {
     if (numBits < 0 || numBits > 32) {
@@ -88,12 +79,8 @@ final class BitArray {
   }
 
   /**
-   *
-   * @param bitOffset first bit to start writing
    * @param array array to write into. Bytes are written most-significant byte first. This is the opposite
    *  of the internal representation
-   * @param offset position in array to start writing
-   * @param numBytes how many bytes to write
    */
   public void toBytes(int bitOffset, byte[] array, int offset, int numBytes) {
     for (int i = 0; i < numBytes; i++) {

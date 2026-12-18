@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -47,18 +46,15 @@ final class DecodedBitStreamParser {
           // OK, assume we're done. Really, a TERMINATOR mode should have been recorded here
           mode = Mode.TERMINATOR;
         } else {
-          mode = Mode.forBits(bits.readBits(4)); // mode is encoded by 4 bits
+          mode = Mode.forBits(bits.readBits(4));
         }
         switch (mode) {
           case TERMINATOR:
             break;
           case ECI:
-            // Count doesn't apply to ECI
             parseECIValue(bits);
             break;
           default:
-            // "Normal" QR code modes:
-            // How many characters will follow, encoded in this mode?
             int count = bits.readBits(mode.getCharacterCountBits(version));
             switch (mode) {
               case NUMERIC:
@@ -109,7 +105,6 @@ final class DecodedBitStreamParser {
   private static void decodeAlphanumericSegment(BitSource bits,
                                                 StringBuilder result,
                                                 int count) throws ReaderException {
-    // Read two characters at a time
     while (count > 1) {
       if (bits.available() < 11) {
         throw ReaderException.INSTANCE;
@@ -120,7 +115,6 @@ final class DecodedBitStreamParser {
       count -= 2;
     }
     if (count == 1) {
-      // special case: one character left
       if (bits.available() < 6) {
         throw ReaderException.INSTANCE;
       }
@@ -131,7 +125,6 @@ final class DecodedBitStreamParser {
   private static void decodeNumericSegment(BitSource bits,
                                            StringBuilder result,
                                            int count) throws ReaderException {
-    // Read three digits at a time
     while (count >= 3) {
       // Each 10 bits encodes three digits
       if (bits.available() < 10) {
@@ -158,7 +151,6 @@ final class DecodedBitStreamParser {
       result.append(toAlphaNumericChar(twoDigitsBits / 10));
       result.append(toAlphaNumericChar(twoDigitsBits % 10));
     } else if (count == 1) {
-      // One digit left over to read
       if (bits.available() < 4) {
         throw ReaderException.INSTANCE;
       }
@@ -173,16 +165,13 @@ final class DecodedBitStreamParser {
   private static int parseECIValue(BitSource bits) throws ReaderException {
     int firstByte = bits.readBits(8);
     if ((firstByte & 0x80) == 0) {
-      // just one byte
       return firstByte & 0x7F;
     }
     if ((firstByte & 0xC0) == 0x80) {
-      // two bytes
       int secondByte = bits.readBits(8);
       return ((firstByte & 0x3F) << 8) | secondByte;
     }
     if ((firstByte & 0xE0) == 0xC0) {
-      // three bytes
       int secondThirdBytes = bits.readBits(16);
       return ((firstByte & 0x1F) << 16) | secondThirdBytes;
     }
