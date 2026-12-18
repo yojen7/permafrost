@@ -19,11 +19,10 @@ object PSBTQREncoder {
      */
     fun generateSmartPSBTQR(
         psbt: String,
-        size: Int = 768,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
         density: QRDensity = QRDensity.MEDIUM
-    ): AnimatedQRResult? = generateURPsbtQRv1(psbt, size, foregroundColor, backgroundColor, density)
+    ): AnimatedQRResult? = generateURPsbtQRv1(psbt, foregroundColor, backgroundColor, density)
 
     /**
      * The text of each frame [generateSmartPSBTQR] draws for [psbt] at [density], upper case:
@@ -41,7 +40,6 @@ object PSBTQREncoder {
      */
     private fun generateURPsbtQRv1(
         psbt: String,
-        @Suppress("UNUSED_PARAMETER") size: Int = 768,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
         density: QRDensity = QRDensity.MEDIUM
@@ -54,9 +52,6 @@ object PSBTQREncoder {
 
             val result = AnimatedQRResult(
                 frameTexts = frameStrings,
-                totalParts = frameStrings.size,
-                isAnimated = frameStrings.size > 1,
-                recommendedFrameDelayMs = if (frameStrings.size > 5) 600 else 500,
                 foregroundColor = foregroundColor,
                 backgroundColor = backgroundColor,
             )

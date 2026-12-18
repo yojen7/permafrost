@@ -38,11 +38,10 @@ object QRCodeUtils {
      */
     fun generateSmartPSBTQR(
         psbt: String,
-        size: Int = 768,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
         density: QRDensity = QRDensity.MEDIUM
     ): AnimatedQRResult? = PSBTQREncoder.generateSmartPSBTQR(
-        psbt, size, foregroundColor, backgroundColor, density
+        psbt, foregroundColor, backgroundColor, density
     )
 }
