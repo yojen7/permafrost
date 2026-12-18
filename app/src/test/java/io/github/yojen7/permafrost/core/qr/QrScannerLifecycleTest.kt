@@ -176,4 +176,11 @@ class QrScannerLifecycleTest {
         assertEquals(0, h.unavailableCount)
         assertEquals(listOf("releasePreview", "quitThread"), h.events)
     }
+
+    /** `failed` is written on the camera thread and read by isActive on the main thread (Q-D3 L4). */
+    @Test
+    fun failedIsVolatileBecauseTwoThreadsShareIt() {
+        val field = CameraScanLifecycle::class.java.getDeclaredField("failed")
+        assertTrue(java.lang.reflect.Modifier.isVolatile(field.modifiers))
+    }
 }

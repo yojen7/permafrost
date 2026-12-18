@@ -282,6 +282,9 @@ internal class CameraScanLifecycle<D, S, R>(
 
     // Owned by the camera handler thread (except onOpenThrew before callbacks start)
     private var opening = true
+
+    // Written on the camera handler thread, read by isActive on the main thread too
+    @Volatile
     private var failed = false
     private var previewReleased = false
     private var threadQuit = false

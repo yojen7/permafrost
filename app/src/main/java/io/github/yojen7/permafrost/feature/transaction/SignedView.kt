@@ -150,20 +150,19 @@ class SignedView(
         if (cached != null) {
             rendering?.cancel()
             rendering = null
-            code.setModules(cached, result.foregroundColor, result.backgroundColor)
+            draw(result, cached, targetFrame)
             prefetchNext(result, targetFrame)
         } else {
             rendering?.cancel()
             rendering = scope.launch {
                 val modules = withContext(Dispatch.background) { result.modules(targetFrame) }
-                if (qr === result && frame == targetFrame && modules != null) {
-                    code.setModules(modules, result.foregroundColor, result.backgroundColor)
-                    prefetchNext(result, targetFrame)
+                if (qr === result && frame == targetFrame) {
+                    draw(result, modules, targetFrame)
+                    if (modules != null) prefetchNext(result, targetFrame)
                 }
             }
         }
         playback.visibility = if (result.isAnimated) VISIBLE else GONE
-        part.text = String.format(Locale.US, context.getString(R.string.signed_part), frame + 1, result.totalParts)
         previous.isEnabled = paused
         next.isEnabled = paused
         if (paused != shownPaused) {
@@ -171,6 +170,16 @@ class SignedView(
             play.setImageResource(if (paused) R.drawable.ic_play_arrow else R.drawable.ic_pause)
             play.contentDescription = context.getString(if (paused) R.string.signed_play else R.string.signed_pause)
         }
+    }
+
+    /**
+     * Shows [modules] as frame [shown], and the part label with them, so the label never runs
+     * ahead of the code. A frame that can't be drawn (null) blanks the code rather than leaving
+     * the one before it under the new count.
+     */
+    private fun draw(result: AnimatedQRResult, modules: Array<BooleanArray>?, shown: Int) {
+        code.setModules(modules, result.foregroundColor, result.backgroundColor)
+        part.text = String.format(Locale.US, context.getString(R.string.signed_part), shown + 1, result.totalParts)
     }
 
     private fun prefetchNext(result: AnimatedQRResult, currentFrame: Int) {

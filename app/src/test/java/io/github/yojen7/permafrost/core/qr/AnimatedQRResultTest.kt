@@ -116,4 +116,28 @@ class AnimatedQRResultTest {
         assertNull(PSBTQREncoder.generateSmartPSBTQR(""))
         assertNull(PSBTQREncoder.generateSmartPSBTQR("!!!not-base64!!!"))
     }
+
+    /**
+     * PSBTQREncoder checks only the last frame against QR capacity, because it is the longest.
+     * Hold that invariant (Q-D3 L1): across sizes and densities no frame is longer than the last,
+     * and every frame encodes whenever the last does.
+     */
+    @Test
+    fun theLastFrameIsTheLongestAndEveryFrameEncodes() {
+        for (size in listOf(60, 255, 700, 1_500, 3_000, 9_000, 20_000)) {
+            val psbt = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) +
+                ByteArray(size).also { Random(size.toLong()).nextBytes(it) }
+            for (density in QRDensity.entries) {
+                val frames = PSBTQREncoder.urFrames(psbt, density)
+                val longest = frames.maxOf { it.length }
+                assertEquals("size $size, $density: last is the longest", longest, frames.last().length)
+                assertTrue("size $size, $density: lengths never shrink", frames.zipWithNext().all { (a, b) -> a.length <= b.length })
+                if (QRCodeGenerator.encodeModules(frames.last()) != null) {
+                    frames.forEachIndexed { i, f ->
+                        assertNotNull("size $size, $density: frame $i encodes", QRCodeGenerator.encodeModules(f))
+                    }
+                }
+            }
+        }
+    }
 }
