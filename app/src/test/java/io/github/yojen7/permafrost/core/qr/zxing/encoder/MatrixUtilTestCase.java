@@ -1,8 +1,7 @@
 // Copyright 2008 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, moved into Permafrost's package with
-// the code it tests; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 

@@ -1,8 +1,7 @@
 // Copyright 2008 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests and
-// moved into Permafrost's package with it; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 
@@ -17,11 +16,8 @@ import org.junit.Test;
  * @author satorux@google.com (Satoru Takabayashi) - creator
  * @author mysen@google.com (Chris Mysen) - ported from C++
  *
- * Changed for Permafrost (yojen7, 2026): the encoder has no hints any more (no version, mask,
- * GS1, character set or compact mode) and no Kanji mode; their tests and the minimal-encoder
- * tests are gone, and byte mode is always UTF-8 with its ECI (testSimpleUTF8ECI). It returns
- * the modules only, so the encodings are compared by their matrices; the version and mask
- * they show are part of the matrix.
+ * Changed for Permafrost (yojen7, 2026): no hint, Kanji or minimal-encoder tests; byte mode is
+ * always UTF-8 with its ECI (testSimpleUTF8ECI); encodings are compared by their matrices.
  */
 public final class EncoderTestCase extends Assert {
 
@@ -164,7 +160,6 @@ public final class EncoderTestCase extends Assert {
     try {
       Encoder.appendBytes("a", Mode.ALPHANUMERIC, bits);
     } catch (IllegalArgumentException we) {
-      // good
     }
     // Should use append8BitBytes.
     // 0x61, 0x62, 0x63
@@ -184,22 +179,22 @@ public final class EncoderTestCase extends Assert {
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
-    v.appendBits(0, 3);  // Append 000
+    v.appendBits(0, 3);
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
-    v.appendBits(0, 5);  // Append 00000
+    v.appendBits(0, 5);
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
-    v.appendBits(0, 8);  // Append 00000000
+    v.appendBits(0, 8);
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
     Encoder.terminateBits(2, v);
     assertEquals(" ........ XXX.XX..", v.toString());
     v = new BitArray();
-    v.appendBits(0, 1);  // Append 0
+    v.appendBits(0, 1);
     Encoder.terminateBits(3, v);
     assertEquals(" ........ XXX.XX.. ...X...X", v.toString());
   }
@@ -300,7 +295,6 @@ public final class EncoderTestCase extends Assert {
     try {
       Encoder.appendAlphanumericBytes("abc", new BitArray());
     } catch (IllegalArgumentException we) {
-      // good
     }
   }
 

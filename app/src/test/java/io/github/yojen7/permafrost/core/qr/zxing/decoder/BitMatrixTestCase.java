@@ -1,8 +1,7 @@
 // Copyright 2007 ZXing authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests and
-// moved into Permafrost's package with it; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -13,8 +12,7 @@ import org.junit.Test;
  * @author Sean Owen
  * @author dswitkin@google.com (Daniel Switkin)
  *
- * Changed for Permafrost (yojen7, 2026): the tests of BitMatrix's parse, rotate, xor, row,
- * enclosing-rectangle and unset methods went with those methods.
+ * Changed for Permafrost (yojen7, 2026): the tests of the BitMatrix methods removed are gone.
  */
 public final class BitMatrixTestCase extends Assert {
 

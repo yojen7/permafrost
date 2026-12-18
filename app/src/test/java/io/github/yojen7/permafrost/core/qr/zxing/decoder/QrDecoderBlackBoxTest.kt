@@ -21,10 +21,7 @@ import java.nio.file.Files
  * ZXing 3.5.4 imported unmodified: every image there whose text is ASCII must still decode, and
  * none may misread (ZXing 3.5.4 misreads none). Permafrost reads ASCII payloads only, so the
  * decoder no longer reads Kanji or guesses Shift_JIS, and the 14 images of Japanese text in
- * qrcode-2 are out of scope. The baseline's third way, tryHarder (ZXing's TRY_HARDER hint, which
- * MetroVault's scanner used on every frame), went with the hint; it decoded the same images as
- * plain. ZXing's own QRCodeBlackBoxNTestCase asked only for a count of these images per set and
- * rotation, each count the size of the baseline's plain list, so this test stands for them.
+ * qrcode-2 are out of scope.
  */
 /**
  * Dark on light only, as ZXing's QRCodeReader read an image: QrDecoder.decode without its retries.
