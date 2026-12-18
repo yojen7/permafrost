@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     SECURITY: Network Security Configuration for Permafrost
-    
-    This configuration explicitly denies all network connections to reinforce
-    the app's offline-only design. Even if INTERNET permission were accidentally
-    added, this config would prevent connections from succeeding.
-    
-    Key settings:
-    - cleartextTrafficPermitted="false": Blocks all HTTP connections
-    - Empty trust-anchors: Refuses to trust any SSL/TLS certificates
+
+    The app is offline-only: its manifest declares no INTERNET permission, which is what
+    stops its network access. This file is a second layer for connections made through the
+    platform's TLS and HTTP stacks (F-066). Three settings, and no more than they say:
+    - cleartextTrafficPermitted="false": the platform's HTTP stack refuses plain HTTP
+    - empty trust-anchors: those stacks trust no certificate authority, so TLS handshakes fail
+    - no network permission (the manifest): checked by the release check
+
+    It does not block a socket opened directly, and it is no firewall: it does not stand in for
+    the missing permission.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
-            <!-- Intentionally empty: trust no certificates, deny all HTTPS -->
+            <!-- Intentionally empty: trust no certificate authority -->
         </trust-anchors>
     </base-config>
 </network-security-config>
