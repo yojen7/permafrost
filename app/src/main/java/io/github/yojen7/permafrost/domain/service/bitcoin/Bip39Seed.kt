@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.domain.service.bitcoin
 
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.signer.internal.pbkdf2Hmac
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import java.security.MessageDigest
 
@@ -14,7 +14,7 @@ import java.security.MessageDigest
  * new `String`.
  *
  * The seed is BIP-39's PBKDF2-HMAC-SHA512 of the sentence (the words joined by single spaces) with
- * the salt "mnemonic" and the passphrase, 2048 rounds ([KeyDerivation.pbkdf2Hmac]). Permafrost takes
+ * the salt "mnemonic" and the passphrase, 2048 rounds ([pbkdf2Hmac]). Permafrost takes
  * English words and printable-ASCII passphrases only ([SeedTextRules]), for which BIP-39's NFKD
  * changes nothing, so the bytes are the characters.
  */
@@ -110,7 +110,7 @@ object Bip39Seed {
         val salt = MNEMONIC.copyOf(MNEMONIC.size + passphrase.size)
         try {
             for (i in passphrase.indices) salt[MNEMONIC.size + i] = passphrase[i].code.toByte()
-            return KeyDerivation.pbkdf2Hmac("SHA-512", sentence, salt, 2048)
+            return pbkdf2Hmac("SHA-512", sentence, salt, 2048)
         } finally {
             indexes.fill(0)
             sentence.fill(0)

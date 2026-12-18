@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.btc.crypto.hmac
 import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
@@ -154,7 +154,7 @@ class MasterKeyTest {
             }
             // SecretKeySpec refuses an empty key; HMAC pads it with zeros, as one zero byte is
             val expected = mac.doFinal(data)
-            assertArrayEquals("keySize=$size", expected, KeyDerivation.hmacSha512(key, data))
+            assertArrayEquals("keySize=$size", expected, hmac("SHA-512", key, data, 128))
         }
     }
 

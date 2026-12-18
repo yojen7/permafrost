@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.equivalence
 
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.MnemonicCode
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.core.run.OneShot
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.TestLoop

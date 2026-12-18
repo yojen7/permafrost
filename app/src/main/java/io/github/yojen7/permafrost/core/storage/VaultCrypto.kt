@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.core.storage
 
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import java.nio.ByteBuffer
 import javax.crypto.AEADBadTagException

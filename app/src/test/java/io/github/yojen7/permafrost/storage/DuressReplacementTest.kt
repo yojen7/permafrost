@@ -86,7 +86,7 @@ class DuressReplacementTest {
 
     /** The slot of [file] that [password] opens under the credential key [key], or null. */
     private fun openedSlot(file: VaultFile, password: String, key: ByteArray): Int? {
-        val pre = io.github.yojen7.permafrost.core.crypto.KeyDerivation.pbkdf2(password.toCharArray(), file.salt, file.iterations)
+        val pre = io.github.yojen7.permafrost.core.storage.KeyDerivation.pbkdf2(password.toCharArray(), file.salt, file.iterations)
         val slotKey = VaultCrypto.slotKey(FakeDeviceKey.hmac(key, pre))
         return (0 until VaultFile.SLOTS).firstOrNull { VaultCrypto.open(slotKey, file.aad(it), file.slot(it)) != null }
     }
