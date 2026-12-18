@@ -100,17 +100,6 @@ final class BitArray {
     }
   }
 
-  public void xor(BitArray other) {
-    if (size != other.size) {
-      throw new IllegalArgumentException("Sizes don't match");
-    }
-    for (int i = 0; i < bits.length; i++) {
-      // The last int could be incomplete (i.e. not have 32 bits in
-      // it) but there is no problem since 0 XOR 0 == 0.
-      bits[i] ^= other.bits[i];
-    }
-  }
-
   /**
    *
    * @param bitOffset first bit to start writing

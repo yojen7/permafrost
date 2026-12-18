@@ -19,6 +19,7 @@
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
+import io.github.yojen7.permafrost.core.qr.zxing.common.BchCode;
 import io.github.yojen7.permafrost.core.qr.zxing.common.Version;
 
 /**
@@ -28,20 +29,6 @@ import io.github.yojen7.permafrost.core.qr.zxing.common.Version;
  * @author Sean Owen
  */
 final class VersionInformation {
-
-  /**
-   * See ISO 18004:2006 Annex D.
-   * Element i represents the raw version bits that specify version i + 7
-   */
-  private static final int[] VERSION_DECODE_INFO = {
-      0x07C94, 0x085BC, 0x09A99, 0x0A4D3, 0x0BBF6,
-      0x0C762, 0x0D847, 0x0E60D, 0x0F928, 0x10B78,
-      0x1145D, 0x12A17, 0x13532, 0x149A6, 0x15683,
-      0x168C9, 0x177EC, 0x18EC4, 0x191E1, 0x1AFAB,
-      0x1B08E, 0x1CC1A, 0x1D33F, 0x1ED75, 0x1F250,
-      0x209D5, 0x216F0, 0x228BA, 0x2379F, 0x24B0B,
-      0x2542E, 0x26A64, 0x27541, 0x28C69
-  };
 
   private VersionInformation() {
   }
@@ -67,17 +54,18 @@ final class VersionInformation {
   static Version decodeVersionInformation(int versionBits) {
     int bestDifference = Integer.MAX_VALUE;
     int bestVersion = 0;
-    for (int i = 0; i < VERSION_DECODE_INFO.length; i++) {
-      int targetVersion = VERSION_DECODE_INFO[i];
+    // The version information of versions 7 to 40, as an encoder writes it (ISO 18004:2006 Annex D)
+    for (int version = 7; version <= 40; version++) {
+      int targetVersion = BchCode.versionInfo(version);
       // Do the version info bits match exactly? done.
       if (targetVersion == versionBits) {
-        return Version.getVersionForNumber(i + 7);
+        return Version.getVersionForNumber(version);
       }
       // Otherwise see if this is the closest to a real version info bit string
       // we have seen so far
       int bitsDifference = FormatInformation.numBitsDiffering(versionBits, targetVersion);
       if (bitsDifference < bestDifference) {
-        bestVersion = i + 7;
+        bestVersion = version;
         bestDifference = bitsDifference;
       }
     }

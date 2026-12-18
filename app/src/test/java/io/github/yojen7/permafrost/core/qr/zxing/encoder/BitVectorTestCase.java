@@ -128,26 +128,6 @@ public final class BitVectorTestCase extends Assert {
   }
 
   @Test
-  public void testXOR() {
-    BitArray v1 = new BitArray();
-    v1.appendBits(0x5555aaaa, 32);
-    BitArray v2 = new BitArray();
-    v2.appendBits(0xaaaa5555, 32);
-    v1.xor(v2);
-    assertEquals(0xffffffffL, getUnsignedInt(v1));
-  }
-
-  @Test
-  public void testXOR2() {
-    BitArray v1 = new BitArray();
-    v1.appendBits(0x2a, 7);  // 010 1010
-    BitArray v2 = new BitArray();
-    v2.appendBits(0x55, 7);  // 101 0101
-    v1.xor(v2);
-    assertEquals(0xfe000000L, getUnsignedInt(v1));  // 1111 1110
-  }
-
-  @Test
   public void testAt() {
     BitArray v = new BitArray();
     v.appendBits(0xdead, 16);  // 1101 1110 1010 1101
