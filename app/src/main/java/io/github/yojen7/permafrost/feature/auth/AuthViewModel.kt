@@ -290,7 +290,8 @@ class AuthViewModel internal constructor(
                 // Nothing was tried either, but the prompt never came up or ended in an error
                 UnlockResult.PromptFailed -> "The screen lock prompt could not be shown. Try again"
                 // Nothing opened: the app was locked meanwhile, or there is no vault any more. A
-                // duress unlock wipes even when it is cut short, and then setup is next, not Unlock
+                // duress unlock wipes even when it is cut short: Unlock is next when its replacement
+                // was written, setup when it was not (a vault set up before F-139, say)
                 UnlockResult.Interrupted, UnlockResult.NoVault -> {
                     onEvent(AuthEvent.Reroute)
                     ""

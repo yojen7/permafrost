@@ -158,7 +158,8 @@ class Vault(
         }
         if (synchronized(fileLock) { store.exists() }) return existingStatus()
         // No vault. A key, or any other file, is left over from a setup or wipe cut short, or was
-        // written by a session that had no file (the one after a duress unlock): it goes before setup.
+        // written by a session that had no file (a duress session kept in memory, for a vault set up
+        // before F-139 or a replacement that could not be written): it goes before setup.
         // Holding the gate meanwhile, so no setup can start and make its key in between; while a
         // setup, an unlock or a change holds it, nothing goes
         if (gate.tryLock()) {
@@ -614,8 +615,10 @@ class Vault(
     // ============================================================================================
 
     /**
-     * An open vault. [index] is its slot, or -1 for the session after a duress unlock, which has no
-     * file behind it and keeps everything in RAM. [role] stays in here: [VaultSession] has no way to it.
+     * An open vault. [index] is its slot, or -1 for a duress session kept in memory (a vault set up
+     * before F-139, or a replacement that could not be written), which has no file behind it and
+     * keeps everything in RAM; a replacement that was written is an ordinary main session. [role]
+     * stays in here: [VaultSession] has no way to it.
      */
     private inner class Open(
         private val index: Int,

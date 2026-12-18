@@ -13,6 +13,8 @@ import android.content.Context
  */
 class EmulatorDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Aliases {
 
+    // Set by setup and by every header read, which may run on different threads (L-7)
+    @Volatile
     private var active: Int? = null
     override val aliases: DeviceKey.Aliases get() = this
 
