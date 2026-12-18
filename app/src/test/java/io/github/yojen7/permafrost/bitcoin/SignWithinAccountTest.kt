@@ -23,6 +23,7 @@ import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
@@ -371,6 +372,32 @@ class SignWithinAccountTest {
         }
         // SIGHASH_ALL stated outright, as Sparrow writes it, signs
         assertEquals(listOf(0), signedInputs(sign(psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)))))
+    }
+
+    @Test
+    fun theGateItselfRefusesAnySighashTypeButAllAndWipesTheKeyItDerived() {
+        // F-149: through the signer, SignPolicy gives the same refusal for such an input, so a gate
+        // without its own check, or one that left the key behind, went unseen. The gate is asked alone.
+        val own = "m/84'/0'/0'/0/0"
+        val prevTx = prevTx(Script.pay2wpkh(key(own)))
+        val scope = WalletSigningService.singleSigScope("m/84'/0'/0'")
+        for (type in listOf(SigHash.SIGHASH_NONE, SigHash.SIGHASH_SINGLE, SigHash.SIGHASH_ALL or SigHash.SIGHASH_ANYONECANPAY, 0x00, 0x41, -1)) {
+            val label = "0x${type.toUInt().toString(16)}"
+            val derived = ArrayList<PrivateKey>()
+            val result = SigningGate.check(
+                psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = type)), master, isTestnet = false, scope = scope,
+            ) { derived += it }
+            assertEquals(label, Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.SighashNotAllowed(0, type)))), result)
+            assertEquals(label, 1, derived.size)
+            assertTrue(label, derived.single().value.toByteArray().all { it == 0.toByte() })
+        }
+        // SIGHASH_ALL stated outright passes the gate, which hands its key on unwiped
+        val derived = ArrayList<PrivateKey>()
+        val passed = SigningGate.check(
+            psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)), master, isTestnet = false, scope = scope,
+        ) { derived += it }
+        assertEquals(derived, passed.right)
+        assertFalse(derived.single().value.toByteArray().all { it == 0.toByte() })
     }
 
     // ========== What is signed ==========

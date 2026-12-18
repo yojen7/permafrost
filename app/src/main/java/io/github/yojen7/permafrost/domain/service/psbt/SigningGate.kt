@@ -40,6 +40,7 @@ internal object SigningGate {
     /**
      * The key that signs each input of [psbt], in input order, or why the PSBT is not signed.
      * [master] is the open wallet's master key, [isTestnet] its network, and [scope] what it signs.
+     * [onKey] is given every key derived for an input, for a test to see that it is wiped.
      */
     fun check(
         psbt: Psbt,
@@ -54,8 +55,7 @@ internal object SigningGate {
         val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
         networkRefusal(psbt, fingerprint, isTestnet)?.let { return Either.Left(SigningRefusal(it)) }
 
-        val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope) }
-        keys.forEach { it.right?.let(onKey) }
+        val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope, onKey) }
         fun wipeKeys() = keys.forEach { it.right?.wipe() }
         val refused = keys.mapNotNull { it.left }
         if (refused.isNotEmpty()) {
@@ -148,6 +148,7 @@ internal object SigningGate {
         master: DeterministicWallet.ExtendedPrivateKey,
         fingerprint: Long,
         scope: SingleSigSigningScope,
+        onKey: (PrivateKey) -> Unit,
     ): Either<InputSigningRefusal, PrivateKey> {
         // Sparrow never sends a finalized input for this wallet. One carries a signature made
         // elsewhere, so this wallet can't sign every input of the transaction.
@@ -157,6 +158,7 @@ internal object SigningGate {
         if (carriesTaprootField(input)) return Either.Left(InputSigningRefusal.TaprootFields(index))
         val key = scope.signingKey(index, input, master, fingerprint)
         if (key is Either.Left) return key
+        key.right?.let(onKey)
         // Permafrost signs a P2WPKH input with SIGHASH_ALL only (the signing policy refuses any other type too)
         val sighashType = input.sighashType
         if (sighashType != null && sighashType != SigHash.SIGHASH_ALL) {
