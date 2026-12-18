@@ -34,6 +34,7 @@ internal object PsbtSigner {
      * @param masterPrivateKey Master private key, from which each declared path is derived
      * @param isTestnet Whether this is a testnet wallet
      * @param scope See [signParsedPsbt]
+     * @param signInput See [signParsedPsbt]
      * @return the signed PSBT, or why nothing was signed
      */
     fun signPsbt(
@@ -42,10 +43,11 @@ internal object PsbtSigner {
         isTestnet: Boolean,
         scope: SingleSigSigningScope,
         releaseRefusal: () -> SigningRefusal? = { null },
+        signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
     ): Either<SigningRefusal, SigningResult> {
         return try {
             val psbt = PsbtUtils.parsePsbt(psbtBase64) ?: return Either.Left(SigningRefusal(UNREADABLE))
-            when (val result = signParsedPsbt(psbt, masterPrivateKey, isTestnet, scope, releaseRefusal = releaseRefusal)) {
+            when (val result = signParsedPsbt(psbt, masterPrivateKey, isTestnet, scope, signInput, releaseRefusal)) {
                 is Either.Left -> result
                 is Either.Right -> {
                     var released = false
@@ -53,7 +55,7 @@ internal object PsbtSigner {
                         val signedBytes = Psbt.write(result.value).toByteArray()
                         try {
                             releaseRefusal()?.let { return Either.Left(it) }
-                            Either.Right(SigningResult(android.util.Base64.encodeToString(signedBytes, android.util.Base64.NO_WRAP)))
+                            Either.Right(SigningResult(java.util.Base64.getEncoder().encodeToString(signedBytes)))
                                 .also { released = true }
                         } finally {
                             signedBytes.fill(0)
@@ -97,8 +99,7 @@ internal object PsbtSigner {
     }
 
     /**
-     * Signs every input of an already-parsed PSBT. Kept separate from [signPsbt] so it can be
-     * exercised directly: `android.util.Base64` is stubbed out under unit tests.
+     * Signs every input of an already-parsed PSBT.
      *
      * @param scope Which inputs this session may sign, and with which keys: the open wallet's
      *   (`WalletSigningService.signSingleSig`)

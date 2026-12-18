@@ -112,6 +112,12 @@ class EquivalenceCorpusSigningTest {
             if (case.expectedKatSignedBase64 != null) {
                 assertEquals(case.id, case.expectedKatSignedBase64, signedB64)
             }
+            // The entry point the app calls gives the same bytes, as base64
+            assertEquals(
+                case.id,
+                Either.Right(io.github.yojen7.permafrost.data.model.SigningResult(signedB64)),
+                PsbtSigner.signPsbt(writePsbtBase64(unsigned), master, case.isTestnet, scope),
+            )
 
             try {
                 for (i in unsigned.inputs.indices) {
