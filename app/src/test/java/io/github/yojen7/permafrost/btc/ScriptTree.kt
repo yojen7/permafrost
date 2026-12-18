@@ -12,9 +12,6 @@ import kotlin.jvm.JvmStatic
 public sealed class ScriptTree {
     public abstract fun write(output: Output, level: Int)
 
-    /**
-     * @return the tree serialized with the format defined in BIP 371
-     */
     public fun write(): ByteArray {
         val output = ByteArrayOutput()
         write(output, 0)
@@ -24,9 +21,6 @@ public sealed class ScriptTree {
     /**
      * Multiple spending scripts can be placed in the leaves of a taproot tree. When using one of those scripts to spend
      * funds, we only need to reveal that specific script and a merkle proof that it is a leaf of the tree.
-     *
-     * @param script serialized spending script.
-     * @param leafVersion tapscript version.
      */
     public data class Leaf(val script: ByteVector, val leafVersion: Int) : ScriptTree() {
         public constructor(script: List<ScriptElt>) : this(script, Script.TAPROOT_LEAF_TAPSCRIPT)
@@ -47,7 +41,6 @@ public sealed class ScriptTree {
         }
     }
 
-    /** Compute the merkle root of the script tree. */
     public fun hash(): ByteVector32 = when (this) {
         is Leaf -> {
             val buffer = ByteArrayOutput()
@@ -63,23 +56,17 @@ public sealed class ScriptTree {
         }
     }
 
-    /** Return the first leaf with a matching script, if any. */
     public fun findScript(script: ByteVector): Leaf? = when (this) {
         is Leaf -> if (this.script == script) this else null
         is Branch -> this.left.findScript(script) ?: this.right.findScript(script)
     }
 
-    /** Return the first leaf with a matching leaf hash, if any. */
     public fun findScript(leafHash: ByteVector32): Leaf? = when (this) {
         is Leaf -> if (this.hash() == leafHash) this else null
         is Branch -> this.left.findScript(leafHash) ?: this.right.findScript(leafHash)
     }
 
-    /**
-     * Compute a merkle proof for the given script leaf.
-     * This merkle proof is encoded for creating control blocks in taproot script path witnesses.
-     * If the leaf doesn't belong to the script tree, this function will return null.
-     */
+    /** Returns the merkle proof encoded for control blocks in taproot script path witnesses, or null if the leaf isn't in the tree. */
     public fun merkleProof(leafHash: ByteVector32): ByteArray? {
         fun loop(tree: ScriptTree, proof: ByteArray): ByteArray? = when (tree) {
             is Leaf -> if (tree.hash() == leafHash) proof else null

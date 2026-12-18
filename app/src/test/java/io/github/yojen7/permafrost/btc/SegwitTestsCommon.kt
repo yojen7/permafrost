@@ -87,7 +87,6 @@ class SegwitTestsCommon {
         )
         assertTrue(tx1.hasWitness)
         assertNull(tx1.txIn.find { it.signatureScript.size() > 0 })
-        //assert(tx1.txIn.find(!_.signatureScript.isEmpty).isEmpty)
         val tx2 = tx1.updateWitnesses(listOf(ScriptWitness.empty))
         assertTrue(tx2 != tx1)
         assertEquals(tx2.txid, tx1.txid)
@@ -289,7 +288,6 @@ class SegwitTestsCommon {
             pversion
         )
 
-        // let's spend it:
         val tx1 = run {
             val tmp = Transaction(
                 version = 1,

@@ -25,20 +25,15 @@ class DeterministicWalletTestsCommon {
         expectedPrivateKey: String,
         expectedPublicKey: String
     ): Pair<DeterministicWallet.ExtendedPrivateKey, DeterministicWallet.ExtendedPublicKey> {
-        // derive private key
         val priv = parent.derivePrivateKey(childNumber)
-        // check encoding
         assertEquals(priv.encode(testnet = false), expectedPrivateKey)
-        // check decoding
         assertEquals(DeterministicWallet.ExtendedPrivateKey.decode(expectedPrivateKey, parent.path).second, priv)
-        // check parent field
         assertEquals(priv.parent, parent.fingerprint())
         val pub = priv.extendedPublicKey
         assertEquals(pub.encode(testnet = false), expectedPublicKey)
         assertEquals(DeterministicWallet.ExtendedPublicKey.decode(expectedPublicKey, parent.path).second, pub)
         assertEquals(pub.parent, parent.fingerprint())
 
-        // derive public key if applicable
         if (!isHardened(childNumber)) {
             assertEquals(pub, parent.extendedPublicKey.derivePublicKey(childNumber))
         } else {

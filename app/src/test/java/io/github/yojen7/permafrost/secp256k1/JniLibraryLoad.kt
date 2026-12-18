@@ -1,9 +1,8 @@
 package io.github.yojen7.permafrost.secp256k1
 
 /**
- * F-100. Direct native tests used to reach JNI only after some other class had initialized
- * [io.github.yojen7.permafrost.secp256k1.Secp256k1]. Load the library here instead. A second load
- * in this class loader is a no-op. A failed load fails the test.
+ * F-100. Loads the library here so direct native tests don't depend on another class having initialized
+ * [io.github.yojen7.permafrost.secp256k1.Secp256k1] first. A failed load fails the test.
  */
 fun loadSecp256k1JniForTest() {
     try {

@@ -34,15 +34,8 @@ import io.github.yojen7.permafrost.secp256k1.Secp256k1
         return PublicKey(PublicKey.compress(pub))
     }
 
-    /**
-     * @return the uncompressed public key, which can be used for legacy addresses.
-     */
     public fun PublicKey.toUncompressedBin(): ByteArray = Secp256k1.pubkeyParse(value.toByteArray())
 
-    /**
-     * @param chainHash chain hash (i.e. hash of the genesis block of the chain we're on)
-     * @return the BIP86 address for this key (i.e. the p2tr address for this key with an explicit absence of scripts).
-     */
     public fun PublicKey.p2trAddress(chainHash: BlockHash): String = xOnly().p2trAddress(chainHash)
 
     public fun XonlyPublicKey.tweak(tapTweak: TaprootTweak): ByteVector32 {
@@ -53,34 +46,18 @@ import io.github.yojen7.permafrost.secp256k1.Secp256k1
         return Crypto.taggedHash(toHash, "TapTweak")
     }
 
-    /**
-     * Tweak this key with an optional merkle root.
-     *
-     * @param tapTweak taproot tweak
-     * @return an (x-only pubkey, parity) pair
-     */
     public fun XonlyPublicKey.outputKey(tapTweak: TaprootTweak): Pair<XonlyPublicKey, Boolean> = this + PrivateKey(tweak(tapTweak)).publicKey()
 
-    /** Tweak this key with the merkle root of the given script tree. */
     public fun XonlyPublicKey.outputKey(scriptTree: ScriptTree): Pair<XonlyPublicKey, Boolean> = outputKey(scriptTree.hash())
 
-    /** Tweak this key with the merkle root provided. */
     public fun XonlyPublicKey.outputKey(merkleRoot: ByteVector32): Pair<XonlyPublicKey, Boolean> = outputKey(TaprootTweak.ScriptPathTweak(merkleRoot))
 
-    /**
-     * @param chainHash chain hash (i.e. hash of the genesis block of the chain we're on)
-     * @return the BIP86 address for this key (i.e. the p2tr address for this key with an explicit absence of scripts).
-     */
     public fun XonlyPublicKey.p2trAddress(chainHash: BlockHash): String {
         val (outputKey, _) = outputKey(TaprootTweak.KeyPathTweak)
         return Bech32.encodeWitnessAddress(Bech32.hrp(chainHash), 1, outputKey.value.toByteArray())
     }
 
-    /**
-     * add a public key to this x-only key
-     * @param that public key
-     * @return a (key, parity) pair where `key` is the x-only-pubkey for `this` + `that` and `parity` is true if `this` + `that` is odd
-     */
+    /** Returns (key, parity): the x-only key of this + [that], and true if the sum is odd. */
     public operator fun XonlyPublicKey.plus(that: PublicKey): Pair<XonlyPublicKey, Boolean> {
         val pub = publicKey + that
         return Pair(XonlyPublicKey(pub), pub.isOdd())

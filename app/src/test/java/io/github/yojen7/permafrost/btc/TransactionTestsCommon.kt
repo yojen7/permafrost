@@ -71,11 +71,7 @@ class TransactionTestsCommon {
             "0100000001b021a77dcaad3a2da6f1611d2403e1298a902af8567c25d6e65073f6b52ef12d000000006a473044022056156e9f0ad7506621bc1eb963f5133d06d7259e27b13fcb2803f39c7787a81c022056325330585e4be39bcf63af8090a2deff265bc29a3fb9b4bf7a31426d9798150121022dfb538041f111bb16402aa83bd6a3771fa8aa0e5e9b0b549674857fafaf4fe0ffffffff0210270000000000001976a91415c23e7f4f919e9ff554ec585cb2a67df952397488ac3c9d1000000000001976a9148982824e057ccc8d4591982df71aa9220236a63888ac00000000"
         )
 
-        // create a transaction where the sig script is the pubkey script of the tx we want to redeem
-        // the pubkey script is just a wrapper around the pub key hash
-        // what it means is that we will sign a block of data that contains txid + from + to + amount
 
-        // step  #1: creation a new transaction that reuses the previous transaction's output pubkey script
         val tx1 = Transaction(
             version = 1L,
             txIn = listOf(
@@ -87,11 +83,9 @@ class TransactionTestsCommon {
             lockTime = 0L
         )
 
-        // step #2: sign the tx
         val sig = tx1.signInputLegacy(0, previousTx.txOut[0].publicKeyScript, SIGHASH_ALL, privateKey)
         val tx2 = tx1.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(publicKey)))
 
-        // redeem the tx
         tx2.correctlySpends(listOf(previousTx), ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
     }
 
@@ -104,24 +98,20 @@ class TransactionTestsCommon {
         val key3 = PrivateKey.fromHex("29322B8277C344606BA1830D223D5ED09B9E1385ED26BE4AD14075F054283D8C01")
         val pub3 = key3.publicKey()
 
-        // we want to spend the first output of this tx
         val previousTx = Transaction.read(
             "01000000014100d6a4d20ff14dfffd772aa3610881d66332ed160fc1094a338490513b0cf800000000fc0047304402201182201b586c6bfe6fd0346382900834149674d3cbb4081c304965440b1c0af20220023b62a997f4385e9279dc1078590556c6c6a85c3ec20fda407e95eb270e4de90147304402200c75f91f8bd741a8e71d11ff6a3e931838e32ceead34ccccfe3f73f01a81e45f02201795881473644b5f5ee6a8d8a90fe16e60eacace40e88900c375af2e0c51e26d014c69522103bd95bfc136869e2e5e3b0491e45c32634b0201a03903e210b01be248e04df8702103e04f714a4010ca5bb1423ef97012cb1008fb0dfd2f02acbcd3650771c46e4a8f2102913bd21425454688bdc2df2f0e518c5f3109b1c1be56e6e783a41c394c95dc0953aeffffffff0140420f00000000001976a914298e5c1e2d2cf22deffd2885394376c7712f9c6088ac00000000"
         )
         val privateKey = PrivateKey.fromBase58("92TgRLMLLdwJjT1JrrmTTWEpZ8uG7zpHEgSVPTbwfAs27RpdeWM", Base58.Prefix.SecretKeyTestnet).first
         val publicKey = privateKey.publicKey()
 
-        // create and serialize a "2 out of 3" multisig script
         val redeemScript = Script.write(Script.createMultiSigMofN(2, listOf(pub1, pub2, pub3)))
 
-        // the multisig adress is just that hash of this script
         val multisigAddress = Crypto.hash160(redeemScript)
 
         // we want to send money to our multisig adress by redeeming the first output
         // of 41e573704b8fba07c261a31c89ca10c3cb202c7e4063f185c997a8a87cf21dea
         // using our private key 92TgRLMLLdwJjT1JrrmTTWEpZ8uG7zpHEgSVPTbwfAs27RpdeWM
 
-        // create a tx with empty input signature scripts
         val tx = Transaction(
             version = 1L,
             txIn = listOf(
@@ -136,12 +126,10 @@ class TransactionTestsCommon {
             lockTime = 0L
         )
 
-        // and sign it
         val sig = tx.signInputLegacy(0, previousTx.txOut[0].publicKeyScript, SIGHASH_ALL, privateKey)
         val signedTx = tx.updateSigScript(0, listOf(OP_PUSHDATA(sig), OP_PUSHDATA(privateKey.publicKey().toUncompressedBin())))
         signedTx.correctlySpends(listOf(previousTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
-        // how to spend our tx ? let's try to sent its output to our public key
         val spendingTx = Transaction(
             version = 1L,
             txIn = listOf(
@@ -156,11 +144,9 @@ class TransactionTestsCommon {
             lockTime = 0L
         )
 
-        // we need at least 2 signatures
         val sig1 = spendingTx.signInputLegacy(0, redeemScript, SIGHASH_ALL, key1)
         val sig2 = spendingTx.signInputLegacy(0, redeemScript, SIGHASH_ALL, key2)
 
-        // update our tx with the correct sig script
         val sigScript = listOf(OP_0, OP_PUSHDATA(sig1), OP_PUSHDATA(sig2), OP_PUSHDATA(redeemScript))
         val signedSpendingTx = spendingTx.updateSigScript(0, sigScript)
         signedSpendingTx.correctlySpends(listOf(signedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
@@ -181,7 +167,6 @@ class TransactionTestsCommon {
             PrivateKey.fromBase58("93NJN4mhL21FxRbfHZJ2Cou1YnrJmWNkujmZxeT7CPKauJkGv5g", Base58.Prefix.SecretKeyTestnet)
         ).map { it.first }
 
-        // create a tx with empty input signature scripts
         val tx = Transaction(
             version = 1L,
             txIn = previousTx.map { tx -> TxIn(OutPoint(tx, 0), ByteVector.empty, 0xFFFFFFFFL) },
@@ -198,7 +183,6 @@ class TransactionTestsCommon {
             lockTime = 0L
         )
 
-        // sign inputs
         val sig1 = tx.signInputLegacy(0, previousTx[0].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[0])
         val sig2 = tx.signInputLegacy(1, previousTx[1].txOut[0].publicKeyScript, SIGHASH_ALL, 0.sat(), SigVersion.SIGVERSION_BASE, keys[1])
         val tx1 = tx
@@ -211,7 +195,6 @@ class TransactionTestsCommon {
             tx1.toString(),
         )
 
-        // now check that we can redeem this tx
         tx1.correctlySpends(previousTx, ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
     }
 
@@ -235,7 +218,6 @@ class TransactionTestsCommon {
         val amount1 = 3_000_000.sat() // 0.03 btc
         val amount2 = 7_000_000.sat() // 0.07 btc
 
-        // create a tx with empty input signature scripts
         val tx = Transaction(
             version = 1L,
             txIn = listOf(
@@ -270,7 +252,6 @@ class TransactionTestsCommon {
             signedTx.toString()
         )
 
-        // now check that we can redeem this tx
         signedTx.correctlySpends(previousTx, ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
     }
 

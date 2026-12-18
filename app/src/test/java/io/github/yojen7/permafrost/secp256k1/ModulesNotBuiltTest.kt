@@ -7,9 +7,6 @@ import org.junit.Test
  * CMakeLists.txt). The wrapper keeps every method bitcoin-kmp links to, but a call into a module
  * that is not built throws [Secp256k1Exception] in Kotlin, saying which module; there is no native
  * declaration or function for it. Each call here has valid arguments.
- *
- * These stand in for secp256k1-kmp's own tests of those modules, which left Secp256k1Test with
- * them.
  */
 class ModulesNotBuiltTest {
 

@@ -25,10 +25,8 @@ class SighashSpec {
             Transaction(version = 2, txIn = listOf(), txOut = listOf(TxOut(4_200_000.sat(), Script.pay2pkh(publicKeys[1]))), lockTime = 0)
         )
 
-        // create a tx with no inputs
         val tx = Transaction(version = 2, txIn = listOf(), txOut = listOf(TxOut(8_000_000.sat(), Script.pay2wsh(Script.createMultiSigMofN(2, publicKeys)))), lockTime = 0L)
 
-        // add an input
         val tx1 = run {
             val tmp = tx.addInput(TxIn(OutPoint(previousTx[0], 0), sequence = 0xFFFFFFFFL))
             val sig = tmp.signInputLegacy(0, Script.pay2pkh(publicKeys[0]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[0].txOut[0].amount, SigVersion.SIGVERSION_BASE, privateKeys[0])
@@ -68,10 +66,8 @@ class SighashSpec {
             Transaction(version = 2, txIn = listOf(), txOut = listOf(TxOut(4_200_000.sat(), Script.pay2wpkh(publicKeys[1]))), lockTime = 0)
         )
 
-        // create a tx with no inputs
         val tx = Transaction(version = 2, txIn = listOf(), txOut = listOf(TxOut(8_000_000.sat(), Script.pay2wsh(Script.createMultiSigMofN(2, publicKeys)))), lockTime = 0L)
 
-        // add an input
         val tx1 = run {
             val tmp = tx.addInput(TxIn(OutPoint(previousTx[0], 0), sequence = 0xFFFFFFFFL))
             val sig = tmp.signInputLegacy(0, Script.pay2pkh(publicKeys[0]), SIGHASH_ALL or SIGHASH_ANYONECANPAY, previousTx[0].txOut[0].amount, SigVersion.SIGVERSION_WITNESS_V0, privateKeys[0])
