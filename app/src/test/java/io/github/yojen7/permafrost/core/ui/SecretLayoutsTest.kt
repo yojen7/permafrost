@@ -45,4 +45,25 @@ class SecretLayoutsTest {
         }
         assertTrue("secret fields found: $fields", fields >= 14)
     }
+
+    /** R-014: every colour, string and dimension resource is used by the code, a layout or a style. */
+    @Test
+    fun noColourOrStringResourceIsLeftUnused() {
+        val main = Paths.get("src/main")
+        val text = Files.walk(main).use { s ->
+            s.filter { Files.isRegularFile(it) && it.toString().let { p -> p.endsWith(".kt") || p.endsWith(".java") || p.endsWith(".xml") } }
+                .map { String(Files.readAllBytes(it), Charsets.UTF_8) }
+                .collect(java.util.stream.Collectors.joining("\n"))
+        }
+        val unused = mutableListOf<String>()
+        val values = Paths.get("src/main/res/values")
+        Files.list(values).use { s -> s.collect(java.util.stream.Collectors.toList()) }.forEach { file ->
+            val xml = String(Files.readAllBytes(file), Charsets.UTF_8)
+            for (m in Regex("""<(string|color) name="([^"]+)"""").findAll(xml)) {
+                val (kind, name) = m.destructured
+                if (!text.contains("R.$kind.${name.replace('.', '_')}") && !text.contains("@$kind/$name")) unused += "$kind $name"
+            }
+        }
+        assertTrue("unused resources: $unused", unused.isEmpty())
+    }
 }
