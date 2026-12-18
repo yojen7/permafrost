@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 
@@ -41,6 +42,8 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
 
     init {
         orientation = VERTICAL
+        // As the layouts that hold a secret field: the label and the error with it (F-093)
+        if (input is SecureEditText) setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)
         input.id = View.generateViewId()
         addView(TextView(context).apply {
             text = label
