@@ -64,7 +64,7 @@ object QrTestImages {
         return Luminance(out, w, h)
     }
 
-    /** [image] turned clockwise by [degrees], as ZXing's AbstractBlackBoxTestCase.rotateImage does. */
+    /** [image] turned clockwise by [degrees], as ZXing's AbstractBlackBoxTestCase.rotateImage did. */
     fun rotate(image: BufferedImage, degrees: Float): BufferedImage {
         if (degrees == 0f) return image
         var original = image

@@ -22,7 +22,8 @@ import java.nio.file.Files
  * decoder no longer reads Kanji or guesses Shift_JIS, and the 14 images of Japanese text in
  * qrcode-2 are out of scope. The baseline's third way, tryHarder (ZXing's TRY_HARDER hint, which
  * MetroVault's scanner used on every frame), went with the hint; it decoded the same images as
- * plain. ZXing's own QRCodeBlackBoxNTestCase run the same images against required counts.
+ * plain. ZXing's own QRCodeBlackBoxNTestCase asked only for a count of these images per set and
+ * rotation, each count the size of the baseline's plain list, so this test stands for them.
  */
 class QrDecoderBlackBoxTest {
 
