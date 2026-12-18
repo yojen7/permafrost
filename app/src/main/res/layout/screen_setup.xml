@@ -210,6 +210,7 @@
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/setup_lock_note"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_5"
