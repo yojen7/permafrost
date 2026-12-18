@@ -33,15 +33,13 @@ package io.github.yojen7.permafrost.core.qr.zxing.common;
  */
 public final class GenericGF {
 
-  public static final GenericGF QR_CODE_FIELD_256 = new GenericGF(0b100011101, 256, 0); // x^8 + x^4 + x^3 + x^2 + 1
+  public static final GenericGF QR_CODE_FIELD_256 = new GenericGF(0b100011101, 256); // x^8 + x^4 + x^3 + x^2 + 1
 
   private final int[] expTable;
   private final int[] logTable;
   private final GenericGFPoly zero;
   private final GenericGFPoly one;
   private final int size;
-  private final int primitive;
-  private final int generatorBase;
 
   /**
    * Create a representation of GF(size) using the given primitive polynomial.
@@ -50,14 +48,9 @@ public final class GenericGF {
    *  the bits of an int, where the least-significant bit represents the constant
    *  coefficient
    * @param size the size of the field
-   * @param b the factor b in the generator polynomial can be 0- or 1-based
-   *  (g(x) = (x+a^b)(x+a^(b+1))...(x+a^(b+2t-1))).
-   *  In most cases it should be 1, but for QR code it is 0.
    */
-  private GenericGF(int primitive, int size, int b) {
-    this.primitive = primitive;
+  private GenericGF(int primitive, int size) {
     this.size = size;
-    this.generatorBase = b;
 
     expTable = new int[size];
     logTable = new int[size];
@@ -149,10 +142,6 @@ public final class GenericGF {
 
   public int getSize() {
     return size;
-  }
-
-  public int getGeneratorBase() {
-    return generatorBase;
   }
 
 }

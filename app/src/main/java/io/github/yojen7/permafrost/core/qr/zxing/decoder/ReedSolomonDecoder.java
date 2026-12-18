@@ -80,7 +80,7 @@ final class ReedSolomonDecoder {
     int[] syndromeCoefficients = new int[twoS];
     boolean noError = true;
     for (int i = 0; i < twoS; i++) {
-      int eval = poly.evaluateAt(field.exp(i + field.getGeneratorBase()));
+      int eval = poly.evaluateAt(field.exp(i));
       syndromeCoefficients[syndromeCoefficients.length - 1 - i] = eval;
       if (eval != 0) {
         noError = false;
@@ -202,9 +202,6 @@ final class ReedSolomonDecoder {
       }
       result[i] = field.multiply(errorEvaluator.evaluateAt(xiInverse),
           field.inverse(denominator));
-      if (field.getGeneratorBase() != 0) {
-        result[i] = field.multiply(result[i], xiInverse);
-      }
     }
     return result;
   }

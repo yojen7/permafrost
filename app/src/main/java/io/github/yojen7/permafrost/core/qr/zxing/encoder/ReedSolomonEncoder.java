@@ -46,7 +46,7 @@ public final class ReedSolomonEncoder {
       GenericGFPoly lastGenerator = cachedGenerators.get(cachedGenerators.size() - 1);
       for (int d = cachedGenerators.size(); d <= degree; d++) {
         GenericGFPoly nextGenerator = lastGenerator.multiply(
-            new GenericGFPoly(field, new int[] { 1, field.exp(d - 1 + field.getGeneratorBase()) }));
+            new GenericGFPoly(field, new int[] { 1, field.exp(d - 1) }));
         cachedGenerators.add(nextGenerator);
         lastGenerator = nextGenerator;
       }
