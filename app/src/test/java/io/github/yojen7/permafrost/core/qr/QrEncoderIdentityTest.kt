@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.core.qr
 
+import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
@@ -17,6 +18,8 @@ import java.util.Base64
  * The payloads: the Sparrow export descriptor and the address QR of the BIP-84 test wallet (the
  * KAT kit's K1, mainnet and testnet), and the BC-UR `crypto-psbt` frames of KAT case kat-06's
  * signed PSBT at the three densities, plus a 3,000-byte PSBT for frames of the larger versions.
+ * (The drawing is made by QRCodeGenerator.fillRow, the row helper that generateQRCode and QrView
+ * scale with too, so this hash is what the address and export QR bitmaps show.)
  * Each is encoded as QRCodeGenerator does (error correction M, UTF-8, a one-module margin, 768 by
  * 768). Each line of resources qr/encoder-golden.txt, recorded on ZXing 3.5.4 imported
  * unmodified, holds a payload's name, its size in modules, the SHA-256 of its modules and of its
@@ -36,8 +39,8 @@ class QrEncoderIdentityTest {
         const val ADDRESS_MAINNET = "bitcoin:bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"
         const val ADDRESS_TESTNET = "bitcoin:tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl"
 
-        // kat-06's signed PSBT, as the app signs it (byte-identical to the kit's, sign_check.py)
-        const val KAT06_SIGNED = "cHNidP8BAHECAAAAAdsUDYv6+bs9WJ68wdTE3q/cicuMdAZyKGbHrbph1a51AQAAAAD9////AnARAQAAAAAAFgAURnX2hWtKMgNN9xKDUZGBiNnaWSWjdAAAAAAAABYAFC80qhzwClOwVaKRoDp9RfCmmItSBMIBAE8BBDWHzwMO9LGvgAAAADyMIDfuTBYh2g00jbURY3CaYi0NKDjd5thBnFH2MBxiA7iOD74/ZGM37ZO8DA87hD/PfSWJ5eyIR1TmQCAnqJC0EHPF2gpUAACAAQAAgAAAAIAAAQBxAgAAAAEpuARN7M26Lx4NpTYE+9yWmky1IaFXQOwU61zQMnu+TAAAAAAA/f///wIMNQAAAAAAABYAFOqz7V9QALB+DTVO1zx+LxAWW5oUoIYBAAAAAAAWABTQxKPvCemXtumeOX5Rj+PkGhGMobCtAQABAR+ghgEAAAAAABYAFNDEo+8J6Ze26Z45flGP4+QaEYyhIgIC56slN7XUnpcDCargbp5J82zhyf671E7I4NHMoLT5wxlIMEUCIQDln+H+aFJp8AAfFNDdd1DWUbFgZYSQosJAjUZJ40fyOgIgXAXqjN9bGZ6UGf8LlaTHt8ZcmvzyfSFVR6LvvoRP7z0BAQMEAQAAACIGAuerJTe11J6XAwmq4G6eSfNs4cn+u9ROyODRzKC0+cMZGHPF2gpUAACAAQAAgAAAAIAAAAAAAAAAAAAAIgIDXUnszVTQCZ5DZ2J3x6bUYl1hHaiKXfSb+VF6d5Gnd6UYc8XaClQAAIABAACAAAAAgAEAAAAAAAAAAA=="
+        // kat-06's signed PSBT as the app signs it now: the KAT kit's bytes, low-R (F-095)
+        val KAT06_SIGNED: String get() = KatKit.case("kat-06").signedPsbt!!
 
         /** Large enough for several frames at every density. Seeded, so identical on every JVM. */
         val LARGE_PSBT = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) +

@@ -62,9 +62,11 @@ class QrView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
         val side = min(width, height)
         if (side <= 0) return
         val total = n + 2 * QRCodeGenerator.MARGIN
-        val multiple = side / total
-        if (multiple >= 1) {
-            val pad = (side - n * multiple) / 2
+        if (side >= total) {
+            // The same scaling as the bitmaps of QRCodeGenerator
+            val scale = QRCodeGenerator.Scale(n, side)
+            val multiple = scale.multiple
+            val pad = scale.padding
             val step = multiple.toFloat()
             for (y in 0 until n) {
                 val row = grid[y]
