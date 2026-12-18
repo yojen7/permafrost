@@ -249,7 +249,7 @@ class PsbtSignerSignatureCheckTest {
                     state.wipe()
                 }
             },
-            releaseRefusal = { WalletSigningService.releaseRefusal(state) },
+            releaseRefusal = { WalletSigningService.releaseRefusal(state.key()) },
         )
         assertTrue("a signature was released: $result", result is Either.Left)
         assertEquals("Failed to access wallet keys. Try reloading the wallet.", (result as Either.Left).value.message)

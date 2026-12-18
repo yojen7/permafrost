@@ -3,7 +3,8 @@ package io.github.yojen7.permafrost.signer.internal
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.data.model.WalletState
+import io.github.yojen7.permafrost.signer.Network
+import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -23,8 +24,8 @@ class WalletSigningService {
         internal fun singleSigScope(derivationPath: String): SingleSigSigningScope =
             SingleSigSigningScope(KeyPath(derivationPath), DerivationPaths.getScriptType(derivationPath))
 
-        internal fun releaseRefusal(walletState: WalletState): SigningRefusal? =
-            if (walletState.isWiped()) SigningRefusal(KEYS_UNAVAILABLE) else null
+        internal fun releaseRefusal(key: WalletKey): SigningRefusal? =
+            if (key.isOpen) null else SigningRefusal(KEYS_UNAVAILABLE)
 
         private const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
     }
@@ -70,33 +71,28 @@ class WalletSigningService {
      * Why [signSingleSig] won't sign [psbtString] for the open wallet, or null when it signs every
      * input: the signing gate (`SigningGate`), asked with the keys and scope signing uses.
      */
-    fun signingRefusal(
-        psbtString: String,
-        walletState: WalletState,
-        isTestnet: Boolean,
-    ): SigningRefusal? {
-        val masterPrivateKey = walletState.getMasterPrivateKey() ?: return SigningRefusal(KEYS_UNAVAILABLE)
-        return PsbtSigner.signingRefusal(psbtString, masterPrivateKey, isTestnet, singleSigScope(walletState.derivationPath))
+    fun signingRefusal(psbtString: String, key: WalletKey): SigningRefusal? {
+        // The key leaves the lock here, as it did; M4 derives under it instead
+        val masterPrivateKey = key.withMaster { it } ?: return SigningRefusal(KEYS_UNAVAILABLE)
+        return PsbtSigner.signingRefusal(
+            psbtString, masterPrivateKey, key.network == Network.TESTNET, singleSigScope(key.accountPath.toString())
+        )
     }
 
     /**
      * Signs a PSBT for the open wallet: every input, each a coin of the wallet ([SingleSigSigningScope]),
      * or none, with the reason.
      */
-    fun signSingleSig(
-        psbtString: String,
-        walletState: WalletState,
-        isTestnet: Boolean,
-    ): SigningResult {
-        val masterPrivateKey = walletState.getMasterPrivateKey()
+    fun signSingleSig(psbtString: String, key: WalletKey): SigningResult {
+        val masterPrivateKey = key.withMaster { it }
             ?: return SigningResult.Failure(SigningError.KEY_DERIVATION_FAILED, KEYS_UNAVAILABLE)
 
         val signingResult = PsbtSigner.signPsbt(
             psbtString,
             masterPrivateKey,
-            isTestnet,
-            scope = singleSigScope(walletState.derivationPath),
-            releaseRefusal = { releaseRefusal(walletState) },
+            key.network == Network.TESTNET,
+            scope = singleSigScope(key.accountPath.toString()),
+            releaseRefusal = { releaseRefusal(key) },
         )
 
         return when (signingResult) {

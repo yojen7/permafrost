@@ -325,7 +325,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
         val state = getActiveWalletState()
             ?: return PsbtSigningResult.Failure(WalletSigningService.SigningError.WALLET_NOT_LOADED, WALLET_NOT_LOADED)
-        return when (val result = signingService.signSingleSig(psbtString, state, isActiveWalletTestnet())) {
+        return when (val result = signingService.signSingleSig(psbtString, state.key())) {
             is WalletSigningService.SigningResult.Success -> PsbtSigningResult.Success(result.signedPsbt)
             is WalletSigningService.SigningResult.Failure ->
                 PsbtSigningResult.Failure(result.error, result.message, result.refusals)
@@ -339,7 +339,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
      */
     fun signingRefusal(psbtString: String): SigningRefusal? {
         val state = getActiveWalletState() ?: return SigningRefusal(WALLET_NOT_LOADED)
-        return signingService.signingRefusal(psbtString, state, isActiveWalletTestnet())
+        return signingService.signingRefusal(psbtString, state.key())
     }
 
     fun getPsbtDetails(psbtString: String): PsbtDetails? =

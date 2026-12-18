@@ -355,7 +355,7 @@ class EquivalenceCorpusRefusalTest {
                 val res = PsbtSigner.signParsedPsbt(
                     kat06Base(), state.getMasterPrivateKey()!!, true, Kat06.scope,
                     signInput = { u, k, idx -> u.sign(k, idx).also { state.wipe() } },
-                    releaseRefusal = { WalletSigningService.releaseRefusal(state) },
+                    releaseRefusal = { WalletSigningService.releaseRefusal(state.key()) },
                 )
                 (res as Either.Left).value
             }
