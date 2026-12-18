@@ -278,6 +278,18 @@ val bitcoinKmpTestsNotBuilt = providers.fileContents(layout.projectDirectory.fil
 }
 tasks.withType<Test>().configureEach {
     dependsOn(buildSecp256k1Host)
+    // Inventory tests walk the checkout, including files that never enter a source set.
+    // Snapshot the directories so new and removed paths invalidate a cached result too.
+    inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.layout.projectDirectory.dir("buildSrc/src")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files("build.gradle.kts", "proguard-rules.pro", "toolchain-digests.sha256")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(rootProject.files(
+        ".gitattributes", ".gitignore", "LICENSE-MIT-libsecp256k1.txt", "settings.gradle.kts",
+        "gradle.properties", "gradle/gradle-daemon-jvm.properties", "gradle/verification-metadata.xml",
+    )).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(secp256k1HostDir.map { it.file("libsecp256k1-jni.so") })
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
     systemProperty("java.library.path", secp256k1HostDir.get().asFile.absolutePath)
     // bitcoin-kmp's own tests (src/test/java/io/github/yojen7/permafrost/btc) read their vectors from here, as
     // in bitcoin-kmp's build.gradle.kts.
