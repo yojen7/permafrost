@@ -9,21 +9,20 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.MnemonicCode
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The export QR's UR, in both formats ([ExportFormat]), for the KAT kit's wallet K1 (the BIP-39 test
+ * The export QR's UR ([ExportFormat]), for the KAT kit's wallet K1 (the BIP-39 test
  * mnemonic, no passphrase).
  *
  * The pinned CBOR and UR strings of mainnet account 0 are the worked example of
  * `a review hand-off`, question 5 (the audit worktree): written there by
- * other software, from BCR-2020-007, BCR-2020-010 and BCR-2023-010, and checked against BCR-2020-010's
+ * other software, from BCR-2020-007 and BCR-2020-010, and checked against BCR-2020-010's
  * test vector 4. The testnet strings were made the same way by a third implementation (a
- * standard-library script that reads the kit's tpub), which also gives the two mainnet ones. No
+ * standard-library script that reads the kit's tpub), which also gives the mainnet one. No
  * Sparrow has read any of them yet.
  */
 class AccountExportTest {
@@ -39,7 +38,7 @@ class AccountExportTest {
     private fun cbor(format: ExportFormat, path: String, testnet: Boolean = false) =
         hex(AccountExport.cbor(format, fingerprint, account(path), testnet))
 
-    /** The hdkey map both formats hold, written out with the tag numbers of one: [tags] is 303, 304, 305 as hex. */
+    /** The hdkey map, written out with its tag numbers: [tags] is 303, 304, 305 as hex. */
     private fun hdKey(path: String, coin: Int, account: String, network: Int, tags: List<String>): String {
         val key = account(path)
         val (hdKeyTag, keyPathTag, coinInfoTag) = tags
@@ -53,7 +52,6 @@ class AccountExportTest {
     }
 
     private val oldTags = listOf("012f", "0130", "0131")
-    private val newTags = listOf("9d6f", "9d70", "9d71")
 
     // ==================== crypto-output, the default ====================
 
@@ -103,46 +101,6 @@ class AccountExportTest {
         assertEquals("d90194" + hdKey("m/84'/0'/99'", 0, "1863", 0, oldTags), cbor(ExportFormat.CRYPTO_OUTPUT, "m/84'/0'/99'"))
     }
 
-    // ==================== output-descriptor, the other format ====================
-
-    @Test
-    fun theOutputDescriptorOfMainnetAccount0IsTheWorkedExampleByteForByte() {
-        val pinned = "a2016877706b68284030290281d99d6fa603582102707a62fdacc26ea9b63b1c197906f56ee0180d0bcf1966e1a2da34f5f3" +
-            "a09a9b0458204a53a0ab21b9dc95869c4e92a161194e03c0ef3ff5014ac692f433c4765490fc05d99d71a20100020006d99d70a3" +
-            "01861854f500f500f5021a73c5da0a030307d99d70a101838400f401f480f4081a7ef32bdb"
-        assertEquals(139, pinned.length / 2)
-        assertEquals(pinned, cbor(ExportFormat.OUTPUT_DESCRIPTOR, "m/84'/0'/0'"))
-        // {1: "wpkh(@0)", 2: [the same hdkey, under the newer tag numbers]}
-        val source = "68" + hex("wpkh(@0)".toByteArray())
-        assertEquals("a2" + "01" + source + "02" + "81" + hdKey("m/84'/0'/0'", 0, "00", 0, newTags), pinned)
-    }
-
-    @Test
-    fun theOutputDescriptorUrReadsBackAsItsCbor() {
-        for ((path, testnet) in listOf("m/84'/0'/0'" to false, "m/84'/1'/0'" to true, "m/84'/0'/7'" to false)) {
-            val ur = AccountExport.ur(ExportFormat.OUTPUT_DESCRIPTOR, fingerprint, account(path), testnet)
-            val read = (UrDecoder().receive(ur) as UrDecoder.Result.Complete).ur
-            assertEquals("output-descriptor", read.type)
-            assertArrayEquals(path, AccountExport.cbor(ExportFormat.OUTPUT_DESCRIPTOR, fingerprint, account(path), testnet), read.cbor)
-        }
-        assertEquals(
-            OUTPUT_DESCRIPTOR_UR,
-            AccountExport.ur(ExportFormat.OUTPUT_DESCRIPTOR, fingerprint, account("m/84'/0'/0'"), testnet = false)
-        )
-    }
-
-    // ==================== both ====================
-
-    @Test
-    fun theTwoFormatsHoldTheSameKeyButForTheTagNumbers() {
-        for (path in listOf("m/84'/0'/0'", "m/84'/1'/3'")) {
-            val testnet = path.startsWith("m/84'/1'")
-            val old = hex(AccountExport.hdKey(ExportFormat.CRYPTO_OUTPUT, fingerprint, account(path), testnet))
-            val new = hex(AccountExport.hdKey(ExportFormat.OUTPUT_DESCRIPTOR, fingerprint, account(path), testnet))
-            assertEquals(path, old, new.replace("d99d70", "d90130").replace("d99d71", "d90131"))
-        }
-    }
-
     @Test
     fun theUpperCaseUrTheQrShowsReadsBackToo() {
         for (format in ExportFormat.entries) {
@@ -185,10 +143,5 @@ class AccountExportTest {
         const val TESTNET_UR = "ur:crypto-output/taadmwtaaddlolaxhdclaxromnbsrnfhieiaemwemurfbnbsfrlrfhtkkidaldvwwploflghvafzcxdi" +
             "pdmhqzaahdcxfnlkcxemwygscmcltnbteelgrebyiajonyiddpbtdeetutvatpfpnsgyyndyceidahtaadehoeadaeaoadamtaaddyotadlncs" +
             "ghykadykaeykaocyjksktnbkaxaxattaaddyoyadlslraewkadwklawkaycybawkpapefhvolarn"
-
-        /** K1, mainnet account 0, as `ur:output-descriptor`. */
-        const val OUTPUT_DESCRIPTOR_UR = "ur:output-descriptor/oeadisktjojeisdefzdydtaolytantjlolaxhdclaojoknidzcpssajtptrpfrcecfkk" +
-            "amykjtvtcsbtbdtkcfiyvyoetneeykwfnbnyndaahdcxgegunbpyclrhuomdlnnsglmooyhscfglaxrtwsfhykadgeswmowkeosskoghmhztah" +
-            "tantjsoeadaeaoaeamtantjootadlncsghykaeykaeykaocyjksktnbkaxaxattantjooyadlslraewkadwklawkaycykbwfdnuycawfbwkn"
     }
 }

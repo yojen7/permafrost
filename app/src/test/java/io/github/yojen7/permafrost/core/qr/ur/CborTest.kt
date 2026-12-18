@@ -40,7 +40,6 @@ class CborTest {
         fun hex(cbor: ByteArray) = TestUtils.bytesToHex(cbor)
         assertEquals("f4f5", hex(Cbor.bool(false) + Cbor.bool(true)))
         assertEquals("17181818ff1901001a00010000", hex(Cbor.unsigned(23) + Cbor.unsigned(24) + Cbor.unsigned(255) + Cbor.unsigned(256) + Cbor.unsigned(65536)))
-        assertEquals("6877706b6828403029", hex(Cbor.text("wpkh(@0)")))
         assertEquals("80", hex(Cbor.array()))
         assertEquals("820180", hex(Cbor.array(Cbor.unsigned(1), Cbor.array())))
         assertEquals("a201f40341ff", hex(Cbor.map(1L to Cbor.bool(false), 3L to Cbor.byteString(byteArrayOf(-1)))))
