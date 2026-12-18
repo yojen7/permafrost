@@ -105,6 +105,12 @@ internal object KeystoreHmacKey {
             else ks.containsAlias(PAIR[active])) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
     }
 
+    fun otherKeyPresent(active: Int?): Boolean {
+        val ks = keyStore()
+        val others = if (active == null) PAIR else listOf(ALIAS, LEGACY) + PAIR.filterIndexed { i, _ -> i != active }
+        return others.any { ks.containsAlias(it) }
+    }
+
     fun counterTag(header: ByteArray, active: Int? = null): ByteArray? {
         val ks = keyStore()
         // The credential key's alias, never a file byte, decides whether a tag is required.

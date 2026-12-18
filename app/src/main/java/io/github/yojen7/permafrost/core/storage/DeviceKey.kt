@@ -54,6 +54,13 @@ interface DeviceKey {
     fun state(): State
 
     /**
+     * Whether a credential key other than the selected one is there: the other alias of a pair, or
+     * any pair key when a legacy key is selected, or a legacy key when a pair key is. Lets a header
+     * byte that names a missing key be told from a lost key (L-6).
+     */
+    fun otherKeyPresent(): Boolean = false
+
+    /**
      * Creates the key, replacing any earlier one. Leaves no key behind when it fails.
      * @throws KeyRefusedException when the secure element will not hold it
      */

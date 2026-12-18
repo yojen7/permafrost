@@ -180,11 +180,21 @@ class Vault(
         // Only a successful read with a bad format or tag permits destructive recovery.
         return storageAttempt {
             commits.selectKey()
-            if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
+            if (deviceKey.state() != DeviceKey.State.PRESENT)
+                return if (editedAlias()) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT) else Status.KeyLost
             if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             else Status.Ready
         }.getOrDefault(Status.Ready)
     }
+
+    /**
+     * L-6: the key is chosen from a header byte read before the header's tag is checked. With no key
+     * under the alias it names while another credential key is there, the tag decides: a header that
+     * doesn't authenticate was edited (the alias bit flipped, the version set back to 1), and the
+     * vault is damaged, not its key lost. A header that does is a key that is gone.
+     */
+    private fun editedAlias(): Boolean =
+        deviceKey.otherKeyPresent() && commits.read() == VaultCommits.Read.Damaged
 
     /** Called only after the damaged-file confirmation. A recovered or newly opened vault stays. */
     internal suspend fun startOverDamaged(): Boolean = gate.withLock {
@@ -349,7 +359,9 @@ class Vault(
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
         val state = storageAttempt { commits.selectKey(); deviceKey.state() }.getOrElse { return UnlockResult.Failed }
-        if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
+        // An edited alias byte reads as a damaged vault, which the status then shows (L-6)
+        if (state != DeviceKey.State.PRESENT)
+            return if (storageAttempt { editedAlias() }.getOrDefault(true)) UnlockResult.Failed else UnlockResult.KeyLost
         val header = commits.current() ?: return UnlockResult.Failed
         // A crash after reserving the last guess must never buy another one.
         if (header.failures >= MAX_FAILURES) return wipeResult()

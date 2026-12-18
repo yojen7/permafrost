@@ -45,6 +45,8 @@ class StrongBoxDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Al
 
     override fun state(): DeviceKey.State = KeystoreHmacKey.state(active)
 
+    override fun otherKeyPresent(): Boolean = KeystoreHmacKey.otherKeyPresent(active)
+
     override fun create() {
         select(null)
         KeystoreHmacKey.delete()

@@ -157,6 +157,45 @@ class DuressReplacementTest {
         assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
     }
 
+    /** L-6: the key is chosen from a header byte read before the tag is checked. */
+    @Test
+    fun `an edited alias byte reads as a damaged vault, never as a lost key`() = runBlocking {
+        // The version byte set back to 1 names the legacy key, which a v3 device doesn't have
+        val t = ready()
+        val bytes = t.bytes()
+        bytes[4] = 1
+        t.file.writeBytes(bytes)
+        assertEquals(Vault.Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+        t.resetCounts()
+        assertEquals(Vault.UnlockResult.Failed, t.vault.unlock(MAIN, t.sessions.generation()))
+        assertEquals(0, t.prompt.shown)
+        assertFalse("the lost-key screen's Start over", t.vault.startOver())
+        assertTrue(t.file.isFile)
+        assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
+
+        // A replacement whose spare the secure element refused holds one credential key: the
+        // alias bit flipped names the missing one
+        val r = ready()
+        r.key.refuseSpare = true
+        assertTrue(r.vault.unlock(DURESS, r.sessions.generation()) is Vault.UnlockResult.Opened)
+        r.sessions.close()
+        val replaced = r.bytes()
+        replaced[4] = (replaced[4].toInt() xor 0x80).toByte()
+        r.file.writeBytes(replaced)
+        assertEquals(Vault.Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), r.vault.status())
+        r.resetCounts()
+        assertEquals(Vault.UnlockResult.Failed, r.vault.unlock(DURESS, r.sessions.generation()))
+        assertEquals(0, r.prompt.shown)
+        assertFalse(r.vault.startOver())
+        assertTrue(r.file.isFile)
+
+        // A key that is really gone, under an authentic header, is still a lost key
+        val l = ready()
+        l.key.lose()
+        assertEquals(Vault.Status.KeyLost, l.vault.status())
+        assertEquals(Vault.UnlockResult.KeyLost, l.vault.unlock(MAIN, l.sessions.generation()))
+    }
+
     @Test
     fun `failed replacement writes silently fall back without resurrecting the old key`() = runBlocking {
         for (failure in listOf("before rename", "directory sync")) {

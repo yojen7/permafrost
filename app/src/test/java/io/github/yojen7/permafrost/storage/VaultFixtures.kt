@@ -135,6 +135,10 @@ class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
 
     override fun unavailable() = unavailable
 
+    override fun otherKeyPresent(): Boolean = active.let { a ->
+        if (a == null) pair.any { it != null } else legacyKey != null || pair[1 - a] != null
+    }
+
     override fun state(): DeviceKey.State {
         onState?.invoke()
         return when {
