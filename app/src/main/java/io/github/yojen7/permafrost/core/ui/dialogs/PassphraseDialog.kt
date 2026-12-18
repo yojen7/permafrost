@@ -17,6 +17,7 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
+import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
 
 /**
@@ -57,6 +58,7 @@ class PassphraseDialog(
         setTitle(R.string.enter_passphrase)
         setMessage(context.getString(R.string.for_wallet, prompt.label))
         body.findViewById<TextView>(R.id.passphrase_refusal).show(prompt.error)
+        body.findViewById<View>(R.id.passphrase_input_warning).showInputWarning()
         field.kind = SecureInputKind.PASSPHRASE
         field.revealable = true
         setBody(body)

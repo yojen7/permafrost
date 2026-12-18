@@ -22,7 +22,7 @@ import org.junit.rules.TemporaryFolder
  * no file behind it; setup asks once per password. VaultTest and the rest run the v3 format every
  * setup now writes; these are the tests whose answer differs, kept here on the legacy key. The v1
  * and v2 golden vectors (VaultCryptoTest), the equivalence corpus and the legacy cases of
- * DuressReplacementTest and DuressInputEnvironmentTest also run on it.
+ * DuressReplacementTest also run on it.
  */
 class LegacyVaultTest {
 

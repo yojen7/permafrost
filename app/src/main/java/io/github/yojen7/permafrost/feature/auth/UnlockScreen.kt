@@ -9,6 +9,7 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -28,6 +29,7 @@ class UnlockScreen(
 
     private val scope = screenScope()
     private val model = AuthViewModel(activity, scope, ::onEvent)
+    private var inputWarning: View? = null
 
     private fun onEvent(event: AuthEvent) = when (event) {
         AuthEvent.UnlockSuccess -> onUnlockSuccess()
@@ -54,7 +56,7 @@ class UnlockScreen(
         val busy = page.findViewById<View>(R.id.unlock_busy)
         val error = page.findViewById<TextView>(R.id.unlock_error)
         page.findViewById<TextView>(R.id.unlock_warning).text = context.getString(R.string.unlock_warning, Vault.MAX_FAILURES)
-        val inputWarning = page.findViewById<TextView>(R.id.unlock_input_warning)
+        inputWarning = page.findViewById<View>(R.id.unlock_input_warning).also { it.showInputWarning() }
         val recover = page.findViewById<Button>(R.id.unlock_delete).apply {
             setOnClickListener {
                 if (model.unlockState.value.confirmDelete) model.deleteDamagedWalletConfirmed()
@@ -69,7 +71,6 @@ class UnlockScreen(
                 form.visibility = if (state.isAuthenticating) View.GONE else View.VISIBLE
                 busy.visibility = if (state.isAuthenticating) View.VISIBLE else View.GONE
                 error.showMessage(state.errorMessage)
-                inputWarning.visibility = if (state.inputWarning) View.VISIBLE else View.GONE
                 password.visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 page.findViewById<View>(R.id.unlock_button).visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 recover.visibility = if (state.walletDamaged) View.VISIBLE else View.GONE
@@ -86,7 +87,7 @@ class UnlockScreen(
      * by Home brings this screen up in the background, and the dialog must not pull the app forward.
      */
     override fun onResume() {
-        model.refreshInputEnvironmentWarning()
+        inputWarning?.showInputWarning()
         activity.askForCamera(model)
     }
 

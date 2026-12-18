@@ -11,16 +11,7 @@ import java.io.File
  * goes, so an instance still held (the settings repository's) reads empty rather than its old
  * values, and a later write does not bring them back.
  */
-class AndroidAppData internal constructor(
-    private val context: Context,
-    private val inputEnvironment: InputEnvironmentBaseline,
-) : AppData {
-    constructor(context: Context) : this(context, InputEnvironmentBaseline.from(context))
-
-    override fun recordInputEnvironment() {
-        inputEnvironment.record()
-    }
-
+class AndroidAppData(private val context: Context) : AppData {
     override fun wipe() {
         val prefs = File(context.dataDir, "shared_prefs")
         var complete = true

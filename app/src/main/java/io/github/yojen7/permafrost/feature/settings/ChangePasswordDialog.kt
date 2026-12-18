@@ -18,6 +18,7 @@ import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.feature.auth.MIN_PASSWORD_LENGTH
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.feature.auth.onDone
@@ -125,6 +126,7 @@ class ChangePasswordDialog(
         setTitle(R.string.change_password)
         // Always visible, whichever passwords were set up and whichever vault is open
         setMessage(context.getString(R.string.password_reuse_warning))
+        body.findViewById<View>(R.id.change_input_warning).showInputWarning()
         setBody(ScrollView(context).apply { addView(body) })
         setNegative()
         setPositive(context.getString(R.string.change), onClick = ::submit)

@@ -11,7 +11,6 @@ import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.State
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
-import io.github.yojen7.permafrost.core.storage.InputEnvironmentBaseline
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.storage.Vault.SetupResult
 import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
@@ -69,26 +68,14 @@ class AuthViewModel internal constructor(
     private val vault: Vault,
     private val loadWallets: suspend () -> Boolean,
     private val scope: Scope,
-    private val inputEnvironment: InputEnvironmentBaseline?,
     private val onEvent: (AuthEvent) -> Unit,
 ) {
-    internal constructor(
-        vault: Vault,
-        loadWallets: suspend () -> Boolean,
-        scope: Scope,
-        onEvent: (AuthEvent) -> Unit,
-    ) : this(vault, loadWallets, scope, null, onEvent)
-
     constructor(context: Context, scope: Scope, onEvent: (AuthEvent) -> Unit) : this(
         AppVault.get(context),
         Wallet.getInstance(context.applicationContext)::loadWalletList,
         scope,
-        InputEnvironmentBaseline.from(context),
         onEvent,
     )
-
-    private val setupInputSnapshot = inputEnvironment?.capture()
-    private var inputCheck: io.github.yojen7.permafrost.core.run.Job? = null
 
     // ========== UI State ==========
 
@@ -97,8 +84,6 @@ class AuthViewModel internal constructor(
         val isAuthenticating: Boolean = false,
         val walletDamaged: Boolean = false,
         val confirmDelete: Boolean = false,
-        /** The keyboard or accessibility services changed, or could not be verified. */
-        val inputWarning: Boolean = false,
     )
 
     /** Setup: a warning to confirm, then the passwords. */
@@ -112,21 +97,10 @@ class AuthViewModel internal constructor(
         val isProcessing: Boolean = false
     )
 
-    private val _unlockState = State(UnlockUiState(
-        inputWarning = inputEnvironment != null))
+    private val _unlockState = State(UnlockUiState())
     val unlockState: ReadState<UnlockUiState> = _unlockState
     private var damagedSession: VaultSession? = null
     private var recoveryJob: io.github.yojen7.permafrost.core.run.Job? = null
-
-    fun refreshInputEnvironmentWarning() {
-        val baseline = inputEnvironment ?: return
-        inputCheck?.cancel()
-        _unlockState.update { it.copy(inputWarning = true) }
-        inputCheck = scope.launch {
-            val changed = withContext(Dispatch.background) { baseline.changed() }
-            _unlockState.update { it.copy(inputWarning = changed) }
-        }
-    }
 
     fun requestDamagedWalletDeletion() {
         if (_unlockState.value.walletDamaged) _unlockState.update { it.copy(confirmDelete = true) }
@@ -391,8 +365,6 @@ class AuthViewModel internal constructor(
             val result = withContext(Dispatch.background) {
                 vault.setUp(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }, generation).also { r ->
                     if (r is SetupResult.Done) opened.set(r.session)
-                    if (r is SetupResult.Done || r == SetupResult.Interrupted)
-                        inputEnvironment?.record(setupInputSnapshot)
                 }
             }
             val message = when (result) {
