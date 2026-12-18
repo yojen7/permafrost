@@ -42,12 +42,6 @@ internal fun authPage(context: Context, content: Int): View {
 /** The scope of a screen's own work, on the main thread; the screen cancels it as it is removed. */
 internal fun screenScope() = Scope(Dispatch.mainImmediate)
 
-/** Shows [message] in this view, or hides the view when there is none. */
-internal fun TextView.showMessage(message: String) {
-    text = message
-    visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
-}
-
 /**
  * Calls [typed] after every change that leaves text in the field. A change that empties it does
  * not count: that is also what wiping the field looks like, and neither does what a wipe writes

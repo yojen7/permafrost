@@ -179,3 +179,9 @@ internal fun EditText.afterTextChanged(changed: (Editable) -> Unit) = addTextCha
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
     override fun afterTextChanged(s: Editable) = changed(s)
 })
+
+/** Shows [message] in this view, or hides the view when there is none. */
+internal fun TextView.showMessage(message: CharSequence?) {
+    text = message
+    visibility = if (message.isNullOrEmpty()) View.GONE else View.VISIBLE
+}

@@ -15,11 +15,11 @@ import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.feature.auth.onDone
 import io.github.yojen7.permafrost.feature.auth.screenScope
-import io.github.yojen7.permafrost.feature.auth.showMessage
 import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletViewModel.UiState
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -149,7 +149,7 @@ class ImportWalletScreen(
 
             usePassphrase.isChecked = state.useBip39Passphrase
             passphraseFields.visibility = if (state.useBip39Passphrase) View.VISIBLE else View.GONE
-            problem.showMessage(state.passphraseProblem ?: "")
+            problem.showMessage(state.passphraseProblem)
             fingerprint.showMessage(
                 if (state.realtimeFingerprint.isEmpty()) ""
                 else String.format(Locale.US, context.getString(R.string.import_fingerprint), state.realtimeFingerprint)

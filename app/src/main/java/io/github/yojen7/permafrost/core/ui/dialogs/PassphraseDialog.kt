@@ -17,6 +17,7 @@ import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
 
 /**
@@ -56,7 +57,7 @@ class PassphraseDialog(
     init {
         setTitle(R.string.enter_passphrase)
         setMessage(context.getString(R.string.for_wallet, prompt.label))
-        body.findViewById<TextView>(R.id.passphrase_refusal).show(prompt.error)
+        body.findViewById<TextView>(R.id.passphrase_refusal).showMessage(prompt.error)
         body.findViewById<View>(R.id.passphrase_input_warning).showInputWarning()
         field.kind = SecureInputKind.PASSPHRASE
         field.revealable = true
@@ -90,14 +91,14 @@ class PassphraseDialog(
         positive.isEnabled = false
         fingerprintRow.visibility = View.INVISIBLE
         fingerprint.text = null
-        problem.show(null)
+        problem.showMessage(null)
         pending = scope.launch {
             delay(150)
             val chars = field.chars()
             var kept = false
             try {
                 val refused = SeedTextRules.passphraseProblem(chars)
-                problem.show(refused)
+                problem.showMessage(refused)
                 val gives = if (refused == null) withContext(Dispatch.background) { state.fingerprint(prompt, chars) } else null
                 fingerprint.text = gives?.uppercase()
                 fingerprintRow.visibility = if (gives != null && chars.isNotEmpty()) View.VISIBLE else View.INVISIBLE
@@ -130,10 +131,5 @@ class PassphraseDialog(
         scope.cancel()
         forget()
         super.onStop()
-    }
-
-    private fun TextView.show(message: String?) {
-        text = message
-        visibility = if (message == null) View.GONE else View.VISIBLE
     }
 }

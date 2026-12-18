@@ -15,6 +15,7 @@ import io.github.yojen7.permafrost.core.run.LatestSlot
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.Work
 import io.github.yojen7.permafrost.core.run.withContext
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import java.util.Locale
@@ -83,8 +84,7 @@ class ScannerHost(
 
     /** Says under the camera why the last scan wasn't taken; nothing for an empty [message]. */
     fun showError(message: String) {
-        error.text = message
-        error.visibility = if (message.isEmpty()) GONE else VISIBLE
+        error.showMessage(message)
     }
 
     /** Starts the camera and a new scan, in [scope], which is on the main thread. */

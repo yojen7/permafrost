@@ -10,6 +10,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 
 /**
  * The body of a dialog that asks for one thing: [label] over [input], and under it what is wrong
@@ -28,8 +29,7 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
     var error: CharSequence?
         get() = errorView.text
         set(value) {
-            errorView.text = value
-            errorView.visibility = if (value.isNullOrEmpty()) GONE else VISIBLE
+            errorView.showMessage(value)
         }
 
     var busy: Boolean = false

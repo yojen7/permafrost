@@ -18,6 +18,7 @@ import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.QrView
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
 import java.util.Locale
 
@@ -93,8 +94,7 @@ class SignedView(
      * QR is drawn, so the control and the QR never disagree.
      */
     fun update(signed: Stage.Signed, drawn: QRDensity) {
-        error.text = signed.error
-        error.visibility = if (signed.error.isEmpty()) GONE else VISIBLE
+        error.showMessage(signed.error)
         // The ring takes the QR's place while it is drawn at another density
         drawing.visibility = if (signed.isDrawingQr) VISIBLE else GONE
         code.visibility = if (signed.isDrawingQr) INVISIBLE else VISIBLE
