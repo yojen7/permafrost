@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.equivalence
 
+import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.bitcoin.Kat06
 import io.github.yojen7.permafrost.bitcoin.KatKit
@@ -237,7 +238,7 @@ class EquivalenceCorpusParsingReviewTest {
     ): String {
         val details = checkNotNull(PsbtAnalyzer.getPsbtDetails(psbt, isTestnet)) { id }
         val scope = WalletSigningService.singleSigScope(accountPath)
-        val ownership = PsbtOutputClassifier.classify(psbt, master, scope)
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), scope)!!
         val outRows = details.outputs.zip(ownership) { o, own -> OutputWithType.of(o, own) }
         val sending = sendingTotal(details, outRows)
         val selfSend = isSelfSend(details, sending)

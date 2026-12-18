@@ -169,7 +169,7 @@ class PsbtOutputClassifierTest {
             Script.pay2wpkh(ourKey(1, 4)) to changeClaim,   // our real change
         )
 
-        val result = PsbtOutputClassifier.classify(parsed, master, scope)
+        val result = PsbtOutputClassifier.classify(parsed, walletKey(master), scope)!!
 
         assertEquals(
             listOf(
@@ -191,7 +191,7 @@ class PsbtOutputClassifierTest {
             Script.pay2wpkh(ourKey(1, far)) to farClaim,
         )
 
-        val result = PsbtOutputClassifier.classify(parsed, master, scope)
+        val result = PsbtOutputClassifier.classify(parsed, walletKey(master), scope)!!
 
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }

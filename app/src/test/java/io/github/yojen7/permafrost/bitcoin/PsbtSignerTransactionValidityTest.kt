@@ -76,7 +76,7 @@ class PsbtSignerTransactionValidityTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     private fun refusalsWithNothingSigned(result: Either<SigningRefusal, Psbt>): List<InputSigningRefusal> {
@@ -147,7 +147,7 @@ class PsbtSignerTransactionValidityTest {
         )
         for ((label, psbt) in refused) {
             val derived = ArrayList<PrivateKey>()
-            val result = SigningGate.check(psbt, master, isTestnet = false, scope = scope) { derived += it }
+            val result = SigningGate.check(psbt, walletKey(master, false), scope = scope) { derived += it }
             assertTrue("$label: $result", result is Either.Left)
             assertEquals(label, psbt.inputs.size, derived.size)
             assertTrue(label, derived.all { key -> key.value.toByteArray().all { it == 0.toByte() } })

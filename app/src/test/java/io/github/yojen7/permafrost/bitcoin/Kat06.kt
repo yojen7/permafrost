@@ -86,10 +86,10 @@ internal object Kat06 {
     fun falseChangeClaim(): Psbt = withOutput(1, Script.pay2wpkh(stranger), claim(key(1, 0), 1, 0))
 
     /** The signing gate, as the review asks it for the testnet wallet of the test mnemonic. */
-    fun gate(psbt: Psbt): SigningRefusal? = SigningGate.check(psbt, master, true, scope).left
+    fun gate(psbt: Psbt): SigningRefusal? = SigningGate.check(psbt, walletKey(master, true), scope).left
 
     /** What the signer does with [psbt] for that wallet. */
-    fun sign(psbt: Psbt): Either<SigningRefusal, Psbt> = PsbtSigner.signParsedPsbt(psbt, master, isTestnet = true, scope = scope)
+    fun sign(psbt: Psbt): Either<SigningRefusal, Psbt> = PsbtSigner.signParsedPsbt(psbt, walletKey(master, true), scope = scope)
 
     /**
      * The review's rows for [psbt], as the view model builds them: `Wallet.classifyPsbtOutputs`'s
@@ -98,7 +98,7 @@ internal object Kat06 {
      */
     fun review(psbt: Psbt): List<OutputWithType> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = true)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, master, scope)
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), scope)!!
         return details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
     }
 }

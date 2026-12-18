@@ -54,7 +54,7 @@ class KatKnownAnswerTest {
     private fun sign(case: KatKit.Case, accountPath: String): Either<SigningRefusal, Psbt> {
         val wallet = KatKit.wallet(case.wallet)
         return PsbtSigner.signParsedPsbt(
-            psbt(case.unsignedPsbt), master(wallet), isTestnet = accountPath == testnet,
+            psbt(case.unsignedPsbt), walletKey(master(wallet), accountPath == testnet),
             scope = WalletSigningService.singleSigScope(accountPath),
         )
     }
@@ -102,7 +102,7 @@ class KatKnownAnswerTest {
     fun theTestnetWalletSignsItsCasesWithTheKitsBytes() {
         for (case in KatKit.cases.filter { it.id in setOf("kat-01", "kat-02", "kat-06", "kat-07") }) {
             val wallet = KatKit.wallet(case.wallet)
-            assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), master(wallet), true, WalletSigningService.singleSigScope(testnet)).left)
+            assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), walletKey(master(wallet), true), WalletSigningService.singleSigScope(testnet)).left)
             val signed = (sign(case, testnet) as Either.Right).value
             assertEquals(case.id, case.signedPsbt, written(signed))
         }

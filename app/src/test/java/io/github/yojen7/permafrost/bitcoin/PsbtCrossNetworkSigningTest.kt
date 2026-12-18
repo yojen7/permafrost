@@ -80,13 +80,13 @@ class PsbtCrossNetworkSigningTest {
     }
 
     private fun sign(psbt: Psbt, accountPath: String, isTestnet: Boolean) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = isTestnet, scope = SingleSigSigningScope(KeyPath(accountPath), ScriptType.P2WPKH),
+        psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(KeyPath(accountPath), ScriptType.P2WPKH),
     )
 
     private fun signatureCount(psbt: Psbt, accountPath: String, scriptType: ScriptType, isTestnet: Boolean): Int {
         val path = KeyPath(accountPath)
         val result = PsbtSigner.signParsedPsbt(
-            psbt, master, isTestnet = isTestnet, scope = SingleSigSigningScope(path, scriptType),
+            psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(path, scriptType),
         )
         return when (result) {
             is Either.Left -> 0

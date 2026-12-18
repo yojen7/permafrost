@@ -102,8 +102,8 @@ class OutputAddressRuleTest {
 
         /** The refusal at review and at signing, which must be the same; null when both sign. */
         fun refusal(psbt: Psbt): SigningRefusal? {
-            val atReview = SigningGate.check(psbt, master, isTestnet, scope).left
-            val signed = PsbtSigner.signParsedPsbt(psbt, master, isTestnet = isTestnet, scope = scope)
+            val atReview = SigningGate.check(psbt, walletKey(master, isTestnet), scope).left
+            val signed = PsbtSigner.signParsedPsbt(psbt, walletKey(master, isTestnet), scope = scope)
             if (atReview == null) {
                 assertTrue("$name: the review offers Sign, so the signer signs: $signed", signed is Either.Right)
                 assertEquals(name, 1, (signed as Either.Right).value.inputs[0].partialSigs.size)

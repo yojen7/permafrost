@@ -81,7 +81,7 @@ class PsbtSignerSignatureCheckTest {
     }
 
     private fun signKat06(signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>) =
-        PsbtSigner.signParsedPsbt(Kat06.psbt, Kat06.master, isTestnet = true, scope = Kat06.scope, signInput = signer)
+        PsbtSigner.signParsedPsbt(Kat06.psbt, walletKey(Kat06.master, true), scope = Kat06.scope, signInput = signer)
 
     private fun assertNothingReleased(label: String, result: Either<SigningRefusal, Psbt>, inputs: List<Int> = listOf(0)) {
         assertTrue("$label: a signature was released: $result", result is Either.Left)
@@ -240,8 +240,7 @@ class PsbtSignerSignatureCheckTest {
         val produced = ArrayList<ByteVector>()
         val result = PsbtSigner.signParsedPsbt(
             Kat06.psbt,
-            state.getMasterPrivateKey()!!,
-            isTestnet = true,
+            state.key(),
             scope = Kat06.scope,
             signInput = { unsigned, key, index ->
                 unsigned.sign(key, index).also { signed ->
@@ -296,9 +295,9 @@ class PsbtSignerSignatureCheckTest {
     private fun signTwoInputs(signer: ((Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>)? = null): Either<SigningRefusal, Psbt> {
         val scope = WalletSigningService.singleSigScope(path)
         return if (signer == null) {
-            PsbtSigner.signParsedPsbt(twoInputs, master, isTestnet = false, scope = scope)
+            PsbtSigner.signParsedPsbt(twoInputs, walletKey(master, false), scope = scope)
         } else {
-            PsbtSigner.signParsedPsbt(twoInputs, master, isTestnet = false, scope = scope, signInput = signer)
+            PsbtSigner.signParsedPsbt(twoInputs, walletKey(master, false), scope = scope, signInput = signer)
         }
     }
 
@@ -319,7 +318,7 @@ class PsbtSignerSignatureCheckTest {
         val second = twoInputs.inputs[1] as Input.WitnessInput.PartiallySignedWitnessInput
         val malformed = twoInputs.copy(inputs = listOf(twoInputs.inputs[0], second.copy(derivationPaths = emptyMap())))
         val seen = ArrayList<PrivateKey>()
-        val result = SigningGate.check(malformed, master, isTestnet = false, scope = WalletSigningService.singleSigScope(path)) {
+        val result = SigningGate.check(malformed, walletKey(master, false), scope = WalletSigningService.singleSigScope(path)) {
             seen += it
         }
         assertTrue(result is Either.Left)

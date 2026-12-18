@@ -80,7 +80,7 @@ class MasterKeyTest {
     fun `wiping a wallet's state zeroes its master key`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.getMasterPrivateKey()!!
+        val key = state.withMasterPrivateKey { it }!!
         state.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
         assertTrue(key.chaincode.toByteArray().zeroed())
@@ -92,7 +92,7 @@ class MasterKeyTest {
         val path = "m/84'/0'/0'"
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, path)!!
         val state = WalletState("w", path, keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.getMasterPrivateKey()!!
+        val key = state.withMasterPrivateKey { it }!!
         lateinit var wiping: Thread
         val held = try {
             state.withMasterPrivateKey { borrowed ->
@@ -116,7 +116,7 @@ class MasterKeyTest {
     fun `wallet wipe publishes its flag before zeroing the master`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.getMasterPrivateKey()!!
+        val key = state.withMasterPrivateKey { it }!!
         var observed = false
         state.wipe {
             observed = state.isWiped()

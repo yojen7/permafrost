@@ -257,7 +257,7 @@ class WitnessProgramOutputTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     private fun refusals(psbt: Psbt): List<OutputSigningRefusal> {
@@ -271,7 +271,7 @@ class WitnessProgramOutputTest {
     /** The review's rows and "Sending" for [psbt], as `Wallet.classifyPsbtOutputs` and the view model work them out. */
     private fun review(psbt: Psbt): Pair<List<PsbtOutputOwnership>, Long?> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, master, SingleSigSigningScope(accountPath, ScriptType.P2WPKH))
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath, ScriptType.P2WPKH))!!
         val rows = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
         return ownership to sendingTotal(details, rows)
     }

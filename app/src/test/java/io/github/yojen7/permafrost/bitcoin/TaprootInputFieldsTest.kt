@@ -52,7 +52,7 @@ class TaprootInputFieldsTest {
         assertEquals(
             "as the review reads it",
             atReview,
-            PsbtSigner.signingRefusal(Kat06.write(psbt), Kat06.master, isTestnet = true, scope = Kat06.scope)
+            PsbtSigner.signingRefusal(Kat06.write(psbt), walletKey(Kat06.master, true), scope = Kat06.scope)
         )
         for (candidate in listOf(psbt, readBack)) {
             val signed = Kat06.sign(candidate)

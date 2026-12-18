@@ -29,7 +29,7 @@ class PsbtOfficialSignerVectorsTest {
         signerCheckVectors.forEachIndexed { index, vector ->
             val decoded = Psbt.read(ByteVector(vector.hex))
             assertTrue("vector $index must parse", decoded.isRight)
-            val refusal = SigningGate.check(decoded.right!!, master, isTestnet = true, scope = scope)
+            val refusal = SigningGate.check(decoded.right!!, walletKey(master, true), scope = scope)
             // Each spends an input that is not native segwit, which the gate refuses as a whole
             assertEquals("vector $index", Either.Left(SigningRefusal(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL)), refusal)
         }

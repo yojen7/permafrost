@@ -92,7 +92,7 @@ class PsbtSignerLookalikeOutputTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     private fun refusals(psbt: Psbt): List<OutputSigningRefusal> {

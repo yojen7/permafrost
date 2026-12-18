@@ -148,7 +148,7 @@ class SignWithinAccountTest {
      */
     private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'") =
         PsbtSigner.signParsedPsbt(
-            psbt, master, isTestnet = DerivationPaths.isTestnet(accountPath),
+            psbt, walletKey(master, DerivationPaths.isTestnet(accountPath)),
             scope = WalletSigningService.singleSigScope(accountPath),
         )
 
@@ -385,7 +385,7 @@ class SignWithinAccountTest {
             val label = "0x${type.toUInt().toString(16)}"
             val derived = ArrayList<PrivateKey>()
             val result = SigningGate.check(
-                psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = type)), master, isTestnet = false, scope = scope,
+                psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = type)), walletKey(master, false), scope = scope,
             ) { derived += it }
             assertEquals(label, Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.SighashNotAllowed(0, type)))), result)
             assertEquals(label, 1, derived.size)
@@ -394,7 +394,7 @@ class SignWithinAccountTest {
         // SIGHASH_ALL stated outright passes the gate, which hands its key on unwiped
         val derived = ArrayList<PrivateKey>()
         val passed = SigningGate.check(
-            psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)), master, isTestnet = false, scope = scope,
+            psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)), walletKey(master, false), scope = scope,
         ) { derived += it }
         assertEquals(derived, passed.right)
         assertFalse(derived.single().value.toByteArray().all { it == 0.toByte() })
@@ -445,17 +445,17 @@ class SignWithinAccountTest {
         )
         val scope = WalletSigningService.singleSigScope("m/84'/0'/0'")
         for ((label, psbt) in cases) {
-            val review = SigningGate.check(psbt, master, isTestnet = false, scope = scope).left
+            val review = SigningGate.check(psbt, walletKey(master, false), scope = scope).left
             assertTrue("$label: the review offers Sign", review != null)
             assertEquals(label, Either.Left(review), sign(psbt))
         }
-        val messages = cases.map { (_, psbt) -> SigningGate.check(psbt, master, isTestnet = false, scope = scope).left?.message }
+        val messages = cases.map { (_, psbt) -> SigningGate.check(psbt, walletKey(master, false), scope = scope).left?.message }
         assertEquals(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL, messages[0])
         assertEquals(SigningGate.TESTNET_PSBT, messages[4])
         assertEquals(SilentPaymentFieldGate.REFUSAL, messages[5])
         assertEquals(MessageSigningShape.REFUSAL, messages[6])
         // And what it offers to sign, the signer signs
-        assertEquals(null, SigningGate.check(ordinary, master, isTestnet = false, scope = scope).left)
+        assertEquals(null, SigningGate.check(ordinary, walletKey(master, false), scope = scope).left)
         assertEquals(listOf(0), signedInputs(sign(ordinary)))
     }
 

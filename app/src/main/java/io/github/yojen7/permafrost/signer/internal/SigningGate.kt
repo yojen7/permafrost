@@ -2,7 +2,9 @@ package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
 import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
@@ -33,37 +35,43 @@ import io.github.yojen7.permafrost.btc.utils.Either
  * 8. a transaction of several inputs without every previous transaction ([FeeVerification]).
  *
  * The review asks it before it offers Sign, and [PsbtSigner] asks it again before it signs, so the
- * two can't disagree. It decides from the PSBT, the master key and the signing scope alone.
+ * two can't disagree. It decides from the PSBT, the wallet's key and the signing scope alone.
  */
 internal object SigningGate {
 
+    /** What a wallet whose key is wiped, or which is no longer open, is refused with. */
+    const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
+
     /**
      * The key that signs each input of [psbt], in input order, or why the PSBT is not signed.
-     * [master] is the open wallet's master key, [isTestnet] its network, and [scope] what it signs.
+     * [key] is the open wallet's key and [scope] what it signs.
      * [onKey] is given every key derived for an input, for a test to see that it is wiped.
+     *
+     * The master key is used only inside [WalletKey.withMaster], under its holder's wipe lock, so
+     * a wipe can't zero it halfway through a derivation: the seed's fingerprint, every input's key
+     * and the account's public key are derived there, and the master key is not kept. The keys
+     * that come out are this call's own copies. The rest, the scan of the wallet's addresses
+     * included, runs outside the lock.
      */
     fun check(
         psbt: Psbt,
-        master: DeterministicWallet.ExtendedPrivateKey,
-        isTestnet: Boolean,
+        key: WalletKey,
         scope: SingleSigSigningScope,
         onKey: (PrivateKey) -> Unit = { },
     ): Either<SigningRefusal, List<PrivateKey>> {
         SilentPaymentFieldGate.refusal(psbt)?.let { return Either.Left(SigningRefusal(it)) }
         if (MessageSigningShape.matches(psbt)) return Either.Left(SigningRefusal(MessageSigningShape.REFUSAL))
         PsbtAnalyzer.unsupportedInputRefusal(psbt)?.let { return Either.Left(SigningRefusal(it)) }
-        val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
-        networkRefusal(psbt, fingerprint, isTestnet)?.let { return Either.Left(SigningRefusal(it)) }
 
-        val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope, onKey) }
-        fun wipeKeys() = keys.forEach { it.right?.wipe() }
-        val refused = keys.mapNotNull { it.left }
-        if (refused.isNotEmpty()) {
-            wipeKeys()
-            return Either.Left(SigningRefusal.of(refused))
+        val derived = key.withMaster { master -> derive(psbt, master, key.network == Network.TESTNET, scope, onKey) }
+            ?: return Either.Left(SigningRefusal(KEYS_UNAVAILABLE))
+        val (keys, account) = when (derived) {
+            is Either.Left -> return derived
+            is Either.Right -> derived.value
         }
+        fun wipeKeys() = keys.forEach { it.wipe() }
 
-        val outputs = outputRefusals(psbt, scope.account(master, fingerprint), scope)
+        val outputs = outputRefusals(psbt, account, scope)
         if (outputs.isNotEmpty()) {
             wipeKeys()
             return Either.Left(SigningRefusal.ofOutputs(outputs))
@@ -81,7 +89,31 @@ internal object SigningGate {
             return Either.Left(SigningRefusal.of(missing))
         }
 
-        return Either.Right(keys.map { checkNotNull(it.right) })
+        return Either.Right(keys)
+    }
+
+    /**
+     * What [check] takes from [master] while it holds it: the key that signs each input, and the
+     * wallet's account for the output checks; or the refusal of a PSBT for the other network, or
+     * of the inputs that are not this wallet's to sign, with every key derived wiped.
+     */
+    private fun derive(
+        psbt: Psbt,
+        master: DeterministicWallet.ExtendedPrivateKey,
+        isTestnet: Boolean,
+        scope: SingleSigSigningScope,
+        onKey: (PrivateKey) -> Unit,
+    ): Either<SigningRefusal, Pair<List<PrivateKey>, SingleSigAccount>> {
+        val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+        networkRefusal(psbt, fingerprint, isTestnet)?.let { return Either.Left(SigningRefusal(it)) }
+
+        val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope, onKey) }
+        val refused = keys.mapNotNull { it.left }
+        if (refused.isNotEmpty()) {
+            keys.forEach { it.right?.wipe() }
+            return Either.Left(SigningRefusal.of(refused))
+        }
+        return Either.Right(keys.map { checkNotNull(it.right) } to scope.account(master, fingerprint))
     }
 
     const val TESTNET_PSBT =

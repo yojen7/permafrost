@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.equivalence
 
+import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.Crypto
@@ -104,8 +105,8 @@ class EquivalenceCorpusSigningTest {
             val scope = WalletSigningService.singleSigScope(case.accountPath)
             val unsigned = case.psbt()
 
-            val gateKeys = (SigningGate.check(unsigned, master, case.isTestnet, scope) as Either.Right).value
-            val signed = (PsbtSigner.signParsedPsbt(unsigned, master, case.isTestnet, scope) as Either.Right).value
+            val gateKeys = (SigningGate.check(unsigned, walletKey(master, case.isTestnet), scope) as Either.Right).value
+            val signed = (PsbtSigner.signParsedPsbt(unsigned, walletKey(master, case.isTestnet), scope) as Either.Right).value
             val signedBytes = writePsbtBytes(signed)
             val signedB64 = writePsbtBase64(signed)
             if (case.expectedKatSignedBase64 != null) {
@@ -115,7 +116,7 @@ class EquivalenceCorpusSigningTest {
             assertEquals(
                 case.id,
                 Either.Right(io.github.yojen7.permafrost.signer.SigningResult(signedB64)),
-                PsbtSigner.signPsbt(writePsbtBase64(unsigned), master, case.isTestnet, scope),
+                PsbtSigner.signPsbt(writePsbtBase64(unsigned), walletKey(master, case.isTestnet), scope),
             )
 
             try {

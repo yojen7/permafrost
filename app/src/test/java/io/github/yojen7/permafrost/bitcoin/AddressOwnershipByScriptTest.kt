@@ -78,7 +78,7 @@ class AddressOwnershipByScriptTest {
             // script the wallet doesn't make
             val payment = TxOut(Satoshi(10_000), OutputScripts.scriptOf(address, chain)!!)
             val psbt = Psbt(Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0L), ByteVector.empty, 0xfffffffdL)), listOf(payment), 0))
-            val ownership = PsbtOutputClassifier.classify(psbt, master(abandon), SingleSigSigningScope(KeyPath(path), ScriptType.P2WPKH))
+            val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master(abandon)), SingleSigSigningScope(KeyPath(path), ScriptType.P2WPKH))!!
             assertEquals(address, listOf(PsbtOutputOwnership.External), ownership)
         }
     }

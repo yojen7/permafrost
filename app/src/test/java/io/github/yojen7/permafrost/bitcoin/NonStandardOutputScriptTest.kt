@@ -201,7 +201,7 @@ class NonStandardOutputScriptTest {
     /** The review's rows and "Sending", as `Wallet.classifyPsbtOutputs` and the view model work them out. */
     private fun review(psbt: Psbt): Pair<List<PsbtOutputOwnership>, Long?> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, master, SingleSigSigningScope(accountPath, ScriptType.P2WPKH))
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath, ScriptType.P2WPKH))!!
         val rows = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
         return ownership to sendingTotal(details, rows)
     }

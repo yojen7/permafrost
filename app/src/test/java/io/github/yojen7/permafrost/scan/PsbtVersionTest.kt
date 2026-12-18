@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.scan
 
+import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Kat06
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
@@ -50,7 +51,7 @@ class PsbtVersionTest {
         val base64 = Base64.getEncoder().encodeToString(v2)
         assertNull(PsbtUtils.parsePsbt(base64))
         assertNull(PsbtUtils.readPsbt(v2))
-        assertTrue(PsbtSigner.signPsbt(base64, Kat06.master, isTestnet = true, scope = Kat06.scope) is Either.Left)
+        assertTrue(PsbtSigner.signPsbt(base64, walletKey(Kat06.master, true), scope = Kat06.scope) is Either.Left)
     }
 
     @Test

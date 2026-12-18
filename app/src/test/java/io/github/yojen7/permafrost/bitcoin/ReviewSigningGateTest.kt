@@ -64,10 +64,10 @@ class ReviewSigningGateTest {
 
     /** What the review shows for [psbt] on the wallet at [accountPath]: the gate's refusal, or null. */
     private fun review(psbt: Psbt, accountPath: String): SigningRefusal? =
-        SigningGate.check(psbt, master, isTestnet = accountPath == testnet, scope = WalletSigningService.singleSigScope(accountPath)).left
+        SigningGate.check(psbt, walletKey(master, accountPath == testnet), scope = WalletSigningService.singleSigScope(accountPath)).left
 
     private fun sign(psbt: Psbt, accountPath: String) =
-        PsbtSigner.signParsedPsbt(psbt, master, isTestnet = accountPath == testnet, scope = WalletSigningService.singleSigScope(accountPath))
+        PsbtSigner.signParsedPsbt(psbt, walletKey(master, accountPath == testnet), scope = WalletSigningService.singleSigScope(accountPath))
 
     @Test
     fun theTestnetWalletIsOfferedKat06AndSignsItWithTheKitsSignature() {

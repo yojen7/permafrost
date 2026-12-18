@@ -45,7 +45,7 @@ class PsbtSignerEntryTest {
         releaseRefusal: () -> SigningRefusal? = { null },
         signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
     ) = PsbtSigner.signPsbt(
-        psbtBase64, master(kat06), isTestnet = accountPath == testnet,
+        psbtBase64, walletKey(master(kat06), accountPath == testnet),
         scope = WalletSigningService.singleSigScope(accountPath), releaseRefusal = releaseRefusal, signInput = signInput,
     )
 
@@ -56,7 +56,7 @@ class PsbtSignerEntryTest {
         assertEquals(listOf("kat-01", "kat-02", "kat-06", "kat-07"), signedCases.map { it.id })
         for (case in signedCases) {
             val result = PsbtSigner.signPsbt(
-                case.unsignedPsbt, master(case), isTestnet = true, scope = WalletSigningService.singleSigScope(testnet),
+                case.unsignedPsbt, walletKey(master(case), true), scope = WalletSigningService.singleSigScope(testnet),
             )
             assertEquals(case.id, Either.Right(SigningResult(case.signedPsbt!!)), result)
         }

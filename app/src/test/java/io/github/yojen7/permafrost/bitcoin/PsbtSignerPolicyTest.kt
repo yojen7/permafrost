@@ -86,7 +86,7 @@ class PsbtSignerPolicyTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = true, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, true), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     @Test
@@ -132,13 +132,14 @@ class PsbtSignerPolicyTest {
 
     @Test
     fun noSigningCallTakesAnOverride() {
-        // "Sign Anyway" is gone: isTestnet is the only flag the signing entry points take
+        // "Sign Anyway" is gone, and the network comes with the wallet's key: the signing entry
+        // points take no flag at all
         // signParsedPsbt is internal, so its JVM name carries the module; lambdas are left out
         val entryPoint = Regex("(signPsbt|signParsedPsbt)(\\\$app_\\w+)?")
         val entryPoints = PsbtSigner::class.java.declaredMethods.filter { entryPoint.matches(it.name) }
         assertTrue("signing entry points found", entryPoints.isNotEmpty())
         for (method in entryPoints) {
-            assertEquals(method.toString(), 1, method.parameterTypes.count { it == java.lang.Boolean.TYPE })
+            assertEquals(method.toString(), 0, method.parameterTypes.count { it == java.lang.Boolean.TYPE })
         }
     }
 

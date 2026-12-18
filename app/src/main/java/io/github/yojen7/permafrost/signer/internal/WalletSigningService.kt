@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.signer.internal
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
@@ -25,9 +24,7 @@ class WalletSigningService {
             SingleSigSigningScope(KeyPath(derivationPath), DerivationPaths.getScriptType(derivationPath))
 
         internal fun releaseRefusal(key: WalletKey): SigningRefusal? =
-            if (key.isOpen) null else SigningRefusal(KEYS_UNAVAILABLE)
-
-        private const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
+            if (key.isOpen) null else SigningRefusal(SigningGate.KEYS_UNAVAILABLE)
     }
 
     /**
@@ -72,11 +69,9 @@ class WalletSigningService {
      * input: the signing gate (`SigningGate`), asked with the keys and scope signing uses.
      */
     fun signingRefusal(psbtString: String, key: WalletKey): SigningRefusal? {
-        // The key leaves the lock here, as it did; M4 derives under it instead
-        val masterPrivateKey = key.withMaster { it } ?: return SigningRefusal(KEYS_UNAVAILABLE)
-        return PsbtSigner.signingRefusal(
-            psbtString, masterPrivateKey, key.network == Network.TESTNET, singleSigScope(key.accountPath.toString())
-        )
+        // A wallet that is gone is refused as that, whatever the PSBT is
+        releaseRefusal(key)?.let { return it }
+        return PsbtSigner.signingRefusal(psbtString, key, singleSigScope(key.accountPath.toString()))
     }
 
     /**
@@ -84,13 +79,12 @@ class WalletSigningService {
      * or none, with the reason.
      */
     fun signSingleSig(psbtString: String, key: WalletKey): SigningResult {
-        val masterPrivateKey = key.withMaster { it }
-            ?: return SigningResult.Failure(SigningError.KEY_DERIVATION_FAILED, KEYS_UNAVAILABLE)
+        // A wallet that is gone is refused as that, whatever the PSBT is
+        if (!key.isOpen) return SigningResult.Failure(SigningError.KEY_DERIVATION_FAILED, SigningGate.KEYS_UNAVAILABLE)
 
         val signingResult = PsbtSigner.signPsbt(
             psbtString,
-            masterPrivateKey,
-            key.network == Network.TESTNET,
+            key,
             scope = singleSigScope(key.accountPath.toString()),
             releaseRefusal = { releaseRefusal(key) },
         )

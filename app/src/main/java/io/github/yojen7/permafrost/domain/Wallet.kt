@@ -369,8 +369,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     fun classifyPsbtOutputs(psbtString: String): List<PsbtOutputOwnership>? {
         val psbt = PsbtUtils.parsePsbt(psbtString) ?: return null
         val state = getActiveWalletState() ?: return null
-        val master = state.getMasterPrivateKey() ?: return null
-        return PsbtOutputClassifier.classify(psbt, master, WalletSigningService.singleSigScope(state.derivationPath))
+        return PsbtOutputClassifier.classify(psbt, state.key(), WalletSigningService.singleSigScope(state.derivationPath))
     }
 
     // ==================== Wallet Info ====================
