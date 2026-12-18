@@ -32,6 +32,8 @@ class EmulatorDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Ali
         KeystoreHmacKey.preserve(active, strongBox = false)
     }
 
+    override fun replaceSpare(spare: Int) = KeystoreHmacKey.replaceSpare(spare, strongBox = false)
+
     override fun unavailable(): DeviceKey.Unavailable? =
         if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) null
         else DeviceKey.Unavailable.NO_SCREEN_LOCK

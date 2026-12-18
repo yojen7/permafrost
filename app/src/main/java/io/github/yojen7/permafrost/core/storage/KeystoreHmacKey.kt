@@ -67,6 +67,19 @@ internal object KeystoreHmacKey {
         generateCounter(strongBox)
     }
 
+    /** A fresh key under the alias [preserve] deleted, so the alias list is setup's again. */
+    fun replaceSpare(spare: Int, strongBox: Boolean) {
+        val alias = PAIR[spare]
+        try {
+            val key = generate(deviceKeySpec(alias, strongBox))
+            if (strongBox && securityLevel(key) != KeyProperties.SECURITY_LEVEL_STRONGBOX)
+                throw KeyRefusedException("The key is not in StrongBox")
+        } catch (e: Exception) {
+            runCatching { keyStore().let { if (it.containsAlias(alias)) it.deleteEntry(alias) } }
+            throw (e as? KeyRefusedException) ?: KeyRefusedException("The key could not be made", e)
+        }
+    }
+
     internal fun requireStrongBoxLevel(level: Int) {
         if (level != KeyProperties.SECURITY_LEVEL_STRONGBOX)
             throw KeyRefusedException("The counter key is not in StrongBox")

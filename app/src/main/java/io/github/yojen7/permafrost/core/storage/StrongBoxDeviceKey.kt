@@ -33,6 +33,8 @@ class StrongBoxDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Al
         KeystoreHmacKey.preserve(active, strongBox = true)
     }
 
+    override fun replaceSpare(spare: Int) = KeystoreHmacKey.replaceSpare(spare, strongBox = true)
+
     override fun unavailable(): DeviceKey.Unavailable? = when {
         !context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE) ->
             DeviceKey.Unavailable.NO_STRONGBOX

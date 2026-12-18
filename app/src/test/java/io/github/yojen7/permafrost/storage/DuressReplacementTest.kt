@@ -21,7 +21,10 @@ class DuressReplacementTest {
         val t = ready()
         assertEquals(listOf("1 of 4", "2 of 4", "3 of 4", "4 of 4"), t.prompt.subtitles)
         val before = VaultFile.decode(t.bytes(), t.key)!!
-        assertEquals(2, t.key.aliasCount)
+        val oldBytes = t.bytes()
+        val oldAlias = before.keyAlias!!
+        val oldKey = t.key.keyUnder(oldAlias)!!
+        assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
         t.resetCounts()
         val session = (t.vault.unlock(DURESS, t.sessions.generation()) as Vault.UnlockResult.Opened).session
         assertEquals(1, t.prompt.shown)
@@ -37,10 +40,13 @@ class DuressReplacementTest {
         assertEquals(before.iterations, after.iterations)
         assertEquals(0, after.failures)
         assertEquals(VaultFile.TAGGED_SIZE, t.file.length().toInt())
-        assertEquals(1, t.key.aliasCount)
-        t.key.aliases!!.select(before.keyAlias)
-        assertEquals(DeviceKey.State.ABSENT, t.key.state())
-        try { t.key.begin(); fail("the destroyed key began an operation") } catch (_: KeyLostException) {}
+        // V-D7: the keystore lists what it lists after any setup; the old key's alias holds a new key
+        assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
+        assertEquals(1, t.key.spares)
+        val fresh = t.key.keyUnder(oldAlias)!!
+        assertFalse(fresh.contentEquals(oldKey))
+        assertNull("the old main slot opens with the key under its alias", openedSlot(before, MAIN, fresh))
+        assertNotNull(openedSlot(before, MAIN, oldKey))
         t.sessions.close()
 
         // A new process starts without a selected alias and learns it from the authenticated header.
@@ -68,6 +74,54 @@ class DuressReplacementTest {
         val changed = restarted.unlock("test-replacement-password", restarted.sessions.generation()) as Vault.UnlockResult.Opened
         assertEquals("new", changed.session.metadata()!!.name)
         restarted.sessions.close()
+
+        // A copy of the old file is no use: its header no longer authenticates, and its main slot
+        // does not open under the key now at its alias (above)
+        t.file.writeBytes(oldBytes)
+        assertEquals(Vault.Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), restarted.status())
+        t.resetCounts()
+        assertEquals(Vault.UnlockResult.Failed, restarted.unlock(MAIN, restarted.sessions.generation()))
+        assertEquals(0, t.prompt.shown)
+    }
+
+    /** The slot of [file] that [password] opens under the credential key [key], or null. */
+    private fun openedSlot(file: VaultFile, password: String, key: ByteArray): Int? {
+        val pre = io.github.yojen7.permafrost.core.crypto.KeyDerivation.pbkdf2(password.toCharArray(), file.salt, file.iterations)
+        val slotKey = VaultCrypto.slotKey(FakeDeviceKey.hmac(key, pre))
+        return (0 until VaultFile.SLOTS).firstOrNull { VaultCrypto.open(slotKey, file.aad(it), file.slot(it)) != null }
+    }
+
+    @Test
+    fun `a duress unlock leaves the keystore aliases of an ordinary setup`() = runBlocking {
+        val ordinary = TestVault(tmp.newFolder(), paired = true)
+        assertTrue(ordinary.vault.setUp(MAIN, null, null, ordinary.sessions.generation()) is Vault.SetupResult.Done)
+        ordinary.sessions.close()
+        for (decoy in listOf(null, DECOY)) {
+            val t = TestVault(tmp.newFolder(), paired = true)
+            assertTrue(t.vault.setUp(MAIN, decoy, DURESS, t.sessions.generation()) is Vault.SetupResult.Done)
+            t.sessions.close()
+            assertEquals(ordinary.key.aliasSet, t.key.aliasSet)
+            t.resetCounts()
+            assertTrue(t.vault.unlock(DURESS, t.sessions.generation()) is Vault.UnlockResult.Opened)
+            assertEquals(1, t.prompt.shown)
+            assertEquals(ordinary.key.aliasSet, t.key.aliasSet)
+            t.sessions.close()
+            assertEquals(Vault.Status.Ready, t.vault.status())
+            assertEquals(ordinary.key.aliasSet, t.key.aliasSet)
+        }
+    }
+
+    @Test
+    fun `a refused spare key still opens the replacement with one prompt`() = runBlocking {
+        val t = ready()
+        t.key.refuseSpare = true
+        t.resetCounts()
+        val opened = t.vault.unlock(DURESS, t.sessions.generation()) as Vault.UnlockResult.Opened
+        assertEquals(1, t.prompt.shown)
+        assertTrue(opened.session.updateMetadata(opened.session.metadata()!!.copy(name = "renamed")))
+        assertEquals(1, t.key.aliasSet.count { it.startsWith("permafrost.device.") })
+        t.sessions.close()
+        assertEquals(Vault.Status.Ready, t.vault.status())
     }
 
     @Test
@@ -81,10 +135,10 @@ class DuressReplacementTest {
                 t.sessions.generation()) is Vault.SetupResult.Done)
             t.sessions.close()
             aliases += VaultFile.decode(t.bytes(), t.key)!!.keyAlias!!
-            assertEquals(2, t.key.aliasCount)
+            assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
             assertEquals(if (i < 2) 2 else 4, t.prompt.shown)
             assertTrue(t.vault.wipe())
-            assertEquals(0, t.key.aliasCount)
+            assertEquals(emptySet<String>(), t.key.aliasSet)
             assertEquals(DeviceKey.State.ABSENT, t.key.state())
         }
         assertEquals(setOf(0, 1), aliases)
@@ -100,7 +154,7 @@ class DuressReplacementTest {
         t.resetCounts()
         assertEquals(Vault.UnlockResult.Failed, t.vault.unlock(MAIN, t.sessions.generation()))
         assertEquals(0, t.prompt.shown)
-        assertEquals(2, t.key.aliasCount)
+        assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
     }
 
     @Test
@@ -113,18 +167,20 @@ class DuressReplacementTest {
                 else { blocker.mkdir(); File(blocker, "child").writeText("throwaway") }
             }
             t.resetCounts()
+            val oldAlias = VaultFile.decode(t.bytes(), t.key)!!.keyAlias!!
+            val oldKey = t.key.keyUnder(oldAlias)!!
             val opened = t.vault.unlock(DURESS, t.sessions.generation()) as Vault.UnlockResult.Opened
             assertEquals(failure, 1, t.prompt.shown)
             assertEquals(failure, "stand-in", opened.session.metadata()!!.name)
             assertTrue(opened.session.checkPassword(DURESS))
             assertFalse(opened.session.updateMetadata(opened.session.metadata()!!.copy(name = "refused")))
             assertEquals(failure, 1, t.appWipes)
-            assertTrue(failure, t.key.aliasCount <= 1)
+            assertFalse(failure, oldKey.contentEquals(t.key.keyUnder(oldAlias) ?: ByteArray(0)))
             t.sessions.close()
             t.failSync = false
             blocker.deleteRecursively()
             assertEquals(Vault.Status.Fresh, t.vault.status())
-            assertEquals(0, t.key.aliasCount)
+            assertEquals(emptySet<String>(), t.key.aliasSet)
         }
     }
 
@@ -153,7 +209,7 @@ class DuressReplacementTest {
         assertEquals(Vault.SetupResult.Cancelled, t.vault.setUp(main, decoy, duress, t.sessions.generation()))
         assertEquals(4, t.prompt.shown)
         assertFalse(t.file.exists())
-        assertEquals(0, t.key.aliasCount)
+        assertEquals(emptySet<String>(), t.key.aliasSet)
         assertTrue(listOf(main, decoy, duress).all { chars -> chars.all { it == '\u0000' } })
         assertTrue(t.secrets.all { (_, bytes) -> bytes.all { it == 0.toByte() } })
     }
@@ -172,7 +228,7 @@ class DuressReplacementTest {
         assertTrue(t.secrets.all { (_, bytes) -> bytes.all { it == 0.toByte() } })
         t.key.onCounterTag = null
         assertEquals(Vault.Status.Fresh, t.vault.status())
-        assertEquals(0, t.key.aliasCount)
+        assertEquals(emptySet<String>(), t.key.aliasSet)
     }
 
     @Test

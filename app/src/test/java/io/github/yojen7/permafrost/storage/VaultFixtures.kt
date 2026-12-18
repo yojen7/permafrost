@@ -34,7 +34,17 @@ class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
     private val pair = arrayOfNulls<ByteArray>(2)
     private var legacyKey: ByteArray? = null
     private var counter: ByteArray? = null
-    val aliasCount get() = pair.count { it != null }
+
+    /** The keystore aliases this fake holds, named as KeystoreHmacKey names them. */
+    val aliasSet: Set<String> get() = buildSet {
+        if (legacyKey != null) add("permafrost.device.v2")
+        pair.forEachIndexed { i, k -> if (k != null) add(PAIR_ALIASES[i]) }
+        if (counter != null) add("permafrost.counter.v2")
+    }
+
+    /** A copy of the credential key under [alias], or null when there is none. */
+    fun keyUnder(alias: Int): ByteArray? = pair[alias]?.copyOf()
+    var refuseSpare = false
     override val aliases: DeviceKey.Aliases? = if (!paired) null else object : DeviceKey.Aliases {
         override fun select(active: Int?) { require(active == null || active in 0..1); this@FakeDeviceKey.active = active }
         override fun createPair(active: Int) {
@@ -56,6 +66,14 @@ class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
             legacyKey = null
             counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
             select(active)
+        }
+        // As the Keystore: a key made under an alias in use replaces the one there
+        override fun replaceSpare(spare: Int) {
+            spares++
+            pair[spare]?.fill(0)
+            pair[spare] = null
+            if (refuseSpare) throw KeyRefusedException("refused (test)")
+            pair[spare] = ByteArray(32).also { SecureRandom().nextBytes(it) }
         }
     }
     var unavailable: DeviceKey.Unavailable? = null
@@ -93,6 +111,7 @@ class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
     val aborted = AtomicInteger()
     var creates = 0
     var deletes = 0
+    var spares = 0
 
     /** Runs inside finish, before the result is computed. */
     var onFinish: (() -> Unit)? = null
@@ -163,6 +182,9 @@ class FakeDeviceKey(paired: Boolean = false) : DeviceKey {
     }
 
     companion object {
+        val PAIR_ALIASES = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
+        val ORDINARY_ALIASES = setOf("permafrost.device.v3.a", "permafrost.device.v3.b", "permafrost.counter.v2")
+
         fun hmac(key: ByteArray, data: ByteArray): ByteArray =
             Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
     }

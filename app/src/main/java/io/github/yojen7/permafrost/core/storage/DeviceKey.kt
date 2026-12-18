@@ -42,6 +42,13 @@ interface DeviceKey {
         fun select(active: Int?)
         /** Deletes every other credential key and replaces the counter key without prompting. */
         fun preserve(active: Int)
+        /**
+         * Creates a fresh credential key under [spare], the alias [preserve] has just deleted, without
+         * prompting and without selecting it: the keystore then holds the same aliases as after setup.
+         * The key is new; nothing the deleted key protected opens with it.
+         * @throws KeyRefusedException when the secure element will not hold it; it is then deleted
+         */
+        fun replaceSpare(spare: Int)
     }
 
     fun state(): State

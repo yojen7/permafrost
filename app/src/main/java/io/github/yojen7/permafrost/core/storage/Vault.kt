@@ -472,6 +472,11 @@ class Vault(
 
     /** No credential operation occurs here. Its key and check tag were prepared at setup. */
     private fun replacement(body: ByteArray, material: DuressMaterial, iterations: Int, alias: Int): Open? {
+        // Every vault holds both credential aliases. The wipe kept this one and deleted the other: a
+        // fresh key goes under that one, so the keystore lists what it lists after any setup. Making a
+        // key needs no prompt. Should the secure element refuse, the replacement still opens: falling
+        // back to the session in memory would show more
+        storageAttempt { deviceKey.aliases!!.replaceSpare(1 - alias) }
         val position = random.nextInt(VaultFile.SLOTS)
         val file = VaultFile(iterations, material.salt, 0,
             List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) }, alias)
