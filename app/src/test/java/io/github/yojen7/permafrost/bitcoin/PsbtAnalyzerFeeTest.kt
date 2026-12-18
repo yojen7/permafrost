@@ -1,6 +1,8 @@
 package io.github.yojen7.permafrost.bitcoin
 
+import io.github.yojen7.permafrost.data.model.InputSigningRefusal
 import io.github.yojen7.permafrost.data.model.PsbtDetails
+import io.github.yojen7.permafrost.domain.service.psbt.FeeVerification
 import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
 import io.github.yojen7.permafrost.domain.service.psbt.PsbtSizeCalculator
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
@@ -108,6 +110,36 @@ class PsbtAnalyzerFeeTest {
 
         assertEquals(1_000L, details.fee)
         assertTrue(details.feeVerified)
+    }
+
+    /**
+     * What proves an amount (F-157): the previous transaction the outpoint spends, holding the output
+     * the input shows. The decoder refuses each of these, but an input can be built in memory, as
+     * here: a previous transaction that isn't the one spent, an outpoint past its outputs, and a
+     * witness UTXO that isn't its output.
+     */
+    @Test
+    fun aPreviousTransactionThatDoesNotMatchTheInputProvesNothing() {
+        val (a, b) = listOf(p2wpkhCoin(0, 100_000_000), p2wpkhCoin(1, 100_000_000))
+        val sound = p2wpkhInput(b, 1, true)
+        val other = p2wpkhCoin(2, 100_000_000)
+        val unproven = mapOf(
+            "another transaction" to (b.outPoint to sound.copy(nonWitnessUtxo = other.prevTx)),
+            "outpoint past the outputs" to (OutPoint(b.prevTx, 1L) to sound),
+            "another amount" to (b.outPoint to sound.copy(txOut = b.txOut.copy(amount = Satoshi(1)))),
+        )
+        for ((label, spend) in unproven) {
+            val (outPoint, input) = spend
+            val base = psbt(listOf(a, b), listOf(p2wpkhInput(a, 0, true), input), listOf(10_000_000, 40_000_000))
+            val tx = base.global.tx
+            val psbt = base.copy(global = base.global.copy(tx = tx.copy(txIn = listOf(tx.txIn[0], tx.txIn[1].copy(outPoint = outPoint)))))
+            assertFalse(label, FeeVerification.isFeeVerifiable(psbt))
+            assertEquals(label, listOf(InputSigningRefusal.MissingPreviousTransaction(1)), FeeVerification.missingPreviousTransactions(psbt))
+        }
+        // The same two inputs as they should be
+        val psbt = psbt(listOf(a, b), listOf(p2wpkhInput(a, 0, true), sound), listOf(10_000_000, 40_000_000))
+        assertTrue(FeeVerification.isFeeVerifiable(psbt))
+        assertEquals(emptyList<InputSigningRefusal>(), FeeVerification.missingPreviousTransactions(psbt))
     }
 
     /**

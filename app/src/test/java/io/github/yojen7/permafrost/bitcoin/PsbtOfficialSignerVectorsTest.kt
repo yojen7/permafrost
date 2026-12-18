@@ -1,7 +1,10 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
+import io.github.yojen7.permafrost.data.model.SigningRefusal
+import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
 import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -27,7 +30,8 @@ class PsbtOfficialSignerVectorsTest {
             val decoded = Psbt.read(ByteVector(vector.hex))
             assertTrue("vector $index must parse", decoded.isRight)
             val refusal = SigningGate.check(decoded.right!!, master, isTestnet = true, scope = scope)
-            assertTrue("vector $index must be refused", refusal.isLeft)
+            // Each spends an input that is not native segwit, which the gate refuses as a whole
+            assertEquals("vector $index", Either.Left(SigningRefusal(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL)), refusal)
         }
     }
 }

@@ -91,6 +91,14 @@ class KatKnownAnswerTest {
     }
 
     @Test
+    fun everyCaseOfTheKitIsEitherSignedOrRefusedHere() {
+        // A filter below that dropped a case would otherwise still pass
+        assertEquals((1..7).map { "kat-0$it" }, KatKit.cases.map { it.id })
+        assertEquals(listOf("kat-01", "kat-02", "kat-06", "kat-07"), KatKit.cases.filter { it.expect == "sign" }.map { it.id })
+        assertEquals(listOf("K1", "K2", "K3"), KatKit.wallets.map { it.id })
+    }
+
+    @Test
     fun theTestnetWalletSignsItsCasesWithTheKitsBytes() {
         for (case in KatKit.cases.filter { it.id in setOf("kat-01", "kat-02", "kat-06", "kat-07") }) {
             val wallet = KatKit.wallet(case.wallet)

@@ -168,7 +168,7 @@ class SignWithinAccountTest {
     /** Nothing is signed, and input 0 alone is refused, naming [path]. */
     private fun assertRefused(label: String, result: Either<SigningRefusal, Psbt>, path: String) {
         val refusal = refusal(label, result).inputs.singleOrNull()
-        assertTrue("$label: one refusal for input 0: $result", refusal?.inputIndex == 0)
+        assertTrue("$label: one refusal for input 0, as outside the wallet: $result", refusal is InputSigningRefusal.OutsideWallet && refusal.inputIndex == 0)
         assertTrue("$label: the refusal names $path: ${refusal?.message}", refusal!!.message.contains(path))
     }
 
