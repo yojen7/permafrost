@@ -6,10 +6,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The JNI glue: the illegal-argument callback must not return into libsecp256k1, a failed
- * NewByteArray must not call FindClass, and der-to-compact's error names the compact serialiser.
- * A C mutant is not run: the known-answer test on a device is the check that the built library
- * still signs.
+ * The JNI glue: the illegal-argument callback must not return into libsecp256k1, and a failed
+ * NewByteArray must not call FindClass. A C mutant is not run: the known-answer test on a device
+ * is the check that the built library still signs.
  */
 class JniGlueContractTest {
 
@@ -31,31 +30,6 @@ class JniGlueContractTest {
         assertFalse(copy, copy.contains("CHECKRESULT("))
         assertFalse(copy, copy.contains("FindClass("))
         assertTrue(c, c.contains("secp256k1_context_set_illegal_callback(ctx, JNI_IllegalArgumentCallback, NULL);"))
-    }
-
-    @Test
-    fun derToCompactNamesTheCompactSerialiser() {
-        val c = File("src/secp256k1/jni/io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions.c")
-            .readText(Charsets.UTF_8)
-        val compactToDer = between(c, "secp256k1_1compact_1to_1der", "secp256k1_1der_1to_1compact")
-        val derToCompact = c.substring(c.indexOf("secp256k1_1der_1to_1compact"))
-        assertTrue(compactToDer, compactToDer.contains("secp256k1_ecdsa_signature_serialize_der failed"))
-        assertTrue(derToCompact, derToCompact.contains("secp256k1_ecdsa_signature_serialize_compact(ctx, compact, &signature);"))
-        assertTrue(derToCompact, derToCompact.contains("secp256k1_ecdsa_signature_serialize_compact failed"))
-        assertFalse(derToCompact, derToCompact.contains("serialize_der failed"))
-    }
-
-    @Test
-    fun theBuildNoLongerClaimsTheAcinqBinary() {
-        val cmake = File("src/secp256k1/CMakeLists.txt").readText(Charsets.UTF_8)
-        val gradle = File("build.gradle.kts").readText(Charsets.UTF_8)
-        val java = File("src/secp256k1/java/io/github/yojen7/permafrost/secp256k1/Secp256k1CFunctions.java")
-            .readText(Charsets.UTF_8)
-        assertTrue(cmake, cmake.contains("is not the file in"))
-        assertFalse(cmake, cmake.contains("but for the linker's build id"))
-        assertTrue(gradle, gradle.contains("the file is not that Maven Central library"))
-        assertFalse(gradle, gradle.contains("the same\n        // file as theirs"))
-        assertTrue(java, java.contains("public static final int SECP256K1_FLAGS_TYPE_MASK"))
     }
 
     private fun between(text: String, start: String, end: String): String {

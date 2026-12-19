@@ -41,9 +41,9 @@ class VaultCryptoTest {
 
     @Test
     fun `a slot tag binds the file salt independently of the derived key`() {
-        val file = VaultFile(1000, ByteArray(32) { 9 }, 0, List(3) { ByteArray(VaultFile.SLOT_SIZE) }, 0)
+        val file = VaultFile(1000, ByteArray(32) { 9 }, 0, List(3) { ByteArray(VaultFile.SLOT_SIZE) })
         val other = VaultFile(file.iterations, file.salt.copyOf().also { it[0] = 10 }, 0,
-            List(3) { file.slot(it) }, 0)
+            List(3) { file.slot(it) })
         val key = VaultCrypto.slotKey(ikm)
         val payload = VaultCrypto.payload(Role.MAIN, byteArrayOf(42))!!
         try {
@@ -72,7 +72,7 @@ class VaultCryptoTest {
 
     @Test
     fun `parser bounds the iteration count`() {
-        val bytes = VaultFile(1, ByteArray(32), 0, List(3) { ByteArray(VaultFile.SLOT_SIZE) }, 0).toBytes()
+        val bytes = VaultFile(1, ByteArray(32), 0, List(3) { ByteArray(VaultFile.SLOT_SIZE) }).toBytes()
         val buf = java.nio.ByteBuffer.wrap(bytes)
         buf.putInt(5, io.github.yojen7.permafrost.core.storage.Vault.PBKDF2_ITERATIONS)
         assertArrayEquals(bytes, VaultFile.parse(bytes)!!.toBytes())
@@ -86,18 +86,18 @@ class VaultCryptoTest {
 
     @Test
     fun `a file round-trips and anything else is refused`() {
-        val f = VaultFile(1000, ByteArray(32) { 9 }, 3, List(3) { i -> ByteArray(VaultFile.SLOT_SIZE) { i.toByte() } }, 1)
+        val f = VaultFile(1000, ByteArray(32) { 9 }, 3, List(3) { i -> ByteArray(VaultFile.SLOT_SIZE) { i.toByte() } })
         val bytes = f.toBytes()
         assertEquals(VaultFile.FILE_SIZE, bytes.size)
         val back = VaultFile.parse(bytes)!!
         assertEquals(1000, back.iterations)
         assertEquals(3, back.failures)
-        assertEquals(1, back.keyAlias)
+        assertEquals(3.toByte(), bytes[4])
         assertArrayEquals(bytes, back.toBytes())
         assertNull(VaultFile.parse(bytes.copyOf(bytes.size - 1)))
         assertNull(VaultFile.parse(bytes.copyOf().also { it[0] = 'X'.code.toByte() }))
-        // Version 3 only, with either alias bit: not 1 (before the alias pair) nor anything else
-        for (v in listOf(1, 2, 0x81, 0x43)) assertNull("$v", VaultFile.parse(bytes.copyOf().also { it[4] = v.toByte() }))
+        // Version 3 only, whatever else the byte says
+        for (v in listOf(1, 2, 0x81, 0x83, 0x43)) assertNull("$v", VaultFile.parse(bytes.copyOf().also { it[4] = v.toByte() }))
         // The counter is not covered by the slots' AAD; the index and the salt are
         assertArrayEquals(f.aad(1), f.withFailures(7).aad(1))
         assertFalse(f.aad(1).contentEquals(f.aad(2)))

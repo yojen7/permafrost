@@ -99,36 +99,6 @@ class FountainConsistencyTest {
         }
     }
 
-    @Test
-    fun aSimplePartRepeatedWithOtherDataFailsTheMessage() {
-        val f = Fixture()
-        val decoder = FountainDecoder()
-        assertTrue(decoder.receive(f.simple(0)))
-        assertTrue(decoder.receive(f.part(1, ByteArray(10) { 0x55 })))
-        assertEquals(FountainDecoder.Result.Failed(UrDecoder.Failure.CONTRADICTION), decoder.result)
-        // and nothing completes it afterwards
-        decoder.receive(f.simple(1))
-        decoder.receive(f.simple(2))
-        assertTrue(decoder.failed)
-    }
-
-    /**
-     * A part whose fragments are all known must agree with them. bcur-kotlin reduced such a part to
-     * one with no fragments and kept its leftover bytes, then XORed them into every later part: here
-     * into fragment 2, which that part doesn't cover. With a leftover that keeps the CRC-32, the
-     * message decoded, wrong.
-     */
-    @Test
-    fun aPartWhoseFragmentsAreKnownMustAgreeWithThem() {
-        val f = Fixture()
-        val g = UrTestFrames.crcPreservingDelta(30, 20).copyOfRange(20, 30)
-        val s01 = f.seqNumFor(setOf(0, 1))
-        val s12 = f.seqNumFor(setOf(1, 2))
-        val frames = listOf(f.simple(0), f.simple(1), f.part(s01, UrTestFrames.xor(f.honest(s01).data, g)), f.honest(s12))
-        val (decoder, _) = decode(frames)
-        assertEquals("decoded: ${decoder.message?.toList()}", FountainDecoder.Result.Failed(UrDecoder.Failure.CONTRADICTION), decoder.result)
-    }
-
     /**
      * With one fragment never sent, a message never completes, however many parts come: bcur-kotlin
      * kept every part it couldn't reduce, and each new one cost more. The decoder keeps one

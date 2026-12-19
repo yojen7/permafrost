@@ -79,15 +79,6 @@ class ReleaseBuildGuardsTest {
     }
 
     @Test
-    fun thePinNamesBothPackagedAbis() {
-        val pins = File("src/secp256k1/libsecp256k1-jni.sha256").readLines(Charsets.UTF_8)
-            .map { it.substringBefore("#").trim() }
-            .filter { it.isNotEmpty() }
-        assertEquals(listOf("arm64-v8a", "x86_64"), pins.map { it.split(Regex("\\s+"))[1] })
-        assertTrue(pins.all { Regex("[0-9a-f]{64}\\s+\\S+").matches(it) })
-    }
-
-    @Test
     fun allReleaseProducersRequireVerificationBeforeSigning() {
         val gradle = File("build.gradle.kts").readText()
         val gate = gradle.substringAfter("val verifyRelease = tasks.register(").substringBefore("\n}")

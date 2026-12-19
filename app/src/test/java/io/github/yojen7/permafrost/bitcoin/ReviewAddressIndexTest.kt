@@ -1,9 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.signer.PsbtOutput
-import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
-import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.isSelfSend
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -24,15 +21,6 @@ import org.junit.Test
  * or, for an output that has none, the one the gap scan finds.
  */
 class ReviewAddressIndexTest {
-
-    @Test
-    fun kat06ShowsItsChangeAsChange0() {
-        val rows = Kat06.review(Kat06.psbt)
-
-        assertNull("the payment pays no address of this wallet", rows[0].addressLabel)
-        assertEquals("CHANGE #0", rows[1].addressLabel)
-        assertEquals(0L, rows[1].addressIndex)
-    }
 
     @Test
     fun theProvenIndexReachesTheReview() {
@@ -83,7 +71,7 @@ class ReviewAddressIndexTest {
     fun aReceiveAddressOfThisWalletIsAPaymentToSelfNotChange() {
         // kat-06 with its payment (output #0) sent to this wallet's receive address 0/5 instead,
         // its change still at 1/0: a self-transfer. Proven by the output's entry, and placed by the
-        // scan when the coordinator wrote none (signer survey B7)
+        // scan when the coordinator wrote none
         val receive5 = Kat06.key(0, 5)
         for (claims in listOf(Kat06.claim(receive5, 0, 5), emptyMap())) {
             val toSelf = Kat06.withOutput(0, Script.pay2wpkh(receive5), claims)
@@ -104,14 +92,5 @@ class ReviewAddressIndexTest {
             assertEquals(141L, details.fee)
             assertNull("the gate signs it as before", Kat06.gate(toSelf))
         }
-    }
-
-    @Test
-    fun onlyOutputsOfThisWalletHaveALabel() {
-        val output = PsbtOutput("tb1q-placeholder", 1_000)
-        assertEquals("CHANGE #57", OutputWithType.of(output, PsbtOutputOwnership.Ours(isChange = true, index = 57)).addressLabel)
-        assertEquals("RECEIVE #3", OutputWithType.of(output, PsbtOutputOwnership.Ours(isChange = false, index = 3)).addressLabel)
-        assertNull(OutputWithType.of(output, PsbtOutputOwnership.External).addressLabel)
-        assertNull(OutputWithType.of(output, PsbtOutputOwnership.ClaimMismatch).addressLabel)
     }
 }

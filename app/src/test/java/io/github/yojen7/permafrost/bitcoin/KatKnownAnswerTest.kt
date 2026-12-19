@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
+import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
@@ -22,14 +22,9 @@ import java.util.Base64
  * What the app derives and signs for the KAT kit's wallets and cases ([KatKit], made by independent
  * software), compared byte for byte: seeds, fingerprints, the descriptor export, the first
  * addresses, and the whole signed PSBT the app writes. Its ECDSA signatures follow RFC 6979 with
- * Core's low-R grinding, so each has one right answer. Also the BIP-39 values the app computes on
- * its own: the last-word candidates and the mnemonic of an entropy (BIP-39's test vectors). The
- * seeds, the master keys
- * and the last words come from the app's own BIP-39 code ([Bip39Seed], [MasterKey]), from the
- * words' indexes as the import keyboard gives them.
- *
- * Written while vaultovich was the Bitcoin library and kept unchanged when bitcoin-kmp replaced
- * it, so the swap is seen not to change a byte.
+ * Core's low-R grinding, so each has one right answer. The seeds and the master keys come from the
+ * app's own BIP-39 code ([Bip39Seed], [MasterKey]), from the words' indexes as the import keyboard
+ * gives them.
  */
 class KatKnownAnswerTest {
 
@@ -43,7 +38,6 @@ class KatKnownAnswerTest {
     private fun entropy(wallet: KatKit.Wallet) = Bip39Seed.entropy(indexes(words(wallet)))!!
     private fun seed(wallet: KatKit.Wallet) = Bip39Seed.seed(entropy(wallet), wallet.passphrase.toCharArray())
     private fun master(wallet: KatKit.Wallet): DeterministicWallet.ExtendedPrivateKey = MasterKey.of(seed(wallet)).key
-    private fun possibleLastWords(words: List<String>) = Bip39Seed.lastWords(indexes(words))
 
     private fun psbt(base64: String): Psbt = (Psbt.read(Base64.getDecoder().decode(base64)) as Either.Right).value
     private fun written(psbt: Psbt): String = Base64.getEncoder().encodeToString(Psbt.write(psbt).toByteArray())
@@ -72,16 +66,18 @@ class KatKnownAnswerTest {
             val master = master(wallet)
             for ((network, isTestnet) in listOf(wallet.mainnet to false, wallet.testnet to true)) {
                 val account = master.derivePrivateKey(KeyPath(network.accountPath)).extendedPublicKey
-                val descriptor = KeyEncodingService().getWalletDescriptor(
-                    BitcoinUtils.computeFingerprintHex(master), network.accountPath, account, isTestnet
-                )
+                val descriptor = Descriptors.wpkh(BitcoinUtils.computeFingerprintHex(master).toLong(16), network.accountPath, account, isTestnet)
                 assertEquals("${wallet.id} ${network.accountPath}", network.descriptor, descriptor)
                 for ((name, expected) in network.addresses) {
                     val isChange = name.startsWith("change")
-                    val address = BitcoinService().generateAddress(account, name.last().digitToInt(), isChange, isTestnet)!!
+                    val index = name.last().digitToInt()
+                    val address = BitcoinService().generateAddress(account, index, isChange, isTestnet)!!
                     assertEquals("${wallet.id} $name", expected.address, address.address)
-                    assertEquals("${wallet.id} $name", expected.path, address.derivationPath)
-                    assertEquals("${wallet.id} $name", expected.pubkey, address.publicKey)
+                    // The kit's key and path for it: the app shows neither, so they are derived here
+                    val branch = if (isChange) 1 else 0
+                    assertEquals("${wallet.id} $name", expected.path, "${network.accountPath}/$branch/$index")
+                    val key = account.derivePublicKey(branch.toLong()).derivePublicKey(index.toLong())
+                    assertEquals("${wallet.id} $name", expected.pubkey, key.publicKey.toHex())
                 }
             }
         }
@@ -125,59 +121,6 @@ class KatKnownAnswerTest {
     fun theMainnetWalletRefusesEveryCaseAsATestnetTransaction() {
         for (case in KatKit.cases) {
             assertEquals(case.id, Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(case, mainnet))
-        }
-    }
-
-    @Test
-    fun theLastWordCandidatesAreTheSame() {
-        assertEquals(
-            ("about actual age alpha angle argue artwork attract bachelor bean behind blind bomb brand broken burger " +
-                "cactus carbon cereal cheese city click coach cool coyote cricket cruise cute degree describe diesel " +
-                "disagree donor drama dune edit enemy energy escape exhaust express fashion field fiscal flavor food " +
-                "fringe furnace genius glue goddess grocery hand high holiday huge illness inform insect jacket kangaroo " +
-                "knock lamp lemon length lobster lyrics marble mass member metal moment mouse near noise obey offer once " +
-                "organ own parent phrase pill pole position process project question rail record remind render return " +
-                "ritual rubber sand scout sell share shoot simple slice soap solid speed square stereo street sugar " +
-                "surprise tank tent they toddler tongue trade truly turtle umbrella urge vast vendor void voyage wear " +
-                "wife world wrap").split(" "),
-            possibleLastWords(words(KatKit.wallet("K1")).take(11))
-        )
-        assertEquals(
-            listOf("art", "diesel", "false", "kite", "organ", "ready", "surface", "trouble"),
-            possibleLastWords(List(23) { "abandon" })
-        )
-    }
-
-    /** BIP-39's test vectors (trezor/python-mnemonic vectors.json, English) for these entropies. */
-    @Test
-    fun anEntropyEncodesAsBip39Says() {
-        val vectors = mapOf(
-            "00" to listOf(
-                "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
-                "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon agent",
-                "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
-            ),
-            "7f" to listOf(
-                "legal winner thank year wave sausage worth useful legal winner thank yellow",
-                "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal will",
-                "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title",
-            ),
-            "80" to listOf(
-                "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
-                "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter always",
-                "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
-            ),
-            "ff" to listOf(
-                "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
-                "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo when",
-                "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
-            ),
-        )
-        for ((byte, mnemonics) in vectors) {
-            for ((size, mnemonic) in listOf(16, 24, 32).zip(mnemonics)) {
-                val entropy = ByteArray(size) { byte.toInt(16).toByte() }
-                assertEquals("$byte x $size", mnemonic, io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toMnemonics(entropy).joinToString(" "))
-            }
         }
     }
 }

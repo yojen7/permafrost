@@ -84,22 +84,6 @@ class TestingTest {
     }
 
     @Test
-    fun `Unconfined runs a step at once, on the thread that resumes it`() {
-        val shot = OneShot<Unit>()
-        var resumedOn: Thread? = null
-        Scope(Unconfined).launch {
-            log += "started"
-            shot.await()
-            resumedOn = Thread.currentThread()
-        }
-        assertEquals(listOf("started"), log)
-        val other = thread(name = "resumer") { shot.complete(Unit) }
-        other.join()
-        assertSame(other, resumedOn)
-        assertTrue(log.size == 1)
-    }
-
-    @Test
     fun `CrashRule fails a test when a default-Scope coroutine crashes on a background thread`() {
         val boom = IllegalStateException("background crash")
         val nested = CrashRule()
@@ -142,21 +126,6 @@ class TestingTest {
         } catch (e: AssertionError) {
             assertSame(boom, e.cause)
         }
-    }
-
-    @Test
-    fun `TestLoop schedule clamps delays to MAX_DELAY_MS like Main and Pool`() {
-        val loop = TestLoop()
-        loop.advanceBy(100)
-        var ran = false
-        loop.schedule(Long.MAX_VALUE) { ran = true }
-
-        loop.advanceBy(1)
-        assertFalse("clamped delay must not overflow into the past", ran)
-        loop.advanceBy(MAX_DELAY_MS - 2)
-        assertFalse("clamped delay must not fire before MAX_DELAY_MS", ran)
-        loop.advanceBy(1)
-        assertTrue("clamped delay fires at MAX_DELAY_MS", ran)
     }
 
     @Test

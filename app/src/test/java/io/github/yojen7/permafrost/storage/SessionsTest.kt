@@ -3,11 +3,7 @@ package io.github.yojen7.permafrost.storage
 import io.github.yojen7.permafrost.core.run.CrashRule
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.TestLoop
-import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
-import io.github.yojen7.permafrost.core.storage.StoredWallet
-import io.github.yojen7.permafrost.core.storage.VaultSession
-import io.github.yojen7.permafrost.data.model.WalletMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,21 +23,6 @@ class SessionsTest {
 
     @get:Rule
     val crashes = CrashRule()
-    private class Recorder : VaultSession {
-        var closed = false
-        override val isOpen get() = !closed
-        override fun metadata(): WalletMetadata? = null
-        override fun entropy(): ByteArray? = null
-        override fun hasWallet() = false
-        override fun saveWallet(wallet: StoredWallet) = false
-        override fun updateMetadata(metadata: WalletMetadata) = false
-        override fun deleteWallet() = false
-        override fun checkPassword(password: CharArray) = false
-        override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
-        override fun close() {
-            closed = true
-        }
-    }
 
     private val sessions = Sessions()
 
@@ -57,7 +38,7 @@ class SessionsTest {
         }
         sessions.close()
         sessions.close()
-        sessions.open(Recorder(), sessions.generation())
+        sessions.open(FakeSession(), sessions.generation())
         assertEquals(listOf(false, true), seen)
         scope.cancel()
         sessions.close()
@@ -67,10 +48,10 @@ class SessionsTest {
     fun `only an unconditional lock advances an empty session generation`() {
         var callbacks = 0
         sessions.onClose { callbacks++ }
-        val stale = Recorder()
+        val stale = FakeSession()
         val initial = sessions.generation()
         sessions.close(stale)
-        assertTrue(stale.closed)
+        assertFalse(stale.open)
         assertEquals(initial, sessions.generation())
         assertEquals(0, callbacks)
         sessions.close()
@@ -83,16 +64,16 @@ class SessionsTest {
     fun `a session derived across a lock does not open, and is closed`() {
         val generation = sessions.generation() // the unlock starts
         sessions.close() // the app is locked meanwhile
-        val s = Recorder()
+        val s = FakeSession()
         assertFalse(sessions.open(s, generation))
-        assertTrue(s.closed)
+        assertFalse(s.open)
         assertNull(sessions.current())
         assertFalse(sessions.isActive.value)
     }
 
     @Test
     fun `a session with no lock during its unlock opens`() {
-        val s = Recorder()
+        val s = FakeSession()
         assertTrue(sessions.open(s, sessions.generation()))
         assertSame(s, sessions.current())
         assertTrue(sessions.isActive.value)
@@ -102,23 +83,23 @@ class SessionsTest {
     fun `a refused late open leaves a session opened since untouched`() {
         val late = sessions.generation()
         sessions.close()
-        val since = Recorder()
+        val since = FakeSession()
         assertTrue(sessions.open(since, sessions.generation()))
-        assertFalse(sessions.open(Recorder(), late))
+        assertFalse(sessions.open(FakeSession(), late))
         assertSame(since, sessions.current())
-        assertFalse(since.closed)
+        assertTrue(since.open)
     }
 
     @Test
     fun `a session replaced by another is closed and the listeners are told`() {
-        val first = Recorder()
+        val first = FakeSession()
         assertTrue(sessions.open(first, sessions.generation()))
         var told = 0
         sessions.onClose { told++ }
-        val second = Recorder()
+        val second = FakeSession()
         assertTrue(sessions.open(second, sessions.generation()))
-        assertTrue(first.closed)
-        assertFalse(second.closed)
+        assertFalse(first.open)
+        assertTrue(second.open)
         assertSame(second, sessions.current())
         assertEquals("what the first left in memory goes", 1, told)
         // The same session opened again replaces nothing
@@ -128,13 +109,13 @@ class SessionsTest {
 
     @Test
     fun `a lock closes the session, moves the generation and tells the listeners`() {
-        val s = Recorder()
+        val s = FakeSession()
         sessions.open(s, sessions.generation())
         var told = 0
         sessions.onClose { told++ }
         val before = sessions.generation()
         sessions.close()
-        assertTrue(s.closed)
+        assertFalse(s.open)
         assertEquals(before + 1, sessions.generation())
         assertNull(sessions.current())
         assertFalse(sessions.isActive.value)
@@ -177,8 +158,8 @@ class SessionsTest {
         }
         initialized = true
 
-        assertTrue(sessions.open(Recorder(), sessions.generation()))
-        assertTrue(sessions.open(Recorder(), sessions.generation()))
+        assertTrue(sessions.open(FakeSession(), sessions.generation()))
+        assertTrue(sessions.open(FakeSession(), sessions.generation()))
         sessions.close()
         scope.cancel()
 
@@ -188,27 +169,27 @@ class SessionsTest {
 
     @Test
     fun `closing a specific session ends it when current and leaves a newer session untouched`() {
-        val first = Recorder()
+        val first = FakeSession()
         assertTrue(sessions.open(first, sessions.generation()))
         var told = 0
         sessions.onClose { told++ }
         val genBefore = sessions.generation()
 
         sessions.close(first)
-        assertTrue(first.closed)
+        assertFalse(first.open)
         assertNull(sessions.current())
         assertFalse(sessions.isActive.value)
         assertEquals(genBefore + 1, sessions.generation())
         assertEquals(1, told)
 
         // Closing an older session after a newer one opened leaves the newer one open
-        val newer = Recorder()
+        val newer = FakeSession()
         assertTrue(sessions.open(newer, sessions.generation()))
-        val stale = Recorder()
+        val stale = FakeSession()
         sessions.close(stale)
-        assertTrue(stale.closed)
+        assertFalse(stale.open)
         assertSame(newer, sessions.current())
-        assertFalse(newer.closed)
+        assertTrue(newer.open)
         assertTrue(sessions.isActive.value)
         assertEquals(1, told)
     }
@@ -236,7 +217,7 @@ class SessionsTest {
         val gen = racing.generation()
         var opened = false
         val opener = thread(name = "sessions-stale-open") {
-            opened = racing.open(Recorder(), gen)
+            opened = racing.open(FakeSession(), gen)
         }
         assertTrue("opener took its snapshot", openSnapshotted.await(5, TimeUnit.SECONDS))
 

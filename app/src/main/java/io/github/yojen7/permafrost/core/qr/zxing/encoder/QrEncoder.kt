@@ -10,12 +10,12 @@ import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 object QrEncoder {
 
     /**
-     * The modules of [content] at [ecLevel], row by row, true for dark.
+     * The modules of [content] at error correction level M, row by row, true for dark.
      *
      * @throws IllegalArgumentException if [content] does not fit in a QR code
      */
-    fun encode(content: String, ecLevel: ErrorCorrectionLevel): Array<BooleanArray> {
-        val matrix = Encoder.encode(content, ecLevel)
+    fun encode(content: String): Array<BooleanArray> {
+        val matrix = Encoder.encode(content, ErrorCorrectionLevel.M)
         return Array(matrix.height) { y -> BooleanArray(matrix.width) { x -> matrix.get(x, y).toInt() == 1 } }
     }
 }

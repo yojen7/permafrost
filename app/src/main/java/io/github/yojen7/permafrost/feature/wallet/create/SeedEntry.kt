@@ -54,7 +54,6 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
                 title = context.getString(R.string.seed_clear_title),
                 message = context.getString(R.string.seed_clear_text),
                 action = context.getString(R.string.seed_clear),
-                danger = true,
                 onConfirm = seed::wipe,
             ).also { it.show() }
         }

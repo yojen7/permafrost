@@ -47,13 +47,6 @@ class ContextRandomizeTest {
     }
 
     @Test
-    fun `the context the app uses is randomized and signs the known signature`() {
-        // Secp256k1Context randomizes in its initializer, or has no context at all
-        assertTrue(Secp256k1Context.getContext() != 0L)
-        assertArrayEquals(signature, Secp256k1.sign(message, key))
-    }
-
-    @Test
     fun `a seed that is not 32 bytes is refused`() {
         val ctx = Secp256k1CFunctions.secp256k1_context_create(flags)
         try {

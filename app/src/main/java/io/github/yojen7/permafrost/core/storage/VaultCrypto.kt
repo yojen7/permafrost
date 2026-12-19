@@ -117,11 +117,4 @@ internal object VaultCrypto {
             null
         }
     }
-
-    /** A copy of the wallet's entropy in [body], which the caller zeroes; null as for [metadata]. */
-    fun entropy(body: ByteArray): ByteArray? {
-        val n = entropySize(body) ?: return null
-        if (metadata(body) == null) return null
-        return body.copyOfRange(2, 2 + n)
-    }
 }

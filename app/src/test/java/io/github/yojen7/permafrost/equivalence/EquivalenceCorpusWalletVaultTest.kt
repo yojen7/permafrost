@@ -64,9 +64,9 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Stage 0 (R-001) wallet and vault equivalence corpus:
+ * The wallet and vault equivalence corpus:
  * - Wallet: import, published-seed warning, Calculate last word, paper backup check, passphrase;
- * - Vault: golden vault file bytes (F-051/F-028 baseline, v3 since the v1 format was dropped),
+ * - Vault: golden vault file bytes (version 3),
  *   unlocks, decoy/duress, lock races, deletion, wipe, start-over and password changes.
  */
 class EquivalenceCorpusWalletVaultTest {
@@ -113,15 +113,15 @@ class EquivalenceCorpusWalletVaultTest {
             return iv + cipher.doFinal(payload)
         }
 
-        /** The golden vault's keys: [GOLDEN_DEVICE_KEY] under alias A, selected, and a fixed counter key. */
-        fun goldenKey() = FakeDeviceKey().apply { install(listOf(GOLDEN_DEVICE_KEY), GOLDEN_COUNTER_KEY, 0) }
+        /** The golden vault's keys: [GOLDEN_DEVICE_KEY] and a fixed counter key. */
+        fun goldenKey() = FakeDeviceKey().apply { install(GOLDEN_DEVICE_KEY, GOLDEN_COUNTER_KEY) }
 
         /**
-         * Deterministic v3 vault file (alias A) with fixed salt, IVs, keys and distinct slot entropies;
+         * Deterministic v3 vault file with fixed salt, IVs, keys and distinct slot entropies;
          * the duress slot holds a stand-in wallet.
          */
         fun buildGoldenVaultBytes(): ByteArray {
-            val template = VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) }, 0)
+            val template = VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) })
             val slotSpecs = listOf(
                 Triple(MAIN, Role.MAIN, VaultCrypto.body(StoredWallet(GOLDEN_MAIN_ENTROPY, goldenMainMetadata()))),
                 Triple(DECOY, Role.DECOY, VaultCrypto.body(StoredWallet(GOLDEN_DECOY_ENTROPY, goldenDecoyMetadata()))),
@@ -135,7 +135,7 @@ class EquivalenceCorpusWalletVaultTest {
                 val iv = ByteArray(KeyDerivation.GCM_IV_SIZE) { ((idx + 1) * 16 + it).toByte() }
                 sealDeterministic(slotKey, template.aad(idx), payload, iv)
             }
-            return VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, sealedSlots, 0).encode(goldenKey())
+            return VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, sealedSlots).encode(goldenKey())
         }
 
         private fun distinctWallet(name: String, seedByte: Byte): StoredWallet {
@@ -204,7 +204,7 @@ class EquivalenceCorpusWalletVaultTest {
             scope = vmScope,
         )
         vm.goToNextStep()
-        KatKit.wallet("K1").mnemonic.split(" ").forEach(vm::addWord)
+        KatKit.wallet("K1").mnemonic.split(" ").forEach(vm.seed::add)
         val warnOnK1 = vm.uiState.value.seedWarning?.name ?: "NONE"
         vm.acceptSeedWarning(true)
         vm.goToNextStep()
@@ -270,9 +270,9 @@ class EquivalenceCorpusWalletVaultTest {
         val openedMain = (runBlocking { tv.vault.unlock(MAIN, tv.sessions.generation()) } as UnlockResult.Opened).session
         assertTrue(openedMain.hasWallet())
         val walletObj = Wallet(tv.sessions)
-        assertFalse("passphrase wallet cannot open before passphrase entry", runBlocking { walletObj.openWallet(meta2.id, showLoading = false) })
+        assertFalse("passphrase wallet cannot open before passphrase entry", runBlocking { walletObj.openWallet(meta2.id) })
         assertNull(runBlocking { walletObj.setSessionPassphrase(meta2.id, k2.passphrase.toCharArray()) })
-        assertTrue(runBlocking { walletObj.openWallet(meta2.id, showLoading = false) })
+        assertTrue(runBlocking { walletObj.openWallet(meta2.id) })
         // Stored wallet is K2 (24 words, hasPassphrase=true) -> backup checks stored entropy regardless of passphrase
         assertTrue(sameEntropy(k2Entropy, k2Entropy.copyOf()))
         assertFalse(sameEntropy(k2Entropy, k1Entropy))
@@ -475,8 +475,7 @@ class EquivalenceCorpusWalletVaultTest {
         vDel.sessions.close()
         val startOverWorking = runBlocking { vDel.vault.startOver() }
         var fileExistedAtKeyDelete: Boolean? = null
-        // The wipe's own delete, the first; a status read after it may delete again
-        vDel.key.onDelete = { if (fileExistedAtKeyDelete == null) fileExistedAtKeyDelete = vDel.file.exists() }
+        vDel.key.onDelete = { fileExistedAtKeyDelete = vDel.file.exists() }
         vDel.vault.wipe()
         val statusAfterWipe = vDel.vault.status()
 
@@ -527,12 +526,12 @@ class EquivalenceCorpusWalletVaultTest {
     }
 
     @Test
-    fun walletImportWarningsLastWordBackupAndPassphraseMatchStage0Corpus() {
+    fun walletImportWarningsLastWordBackupAndPassphraseMatchTheCorpus() {
         assertMatchesGolden("wallet-corpus.tsv", computeWalletRows(tmp.newFolder("wallet")))
     }
 
     @Test
-    fun vaultGoldenFileUnlocksDecoyDuressLockRacesDeletionAndPasswordChangeMatchStage0Corpus() {
+    fun vaultGoldenFileUnlocksDecoyDuressLockRacesDeletionAndPasswordChangeMatchTheCorpus() {
         val goldenBytes = buildGoldenVaultBytes()
         assertMatchesGolden("vault-corpus.tsv", computeVaultRows(tmp.newFolder("vault"), goldenBytes))
     }

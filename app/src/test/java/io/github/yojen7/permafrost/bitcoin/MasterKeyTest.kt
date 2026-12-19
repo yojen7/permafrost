@@ -26,7 +26,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * M4, D4: the master key owns its arrays and wiping the wallet zeroes them. Constructors copy
+ * The master key owns its arrays and wiping the wallet zeroes them. Constructors copy
  * caller input, and every extended-key private-key view has its own owner.
  */
 class MasterKeyTest {
@@ -81,7 +81,7 @@ class MasterKeyTest {
     fun `wiping a wallet's state zeroes its master key`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.withMasterPrivateKey { it }!!
+        val key = state.key().withMaster { it }!!
         state.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
         assertTrue(key.chaincode.toByteArray().zeroed())
@@ -93,16 +93,16 @@ class MasterKeyTest {
         val path = "m/84'/0'/0'"
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, path)!!
         val state = WalletState("w", path, keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.withMasterPrivateKey { it }!!
+        val key = state.key().withMaster { it }!!
         lateinit var wiping: Thread
         val held = try {
-            state.withMasterPrivateKey { borrowed ->
+            state.key().withMaster { borrowed ->
                 wiping = thread { state.wipe() }
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                 while (wiping.isAlive && wiping.state != Thread.State.BLOCKED && System.nanoTime() < deadline) {
                     Thread.yield()
                 }
-                wiping.state == Thread.State.BLOCKED && !state.isWiped() &&
+                wiping.state == Thread.State.BLOCKED && state.key().isOpen &&
                     borrowed === key && !borrowed.secretkeybytes.toByteArray().zeroed()
             }
         } finally {
@@ -110,17 +110,17 @@ class MasterKeyTest {
         }
         assertEquals(true, held)
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
-        assertNull(state.withMasterPrivateKey<Boolean> { error("used a wiped key") })
+        assertNull(state.key().withMaster<Boolean> { error("used a wiped key") })
     }
 
     @Test
     fun `wallet wipe publishes its flag before zeroing the master`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.withMasterPrivateKey { it }!!
+        val key = state.key().withMaster { it }!!
         var observed = false
         state.wipe {
-            observed = state.isWiped()
+            observed = !state.key().isOpen
             assertFalse(key.secretkeybytes.toByteArray().zeroed())
         }
         assertTrue(observed)
@@ -162,14 +162,14 @@ class MasterKeyTest {
     @Test
     fun `DerivedWalletKeys wipe zeroes master key and toString hides key material`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
-        val secretHex = keys.masterPrivateKey.secretkeybytes.toHex()
-        val chainHex = keys.masterPrivateKey.chaincode.toHex()
+        val secretHex = keys.master.key.secretkeybytes.toHex()
+        val chainHex = keys.master.key.chaincode.toHex()
         assertFalse(keys.toString().contains(secretHex, ignoreCase = true))
         assertFalse(keys.toString().contains(chainHex, ignoreCase = true))
         assertFalse(keys.master.toString().contains(secretHex, ignoreCase = true))
         assertFalse(keys.master.toString().contains(chainHex, ignoreCase = true))
 
-        val key = keys.masterPrivateKey
+        val key = keys.master.key
         keys.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
         assertTrue(key.chaincode.toByteArray().zeroed())
@@ -198,7 +198,7 @@ class MasterKeyTest {
             ),
             privateKey to listOf(
                 Expected("PrivateKey", 3, "fromOwned/fromBase58/fromHex returned keys own their arrays; decoded inputs wiped in finally"),
-                Expected("private value copy", 4, "isValid/plus/publicKey finally"),
+                Expected("private value copy", 3, "plus/publicKey finally"),
                 Expected("fromOwned", 1, "plus transfers native sum to the returned key"),
             ),
             extendedPrivateKey to listOf(

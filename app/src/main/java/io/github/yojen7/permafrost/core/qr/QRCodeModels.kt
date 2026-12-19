@@ -25,26 +25,21 @@ internal object DensitySettings {
 }
 
 /**
- * An animated QR as its upper-case UR frame texts, with at most [maxCachedFrames] module grids
+ * An animated QR as its upper-case UR frame texts, with at most [MAX_CACHED_FRAMES] module grids
  * encoded at a time: a long animation holds no bitmap per frame.
  */
-class AnimatedQRResult internal constructor(
-    val frameTexts: List<String>,
-    private val maxCachedFrames: Int = MAX_CACHED_FRAMES,
-    private val encodeFrame: (String) -> Array<BooleanArray>? = QRCodeGenerator::encodeModules,
-) {
+class AnimatedQRResult internal constructor(val frameTexts: List<String>) {
     val totalParts: Int get() = frameTexts.size
     val isAnimated: Boolean get() = totalParts > 1
     val recommendedFrameDelayMs: Long get() = if (totalParts > 5) 600 else 500
 
     init {
         require(frameTexts.isNotEmpty()) { "AnimatedQRResult requires at least one frame" }
-        require(maxCachedFrames >= 1) { "maxCachedFrames must be positive" }
     }
 
-    private val cache = object : LinkedHashMap<Int, Array<BooleanArray>>(maxCachedFrames + 1, 0.75f, true) {
+    private val cache = object : LinkedHashMap<Int, Array<BooleanArray>>(MAX_CACHED_FRAMES + 1, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Array<BooleanArray>>?): Boolean =
-            size > maxCachedFrames
+            size > MAX_CACHED_FRAMES
     }
 
     @Synchronized
@@ -56,7 +51,7 @@ class AnimatedQRResult internal constructor(
         synchronized(this) {
             cache[index]?.let { return it }
         }
-        val encoded = encodeFrame(frameTexts[index]) ?: return null
+        val encoded = QRCodeGenerator.encodeModules(frameTexts[index]) ?: return null
         synchronized(this) {
             cache[index] = encoded
         }

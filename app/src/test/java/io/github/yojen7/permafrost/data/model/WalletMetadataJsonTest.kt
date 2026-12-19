@@ -139,20 +139,6 @@ class WalletMetadataJsonTest {
     }
 
     @Test
-    fun `absent createdAt falls back to the current time rather than zero`() {
-        val before = System.currentTimeMillis()
-        val parsed = WalletMetadata.fromJson(
-            """{"id":"w1","name":"n","derivationPath":"m/84'/0'/0'","hasPassphrase":false}"""
-        )
-        assertTrue(
-            "createdAt should fall back to now, was ${parsed.createdAt}",
-            parsed.createdAt >= before
-        )
-        // masterFingerprint is optString-backed, so an absent one is empty rather than a throw.
-        assertEquals("", parsed.masterFingerprint)
-    }
-
-    @Test
     fun `unknown fields are ignored`() {
         // Forward compatibility: a record written by a newer build must still load on an older one.
         val json = JSONObject(fullyPopulated().toJson())

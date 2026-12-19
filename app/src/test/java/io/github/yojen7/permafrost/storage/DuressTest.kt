@@ -111,7 +111,6 @@ class DuressTest {
         assertEquals(0, after.failures)
         assertArrayEquals(before.salt, after.salt)
         assertEquals(before.iterations, after.iterations)
-        assertEquals(before.keyAlias, after.keyAlias)
         assertArrayEquals("its own slot is kept", own, t.slotBytes(slot))
         siblings.forEach { (i, bytes) -> assertFalse("slot $i", bytes.contentEquals(t.slotBytes(i))) }
         assertNull(t.slotOf(MAIN))
@@ -210,7 +209,11 @@ class DuressTest {
             assertNull(lockAt, t.slotOf(MAIN))
             assertEquals(lockAt, 0, header().failures)
             assertEquals(lockAt, Status.Ready, t.vault.status())
+            // The next unlock is an ordinary one: one prompt, and the main password counts as wrong
+            t.resetCounts()
             assertEquals(lockAt, UnlockResult.Wrong, unlock(MAIN))
+            assertEquals(lockAt, 1, t.prompt.shown)
+            assertEquals(lockAt, 1, header().failures)
             assertEquals(lockAt, "stand-in", opened(DURESS).metadata()!!.name)
             lock()
             assertTrue(lockAt, t.secrets.all { (_, bytes) -> bytes.all { it == 0.toByte() } })

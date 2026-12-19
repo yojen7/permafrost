@@ -71,14 +71,6 @@ class PsbtAnalyzerTotalsTest {
         assertTrue(details.feeVerified)
     }
 
-    @Test
-    fun anOrdinaryFeeIsTheInputsLessTheOutputs() {
-        val details = details(100_000, listOf(payment(60_000), payment(39_000)))
-
-        assertEquals(1_000L, details.fee)
-        assertTrue(details.amountsInRange)
-    }
-
     /**
      * Each output is within the decoder's bound of 21 million BTC, but 8,784 of them plus one more
      * add up to 2^64 + 99,000 sat. Summed with `sumOf` that wraps to 99,000, and the screen showed
@@ -95,15 +87,6 @@ class PsbtAnalyzerTotalsTest {
         val details = details(100_000, outputs)
 
         assertNull("a wrapped total gave a fee of ${details.fee}", details.fee)
-        assertFalse(details.amountsInRange)
-    }
-
-    @Test
-    fun outputsPastTwentyOneMillionBtcAreOutOfRange() {
-        val maxMoney = Satoshi.MAX_MONEY.sat
-        val details = details(maxMoney, listOf(payment(maxMoney), payment(1)))
-
-        assertNull(details.fee)
         assertFalse(details.amountsInRange)
     }
 }

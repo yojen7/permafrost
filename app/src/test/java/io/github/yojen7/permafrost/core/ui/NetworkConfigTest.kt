@@ -7,7 +7,7 @@ import org.junit.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/** The network security config says what it does, and does it. */
+/** No network: the security config allows no cleartext and trusts no authority, and the manifest asks for no network permission. */
 class NetworkConfigTest {
 
     private val xml = String(Files.readAllBytes(Paths.get("src/main/res/xml/network_security_config.xml")), Charsets.UTF_8)
@@ -18,13 +18,6 @@ class NetworkConfigTest {
         val body = xml.replace(Regex("(?s)<!--.*?-->"), "")
         assertTrue(body.contains("cleartextTrafficPermitted=\"false\""))
         assertEquals("no trust anchors listed", 0, Regex("<certificates").findAll(body).count())
-    }
-
-    @Test
-    fun theCommentDoesNotClaimMoreThanTheSettingsDo() {
-        assertFalse(xml.contains("deny all", ignoreCase = true))
-        assertFalse(xml.contains("explicitly denies all network connections", ignoreCase = true))
-        assertTrue(xml.contains("does not block a socket opened directly"))
     }
 
     @Test

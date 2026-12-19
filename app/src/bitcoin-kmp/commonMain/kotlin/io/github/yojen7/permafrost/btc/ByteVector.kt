@@ -29,10 +29,6 @@ public open class ByteVector(internal val bytes: ByteArray, internal val offset:
 
     public fun drop(n: Int): ByteVector = ByteVector(bytes, offset + n, size - n)
 
-    public fun takeRight(n: Int): ByteVector = drop(size - n)
-
-    public fun dropRight(n: Int): ByteVector = take(size - n)
-
     public fun slice(from: Int, to: Int): ByteVector = drop(from).take(to - from)
 
     public open fun update(i: Int, b: Byte): ByteVector {
@@ -44,27 +40,6 @@ public open class ByteVector(internal val bytes: ByteArray, internal val offset:
     public operator fun plus(other: ByteVector): ByteVector = concat(other)
 
     public operator fun plus(other: ByteArray): ByteVector = concat(other)
-
-    public fun or(other: ByteVector): ByteVector {
-        require(size == other.size) { "cannot call or() on byte vectors of different sizes" }
-        val data = toByteArray()
-        for (i in data.indices) {
-            data[i] = data[i] or other[i]
-        }
-        return ByteVector(data)
-    }
-
-    public fun padLeft(length: Int): ByteVector {
-        require(size <= length) { "byte vector larger than padding target" }
-        if (length == size) return this
-        return ByteVector(ByteArray(length - size) + toByteArray())
-    }
-
-    public fun padRight(length: Int): ByteVector {
-        require(size <= length) { "byte vector larger than padding target" }
-        if (length == size) return this
-        return ByteVector(toByteArray() + ByteArray(length - size))
-    }
 
     public fun concat(value: Byte): ByteVector = ByteVector(toByteArray() + value)
 

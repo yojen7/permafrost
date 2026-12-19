@@ -13,11 +13,11 @@ import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
+import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
-import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -45,7 +45,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     private val passphraseManager = PassphraseManager(sessions, bitcoinService)
     private val accountManager = WalletAccountManager(sessions, walletList)
-    private val keyEncodingService = KeyEncodingService()
 
     private val walletRepository = WalletRepository(
         sessions = sessions,
@@ -124,14 +123,14 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         name, entropy, derivationPath, passphrase, accountNumber
     )
 
-    suspend fun openWallet(walletId: String, showLoading: Boolean = true): Boolean {
+    suspend fun openWallet(walletId: String): Boolean {
         if (walletStates.containsKey(walletId) && activeWalletId == walletId) {
             return true
         }
 
         // Loaded again even when a state of it is kept: a wallet made active again is a new state,
         // which wipes the one it replaces, so a signing key taken before is never open again
-        if (showLoading) _isLoading.value = true
+        _isLoading.value = true
 
         return try {
             val result = walletRepository.loadWalletFull(walletId)
@@ -146,7 +145,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
             }
             false
         } finally {
-            if (showLoading) _isLoading.value = false
+            _isLoading.value = false
         }
     }
 
@@ -246,21 +245,13 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         return metadata?.name ?: "No wallet"
     }
 
-    fun getActiveWalletDerivationPath(): String {
-        val state = getActiveWalletState()
-        if (state != null) return state.derivationPath
-
-        val metadata = activeWalletId?.let(::storedMetadata)
-        return metadata?.derivationPath ?: ""
-    }
-
     /** The open account's multipath `wpkh()` descriptor, Permafrost's one export; null when it can't be made. */
     fun getExportDescriptor(): String? {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
             DerivationPaths.requireNativeSegwit(state.derivationPath)
-            keyEncodingService.getWalletDescriptor(state.fingerprint, state.derivationPath, accountPublicKey, isActiveWalletTestnet())
+            Descriptors.wpkh(state.fingerprint.toLong(16), state.derivationPath, accountPublicKey, isActiveWalletTestnet())
         }.getOrNull()
     }
 

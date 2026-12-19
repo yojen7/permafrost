@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.app
 
 import android.app.Activity
+import android.content.ClipboardManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -17,7 +18,6 @@ import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.firstNotNull
 import io.github.yojen7.permafrost.core.storage.SystemCredentialPrompt
 import io.github.yojen7.permafrost.core.util.KeepAwake
-import io.github.yojen7.permafrost.core.util.SecurityUtils
 import io.github.yojen7.permafrost.data.repository.UserPreferencesRepository
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.navigation.AppScreens
@@ -82,7 +82,8 @@ class MainActivity : Activity() {
             }
         })
 
-        SecurityUtils.disableScreenshots(this)
+        // No screenshots or screen recording
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         // No picture of the app in the app switcher either
         setRecentsScreenshotEnabled(false)
         // No other app's overlay window is shown over this one (HIDE_OVERLAY_WINDOWS)
@@ -254,7 +255,10 @@ class MainActivity : Activity() {
         SystemCredentialPrompt.detach(this)
         // Every pause attempts to clear the entire clipboard, including content from another app.
         // This drops pasted secrets. A session lock by itself does not trigger this cleanup.
-        SecurityUtils.clearClipboard(this)
+        try {
+            (getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager)?.clearPrimaryClip()
+        } catch (e: Exception) {
+        }
         // Lock the app and wipe all sensitive keys from memory when backgrounded
         // User will need to re-authenticate when returning to the app
         Wallet.getInstance(applicationContext).lock()

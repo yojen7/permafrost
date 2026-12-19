@@ -3,6 +3,7 @@
 # ZXing 3.5.4 left three unread (ur-kat06-medium-2, ur-large-medium-12, ur-large-high-2); they read
 # back since QrDecoder retries a frame turned a quarter.
 # The ur-kat06-* lines were recorded again for the low-R kat-06 signed PSBT (KatKit, 606 bytes), replacing the historical high-R one (607 bytes). Every other line is unchanged, including the address and export QR drawings.
+# ur-v19-high-1, the one line above version 18, is not from ZXing 3.5.4: its size and hashes were computed apart from Permafrost's code (the frame rebuilt in Python, OpenCV's QR encoder for the data and ZXing's mask choice redone), a computation that gives every ur-large line above; its two read-backs are Permafrost's decoder's.
 descriptor-mainnet 53 f9bcd9c701903f06b9c71d3893d850616d773054e3e1df7c360fb3c3c1c1485d c461860dec87abaebdf7ff39d51dfa1d9c5e61751ac9bdec7b5b21e7694f744b reads reads
 descriptor-testnet 53 48c058b47a307c09fd253c156cebf2233f214b906a2828fd2493d8df7636b19b 5e1b548868e05b142601b78de10a0f88c1255fae53e581aadd3e2629cc53d7fc reads reads
 address-mainnet 33 9a3ab2d86a811ca81815bd46da60ffd6e051f3fac29d1ae00281fb13512ba46a fe5be77eb6cdf120ab4f97ba010dbbc9bcae0d5f39e4fa682b2986de1cf0ccdf reads reads
@@ -71,3 +72,4 @@ ur-large-high-5 89 346747bf90bf6f0f4baec29b477b26abec1753b03ecd6c6639cc3bc35af89
 ur-large-high-6 89 882b19cbfcf2e69ccb7418c8f3f2c0d86a42eedc935b328faee1045f323f335d 117ed716efa538810645027f89d61752e39a79d2594796e1188c0b70d0740d64 reads reads
 ur-large-high-7 89 3e86a5dd7e368bbc2d8014763da20c946ae7447945d489b9332efc76ff625c6b 9c2e1494e60a84d2322416b2ea0990c6c843b4bfa0681885c790ff8f70d0dd6f reads reads
 ur-large-high-8 89 c156f6a9a0e7104d62a6c1beecc3e627bf731b7af42eb004548da6888be74834 4663cea6df133ff5d93d4048828566c7ddfec6ccdd35852bfeea84c053102f60 reads reads
+ur-v19-high-1 93 fbf3795c23937684159408441a431faa4d9ffb8e815bbbcdc52a2a82f5621f10 fe4dfa2ee81986101fc07c8281f45b9c97560af959d4cd1a33da609bc757c036 reads reads

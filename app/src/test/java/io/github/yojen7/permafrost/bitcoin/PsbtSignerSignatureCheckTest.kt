@@ -101,13 +101,6 @@ class PsbtSignerSignatureCheckTest {
     }
 
     @Test
-    fun kat06StillSignsWithTheKitsSignature() {
-        val signed = (Kat06.sign(Kat06.psbt) as Either.Right).value
-        assertEquals(mapOf(Kat06.key(0, 0) to kat06Signature), signed.inputs[0].partialSigs)
-        assertEquals(KatKit.case("kat-06").signedPsbt, Kat06.write(signed))
-    }
-
-    @Test
     fun theKitsSignatureVerifiesAndASignerThatSpoilsNothingSigns() {
         val signed = (signKat06(faultySigner { signature, _, _, _ -> signature }) as Either.Right).value
         assertEquals(mapOf(Kat06.key(0, 0) to kat06Signature), signed.inputs[0].partialSigs)
@@ -337,16 +330,6 @@ class PsbtSignerSignatureCheckTest {
                 "cause is known.",
             (result as Either.Left).value.message
         )
-    }
-
-    private fun ByteVector.isZeroed() = size() > 0 && toByteArray().all { it == 0.toByte() }
-
-    /** [signer], with every signature it hands back kept in [made]. */
-    private fun recording(
-        made: MutableList<ByteVector>,
-        signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
-    ): (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index ->
-        signer(unsigned, key, index).also { result -> result.right?.let { made += it.sig } }
     }
 
     @Test

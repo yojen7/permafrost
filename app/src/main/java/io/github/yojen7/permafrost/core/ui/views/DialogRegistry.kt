@@ -14,8 +14,6 @@ class DialogRegistry {
 
     private val open = LinkedHashSet<Entry>()
 
-    val size: Int get() = open.size
-
     fun add(entry: Entry) {
         open += entry
     }

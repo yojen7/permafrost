@@ -62,7 +62,7 @@ import org.junit.Test
 import java.nio.ByteBuffer
 
 /**
- * Stage 0 (R-001) PSBT parsing and review equivalence corpus: parse success/failure, global xpub
+ * The PSBT parsing and review equivalence corpus: parse success/failure, global xpub
  * recovery, unknown-field preservation, wire serialization round-trips, output classification,
  * address rendering, totals, fees, fee warnings, lock-time labels and virtual sizes.
  */
@@ -305,7 +305,7 @@ class EquivalenceCorpusParsingReviewTest {
             }
             rows += reviewRow("kat06-self-send", selfSendPsbt, k1, "m/84'/1'/0'", true)
 
-            // 3. Gap-scan undeclared change (1/5) & receive boundary (0/1999) — locks R-059
+            // 3. Gap-scan undeclared change (1/5) & receive boundary (0/1999)
             rows += reviewRow("kat06-gap-change-5", Kat06.changeAt(1, 5, declared = false), k1, "m/84'/1'/0'", true)
             rows += reviewRow("kat06-gap-receive-1999", Kat06.changeAt(0, 1999, declared = false), k1, "m/84'/1'/0'", true)
 
@@ -332,7 +332,7 @@ class EquivalenceCorpusParsingReviewTest {
             }
             rows += reviewRow("self-send-high-fee", selfSendHighFee, k1, "m/84'/1'/0'", true)
 
-            // 7. Block-height and Unix-time lockTime labels (locks R-054)
+            // 7. Block-height and Unix-time lockTime labels
             rows += reviewRow("locktime-block-884123", lockTimeSequencePsbt(), k1, "m/84'/1'/0'", true)
             val unixLockPsbt = readPsbt(KatKit.case("kat-06").unsignedPsbt).let { b ->
                 b.copy(global = b.global.copy(tx = b.global.tx.copy(lockTime = 1_801_418_700L)))
@@ -389,12 +389,12 @@ class EquivalenceCorpusParsingReviewTest {
     }
 
     @Test
-    fun psbtParsingXpubRecoveryAndSerializationMatchStage0Corpus() {
+    fun psbtParsingXpubRecoveryAndSerializationMatchTheCorpus() {
         assertMatchesGolden("parsing-corpus.tsv", computeParsingRows())
     }
 
     @Test
-    fun reviewClassificationTotalsFeesWarningsAndSizeMatchStage0Corpus() {
+    fun reviewClassificationTotalsFeesWarningsAndSizeMatchTheCorpus() {
         assertMatchesGolden("review-corpus.tsv", computeReviewRows())
     }
 }

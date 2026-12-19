@@ -26,15 +26,6 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
     /** Zeroes this key's secret. Cached public keys and caller-owned copies are independent. */
     public fun wipe(): Unit = owned.fill(0)
 
-    public fun isValid(): Boolean {
-        val input = value.toByteArray()
-        return try {
-            Crypto.isPrivKeyValid(input)
-        } finally {
-            input.fill(0)
-        }
-    }
-
     public operator fun plus(that: PrivateKey): PrivateKey {
         val left = value.toByteArray()
         val right = that.value.toByteArray()

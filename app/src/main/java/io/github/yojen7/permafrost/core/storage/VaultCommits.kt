@@ -19,22 +19,19 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
 
     sealed interface Read {
         class Loaded(val file: VaultFile) : Read
-        data object Missing : Read
         data object Damaged : Read
+        /** No file, or one that can't be read now. */
         data object Unavailable : Read
     }
 
-    /** Selects the header's key. False for a file that is there but not version 3 (a v1 vault). */
-    fun selectKey(): Boolean = synchronized(lock) {
-        val bytes = store.read() ?: return true
-        deviceKey.select(VaultFile.keyAlias(bytes) ?: return false)
-        true
+    /** False for a file that is there but not version 3 (a v1 vault, or 0x83 of an interim build). */
+    fun isVersion3(): Boolean = synchronized(lock) {
+        VaultFile.isVersion3(store.read() ?: return true)
     }
 
     fun read(): Read = synchronized(lock) {
         storageAttempt {
-            val bytes = store.read() ?: return Read.Missing
-            deviceKey.select(VaultFile.keyAlias(bytes) ?: return Read.Damaged)
+            val bytes = store.read() ?: return Read.Unavailable
             val file = VaultFile.decode(bytes, deviceKey) ?: return Read.Damaged
             Read.Loaded(file)
         }.getOrElse { if (it is CounterKeyLostException) Read.Damaged else Read.Unavailable }

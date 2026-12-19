@@ -3,11 +3,8 @@ package io.github.yojen7.permafrost.navigation
 import io.github.yojen7.permafrost.core.run.CrashRule
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
-import io.github.yojen7.permafrost.core.storage.ChangeResult
-import io.github.yojen7.permafrost.core.storage.StoredWallet
-import io.github.yojen7.permafrost.core.storage.VaultSession
-import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.storage.FakeSession
 import io.github.yojen7.permafrost.storage.MAIN
 import io.github.yojen7.permafrost.storage.TestVault
 import io.github.yojen7.permafrost.storage.setUp
@@ -34,22 +31,12 @@ class AppSessionTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val stored = wallet("held")
-        val current = object : VaultSession {
-            @Volatile var open = true
-            override val isOpen get() = open
-            override fun metadata(): WalletMetadata? = if (open) stored.metadata else null
+        val current = object : FakeSession(stored) {
             override fun entropy(): ByteArray? {
                 entered.countDown()
                 check(release.await(10, TimeUnit.SECONDS))
-                return if (open) stored.entropy.copyOf() else null
+                return super.entropy()
             }
-            override fun hasWallet() = open
-            override fun saveWallet(wallet: StoredWallet) = false
-            override fun updateMetadata(metadata: WalletMetadata) = false
-            override fun deleteWallet() = false
-            override fun checkPassword(password: CharArray) = false
-            override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
-            override fun close() { open = false }
         }
         t.sessions.open(current, t.sessions.generation())
         val wallet = Wallet(t.sessions)

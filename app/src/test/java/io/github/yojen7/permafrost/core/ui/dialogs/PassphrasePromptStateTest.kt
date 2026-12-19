@@ -80,6 +80,13 @@ class PassphrasePromptStateTest {
     /** The wallets that became ready to open, in order. */
     private val ready = mutableListOf<String>()
 
+    /** What the screen is told ([PassphrasePromptState.onChange]): the refusal, "asked", or "closed". */
+    private val changes = mutableListOf<String>()
+
+    init {
+        state.onChange = { prompt -> changes += if (prompt == null) "closed" else prompt.error ?: "asked" }
+    }
+
     private fun metadata(id: String, hasPassphrase: Boolean = false) = WalletMetadata(
         id = id,
         name = "Wallet $id",
@@ -111,6 +118,7 @@ class PassphrasePromptStateTest {
         assertEquals(listOf("plain"), ready)
         assertNull(state.current)
         assertTrue(wallet.entered.isEmpty())
+        assertEquals("no dialog", emptyList<String>(), changes)
     }
 
     // ==================== Single-seed wallets ====================
@@ -151,6 +159,7 @@ class PassphrasePromptStateTest {
         assertNull(state.current)
         assertTrue(wallet.entered.isEmpty())
         assertTrue(ready.isEmpty())
+        assertEquals(listOf("asked", "closed"), changes)
     }
 
     @Test
@@ -205,12 +214,14 @@ class PassphrasePromptStateTest {
         val again = state.current!!
         assertEquals("Wallet a", again.label)
         assertEquals("mismatch: secrte", again.error)
+        assertEquals("the dialog closes and asks again, saying why", listOf("asked", "closed", "mismatch: secrte"), changes)
 
         state.confirm("secret")
 
         assertEquals(listOf("a" to "secret"), wallet.entered)
         assertEquals(listOf("a"), ready)
         assertNull(state.current)
+        assertEquals(listOf("asked", "closed", "mismatch: secrte", "closed"), changes)
     }
 
     @Test

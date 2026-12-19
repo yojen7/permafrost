@@ -57,20 +57,13 @@ final class MatrixUtil {
   private MatrixUtil() {
   }
 
-  // Set all cells to -1.  -1 means that the cell is empty (not set yet).
-  //
-  // JAVAPORT: We shouldn't need to do this at all. The code should be rewritten to begin encoding
-  // with the ByteMatrix initialized all to zero.
-  static void clearMatrix(ByteMatrix matrix) {
-    matrix.clear((byte) -1);
-  }
-
   static void buildMatrix(BitArray dataBits,
                           ErrorCorrectionLevel ecLevel,
                           Version version,
                           int maskPattern,
                           ByteMatrix matrix) {
-    clearMatrix(matrix);
+    // -1 marks a cell not set yet: embedDataBits fills those
+    matrix.clear((byte) -1);
     embedBasicPatterns(version, matrix);
     embedTypeInfo(ecLevel, maskPattern, matrix);
     maybeEmbedVersionInfo(version, matrix);
@@ -86,8 +79,9 @@ final class MatrixUtil {
   }
 
   static void embedTypeInfo(ErrorCorrectionLevel ecLevel, int maskPattern, ByteMatrix matrix) {
+    // See 8.9 of JISX0510:2004 (p.45)
     BitArray typeInfoBits = new BitArray();
-    makeTypeInfoBits(ecLevel, maskPattern, typeInfoBits);
+    typeInfoBits.appendBits(BchCode.formatInfo((ecLevel.getBits() << 3) | maskPattern), 15);
 
     for (int i = 0; i < typeInfoBits.getSize(); ++i) {
       // Place bits in LSB to MSB order.  LSB (least significant bit) is the last value in
@@ -119,7 +113,7 @@ final class MatrixUtil {
       return;
     }
     BitArray versionInfoBits = new BitArray();
-    makeVersionInfoBits(version, versionInfoBits);
+    versionInfoBits.appendBits(BchCode.versionInfo(version.getVersionNumber()), 18);
 
     int bitIndex = 6 * 3 - 1;  // It will decrease from 17 to 0.
     for (int i = 0; i < 6; ++i) {
@@ -132,7 +126,6 @@ final class MatrixUtil {
     }
   }
 
-  // For debugging purposes, it skips masking process if "getMaskPattern" is -1.
   // See 8.7 of JISX0510:2004 (p.38) for how to embed data bits.
   static void embedDataBits(BitArray dataBits, int maskPattern, ByteMatrix matrix) {
     int bitIndex = 0;
@@ -159,7 +152,7 @@ final class MatrixUtil {
             bit = false;
           }
 
-          if (maskPattern != -1 && MaskUtil.getDataMaskBit(maskPattern, xx, y)) {
+          if (MaskUtil.getDataMaskBit(maskPattern, xx, y)) {
             bit = !bit;
           }
           matrix.set(xx, y, bit);
@@ -173,20 +166,6 @@ final class MatrixUtil {
     if (bitIndex != dataBits.getSize()) {
       throw new IllegalArgumentException("Not all bits consumed: " + bitIndex + '/' + dataBits.getSize());
     }
-  }
-
-  // Encode error correction level and mask pattern. See 8.9 of
-  // JISX0510:2004 (p.45) for details.
-  static void makeTypeInfoBits(ErrorCorrectionLevel ecLevel, int maskPattern, BitArray bits) {
-    if (maskPattern < 0 || maskPattern >= NUM_MASK_PATTERNS) {
-      throw new IllegalArgumentException("Invalid mask pattern");
-    }
-    bits.appendBits(BchCode.formatInfo((ecLevel.getBits() << 3) | maskPattern), 15);
-  }
-
-  // See 8.10 of JISX0510:2004 (p.45) for details.
-  static void makeVersionInfoBits(Version version, BitArray bits) {
-    bits.appendBits(BchCode.versionInfo(version.getVersionNumber()), 18);
   }
 
   private static boolean isEmpty(int value) {

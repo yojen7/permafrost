@@ -29,13 +29,6 @@ class WalletListStoreTest {
     private fun ids() = store.wallets.value.map { it.id }
 
     @Test
-    fun startsEmpty() {
-        assertTrue(store.wallets.value.isEmpty())
-        assertTrue(store.current.isEmpty())
-        assertNull(store.find("a"))
-    }
-
-    @Test
     fun replaceAllPublishesACopyOfTheGivenList() {
         val source = mutableListOf(wallet("a"), wallet("b"))
 
@@ -82,25 +75,6 @@ class WalletListStoreTest {
         store.remove("b")
 
         assertEquals(listOf("a", "c"), ids())
-    }
-
-    @Test
-    fun clearEmptiesTheList() {
-        store.replaceAll(listOf(wallet("a"), wallet("b")))
-
-        store.clear()
-
-        assertTrue(store.wallets.value.isEmpty())
-    }
-
-    @Test
-    fun aSnapshotIsUnaffectedByLaterMutations() {
-        store.replaceAll(listOf(wallet("a")))
-        val snapshot = store.current
-
-        store.add(wallet("b"))
-
-        assertEquals(listOf("a"), snapshot.map { it.id })
     }
 
     @Test

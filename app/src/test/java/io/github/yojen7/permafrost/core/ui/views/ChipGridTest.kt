@@ -17,23 +17,19 @@ class ChipGridTest {
     private val cell = cell(420)
 
     @Test
-    fun `a 448 dp phone gets two columns that fill the width`() {
+    fun `phones of 390 to 448 dp get two columns, two need 384 dp, landscape more, a larger font fewer`() {
+        // (screen width in px, dpi, the cell's width in tenths of the usual: 13 for a larger font) to columns
+        for ((screen, columns) in listOf(
+            Triple(1344, 480, 10) to 2, Triple(1080, 420, 10) to 2, Triple(1170, 480, 10) to 2,
+            Triple(384 * 3, 480, 10) to 2, Triple(383 * 3, 480, 10) to 1,
+            Triple(2424, 420, 10) to 5, Triple(1344, 480, 13) to 1,
+        )) {
+            val (width, dpi, tenths) = screen
+            assertEquals("$screen", columns, gridColumns(room(width, dpi), cell(dpi) * tenths / 10, px(8.0, dpi)))
+        }
+        // Two columns fill the width
         val width = room(1344, 480)
-        assertEquals(2, gridColumns(width, cell(480), px(8.0, 480)))
         assertEquals((width - px(8.0, 480)) / 2, gridColumnWidth(width, 2, px(8.0, 480)))
-    }
-
-    @Test
-    fun `phones of 390 to 411 dp get two columns, two need 384 dp`() {
-        assertEquals(2, gridColumns(room(1080, 420), cell(420), px(8.0, 420)))
-        assertEquals(2, gridColumns(room(1170, 480), cell(480), px(8.0, 480)))
-        assertEquals(2, gridColumns(room(384 * 3, 480), cell(480), px(8.0, 480)))
-        assertEquals(1, gridColumns(room(383 * 3, 480), cell(480), px(8.0, 480)))
-    }
-
-    @Test
-    fun `landscape gets more columns`() {
-        assertEquals(5, gridColumns(room(2424, 420), cell(420), px(8.0, 420)))
     }
 
     @Test
@@ -60,12 +56,5 @@ class ChipGridTest {
         assertEquals(3, gridColumns(3 * cell + 2 * gap, cell, gap))
         assertEquals(2, gridColumns(3 * cell + 2 * gap - 1, cell, gap))
         assertEquals(cell, gridColumnWidth(3 * cell + 2 * gap, 3, gap))
-    }
-
-    @Test
-    fun `a larger font, a wider cell, drops columns`() {
-        val width = room(1344, 480)
-        assertEquals(2, gridColumns(width, cell(480), px(8.0, 480)))
-        assertEquals(1, gridColumns(width, cell(480) * 13 / 10, px(8.0, 480)))
     }
 }

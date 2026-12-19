@@ -43,22 +43,6 @@ class CryptoTestsCommon {
     }
 
     @Test
-    fun `validate private keys`() {
-        val validPrivKey = PrivateKey.fromHex("BCF69F7AFF3273B864F9DD76896FACE8E3D3CF69A133585C8177816F14FC9B55")
-        assertTrue(validPrivKey.isValid())
-        // Valid private keys must not be 0.
-        val zeroPrivKey = PrivateKey.fromHex("0000000000000000000000000000000000000000000000000000000000000000")
-        assertFalse(zeroPrivKey.isValid())
-        // Valid private keys must be strictly below the curve order.
-        val belowCurveOrder = PrivateKey.fromHex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364140")
-        assertTrue(belowCurveOrder.isValid())
-        val curveOrder = PrivateKey.fromHex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141")
-        assertFalse(curveOrder.isValid())
-        val aboveCurveOrder = PrivateKey.fromHex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
-        assertFalse(aboveCurveOrder.isValid())
-    }
-
-    @Test
     fun `check generator`() {
         val check = Secp256k1.pubkeyCreate(Hex.decode("0000000000000000000000000000000000000000000000000000000000000001"))
         assertEquals(PublicKey.Generator, PublicKey.parse(check))

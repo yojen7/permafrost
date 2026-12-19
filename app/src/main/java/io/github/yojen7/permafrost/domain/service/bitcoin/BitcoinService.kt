@@ -7,7 +7,6 @@ import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.signer.chainHash
 
 /** Delegates to [Bip39Seed] and [MasterKey] (seeds, in arrays that are zeroed), and derives addresses. */
-@Suppress("unused")
 class BitcoinService {
 
     /**
@@ -82,18 +81,7 @@ class BitcoinService {
                 .derivePublicKey(changeIndex)
                 .derivePublicKey(index.toLong())
 
-            val publicKey = addressKey.publicKey
-            val address = Bitcoin.computeP2WpkhAddress(publicKey, chain)
-
-            val fullPath = "${accountPublicKey.path}/$changeIndex/$index"
-
-            BitcoinAddress(
-                address = address,
-                derivationPath = fullPath,
-                index = index,
-                isChange = isChange,
-                publicKey = publicKey.toHex()
-            )
+            BitcoinAddress(Bitcoin.computeP2WpkhAddress(addressKey.publicKey, chain), index, isChange)
         } catch (_: Exception) {
             null
         }

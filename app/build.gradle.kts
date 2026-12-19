@@ -191,12 +191,6 @@ android {
         buildConfig = true
     }
 
-    // English-only app: no resource of another language is packaged.
-    @Suppress("UnstableApiUsage")
-    androidResources {
-        localeFilters += listOf("en")
-    }
-
     testOptions {
         unitTests {
             // Let JVM unit tests exercise production code that calls the Android framework
@@ -208,33 +202,15 @@ android {
     packaging {
         resources {
             excludes += setOf(
-                "META-INF/DEPENDENCIES",
-                "META-INF/LICENSE",
-                "META-INF/LICENSE.txt",
-                "META-INF/license.txt",
-                "META-INF/NOTICE",
-                "META-INF/NOTICE.txt",
-                "META-INF/notice.txt",
-                "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
-
-                "META-INF/*.version",
                 "META-INF/*.kotlin_module",
                 "META-INF/com/android/build/gradle/**",
 
                 // kotlin-reflect metadata. Only kotlin.reflect.full reads these
                 // and nothing in the app uses it, so the descriptors are dead
                 // weight. Re-check if kotlin-reflect is ever added.
-                "kotlin/**",
-                "**/*.kotlin_builtins",
-                "**/*.kotlin_metadata"
+                "kotlin/**"
             )
         }
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -258,11 +234,10 @@ tasks.withType<Test>().configureEach {
     // Inventory tests walk the checkout, including files that never enter a source set.
     // Snapshot the directories so new and removed paths invalidate a cached result too.
     inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(rootProject.layout.projectDirectory.dir("buildSrc/src")).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files("build.gradle.kts", "proguard-rules.pro", "toolchain-digests.sha256")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(rootProject.files(
-        ".gitattributes", ".gitignore", "LICENSE-APACHE-2.0.txt", "LICENSE-MIT-libsecp256k1.txt", "settings.gradle.kts",
+        ".gitignore", "LICENSE-APACHE-2.0.txt", "settings.gradle.kts",
         "gradle.properties", "gradle/gradle-daemon-jvm.properties", "gradle/verification-metadata.xml",
     )).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(secp256k1HostDir.map { it.file("libsecp256k1-jni.so") })
@@ -284,13 +259,13 @@ configurations.configureEach {
 }
 
 dependencies {
-    // The app is written against the platform alone: no AndroidX, Compose or Material library.
+    // The app is written against the platform alone, and kotlin-stdlib, which the Kotlin plugin
+    // adds: no AndroidX, Compose or Material library.
 
     // Bitcoin: no library is downloaded. ACINQ's bitcoin-kmp is compiled from src/bitcoin-kmp,
     // the wrapper it calls (io.github.yojen7.permafrost.secp256k1) from src/secp256k1/java, and the native code
     // from src/secp256k1 by CMake. The few vaultovich additions Permafrost uses are carried in
     // domain/bitcoin/carried and, for the signing policy and output ownership, signer/internal.
-    implementation(kotlin("stdlib"))
 
     // Testing
     testImplementation(libs.junit)
@@ -316,11 +291,6 @@ val stageReleasePayload = tasks.register<Zip>("stageReleasePayload") {
     }
 }
 val checkedPayload = stageReleasePayload.flatMap { it.archiveFile }
-// Exercise the real shrunk classes in the release suite alongside the synthetic DEX cases.
-tasks.withType<Test>().matching { it.name == "testReleaseUnitTest" }.configureEach {
-    inputs.file(checkedPayload)
-    environment("JNI_RELEASE_FIXTURE", checkedPayload.get().asFile.absolutePath)
-}
 fun namedOutput(path: String, suffix: String) = layout.buildDirectory.file(
     base.archivesName.map { "$path/$it-$suffix" },
 )

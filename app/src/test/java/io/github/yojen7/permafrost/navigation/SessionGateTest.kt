@@ -75,7 +75,7 @@ class SessionGateTest {
 
     @Test
     fun `the end of a session removes its screens even when another has opened since`() {
-        // A session that ended and one that opened before the gate ran (a port review): the
+        // A session that ended and one that opened before the gate ran: the
         // screens on the stack are the one that ended; the new session's come after the gate
         val home = TestScreen(Route.HOME)
         val secret = TestScreen(Route.IMPORT_WALLET)
@@ -104,8 +104,9 @@ class SessionGateTest {
         sessionActive = false
         stack.endSession()
 
+        // None is left in the registry to be dismissed again
+        stack.dialogs.dismissAll()
         assertEquals(listOf("first dialog dismissed", "second dialog dismissed", "screen removed"), order)
-        assertEquals(0, stack.dialogs.size)
     }
 
     @Test

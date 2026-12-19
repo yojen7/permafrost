@@ -1,13 +1,11 @@
 package io.github.yojen7.permafrost.domain.manager
 
 import io.github.yojen7.permafrost.core.run.runBlocking
-import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
+import io.github.yojen7.permafrost.storage.LockingSession
 import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.testdata.TestEntropy
-import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
-import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import org.junit.Assert.assertEquals
@@ -30,42 +28,10 @@ class PassphraseLockedMeanwhileTest {
         DerivationPaths.forNetwork(testnet = false), passphrase = passphrase.toCharArray(), accountNumber = 0
     )!!
 
-    /** A session holding [stored], whose read can be the last thing before a lock. */
-    private class Session(private val sessions: Sessions, private val stored: StoredWallet) : VaultSession {
-        @Volatile
-        private var open = true
-        /** Locks right after the key is read. */
-        var lockAfterRead = false
-        /** Locks right after the wallet list (the metadata) is read. */
-        var lockAfterList = false
-        override val isOpen get() = open
-        override fun metadata(): WalletMetadata? = (if (open) stored.metadata else null).also {
-            if (lockAfterList) {
-                lockAfterList = false
-                sessions.close() // MainActivity.onPause -> lock, as the passphrase is checked
-            }
-        }
-        override fun entropy(): ByteArray? = (if (open) stored.entropy.copyOf() else null).also {
-            if (lockAfterRead) {
-                lockAfterRead = false
-                sessions.close() // MainActivity.onPause -> lock, as the passphrase is checked
-            }
-        }
-        override fun hasWallet() = open
-        override fun saveWallet(wallet: StoredWallet) = false
-        override fun updateMetadata(metadata: WalletMetadata) = false
-        override fun deleteWallet() = false
-        override fun checkPassword(password: CharArray) = false
-        override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
-        override fun close() {
-            open = false
-        }
-    }
-
-    private fun opened(): Triple<Sessions, Wallet, Session> {
+    private fun opened(): Triple<Sessions, Wallet, LockingSession> {
         val sessions = Sessions()
         val wallet = Wallet(sessions)
-        val session = Session(sessions, stored)
+        val session = LockingSession(sessions, stored)
         assertTrue(sessions.open(session, sessions.generation()))
         return Triple(sessions, wallet, session)
     }

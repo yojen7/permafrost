@@ -28,10 +28,4 @@ internal object Duress {
         (0 until VaultFile.SLOTS).filter { it != slot }.fold(file.withFailures(0)) { f, i ->
             f.withSlot(i, ByteArray(VaultFile.SLOT_SIZE).also(random::nextBytes))
         }
-
-    /**
-     * What the duress session opens with: the slot's wallet. A vault set up before the stand-in was
-     * sealed at setup holds 100 bytes of key material there instead, which open as an empty vault.
-     */
-    fun body(opened: ByteArray): ByteArray = if (VaultCrypto.metadata(opened) == null) ByteArray(0) else opened
 }

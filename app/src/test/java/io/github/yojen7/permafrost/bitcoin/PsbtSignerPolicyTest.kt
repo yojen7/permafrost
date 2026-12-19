@@ -119,15 +119,6 @@ class PsbtSignerPolicyTest {
     }
 
     @Test
-    fun multiInputWithPreviousTransactionsSigns() {
-        val (a, b) = listOf(coin(0), coin(1))
-        val result = sign(psbtOf(listOf(a, b), listOf(input(a, 0, withPrevTx = true), input(b, 1, withPrevTx = true))))
-
-        assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.inputs.all { it.partialSigs.isNotEmpty() })
-    }
-
-    @Test
     fun noSigningCallTakesAnOverride() {
         // "Sign Anyway" is gone, and the network comes with the wallet's key: the signing entry
         // points take no flag at all

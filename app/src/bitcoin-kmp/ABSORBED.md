@@ -9,7 +9,6 @@
 | File | SHA-256 |
 |---|---|
 | `bip39/vectors.json` | `07d002b835ec2f802efc9764e2995fac983a72aa5f9f51677e0420dc1d0745d4` |
-| `block1.dat` | `5e40fdb6f99d057f9355049ba4e5d3497ddb3d04165eda5ff1946a7571074b92` |
 | `data/base58_encode_decode.json` | `20d51011f49339714c28b9244cc5238f4c78bb9206dc8fc61500aed6fc2682ca` |
 | `data/base58_keys_valid.json` | `414ee73f4e4b0f7d1034a0420398f43e3554331dca35fa97cbbe312119e2dbe5` |
 | `data/key_io_invalid.json` | `c3ca74ddad7c01faaca7c26063537feb73ff2be03eb7fc83a42a655d2979261d` |

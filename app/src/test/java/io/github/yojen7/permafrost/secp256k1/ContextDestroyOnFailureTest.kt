@@ -9,6 +9,12 @@ import java.io.File
  */
 class ContextDestroyOnFailureTest {
 
+    companion object {
+        init {
+            loadSecp256k1JniForTest()
+        }
+    }
+
     @Test
     fun aThrowWhileSeedingDestroysTheContextAndWipesTheSeed() {
         var destroyed = 0L

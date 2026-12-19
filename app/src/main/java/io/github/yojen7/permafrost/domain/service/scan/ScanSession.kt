@@ -66,8 +66,6 @@ class ScanSession internal constructor(
 
     private fun stalled(last: Long, now: Long) = now - last >= stallTimeoutMs
 
-    fun receive(text: String): Update = receive(text, generation.get())
-
     @Synchronized
     fun receive(text: String, forGeneration: Long): Update {
         val current = generation.get()
@@ -126,14 +124,6 @@ class ScanSession internal constructor(
             resetAssembler()
             assembledGeneration = current
         }
-    }
-
-    /** Forget the frames received so far. */
-    @Synchronized
-    fun reset() {
-        val current = generation.incrementAndGet()
-        resetAssembler()
-        assembledGeneration = current
     }
 
     private fun resetAssembler() {

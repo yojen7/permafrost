@@ -17,6 +17,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
+/** A frame of the generation current as it is seen, as the scanner hands it over. */
+private fun ScanSession.receive(text: String): Update = receive(text, currentGeneration())
+
 /** The scanner behind Sign PSBT: frames in, classified scans out, ready for the next scan. */
 class ScanSessionTest {
 
@@ -64,10 +67,11 @@ class ScanSessionTest {
     }
 
     @Test
-    fun resetForgetsThePartsReceivedSoFar() {
+    fun aNewScanForgetsThePartsReceivedSoFar() {
         val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
         assertTrue(receive(frames[0]) is Update.Progress)
-        session.reset()
+        session.invalidate()
+        session.clearStale()
 
         assertEquals(notAPsbt, complete("plain"))
     }

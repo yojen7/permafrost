@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.crypto
 
 import io.github.yojen7.permafrost.core.crypto.pbkdf2Hmac
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
-import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,15 +16,12 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Pins the key-derivation algorithms to their historical behavior.
+ * Pins the key-derivation algorithms to their historical behavior: PBKDF2 and HMAC-SHA256, and
+ * AES-GCM's refusals. VaultCryptoTest pins HKDF with the vault's own labels.
  *
- * CRITICAL: the HKDF vectors below were computed with an independent
- * implementation of the algorithm (HKDF-SHA256, 32-byte zero salt extract,
- * single expand round with info || 0x01), with the info strings MetroVault's
- * session keys used. Vaults are sealed with keys produced by this algorithm
- * (VaultCryptoTest pins the vault's own labels): if these vectors ever fail,
- * vaults on updated devices would become undecryptable. Do NOT update the
- * vectors to make a failing test pass; fix the implementation instead.
+ * CRITICAL: vaults are sealed with keys produced by these algorithms: if these vectors ever fail,
+ * vaults on updated devices would become undecryptable. Do NOT update the vectors to make a
+ * failing test pass; fix the implementation instead.
  */
 class KeyDerivationTest {
 
@@ -33,44 +29,6 @@ class KeyDerivationTest {
         s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     private val ikm = ByteArray(32) { it.toByte() }
-
-    private fun walletEncryption(key: ByteArray) = KeyDerivation.hkdfSha256(key, "wallet-encryption".toByteArray())
-    private fun passwordVerification(key: ByteArray) = KeyDerivation.hkdfSha256(key, "password-verification".toByteArray())
-
-    // ==================== HKDF pinned vectors ====================
-
-    @Test
-    fun `hkdf with the wallet-encryption label matches pinned vector`() {
-        assertArrayEquals(
-            hex("7ffa201434de84d82d3bfd200e5f27c60c6b276464a603e6b8a892144ddefab8"),
-            walletEncryption(ikm)
-        )
-    }
-
-    @Test
-    fun `hkdf with the password-verification label matches pinned vector`() {
-        assertArrayEquals(
-            hex("a4b126551c4cb56c67dc6f3108bb372d695e1001c01dec1ff99c66d793ed61b3"),
-            passwordVerification(ikm)
-        )
-    }
-
-    @Test
-    fun `hkdf depends on input key material`() {
-        assertArrayEquals(
-            hex("b9496a95e7c010cb126f80c95d1df9af0966f3797ff4023d8d14c498fde6f008"),
-            walletEncryption(ByteArray(32) { 0xAA.toByte() })
-        )
-    }
-
-    @Test
-    fun `hkdf labels are domain separated`() {
-        val verifier = passwordVerification(ikm)
-        val encKey = walletEncryption(ikm)
-        assertFalse(verifier.contentEquals(encKey))
-    }
-
-    // ==================== PBKDF2 ====================
 
     @Test
     fun `pbkdf2 is deterministic and iteration-sensitive`() {
@@ -150,16 +108,6 @@ class KeyDerivationTest {
         }
         val salt = ByteArray(32).also(random::nextBytes)
         assertArrayEquals(platformPbkdf2("test-main-pass-1".toCharArray(), salt, 600_000), KeyDerivation.pbkdf2("test-main-pass-1".toCharArray(), salt, 600_000))
-    }
-
-    @Test
-    fun `pbkdf2Hmac SHA-512 gives the BIP-39 seeds of the published vectors`() {
-        for (v in Bip39Vectors.english) {
-            assertArrayEquals(
-                v.mnemonic, v.seed,
-                pbkdf2Hmac("SHA-512", v.mnemonic.toByteArray(), ("mnemonic" + Bip39Vectors.PASSPHRASE).toByteArray(), 2048)
-            )
-        }
     }
 
     @Test
@@ -252,39 +200,9 @@ class KeyDerivationTest {
 
     @Test(expected = AEADBadTagException::class)
     fun `aes gcm rejects changed additional data`() {
-        val key = walletEncryption(ikm)
+        val key = ikm
         val encrypted = KeyDerivation.encryptAesGcm(byteArrayOf(42), key, aad)
         KeyDerivation.decryptAesGcm(encrypted, key, byteArrayOf(1, 2, 4))
-    }
-
-    @Test
-    fun `aes gcm roundtrip and layout`() {
-        val key = walletEncryption(ikm)
-        val plaintext = "wallet key material".toByteArray()
-
-        val encrypted = KeyDerivation.encryptAesGcm(plaintext, key, aad)
-        // Layout: IV (12) + ciphertext (== plaintext length) + GCM tag (16)
-        assertEquals(KeyDerivation.GCM_IV_SIZE + plaintext.size + 16, encrypted.size)
-
-        assertArrayEquals(plaintext, KeyDerivation.decryptAesGcm(encrypted, key, aad))
-    }
-
-    @Test
-    fun `aes gcm uses a fresh iv per encryption`() {
-        val key = walletEncryption(ikm)
-        val plaintext = "same plaintext".toByteArray()
-        val a = KeyDerivation.encryptAesGcm(plaintext, key, aad)
-        val b = KeyDerivation.encryptAesGcm(plaintext, key, aad)
-        assertFalse(a.copyOfRange(0, 12).contentEquals(b.copyOfRange(0, 12)))
-    }
-
-    @Test(expected = AEADBadTagException::class)
-    fun `aes gcm rejects wrong key`() {
-        val encrypted = KeyDerivation.encryptAesGcm(
-            "secret".toByteArray(),
-            walletEncryption(ikm), aad
-        )
-        KeyDerivation.decryptAesGcm(encrypted, ByteArray(32) { 0x55 }, aad)
     }
 
     @Test

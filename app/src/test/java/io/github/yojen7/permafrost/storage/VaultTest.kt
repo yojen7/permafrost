@@ -34,8 +34,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * The vault of the StrongBox design (STRONGBOX-DESIGN.md section 7.2), on the JVM: the device key
- * is an in-memory HMAC key and the credential prompt answers as told.
+ * The vault on the JVM: the device key is an in-memory HMAC key and the credential prompt answers
+ * as told.
  */
 class VaultTest {
 
@@ -124,22 +124,11 @@ class VaultTest {
     }
 
     @Test
-    fun `main, decoy and duress passwords open their own vaults`() {
+    fun `main and decoy passwords open their own vaults`() {
         threeVaults()
         assertEquals("main", nameIn(opened(MAIN)))
         lock()
         assertEquals("decoy", nameIn(opened(DECOY)))
-        lock()
-        val duress = opened(DURESS)
-        assertEquals("stand-in", nameIn(duress))
-        // Made at setup; the other vaults are gone, the key and the file stay
-        assertEquals(1, t.standInsMade)
-        assertTrue(t.file.exists())
-        assertEquals(DeviceKey.State.PRESENT, t.key.state())
-        lock()
-        assertEquals(UnlockResult.Wrong, unlock(MAIN))
-        assertEquals(UnlockResult.Wrong, unlock(DECOY))
-        assertEquals("stand-in", nameIn(opened(DURESS)))
     }
 
     @Test
@@ -155,10 +144,10 @@ class VaultTest {
     }
 
     @Test
-    fun `a setup makes one credential key, under alias A, and the counter key`() {
+    fun `a setup makes one credential key and the counter key, and writes version 3`() {
         setup(MAIN, DECOY, DURESS)
         assertEquals(setOf("permafrost.device.v3.a", "permafrost.counter.v2"), t.key.aliasSet)
-        assertEquals(0, VaultFile.keyAlias(t.bytes()))
+        assertEquals(3.toByte(), t.bytes()[4])
     }
 
     @Test
@@ -416,7 +405,7 @@ class VaultTest {
         }
     }
 
-    // ---- 4. U02-1: a decoy session's Change Password is no oracle ------------------------------
+    // ---- 4. a decoy session's Change Password is no oracle -------------------------------------
 
     @Test
     fun `a decoy session may take the main password, which then opens the decoy`() {
@@ -516,7 +505,7 @@ class VaultTest {
         assertEquals("main", nameIn(opened("test-new-pass-1")))
     }
 
-    // ---- 6. U02-2: decoy unlocks don't buy guesses -----------------------------------------
+    // ---- 6. decoy unlocks don't buy guesses ------------------------------------------------
 
     @Test
     fun `wrong passwords around decoy unlocks wipe at the tenth wrong one overall`() {
@@ -532,7 +521,7 @@ class VaultTest {
         assertEquals(UnlockResult.Wiped, unlock(WRONG))
     }
 
-    // ---- 7. U13-1: no write after the lock, and only into the session's own slot -------------
+    // ---- 7. no write after the lock, and only into the session's own slot --------------------
 
     @Test
     fun `after close every write fails and the file is unchanged`() {
@@ -683,7 +672,7 @@ class VaultTest {
         assertFalse(t.store.wipePending())
 
         // A key with no vault file, from a setup cut short: there until recover
-        t.key.create(0)
+        t.key.create()
         assertEquals(Status.Fresh, t.vault.status())
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
         assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
@@ -692,7 +681,7 @@ class VaultTest {
 
     @Test
     fun `a setup that starts while recover clears a leftover key keeps its own key`() {
-        t.key.create(0) // left over: no file
+        t.key.create() // left over: no file
         val loop = TestLoop()
         val scope = Scope(loop)
         var result: SetupResult? = null
@@ -725,7 +714,7 @@ class VaultTest {
 
     @Test
     fun `a key without a file is a setup cut short and goes`() {
-        t.key.create(0)
+        t.key.create()
         assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
@@ -733,17 +722,9 @@ class VaultTest {
     // ---- 10. wipe ----------------------------------------------------------------------------
 
     @Test
-    fun `cleanup failure has a retry state and a busy wipe keeps the prior status`() {
+    fun `cleanup failure has a retry state`() {
         threeVaults()
         assertEquals(Status.Ready, t.vault.status())
-        t.prompt.during = {
-            t.store.beginWipe()
-            assertEquals(Status.Ready, t.vault.status())
-            t.store.finishWipe()
-        }
-        opened(MAIN)
-        t.prompt.during = null
-        lock()
         t.key.lose()
         t.failAppWipe = true
         assertFalse(runBlocking { t.vault.startOver() })
@@ -880,7 +861,7 @@ class VaultTest {
     }
 
     @Test
-    fun `setup refuses while a vault exists and changes nothing (review R3)`() {
+    fun `setup refuses while a vault exists and changes nothing`() {
         threeVaults()
         assertEquals(Status.Ready, t.vault.status())
         val before = t.bytes()
@@ -937,86 +918,62 @@ class VaultTest {
         }
     }
 
+    /**
+     * An unlock cancelled once PBKDF2 has made its output, or while it still runs: at the prompt,
+     * after PBKDF2 has ended; at the prompt, while it runs; and as the prompt confirms, while it
+     * runs. Each ends only once PBKDF2 has, or the output made after it would stay in memory
+     * unzeroed; its output is zeroed, nothing is counted, and the gate is let go.
+     */
     @Test
-    fun `a prompt cut short by a cancel leaves no PBKDF2 output behind`() {
-        threeVaults()
-        t.pbkdf2Outputs.clear()
-        val aborted = t.key.aborted.get()
-        // The unlock's coroutine is cancelled while the prompt shows (its screen went away), once
-        // PBKDF2 has made its output: cancelled before it starts, it makes none, and there would be
-        // nothing to check
-        t.prompt.during = {
-            val deadline = System.nanoTime() + 10_000_000_000L
-            while (t.pbkdf2Outputs.isEmpty() && System.nanoTime() < deadline) Thread.sleep(1)
-            throw CancellationException("cancelled (test)")
+    fun `an unlock cancelled at or after its prompt ends only once PBKDF2 has, and leaves no output behind`() {
+        for (leg in listOf("at the prompt, PBKDF2 done", "at the prompt, PBKDF2 running", "as the prompt confirms, PBKDF2 running")) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            t.pbkdf2Outputs.clear()
+            val aborted = t.key.aborted.get()
+            val release = CountDownLatch(1)
+            val releaseSoon = { Thread({ Thread.sleep(300); release.countDown() }, "pbkdf2-release").start() }
+            val thrown = when (leg) {
+                "at the prompt, PBKDF2 done" -> {
+                    // Cancelled before PBKDF2 starts, it makes none, and there would be nothing to check
+                    t.prompt.during = {
+                        val deadline = System.nanoTime() + 10_000_000_000L
+                        while (t.pbkdf2Outputs.isEmpty() && System.nanoTime() < deadline) Thread.sleep(1)
+                        throw CancellationException("cancelled (test)")
+                    }
+                    runCatching { unlock(MAIN) }.exceptionOrNull()
+                }
+                "at the prompt, PBKDF2 running" -> {
+                    t.beforePbkdf2 = { release.await(10, TimeUnit.SECONDS) }
+                    t.prompt.during = {
+                        releaseSoon()
+                        throw CancellationException("cancelled (test)")
+                    }
+                    runCatching { unlock(MAIN) }.exceptionOrNull()
+                }
+                else -> {
+                    t.beforePbkdf2 = { release.await(10, TimeUnit.SECONDS) }
+                    var outcome: Result<UnlockResult>? = null
+                    lateinit var unlocking: Job
+                    t.prompt.during = {
+                        unlocking.cancel()
+                        releaseSoon()
+                    }
+                    runBlocking {
+                        unlocking = launch { outcome = runCatching { t.vault.unlock(MAIN, t.sessions.generation()) } }
+                    }
+                    outcome?.exceptionOrNull()
+                }
+            }
+            t.beforePbkdf2 = null
+            t.prompt.during = null
+            assertTrue("$leg: $thrown", thrown is CancellationException)
+            assertEquals("$leg: ended after PBKDF2 had made its output", 1, t.pbkdf2Outputs.size)
+            assertTrue("$leg: its PBKDF2 output was zeroed", t.pbkdf2Outputs.single().all { it == 0.toByte() })
+            assertEquals("$leg: the operation ended", aborted + 1, t.key.aborted.get())
+            assertEquals(leg, 0, t.failures())
+            assertEquals("$leg: the gate was let go", "main", nameIn(opened(MAIN)))
         }
-        val thrown = runCatching { unlock(MAIN) }.exceptionOrNull()
-        assertTrue("$thrown", thrown is CancellationException)
-        assertEquals("the operation ended", aborted + 1, t.key.aborted.get())
-        assertEquals(1, t.pbkdf2Outputs.size)
-        assertTrue("its PBKDF2 output was zeroed", t.pbkdf2Outputs.single().all { it == 0.toByte() })
-        t.prompt.during = null
-        assertEquals(0, t.failures())
-        assertEquals("main", nameIn(opened(MAIN)))
-    }
-
-    @Test
-    fun `a prompt cut short while PBKDF2 still runs ends only once PBKDF2 has, and leaves no output behind`() {
-        threeVaults()
-        t.pbkdf2Outputs.clear()
-        val aborted = t.key.aborted.get()
-        // PBKDF2 is held until the prompt has ended: the unlock is cancelled while it still runs. It
-        // must neither return nor throw before PBKDF2 has ended, or the output made after it would
-        // be left in memory unzeroed
-        val release = CountDownLatch(1)
-        t.beforePbkdf2 = { release.await(10, TimeUnit.SECONDS) }
-        t.prompt.during = {
-            Thread({
-                Thread.sleep(300)
-                release.countDown()
-            }, "pbkdf2-release").start()
-            throw CancellationException("cancelled (test)")
-        }
-        val thrown = runCatching { unlock(MAIN) }.exceptionOrNull()
-        t.beforePbkdf2 = null
-        t.prompt.during = null
-        assertTrue("$thrown", thrown is CancellationException)
-        assertEquals("ended after PBKDF2 had made its output", 1, t.pbkdf2Outputs.size)
-        assertTrue("its PBKDF2 output was zeroed", t.pbkdf2Outputs.single().all { it == 0.toByte() })
-        assertEquals("the operation ended", aborted + 1, t.key.aborted.get())
-        assertEquals(0, t.failures())
-        assertEquals("main", nameIn(opened(MAIN)))
-    }
-
-    @Test
-    fun `an unlock cancelled after its prompt, while PBKDF2 still runs, ends only once PBKDF2 has, and leaves no output behind`() {
-        threeVaults()
-        t.pbkdf2Outputs.clear()
-        val aborted = t.key.aborted.get()
-        val release = CountDownLatch(1)
-        t.beforePbkdf2 = { release.await(10, TimeUnit.SECONDS) }
-        var outcome: Result<UnlockResult>? = null
-        lateinit var unlocking: Job
-        // The prompt confirms, and the unlock's coroutine is cancelled as it does: the cancel finds the
-        // unlock waiting for PBKDF2, which is held a while longer
-        t.prompt.during = {
-            unlocking.cancel()
-            Thread({
-                Thread.sleep(300)
-                release.countDown()
-            }, "pbkdf2-release").start()
-        }
-        runBlocking {
-            unlocking = launch { outcome = runCatching { t.vault.unlock(MAIN, t.sessions.generation()) } }
-        }
-        t.beforePbkdf2 = null
-        t.prompt.during = null
-        assertTrue("${outcome}", outcome?.exceptionOrNull() is CancellationException)
-        assertEquals("ended after PBKDF2 had made its output", 1, t.pbkdf2Outputs.size)
-        assertTrue("its PBKDF2 output was zeroed", t.pbkdf2Outputs.single().all { it == 0.toByte() })
-        assertEquals("the operation ended", aborted + 1, t.key.aborted.get())
-        assertEquals(0, t.failures())
-        assertEquals("the gate was let go", "main", nameIn(opened(MAIN)))
     }
 
     @Test
@@ -1039,7 +996,7 @@ class VaultTest {
     // ---- 13. generation ---------------------------------------------------------------------
 
     @Test
-    fun `a lock during the unlock opens nothing, and a duress match still destroys the other vaults`() {
+    fun `a lock during the unlock opens nothing, and a main or decoy match still writes the count`() {
         threeVaults()
         unlock(WRONG)
         t.prompt.during = { lock() }
@@ -1048,27 +1005,10 @@ class VaultTest {
         assertEquals("a main match still clears the count", 0, t.failures())
         unlock(WRONG)
         assertEquals(UnlockResult.Interrupted, unlock(DECOY))
-        assertEquals("a decoy match puts it back", 1, t.failures())
-        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         assertNull(t.sessions.current())
+        assertEquals("a decoy match puts it back", 1, t.failures())
         t.prompt.during = null
         assertEquals(Status.Ready, t.vault.status())
-        assertEquals(UnlockResult.Wrong, unlock(MAIN))
-        assertEquals("stand-in", nameIn(opened(DURESS)))
-    }
-
-    @Test
-    fun `after a duress unlock cut short by a lock, the next unlock is an ordinary one (review R2)`() {
-        threeVaults()
-        t.prompt.during = { lock() } // the app is paused as the prompt is confirmed
-        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
-        t.prompt.during = null
-        // The unlock screen may still be up; the user types again: a wrong password, as on any vault
-        t.resetCounts()
-        assertEquals(UnlockResult.Wrong, unlock(WRONG))
-        assertEquals(1, t.prompt.shown)
-        assertEquals(Status.Ready, t.vault.status())
-        assertEquals(1, t.failures())
     }
 
     @Test
@@ -1157,35 +1097,25 @@ class VaultTest {
 
     /** The key is chosen from a header byte read before the header's tag is checked. */
     @Test
-    fun `an edited alias bit reads as a damaged vault, never as a lost key, and redirects no guess`() {
-        threeVaults()
-        val aliases = t.key.aliasSet
-        val bytes = t.bytes()
-        bytes[4] = (bytes[4].toInt() xor 0x80).toByte()
-        t.file.writeBytes(bytes)
-        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
-        t.resetCounts()
-        assertEquals(UnlockResult.Failed, unlock(MAIN))
-        assertEquals(0, t.prompt.shown)
-        assertFalse("the lost-key screen's Start over", runBlocking { t.vault.startOver() })
-        assertTrue(t.file.exists())
-        assertEquals(aliases, t.key.aliasSet)
-    }
-
-    @Test
-    fun `a vault from before the alias pair reads as damaged, and Start over erases it`() {
+    fun `a file of another version reads as damaged, whatever key is there, and Start over erases it`() {
         threeVaults()
         val v3 = t.bytes()
-        // Version 1: untagged on the first single key, tagged once a counter key came
-        for (bytes in listOf(v3.copyOf(VaultFile.FILE_SIZE), v3)) {
-            t.file.writeBytes(bytes.copyOf().also { it[4] = 1 })
+        val keys = t.key.aliasSet
+        // Version 1, untagged on the first single key and tagged once a counter key came; and 0x83,
+        // which interim test builds wrote under a second key
+        for ((version, bytes) in listOf(1 to v3.copyOf(VaultFile.FILE_SIZE), 1 to v3, 0x83 to v3)) {
+            t.file.writeBytes(bytes.copyOf().also { it[4] = version.toByte() })
             assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
             t.resetCounts()
             assertEquals(UnlockResult.Failed, unlock(MAIN))
             assertEquals("nothing tried", 0, t.prompt.shown)
             assertFalse("not a lost key", runBlocking { t.vault.startOver() })
             assertTrue(t.file.exists())
+            assertEquals(keys, t.key.aliasSet)
         }
+        // A device whose key has another name (a version-1 vault's) has none of this app's: damaged still
+        t.key.lose()
+        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
         assertTrue(runBlocking { t.vault.startOverDamaged() })
         assertFalse(t.file.exists())
         assertEquals(emptySet<String>(), t.key.aliasSet)

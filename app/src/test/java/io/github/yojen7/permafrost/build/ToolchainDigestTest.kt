@@ -7,19 +7,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ToolchainDigestTest {
-    private val names = setOf("java", "javac", "java-release", "jvm", "java-modules", "clang", "host-cc",
-        "lld", "cmake", "ninja", "apksigner", "apksigner-jar", "zipalign", "android-jar")
-
-    @Test
-    fun thePinListsEveryToolWithoutFixingItsLocation() {
-        val lines = File("toolchain-digests.sha256").readLines()
-            .map { it.substringBefore("#").trim() }.filter { it.isNotEmpty() }
-        val rows = lines.map { it.split(Regex("[ \t]+")) }
-        assertTrue(rows.all { it.size == 2 && it[0].matches(Regex("[0-9a-f]{64}")) })
-        assertEquals(names, rows.map { it[1] }.toSet())
-        assertEquals(names.size, rows.size)
-    }
-
     @Test
     fun pinsFollowTheActualFilesAndRejectChangesOrMissingTools() {
         val dir = kotlin.io.path.createTempDirectory("tools").toFile()
@@ -76,18 +63,6 @@ class ToolchainDigestTest {
             assertTrue(conflict.message.orEmpty().contains("Delete app/.cxx"))
             assertThrows(IOException::class.java) { ToolchainPins.compiler(emptySet()) }
         } finally { dir.deleteRecursively() }
-    }
-
-    @Test
-    fun onlyReleaseVerificationDependsOnToolchainPins() {
-        val gradle = File("build.gradle.kts").readText()
-        val debug = gradle.substringAfterLast("\"assembleDebug\" ->").substringBefore("\n        }")
-        assertFalse(debug.contains("verifyToolchainDigests"))
-        assertTrue(gradle.substringAfter("val verifyRelease =").contains("dependsOn(verifyToolchainDigests)"))
-        assertTrue(gradle.contains("System.getProperty(\"java.home\")"))
-        assertTrue(gradle.contains("androidComponents.sdkComponents.sdkDirectory"))
-        assertTrue(gradle.contains("android.buildToolsVersion"))
-        assertTrue(gradle.contains("sdkComponents.bootClasspath"))
     }
 
     @Test

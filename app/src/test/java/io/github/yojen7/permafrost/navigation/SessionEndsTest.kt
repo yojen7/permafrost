@@ -3,12 +3,10 @@ package io.github.yojen7.permafrost.navigation
 import io.github.yojen7.permafrost.core.run.CrashRule
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.TestLoop
-import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
-import io.github.yojen7.permafrost.core.storage.StoredWallet
-import io.github.yojen7.permafrost.core.storage.VaultSession
-import io.github.yojen7.permafrost.data.model.WalletMetadata
+import io.github.yojen7.permafrost.storage.FakeSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,21 +22,6 @@ class SessionEndsTest {
 
     @get:Rule
     val crashes = CrashRule()
-    private class Plain : VaultSession {
-        var closed = false
-        override val isOpen get() = !closed
-        override fun metadata(): WalletMetadata? = null
-        override fun entropy(): ByteArray? = null
-        override fun hasWallet() = false
-        override fun saveWallet(wallet: StoredWallet) = false
-        override fun updateMetadata(metadata: WalletMetadata) = false
-        override fun deleteWallet() = false
-        override fun checkPassword(password: CharArray) = false
-        override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
-        override fun close() {
-            closed = true
-        }
-    }
 
     private val main = TestLoop()
     private val sessions = Sessions()
@@ -52,20 +35,20 @@ class SessionEndsTest {
     fun `a session that ends is seen even when another opens before the gate looks`() {
         follow()
         main.runUntilIdle()
-        assertTrue(sessions.open(Plain(), sessions.generation()))
+        assertTrue(sessions.open(FakeSession(), sessions.generation()))
         main.runUntilIdle()
         val before = gateRuns
 
         // A lock and a new session on another thread, both before the main thread looks
-        val first = sessions.current() as Plain
+        val first = sessions.current() as FakeSession
         thread {
             sessions.close()
-            assertTrue(sessions.open(Plain(), sessions.generation()))
+            assertTrue(sessions.open(FakeSession(), sessions.generation()))
         }.join()
         assertTrue("a session is open again", sessions.isActive.value)
         main.runUntilIdle()
 
-        assertTrue(first.closed)
+        assertFalse(first.open)
         assertEquals("the gate ran for the session that ended", before + 1, gateRuns)
     }
 
@@ -80,12 +63,12 @@ class SessionEndsTest {
         main.runUntilIdle()
         assertEquals("no session was open: nothing ended", 1, gateRuns)
 
-        sessions.open(Plain(), sessions.generation())
+        sessions.open(FakeSession(), sessions.generation())
         main.runUntilIdle()
         assertEquals(1, gateRuns)
 
         // A session replaced by another ends too
-        sessions.open(Plain(), sessions.generation())
+        sessions.open(FakeSession(), sessions.generation())
         main.runUntilIdle()
         assertEquals(2, gateRuns)
 

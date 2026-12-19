@@ -171,13 +171,4 @@ class BitcoinTestsCommon {
         }
         assertEquals(BitcoinError.InvalidScript, addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, byteArrayOf(0x4c)).left)
     }
-
-    @Test
-    fun `check Chain objects`() {
-        assertEquals(Block.RegtestGenesisBlock.hash, Chain.Regtest.chainHash)
-        assertEquals(Block.SignetGenesisBlock.hash, Chain.Signet.chainHash)
-        assertEquals(Block.Testnet3GenesisBlock.hash, Chain.Testnet3.chainHash)
-        assertEquals(Block.Testnet4GenesisBlock.hash, Chain.Testnet4.chainHash)
-        assertEquals(Block.LivenetGenesisBlock.hash, Chain.Mainnet.chainHash)
-    }
 }

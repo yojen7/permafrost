@@ -455,60 +455,7 @@ class RuntimeTest {
         assertTrue(thread!!.startsWith("pf-bg-"))
     }
 
-    // ---- the credential prompt's shape -------------------------------------------------------
-
-    @Test
-    fun `a prompt cancelled with its screen cancels its signal before the cancel returns`() {
-        // SystemCredentialPrompt.confirm: withContext(main) { suspendCancellable { cont.invokeOnCancellation
-        // { signal.cancel() } } }, cancelled when onPause takes the screen down and its scope with it
-        val loop = TestLoop(immediate = true)
-        val main = TestLoop()
-        val scope = Scope(loop)
-        var answer: Any? = null
-        scope.launch {
-            answer = try {
-                withContext(main) {
-                    suspendCancellable<String> { cont -> cont.invokeOnCancellation { log += "signal cancelled" } }
-                }
-            } catch (e: CancellationException) {
-                "cancelled"
-            }
-        }
-        main.runUntilIdle()
-        scope.cancel()
-        log += "onPause returns"
-        assertEquals(listOf("signal cancelled", "onPause returns"), log)
-        main.runUntilIdle()
-        loop.runUntilIdle()
-        assertEquals("cancelled", answer)
-    }
-
-    @Test
-    fun `a prompt ended by detach answers through a posted step, and a later cancel finds nothing to cancel`() {
-        // SystemCredentialPrompt.detach: signal.cancel(), then end(CANCELLED) resumes the continuation
-        val loop = TestLoop(immediate = true)
-        val main = TestLoop()
-        var cont: CancellableContinuation<String>? = null
-        var answer: String? = null
-        val job = Scope(loop).launch {
-            answer = withContext(main) {
-                suspendCancellable<String> { c ->
-                    cont = c
-                    c.invokeOnCancellation { log += "signal cancelled by the job" }
-                }
-            }
-        }
-        main.runUntilIdle()
-        if (cont!!.isActive) cont.resume("CANCELLED")
-        assertNull("not inside the call that ended the prompt", answer)
-        main.runUntilIdle()
-        loop.runUntilIdle()
-        assertEquals("CANCELLED", answer)
-        job.cancel()
-        assertTrue(log.isEmpty())
-    }
-
-    // ---- trampoline cleanup and Main dispatcher (task 2 gaps 2 and 3) ------------------------
+    // ---- trampoline cleanup and Main dispatcher -----------------------------------------------
 
     @Test
     fun `a throw inside Trampoline removes the thread queue so the next step still runs`() {

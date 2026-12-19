@@ -35,12 +35,6 @@ class PsbtSignerEntryTest {
         return DeterministicWallet.generate(LegacyMnemonicCode.toSeed(wallet.mnemonic.split(" "), wallet.passphrase))
     }
 
-    private fun ByteVector.isZeroed() = size() > 0 && toByteArray().all { it == 0.toByte() }
-
-    /** bitcoin-kmp's signer, with every signature it hands back kept in [made]. */
-    private fun recording(made: MutableList<ByteVector>): (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> =
-        { unsigned, key, index -> unsigned.sign(key, index).also { result -> result.right?.let { made += it.sig } } }
-
     private fun bytes(base64: String) = java.util.Base64.getDecoder().decode(base64)
 
     /** kat-06's wallet key, which answers "open" as [open] says each time it is asked. */

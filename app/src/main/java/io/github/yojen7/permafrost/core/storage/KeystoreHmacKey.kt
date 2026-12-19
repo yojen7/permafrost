@@ -17,17 +17,17 @@ import javax.crypto.SecretKeyFactory
  * caller's [KeyGenParameterSpec.Builder]; [StrongBoxDeviceKey] asks for StrongBox and checks it got it.
  */
 internal object KeystoreHmacKey {
-    // Names of the keys before the alias pair: never made or used now, only deleted
-    private val OLD = listOf("permafrost.device.v1", "permafrost.device.v2")
+    private const val KEY = "permafrost.device.v3.a"
+    // Names of earlier keys: never made or used now, only deleted
+    private val OLD = listOf("permafrost.device.v1", "permafrost.device.v2", "permafrost.device.v3.b")
     private const val COUNTER = "permafrost.counter.v2"
-    private val PAIR = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
     private const val KEYSTORE = "AndroidKeyStore"
 
-    /** The credential key under [alias] and the counter key, every earlier key deleted first. */
-    fun create(alias: Int, strongBox: Boolean) {
+    /** The credential key and the counter key, every earlier key deleted first. */
+    fun create(strongBox: Boolean) {
         delete()
         try {
-            val key = generate(deviceKeySpec(PAIR[alias], strongBox))
+            val key = generate(deviceKeySpec(KEY, strongBox))
             if (strongBox && securityLevel(key) != KeyProperties.SECURITY_LEVEL_STRONGBOX)
                 throw KeyRefusedException("The key is not in StrongBox")
             generateCounter(strongBox)
@@ -64,18 +64,8 @@ internal object KeystoreHmacKey {
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     /** Present or absent. An invalidated key shows up only when [begin] uses it. */
-    fun state(active: Int?): DeviceKey.State {
-        val ks = keyStore()
-        // Nothing selected (after a delete): any credential key at all
-        val names = if (active == null) PAIR + OLD else listOf(PAIR[active])
-        return if (names.any(ks::containsAlias)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
-    }
-
-    fun otherKeyPresent(active: Int?): Boolean {
-        val ks = keyStore()
-        val others = if (active == null) PAIR else PAIR.filterIndexed { i, _ -> i != active }
-        return others.any { ks.containsAlias(it) }
-    }
+    fun state(): DeviceKey.State =
+        if (keyStore().containsAlias(KEY)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
 
     fun counterTag(header: ByteArray): ByteArray {
         val key = keyStore().getKey(COUNTER, null) as? SecretKey ?: throw CounterKeyLostException()
@@ -84,14 +74,14 @@ internal object KeystoreHmacKey {
 
     fun delete() {
         val ks = keyStore()
-        for (alias in OLD + COUNTER + PAIR) {
+        for (alias in OLD + COUNTER + KEY) {
             if (ks.containsAlias(alias)) ks.deleteEntry(alias)
         }
     }
 
-    fun begin(active: Int?): DeviceKey.Operation {
+    fun begin(): DeviceKey.Operation {
         val key = try {
-            active?.let { keyStore().getKey(PAIR[it], null) as? SecretKey }
+            keyStore().getKey(KEY, null) as? SecretKey
         } catch (e: Exception) {
             throw failure(e, "The device key could not be read")
         } ?: throw KeyLostException()

@@ -80,41 +80,12 @@ class ByteVectorTestsCommon {
     }
 
     @Test
-    fun `pad byte vectors`() {
-        val v = ByteVector.fromHex("0102030405060708090a0b0c0d0e0f")
-        assertFails { v.padLeft(10) }
-        assertFails { v.padRight(10) }
-        assertEquals(v, v.padLeft(15))
-        assertEquals(v, v.padRight(15))
-        assertEquals(v.padLeft(16).toHex(), "000102030405060708090a0b0c0d0e0f")
-        assertEquals(v.padLeft(20).toHex(), "00000000000102030405060708090a0b0c0d0e0f")
-        assertEquals(v.padRight(16).toHex(), "0102030405060708090a0b0c0d0e0f00")
-        assertEquals(v.padRight(20).toHex(), "0102030405060708090a0b0c0d0e0f0000000000")
-    }
-
-    @Test
-    fun `logic or`() {
-        val v1 = ByteVector.fromHex("010204")
-        val v2 = ByteVector.fromHex("040603")
-        assertEquals(v1.or(v2), v2.or(v1))
-        assertEquals(v1.or(v2).toHex(), "050607")
-    }
-
-    @Test
     fun `take and drop`() {
         val v = ByteVector.fromHex("0102030405060708090a0b0c0d0e0f")
-        assertEquals(v.takeRight(0), ByteVector.empty)
         assertEquals(v.take(0), ByteVector.empty)
         assertEquals(v, v.drop(0))
-        assertEquals(v, v.dropRight(0))
-        assertEquals(v.takeRight(7).dropRight(2).toHex(), "090a0b0c0d")
-        assertEquals(v.takeRight(7).drop(2).toHex(), "0b0c0d0e0f")
-        assertEquals(v.dropRight(2).takeRight(7).toHex(), "0708090a0b0c0d")
-        assertEquals(v.drop(2).takeRight(7).toHex(), "090a0b0c0d0e0f")
-        assertEquals(v.dropRight(7).dropRight(2).toHex(), "010203040506")
         assertEquals(v.drop(2).drop(3).toHex(), "060708090a0b0c0d0e0f")
-        assertEquals(v.take(8).takeRight(2).toHex(), "0708")
-        assertFails { v.take(8).takeRight(10) }
+        assertEquals(v.drop(2).take(3).toHex(), "030405")
     }
 
     @Test
