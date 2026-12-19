@@ -1,11 +1,15 @@
-The test vectors in app/src/bitcoin-kmp/commonTest/resources/data/ are Bitcoin
-Core's. app/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json is Trezor's
-python-mnemonic's, cut to its English vectors. They came with bitcoin-kmp's
-tests, serve Permafrost's test runs only and are in no APK. Both are under the
-MIT License:
+Bitcoin Core's test vectors (app/src/bitcoin-kmp/commonTest/resources/data/),
+Trezor python-mnemonic's BIP-39 test vectors, cut to English
+(app/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json), and the BIP-39
+English word list (in
+app/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/MnemonicCode.kt)
+are under the MIT License. The first two lines below are Bitcoin Core's; the
+third is python-mnemonic's, whose copy of the word list is the one BIP-39
+publishes.
 
-Copyright (c) The Bitcoin Core developers
-Copyright (c) the authors of Trezor's python-mnemonic
+Copyright (c) 2009-2026 The Bitcoin Core developers
+Copyright (c) 2009-2026 Bitcoin Developers
+Copyright (c) 2013-2016 Pavol Rusnak
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -13,134 +13,63 @@ option) any later version (GPL-3.0-or-later). The full text is in LICENSE.txt.
 There is no warranty, to the extent permitted by applicable law. See sections
 15 and 16 of the license.
 
-Permafrost contains code from bitcoin-kmp, by ACINQ
-(https://github.com/ACINQ/bitcoin-kmp): the library's source of release 0.34.1
-(tag v0.34.1, commit ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f), absorbed into
-app/src/bitcoin-kmp/ on 2026-12-14. yojen7 changed it for Permafrost in 2026:
-declarations the app doesn't use were removed, its packages were renamed to
-io.github.yojen7.permafrost.btc, and parts were rewritten.
-app/src/bitcoin-kmp/ABSORBED.md records what was taken and how it was changed,
-and each changed file says so at its top. bitcoin-kmp is licensed under the
-Apache License, Version 2.0 (Copyright 2014 ACINQ SAS, as upstream's LICENSE
-file says); its text is in LICENSE-APACHE-2.0.txt. Each file that has a
-copyright and license header keeps it. bitcoin-kmp has no NOTICE file.
-bitcoin-kmp's own tests come with it, for Permafrost's test runs only (they
-are in no APK): reference vectors of its src/commonTest/resources in
-app/src/bitcoin-kmp/commonTest/resources/, unmodified but for the BIP-39
-vectors, cut to English (ABSORBED.md pins each file), and its test sources
-under app/src/test/java/io/github/yojen7/permafrost/btc/, which yojen7 changed
-for Permafrost in 2026. Among the vectors are Bitcoin Core's transaction,
-script, Base58 and key-encoding vectors, and Trezor python-mnemonic's BIP-39
-vectors, both under the MIT License; its text and their copyright lines are in
-LICENSE-MIT-test-vectors.txt.
+Permafrost also holds code and data from the projects below, each under its
+own license. Each changed file taken from one keeps its upstream copyright
+line, if it had one, and says what Permafrost changed.
 
-The files in
-app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/, and
-OutputOwnership.kt and SignPolicy.kt in {SIGNER_PATH}/internal/, hold
-code carried from vaultovich 0.3.1 (commit
-bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), a fork of bitcoin-kmp, under the
-Apache License 2.0, whose text is in LICENSE-APACHE-2.0.txt. Each of those
-files names what it came from and what was changed. vaultovich's NOTICE:
+Under the Apache License, Version 2.0, whose text is in LICENSE-APACHE-2.0.txt:
 
-  Vaultovich
-  Copyright 2026 gorunjinian
+- bitcoin-kmp 0.34.1, by ACINQ (https://github.com/ACINQ/bitcoin-kmp, commit
+  ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f): app/src/bitcoin-kmp/, and tests
+  under app/src/test/.
+- secp256k1-kmp 0.26.0, by ACINQ (https://github.com/ACINQ/secp256k1-kmp,
+  commit 9f6c8564828e9e6df560bf874ed70fe0bd2c6dc2): app/src/secp256k1/java/
+  and app/src/secp256k1/jni/, and a test under app/src/test/.
+- vaultovich 0.3.1, by gorunjinian (https://github.com/gorunjinian/vaultovich,
+  commit bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1): the files in
+  app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/,
+  OutputOwnership.kt and SignPolicy.kt in {SIGNER_PATH}/internal/, and a test
+  fixture under app/src/test/. From vaultovich's NOTICE:
 
-  This product includes software developed by ACINQ SAS.
+    Vaultovich
+    Copyright 2026 gorunjinian
 
-  Vaultovich is a fork of bitcoin-kmp (https://github.com/ACINQ/bitcoin-kmp),
-  Copyright 2014 ACINQ SAS, licensed under the Apache License, Version 2.0.
+    This product includes software developed by ACINQ SAS.
 
-Permafrost contains code from ZXing ("Zebra Crossing"), by the ZXing authors
-(https://github.com/zxing/zxing): the QR code encoder and decoder of release
-3.5.4 (tag zxing-3.5.4, commit f651b0a0375676e47144f73397dddff8868b0e4c), in
-app/src/main/java/io/github/yojen7/permafrost/core/qr/zxing/, and ZXing's QR
-tests and test images under app/src/test/. ZXing is licensed under the Apache
-License, Version 2.0; its text is in LICENSE-APACHE-2.0.txt. Each file keeps
-its copyright and license header. yojen7 changed the files for Permafrost in
-2026: trimmed to the QR code Permafrost reads and writes, moved into its
-package, and in part rewritten in Kotlin; each changed file says so.
+    Vaultovich is a fork of bitcoin-kmp (https://github.com/ACINQ/bitcoin-kmp),
+    Copyright 2014 ACINQ SAS, licensed under the Apache License, Version 2.0.
 
-Permafrost contains code from bcur-kotlin, by gorunjinian
-(https://github.com/gorunjinian/bcur-kotlin): the BC-UR (Uniform Resources)
-encoder and decoder of release 1.1.0 (tag 1.1.0, commit
-126cbd192034c55907a1f84f9ef911ae6673bd8e), in
-app/src/main/java/io/github/yojen7/permafrost/core/qr/ur/, and bcur-kotlin's
-tests of that code under
-app/src/test/java/io/github/yojen7/permafrost/core/qr/ur/. bcur-kotlin is
-licensed under the MIT License; its text, with bcur-kotlin's and
-kotlin-hardware-wallet's copyright notices, is in LICENSE-MIT-bcur-kotlin.txt.
-Its files carry no license header of their own. yojen7 changed the files for
-Permafrost in 2026: trimmed to the UR code Permafrost reads and writes, its
-decoding made strict, the fountain decoder made to solve the parts as
-equations, and the code moved into Permafrost's package and rewritten in
-current Kotlin; each file says so at its top. As bcur-kotlin's NOTICE below
-says, the code derives from hummingbird, under the Apache License, Version 2.0
-(its text is in LICENSE-APACHE-2.0.txt), and from kotlin-hardware-wallet,
-under the MIT License. bcur-kotlin's NOTICE:
+- ZXing 3.5.4, by the ZXing authors (https://github.com/zxing/zxing, commit
+  f651b0a0375676e47144f73397dddff8868b0e4c): the QR code encoder and decoder
+  in app/src/main/java/io/github/yojen7/permafrost/core/qr/zxing/, and its QR
+  code tests and test images under app/src/test/.
+- hummingbird, by Sparrow Wallet (https://github.com/sparrowwallet/hummingbird),
+  from which bcur-kotlin (below) ported UR code.
+- Material Symbols, by Google (https://github.com/google/material-design-icons):
+  the ic_*.xml icons in app/src/main/res/drawable/ other than ic_launcher_*,
+  ic_logo and ic_splash_icon.
 
-  bcur-kotlin
-  Copyright (c) 2026 gorunjinian
+Under the MIT License:
 
-  This project is a derivative work based on the following open-source projects:
+- libsecp256k1, by Pieter Wuille and its contributors
+  (https://github.com/bitcoin-core/secp256k1, commit
+  a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544): app/src/secp256k1/libsecp256k1/,
+  files of that commit, unmodified. Its COPYING there holds the license and
+  the copyright notice. Its src/wycheproof/ holds test vectors from Project
+  Wycheproof, under the Apache License, Version 2.0 (WYCHEPROOF_COPYING
+  there).
+- bcur-kotlin 1.1.0, by gorunjinian (https://github.com/gorunjinian/bcur-kotlin,
+  commit 126cbd192034c55907a1f84f9ef911ae6673bd8e), with code from
+  kotlin-hardware-wallet, by iml1s: the UR code in
+  app/src/main/java/io/github/yojen7/permafrost/core/qr/ur/, and tests under
+  app/src/test/. The license and both copyright notices are in
+  LICENSE-MIT-bcur-kotlin.txt.
+- Bitcoin Core's test vectors, Trezor python-mnemonic's BIP-39 test vectors
+  and the BIP-39 English word list: the license, their copyright notices and
+  the files they cover are in LICENSE-MIT-bitcoin-core-python-mnemonic.txt.
 
-  ---
+Under the BSD-2-Clause-Patent License:
 
-  hummingbird (Java BC-UR implementation)
-  Copyright (c) 2020-2024 Sparrow Wallet
-  Licensed under the Apache License, Version 2.0
-  https://github.com/sparrowwallet/hummingbird
-
-  The FountainDecoder, URDecoder, and related fountain code decoding logic
-  were ported from Java to Kotlin from this project. Modifications include
-  conversion to pure Kotlin with no external dependencies, removal of the
-  cbor-java dependency in favor of manual CBOR encoding/decoding, and
-  adaptation for Kotlin Multiplatform compatibility.
-
-  ---
-
-  kotlin-hardware-wallet (Kotlin BC-UR implementation)
-  Copyright (c) 2024 iml1s
-  Licensed under the MIT License
-  https://github.com/iml1s/kotlin-hardware-wallet
-
-  The UREncoder, FountainEncoder, Bytewords, CRC32, SHA256, and
-  Xoshiro256StarStar implementations were derived from this project.
-  Modifications include package renaming, addition of CBOR decoding
-  (fromCborBytes), corrections to RandomSampler for cross-implementation
-  compatibility, and addition of the Xoshiro256StarStar string constructor
-  and nextData method.
-
-  ---
-
-  URKit (Swift BC-UR reference implementation)
-  Copyright (c) 2020 Blockchain Commons, LLC
-  Licensed under the BSD 2-Clause License
-  https://github.com/BlockchainCommons/URKit
-
-  The original algorithms and specifications that both hummingbird and
-  kotlin-hardware-wallet were ported from.
-
-  ---
-
-  xoshiro256** PRNG
-  By David Blackman and Sebastiano Vigna
-  Released to the public domain
-  http://xoshiro.di.unimi.it/
-
-Permafrost contains code from secp256k1-kmp, by ACINQ
-(https://github.com/ACINQ/secp256k1-kmp): the Kotlin and Java wrapper and the
-JNI C glue of release 0.26.0 (tag v0.26.0, commit
-9f6c8564828e9e6df560bf874ed70fe0bd2c6dc2) for libsecp256k1, in
-app/src/secp256k1/. secp256k1-kmp is licensed under the Apache License,
-Version 2.0; its text is in LICENSE-APACHE-2.0.txt. Each file that has a
-copyright and license header keeps it. yojen7 changed the files for Permafrost
-in 2026, and each changed file says so at its top.
-
-Permafrost's native library holds libsecp256k1, by Pieter Wuille and the
-libsecp256k1 contributors (https://github.com/bitcoin-core/secp256k1), at
-commit a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544, the commit secp256k1-kmp
-0.26.0 builds. The files of that commit the build reads, with its COPYING and
-README.md, are in app/src/secp256k1/libsecp256k1/, unmodified; the others are
-left out. libsecp256k1 is licensed under the MIT License; its text, with
-libsecp256k1's copyright notice, is in
-app/src/secp256k1/libsecp256k1/COPYING.
+- URKit, by Blockchain Commons (https://github.com/BlockchainCommons/URKit),
+  which hummingbird ports: the license and its copyright notice are in
+  LICENSE-BSD-2-Clause-Patent-URKit.txt.

@@ -1,3 +1,6 @@
+// Copyright 2021 ACINQ SAS
+// SPDX-License-Identifier: Apache-2.0
+
 // Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 package io.github.yojen7.permafrost.btc
 

@@ -1,3 +1,7 @@
+// Copyright 2020 ACINQ SAS
+// SPDX-License-Identifier: Apache-2.0
+// Changed for Permafrost: bitcoin-kmp 0.34.1's CryptoTestsCommon signing tests with low-R signatures; see NOTICE.
+
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.btc.Base58

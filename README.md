@@ -70,6 +70,5 @@ installs beside MetroVault and shares no data with it.
 
 Permafrost is free software under the GNU General Public License, version 3 or (at your option) any
 later version (`GPL-3.0-or-later`), in [LICENSE.txt](LICENSE.txt). It comes with no warranty, to the
-extent permitted by applicable law. The code it absorbed from bitcoin-kmp, vaultovich,
-secp256k1-kmp, libsecp256k1, ZXing and bcur-kotlin, and the test vectors from Bitcoin Core and
-python-mnemonic, keep their own licences: [NOTICE](NOTICE) lists each.
+extent permitted by applicable law. Code and data it took from other projects keep their own
+licences: [NOTICE](NOTICE) lists each.

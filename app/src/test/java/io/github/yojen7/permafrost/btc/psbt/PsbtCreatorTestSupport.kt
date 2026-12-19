@@ -1,4 +1,4 @@
-// Copyright 2020 ACINQ SAS
+// Copyright 2021 ACINQ SAS
 // SPDX-License-Identifier: Apache-2.0
 
 // Modified for Permafrost: the PSBT creator role, which only tests use, taken out of Psbt; see ABSORBED.md
