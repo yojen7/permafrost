@@ -6,6 +6,7 @@
     <string name="scan_hint">Point the camera at the transaction QR code in Sparrow.</string>
     <string name="scan_progress_title">Reading animated QR code</string>
     <string name="scan_progress_percent">%1$d%%</string>
+    <string name="scan_stalled">The animated QR code stopped. Hold the camera on it again.</string>
     <string name="scan_parsing">Reading the transaction…</string>
     <string name="camera_off_title">Camera access is off</string>
     <string name="camera_off_text">To scan a transaction, allow Permafrost to use the camera in the system settings, under Apps, Permafrost, Permissions. Going there locks Permafrost: unlock it again when you\'re back.</string>
