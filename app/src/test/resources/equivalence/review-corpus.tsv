@@ -1,5 +1,20 @@
-# Stage 0 (R-001) review equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
-# The last three columns of each REVIEW row (total=, feeLabel=, badges=) are not from rc1: they were added on rc2 at a496f718 with the pure reviewSummary, and equal what ReviewView.fill decided at f180f31b, the commit before that stream (checked by running its decisions over these rows).
+# Transaction review equivalence corpus. Throwaway test fixtures only.
+# REVIEW: case; inputs (; between), each address@vout=sats, vout the index of the output it spends;
+# outputs (; between), each address=sats:owner:label:our=:cm=:ut=, owner being Ours(change or
+# receive,index), External, ClaimMismatch or Untracked(change or receive,index), label CHANGE #n,
+# RECEIVE #n or -, our true only for Ours, cm only for ClaimMismatch, ut only for Untracked;
+# Sending as shown, in sats/in BTC; self=, only the fee leaves the wallet; fee=:verified=:inRange=,
+# the fee in sats or null, the analyzer's fee-verified flag, amounts within 21 million BTC;
+# vsize=:rate=, the virtual size and fee rate as shown; lock=, nLockTime:its label; note=, the
+# unverified-fee note; warnSats= and warnBtc=, the fee warnings in sats and in BTC ( | between);
+# total=, Sending plus any known fee:TOTAL, WITHOUT_FEE or UNVERIFIED; feeLabel=:verified=, FEE or
+# UNVERIFIED and whether the fee is known and verified; badges=, each output's badge (; between, !
+# before a red one, - for none). NONE stands for no value.
+# The last three columns of each REVIEW row (total=, feeLabel=, badges=) were added on rc2.
+# REVIEW_MISSING_UTXO: fee=, verified= and vsize= as the analyzer gives them (null when unknown),
+# note= the unverified-fee note, for kat-06 with an input that has no UTXO.
+# SCRIPT_TEXT: case, output script hex, the text shown for it (an address or a description) on
+# mainnet, then on testnet.
 REVIEW	kat-01	tb1qjfg38jnlavqhtjp3gc6tgmn7fdv5hlq7a853ne@1=125000	tb1qjyfxnh306es9xajjhsg3c6ujv9a0z8a95pge9q=124150:External:-:our=false:cm=false:ut=false	124,150 sats/0.0012415 BTC	self=false	fee=850:verified=true:inRange=true	vsize=110 vB:rate=7.73 sats/vB	lock=115201:Block 115,201	note=NONE	warnSats=NONE	warnBtc=NONE	total=125000:TOTAL	feeLabel=FEE:verified=true	badges=-
 REVIEW	kat-02	tb1qsj0phf78uljry4y66u375a0lh35w62qrz3wvjj@0=84000;tb1q4jhrhg3ej46qkfuz2c0f9guf3wkrus3d2zh7az@1=61500	tb1qe7m9a5qsugafvfc7yjhknjhfs2rd28wgj04zs8=100000:External:-:our=false:cm=false:ut=false;tb1qdv5akm35czv7wa5jtuesk00qz72wa77enusnxn=44090:Ours(change,2):CHANGE #2:our=true:cm=false:ut=false	100,000 sats/0.001 BTC	self=false	fee=1410:verified=true:inRange=true	vsize=208 vB:rate=6.78 sats/vB	lock=115202:Block 115,202	note=NONE	warnSats=NONE	warnBtc=NONE	total=101410:TOTAL	feeLabel=FEE:verified=true	badges=-;CHANGE #2
 REVIEW	kat-03	tb1q2z5t2crwrkcsqu3mw89xawd2qf5pz9y6rgzkcz@0=230000;tb1qjkjhfq8exmfx990zcag6fkz9ycllrj0a20lsj0@1=47310;tb1qxyf9wcu3teks5rj3n0cfu29m0jg2gkmnl9xud7@0=152000	tb1qg5xa0zgnxhsv7mhp9elja6s95a3wpn2ar85tcm=350000:External:-:our=false:cm=false:ut=false;tb1q6k60w7lhq5k6dal4pnwseal2esddkt5q3zdyp4=77330:Ours(change,3):CHANGE #3:our=true:cm=false:ut=false	350,000 sats/0.0035 BTC	self=false	fee=1980:verified=false:inRange=true	vsize=276 vB:rate=7.18 sats/vB	lock=115203:Block 115,203	note=Previous transactions are missing, so this fee is only what the PSBT claims.	warnSats=NONE	warnBtc=NONE	total=351980:UNVERIFIED	feeLabel=UNVERIFIED:verified=false	badges=-;CHANGE #3

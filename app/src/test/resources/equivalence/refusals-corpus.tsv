@@ -1,4 +1,11 @@
-# Stage 0 (R-001) refusal equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
+# Signing refusal equivalence corpus. Throwaway test fixtures only.
+# REFUSAL: case; stage: S1 to S8 the gate's checks in order (silent payments, message signing,
+# unsupported input, network, inputs, outputs, transaction validity, fee verification) and ORD
+# which of two failing checks wins, each refused alike by the gate and the signer, POST the
+# signer's own refusals (bytes that hold no PSBT, a signature that fails its check, a key wiped
+# while signing), POLICY the signing policy's; what is refused (; between): IN:kind(input index)
+# or OUT:kind(output index), any details after the index, or TX_LEVEL when no input or output is
+# named; the message as shown.
 REFUSAL	stage1-sp-global-ecdh	S1	TX_LEVEL	This transaction carries silent-payment data (BIP-375 or BIP-376), and Permafrost doesn't pay or spend silent payments. In Sparrow, pay a regular address instead.
 REFUSAL	stage1-sp-input-tweak	S1	TX_LEVEL	This transaction carries silent-payment data (BIP-375 or BIP-376), and Permafrost doesn't pay or spend silent payments. In Sparrow, pay a regular address instead.
 REFUSAL	stage1-sp-output-info	S1	TX_LEVEL	This transaction carries silent-payment data (BIP-375 or BIP-376), and Permafrost doesn't pay or spend silent payments. In Sparrow, pay a regular address instead.

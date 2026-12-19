@@ -1,4 +1,15 @@
-# Stage 0 (R-001) build equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
+# Build equivalence corpus: the JNI native methods, the release key factory and release build
+# settings. Throwaway test fixtures only.
+# NATIVE_METHOD: name and JVM descriptor of each native method of Secp256k1CFunctions, by name.
+# NATIVE_COUNT: native methods declared, then methods the JNI C header names (the names must match).
+# JNI_SMOKE: compact ECDSA signature and uncompressed public key, in hex, made through JNI from a
+# fixed key and message.
+# RELEASE_FACTORY: source checks, written true when they pass: StrongBoxOnly= the release
+# DeviceKeyFactory makes a StrongBoxDeviceKey, bannerNull= its banner is null, emulatorAbsent= no
+# EmulatorDeviceKey in src/main or src/release, releaseTestPresent= ReleaseDeviceKeyTest checks it.
+# BUILD_RELEASE_CONFIG: minSdk=, targetSdk=, minify= and shrink= build.gradle.kts sets
+# isMinifyEnabled and isShrinkResources true, abi= the release ABI filter, pgKeepException= and
+# pgKeepNative= proguard-rules.pro keeps Secp256k1Exception(String) and the native methods.
 NATIVE_METHOD	secp256k1_compact_to_der	(J[B)[B
 NATIVE_METHOD	secp256k1_context_create	(I)J
 NATIVE_METHOD	secp256k1_context_destroy	(J)V

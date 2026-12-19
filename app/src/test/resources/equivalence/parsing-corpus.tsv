@@ -1,4 +1,12 @@
-# Stage 0 (R-001) PSBT parsing equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
+# PSBT parsing equivalence corpus. Throwaway test fixtures only.
+# PARSE_OK: case, txid, tx version, nLockTime, number of global xpubs, number of global unknown
+# entries, inputs (, between, each w=:nw=:fin=:ps=:dp=:u=, w and nw a witness and a non-witness
+# UTXO present, fin finalized, ps, dp and u the counts of partial signatures, derivation paths and
+# unknown entries), outputs (, between, each dp=:u=), then the PSBT as written back out: size in
+# bytes, SHA-256, and the key type in hex of each map entry in order (G: the global map, then M0:,
+# M1: and so on for each input map, then each output map, | between).
+# SCAN_CLASSIFY: case, then what the scanner makes of the text: PSBT:SHA-256 of the bytes read, or
+# INVALID:kind:the message as shown.
 PARSE_OK	kat-01-unsigned	28995a08fe4ac327232b6379f257e44e872844507f91be06bef06294608d3c6e	2	115201	1	0	w=true:nw=true:fin=false:ps=0:dp=1:u=0	dp=0:u=0	407	583a7918611297f99359511c59b0a2bbd8526f0f2e438c01fc4081eae6c281fa	G:00,01|M0:00,01,03,06|M1:
 PARSE_OK	kat-01-signed	28995a08fe4ac327232b6379f257e44e872844507f91be06bef06294608d3c6e	2	115201	1	0	w=true:nw=true:fin=false:ps=1:dp=1:u=0	dp=0:u=0	514	b1d98d4ddf1f967c2548487b28406998d0feb28746b297fbc479acee28695121	G:00,01|M0:00,01,02,03,06|M1:
 PARSE_OK	kat-02-unsigned	06c9d7edc3b5060e6b03da989e6f54d1c369eded5974725df94053791fa698ba	2	115202	1	0	w=true:nw=true:fin=false:ps=0:dp=1:u=0,w=true:nw=true:fin=false:ps=0:dp=1:u=0	dp=0:u=0,dp=1:u=0	758	00b7278f23b35f1fe45fdcaec6e3025dfd548df5f3cbfa38afe7dc2515d64d28	G:00,01|M0:00,01,03,06|M1:00,01,03,06|M2:|M3:02
