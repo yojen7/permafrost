@@ -1,27 +1,11 @@
-/*
- * Copyright 2014 ACINQ SAS
- * Copyright 2026 gorunjinian
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- *
- * Carried from vaultovich 0.3.1 (commit bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1): the signing
- * policy of src/main/kotlin/com/gorunjinian/vaultovich/Psbt.kt (`sign`, `scriptReferencesKey`) and
- * PsbtTypes.kt (`SignPolicy`), which vaultovich, a fork of ACINQ's bitcoin-kmp, applied inside
- * `Psbt.sign`. vaultovich's files carry no header of their own; this one restates its LICENSE
- * (Apache-2.0) and NOTICE. Changed for Permafrost: a check made before bitcoin-kmp's `Psbt.sign`,
- * which takes no policy; partially signed native segwit (P2WPKH) inputs signed with SIGHASH_ALL
- * only, every other input refused; its refusals in the app's own terms.
- */
+// Copyright 2014 ACINQ SAS
+// Copyright 2026 gorunjinian
+// SPDX-License-Identifier: Apache-2.0
+// Carried from vaultovich 0.3.1 (bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1): the signing policy of
+// Psbt.kt (`sign`, `scriptReferencesKey`) and PsbtTypes.kt (`SignPolicy`); see NOTICE.
+// Changed for Permafrost: checked before bitcoin-kmp's `Psbt.sign`, which takes no policy; partially
+// signed P2WPKH inputs with SIGHASH_ALL only, every other input refused; refusals in the app's terms.
+
 package io.github.yojen7.permafrost.domain.bitcoin.carried
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
@@ -40,11 +24,9 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 object SignPolicy {
 
     /**
-     * Why [key] must not sign input [inputIndex] of [psbt], or null when bitcoin-kmp may sign it:
-     * a partially signed P2WPKH input paying [key], asking for SIGHASH_ALL (or nothing, which means
-     * it), with a previous transaction that matches it. Without one the other inputs' amounts, and
-     * so the fee, cannot be verified (the BIP-143 fee attack), so it is required unless
-     * [trustWitnessUtxo].
+     * Null only for a partially signed P2WPKH input paying [key], with SIGHASH_ALL (or none, which
+     * means it) and a matching previous transaction. That is required unless [trustWitnessUtxo]:
+     * without it the other inputs' amounts, and so the fee, can't be verified (BIP-143 fee attack).
      */
     fun refusal(psbt: Psbt, key: PrivateKey, inputIndex: Int, trustWitnessUtxo: Boolean): InputSigningRefusal? {
         val input = psbt.inputs[inputIndex] as? Input.WitnessInput.PartiallySignedWitnessInput
