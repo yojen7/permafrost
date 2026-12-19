@@ -25,11 +25,7 @@ object Signer {
      * [WALLET_CHECK_FAILED], never none. A key closed by the end refuses whatever the gate answered.
      */
     fun review(psbt: ByteArray, key: WalletKey): Review {
-        val parsed = try {
-            PsbtUtils.readPsbt(psbt)
-        } catch (_: Exception) {
-            null
-        }
+        val parsed = PsbtUtils.readPsbt(psbt)
         val details = parsed?.let { PsbtAnalyzer.getPsbtDetails(it, key.network == Network.TESTNET) }
             ?: return Review.Unreadable(SigningRefusal(CANNOT_REVIEW))
         // An account with no scope is the wallet's fault, not the PSBT's: nothing is checked
