@@ -10,24 +10,11 @@ import kotlin.jvm.JvmField
 public data class BlockHash(@JvmField val value: ByteVector32) {
     public constructor(hash: ByteArray) : this(hash.byteVector32())
     public constructor(hash: String) : this(ByteVector32(hash))
-    public constructor(blockId: BlockId) : this(blockId.value.reversed())
-
-    override fun toString(): String = value.toString()
-}
-
-/** This contains the same data as [BlockHash], but encoded with the opposite endianness. */
-public data class BlockId(@JvmField val value: ByteVector32) {
-    public constructor(blockId: ByteArray) : this(blockId.byteVector32())
-    public constructor(blockId: String) : this(ByteVector32(blockId))
-    public constructor(hash: BlockHash) : this(hash.value.reversed())
 
     override fun toString(): String = value.toString()
 }
 
 public data class Block(@JvmField val hash: BlockHash) {
-    @JvmField
-    public val blockId: BlockId = BlockId(hash)
-
     public companion object {
         @JvmField
         public val LivenetGenesisBlock: Block = Block(BlockHash("6fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000"))

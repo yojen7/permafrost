@@ -157,11 +157,11 @@ class BitcoinTestsCommon {
 
     @Test
     fun `check genesis block hashes`() {
-        assertEquals(Block.RegtestGenesisBlock.blockId, BlockId("0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206"))
-        assertEquals(Block.SignetGenesisBlock.blockId, BlockId("00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6"))
-        assertEquals(Block.Testnet3GenesisBlock.blockId, BlockId("000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943"))
-        assertEquals(Block.Testnet4GenesisBlock.blockId, BlockId("00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043"))
-        assertEquals(Block.LivenetGenesisBlock.blockId, BlockId("000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"))
+        assertEquals(Block.RegtestGenesisBlock.hash, BlockHash(ByteVector32("0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206").reversed()))
+        assertEquals(Block.SignetGenesisBlock.hash, BlockHash(ByteVector32("00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6").reversed()))
+        assertEquals(Block.Testnet3GenesisBlock.hash, BlockHash(ByteVector32("000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943").reversed()))
+        assertEquals(Block.Testnet4GenesisBlock.hash, BlockHash(ByteVector32("00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043").reversed()))
+        assertEquals(Block.LivenetGenesisBlock.hash, BlockHash(ByteVector32("000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f").reversed()))
     }
 
     @Test

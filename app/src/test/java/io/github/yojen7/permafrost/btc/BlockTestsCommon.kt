@@ -43,7 +43,7 @@ class BlockTestsCommon {
             Block.RegtestGenesisBlock to "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
             Block.SignetGenesisBlock to "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
         )
-        hashes.forEach { (block, id) -> assertEquals(id, block.blockId.toString()) }
+        hashes.forEach { (block, id) -> assertEquals(id, block.hash.value.reversed().toString()) }
     }
 
     @Test

@@ -37,28 +37,7 @@ public sealed class Either<out L, out R> {
     }
 }
 
-public inline fun <L, R, X> Either<L, R>.flatMap(f: (R) -> Either<L, X>): Either<L, X> = when (this) {
-    is Either.Left -> this
-    is Either.Right -> f(this.value)
-}
-
 public inline fun <L, R> Either<L, R>.getOrElse(onLeft: (L) -> R): R = when (this) {
     is Either.Left -> onLeft(this.value)
     is Either.Right -> this.value
-}
-
-public fun <L, R> Either<L, R>.getOrDefault(defaultValue: R): R = when (this) {
-    is Either.Left -> defaultValue
-    is Either.Right -> this.value
-}
-
-public fun <R> Result<R>.toEither(): Either<Throwable, R> = try {
-    Either.Right(getOrThrow())
-} catch (t: Throwable) {
-    Either.Left(t)
-}
-
-public fun <L : Throwable, R> Either<L, R>.toResult(): Result<R> = when (this) {
-    is Either.Left -> Result.failure(this.value)
-    is Either.Right -> Result.success(this.value)
 }
