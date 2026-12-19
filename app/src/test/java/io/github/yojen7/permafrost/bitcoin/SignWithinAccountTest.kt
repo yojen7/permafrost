@@ -416,7 +416,10 @@ class SignWithinAccountTest {
     fun noWalletOfAnotherAccountTypeHasASigningScope() {
         // Permafrost has only BIP-84 accounts: BIP-44, BIP-49, BIP-86 and BIP-352 are refused
         // before anything is signed, rather than read as native segwit
-        for (accountPath in listOf("m/44'/0'/0'", "m/49'/0'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "m/84'/2'/0'")) {
+        // nor is a path of another shape: an unhardened element, one too short or too long
+        val otherPurposes = listOf("m/44'/0'/0'", "m/49'/0'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "m/84'/2'/0'")
+        val otherShapes = listOf("m/84/0'/0'", "m/84'/0'/0", "m/84'/0'", "m/84'/0'/0'/0")
+        for (accountPath in otherPurposes + otherShapes) {
             assertThrows(accountPath, IllegalArgumentException::class.java) { singleSigScope(accountPath) }
             assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.requireNativeSegwit(accountPath) }
         }
