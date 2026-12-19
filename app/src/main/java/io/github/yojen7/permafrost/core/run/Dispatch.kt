@@ -12,13 +12,9 @@ import kotlin.coroutines.intrinsics.intercepted
 
 /*
  * Permafrost's own coroutine runtime, in place of kotlinx-coroutines: only what the app uses, built
- * on the standard library's suspend functions (kotlin.coroutines). Where the app relies on how
- * kotlinx 1.11.0 behaves, this behaves the same, and a test in core/run says so:
- *  - a step that may run on the current thread runs at once, through the thread's trampoline;
- *  - a value that arrives for a coroutine cancelled meanwhile is not handed to it;
- *  - a cancelled continuation's handler runs at once, on the cancelling thread;
- *  - State, VaultGate, OneShot, LatestSlot and Work as their files say.
- * State is kept under one small monitor per object, not in lock-free chains: simple beats fast here.
+ * on kotlin.coroutines. Where the app relies on how kotlinx 1.11.0 behaves, this behaves the same,
+ * and a test in core/run says so. State is kept under one small monitor per object, not in
+ * lock-free chains: simple beats fast here.
  */
 
 /** Takes back something scheduled or registered. */
