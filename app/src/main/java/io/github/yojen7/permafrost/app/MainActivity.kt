@@ -82,7 +82,6 @@ class MainActivity : Activity() {
             }
         })
 
-        // Disable screenshots
         SecurityUtils.disableScreenshots(this)
         // No picture of the app in the app switcher either
         setRecentsScreenshotEnabled(false)
@@ -270,16 +269,9 @@ class MainActivity : Activity() {
         // window or reads the vault's status for an activity that is gone
         scope.cancel()
         super.onDestroy()
-        // Only clear sensitive data when the activity is actually being destroyed
-        // This happens when:
-        // 1. User explicitly closes the app
-        // 2. System kills the process due to memory pressure
-        // 3. User swipes away the app from recents
+        // Only when the activity is being destroyed for good: the user closed it or swiped it from recents; a process the system kills takes its memory with it
         if (isFinishing) {
-            // Activity is finishing (user closed it or swiped from recents)
             Wallet.getInstance(applicationContext).emergencyWipe()
         }
-        // Note: If system kills process without calling onDestroy,
-        // data is automatically cleared since the process is terminated
     }
 }
