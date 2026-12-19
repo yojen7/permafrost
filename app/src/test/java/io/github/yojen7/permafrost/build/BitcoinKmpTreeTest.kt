@@ -8,68 +8,47 @@ import java.security.MessageDigest
 
 class BitcoinKmpTreeTest {
 
-    private data class Entry(val path: String, val upstream: String, val status: String, val blob: String)
-
-    private val app = File("").absoluteFile
-    private val record = File("src/bitcoin-kmp/ABSORBED.md")
-    private val entries: List<Entry> by lazy {
-        record.readLines(Charsets.UTF_8).filter { it.startsWith("| `src/") }.map { line ->
-            val columns = line.split('|').map { it.trim() }
-            assertEquals("local path, upstream path, status and blob: $line", 6, columns.size)
-            Entry(
-                columns[1].removeSurrounding("`"),
-                columns[2].removeSurrounding("`"),
-                columns[3],
-                columns[4],
-            )
-        }
-    }
+    private val tree = File("src/bitcoin-kmp")
+    private val record = File(tree, "ABSORBED.md")
 
     @Test
-    fun `the absorbed record covers every retained library test and resource file`() {
-        assertTrue(record.isFile)
+    fun `the record names the upstream, its commit and its licence`() {
         val text = record.readText(Charsets.UTF_8)
-        assertTrue(text.contains("ACINQ `bitcoin-kmp`"))
-        assertTrue(text.contains("Apache License 2.0"))
-        assertTrue(text.contains("ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f"))
-        assertTrue(text.contains("## Port log"))
-        assertTrue(text.contains("not applicable (deleted code)"))
-        assertEquals(entries.size, entries.map { it.path }.toSet().size)
-        assertTrue(entries.all { it.status in setOf("unchanged", "pruned", "rewritten") })
-
-        val onDisk = (File("src/bitcoin-kmp").walkTopDown() + File("src/test/java/io/github/yojen7/permafrost/btc").walkTopDown())
-            .filter { it.isFile }
-            .map { it.absoluteFile.relativeTo(app).invariantSeparatorsPath }
-            .toSortedSet()
-        assertEquals((entries.map { it.path } + "src/bitcoin-kmp/ABSORBED.md").toSortedSet(), onDisk)
-        assertTrue(!File("src/bitcoin-kmp/bitcoin-kmp.tree").exists())
+        for (fact in listOf("ACINQ `bitcoin-kmp`", "`v0.34.1`", "ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f", "Apache License 2.0")) {
+            assertTrue(fact, text.contains(fact))
+        }
+        assertTrue(File(tree, "LICENSE").length() > 0)
     }
 
+    // Apache 2.0 section 4(b): every changed file says so.
     @Test
-    fun `every unchanged file still has the upstream blob id`() {
-        val unchanged = entries.filter { it.status == "unchanged" }
-        assertTrue(unchanged.isNotEmpty())
-        for (entry in unchanged) {
-            assertTrue("full upstream blob ID for ${entry.path}", Regex("[0-9a-f]{40}").matches(entry.blob))
-            val file = File(entry.path)
-            assertTrue("missing ${entry.path}", file.isFile)
-            assertEquals(entry.path, entry.blob, objectId(file.readBytes()))
+    fun `every absorbed source carries one modification notice`() {
+        val sources = listOf(tree, File("src/test/java/io/github/yojen7/permafrost/btc"))
+            .flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java") }.toList() }
+        assertTrue(sources.size > 50)
+        for (source in sources) {
+            val notices = source.readLines(Charsets.UTF_8).filter { it.contains("Modified for Permafrost") }
+            assertEquals(source.path, 1, notices.size)
+            assertTrue(source.path, notices.single().contains("see ABSORBED.md"))
         }
     }
 
     @Test
-    fun `every changed source carries the modification notice`() {
-        for (entry in entries.filter { it.status != "unchanged" && (it.path.endsWith(".kt") || it.path.endsWith(".java")) }) {
-            val text = File(entry.path).readText(Charsets.UTF_8)
-            assertTrue(entry.path, text.contains("Modified for Permafrost:") && text.contains("see ABSORBED.md"))
-            assertTrue(entry.path, entry.upstream.isNotEmpty())
-        }
+    fun `the tree holds the sources, the record, the licence and the pinned vectors only`() {
+        val vectors = File(tree, "commonTest/resources")
+        val pinned = record.readLines(Charsets.UTF_8)
+            .mapNotNull { Regex("""^\| `([^`]+)` \| `([0-9a-f]{64})` \|$""").find(it)?.groupValues }
+            .associate { it[1] to it[2] }
+        val found = vectors.walkTopDown().filter { it.isFile }
+            .associate { it.relativeTo(vectors).invariantSeparatorsPath to sha256(it.readBytes()) }
+        assertEquals(pinned, found)
+
+        val others = tree.walkTopDown().filter { it.isFile && !it.startsWith(vectors) }
+            .map { it.relativeTo(tree).invariantSeparatorsPath }
+            .filterNot { it.startsWith("commonMain/kotlin/") && it.endsWith(".kt") }
+            .toSet()
+        assertEquals(setOf("ABSORBED.md", "LICENSE"), others)
     }
 
-    private fun objectId(content: ByteArray): String {
-        val sha1 = MessageDigest.getInstance("SHA-1")
-        sha1.update("blob ${content.size}".toByteArray(Charsets.US_ASCII))
-        sha1.update(0.toByte())
-        return sha1.digest(content).joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }

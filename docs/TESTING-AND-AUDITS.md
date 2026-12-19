@@ -33,8 +33,8 @@ Among them:
 - **The native surface:** exactly the 13 native functions the app reaches are present, and every
   other wrapper method throws (`NativeReachabilityTest`).
 - **Provenance:**
-  - every absorbed bitcoin-kmp file is in the map, and every unchanged one is the tag's blob
-    (`BitcoinKmpTreeTest`);
+  - every absorbed bitcoin-kmp source carries its modification notice, and its test vectors
+    match their pins (`BitcoinKmpTreeTest`);
   - libsecp256k1's tree is the pinned commit's, unmodified (`Libsecp256k1TreeTest`).
 - **The release build:** a release-build test of the StrongBox device key (`ReleaseDeviceKeyTest`).
 

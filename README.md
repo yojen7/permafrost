@@ -148,8 +148,8 @@ The one runtime library the build downloads into the APK is the Kotlin standard 
 Permafrost's Bitcoin layer comes from ACINQ's [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp)
 0.34.1 (Apache License 2.0, [LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt)). Its source is
 absorbed into `app/src/bitcoin-kmp`: pruned, changed for Permafrost and compiled with the app, and
-no ACINQ binary is downloaded. `app/src/bitcoin-kmp/ABSORBED.md` maps every file to its upstream
-path and records how it was changed.
+no ACINQ binary is downloaded. `app/src/bitcoin-kmp/ABSORBED.md` records what was taken and how it
+was changed.
 
 The wrapper for elliptic-curve operations comes from ACINQ's
 [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) 0.26.0 (Apache License 2.0). It is absorbed

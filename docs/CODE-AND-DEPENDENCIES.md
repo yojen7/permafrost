@@ -167,8 +167,8 @@ The Gradle distribution itself is pinned by SHA-256 in the wrapper's properties.
   - **Hardened:** private keys and BIP-32 keys own their arrays and wipe them, and BIP-32
     derivation wipes every intermediate. The PSBT reader requires every value to be read in full,
     and checks key lengths, prefixes and sizes. `Crypto.sign` verifies the signature it makes.
-  - **Mapped:** every file is listed with its upstream path, its status (unchanged, pruned or
-    rewritten) and its upstream blob. `BitcoinKmpTreeTest` checks the map on every test run.
+  - **Checked:** every changed source says so, and the kept test vectors are pinned by SHA-256
+    (`BitcoinKmpTreeTest`).
 - **secp256k1-kmp** (ACINQ, Apache License 2.0), from tag `v0.26.0`, commit `9f6c8564`
   (`app/src/secp256k1/ABSORBED.md`).
   - **Trimmed:** 13 native functions are kept. The 20 others are removed, and their wrapper methods
