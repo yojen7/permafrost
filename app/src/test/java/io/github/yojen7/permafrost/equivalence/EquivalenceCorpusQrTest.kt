@@ -8,7 +8,6 @@ import io.github.yojen7.permafrost.core.qr.QRDensity
 import io.github.yojen7.permafrost.core.qr.QrTestImages
 import io.github.yojen7.permafrost.core.qr.ur.FragmentChooser
 import io.github.yojen7.permafrost.core.qr.ur.UrDecoder
-import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.decodePlain
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
@@ -60,7 +59,7 @@ class EquivalenceCorpusQrTest {
     }
 
     private fun encodeAndMeasure(content: String): String {
-        val modules = QrEncoder.encode(content, ErrorCorrectionLevel.M)
+        val modules = QrEncoder.encode(content)
         val drawn = QrTestImages.draw(content, RENDER_SIZE)
         val drawnImage = Luminance(ByteArray(drawn.size) { if (drawn[it]) 0 else 0xFF.toByte() }, RENDER_SIZE, RENDER_SIZE)
         val cleanStatus = decodeStatus(QrTestImages.picture(modules), content)

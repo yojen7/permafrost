@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.core.qr
 
 import io.github.yojen7.permafrost.bitcoin.KatKit
-import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -78,7 +77,7 @@ class AnimatedQRResultTest {
 
             expectedFrames.forEachIndexed { index, text ->
                 val actual = result.modules(index)!!
-                val expected = QrEncoder.encode(text, ErrorCorrectionLevel.M)
+                val expected = QrEncoder.encode(text)
                 assertEquals("size for $density #$index", expected.size, actual.size)
                 for (y in expected.indices) {
                     assertArrayEquals("row $y for $density #$index", expected[y], actual[y])

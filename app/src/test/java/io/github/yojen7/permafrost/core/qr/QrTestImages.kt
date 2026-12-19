@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.core.qr
 
-import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import java.awt.geom.AffineTransform
 import java.awt.image.AffineTransformOp
@@ -113,7 +112,7 @@ object QrTestImages {
      * whole number that fits and centred, as ZXing's QRCodeWriter drew it.
      */
     fun draw(content: String, size: Int): BooleanArray {
-        val modules = QrEncoder.encode(content, ErrorCorrectionLevel.M)
+        val modules = QrEncoder.encode(content)
         val scale = QRCodeGenerator.Scale(modules.size, size)
         val output = BooleanArray(size * size)
         val row = BooleanArray(size)

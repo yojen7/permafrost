@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.core.qr
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 
 object QRCodeGenerator {
@@ -14,7 +13,7 @@ object QRCodeGenerator {
     internal fun encodeModules(content: String): Array<BooleanArray>? {
         if (content.isEmpty()) return null
         return try {
-            QrEncoder.encode(content, ErrorCorrectionLevel.M)
+            QrEncoder.encode(content)
         } catch (_: IllegalArgumentException) {
             null
         }

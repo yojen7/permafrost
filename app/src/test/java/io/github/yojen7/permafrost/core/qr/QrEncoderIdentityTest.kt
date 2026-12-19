@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.core.qr
 
 import io.github.yojen7.permafrost.bitcoin.KatKit
-import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import org.junit.Assert.assertEquals
@@ -60,7 +59,7 @@ class QrEncoderIdentityTest {
     }
 
     /** The modules, row by row, true for dark. */
-    private fun modules(content: String): Array<BooleanArray> = QrEncoder.encode(content, ErrorCorrectionLevel.M)
+    private fun modules(content: String): Array<BooleanArray> = QrEncoder.encode(content)
 
     /** What QRCodeGenerator draws, row by row, true for the foreground colour. */
     private fun drawing(content: String): BooleanArray = QrTestImages.draw(content, SIZE)
