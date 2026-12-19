@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
-import io.github.yojen7.permafrost.btc.Script
 
 /**
  * The shape of a BIP-322 `to_sign` transaction, whose signature proves a message. The message is

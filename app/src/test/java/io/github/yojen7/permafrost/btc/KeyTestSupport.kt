@@ -48,7 +48,7 @@ fun ExtendedPrivateKey.Companion.decode(input: String, parentPath: KeyPath = Key
     return Pair(prefix, ExtendedPrivateKey(secretKeyBytes.byteVector32(), chaincode.byteVector32(), depth, parentPath.derive(childNumber), parent))
 }
 
-fun ExtendedPublicKey.Companion.decode(input: String, parentPath: KeyPath = KeyPath.empty): Pair<Int, ExtendedPublicKey> {
+fun decodeExtendedPublicKey(input: String, parentPath: KeyPath = KeyPath.empty): Pair<Int, ExtendedPublicKey> {
     val (prefix, bin) = Base58Check.decodeWithIntPrefix(input)
     val w = DeterministicWallet
     require(prefix in setOf(w.xpub, w.ypub, w.zpub, w.tpub, w.upub, w.vpub)) { "invalid prefix" }

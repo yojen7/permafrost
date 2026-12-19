@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertFalse
-import io.github.yojen7.permafrost.vendortest.kotlintest.assertNull
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
 /**
@@ -73,8 +72,6 @@ class NonMinimalPushTestsCommon {
         (nonMinimalP2sh).forEach { assertFalse(Script.isPay2sh(Script.parse(it)), Hex.encode(it)) }
         (nonMinimalP2wpkh).forEach { assertFalse(Script.isPay2wpkh(Script.parse(it)), Hex.encode(it)) }
         (nonMinimalP2wsh).forEach { assertFalse(Script.isPay2wsh(Script.parse(it)), Hex.encode(it)) }
-        (nonMinimalP2tr).forEach {
-        }
         (nonMinimalP2wpkh + nonMinimalP2wsh + nonMinimalP2tr + nonMinimalFutureWitness).forEach {
             assertFalse(Script.isNativeWitnessScript(it.byteVector()), Hex.encode(it))
             assertFalse(Script.isNativeWitnessScript(Script.parse(it)), Hex.encode(it))

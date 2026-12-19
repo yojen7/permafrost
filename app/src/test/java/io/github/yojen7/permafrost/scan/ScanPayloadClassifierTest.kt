@@ -7,7 +7,6 @@ import io.github.yojen7.permafrost.core.qr.ur.Ur
 import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Base58Check
 import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.btc.Block

@@ -25,7 +25,6 @@ import io.github.yojen7.permafrost.core.storage.DeviceKey
 import io.github.yojen7.permafrost.core.storage.KeyLostException
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.storage.FakeDeviceKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

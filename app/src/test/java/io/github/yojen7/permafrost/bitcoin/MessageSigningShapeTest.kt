@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.ByteVector

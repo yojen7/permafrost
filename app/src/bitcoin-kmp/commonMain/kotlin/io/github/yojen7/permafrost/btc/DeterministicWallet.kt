@@ -7,7 +7,6 @@ package io.github.yojen7.permafrost.btc
 import io.github.yojen7.permafrost.btc.DeterministicWallet.hardened
 import io.github.yojen7.permafrost.btc.DeterministicWallet.hardenedKeyIndex
 import io.github.yojen7.permafrost.btc.crypto.Pack
-import io.github.yojen7.permafrost.btc.io.ByteArrayInput
 import io.github.yojen7.permafrost.btc.io.ByteArrayOutput
 import io.github.yojen7.permafrost.btc.io.Output
 import kotlin.jvm.JvmField
@@ -286,8 +285,6 @@ public object DeterministicWallet {
             out.write(chaincode.toByteArray())
             out.write(publickeybytes.toByteArray())
         }
-
-        public companion object
     }
 
     internal data class MasterDerivationBuffers(

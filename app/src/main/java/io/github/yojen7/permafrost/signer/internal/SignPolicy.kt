@@ -10,9 +10,7 @@ package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.btc.PrivateKey
-import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash
-import io.github.yojen7.permafrost.btc.byteVector
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 

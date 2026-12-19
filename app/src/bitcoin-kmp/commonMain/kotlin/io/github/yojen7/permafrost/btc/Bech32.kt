@@ -73,14 +73,6 @@ public object Bech32 {
         return chk
     }
 
-    @JvmStatic
-    public fun encode(hrp: String, int5s: Array<Int5>, encoding: Encoding): String {
-        require(hrp.lowercase() == hrp || hrp.uppercase() == hrp) { "mixed case strings are not valid bech32 prefixes" }
-        val data = int5s.toByteArray().toTypedArray()
-        val checksum = checksum(hrp, data, encoding)
-        return hrp + "1" + (data + checksum).map { i -> alphabet[i.toInt()] }.toCharArray().concatToString()
-    }
-
     /** Returns (hrp, data, encoding). */
     @JvmStatic
     public fun decode(bech32: String): Triple<String, Array<Int5>, Encoding> {
@@ -101,7 +93,7 @@ public object Bech32 {
         return Triple(hrp, data.dropLast(6).toTypedArray(), encoding)
     }
 
-    private fun checksum(hrp: String, data: Array<Int5>, encoding: Encoding): Array<Int5> {
+    internal fun checksum(hrp: String, data: Array<Int5>, encoding: Encoding): Array<Int5> {
         val values = expand(hrp) + data
         val poly = polymod(values, arrayOf(0.toByte(), 0.toByte(), 0.toByte(), 0.toByte(), 0.toByte(), 0.toByte())) xor encoding.constant
         return Array(6) { i -> (poly.shr(5 * (5 - i)) and 31).toByte() }

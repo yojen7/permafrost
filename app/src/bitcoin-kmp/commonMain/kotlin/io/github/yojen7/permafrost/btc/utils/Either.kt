@@ -10,11 +10,6 @@ public sealed class Either<out L, out R> {
     public abstract val left: L?
     public abstract val right: R?
 
-    public inline fun <X> fold(fl: (L) -> X, fr: (R) -> X): X = when (this) {
-        is Left -> fl(this.value)
-        is Right -> fr(this.value)
-    }
-
     public inline fun <X, Y> transform(fl: (L) -> X, fr: (R) -> Y): Either<X, Y> = when (this) {
         is Left -> Left(fl(this.value))
         is Right -> Right(fr(this.value))

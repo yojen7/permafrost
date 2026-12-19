@@ -40,3 +40,16 @@ fun Script.encodeNumber(value: Long): ByteVector {
     }
     return result.toByteArray().byteVector()
 }
+
+// The matchers on raw bytes, written apart from the parsed ones the app uses, for the tests to hold those to
+fun Script.isPay2pkh(script: ByteArray): Boolean =
+    script.size == 25 && script[0] == OP_DUP.code.toByte() && script[1] == OP_HASH160.code.toByte() && script[2] == 0x14.toByte() &&
+        script[23] == OP_EQUALVERIFY.code.toByte() && script[24] == OP_CHECKSIG.code.toByte()
+
+fun Script.isPay2sh(script: ByteArray): Boolean = isPayToScript(script)
+
+fun Script.isPay2wpkh(script: ByteArray): Boolean =
+    script.size == 22 && script[0] == OP_0.code.toByte() && script[1] == 0x14.toByte()
+
+fun Script.isPay2wsh(script: ByteArray): Boolean =
+    script.size == 34 && script[0] == OP_0.code.toByte() && script[1] == 0x20.toByte()

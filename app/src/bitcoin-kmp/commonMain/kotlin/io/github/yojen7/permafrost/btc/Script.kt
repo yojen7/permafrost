@@ -15,8 +15,6 @@ import kotlin.jvm.JvmStatic
 public object Script {
     public const val MAX_SCRIPT_ELEMENT_SIZE: Int = 520
 
-    public fun scriptIterator(script: ByteArray): Iterator<ScriptElt> = scriptIterator(ByteArrayInput(script))
-
     public fun scriptIterator(input: Input): Iterator<ScriptElt> {
         return object : Iterator<ScriptElt> {
 
@@ -123,20 +121,12 @@ public object Script {
     }
 
     @JvmStatic
-    public fun isPay2pkh(script: ByteArray): Boolean =
-        script.size == 25 && script[0] == OP_DUP.code.toByte() && script[1] == OP_HASH160.code.toByte() && script[2] == 0x14.toByte() &&
-                script[23] == OP_EQUALVERIFY.code.toByte() && script[24] == OP_CHECKSIG.code.toByte()
-
-    @JvmStatic
     public fun isPay2sh(script: List<ScriptElt>): Boolean {
         return when {
             script.size == 3 && script[0] == OP_HASH160 && script[1].pushSize() == 20 && script[2] == OP_EQUAL -> true
             else -> false
         }
     }
-
-    @JvmStatic
-    public fun isPay2sh(script: ByteArray): Boolean = isPayToScript(script)
 
     @JvmStatic
     public fun isPay2wpkh(script: List<ScriptElt>): Boolean {
@@ -147,20 +137,12 @@ public object Script {
     }
 
     @JvmStatic
-    public fun isPay2wpkh(script: ByteArray): Boolean =
-        script.size == 22 && script[0] == OP_0.code.toByte() && script[1] == 0x14.toByte()
-
-    @JvmStatic
     public fun isPay2wsh(script: List<ScriptElt>): Boolean {
         return when {
             script.size == 2 && script[0] == OP_0 && script[1].pushSize() == 32 -> true
             else -> false
         }
     }
-
-    @JvmStatic
-    public fun isPay2wsh(script: ByteArray): Boolean =
-        script.size == 34 && script[0] == OP_0.code.toByte() && script[1] == 0x20.toByte()
 
     @JvmStatic
     public fun pay2pkh(pubKeyHash: ByteArray): List<ScriptElt> {

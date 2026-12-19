@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.btc.Descriptor
 import io.github.yojen7.permafrost.btc.DeterministicWallet

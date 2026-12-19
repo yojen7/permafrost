@@ -6,11 +6,17 @@ package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
-import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertFails
 
 class Bech32TestsCommon {
+    /** The encoder of five-bit values, which only this round trip uses: the app encodes addresses only. */
+    private fun encode(hrp: String, int5s: Array<Int5>, encoding: Bech32.Encoding): String {
+        require(hrp.lowercase() == hrp || hrp.uppercase() == hrp) { "mixed case strings are not valid bech32 prefixes" }
+        val checksum = Bech32.checksum(hrp, int5s, encoding)
+        return hrp + "1" + (int5s + checksum).map { i -> Bech32.alphabet[i.toInt()] }.toCharArray().concatToString()
+    }
+
     @Test
     fun `valid checksums`() {
         val inputs = listOf(
@@ -33,7 +39,7 @@ class Bech32TestsCommon {
         )
         inputs.forEach {
             val (hrp1, data1, encoding1) = Bech32.decode(it)
-            assertEquals(it.lowercase(), Bech32.encode(hrp1, data1, encoding1))
+            assertEquals(it.lowercase(), encode(hrp1, data1, encoding1))
         }
     }
 
