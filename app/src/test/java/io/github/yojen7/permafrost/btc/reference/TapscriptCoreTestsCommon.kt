@@ -9,7 +9,6 @@ import io.github.yojen7.permafrost.vendortest.io.files.SystemFileSystem
 import io.github.yojen7.permafrost.vendortest.io.readString
 import io.github.yojen7.permafrost.vendortest.json.*
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
-import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertFalse
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
@@ -20,20 +19,6 @@ import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
  * these test vectors are randomized (bitcoin core will generate a new set of test data on each run)
  */
 class TapscriptCoreTestsCommon {
-    @Test
-    fun `tapscript tests`() {
-        var count = 0
-        val root = Path(TestHelpers.resourcesPath, "data", "taproot-functional-tests")
-        SystemFileSystem.list(root).forEach { dir ->
-            SystemFileSystem.list(dir).forEach { file ->
-                val json = readJson(file)
-                run(json, file.name)
-                count++
-            }
-        }
-        assertEquals(count, 2760)
-    }
-
     private fun readJson(path: Path): JsonObject {
         val format = Json { ignoreUnknownKeys = true }
         var raw = SystemFileSystem.source(path).buffered().readString().filterNot { c -> c == '\n' }

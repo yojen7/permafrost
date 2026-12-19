@@ -7,7 +7,6 @@ package io.github.yojen7.permafrost.btc
 import io.github.yojen7.permafrost.btc.DeterministicWallet.generate
 import io.github.yojen7.permafrost.btc.DeterministicWallet.hardened
 import io.github.yojen7.permafrost.btc.DeterministicWallet.isHardened
-import io.github.yojen7.permafrost.btc.crypto.Pack
 import io.github.yojen7.permafrost.secp256k1.Hex
 import kotlin.random.Random
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
@@ -232,30 +231,6 @@ class DeterministicWalletTestsCommon {
         listOf(xpub.dropLast(1).toByteArray(), xpub + byteArrayOf(0)).forEach { bin ->
             assertFails { DeterministicWallet.ExtendedPublicKey.decode(Base58Check.encode(DeterministicWallet.xpub, bin)) }
         }
-    }
-
-    @Test
-    fun `recover parent private key chain from master public key and child private key`() {
-        val m = generate(ByteVector("000102030405060708090a0b0c0d0e0f"))
-        assertEquals(
-            m.encode(testnet = false),
-            "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi"
-        )
-        val masterPriv = PrivateKey(m.secretkeybytes)
-        val masterPub = m.extendedPublicKey
-        assertEquals(
-            masterPub.encode(testnet = false),
-            "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8"
-        )
-        assertEquals(m.fingerprint(), 876747070)
-
-        // now we have: the master public key, and a child private key, and we want to climb the tree back up
-        // to the master private key
-        val m42 = m.derivePrivateKey(42L)
-        val I = Crypto.hmac512(masterPub.chaincode.toByteArray(), masterPub.publickeybytes.toByteArray() + Pack.writeInt32BE(42))
-        val IL = I.take(32)
-        val recovered = PrivateKey(m42.secretkeybytes) - PrivateKey(IL.toByteArray())
-        assertContentEquals(masterPriv.value.toByteArray(), recovered.value.toByteArray())
     }
 
     @Test

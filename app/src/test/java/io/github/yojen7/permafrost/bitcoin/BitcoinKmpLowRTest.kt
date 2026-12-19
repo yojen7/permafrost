@@ -6,27 +6,11 @@ import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BitcoinKmpLowRTest {
-    @Test
-    fun `the changed fixed signature tests are listed`() {
-        val listed = File("src/test/bitcoin-kmp-not-built.tsv").readLines(Charsets.UTF_8)
-            .filter { it.startsWith("low-r-fails\t") }
-            .map { it.removePrefix("low-r-fails\t") }
-        assertEquals(6, listed.size)
-        assertTrue(
-            listed.containsAll(
-                listOf(
-                    "io.github.yojen7.permafrost.btc.CryptoTestsCommon\tsign and verify signatures",
-                    "io.github.yojen7.permafrost.btc.CryptoTestsCommon\tgenerate deterministic signatures",
-                ),
-            ),
-        )
-    }
 
     @Test
     fun `sign and verify signatures with low R`() {

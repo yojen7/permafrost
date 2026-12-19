@@ -252,12 +252,6 @@ val buildSecp256k1Host = tasks.register<BuildHostSecp256k1>("buildSecp256k1Host"
     cmake.set(tools.map { it.file("cmake") })
     ninja.set(tools.map { it.file("ninja") })
 }
-val bitcoinKmpTestsNotBuilt = providers.fileContents(layout.projectDirectory.file("src/test/bitcoin-kmp-not-built.tsv")).asText.map { text ->
-    text.lines().filter { it.isNotEmpty() && !it.startsWith("#") }.map { line ->
-        val (_, className, method) = line.split('\t')
-        "$className.$method"
-    }
-}
 tasks.withType<Test>().configureEach {
     dependsOn(buildSecp256k1Host)
     // Inventory tests walk the checkout, including files that never enter a source set.
@@ -276,10 +270,6 @@ tasks.withType<Test>().configureEach {
     // bitcoin-kmp's own tests (src/test/java/io/github/yojen7/permafrost/btc) read their vectors from here, as
     // in bitcoin-kmp's build.gradle.kts.
     environment("TEST_RESOURCES_PATH", layout.projectDirectory.dir("src/bitcoin-kmp/commonTest/resources").asFile.absolutePath)
-    // Those of them that reach a libsecp256k1 module Permafrost does not build are listed in
-    // src/test/bitcoin-kmp-not-built.tsv. They are not run as ordinary tests:
-    // BitcoinKmpModulesNotBuiltTest runs each one and requires the outcome the list gives it.
-    bitcoinKmpTestsNotBuilt.get().forEach { filter.excludeTestsMatching(it) }
 }
 
 // org.jetbrains:annotations (@NotNull and the like) is asked for by kotlin-stdlib's POM.

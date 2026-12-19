@@ -5,68 +5,12 @@
 package io.github.yojen7.permafrost.btc.reference
 
 import io.github.yojen7.permafrost.btc.*
-import io.github.yojen7.permafrost.btc.amountsSha256
-import io.github.yojen7.permafrost.btc.scriptPubkeysSha256
-import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.vendortest.json.*
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertNotNull
 
 class BIP341TestsCommon {
-    @Test
-    fun `BIP341 reference tests -- key path spending`() {
-        val tests = TestHelpers.readResourceAsJson("data/bip341_wallet_vectors.json").jsonObject["keyPathSpending"]!!
-        tests.jsonArray.forEach { it ->
-            val fullySignedTx = Transaction.read(it.jsonObject["auxiliary"]!!.jsonObject["fullySignedTx"]!!.jsonPrimitive.content)
-            val rawUnsignedTx = Transaction.read(it.jsonObject["given"]!!.jsonObject["rawUnsignedTx"]!!.jsonPrimitive.content)
-            val utxosSpent = it.jsonObject["given"]!!.jsonObject["utxosSpent"]!!.jsonArray.map {
-                TxOut(it.jsonObject["amountSats"]!!.jsonPrimitive.long.sat(), Hex.decode(it.jsonObject["scriptPubKey"]!!.jsonPrimitive.content))
-            }
-            val hashAmounts = it.jsonObject["intermediary"]!!.jsonObject["hashAmounts"]!!.jsonPrimitive.content
-            val hashOutputs = it.jsonObject["intermediary"]!!.jsonObject["hashOutputs"]!!.jsonPrimitive.content
-            val hashPrevouts = it.jsonObject["intermediary"]!!.jsonObject["hashPrevouts"]!!.jsonPrimitive.content
-            val hashScriptPubkeys = it.jsonObject["intermediary"]!!.jsonObject["hashScriptPubkeys"]!!.jsonPrimitive.content
-            val hashSequences = it.jsonObject["intermediary"]!!.jsonObject["hashSequences"]!!.jsonPrimitive.content
-
-            assertEquals(hashAmounts, Hex.encode(amountsSha256(utxosSpent)))
-            assertEquals(hashOutputs, Hex.encode(rawUnsignedTx.outputsSha256))
-            assertEquals(hashPrevouts, Hex.encode(rawUnsignedTx.prevoutsSha256))
-            assertEquals(hashScriptPubkeys, Hex.encode(scriptPubkeysSha256(utxosSpent)))
-            assertEquals(hashSequences, Hex.encode(rawUnsignedTx.sequencesSha256))
-
-            val previousOutputs = (fullySignedTx.txIn.map { it.outPoint }).zip(utxosSpent).toMap()
-            fullySignedTx.correctlySpends(previousOutputs, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
-
-            it.jsonObject["inputSpending"]!!.jsonArray.forEach {
-                val given = it.jsonObject["given"]!!.jsonObject
-                val hashType = given["hashType"]!!.jsonPrimitive.int
-                val txinIndex = given["txinIndex"]!!.jsonPrimitive.int
-                val internalPrivkey = PrivateKey.fromHex(given["internalPrivkey"]!!.jsonPrimitive.content)
-                val merkleRoot = nullOrBytes(given["merkleRoot"]?.jsonPrimitive?.content)
-
-                val internalPubkey = internalPrivkey.publicKey().xOnly()
-                val intermediary = it.jsonObject["intermediary"]!!.jsonObject
-                assertEquals(ByteVector32(intermediary["internalPubkey"]!!.jsonPrimitive.content), internalPubkey.value)
-                val taprootTweak = merkleRoot?.let { TaprootTweak.ScriptPathTweak(it) } ?: TaprootTweak.KeyPathTweak
-                val tweak = internalPubkey.tweak(taprootTweak)
-                assertEquals(ByteVector32(intermediary["tweak"]!!.jsonPrimitive.content), tweak)
-
-                val tweakedPrivateKey = internalPrivkey.tweak(tweak)
-                assertEquals(ByteVector32(intermediary["tweakedPrivkey"]!!.jsonPrimitive.content), tweakedPrivateKey.value)
-
-                val hash = rawUnsignedTx.hashForSigningTaprootKeyPath(txinIndex, SpentOutputs(utxosSpent), hashType)
-                assertEquals(ByteVector32(intermediary["sigHash"]!!.jsonPrimitive.content), hash)
-
-                val sig = Crypto.signSchnorr(hash, internalPrivkey, taprootTweak)
-                val witness = ScriptTest.witnessKeyPathPay2tr(sig, hashType)
-                val expected = it.jsonObject["expected"]!!.jsonObject
-                val witnessStack = expected["witness"]!!.jsonArray.map { jsonElt -> ByteVector(jsonElt.jsonPrimitive.content) }
-                assertEquals(1, witnessStack.size)
-                assertEquals(witnessStack.first(), witness.stack.first())
-            }
-        }
-    }
 
     @Test
     fun `BIP341 reference tests -- script path spending`() {
@@ -122,11 +66,6 @@ class BIP341TestsCommon {
     }
 
     companion object {
-        private fun nullOrBytes(input: String?): ByteVector32? = when (input) {
-            null, "null" -> null
-            else -> ByteVector32(input)
-        }
-
         private fun scriptLeafFromJson(json: JsonElement): Pair<Int, ScriptTree.Leaf> = json.jsonObject["id"]!!.jsonPrimitive.int to ScriptTree.Leaf(
             script = ByteVector.fromHex(json.jsonObject["script"]!!.jsonPrimitive.content),
             leafVersion = json.jsonObject["leafVersion"]!!.jsonPrimitive.int

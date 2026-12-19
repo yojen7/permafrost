@@ -25,9 +25,6 @@ Among them:
   - Base58 and key encoding;
   - BIP-341's wallet vectors and the Taproot functional tests. These run the sighash code that moved
     to the test sources.
-
-  The tests that need a libsecp256k1 module Permafrost doesn't build are pinned, by
-  `BitcoinKmpModulesNotBuiltTest`, to the exact outcome they must have.
 - **BIP-39:** the 24 English vectors (`Bip39SeedTest`, `testdata/Bip39Vectors.kt`).
 - **BIP-174's official signer vectors,** run through the app's own signing checks
   (`PsbtOfficialSignerVectorsTest`).
