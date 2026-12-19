@@ -9,6 +9,7 @@ import io.github.yojen7.permafrost.core.storage.SystemCredentialPrompt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -122,9 +123,12 @@ class SystemCredentialPromptTest {
         SystemCredentialPrompt.detach(activity)
         assertEquals("B's signal cancelled synchronously in detach", 1, signalBCancelled)
         assertFalse(SystemCredentialPrompt.hasShowing)
+        assertNull(resultB)
         main.runUntilIdle()
         caller.runUntilIdle()
         assertEquals(CredentialPrompt.Result.CANCELLED, resultB)
+        scopeB.cancel()
+        assertEquals(1, signalBCancelled)
     }
 
     @Test

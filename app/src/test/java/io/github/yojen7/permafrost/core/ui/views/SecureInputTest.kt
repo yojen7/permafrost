@@ -159,6 +159,22 @@ class SecureInputTest {
         assertTrue("insertion action mode must install NoActionMode when refused", insertionLine.contains("NoActionMode"))
     }
 
+    @Test
+    fun `editing a passphrase discards the checked copy and fingerprint before scheduling another check`() {
+        val dialog = stripComments(File("src/main/java/io/github/yojen7/permafrost/core/ui/dialogs/PassphraseDialog.kt").readText())
+        assertTrue(dialog.contains("field.afterTextChanged { if (!field.wiping) recheck() }"))
+        val recheck = extractMemberBody(dialog, "fun recheck(")
+        val reset = recheck.substringBefore("scope.launch")
+        assertTrue(reset.length < recheck.length)
+        assertTrue(reset.contains("forget()"))
+        assertTrue(reset.contains("positive.isEnabled = false"))
+        assertTrue(reset.contains("fingerprintRow.visibility = View.INVISIBLE"))
+        assertTrue(reset.contains("fingerprint.text = null"))
+        val forget = extractMemberBody(dialog, "fun forget(")
+        assertTrue(forget.contains("checked?.fill('\\u0000')"))
+        assertTrue(forget.contains("checked = null"))
+    }
+
     private fun stripComments(source: String): String {
         val noBlocks = Regex("""/\*[\s\S]*?\*/""").replace(source, "")
         return noBlocks.lines().joinToString("\n") { it.substringBefore("//") }
