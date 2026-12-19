@@ -475,8 +475,7 @@ class EquivalenceCorpusWalletVaultTest {
         vDel.sessions.close()
         val startOverWorking = runBlocking { vDel.vault.startOver() }
         var fileExistedAtKeyDelete: Boolean? = null
-        // The wipe's own delete, the first; a status read after it may delete again
-        vDel.key.onDelete = { if (fileExistedAtKeyDelete == null) fileExistedAtKeyDelete = vDel.file.exists() }
+        vDel.key.onDelete = { fileExistedAtKeyDelete = vDel.file.exists() }
         vDel.vault.wipe()
         val statusAfterWipe = vDel.vault.status()
 

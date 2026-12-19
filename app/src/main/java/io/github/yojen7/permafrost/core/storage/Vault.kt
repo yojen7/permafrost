@@ -144,14 +144,16 @@ class Vault(
 
     /**
      * At launch, from Retry cleanup and after a failed unlock: finishes a wipe cut short, and with
-     * no vault file and no session deletes a key or app files that a setup or a wipe cut short left.
-     * Then the [status]. Holding the gate, so no setup makes its key in between.
+     * no vault file deletes a key or app files that a setup or a wipe cut short left. No session is
+     * open at any of these (a new activity's launch follows the old one's pause, which ended it), and
+     * none lives without its file. Then the [status]. Holding the gate, so no setup makes its key in
+     * between.
      */
     suspend fun recover(): Status {
         val clean = gate.withLock {
             when {
                 store.wipePending() -> wipe()
-                synchronized(fileLock) { store.exists() } || sessions.current() != null -> true
+                synchronized(fileLock) { store.exists() } -> true
                 else -> clearKey() && storageAttempt { appData.wipe() }.isSuccess
             }
         }
