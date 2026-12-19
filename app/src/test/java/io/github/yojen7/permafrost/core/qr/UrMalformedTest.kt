@@ -20,10 +20,8 @@ import java.util.Base64
 import java.util.Random
 
 /**
- * A UR that is cut short, mixed or malformed is refused, and never read as other bytes. The cases
- * are the audit's (FINDINGS.md U08-4, U08-6, U08-8 and U07-8; U08BcurLibraryTest and
- * U07FrameMixingTest in the audit's test overlay), through the scanner's own path:
- * [QRFrameAssembler], then [ScanPayloadClassifier].
+ * A UR that is cut short, mixed or malformed is refused, and never read as other bytes, through
+ * the scanner's own path: [QRFrameAssembler], then [ScanPayloadClassifier].
  */
 class UrMalformedTest {
 

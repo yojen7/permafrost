@@ -1,9 +1,8 @@
-# KAT case kat-06 from the KAT kit (the audit repository's audit/kat, commit c9641c2f): its unsigned
-# PSBT (vectors/psbt/kat-06.psbt.b64.txt) and the ur:crypto-psbt frames the kit shows the camera,
-# made by the kit's own BC-UR encoder (verify_kat.py, checked there against the published BC-UR
-# vectors), not by Permafrost's: qr/kat-06/ur-frames.txt (400-byte fragments: 2 parts, shown as 6
-# frames, the last 4 the fountain's mixed parts), qr/kat-06/low/ur-frames.txt (80-byte fragments:
-# 7 parts as 21 frames) and qr/kat-06/ur-single.txt (the whole PSBT as one UR).
+# KAT case kat-06 from the KAT kit (kept privately by the maintainer): its unsigned PSBT and the
+# ur:crypto-psbt frames the kit shows the camera, made by the kit's own BC-UR encoder (checked
+# against the published BC-UR vectors), not by Permafrost's: "frame" lines in 400-byte fragments
+# (2 parts, shown as 6 frames, the last 4 the fountain's mixed parts), "low" lines in 80-byte
+# fragments (7 parts as 21 frames), and "single", the whole PSBT as one UR.
 # Test data only: a public test PSBT of the BIP-39 test mnemonic's testnet wallet.
 psbt cHNidP8BAHECAAAAAdsUDYv6+bs9WJ68wdTE3q/cicuMdAZyKGbHrbph1a51AQAAAAD9////AnARAQAAAAAAFgAURnX2hWtKMgNN9xKDUZGBiNnaWSWjdAAAAAAAABYAFC80qhzwClOwVaKRoDp9RfCmmItSBMIBAE8BBDWHzwMO9LGvgAAAADyMIDfuTBYh2g00jbURY3CaYi0NKDjd5thBnFH2MBxiA7iOD74/ZGM37ZO8DA87hD/PfSWJ5eyIR1TmQCAnqJC0EHPF2gpUAACAAQAAgAAAAIAAAQBxAgAAAAEpuARN7M26Lx4NpTYE+9yWmky1IaFXQOwU61zQMnu+TAAAAAAA/f///wIMNQAAAAAAABYAFOqz7V9QALB+DTVO1zx+LxAWW5oUoIYBAAAAAAAWABTQxKPvCemXtumeOX5Rj+PkGhGMobCtAQABAR+ghgEAAAAAABYAFNDEo+8J6Ze26Z45flGP4+QaEYyhAQMEAQAAACIGAuerJTe11J6XAwmq4G6eSfNs4cn+u9ROyODRzKC0+cMZGHPF2gpUAACAAQAAgAAAAIAAAAAAAAAAAAAAIgIDXUnszVTQCZ5DZ2J3x6bUYl1hHaiKXfSb+VF6d5Gnd6UYc8XaClQAAIABAACAAAAAgAEAAAAAAAAAAA==
 frame UR:CRYPTO-PSBT/1-2/LPADAOCFADYNCYREHHJSIMHDZOHKADWFJOJKIDJYZMADAEJSAOAEAEAEADUYBBBTLUZSYTRKFSHDNNRFSETYSSUEPEUOLDSBLKJYAMJPDEIYSTPMRDHSTLPLKPADAEAEAEAEZCZMZMZMAOJOBYADAEAEAEAEAECMAEBBFGKPYNLPJEGEEYAXGTYLBGLSGYMELYLOTATNHKDAOTJYAEAEAEAEAEAECMAEBBDLEEPKCEWTBKGUPFGOOEMENBFTKIFEWTOLMKLUGMAASAADAEGWADAAECLTTKAXBAWKPAPELAAEAEAEFNLKCXEMWYGSCMCLTNBTEELGREBYIAJONYIDDPBTDEETUTVATPFPNSGYYNDYCEIDAXROMNBSRNFHIEIAEMWEMURFBNBSFRLRFHTKKIDALDVWWPLOFLGHVAFZCXDIPDMHQZBEJKSKTNBKGHAEAELAADAEAELAAEAEAELAAEADAEJSAOAEAEAEADDTROAAGTWPSNRDDLCKBTONENAAZOUOMTNYGSRECLOYWTCFSOBK

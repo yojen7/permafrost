@@ -16,9 +16,9 @@ import kotlin.concurrent.thread
 
 /**
  * What closes the session gate (MainActivity, [followSessionEnds]): every session that ends is
- * seen, however soon another opens after it. a port review: when the gate followed whether a
- * session was open, a close and an open on another thread before the main thread looked left it
- * open throughout, and the gate never ran for the session that ended.
+ * seen, however soon another opens after it. Were the gate to follow whether a session is open,
+ * a close and an open on another thread before the main thread looked would leave it open
+ * throughout, and the gate would never run for the session that ended.
  */
 class SessionEndsTest {
 

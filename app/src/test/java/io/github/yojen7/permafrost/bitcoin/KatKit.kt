@@ -1,9 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
 /**
- * The KAT kit's public test data (`audit/kat/vectors/expected.json`, format metrovault-kat/1),
- * made by independent software (`audit/kat/vectors/PROVENANCE.json`). Every key here comes from
- * a published test vector or a published seed string: never use them for real funds.
+ * The KAT kit's public test data, made by independent software; the kit itself is kept privately
+ * by the maintainer. Every key here comes from a published test vector or a published seed
+ * string: never use them for real funds.
  */
 internal object KatKit {
 

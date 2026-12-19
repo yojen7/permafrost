@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Permafrost's: the CBOR decoder reads an item only as the type it is, with a definite length that
- * ends within the data (FINDINGS.md U08-4; the audit's U08BcurLibraryTest.u08_4_*).
+ * ends within the data.
  */
 class StrictCborTest {
 

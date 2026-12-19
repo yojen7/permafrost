@@ -9,8 +9,7 @@ import java.util.Random
 
 /**
  * Permafrost's: the UR decoder reads a frame or refuses it, and never throws, whatever the text;
- * only a frame it takes fixes the scan's type (FINDINGS.md U08-8, bcur's half; the audit's
- * U08BcurLibraryTest.u08_8_receivePart_* and u08_8_aRejectedFirstFrame_*).
+ * only a frame it takes fixes the scan's type.
  */
 class URDecoderInputTest {
 
@@ -20,7 +19,7 @@ class URDecoderInputTest {
         .map { it.substringAfter(' ') }
 
     @Test
-    fun theAuditsMalformedFramesAreRefused() {
+    fun malformedFramesAreRefused() {
         val shortFountain = Bytewords.encode(byteArrayOf(0x85.toByte(), 0x01))
         for (frame in listOf("ur:bytes/1-2/zzzz", "ur:bytes/aaaaaaaa", "ur:bytes/1-2/$shortFountain", "ur:", "ur:/", "", "ur:bytes/1-2/", "ur:bytes/99999999999999999999-2/aaaa")) {
             assertEquals(frame, UrDecoder.Result.Ignored, UrDecoder().receive(frame))

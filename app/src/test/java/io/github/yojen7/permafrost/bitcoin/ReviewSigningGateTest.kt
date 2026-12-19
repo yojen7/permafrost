@@ -16,7 +16,7 @@ import org.junit.Test
 import java.util.Base64
 
 /**
- * What the review shows before Sign, with the KAT kit's PSBTs (`audit/kat/vectors/expected.json`,
+ * What the review shows before Sign, with the KAT kit's PSBTs ([KatKit],
  * public test data): the review asks the signing gate ([SigningGate.check], through
  * `Wallet.signingRefusal`), and the signer asks it again, so a PSBT the review offers to sign is
  * signed and one it refuses is refused the same way.

@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * Release unit tests (testReleaseUnitTest): a release build makes the StrongBox key and nothing
- * else, and has no emulator key to make (STRONGBOX-DESIGN.md section 7.1, check 2).
+ * else, and has no emulator key to make.
  */
 class ReleaseDeviceKeyTest {
 

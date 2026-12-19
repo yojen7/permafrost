@@ -28,7 +28,7 @@ class QrEncoderIdentityTest {
     internal companion object {
         const val SIZE = 768
 
-        // The KAT kit (audit/kat/vectors/expected.json): wallet K1, the BIP-84 test mnemonic
+        // The KAT kit (KatKit): wallet K1, the BIP-84 test mnemonic
         const val DESCRIPTOR_MAINNET = "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*)#qf45pmyh"
         const val DESCRIPTOR_TESTNET = "wpkh([73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#lxek0ef2"
         const val ADDRESS_MAINNET = "bitcoin:bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"

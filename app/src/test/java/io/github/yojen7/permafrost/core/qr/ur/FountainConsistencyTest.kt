@@ -11,8 +11,7 @@ import java.util.Random
 /**
  * Permafrost's: the fountain decoder takes the parts as equations. Parts that contradict each other
  * fail the message, whatever the order; what it decodes agrees with every part it took; and what it
- * keeps never outgrows the message (FINDINGS.md U08-5 and U08-6; the audit's
- * U08BcurLibraryTest.u08_5_* and u08_6_*).
+ * keeps never outgrows the message.
  */
 class FountainConsistencyTest {
 

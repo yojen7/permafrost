@@ -69,9 +69,7 @@ class ReviewAddressIndexTest {
             base.outputs + List(extra.size) { bare },
         )
 
-        val started = System.nanoTime()
         val rows = Kat06.review(psbt)
-        println("L-4: review of ${rows.size} outputs, 100 of them payments, in ${(System.nanoTime() - started) / 1_000_000} ms")
 
         assertEquals(104, rows.size)
         assertNull(rows[0].addressLabel)
