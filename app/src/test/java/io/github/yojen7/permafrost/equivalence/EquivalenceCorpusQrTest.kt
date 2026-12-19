@@ -101,7 +101,7 @@ class EquivalenceCorpusQrTest {
                         encodeAndMeasure(frame),
                         frame,
                     ).joinToString("\t")
-                    val upd = session.receive(frame)
+                    val upd = session.receive(frame, session.currentGeneration())
                     if (upd is ScanSession.Update.Complete) completed = upd.payload
                 }
                 assertTrue("$caseId ${density.name} must reassemble", completed is ScannedPayload.Psbt)
@@ -203,11 +203,12 @@ class EquivalenceCorpusQrTest {
         // 7. ScanSession progress, stray-frame ignore, invalidation & clearStale behaviour
         val kat06LowFrames = PSBTQREncoder.urFrames(b64Decode(KatKit.case("kat-06").signedPsbt!!), QRDensity.LOW)
         val s1 = ScanSession()
-        val u0 = s1.receive(kat06LowFrames[0]) as ScanSession.Update.Progress
-        val stray = s1.receive("hello-not-ur")
+        val u0 = s1.receive(kat06LowFrames[0], s1.currentGeneration()) as ScanSession.Update.Progress
+        val stray = s1.receive("hello-not-ur", s1.currentGeneration())
         assertEquals(ScanSession.Update.Ignored, stray)
-        s1.reset()
-        val afterReset = s1.receive("hello-not-ur") as ScanSession.Update.Complete
+        s1.invalidate()
+        s1.clearStale()
+        val afterReset = s1.receive("hello-not-ur", s1.currentGeneration()) as ScanSession.Update.Complete
         assertEquals(ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT), afterReset.payload)
 
         val entered = CountDownLatch(1)
