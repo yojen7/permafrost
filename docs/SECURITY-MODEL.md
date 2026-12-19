@@ -31,9 +31,9 @@ sit outside it, and hand it a wallet's key and nothing else.
   StrongBox key, then HKDF. The StrongBox key needs the screen lock for every operation, and works
   only while the phone is unlocked. Every unlock guess therefore needs your screen lock and an
   operation inside this phone's secure element: a copy of the file can't be searched offline.
-- **StrongBox holds HMAC keys only:** two that need the screen lock, the one in use and a spare, and
-  a counter key, which doesn't, whose tag covers the file's header and so its wrong-password count.
-  After making a key, the app reads where the system put it; if that isn't StrongBox, it deletes
+- **StrongBox holds HMAC keys only:** two that need the screen lock (the one in use and a spare),
+  and a counter key that doesn't. The counter key's tag covers the file's header, and so the
+  wrong-password count. After making a key, the app reads where the system put it; if that isn't StrongBox, it deletes
   the keys and refuses. The seed is never in StrongBox: signing happens in the app.
 - **Decoy and duress vaults** are made at first setup only. When one password would open several
   slots, the duress slot wins, then the decoy, then the main vault. Change password changes the
