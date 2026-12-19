@@ -17,9 +17,9 @@ import org.junit.Test
 
 /**
  * `Signer.review` when the wallet can't be asked, or only half asked: its keys wiped as the session
- * ended, between reading the PSBT and checking it. The review then blamed the PSBT ("Failed to
- * parse PSBT...", gate review N-A), or showed outputs that were never checked beside an open Sign
- * button. On KAT kat-06 ([Kat06]) and copies, with keys that answer as each case says.
+ * ended, between reading the PSBT and checking it. The PSBT is not blamed, and no output that
+ * wasn't checked is shown beside an open Sign button. On KAT kat-06 ([Kat06]) and copies, with keys
+ * that answer as each case says.
  */
 class SignerReviewTest {
 
@@ -73,7 +73,7 @@ class SignerReviewTest {
 
     @Test
     fun aWalletThatIsGoneByTheEndHasCheckedNothingWhateverWasAnswered() {
-        // V-D4. Wiped from the start: no output is the wallet's, and the PSBT is not blamed
+        // Wiped from the start: no output is the wallet's, and the PSBT is not blamed
         for (psbt in listOf(Kat06.psbt, Kat06.falseChangeClaim())) {
             val review = review(bytes(psbt), key(open = false) { false })
             assertEquals(unjudged, review.outputs)
@@ -117,7 +117,7 @@ class SignerReviewTest {
 
     @Test
     fun aReviewIsNotBuiltFromFewerOrMoreOwnershipsThanOutputs() {
-        // M2: joined by position, a short list would show only the first output without a word
+        // Joined by position, a short list would show only the first output without a word
         val twoOutputs = PsbtDetails(
             inputs = emptyList(),
             outputs = listOf(PsbtOutput("tb1qexample0", 1_000), PsbtOutput("tb1qexample1", 2_000)),

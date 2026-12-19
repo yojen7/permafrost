@@ -219,8 +219,6 @@ class ScanPSBTViewModel internal constructor(
         }
     }
 
-    // ==================== The signed QR ====================
-
     /**
      * Draws the signed QR at [density]. The choice is kept only once its QR is drawn, so the
      * selector and the QR on screen never disagree.
@@ -256,8 +254,6 @@ class ScanPSBTViewModel internal constructor(
         scope.cancel()
         forget()
     }
-
-    // ==================== Helpers ====================
 
     /** Zeroes the signed PSBT on screen, if there is one: it was shown, and is not kept. */
     private fun forget() {

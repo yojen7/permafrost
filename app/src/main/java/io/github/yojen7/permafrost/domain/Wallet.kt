@@ -32,11 +32,9 @@ import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Main Wallet Manager for the application.
- * Coordinates between the UI, the open vault session ([Sessions]) and the BitcoinService.
- *
- * Every storage call goes through the open session, taken once per call; there is no notion here
- * of which vault is open. When the session ends, everything this holds in memory goes.
+ * The wallet the screens use, over the open vault session ([Sessions]). Every storage call goes
+ * through the open session, taken once per call; there is no notion here of which vault is open.
+ * When the session ends, everything this holds in memory goes.
  */
 class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
@@ -46,12 +44,10 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     private val walletList = WalletListStore()
     val wallets: ReadState<List<WalletMetadata>> = walletList.wallets
 
-    // Managers for better separation of concerns
     private val passphraseManager = PassphraseManager(sessions, bitcoinService)
     private val accountManager = WalletAccountManager(sessions, walletList)
     private val keyEncodingService = KeyEncodingService()
 
-    // Repository for wallet CRUD and state management, sharing the in-memory wallet state.
     private val walletRepository = WalletRepository(
         sessions = sessions,
         bitcoinService = bitcoinService,
@@ -86,8 +82,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    // ==================== Session Management ====================
-
     /** Drop cached seeds before close can wait for a write. The listener clears any late store. */
     fun emergencyWipe() {
         passphraseManager.clearAll()
@@ -119,21 +113,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     private fun storedMetadata(walletId: String): WalletMetadata? =
         walletList.find(walletId) ?: sessions.current()?.metadata()?.takeIf { it.id == walletId }
 
-    // ==================== Wallet List Operations ====================
-
-    /**
-     * Loads wallet metadata list for display.
-     * Fast operation (<10ms) - no decryption needed for metadata.
-     * Delegates to WalletRepository.
-     */
     suspend fun loadWalletList(): Boolean = walletRepository.loadWalletList()
 
-    /**
-     * Refreshes the wallet list using current session.
-     */
     suspend fun refreshWallets(): Boolean = loadWalletList()
-
-    // ==================== Wallet Creation (delegated to WalletCreationManager) ====================
 
     /**
      * Creates the wallet of the current vault, which holds one. See
@@ -151,16 +133,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         name, entropy, derivationPath, passphrase, accountNumber
     )
 
-    // ==================== Wallet Loading ====================
-
-
-    /**
-     * Opens a wallet - loads it into memory for operations.
-     * Fast operation (<10ms) - just AES decryption.
-     * Delegates to WalletRepository for loading logic.
-     */
+    /** Loads [walletId] and makes it the active wallet. */
     suspend fun openWallet(walletId: String, showLoading: Boolean = true): Boolean {
-        // Already loaded and active
         if (walletStates.containsKey(walletId) && activeWalletId == walletId) {
             return true
         }
@@ -186,10 +160,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    /** Gets the active wallet state. */
     fun getActiveWalletState(): WalletState? = walletRepository.getActiveWalletState(activeWalletId)
-
-    // ==================== Wallet Operations ====================
 
     /** Empties the open vault (Delete wallet, in Settings): its one wallet goes, the vault and its password stay. */
     suspend fun deleteVaultWallet(): Boolean = walletRepository.deleteVaultWallet().also { deleted ->
@@ -198,8 +169,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     suspend fun renameWallet(walletId: String, newName: String): Boolean =
         walletRepository.renameWallet(walletId, newName)
-
-    // ==================== Account Management (delegated to WalletAccountManager) ====================
 
     /** Add a new account number to a wallet. Returns false if already exists. */
     suspend fun addAccountToWallet(walletId: String, accountNumber: Int): Boolean =
@@ -220,38 +189,24 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
             onOpenWallet = { openWallet(it) }
         )
 
-    /** Get active account number for active wallet. */
     fun getActiveAccountNumber(): Int = accountManager.getActiveAccountNumber(activeWalletId)
-
-    // ==================== Memory Management ====================
 
     fun unloadWallet(walletId: String) {
         walletRepository.unloadWallet(walletId)
         if (activeWalletId == walletId) activeWalletId = null
     }
 
-    /**
-     * Wipe all wallet keys from memory but keep metadata list.
-     * Use when navigating away from wallet screens (security).
-     * Resets RAM to same state as fresh app launch: returning Home is "done with the wallet".
-     * Delegates to WalletRepository.
-     */
+    /** Wipes every wallet's keys and keeps the list: returning Home is "done with the wallet". */
     fun unloadAllWalletKeys() {
         walletRepository.unloadAllWalletKeys()
         activeWalletId = null
     }
 
-    /**
-     * Full session wipe - clears both keys AND metadata.
-     * Use for lock/logout/emergency wipe.
-     * Delegates to WalletRepository.
-     */
+    /** Wipes every wallet's keys and the list, as the session ends. */
     fun unloadAllWallets() {
         walletRepository.unloadAllWallets()
         activeWalletId = null
     }
-
-    // ==================== Bitcoin Operations ====================
 
     /**
      * Whether the active wallet is a testnet wallet; false when there is none. The wallet can go
@@ -307,24 +262,18 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    // ==================== Wallet Info ====================
-
     fun getActiveWalletName(): String {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.name
         
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.name ?: "No Wallet"
     }
 
     fun getActiveWalletDerivationPath(): String {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.derivationPath
 
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.derivationPath ?: ""
     }
@@ -359,11 +308,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     fun getMasterFingerprint(): String? {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.fingerprint
         
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.masterFingerprint
     }
@@ -392,16 +339,12 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     fun getActiveDerivationPath(): String? {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.derivationPath
         
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.derivationPath
     }
-
-    // ==================== Session Seed Management (delegated to PassphraseManager) ====================
 
     /** Whether a wallet with a passphrase has none entered this session. */
     override fun needsPassphraseInput(walletId: String): Boolean =

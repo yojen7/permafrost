@@ -19,9 +19,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * The signing gate uses the wallet's master key only under the wallet's wipe lock. It used to be
- * handed the key itself, which a session end could zero while an input's key was being derived
- * from it: the derivation then ran on a half-zeroed key.
+ * The signing gate uses the wallet's master key only under the wallet's wipe lock, so a session
+ * end can't zero it while an input's key is derived from it.
  */
 class SigningGateWipeLockTest {
 

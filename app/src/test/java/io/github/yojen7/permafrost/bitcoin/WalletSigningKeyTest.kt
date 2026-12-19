@@ -32,8 +32,8 @@ import org.junit.Test
 
 /**
  * The signing core's door ([Signer]) as the view model uses it, on a wallet opened as the app
- * opens it: the key `Wallet.signingKey` hands out, given to the review and then to the signing
- * (M5), with the bytes `ScanPayloadClassifier` hands on. That takes no Android. On KAT kat-06
+ * opens it: the key `Wallet.signingKey` hands out, given to the review and then to the signing,
+ * with the bytes `ScanPayloadClassifier` hands on. That takes no Android. On KAT kat-06
  * ([Kat06]) and copies.
  */
 class WalletSigningKeyTest {
@@ -51,8 +51,6 @@ class WalletSigningKeyTest {
         val text = Kat06.write(Kat06.psbt).chunked(76).joinToString("\n")
         assertArrayEquals(kat06, (ScanPayloadClassifier.classifyText(text) as ScannedPayload.Psbt).bytes)
     }
-
-    // ==================== The review, on an open wallet ====================
 
     /** What a review says when the wallet's keys couldn't be asked, and Sign is off. */
     private val notLoaded = SigningRefusal(
@@ -125,8 +123,6 @@ class WalletSigningKeyTest {
             assertEquals(refusal, review.refusal?.message)
         }
     }
-
-    // ==================== M5: the key that reviewed is the key that signs ====================
 
     private val keysUnavailable = Signed.Refused(notLoaded)
 
@@ -238,8 +234,6 @@ class WalletSigningKeyTest {
 
     @Test
     fun aWalletWipedBeforeTheReviewLeavesItUncheckedAndSaysSo() {
-        // V-D4: as rc1 did. The review said "Failed to access wallet keys" for a while instead,
-        // with every output as someone else's and nothing to say they had not been checked
         val wallet = opened()
         val key = wallet.signingKey()
         // What a session end does to the state, before the wallet forgets it

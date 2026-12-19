@@ -21,9 +21,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * `Signer.sign` and `PsbtSigner.signPsbt` under it, the entry point the app calls (F-150): the
- * steps after the last signature, which ran only on a device while the result was encoded by the
- * platform. On the KAT kit's cases ([KatKit], public test data).
+ * `Signer.sign` and `PsbtSigner.signPsbt` under it, the entry point the app calls, with the steps
+ * after the last signature. On the KAT kit's cases ([KatKit], public test data).
  */
 class PsbtSignerEntryTest {
 
@@ -65,7 +64,7 @@ class PsbtSignerEntryTest {
 
     @Test
     fun everySignedCaseOfTheKitComesBackAsTheKitsBytes() {
-        // kat-03 and kat-04 carry a signed PSBT too, from when Sign Anyway signed them: refused today
+        // kat-03 and kat-04 carry a signed PSBT too, but Permafrost refuses them
         val signedCases = KatKit.cases.filter { it.expect == "sign" }
         assertEquals(listOf("kat-01", "kat-02", "kat-06", "kat-07"), signedCases.map { it.id })
         for (case in signedCases) {

@@ -101,8 +101,6 @@ class PsbtSignerSignatureCheckTest {
         return ByteVector(Secp256k1.compact2der(compact.copyOfRange(0, 32) + s32) + bytes.last())
     }
 
-    // ==================== A sound signature ====================
-
     @Test
     fun kat06StillSignsWithTheKitsSignature() {
         val signed = (Kat06.sign(Kat06.psbt) as Either.Right).value
@@ -121,8 +119,6 @@ class PsbtSignerSignatureCheckTest {
         assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, signed, 0, otherKey))
         assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, Kat06.psbt, 0, key))
     }
-
-    // ==================== A faulty one ====================
 
     @Test
     fun aSignatureWithOneBitFlippedIsRefused() {
@@ -255,8 +251,6 @@ class PsbtSignerSignatureCheckTest {
         assertTrue(produced.single().toByteArray().all { it == 0.toByte() })
     }
 
-    // ==================== Several inputs: all or nothing ====================
-
     private val master = DeterministicWallet.generate(
         io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
@@ -345,8 +339,6 @@ class PsbtSignerSignatureCheckTest {
             (result as Either.Left).value.message
         )
     }
-
-    // ==================== F-022: a signature that is not released is zeroed ====================
 
     private fun ByteVector.isZeroed() = size() > 0 && toByteArray().all { it == 0.toByte() }
 
