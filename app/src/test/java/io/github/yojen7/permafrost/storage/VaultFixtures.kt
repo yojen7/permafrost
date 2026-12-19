@@ -41,45 +41,27 @@ class FakeDeviceKey : DeviceKey {
         if (counter != null) add("permafrost.counter.v2")
     }
 
-    /** A copy of the credential key under [alias], or null when there is none. */
-    fun keyUnder(alias: Int): ByteArray? = pair[alias]?.copyOf()
-
-    /** Fixed keys, for golden vectors: [pairKeys] under the two aliases, [counterKey], [active] selected. */
-    fun install(pairKeys: List<ByteArray>, counterKey: ByteArray, active: Int) {
-        pairKeys.forEachIndexed { i, k -> pair[i] = k.copyOf() }
+    /**
+     * Fixed keys, for golden vectors: [keys] under the aliases in order (both, for a device set up
+     * when setup made the pair), [counterKey], [active] selected.
+     */
+    fun install(keys: List<ByteArray>, counterKey: ByteArray, active: Int) {
+        keys.forEachIndexed { i, k -> pair[i] = k.copyOf() }
         counter = counterKey.copyOf()
         this.active = active
     }
-    var refuseSpare = false
-    override val aliases: DeviceKey.Aliases = object : DeviceKey.Aliases {
-        override fun select(active: Int) { require(active in 0..1); this@FakeDeviceKey.active = active }
-        override fun createPair(active: Int) {
-            delete()
-            creates++
-            if (refuseCreate) throw KeyRefusedException("refused")
-            for (i in pair.indices) pair[i] = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            select(active)
-        }
-        override fun preserve(active: Int) {
-            deletes++
-            onDelete?.invoke()
-            if (failDelete) throw DeviceKeyException("deletion refused (test)")
-            check(pair[active] != null)
-            pair[1 - active]?.fill(0)
-            pair[1 - active] = null
-            counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            select(active)
-        }
-        // As the Keystore: a key made under an alias in use replaces the one there
-        override fun replaceSpare(spare: Int) {
-            spares++
-            pair[spare]?.fill(0)
-            pair[spare] = null
-            if (refuseSpare) throw KeyRefusedException("refused (test)")
-            pair[spare] = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        }
+
+    override fun select(alias: Int) { require(alias in 0..1); active = alias }
+
+    override fun create(alias: Int) {
+        delete()
+        creates++
+        if (refuseCreate) throw KeyRefusedException("refused")
+        pair[alias] = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        select(alias)
     }
+
     var unavailable: DeviceKey.Unavailable? = null
     var missingCounter = false
     var onCounterTag: (() -> Unit)? = null
@@ -112,7 +94,6 @@ class FakeDeviceKey : DeviceKey {
     val aborted = AtomicInteger()
     var creates = 0
     var deletes = 0
-    var spares = 0
 
     /** Runs inside finish, before the result is computed. */
     var onFinish: (() -> Unit)? = null
@@ -177,7 +158,6 @@ class FakeDeviceKey : DeviceKey {
 
     companion object {
         val PAIR_ALIASES = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
-        val ORDINARY_ALIASES = setOf("permafrost.device.v3.a", "permafrost.device.v3.b", "permafrost.counter.v2")
 
         fun hmac(key: ByteArray, data: ByteArray): ByteArray =
             Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)

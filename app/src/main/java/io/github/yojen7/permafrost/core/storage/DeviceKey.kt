@@ -26,24 +26,15 @@ interface DeviceKey {
     /** Null when a key may be created here; otherwise why not. */
     fun unavailable(): Unavailable?
 
-    /** The two credential aliases a vault file chooses between. */
-    val aliases: Aliases
+    /**
+     * Creates the credential key under [alias] (the vault file's alias bit) and the counter key, after
+     * deleting every earlier key, and selects it. Leaves no key behind when it fails.
+     * @throws KeyRefusedException when the secure element will not hold them
+     */
+    fun create(alias: Int)
 
-    interface Aliases {
-        /** Creates both credential keys and a counter key, selecting [active]. */
-        fun createPair(active: Int)
-        /** Selects the header's key without creating, deleting or using it. */
-        fun select(active: Int)
-        /** Deletes every other credential key and replaces the counter key without prompting. */
-        fun preserve(active: Int)
-        /**
-         * Creates a fresh credential key under [spare], the alias [preserve] has just deleted, without
-         * prompting and without selecting it: the keystore then holds the same aliases as after setup.
-         * The key is new; nothing the deleted key protected opens with it.
-         * @throws KeyRefusedException when the secure element will not hold it; it is then deleted
-         */
-        fun replaceSpare(spare: Int)
-    }
+    /** Selects the key the file's alias bit names, without creating, deleting or using it. */
+    fun select(alias: Int)
 
     fun state(): State
 

@@ -47,7 +47,7 @@ class VaultStoreTest {
         val file = File(dir, "vault")
         file.writeBytes(byteArrayOf(9))
         File(dir, "vault.new").mkdir()
-        val commits = VaultCommits(VaultStore(file), FakeDeviceKey().apply { aliases.createPair(0) })
+        val commits = VaultCommits(VaultStore(file), FakeDeviceKey().apply { create(0) })
         val next = VaultFile(1, ByteArray(VaultFile.SALT_SIZE), 0, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) }, 0)
         assertEquals(VaultStore.Commit.UNCHANGED, commits.replace(next))
         assertArrayEquals(byteArrayOf(9), file.readBytes())

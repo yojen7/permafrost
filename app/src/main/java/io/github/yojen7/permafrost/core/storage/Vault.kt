@@ -147,9 +147,8 @@ class Vault(
             }
         }
         if (synchronized(fileLock) { store.exists() }) return existingStatus()
-        // No vault. A key, or any other file, is left over from a setup or wipe cut short, or was
-        // written by a session that had no file (a duress session kept in memory, or a replacement
-        // that could not be written): it goes before setup.
+        // No vault. A key, or any other file, is left over from a setup or wipe cut short: it goes
+        // before setup.
         // Holding the gate meanwhile, so no setup can start and make its key in between; while a
         // setup, an unlock or a change holds it, nothing goes
         if (gate.tryLock()) {
@@ -194,8 +193,8 @@ class Vault(
     }
 
     /**
-     * First setup: two new device keys, the stand-in wallet when duress is set, one credential prompt
-     * per password, then the file written once, with each password's slot in a random position, the
+     * First setup: a new device key, the stand-in wallet when duress is set, one credential prompt per
+     * password, then the file written once, with each password's slot in a random position, the
      * stand-in in the duress slot and the unused slots random. A failure or a cancel at any step
      * leaves no key and no file. On success the main vault's session opens, unless the app was locked
      * since [generation].
@@ -228,9 +227,10 @@ class Vault(
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
         if (storageAttempt { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
-        val keyAlias = random.nextInt(2)
+        // New files name alias A; the bit still selects the key of a file set up before
+        val keyAlias = 0
         try {
-            deviceKey.aliases.createPair(keyAlias)
+            deviceKey.create(keyAlias)
         } catch (e: KeyRefusedException) {
             storageAttempt { deviceKey.delete() }
             return SetupResult.Unsupported(UnsupportedReason.KEY_REFUSED)
@@ -427,7 +427,7 @@ class Vault(
      * Destroys everything, each step tried even when one before it failed: the device key first,
      * then the session, then the vault file and every other file of the app.
      */
-    internal fun wipe(keepAlias: Int? = null): Boolean {
+    internal fun wipe(): Boolean {
         // Keep the marker through app-data cleanup so a restart retries even a partial wipe.
         var cancelled: CancellationException? = null
         fun step(block: () -> Unit): Boolean = try {
@@ -438,13 +438,8 @@ class Vault(
         }
         val marked = step { store.beginWipe() }
         val keyGone = step {
-            if (keepAlias == null) {
-                deviceKey.delete()
-                check(deviceKey.state() == DeviceKey.State.ABSENT)
-            } else {
-                deviceKey.aliases.preserve(keepAlias)
-                check(deviceKey.state() == DeviceKey.State.PRESENT)
-            }
+            deviceKey.delete()
+            check(deviceKey.state() == DeviceKey.State.ABSENT)
         }
         val closed = step { sessions.close() }
         val deleted = step { synchronized(fileLock) { store.delete() } }
@@ -511,12 +506,7 @@ class Vault(
         DeviceKey.Unavailable.NO_SCREEN_LOCK -> UnsupportedReason.NO_SCREEN_LOCK
     }
 
-    /**
-     * An open vault. [index] is its slot, or -1 for a duress session kept in memory (a replacement
-     * that could not be written), which has no file behind it and
-     * keeps everything in RAM; a replacement that was written is an ordinary main session. [role]
-     * stays in here: [VaultSession] has no way to it.
-     */
+    /** An open vault, in slot [index]. [role] stays in here: [VaultSession] has no way to it. */
     private inner class Open(
         private val index: Int,
         private var slotKey: ByteArray,
@@ -563,7 +553,7 @@ class Vault(
         /** Seals [next] into this session's slot and keeps it. Holding fileLock. False changes nothing. */
         private fun persist(next: ByteArray): Boolean {
             secret("pending body", next)
-            val file = if (index < 0) null else commits.current()
+            val file = commits.current()
             val payload = file?.let { VaultCrypto.payload(role, next)?.let { secret("write payload", it) } }
             if (file == null || payload == null) {
                 next.fill(0)
@@ -616,7 +606,6 @@ class Vault(
         private suspend fun changePasswordLocked(old: CharArray, new: CharArray): ChangeResult = gate.withLock {
             if (!KeyDerivation.isEncodable(new)) return ChangeResult.Failed
             if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
-            if (index < 0) return ChangeResult.Failed
             val derived = when (val c = auth.confirm(new, salt, iterations)) {
                 is Confirmation.Ok -> c
                 is Confirmation.No -> return when (c.answer) {

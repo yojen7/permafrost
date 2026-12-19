@@ -23,14 +23,13 @@ internal object KeystoreHmacKey {
     private val PAIR = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
     private const val KEYSTORE = "AndroidKeyStore"
 
-    fun generatePair(strongBox: Boolean) {
+    /** The credential key under [alias] and the counter key, every earlier key deleted first. */
+    fun create(alias: Int, strongBox: Boolean) {
         delete()
         try {
-            for (alias in PAIR) {
-                val key = generate(deviceKeySpec(alias, strongBox))
-                if (strongBox && securityLevel(key) != KeyProperties.SECURITY_LEVEL_STRONGBOX)
-                    throw KeyRefusedException("The key is not in StrongBox")
-            }
+            val key = generate(deviceKeySpec(PAIR[alias], strongBox))
+            if (strongBox && securityLevel(key) != KeyProperties.SECURITY_LEVEL_STRONGBOX)
+                throw KeyRefusedException("The key is not in StrongBox")
             generateCounter(strongBox)
         } catch (e: Exception) {
             runCatching { delete() }
@@ -44,28 +43,6 @@ internal object KeystoreHmacKey {
             .setIsStrongBoxBacked(strongBox)
             .build())
         if (strongBox) requireStrongBoxLevel(securityLevel(counter))
-    }
-
-    fun preserve(active: Int, strongBox: Boolean) {
-        val keep = PAIR[active]
-        val ks = keyStore()
-        check(ks.containsAlias(keep))
-        for (alias in OLD + COUNTER + PAIR.filter { it != keep })
-            if (ks.containsAlias(alias)) ks.deleteEntry(alias)
-        generateCounter(strongBox)
-    }
-
-    /** A fresh key under the alias [preserve] deleted, so the alias list is setup's again. */
-    fun replaceSpare(spare: Int, strongBox: Boolean) {
-        val alias = PAIR[spare]
-        try {
-            val key = generate(deviceKeySpec(alias, strongBox))
-            if (strongBox && securityLevel(key) != KeyProperties.SECURITY_LEVEL_STRONGBOX)
-                throw KeyRefusedException("The key is not in StrongBox")
-        } catch (e: Exception) {
-            runCatching { keyStore().let { if (it.containsAlias(alias)) it.deleteEntry(alias) } }
-            throw (e as? KeyRefusedException) ?: KeyRefusedException("The key could not be made", e)
-        }
     }
 
     internal fun requireStrongBoxLevel(level: Int) {

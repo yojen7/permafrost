@@ -10,30 +10,22 @@ import android.content.pm.PackageManager
  * level after it was made is deleted and refused, so even a wrongly built app cannot keep a seed
  * under a weaker key.
  */
-class StrongBoxDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Aliases {
+class StrongBoxDeviceKey(private val context: Context) : DeviceKey {
 
     // Set by setup and by every header read, which may run on different threads
     @Volatile
     private var active: Int? = null
-    override val aliases: DeviceKey.Aliases get() = this
 
-    override fun select(active: Int) { require(active in 0..1); this.active = active }
+    override fun select(alias: Int) { require(alias in 0..1); active = alias }
 
-    override fun createPair(active: Int) {
-        select(active)
+    override fun create(alias: Int) {
+        select(alias)
         try {
-            KeystoreHmacKey.generatePair(strongBox = true)
+            KeystoreHmacKey.create(alias, strongBox = true)
         } catch (e: Exception) {
             throw KeyRefusedException("The keys could not be made", e)
         }
     }
-
-    override fun preserve(active: Int) {
-        select(active)
-        KeystoreHmacKey.preserve(active, strongBox = true)
-    }
-
-    override fun replaceSpare(spare: Int) = KeystoreHmacKey.replaceSpare(spare, strongBox = true)
 
     override fun unavailable(): DeviceKey.Unavailable? = when {
         !context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE) ->

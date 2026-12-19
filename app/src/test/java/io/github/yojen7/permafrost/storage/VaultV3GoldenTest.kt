@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.storage
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.AppData
-import io.github.yojen7.permafrost.core.storage.DuressMaterial
 import io.github.yojen7.permafrost.core.storage.Role
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
@@ -12,7 +11,6 @@ import io.github.yojen7.permafrost.core.storage.VaultStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,17 +22,16 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * V-D9: golden vectors of the v3 vault file every setup writes since F-139, for both values of the
- * version byte (0x03, alias A active; 0x83, alias B active), and the 100 bytes of the duress
- * material sealed in the duress slot.
+ * Golden vectors of the v3 vault file, for both values of the version byte (0x03, alias A active;
+ * 0x83, alias B active), as setup wrote it before the stand-in was sealed at setup: two credential
+ * keys, and 100 bytes of key material for a replacement vault in the duress slot. Such a vault
+ * still opens, its duress slot as an empty vault.
  *
  * `storage/vault-golden-v3-03.bin` and `-83.bin` were recorded by an independent implementation of
- * the format (Python: hashlib's PBKDF2 and HMAC, the `cryptography` package's AES-GCM; the
- * recorder also opens the app-built v1 golden), from fixed inputs only: the salts, the two
- * credential keys and the counter key below, fixed IVs, and the test passwords. [build] makes the
- * same file from the app's own encoders, as `EquivalenceCorpusWalletVaultTest.buildGoldenVaultBytes`
- * does for the corpus vault. A change to the header, the version byte, the AAD, the payload, the slot or check
- * derivations, the duress material or the header tag fails here.
+ * the format (Python: hashlib's PBKDF2 and HMAC, the `cryptography` package's AES-GCM), from fixed
+ * inputs only: the salts, the two credential keys and the counter key below, fixed IVs, and the
+ * test passwords. [build] makes the same file from the app's own encoders. A change to the header,
+ * the version byte, the AAD, the payload, the slot or check derivations or the header tag fails here.
  */
 class VaultV3GoldenTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -53,7 +50,7 @@ class VaultV3GoldenTest {
         // Role -> slot index, as the recorder placed them
         internal val POSITION = mapOf(Role.MAIN to 2, Role.DECOY to 0, Role.DURESS to 1)
 
-        // Printed by the recorder: what setup derives for the replacement under the spare key
+        // Printed by the recorder: the slot key and check tag setup derived under the spare key
         val MATERIAL_KEY = mapOf(
             0 to "4bb0642c12681b57af8659ad8dc124d12415dae29fc16022fcf31c1652b6014f",
             1 to "89f142ac8739c618ce808f16b49c0fdc1ea67cf22478d6f6110ba2a7d88c8c1d",
@@ -88,10 +85,12 @@ class VaultV3GoldenTest {
             val spare = KEYS[1 - alias]
             val template = VaultFile(ITERATIONS, SALT, FAILURES, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) }, alias)
             val pre = KeyDerivation.pbkdf2(DURESS.toCharArray(), SECOND_SALT, ITERATIONS)
-            val material = DuressMaterial(SECOND_SALT.copyOf(), VaultCrypto.slotKey(FakeDeviceKey.hmac(spare, pre)), VaultCrypto.checkTag(pre))
+            // "PFD", format 1, a second salt, then the slot key and check tag under the spare key
+            val material = byteArrayOf(0x50, 0x46, 0x44, 1) + SECOND_SALT + VaultCrypto.slotKey(FakeDeviceKey.hmac(spare, pre)) +
+                VaultCrypto.checkTag(pre)
             val slots = arrayOfNulls<ByteArray>(VaultFile.SLOTS)
             for ((password, role, body) in listOf(
-                Triple(MAIN, Role.MAIN, MAIN_BODY), Triple(DECOY, Role.DECOY, DECOY_BODY), Triple(DURESS, Role.DURESS, material.encode()),
+                Triple(MAIN, Role.MAIN, MAIN_BODY), Triple(DECOY, Role.DECOY, DECOY_BODY), Triple(DURESS, Role.DURESS, material),
             )) {
                 val index = POSITION.getValue(role)
                 slots[index] = sealDeterministic(slotKey(active, password, SALT), template.aad(index), VaultCrypto.payload(role, body)!!, index)
@@ -148,10 +147,10 @@ class VaultV3GoldenTest {
             val (role, body) = checkNotNull(VaultCrypto.parsePayload(opened.getValue(POSITION.getValue(Role.DURESS))!!.second))
             assertEquals(Role.DURESS, role)
             assertEquals(100, body.size)
-            val material = checkNotNull(DuressMaterial.parse(body))
-            assertArrayEquals(SECOND_SALT, material.salt)
-            assertEquals(MATERIAL_KEY.getValue(alias), hex(material.key))
-            assertEquals(MATERIAL_TAG, hex(material.tag))
+            assertEquals("50464401", hex(body.copyOf(4)))
+            assertArrayEquals(SECOND_SALT, body.copyOfRange(4, 36))
+            assertEquals(MATERIAL_KEY.getValue(alias), hex(body.copyOfRange(36, 68)))
+            assertEquals(MATERIAL_TAG, hex(body.copyOfRange(68, 100)))
             // Under the other credential key nothing opens
             assertTrue((0 until VaultFile.SLOTS).none { i ->
                 listOf(MAIN, DECOY, DURESS).any { VaultCrypto.open(slotKey(KEYS[1 - alias], it, SALT), file.aad(i), file.slot(i)) != null }
@@ -203,33 +202,5 @@ class VaultV3GoldenTest {
             assertEquals("new", (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session.metadata()!!.name)
             vault.sessions.close()
         }
-    }
-
-    @Test
-    fun `the duress material is 100 fixed bytes`() {
-        val salt = ByteArray(32) { (0x40 + it).toByte() }
-        val key = ByteArray(32) { (0x60 + it).toByte() }
-        val tag = ByteArray(32) { (0x80 + it).toByte() }
-        val encoded = DuressMaterial(salt, key.copyOf(), tag.copyOf()).encode()
-        assertEquals(
-            "50464401" +
-                "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f" +
-                "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f" +
-                "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
-            hex(encoded),
-        )
-        val parsed = checkNotNull(DuressMaterial.parse(encoded))
-        assertArrayEquals(salt, parsed.salt)
-        assertArrayEquals(key, parsed.key)
-        assertArrayEquals(tag, parsed.tag)
-        // Exactly 100 bytes, after "PFD" and format 1
-        assertNull(DuressMaterial.parse(encoded.copyOf(99)))
-        assertNull(DuressMaterial.parse(encoded.copyOf(101)))
-        for (i in 0..3) assertNull("magic byte $i", DuressMaterial.parse(encoded.copyOf().also { it[i] = (it[i] + 1).toByte() }))
-        assertNotNull(DuressMaterial.parse(encoded.copyOf().also { it[99] = 0 }))
-        // close() zeroes the secrets, not the public salt
-        parsed.close()
-        assertTrue(parsed.key.all { it == 0.toByte() } && parsed.tag.all { it == 0.toByte() })
-        assertArrayEquals(salt, parsed.salt)
     }
 }

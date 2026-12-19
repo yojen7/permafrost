@@ -56,8 +56,7 @@ class SessionEndsTest {
         main.runUntilIdle()
         val before = gateRuns
 
-        // A lock and a new session on another thread (a wipe, then the duress session), both before
-        // the main thread looks
+        // A lock and a new session on another thread, both before the main thread looks
         val first = sessions.current() as Plain
         thread {
             sessions.close()

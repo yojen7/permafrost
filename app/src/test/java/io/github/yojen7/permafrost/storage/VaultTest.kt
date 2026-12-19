@@ -156,6 +156,13 @@ class VaultTest {
     }
 
     @Test
+    fun `a setup makes one credential key, under alias A, and the counter key`() {
+        setup(MAIN, DECOY, DURESS)
+        assertEquals(setOf("permafrost.device.v3.a", "permafrost.counter.v2"), t.key.aliasSet)
+        assertEquals(0, VaultFile.keyAlias(t.bytes()))
+    }
+
+    @Test
     fun `setup puts the vaults in random slots`() {
         val positions = (1..12).map {
             t = TestVault(tmp.newFolder())
@@ -678,7 +685,7 @@ class VaultTest {
 
     @Test
     fun `a setup that starts while the status clears a leftover key keeps its own key`() {
-        t.key.aliases.createPair(0) // left over: no file
+        t.key.create(0) // left over: no file
         val loop = TestLoop()
         val scope = Scope(loop)
         var result: SetupResult? = null
@@ -711,7 +718,7 @@ class VaultTest {
 
     @Test
     fun `a key without a file is a setup cut short and goes`() {
-        t.key.aliases.createPair(0)
+        t.key.create(0)
         assertEquals(Status.Fresh, t.vault.status())
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }

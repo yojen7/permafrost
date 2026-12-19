@@ -11,30 +11,22 @@ import android.content.Context
  *
  * The release source set has no such class, and the release APK check looks for [MARKER].
  */
-class EmulatorDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Aliases {
+class EmulatorDeviceKey(private val context: Context) : DeviceKey {
 
     // Set by setup and by every header read, which may run on different threads (L-7)
     @Volatile
     private var active: Int? = null
-    override val aliases: DeviceKey.Aliases get() = this
 
-    override fun select(active: Int) { require(active in 0..1); this.active = active }
+    override fun select(alias: Int) { require(alias in 0..1); active = alias }
 
-    override fun createPair(active: Int) {
-        select(active)
+    override fun create(alias: Int) {
+        select(alias)
         try {
-            KeystoreHmacKey.generatePair(strongBox = false)
+            KeystoreHmacKey.create(alias, strongBox = false)
         } catch (e: Exception) {
             throw KeyRefusedException("The keys could not be made", e)
         }
     }
-
-    override fun preserve(active: Int) {
-        select(active)
-        KeystoreHmacKey.preserve(active, strongBox = false)
-    }
-
-    override fun replaceSpare(spare: Int) = KeystoreHmacKey.replaceSpare(spare, strongBox = false)
 
     override fun unavailable(): DeviceKey.Unavailable? =
         if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) null
