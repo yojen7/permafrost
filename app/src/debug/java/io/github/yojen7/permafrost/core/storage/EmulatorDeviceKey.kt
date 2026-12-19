@@ -11,27 +11,11 @@ import android.content.Context
  *
  * The release source set has no such class, and the release APK check looks for [MARKER].
  */
-class EmulatorDeviceKey(private val context: Context) : DeviceKey {
-
-    override fun create() {
-        try {
-            KeystoreHmacKey.create(strongBox = false)
-        } catch (e: Exception) {
-            throw KeyRefusedException("The keys could not be made", e)
-        }
-    }
+class EmulatorDeviceKey(context: Context) : KeystoreDeviceKey(context, strongBox = false) {
 
     override fun unavailable(): DeviceKey.Unavailable? =
         if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) null
         else DeviceKey.Unavailable.NO_SCREEN_LOCK
-
-    override fun state(): DeviceKey.State = KeystoreHmacKey.state()
-
-    override fun delete() = KeystoreHmacKey.delete()
-
-    override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header)
-
-    override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin()
 
     companion object {
         /** Found in a debug APK's dex, never in a release one's. */
