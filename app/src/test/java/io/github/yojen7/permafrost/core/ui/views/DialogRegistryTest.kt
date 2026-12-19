@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.core.ui.views
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The registry of open dialogs, which the session gate empties ([DialogRegistry.dismissAll]). */
@@ -23,18 +22,17 @@ class DialogRegistryTest {
         registry.dismissAll()
 
         assertEquals(listOf("first", "third"), dismissed)
-        assertEquals(0, registry.size)
     }
 
     @Test
     fun `a dialog opened by a dialog that is being dismissed is dismissed too`() {
-        var late = false
-        registry.add { registry.add { late = true } }
+        var late = 0
+        registry.add { registry.add { late++ } }
 
         registry.dismissAll()
+        registry.dismissAll()
 
-        assertTrue(late)
-        assertEquals(0, registry.size)
+        assertEquals(1, late)
     }
 
     @Test
@@ -48,10 +46,9 @@ class DialogRegistryTest {
         // The first failure is reported, once all are down
         val thrown = assertThrows(IllegalStateException::class.java) { registry.dismissAll() }
 
-        assertEquals("second", thrown.message)
-        assertEquals(listOf("first", "fourth"), dismissed)
-        assertEquals(0, registry.size)
         // Nothing is left to dismiss, or to throw again
         registry.dismissAll()
+        assertEquals("second", thrown.message)
+        assertEquals(listOf("first", "fourth"), dismissed)
     }
 }

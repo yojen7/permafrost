@@ -104,8 +104,9 @@ class SessionGateTest {
         sessionActive = false
         stack.endSession()
 
+        // None is left in the registry to be dismissed again
+        stack.dialogs.dismissAll()
         assertEquals(listOf("first dialog dismissed", "second dialog dismissed", "screen removed"), order)
-        assertEquals(0, stack.dialogs.size)
     }
 
     @Test
