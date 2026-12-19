@@ -1,16 +1,19 @@
 package io.github.yojen7.permafrost.storage
 
+import io.github.yojen7.permafrost.core.storage.AppData
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.storage.Vault.SetupResult
 import io.github.yojen7.permafrost.core.storage.VaultFile
+import io.github.yojen7.permafrost.core.storage.VaultStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.security.SecureRandom
 
 /**
@@ -34,7 +37,8 @@ class VaultRandomnessTest {
 
     @Test
     fun `the vault's random source is the platform's SecureRandom`() {
-        val vault = TestVault(tmp.newFolder()).vault
+        // Built as AppVault builds it: no random given, so the vault's own default
+        val vault = Vault(VaultStore(File(tmp.newFolder(), "vault")), FakeDeviceKey(), FakePrompt(), AppData {}, { null })
         val field = Vault::class.java.getDeclaredField("random").apply { isAccessible = true }
         val random = field.get(vault)
         assertEquals("the class itself, not a subclass that could fix its output", SecureRandom::class.java, random.javaClass)
