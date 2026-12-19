@@ -620,6 +620,22 @@ class VaultTest {
     }
 
     @Test
+    fun `a damaged v3 tag with only the retired credential uses lost key recovery`() {
+        threeVaults()
+        t.file.writeBytes(t.bytes().also { it[it.lastIndex] = (it.last() + 1).toByte() })
+        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+        t.key.lose()
+        t.key.keys["permafrost.device.v3.b"] = ByteArray(32)
+        assertEquals(Status.KeyLost, t.vault.status())
+        assertEquals(UnlockResult.KeyLost, unlock(MAIN))
+        assertFalse(runBlocking { t.vault.startOverDamaged() })
+        assertTrue(t.file.exists())
+        assertTrue(runBlocking { t.vault.startOver() })
+        assertTrue(t.key.aliasSet.isEmpty())
+        assertFalse(t.file.exists())
+    }
+
+    @Test
     fun `the Keystore key's own loss, alias present and begin refusing, gives KeyLost at unlock and counts nothing`() {
         threeVaults()
         t.key.invalidatedAtBegin = true
@@ -713,10 +729,20 @@ class VaultTest {
     }
 
     @Test
-    fun `a key without a file is a setup cut short and goes`() {
-        t.key.create()
+    fun `recover preserves a live session and its key even if the file disappears`() {
+        assertTrue(setup() is SetupResult.Done)
+        val session = t.sessions.current()!!
+        val key = t.key.key!!
+        assertTrue(t.file.delete())
+        runBlocking { t.vault.recover() }
+        assertTrue(session.isOpen && t.sessions.current() === session)
+        assertTrue(t.key.key === key)
+        assertEquals(0, t.appWipes)
+
+        lock()
         assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
+        assertEquals(1, t.appWipes)
     }
 
     // ---- 10. wipe ----------------------------------------------------------------------------
@@ -775,10 +801,14 @@ class VaultTest {
     @Test
     fun `a wipe deletes the key before the file`() {
         threeVaults()
-        var fileAtKeyDelete: Boolean? = null
-        t.key.onDelete = { fileAtKeyDelete = t.file.exists() }
-        t.vault.wipe()
-        assertEquals(true, fileAtKeyDelete)
+        t.key.invalidated = true
+        var during: Status? = null
+        t.key.onDelete = {
+            assertTrue(t.file.exists())
+            during = t.vault.status()
+        }
+        assertTrue(runBlocking { t.vault.startOver() })
+        assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), during)
         assertFalse(t.file.exists())
         assertTrue(t.appWipes > 0)
     }

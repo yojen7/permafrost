@@ -153,7 +153,7 @@ class Vault(
         val clean = gate.withLock {
             when {
                 store.wipePending() -> wipe()
-                synchronized(fileLock) { store.exists() } -> true
+                sessions.current() != null || synchronized(fileLock) { store.exists() } -> true
                 else -> clearKey() && storageAttempt { appData.wipe() }.isSuccess
             }
         }
