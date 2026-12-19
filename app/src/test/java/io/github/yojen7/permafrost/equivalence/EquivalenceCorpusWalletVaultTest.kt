@@ -435,7 +435,7 @@ class EquivalenceCorpusWalletVaultTest {
         vPrompts.file.writeBytes(origBytes)
         rows += listOf("VAULT_PROMPTS_CORRUPT", promptRes, "corrupt=$corruptRes").joinToString("\t")
 
-        // 3. Lock races (main, decoy, duress prompt lock, duress stand-in lock, setup lock)
+        // 3. Lock races (main, decoy, duress prompt lock, setup lock)
         val vRace = freshVault("v-lock-races")
         assertEquals(UnlockResult.Wrong, runBlocking { vRace.vault.unlock(WRONG, vRace.sessions.generation()) })
         vRace.prompt.during = { vRace.sessions.close() }
@@ -449,10 +449,6 @@ class EquivalenceCorpusWalletVaultTest {
         val raceAfterDuress = runBlocking { vRace.vault.unlock(WRONG, vRace.sessions.generation()) }
         val raceStatusAfterDuress = vRace.vault.status()
 
-        val vStandInRace = freshVault("v-standin-race")
-        vStandInRace.onStandIn = { vStandInRace.sessions.close() }
-        val standInRaceRes = runBlocking { vStandInRace.vault.unlock(DURESS, vStandInRace.sessions.generation()) }
-
         val vSetupRace = TestVault(File(workDir, "v-setup-race").apply { mkdirs() })
         var setupPromptIdx = 0
         vSetupRace.prompt.during = { if (++setupPromptIdx == 2) vSetupRace.sessions.close() }
@@ -464,7 +460,6 @@ class EquivalenceCorpusWalletVaultTest {
             "main=$raceMain:f=$raceMainFail",
             "decoy=$raceDecoy:f=$raceDecoyFail",
             "duress=$raceDuress:next=$raceAfterDuress:status=$raceStatusAfterDuress",
-            "standIn=$standInRaceRes:session=${vStandInRace.sessions.current() != null}:file=${vStandInRace.file.exists()}",
             "setup=$setupRaceRes:session=${vSetupRace.sessions.current() != null}:status=$setupRaceStatus",
         ).joinToString("\t")
 

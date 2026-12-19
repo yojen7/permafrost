@@ -103,7 +103,6 @@ class SetupPasswordScreen(
         val decoyFields = page.findViewById<View>(R.id.setup_decoy_fields)
         val duressFields = page.findViewById<View>(R.id.setup_duress_fields)
         val error = page.findViewById<TextView>(R.id.setup_error)
-        val lockNote = page.findViewById<TextView>(R.id.setup_lock_note)
         val progress = page.findViewById<View>(R.id.setup_progress)
         var step: SetupStep? = null
         fun show(state: SetupUiState) {
@@ -116,8 +115,6 @@ class SetupPasswordScreen(
             decoyFields.visibility = if (state.useDecoy) View.VISIBLE else View.GONE
             duressFields.visibility = if (state.useDuress) View.VISIBLE else View.GONE
             error.showMessage(state.errorMessage)
-            // A duress password prepares a spare key, which asks for the screen lock once more
-            lockNote.setText(if (state.useDuress) R.string.setup_lock_note_duress else R.string.setup_lock_note)
             // While setup runs: nothing can be changed, and the button shows the ring
             val idle = !state.isProcessing
             (fields + decoy + duress + button).forEach { it.isEnabled = idle }

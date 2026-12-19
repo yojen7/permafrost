@@ -92,8 +92,7 @@ class WalletCreationManager(
         private const val STAND_IN_ENTROPY = 16
 
         /**
-         * The wallet a duress unlock leaves, so Home is not empty: written into the replacement vault,
-         * or held in RAM only by the fallback session of a replacement that could not be written.
+         * The wallet setup seals into the duress slot, so a duress unlock shows one on Home.
          * New entropy from system randomness that nobody knows. Everything else is what an import with
          * the wizard's defaults records (name, mainnet account 0, no passphrase), so nothing on
          * screen sets it apart from an ordinary import. The vault zeroes its entropy.

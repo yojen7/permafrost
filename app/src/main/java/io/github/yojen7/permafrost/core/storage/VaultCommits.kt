@@ -49,8 +49,7 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
     }
 
     fun reserve(current: VaultFile, expected: VaultFile, count: Int): VaultFile? {
-        if (current.keyAlias != expected.keyAlias || current.iterations != expected.iterations || !current.salt.contentEquals(expected.salt) ||
-            current.failures != expected.failures) return null
+        if (!current.sameHeader(expected)) return null
         return current.withFailures(count).takeIf { replace(it) != Commit.UNCHANGED }
     }
 

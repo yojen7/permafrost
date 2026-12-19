@@ -228,7 +228,7 @@ class TestVault(val dir: File, val iterations: Int = 1000, random: SecureRandom 
     var failAppWipe = false
     var standInsMade = 0
 
-    /** Runs as the duress stand-in wallet is built, after the wipe. */
+    /** Runs as setup builds the duress stand-in wallet. */
     var onStandIn: (() -> Unit)? = null
     val file = File(dir, "vault")
 

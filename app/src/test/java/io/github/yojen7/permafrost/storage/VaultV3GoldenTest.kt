@@ -159,8 +159,9 @@ class VaultV3GoldenTest {
         }
     }
 
+    /** A vault set up before the stand-in was sealed at setup: no migration, its material is an empty vault. */
     @Test
-    fun `a vault opens each golden v3 file and its duress material writes the replacement`() = runBlocking {
+    fun `a vault opens each golden v3 file, and its duress slot as an empty vault that destroys the others`() = runBlocking {
         for (alias in 0..1) {
             val dir = tmp.newFolder()
             val store = VaultStore(File(dir, "vault"))
@@ -182,17 +183,24 @@ class VaultV3GoldenTest {
             assertEquals(0, failures())
 
             prompt.shown = 0
-            val replacement = (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session
+            val aliases = key.aliasSet
+            val duress = (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session
             assertEquals(1, prompt.shown)
-            assertEquals("stand-in", replacement.metadata()!!.name)
+            assertFalse(duress.hasWallet())
+            assertNull(duress.metadata())
             val written = checkNotNull(VaultFile.decode(File(dir, "vault").readBytes(), key))
-            assertEquals(1 - alias, written.keyAlias)
-            assertArrayEquals(SECOND_SALT, written.salt)
+            assertEquals(alias, written.keyAlias)
+            assertArrayEquals(SALT, written.salt)
             assertEquals(0, written.failures)
-            val materialKey = MATERIAL_KEY.getValue(alias).chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-            assertEquals(1, (0 until VaultFile.SLOTS).count { VaultCrypto.open(materialKey, written.aad(it), written.slot(it)) != null })
-            assertTrue(replacement.checkPassword(DURESS))
-            assertFalse(replacement.checkPassword(MAIN))
+            val original = checkNotNull(VaultFile.decode(golden(alias), key))
+            assertArrayEquals(original.slot(POSITION.getValue(Role.DURESS)), written.slot(POSITION.getValue(Role.DURESS)))
+            for (pw in listOf(MAIN, DECOY)) {
+                assertTrue(pw, (0 until VaultFile.SLOTS).none { VaultCrypto.open(slotKey(KEYS[alias], pw, SALT), written.aad(it), written.slot(it)) != null })
+            }
+            assertEquals("both keys stay, the spare unused", aliases, key.aliasSet)
+            assertTrue(duress.saveWallet(wallet("new")))
+            vault.sessions.close()
+            assertEquals("new", (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session.metadata()!!.name)
             vault.sessions.close()
         }
     }

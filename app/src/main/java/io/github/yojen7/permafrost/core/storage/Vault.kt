@@ -31,7 +31,8 @@ enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGE
  *
  * Up to three vaults, set only at first setup: the main one, a decoy and a duress password. When one
  * password opens several slots, the duress slot wins, then the decoy, then the main one. One counter
- * in the file counts wrong passwords since the last main unlock; the [MAX_FAILURES]th wipes.
+ * in the file counts wrong passwords since the last main or duress unlock; the [MAX_FAILURES]th
+ * wipes. A duress unlock destroys the other slots ([Duress]).
  *
  * Passwords come as `CharArray`s, never as `String`s. Every function here that is given one zeroes it
  * before it returns, whatever the outcome, and as soon as its PBKDF2 has read it: the caller hands
@@ -40,7 +41,7 @@ enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGE
  * A wipe deletes the device key first: from then on no slot can be opened by anyone, from this file
  * or any copy of it.
  *
- * @param standInWallet the wallet a duress unlock writes into its replacement vault
+ * @param standInWallet the wallet setup seals into the duress slot
  */
 class Vault(
     private val store: VaultStore,
@@ -59,7 +60,7 @@ class Vault(
         /** PBKDF2-HMAC-SHA256 iterations for a new vault (OWASP's figure). */
         const val PBKDF2_ITERATIONS = 600_000
 
-        /** Wrong app passwords since the last main unlock at which everything is wiped. */
+        /** Wrong app passwords since the last main or duress unlock at which everything is wiped. */
         const val MAX_FAILURES = 10
 
         /** What a refused new password says, in every session alike. */
@@ -108,10 +109,7 @@ class Vault(
         data object LockedOut : UnlockResult
         /** The app was locked meanwhile: nothing opened. */
         data object Interrupted : UnlockResult
-        /**
-         * There is no vault any more (a duress unlock wiped it, and the app was locked meanwhile, say):
-         * nothing tried. Where the app goes next is the [status]'s.
-         */
+        /** There is no vault any more (a wipe meanwhile, say): nothing tried. Where the app goes next is the [status]'s. */
         data object NoVault : UnlockResult
         /** The device key is gone or was invalidated for good: no vault on this device opens again. */
         data object KeyLost : UnlockResult
@@ -196,11 +194,11 @@ class Vault(
     }
 
     /**
-     * First setup: two new device keys, one credential prompt per password and one extra for the
-     * prepared replacement when duress is set, then the file written
-     * once, with each password's slot in a random position and the unused slots random. A failure or
-     * a cancel at any step leaves no key and no file. On success the main vault's session opens,
-     * unless the app was locked since [generation].
+     * First setup: two new device keys, the stand-in wallet when duress is set, one credential prompt
+     * per password, then the file written once, with each password's slot in a random position, the
+     * stand-in in the duress slot and the unused slots random. A failure or a cancel at any step
+     * leaves no key and no file. On success the main vault's session opens, unless the app was locked
+     * since [generation].
      *
      * The passwords must differ; [decoy] and [duress] are optional. Setup never replaces a vault: with
      * a vault file present it changes nothing and answers [SetupResult.Exists]. All three arrays are
@@ -247,12 +245,12 @@ class Vault(
         var mainTag: ByteArray? = null
         var written = false
         var handedOver = false
-        val replacementPassword = duress?.copyOf()
-        var replacement: DuressMaterial? = null
+        var standIn: ByteArray? = null
         try {
+            // Before any prompt: without a stand-in there is no setup, and nothing is written
+            if (duress != null) standIn = secret("stand-in body", Duress.standInBody(standInWallet) ?: return SetupResult.Failed)
             for ((i, entry) in passwords.withIndex()) {
-                val total = passwords.size + if (replacementPassword == null) 0 else 1
-                val subtitle = if (total > 1) "${i + 1} of $total" else null
+                val subtitle = if (passwords.size > 1) "${i + 1} of ${passwords.size}" else null
                 val derived = when (val c = auth.confirm(entry.second, salt, iterations, subtitle, includeTag = i == 0)) {
                     is Confirmation.Ok -> c
                     is Confirmation.No -> return when (c.answer) {
@@ -266,35 +264,11 @@ class Vault(
                 if (i == 0) mainTag = derived.tag
             }
 
-            if (replacementPassword != null) {
-                val secondSalt = randomBytes(VaultFile.SALT_SIZE)
-                deviceKey.aliases.select(1 - keyAlias)
-                val derived = try {
-                    auth.confirm(replacementPassword, secondSalt, iterations, "${passwords.size + 1} of ${passwords.size + 1}")
-                } finally {
-                    deviceKey.aliases.select(keyAlias)
-                }
-                when (derived) {
-                    is Confirmation.Ok -> replacement = DuressMaterial(secondSalt, derived.key, checkNotNull(derived.tag))
-                    is Confirmation.No -> return when (derived.answer) {
-                        CredentialPrompt.Result.LOCKED_OUT -> SetupResult.LockedOut
-                        CredentialPrompt.Result.FAILED -> SetupResult.Failed
-                        else -> SetupResult.Cancelled
-                    }
-                    else -> return SetupResult.Failed
-                }
-            }
-
             // Roles in random positions; every slot starts as random bytes
             val positions = (0 until VaultFile.SLOTS).shuffled(random)
             var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) }, keyAlias)
             passwords.forEachIndexed { k, (role, _) ->
-                val material = if (role == Role.DURESS) replacement?.encode()?.let { secret("replacement material", it) } else null
-                val payload = try {
-                    secret("setup payload", VaultCrypto.payload(role, material ?: ByteArray(0))!!)
-                } finally {
-                    material?.fill(0)
-                }
+                val payload = secret("setup payload", VaultCrypto.payload(role, if (role == Role.DURESS) standIn!! else ByteArray(0))!!)
                 try {
                     file = file.withSlot(positions[k], VaultCrypto.seal(slotKeys[k], file.aad(positions[k]), payload))
                 } finally {
@@ -312,8 +286,7 @@ class Vault(
         } catch (e: Exception) {
             return SetupResult.Failed
         } finally {
-            replacementPassword?.fill('\u0000')
-            replacement?.close()
+            standIn?.fill(0)
             slotKeys.forEachIndexed { k, key -> if (!(handedOver && k == 0)) key.fill(0) }
             if (!handedOver) mainTag?.fill(0)
             if (!written) {
@@ -326,11 +299,11 @@ class Vault(
     /**
      * Unlock with [password]: the credential prompt, then one device key operation and a trial of all
      * three slots. [generation] is [Sessions.generation] read when the user acted: if the app is locked
-     * after that, no session opens (a duress match still wipes).
+     * after that, no session opens (a duress match still destroys the other slots).
      *
      * The wrong-password counter goes up before the operation's result is used, and is put back for a
-     * decoy unlock and zeroed for a main one. A cancelled prompt counts nothing. [password] is zeroed,
-     * whatever the outcome.
+     * decoy unlock and zeroed for a main or duress one. A cancelled prompt counts nothing. [password]
+     * is zeroed, whatever the outcome.
      */
     suspend fun unlock(password: CharArray, generation: Long): UnlockResult = try {
         unlockLocked(password, generation)
@@ -411,40 +384,12 @@ class Vault(
             val main = slotOf(Role.MAIN)
 
             return when {
-                duress != null -> {
-                    val material = DuressMaterial.parse(bodies[duress]!!)?.also {
-                        secret("prepared slot key", it.key)
-                        secret("prepared check tag", it.tag)
-                    }
-                    try {
-                        val keep = if (material != null) 1 - file.keyAlias else null
-                        if (!wipe(keep)) return UnlockResult.Failed
-                        val afterWipe = sessions.generation()
-                        // No prepared replacement: the original fallback
-                        if (keep == null && afterWipe != generation + 1) return UnlockResult.Interrupted
-                        val stored = storageAttempt { standInWallet() }.getOrNull()
-                        val body = try {
-                            secret("stand-in body", VaultCrypto.body(stored))
-                        } finally {
-                            stored?.entropy?.fill(0)
-                        }
-                        var bodyHandedOver = false
-                        try {
-                            val session = if (keep != null) replacement(body, material!!, file.iterations, keep) else null
-                            val opened = session ?: Open(-1, ByteArray(0), checkTag, Role.DURESS, body, file.salt, file.iterations)
-                                .also { tagHandedOver = true }
-                            bodyHandedOver = true
-                            if (afterWipe == generation + 1 && sessions.open(opened, afterWipe))
-                                UnlockResult.Opened(opened)
-                            else {
-                                opened.close()
-                                UnlockResult.Interrupted
-                            }
-                        } finally {
-                            if (!bodyHandedOver) body.fill(0)
-                        }
-                    } finally {
-                        material?.close()
+                // The duress slot opens as a decoy's would, once the other slots are random bytes and
+                // the count zero, durably. A lock meanwhile opens nothing, and the write stands
+                duress != null -> if (!destroySiblings(file, duress)) UnlockResult.Failed else {
+                    openSession(duress, Role.DURESS, slotKey, checkTag, Duress.body(bodies[duress]!!), file, generation).also {
+                        slotHandedOver = true
+                        tagHandedOver = true
                     }
                 }
                 // A decoy unlock puts the count back, a main one clears it, and the session opens only
@@ -469,38 +414,6 @@ class Vault(
             if (!slotHandedOver) slotKey.fill(0)
             if (!tagHandedOver) checkTag.fill(0)
         }
-    }
-
-    /** No credential operation occurs here. Its key and check tag were prepared at setup. */
-    private fun replacement(body: ByteArray, material: DuressMaterial, iterations: Int, alias: Int): Open? {
-        // Every vault holds both credential aliases. The wipe kept this one and deleted the other: a
-        // fresh key goes under that one, so the keystore lists what it lists after any setup. Making a
-        // key needs no prompt. Should the secure element refuse, the replacement still opens: falling
-        // back to the session in memory would show more
-        storageAttempt { deviceKey.aliases.replaceSpare(1 - alias) }
-        val position = random.nextInt(VaultFile.SLOTS)
-        val file = VaultFile(iterations, material.salt, 0,
-            List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) }, alias)
-        val payload = secret("replacement payload", VaultCrypto.payload(Role.MAIN, body)!!)
-        val result = try {
-            commits.seal(file, position, material.key, payload)
-        } finally {
-            payload.fill(0)
-        }
-        if (result == VaultStore.Commit.DURABLE) {
-            return Open(position, secret("replacement slot key", material.key.copyOf()),
-                secret("replacement check tag", material.tag.copyOf()), Role.MAIN, body, material.salt, iterations)
-        }
-
-        // A renamed but unsynced file must not survive alongside an in-memory fallback. Each step
-        // is tried even when one before it failed: a marker that can't be made or synced
-        // still lets the keys and the file go. The marker stays unless every step worked, so a
-        // restart finishes the cleanup before using any file.
-        val marked = storageAttempt { store.beginWipe() }.isSuccess
-        val keysGone = storageAttempt { deviceKey.delete() }.isSuccess
-        val deleted = storageAttempt { synchronized(fileLock) { store.delete() } }.isSuccess
-        if (marked && keysGone && deleted) storageAttempt { store.finishWipe() }
-        return null
     }
 
     private fun openSession(
@@ -580,6 +493,15 @@ class Vault(
     private fun updateFailures(expected: VaultFile, count: Int): VaultFile? = synchronized(fileLock) {
         val current = commits.current() ?: return null
         commits.reserve(current, expected, count)
+    }
+
+    /**
+     * The duress write, on the file the guess was reserved in. RENAMED is not enough: a power cut could
+     * bring the old file back after the session has shown.
+     */
+    private fun destroySiblings(expected: VaultFile, slot: Int): Boolean = synchronized(fileLock) {
+        val current = commits.current()?.takeIf { it.sameHeader(expected) } ?: return false
+        commits.replace(Duress.destroySiblings(current, slot, random)) == VaultStore.Commit.DURABLE
     }
 
     private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)

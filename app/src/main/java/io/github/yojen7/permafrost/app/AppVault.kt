@@ -13,7 +13,7 @@ import java.io.File
 /**
  * The process's one [Vault] (it owns the file lock): the vault file in the no-backup directory, the
  * device key of this build (DeviceKeyFactory, by source set), the system credential prompt, and
- * the stand-in wallet a duress unlock shows.
+ * the stand-in wallet setup seals into the duress slot.
  */
 object AppVault {
     private const val FILE_NAME = "vault"

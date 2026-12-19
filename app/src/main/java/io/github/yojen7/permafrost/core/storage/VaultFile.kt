@@ -50,6 +50,10 @@ internal class VaultFile(
 
     fun withFailures(count: Int): VaultFile = VaultFile(iterations, salt, count.coerceIn(0, 255), slots, keyAlias)
 
+    /** The same header as [other], the count included: the same vault, not written since. */
+    fun sameHeader(other: VaultFile): Boolean = keyAlias == other.keyAlias && iterations == other.iterations &&
+        salt.contentEquals(other.salt) && failures == other.failures
+
     /** What each slot's tag also covers: the header without the counter, and the slot's index. */
     fun aad(index: Int): ByteArray = ByteBuffer.allocate(HEADER_SIZE).apply {
         put(MAGIC)
