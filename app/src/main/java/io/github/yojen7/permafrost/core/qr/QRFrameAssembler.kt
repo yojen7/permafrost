@@ -80,9 +80,9 @@ class QRFrameAssembler {
             // frame), parts that contradict each other, or a joined message that isn't the one declared
             is UrDecoder.Result.Failed -> FrameResult.Failed(
                 when (result.failure) {
-                    UrDecoder.Failure.TOO_MANY_PARTS -> "This BC-UR has too many parts."
-                    UrDecoder.Failure.TOO_LARGE -> "This BC-UR is too large."
-                    else -> "The BC-UR frames couldn't be joined."
+                    UrDecoder.Failure.TOO_MANY_PARTS, UrDecoder.Failure.TOO_LARGE ->
+                        "This animated QR code is larger than any transaction Permafrost signs, so it stopped reading it."
+                    else -> "The parts of this animated QR code don't fit together. Scan it again from the start."
                 }
             )
         }

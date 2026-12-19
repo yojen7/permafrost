@@ -31,4 +31,5 @@
     <string name="start_over">Start over</string>
     <string name="erase">Erase</string>
     <string name="unsupported_title">This device can\'t run Permafrost</string>
+    <string name="no_screen_lock_title">Set a screen lock first</string>
 </resources>

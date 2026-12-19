@@ -124,7 +124,7 @@ class PsbtSignerEntryTest {
     @Test
     fun anExceptionWhileSigningIsRefusedAsUnreadableWithItsTextKeptBack() {
         val result = sign(signInput = { _, _, _ -> throw IllegalStateException("internal detail") })
-        assertEquals(Signed.Refused(SigningRefusal("Couldn't read this PSBT, so nothing was signed.")), result)
+        assertEquals(Signed.Refused(SigningRefusal(PsbtSigner.UNREADABLE)), result)
     }
 
     @Test

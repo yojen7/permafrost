@@ -92,13 +92,23 @@ private fun numberedLabel(noun: String, indices: List<Int>): String {
     }
 }
 
-private val BEYOND_THE_BOUND =
-    "Permafrost shows and checks only the first ${SINGLE_SIG_ADDRESS_GAP} addresses of each " +
-        "branch (#0 to #${SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
-        "far for these coins, so it refused."
+private val BEYOND_THE_BOUND = String.format(
+    Locale.US,
+    "Permafrost and your other wallets look only at the first %,d addresses of each branch (#0 to " +
+        "#%,d), so coins sent here could be missed. In Sparrow, send to an address below #%,d.",
+    SINGLE_SIG_ADDRESS_GAP, SINGLE_SIG_ADDRESS_GAP - 1, SINGLE_SIG_ADDRESS_GAP,
+)
 
 private const val ONLY_FIVE_ADDRESS_TYPES =
-    "Permafrost pays only the five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and P2TR), so it refused."
+    "Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check the " +
+        "address in Sparrow and make the transaction again."
+
+private const val SIGHASH_ALL_ONLY =
+    "Permafrost signs only with SIGHASH_ALL, which covers the whole transaction. Make the transaction " +
+        "again with the default signature type."
+
+/** A PSBT that may have been tampered with: the safe next step. */
+private const val MAKE_IT_AGAIN = "The PSBT may have been tampered with. Don't use it: make the transaction again in Sparrow."
 
 /**
  * Why Permafrost won't sign a transaction because of one of its outputs: one that is not one of the
@@ -124,12 +134,14 @@ sealed class OutputSigningRefusal {
      */
     data class ClaimMismatch(override val outputIndex: Int) : OutputSigningRefusal() {
         override val detail: String
-            get() = "The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
-                "Permafrost won't sign a transaction that passes off another address as the wallet's own."
+            get() = "The PSBT marks this output as this wallet's, but it doesn't pay this wallet: someone " +
+                "may be trying to pass off their address as your change. Don't use this transaction, and " +
+                "check the computer that made it."
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
-            "The PSBT marks these outputs as this wallet's, but they don't pay this wallet. " +
-                "Permafrost won't sign a transaction that passes off other addresses as the wallet's own."
+            "The PSBT marks these outputs as this wallet's, but they don't pay this wallet: someone may " +
+                "be trying to pass off their addresses as your change. Don't use this transaction, and " +
+                "check the computer that made it."
     }
 
     /**
@@ -269,13 +281,14 @@ sealed class InputSigningRefusal {
     data class NotThisWallet(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "This coin isn't this wallet's: the input names no key of this wallet's seed. " +
-                "Permafrost signs a transaction only when every input is a coin of this wallet."
+                "Permafrost signs only when every input is a coin of this wallet. If the coin is yours, " +
+                "sign with the wallet that holds it."
     }
 
     data class SeveralKeys(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "This input names more than one key of this wallet's seed. A coin of this " +
-                "wallet is paid to exactly one of its keys, so Permafrost refused."
+                "wallet is paid to exactly one of its keys. $MAKE_IT_AGAIN"
     }
 
     /** The seed has another key at [keyPath] than the one named, or the coin's script pays another key. */
@@ -285,15 +298,14 @@ sealed class InputSigningRefusal {
     ) : InputSigningRefusal() {
         override val detail: String
             get() = "This input names the key at $keyPath, but its coin isn't paid to this wallet's " +
-                "key at that path. Permafrost signs only coins of this wallet's own addresses, so it " +
-                "refused."
+                "key at that path. Permafrost signs only coins of this wallet's own addresses. $MAKE_IT_AGAIN"
 
         override val groupKey: String get() = "key mismatch"
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
             "These inputs name keys of this wallet, such as the key at $keyPath, but their coins " +
                 "aren't paid to those keys. Permafrost signs only coins of this wallet's own " +
-                "addresses, so it refused."
+                "addresses. $MAKE_IT_AGAIN"
     }
 
     /**
@@ -306,38 +318,36 @@ sealed class InputSigningRefusal {
         val accountPath: String,
     ) : InputSigningRefusal() {
         private val key: String get() = if (keyPath == "m") "the master key (m)" else "the key at $keyPath"
-        private val ownKeys: String get() = "this wallet's own keys ($accountPath/0/… and $accountPath/1/…)"
 
         override val detail: String
-            get() = "This input needs $key. That key comes from this wallet's seed but is not one of " +
-                "$ownKeys, so Permafrost refused to sign it. If the coin is yours, switch this wallet " +
-                "to the account that holds this key, and sign there."
+            get() = "This input needs $key. That key comes from this wallet's seed, but Permafrost has " +
+                "no account that uses it, so it can't sign this coin."
 
         override val groupKey: String get() = "outside $accountPath"
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
-            "These inputs need keys that come from this wallet's seed but are not $ownKeys, such as " +
-                "$key, so Permafrost refused to sign them. If the coins are yours, switch this wallet " +
-                "to the account that holds those keys, and sign there."
+            "These inputs need keys that come from this wallet's seed, such as $key, but Permafrost " +
+                "has no account that uses them, so it can't sign these coins."
     }
 
     data class AlreadyFinalized(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
-            get() = "This input is already finalized: it carries a finished signature made elsewhere. " +
-                "Permafrost signs a transaction only when it signs every input itself."
+            get() = "This input is already signed by another device. Permafrost signs a transaction " +
+                "only when it signs every input itself. Export the PSBT from Sparrow before any input " +
+                "is signed."
     }
 
     /** A Taproot field (BIP-371) on an input: no coordinator writes one on a P2WPKH coin. */
     data class TaprootFields(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "This input carries Taproot data. Permafrost signs only native segwit (P2WPKH) " +
-                "coins, which never have any, so this PSBT is malformed or has been tampered with, " +
-                "and Permafrost refused."
+                "coins, which never have any, so this PSBT is malformed or has been tampered with. " +
+                "Don't use it: make the transaction again in Sparrow."
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
             "These inputs carry Taproot data. Permafrost signs only native segwit (P2WPKH) coins, " +
-                "which never have any, so this PSBT is malformed or has been tampered with, and " +
-                "Permafrost refused."
+                "which never have any, so this PSBT is malformed or has been tampered with. Don't " +
+                "use it: make the transaction again in Sparrow."
     }
 
     /**
@@ -358,8 +368,12 @@ sealed class InputSigningRefusal {
         override val detail: String
             // Rendered unsigned: PSBT_IN_SIGHASH_TYPE is parsed as a signed Int, so the offending
             // value is often negative and "0x-1" would tell the user nothing.
-            get() = "Sighash type 0x${sighashType.toUInt().toString(16)} was requested. Permafrost " +
-                "only signs with SIGHASH_ALL, which commits to the whole transaction, so it refused."
+            get() = "This input asks for signature type ${hex()}. $SIGHASH_ALL_ONLY"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These inputs ask for signature type ${hex()}. $SIGHASH_ALL_ONLY"
+
+        private fun hex() = "0x${sighashType.toUInt().toString(16)}"
     }
 
     /** The signature failed the check every one gets before any is released (`PsbtSigner.signatureVerifies`). */

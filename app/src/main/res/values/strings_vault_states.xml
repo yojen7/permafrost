@@ -9,7 +9,7 @@
     <!-- The vault can't be used: Unsupported and Key lost -->
     <string name="unsupported_no_strongbox">Permafrost keeps seeds only under a key in a StrongBox secure element, and this device does not report one. There is no software fallback.</string>
     <string name="unsupported_no_screen_lock">Set a screen lock (PIN, pattern or password) in the system settings, then open Permafrost again.</string>
-    <string name="unsupported_key_refused">The secure element refused the key.</string>
+    <string name="unsupported_key_refused">This phone\'s secure chip refused to make Permafrost\'s key, so nothing can be stored safely. Restart the phone and open Permafrost again.</string>
     <string name="unsupported_damaged_vault">The stored data is damaged or in a format this version doesn\'t read. To restore from your paper seed, start over.</string>
     <string name="unsupported_cleanup_failed">Permafrost couldn\'t finish erasing its stored data. Tap Retry cleanup.</string>
     <string name="cleanup_incomplete_title">Cleanup incomplete</string>

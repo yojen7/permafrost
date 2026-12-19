@@ -18,9 +18,9 @@ internal object PsbtAnalyzer {
         if (psbt.inputs.all(PsbtSizeCalculator::isNativeSegwit)) null else UNSUPPORTED_INPUT_REFUSAL
 
     const val UNSUPPORTED_INPUT_REFUSAL =
-        "This transaction spends an input that isn't native segwit (P2WPKH), or doesn't say what it " +
-            "spends. Permafrost can size and check only native segwit inputs, so it doesn't sign this " +
-            "transaction."
+        "An input of this transaction isn't a native segwit (bc1q) coin, or doesn't say which coin it " +
+            "spends, so Permafrost can't check it. In Sparrow, spend only coins of the wallet you " +
+            "exported from Permafrost, and export the PSBT again."
 
     internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {

@@ -231,7 +231,7 @@ class ScanPayloadClassifierTest {
     private fun ScannedPayload.expectDamagedEncoding(case: String) {
         val invalid = expect<ScannedPayload.Invalid>()
         assertEquals(case, InvalidKind.PSBT, invalid.kind)
-        assertEquals(case, "This PSBT's encoding is damaged.", invalid.reason)
+        assertEquals(case, "This transaction's QR code is damaged. Show it again in Sparrow and scan it once more.", invalid.reason)
     }
 
     @Test
@@ -363,9 +363,9 @@ class ScanPayloadClassifierTest {
     fun anUnreadableUrGetsTheFixedUnreadableText() {
         val ur = AssembledQR.Ur(Ur("crypto-psbt", byteArrayOf(0x01)))
         assertEquals(
-            ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."),
+            ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read. Hold the camera steady on it and scan it again."),
             ScanPayloadClassifier.classify(ur),
         )
-        assertEquals("This QR code couldn't be read.", ScanPayloadClassifier.UNREADABLE_QR)
+        assertEquals("This QR code couldn't be read. Hold the camera steady on it and scan it again.", ScanPayloadClassifier.UNREADABLE_QR)
     }
 }

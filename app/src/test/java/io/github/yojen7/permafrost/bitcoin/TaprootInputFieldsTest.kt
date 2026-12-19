@@ -27,7 +27,8 @@ class TaprootInputFieldsTest {
 
     private val refused =
         "Input #0: This input carries Taproot data. Permafrost signs only native segwit (P2WPKH) coins, " +
-            "which never have any, so this PSBT is malformed or has been tampered with, and Permafrost refused."
+            "which never have any, so this PSBT is malformed or has been tampered with. Don't use it: make the " +
+            "transaction again in Sparrow."
 
     private val input = Kat06.psbt.inputs[0] as Input.WitnessInput.PartiallySignedWitnessInput
 

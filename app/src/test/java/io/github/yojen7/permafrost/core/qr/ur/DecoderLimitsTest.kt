@@ -180,6 +180,6 @@ class DecoderLimitsTest {
     fun theAssemblerSaysWhyAnOverSizeFirstPartFailed() {
         val big = urPart(seqLen = 2, messageLen = UrDecoder.MAX_MESSAGE_LEN + 1, data = ByteArray(2_048) { 1 })
         val result = io.github.yojen7.permafrost.core.qr.QRFrameAssembler().receive(big)
-        assertEquals(io.github.yojen7.permafrost.core.qr.QRFrameAssembler.FrameResult.Failed("This BC-UR is too large."), result)
+        assertEquals(io.github.yojen7.permafrost.core.qr.QRFrameAssembler.FrameResult.Failed("This animated QR code is larger than any transaction Permafrost signs, so it stopped reading it."), result)
     }
 }

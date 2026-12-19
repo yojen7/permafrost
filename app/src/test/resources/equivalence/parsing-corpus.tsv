@@ -23,10 +23,10 @@ PARSE_OK	official-signer-vector-1	82efd652d7ab1197f01a5f4d9a30cb4c68bb79ab6fec58
 PARSE_OK	official-signer-vector-2	82efd652d7ab1197f01a5f4d9a30cb4c68bb79ab6fec58dfa1bf112291d1617b	2	0	0	0	w=false:nw=true:fin=false:ps=1:dp=2:u=0,w=true:nw=false:fin=false:ps=1:dp=2:u=0	dp=1:u=0,dp=1:u=0	1118	19ae80ef3aeea86a52a710f4d541c9407bdad925702ae6ffd766f0ec913abac4	G:00|M0:00,02,03,04,06,06|M1:01,02,03,04,05,06,06|M2:02|M3:02
 PARSE_OK	official-signer-vector-3	82efd652d7ab1197f01a5f4d9a30cb4c68bb79ab6fec58dfa1bf112291d1617b	2	0	0	0	w=false:nw=true:fin=false:ps=1:dp=2:u=0,w=true:nw=false:fin=false:ps=1:dp=2:u=0	dp=1:u=0,dp=1:u=0	1118	afc3ead7c15aaadb5fb1d19e645312fd37304529250c88bf57ddb50ad6feb73c	G:00|M0:00,02,03,04,06,06|M1:01,02,03,04,05,06,06|M2:02|M3:02
 SCAN_CLASSIFY	scan-v2-psbt	INVALID:PSBT:This is a version 2 PSBT. Permafrost reads version 0 only: export it as version 0 (in Bitcoin Core, psbt_version=0).
-SCAN_CLASSIFY	scan-bad-magic	INVALID:NOT_A_PSBT:This QR code doesn't hold a transaction to sign.
-SCAN_CLASSIFY	scan-truncated-40	INVALID:PSBT:This PSBT couldn't be read. It may be damaged or of an unsupported version.
-SCAN_CLASSIFY	scan-negative-compactsize	INVALID:PSBT:This PSBT couldn't be read. It may be damaged or of an unsupported version.
-SCAN_CLASSIFY	scan-damaged-b64-bang	INVALID:PSBT:This PSBT's encoding is damaged.
+SCAN_CLASSIFY	scan-bad-magic	INVALID:NOT_A_PSBT:This QR code doesn't hold a transaction to sign. In Sparrow, open the transaction and show it as a QR code.
+SCAN_CLASSIFY	scan-truncated-40	INVALID:PSBT:This PSBT couldn't be read: it's damaged, or in a form Permafrost doesn't read. Export it from Sparrow again and scan it once more.
+SCAN_CLASSIFY	scan-negative-compactsize	INVALID:PSBT:This PSBT couldn't be read: it's damaged, or in a form Permafrost doesn't read. Export it from Sparrow again and scan it once more.
+SCAN_CLASSIFY	scan-damaged-b64-bang	INVALID:PSBT:This transaction's QR code is damaged. Show it again in Sparrow and scan it once more.
 SCAN_CLASSIFY	scan-wrapped-b64	PSBT:063d0f17d49adbba451992bf7e4a4e533e6a2a639a0921fcdd9aea7b9331a345
 SCAN_CLASSIFY	scan-hex-psbt	PSBT:063d0f17d49adbba451992bf7e4a4e533e6a2a639a0921fcdd9aea7b9331a345
 SCAN_CLASSIFY	scan-bip322-global-msg	INVALID:PSBT:This is a message-signing request (BIP-322), not a transaction. Permafrost doesn't sign messages.

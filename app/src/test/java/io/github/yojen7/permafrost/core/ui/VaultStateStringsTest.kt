@@ -23,7 +23,7 @@ class VaultStateStringsTest {
             "delete_wallet" to "Delete wallet",
             "unsupported_no_strongbox" to "Permafrost keeps seeds only under a key in a StrongBox secure element, and this device does not report one. There is no software fallback.",
             "unsupported_no_screen_lock" to "Set a screen lock (PIN, pattern or password) in the system settings, then open Permafrost again.",
-            "unsupported_key_refused" to "The secure element refused the key.",
+            "unsupported_key_refused" to "This phone's secure chip refused to make Permafrost's key, so nothing can be stored safely. Restart the phone and open Permafrost again.",
             "unsupported_damaged_vault" to "The stored data is damaged or in a format this version doesn't read. To restore from your paper seed, start over.",
             "unsupported_cleanup_failed" to "Permafrost couldn't finish erasing its stored data. Tap Retry cleanup.",
             "cleanup_incomplete_title" to "Cleanup incomplete",

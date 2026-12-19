@@ -111,8 +111,9 @@ class PsbtSignerLookalikeOutputTest {
         assertEquals(OutputSigningRefusal.AddressLookalike(1), refusal)
         assertEquals(
             "Output #1: This output pays a script that looks like an address but is not one, so its coins would " +
-                "not go to that address: anyone could take them, or they could be lost. Permafrost pays only the " +
-                "five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and P2TR), so it refused.",
+                "not go to that address: anyone could take them, or they could be lost. Permafrost pays only " +
+                "standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check the address in Sparrow and " +
+                "make the transaction again.",
             refusal.message
         )
     }

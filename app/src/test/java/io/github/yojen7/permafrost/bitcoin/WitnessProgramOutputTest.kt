@@ -167,8 +167,8 @@ class WitnessProgramOutputTest {
                 "$length bytes",
                 "Output #1: This output looks like a native segwit address but is not one: it holds $length bytes " +
                     "where such an address holds 20 or 32. No one can ever spend coins sent to it, so they would be " +
-                    "lost. Permafrost pays only the five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and " +
-                    "P2TR), so it refused.",
+                    "lost. Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check " +
+                    "the address in Sparrow and make the transaction again.",
                 refusal.message
             )
         }

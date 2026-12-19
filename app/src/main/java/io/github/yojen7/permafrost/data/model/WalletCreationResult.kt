@@ -11,8 +11,8 @@ enum class WalletCreationError(val message: String) {
     WALLET_CREATION_FAILED("The wallet couldn't be made from these words. Check them and import again."),
     STORAGE_FAILED("The wallet couldn't be saved. Nothing was stored: import again."),
     VAULT_HAS_WALLET(
-        "This vault already holds a wallet. Permafrost keeps one seed per vault: Delete All " +
-            "Wallets, in Settings, Advanced, empties it."
+        "There's already a wallet here, and Permafrost keeps one. To replace it, delete it first: " +
+            "Settings, Delete wallet."
     ),
     UNKNOWN_ERROR("The import didn't finish. Nothing was stored: import again.")
 }

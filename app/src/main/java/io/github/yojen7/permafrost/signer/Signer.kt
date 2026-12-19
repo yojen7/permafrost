@@ -18,7 +18,8 @@ import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
  */
 object Signer {
 
-    const val CANNOT_REVIEW = "Failed to parse PSBT. Invalid format or unsupported transaction type."
+    const val CANNOT_REVIEW =
+        "This transaction couldn't be read, so it can't be reviewed. Export it from Sparrow again and scan it once more."
 
     /**
      * When the outputs couldn't be judged (keys wiped, or the check threw), the PSBT is still

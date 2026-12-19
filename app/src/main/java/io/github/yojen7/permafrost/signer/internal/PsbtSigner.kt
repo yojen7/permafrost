@@ -21,7 +21,8 @@ import io.github.yojen7.permafrost.signer.WalletKey
 /** Signs a PSBT for the open wallet: every input, or none ([SigningGate]). */
 internal object PsbtSigner {
 
-    const val UNREADABLE = "Couldn't read this PSBT, so nothing was signed."
+    const val UNREADABLE =
+        "This transaction couldn't be checked, so nothing was signed. Export it from Sparrow again and scan it once more."
 
     /** See [signParsedPsbt]. A wallet that is gone is refused as that, whatever the PSBT is. */
     fun signPsbt(

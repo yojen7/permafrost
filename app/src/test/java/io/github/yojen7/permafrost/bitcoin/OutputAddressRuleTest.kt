@@ -139,7 +139,8 @@ class OutputAddressRuleTest {
     private val p2pk = byteArrayOf(0x21) + stranger.value.toByteArray() + byteArrayOf(0xac.toByte())
 
     private val onlyFive =
-        "Permafrost pays only the five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and P2TR), so it refused."
+        "Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check the " +
+            "address in Sparrow and make the transaction again."
 
     private fun taprootLength(size: Int) =
         "This output is not a Taproot address, though it starts like one: it holds $size bytes where a " +
@@ -380,8 +381,9 @@ class OutputAddressRuleTest {
                     "Output #3: ${futureVersion(2)}",
                     "Outputs #4 and #5: These outputs pay bare scripts, not addresses. Their coins could be taken " +
                         "by anyone, or lost. $onlyFive",
-                    "Output #7: The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
-                        "Permafrost won't sign a transaction that passes off another address as the wallet's own.",
+                    "Output #7: The PSBT marks this output as this wallet's, but it doesn't pay this wallet: " +
+                        "someone may be trying to pass off their address as your change. Don't use this " +
+                        "transaction, and check the computer that made it.",
                 ).joinToString("\n\n"),
                 wallet.refusal(psbt)?.message
             )

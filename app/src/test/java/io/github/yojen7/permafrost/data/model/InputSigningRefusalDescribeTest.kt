@@ -51,7 +51,7 @@ class InputSigningRefusalDescribeTest {
         val paragraphs = InputSigningRefusal.describe(refusals).split("\n\n")
 
         assertEquals(2, paragraphs.size)
-        assertTrue(paragraphs[0].startsWith("Inputs #0 and #3: Sighash type 0x2"))
+        assertTrue(paragraphs[0].startsWith("Inputs #0 and #3: These inputs ask for signature type 0x2"))
         assertTrue(paragraphs[1].startsWith("Inputs #1 and #2: Previous transaction missing"))
     }
 
@@ -63,16 +63,16 @@ class InputSigningRefusalDescribeTest {
     }
 
     @Test
-    fun aKeyOutsideTheWalletPointsToTheAccountThatHoldsIt() {
-        // Permafrost has accounts to switch between and one address type: nothing else is offered
+    fun aKeyOutsideTheWalletSaysNoAccountUsesIt() {
+        // One text for every such key, whatever its path: no account or address type is offered
         val one = InputSigningRefusal.OutsideWallet(0, "m/84'/0'/3'/0/5", "m/84'/0'/0'")
         val texts = listOf(
             InputSigningRefusal.describe(listOf(one)),
             InputSigningRefusal.describe(listOf(one, one.copy(inputIndex = 1))),
         )
 
-        assertTrue(texts[0], texts[0].endsWith("switch this wallet to the account that holds this key, and sign there."))
-        assertTrue(texts[1], texts[1].endsWith("switch this wallet to the account that holds those keys, and sign there."))
+        assertTrue(texts[0], texts[0].endsWith("but Permafrost has no account that uses it, so it can't sign this coin."))
+        assertTrue(texts[1], texts[1].endsWith("but Permafrost has no account that uses them, so it can't sign these coins."))
         texts.forEach { assertFalse(it, "address type" in it) }
     }
 }

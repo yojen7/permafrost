@@ -66,7 +66,7 @@ class PsbtVersionTest {
         val explicit = PsbtV2.withGlobal(v0, byteArrayOf(0xfb.toByte()) to byteArrayOf(0, 0, 0, 0))
         assertTrue(ScanPayloadClassifier.classifyText(Base64.getEncoder().encodeToString(explicit)) is ScannedPayload.Psbt)
 
-        val damaged = "This PSBT couldn't be read. It may be damaged or of an unsupported version."
+        val damaged = "This PSBT couldn't be read: it's damaged, or in a form Permafrost doesn't read. Export it from Sparrow again and scan it once more."
         // A version field of the wrong size is a damaged PSBT, not one of another version
         val badField = PsbtV2.withGlobal(v0, byteArrayOf(0xfb.toByte()) to byteArrayOf(2, 0, 0))
         val truncated = v0.copyOf(v0.size - 20)

@@ -60,7 +60,7 @@ class ScanPSBTViewModelTest {
 
         assertFalse(viewModel.onScan(text))
         assertEquals(
-            Stage.Scanning("This QR code doesn't hold a transaction to sign."),
+            Stage.Scanning(ScanPayloadClassifier.NOT_A_PSBT),
             viewModel.uiState.value.stage
         )
 

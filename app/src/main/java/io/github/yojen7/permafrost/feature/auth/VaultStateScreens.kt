@@ -75,7 +75,9 @@ class UnsupportedScreen(
             }
         }
         if (reason != UnsupportedReason.DAMAGED_VAULT) {
-            return messagePage(context, context.getString(R.string.unsupported_title), text)
+            // Without a screen lock the device can run Permafrost once one is set: the title says so
+            val title = if (reason == UnsupportedReason.NO_SCREEN_LOCK) R.string.no_screen_lock_title else R.string.unsupported_title
+            return messagePage(context, context.getString(title), text)
         }
         val page = messagePage(context, context.getString(R.string.cannot_read_vault_title), text)
         val message = page.findViewById<TextView>(R.id.message_text)

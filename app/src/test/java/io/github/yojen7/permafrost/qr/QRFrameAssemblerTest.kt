@@ -144,6 +144,6 @@ class QRFrameAssemblerTest {
         val first = UrEncoder.encode("bytes", ByteArray(100_000), maxFragmentLen = 10, minFragmentLen = 1).first()
         assertTrue(first, first.startsWith("ur:bytes/1-10001/"))
 
-        assertEquals(FrameResult.Failed("This BC-UR has too many parts."), QRFrameAssembler().receive(first))
+        assertEquals(FrameResult.Failed("This animated QR code is larger than any transaction Permafrost signs, so it stopped reading it."), QRFrameAssembler().receive(first))
     }
 }
