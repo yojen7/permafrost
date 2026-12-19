@@ -10,7 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** What a secret field tells the keyboard ([SecureInput]), for every kind of field. */
 class SecureInputTest {
 
     private val textKinds = listOf(SecureInputKind.PASSWORD, SecureInputKind.PASSPHRASE)
@@ -117,11 +116,7 @@ class SecureInputTest {
         }
     }
 
-    /**
-     * Source-structure test: without Robolectric, JVM framework stubs return default false/null
-     * from EditText super methods regardless of overrides, so this verifies every view entry point
-     * in SecureEditText actually consults SecureInput.
-     */
+    // Framework stubs discard view state, so check that the overrides actually consult SecureInput.
     @Test
     fun `SecureEditText view overrides consult SecureInput on every paste and injection path`() {
         val file = File("src/main/java/io/github/yojen7/permafrost/core/ui/views/SecureEditText.kt")

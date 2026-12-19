@@ -13,7 +13,6 @@ fun interface AppData {
     fun wipe()
 }
 
-/** Why the vault is unavailable on this device. */
 enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGED_VAULT, CLEANUP_FAILED }
 
 /**
@@ -40,8 +39,6 @@ enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGE
  *
  * A wipe deletes the device key first: from then on no slot can be opened by anyone, from this file
  * or any copy of it.
- *
- * @param standInWallet the wallet setup seals into the duress slot
  */
 class Vault(
     private val store: VaultStore,
@@ -63,7 +60,6 @@ class Vault(
         /** Wrong app passwords since the last main or duress unlock at which everything is wiped. */
         const val MAX_FAILURES = 10
 
-        /** What a refused new password says, in every session alike. */
         const val PASSWORD_UNAVAILABLE = "This password can't be used. Choose another."
 
         /** Shown for an unpaired surrogate or NUL before touching the vault. */
@@ -72,9 +68,7 @@ class Vault(
 
     sealed interface Status {
         data class Unsupported(val reason: UnsupportedReason) : Status
-        /** No vault: first-time setup. */
         data object Fresh : Status
-        /** A vault and its key: unlock. */
         data object Ready : Status
         /** A vault whose key is gone: it can never be opened again. */
         data object KeyLost : Status
@@ -84,7 +78,7 @@ class Vault(
         data class Done(val session: VaultSession) : SetupResult
         /** The vault was written, but the app was locked meanwhile: no session; unlock next. */
         data object Interrupted : SetupResult
-        /** A vault is there already: nothing changed. Where the app goes next is the [status]'s. */
+        /** Setup must never overwrite an existing vault. */
         data object Exists : SetupResult
         data object Cancelled : SetupResult
         data object LockedOut : SetupResult
@@ -100,16 +94,13 @@ class Vault(
         data object Wiped : UnlockResult
         /** The prompt was cancelled, by the user or by the app leaving the foreground: nothing tried. */
         data object Cancelled : UnlockResult
-        /**
-         * The prompt could not be shown, or the system reported an error (FAILED): nothing counted,
-         * nothing opened, as for a cancel, but the user is told.
-         */
+        /** A prompt error counts nothing, but unlike cancellation it must be shown. */
         data object PromptFailed : UnlockResult
         /** The system refuses device credentials for now: nothing counted. */
         data object LockedOut : UnlockResult
         /** The app was locked meanwhile: nothing opened. */
         data object Interrupted : UnlockResult
-        /** There is no vault any more (a wipe meanwhile, say): nothing tried. Where the app goes next is the [status]'s. */
+        /** Recheck [status] if the vault disappeared before the attempt. */
         data object NoVault : UnlockResult
         /** The device key is gone or was invalidated for good: no vault on this device opens again. */
         data object KeyLost : UnlockResult
@@ -117,7 +108,6 @@ class Vault(
         data object Failed : UnlockResult
     }
 
-    /** The open session and the lock generation. */
     val sessions = Sessions()
 
     // Every read and write of the file, and every session's close
@@ -132,23 +122,15 @@ class Vault(
     // Setup, unlock and password changes, one at a time
     private val gate = VaultGate()
 
-    /**
-     * Where the app stands, after every session. It only reads: a wipe cut short, or one under way,
-     * reads as cleanup needed until [recover] finishes it.
-     */
+    /** A wipe in progress and an interrupted wipe both require cleanup until the marker clears. */
     fun status(): Status {
         if (store.wipePending()) return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
         return if (synchronized(fileLock) { store.exists() }) existingStatus()
             else deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
     }
 
-    /**
-     * At launch, from Retry cleanup and after a failed unlock: finishes a wipe cut short, and with
-     * no vault file deletes a key or app files that a setup or a wipe cut short left. No session is
-     * open at any of these (a new activity's launch follows the old one's pause, which ended it), and
-     * none lives without its file. Then the [status]. Holding the gate, so no setup makes its key in
-     * between.
-     */
+    // A missing file alone cannot prove the key is orphaned while a session is open.
+    // Hold the gate so cleanup cannot delete a new setup's key.
     suspend fun recover(): Status {
         val clean = gate.withLock {
             when {
@@ -163,8 +145,7 @@ class Vault(
     private fun existingStatus(): Status {
         // Only a successful read with a bad format or tag permits destructive recovery.
         return storageAttempt {
-            // Only version 3 is read: any other file is damaged, whatever key is there, and Start over
-            // restores from paper
+            // Only a v3 file can establish key loss. Other formats require recovery from paper.
             if (!commits.isVersion3()) return Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
             if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
@@ -177,17 +158,7 @@ class Vault(
         sessions.current() == null && existingStatus() == Status.Unsupported(UnsupportedReason.DAMAGED_VAULT) && wipe()
     }
 
-    /**
-     * First setup: a new device key, the stand-in wallet when duress is set, one credential prompt per
-     * password, then the file written once, with each password's slot in a random position, the
-     * stand-in in the duress slot and the unused slots random. A failure or a cancel at any step
-     * leaves no key and no file. On success the main vault's session opens, unless the app was locked
-     * since [generation].
-     *
-     * The passwords must differ; [decoy] and [duress] are optional. Setup never replaces a vault: with
-     * a vault file present it changes nothing and answers [SetupResult.Exists]. All three arrays are
-     * zeroed, whatever the outcome.
-     */
+    /** Setup never replaces a vault. A lock since [generation] prevents opening even after a successful write. */
     suspend fun setUp(main: CharArray, decoy: CharArray?, duress: CharArray?, generation: Long): SetupResult = try {
         setUpLocked(main, decoy, duress, generation)
     } finally {
@@ -247,7 +218,6 @@ class Vault(
                 if (i == 0) mainTag = derived.tag
             }
 
-            // Roles in random positions; every slot starts as random bytes
             val positions = (0 until VaultFile.SLOTS).shuffled(random)
             var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) })
             passwords.forEachIndexed { k, (role, _) ->
@@ -298,10 +268,8 @@ class Vault(
         if (!KeyDerivation.isEncodable(password)) return UnlockResult.Failed
         if (store.wipePending()) return wipeResult()
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
-        // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
-        // counted, and the user can try again. KeyLost is for a key that is gone
+        // Transient read errors must neither count a guess nor route to key loss.
         val state = storageAttempt {
-            // A file of another version reads as damaged, which the status then shows
             if (!commits.isVersion3()) return UnlockResult.Failed
             deviceKey.state()
         }.getOrElse { return UnlockResult.Failed }
@@ -363,10 +331,8 @@ class Vault(
             val slot = slotOf(Role.DURESS) ?: slotOf(Role.DECOY) ?: slotOf(Role.MAIN)
                 ?: return if (file.failures >= MAX_FAILURES) wipeResult() else UnlockResult.Wrong
             val role = roles[slot]!!
-            // Durable before anything opens, and a failed write opens nothing. The duress slot opens as
-            // a decoy's would, once the other slots are random bytes and the count zero; a decoy unlock
-            // puts the count back, a main one clears it. A lock meanwhile opens nothing, and the write
-            // stands
+            // Duress requires durable sibling destruction. A visible rename suffices for main and decoy counts.
+            // A concurrent lock blocks opening but leaves the write in place.
             val written = when (role) {
                 Role.DURESS -> destroySiblings(file, slot)
                 Role.DECOY -> updateFailures(file, before) != null
@@ -390,10 +356,7 @@ class Vault(
         return if (sessions.open(session, generation)) UnlockResult.Opened(session) else UnlockResult.Interrupted
     }
 
-    /**
-     * Destroys everything, each step tried even when one before it failed: the device key first,
-     * then the session, then the vault file and every other file of the app.
-     */
+    /** A failed step must not prevent the remaining cleanup attempts. */
     internal fun wipe(): Boolean {
         // Keep the marker through app-data cleanup so a restart retries even a partial wipe.
         var cancelled: CancellationException? = null
@@ -421,16 +384,8 @@ class Vault(
         deviceKey.state() == DeviceKey.State.ABSENT
     }.getOrDefault(false)
 
-    /**
-     * "Start over" on the lost-key screen: a [wipe], but only when a fresh look still finds the key
-     * lost. That is the [status] saying KeyLost (a vault file and no key), or, with the status at Ready,
-     * a key that refuses to start an operation as lost: the Keystore key keeps its alias when it is
-     * invalidated, so only an operation finds out. The operation is aborted at once, before any prompt.
-     * A key that starts one, or an error that may pass, wipes nothing: a vault that would open is
-     * never wiped from there.
-     *
-     * @return whether it wiped
-     */
+    // Recheck before erasing. An invalidated key can retain its alias, so probe it without a prompt.
+    // A working key or a transient failure must leave the vault intact.
     suspend fun startOver(): Boolean = gate.withLock {
         if (store.wipePending()) return wipe()
         val lost = when (status()) {
@@ -457,10 +412,7 @@ class Vault(
         commits.reserve(current, expected, count)
     }
 
-    /**
-     * The duress write, on the file the guess was reserved in. RENAMED is not enough: a power cut could
-     * bring the old file back after the session has shown.
-     */
+    // A power cut after rename alone could restore the other slots after showing the duress session.
     private fun destroySiblings(expected: VaultFile, slot: Int): Boolean = synchronized(fileLock) {
         val current = commits.current()?.takeIf { it.sameHeader(expected) } ?: return false
         commits.replace(Duress.destroySiblings(current, slot, random)) == VaultStore.Commit.DURABLE

@@ -33,10 +33,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/**
- * The vault on the JVM: the device key is an in-memory HMAC key and the credential prompt answers
- * as told.
- */
 class VaultTest {
 
     @get:Rule
@@ -48,8 +44,6 @@ class VaultTest {
     fun setUp() {
         t = TestVault(tmp.newFolder())
     }
-
-    // ---- helpers ------------------------------------------------------------------------------
 
     private fun setup(main: String = MAIN, decoy: String? = null, duress: String? = null): SetupResult =
         runBlocking { t.vault.setUp(main, decoy, duress, t.sessions.generation()) }
@@ -74,8 +68,6 @@ class VaultTest {
     }
 
     private fun nameIn(session: VaultSession) = session.metadata()?.name
-
-    // ---- 1. file shape ------------------------------------------------------------------------
 
     @Test
     fun `the file has one size whatever is set up and after every operation`() {
@@ -105,8 +97,6 @@ class VaultTest {
         assertEquals(600_000, Vault.PBKDF2_ITERATIONS)
         assertEquals(10, Vault.MAX_FAILURES)
     }
-
-    // ---- 2. unlock matrix ---------------------------------------------------------------------
 
     @Test
     fun `every attempt costs one PBKDF2, one key operation and three slot trials`() {
@@ -168,8 +158,6 @@ class VaultTest {
         assertEquals(SetupResult.Failed, setup(MAIN, DECOY, DECOY))
         assertFalse(t.file.exists())
     }
-
-    // ---- 3. the counter -----------------------------------------------------------------------
 
     @Test
     fun `a wrong password counts, a decoy unlock keeps the count, a main unlock clears it`() {
@@ -405,8 +393,6 @@ class VaultTest {
         }
     }
 
-    // ---- 4. a decoy session's Change Password is no oracle -------------------------------------
-
     @Test
     fun `a decoy session may take the main password, which then opens the decoy`() {
         threeVaults()
@@ -457,8 +443,6 @@ class VaultTest {
         assertEquals(1, t.standInsMade)
     }
 
-    // ---- 5. a main session refuses another vault's password ---------------------------------------
-
     @Test
     fun `the main password can't become the decoy or duress password`() {
         threeVaults()
@@ -505,8 +489,6 @@ class VaultTest {
         assertEquals("main", nameIn(opened("test-new-pass-1")))
     }
 
-    // ---- 6. decoy unlocks don't buy guesses ------------------------------------------------
-
     @Test
     fun `wrong passwords around decoy unlocks wipe at the tenth wrong one overall`() {
         threeVaults()
@@ -520,8 +502,6 @@ class VaultTest {
         assertEquals(Vault.MAX_FAILURES - 1, t.failures())
         assertEquals(UnlockResult.Wiped, unlock(WRONG))
     }
-
-    // ---- 7. no write after the lock, and only into the session's own slot --------------------
 
     @Test
     fun `after close every write fails and the file is unchanged`() {
@@ -557,7 +537,6 @@ class VaultTest {
             val now = nameIn(opened(MAIN))
             // The result matches the file: a write that reports false changed nothing
             assertEquals(if (wrote) name else "main", now)
-            // put the name back for the next round
             assertTrue(t.sessions.current()!!.updateMetadata(wallet("main").metadata))
             lock()
         }
@@ -588,8 +567,6 @@ class VaultTest {
         assertTrue(s.saveWallet(wallet("two")))
     }
 
-    // ---- 8. U10b-1: a session has no role -------------------------------------------------------
-
     @Test
     fun `a session exposes no role`() {
         val words = listOf("role", "decoy", "duress", "main", "slot", "index")
@@ -598,12 +575,9 @@ class VaultTest {
         for (method in VaultSession::class.java.methods) {
             assertFalse(method.name, method.returnType.simpleName == "Role")
         }
-        // Nor does what an unlock returns
         val opened = UnlockResult.Opened::class.java.methods.map { it.name }
         assertFalse(opened.any { n -> words.any { n.lowercase().contains(it) } })
     }
-
-    // ---- 9. key lost ---------------------------------------------------------------------
 
     @Test
     fun `a file without its key is lost for good, and nothing is counted`() {
@@ -702,8 +676,7 @@ class VaultTest {
         val scope = Scope(loop)
         var result: SetupResult? = null
         var first = true
-        // Recover deletes the leftover key and reads its state. A setup starting in between would make
-        // its key, and lose it, unless it has to wait for recover
+        // Without the gate, cleanup could delete the new setup's key.
         t.key.onState = {
             if (first) {
                 first = false
@@ -744,8 +717,6 @@ class VaultTest {
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
         assertEquals(1, t.appWipes)
     }
-
-    // ---- 10. wipe ----------------------------------------------------------------------------
 
     @Test
     fun `cleanup failure has a retry state`() {
@@ -872,8 +843,6 @@ class VaultTest {
         }
     }
 
-    // ---- 11. setup refusals -----------------------------------------------------------------------
-
     @Test
     fun `setup refuses without StrongBox or a screen lock and leaves nothing`() {
         for ((why, reason) in listOf(
@@ -926,8 +895,6 @@ class VaultTest {
         }
     }
 
-    // ---- 12. prompt outcomes --------------------------------------------------------------------
-
     @Test
     fun `a cancelled, locked-out or failed prompt counts nothing and opens nothing`() {
         threeVaults()
@@ -948,12 +915,7 @@ class VaultTest {
         }
     }
 
-    /**
-     * An unlock cancelled once PBKDF2 has made its output, or while it still runs: at the prompt,
-     * after PBKDF2 has ended; at the prompt, while it runs; and as the prompt confirms, while it
-     * runs. Each ends only once PBKDF2 has, or the output made after it would stay in memory
-     * unzeroed; its output is zeroed, nothing is counted, and the gate is let go.
-     */
+    // Cancellation must wait for PBKDF2 or its output could escape zeroing.
     @Test
     fun `an unlock cancelled at or after its prompt ends only once PBKDF2 has, and leaves no output behind`() {
         for (leg in listOf("at the prompt, PBKDF2 done", "at the prompt, PBKDF2 running", "as the prompt confirms, PBKDF2 running")) {
@@ -1023,8 +985,6 @@ class VaultTest {
         t.pbkdf2Outputs.forEachIndexed { i, out -> assertTrue("output $i", out.all { it == 0.toByte() }) }
     }
 
-    // ---- 13. generation ---------------------------------------------------------------------
-
     @Test
     fun `a lock during the unlock opens nothing, and a main or decoy match still writes the count`() {
         threeVaults()
@@ -1050,8 +1010,6 @@ class VaultTest {
         assertEquals(Status.Ready, t.vault.status())
         opened(DECOY)
     }
-
-    // ---- 14. payload bound ------------------------------------------------------------------
 
     /** The largest record the screens allow: 100 accounts, and a name of 25 characters JSON escapes to 6 bytes each. */
     private fun largestWallet(): StoredWallet {
@@ -1097,8 +1055,6 @@ class VaultTest {
         assertEquals(fits, opened(MAIN).metadata()!!.name.length)
     }
 
-    // ---- 15. slot binding ---------------------------------------------------------------------
-
     @Test
     fun `a slot moved to another position or a file with another salt does not open`() {
         setup(MAIN)
@@ -1125,14 +1081,12 @@ class VaultTest {
         assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
     }
 
-    /** The key is chosen from a header byte read before the header's tag is checked. */
     @Test
     fun `a file of another version reads as damaged, whatever key is there, and Start over erases it`() {
         threeVaults()
         val v3 = t.bytes()
         val keys = t.key.aliasSet
-        // Version 1, untagged on the first single key and tagged once a counter key came; and 0x83,
-        // which interim test builds wrote under a second key
+        // Cover both tagged and untagged v1 files and the alternate version byte.
         for ((version, bytes) in listOf(1 to v3.copyOf(VaultFile.FILE_SIZE), 1 to v3, 0x83 to v3)) {
             t.file.writeBytes(bytes.copyOf().also { it[4] = version.toByte() })
             assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
@@ -1143,7 +1097,6 @@ class VaultTest {
             assertTrue(t.file.exists())
             assertEquals(keys, t.key.aliasSet)
         }
-        // A device whose key has another name (a version-1 vault's) has none of this app's: damaged still
         t.key.lose()
         assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
         assertTrue(runBlocking { t.vault.startOverDamaged() })

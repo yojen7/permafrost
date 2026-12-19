@@ -23,8 +23,6 @@ class Bip39SeedTest {
 
     private fun wordsOf(indexes: IntArray) = indexes.map { list[it] }
 
-    // ---- the published vectors ---------------------------------------------------------------------
-
     @Test
     fun `the vectors' entropy gives their words, and their words their entropy`() {
         assertEquals(24, Bip39Vectors.english.size)
@@ -40,8 +38,6 @@ class Bip39SeedTest {
             assertArrayEquals(v.mnemonic, v.seed, Bip39Seed.seed(v.entropy, Bip39Vectors.PASSPHRASE.toCharArray()))
         }
     }
-
-    // ---- round trips -----------------------------------------------------------------------------
 
     @Test
     fun `entropy to words and back, for every size, as MnemonicCode has it`() {
@@ -116,8 +112,6 @@ class Bip39SeedTest {
         }
     }
 
-    // ---- refusals --------------------------------------------------------------------------------
-
     @Test
     fun `a wrong checksum is refused, every wrong last word of every 12 and 24 word vector`() {
         for (v in Bip39Vectors.english.filter { it.words.size == 12 || it.words.size == 24 }) {
@@ -143,8 +137,6 @@ class Bip39SeedTest {
         }
     }
 
-    // ---- words -----------------------------------------------------------------------------------
-
     @Test
     fun `indexOf finds every listed word and nothing else`() {
         for ((i, w) in list.withIndex()) assertEquals(w, i, Bip39Seed.indexOf(w.toCharArray()))
@@ -153,9 +145,7 @@ class Bip39SeedTest {
         }
     }
 
-    // ---- the last word ---------------------------------------------------------------------------
-
-    /** What Calculate last word computed before: every listed word that io.github.yojen7.permafrost.btc.LegacyMnemonicCode.validate accepts last. */
+    /** Independent BIP-39 check of every candidate in wordlist order. */
     private fun referenceLastWords(first: List<String>): List<String> =
         list.filter { runCatching { io.github.yojen7.permafrost.btc.LegacyMnemonicCode.validate(first + it, list) }.isSuccess }
 

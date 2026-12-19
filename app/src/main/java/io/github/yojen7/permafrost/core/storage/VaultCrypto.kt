@@ -21,8 +21,6 @@ internal enum class Role(val code: Byte) {
 }
 
 /**
- * The derivations and the slot format below [Vault]:
- *
  * ```
  * stretched ──HKDF("permafrost/slot/v1")──▶ slot key    (seals the vault's slot)
  * pre       ──HKDF("permafrost/check/v1")─▶ check tag   (re-checks a typed password in a session)
@@ -38,20 +36,18 @@ internal object VaultCrypto {
 
     fun checkTag(pre: ByteArray): ByteArray = KeyDerivation.hkdfSha256(pre, CHECK_INFO)
 
-    /** IV, ciphertext and tag of [payload], exactly [VaultFile.SLOT_SIZE] bytes. */
     fun seal(slotKey: ByteArray, aad: ByteArray, payload: ByteArray): ByteArray {
         require(payload.size == VaultFile.PAYLOAD_SIZE)
         return KeyDerivation.encryptAesGcm(payload, slotKey, aad)
     }
 
-    /** The payload of [slot] under [slotKey], or null when the key, the AAD or the bytes don't match. */
+    /** Only an authentication mismatch is a miss. Provider failures must propagate. */
     fun open(slotKey: ByteArray, aad: ByteArray, slot: ByteArray): ByteArray? = try {
         KeyDerivation.decryptAesGcm(slot, slotKey, aad)
     } catch (e: AEADBadTagException) {
         null
     }
 
-    /** Role, body length, body and zero padding; null when [body] does not fit. */
     fun payload(role: Role, body: ByteArray): ByteArray? {
         if (body.size > MAX_BODY) return null
         return ByteBuffer.allocate(VaultFile.PAYLOAD_SIZE).apply {
@@ -61,7 +57,6 @@ internal object VaultCrypto {
         }.array()
     }
 
-    /** The role and body of an opened payload, or null when it is not one this app writes. */
     fun parsePayload(payload: ByteArray): Pair<Role, ByteArray>? {
         if (payload.size != VaultFile.PAYLOAD_SIZE) return null
         val buf = ByteBuffer.wrap(payload)
@@ -78,7 +73,6 @@ internal object VaultCrypto {
     internal fun isEntropySize(size: Int): Boolean = size in 16..32 step 4
 
     /**
-     * The body of a vault: empty for a vault without a wallet, else
      * ```
      * version 0x02 (1) | entropy size n (1) | entropy (n) | metadata, UTF-8 JSON (to the end)
      * ```
@@ -96,18 +90,13 @@ internal object VaultCrypto {
         }
     }
 
-    /** The entropy size of a body this app reads, or null (empty, wrong version, bad size, or no metadata). */
     internal fun entropySize(body: ByteArray): Int? {
         if (body.size < 2 || body[0] != BODY_VERSION) return null
         val n = body[1].toInt()
         return n.takeIf { isEntropySize(it) && body.size > 2 + it }
     }
 
-    /**
-     * The wallet's metadata in [body], or null for an empty vault and for a body that does not read
-     * (a record this app no longer accepts). The session still counts the second as a wallet. Only
-     * the metadata's bytes are decoded as text.
-     */
+    /** Unreadable nonempty bodies still occupy their slot. Decode only metadata as text. */
     fun metadata(body: ByteArray): WalletMetadata? {
         val n = entropySize(body) ?: return null
         return try {

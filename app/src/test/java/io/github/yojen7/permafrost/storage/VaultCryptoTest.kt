@@ -10,11 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * The slot format under the vault. The HKDF vectors were computed with an independent HKDF-SHA256
- * (zero salt, one expand round with info || 0x01), the same that pins "wallet-encryption" in
- * KeyDerivationTest: a vault written by one build must open in the next.
- */
+/** Independent HKDF-SHA256 vectors (zero salt, one expand round) guard vault compatibility. */
 class VaultCryptoTest {
     private fun hex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     private val ikm = ByteArray(32) { it.toByte() }
@@ -100,7 +96,6 @@ class VaultCryptoTest {
         assertArrayEquals(bytes, back.toBytes())
         assertNull(VaultFile.parse(bytes.copyOf(bytes.size - 1)))
         assertNull(VaultFile.parse(bytes.copyOf().also { it[0] = 'X'.code.toByte() }))
-        // Version 3 only, whatever else the byte says
         for (v in listOf(1, 2, 0x81, 0x83, 0x43)) assertNull("$v", VaultFile.parse(bytes.copyOf().also { it[4] = v.toByte() }))
         // The counter is not covered by the slots' AAD; the index and the salt are
         assertArrayEquals(f.aad(1), f.withFailures(7).aad(1))

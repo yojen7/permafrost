@@ -27,20 +27,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/**
- * The JVM stand-in for the secure element: HMAC-SHA256 keys in memory, the credential key and the
- * counter key, under the names KeystoreHmacKey gives them. Its state can be set, and it counts what
- * is done with it.
- */
+/** In-memory HMAC keys with the same alias deletion path as the device. */
 class FakeDeviceKey : DeviceKey {
-    /** The credential key. */
     val keys = mutableMapOf<String, ByteArray>()
     val key get() = keys[KEY]
 
-    /** The keystore aliases this fake holds, named as KeystoreHmacKey names them. */
     val aliasSet: Set<String> get() = keys.keys.toSet()
 
-    /** Fixed keys, for golden vectors: the credential key [key] and [counterKey]. */
+    /** Fixed keys for golden vectors. */
     fun install(key: ByteArray, counterKey: ByteArray) {
         keys[KEY] = key.copyOf()
         keys[COUNTER] = counterKey.copyOf()
@@ -69,14 +63,9 @@ class FakeDeviceKey : DeviceKey {
     var failDelete = false
     var deleteEntry: (String) -> Unit = { keys.remove(it)?.fill(0) }
 
-    /**
-     * Invalidated the way the Keystore key is: its alias stays, so [state] says PRESENT, and only
-     * [begin] finds out (Mac.init throws KeyPermanentlyInvalidatedException). [invalidated] is the
-     * form the interface allows but the real key never reports.
-     */
+    /** A permanently invalidated key can keep its alias and fail only at [begin]. */
     var invalidatedAtBegin = false
 
-    /** state() and begin() throw what may pass (the Keystore not answering, say). */
     var failState = false
     var failBegin = false
 
@@ -86,13 +75,10 @@ class FakeDeviceKey : DeviceKey {
     var creates = 0
     var deletes = 0
 
-    /** Runs inside finish, before the result is computed. */
     var onFinish: (() -> Unit)? = null
 
-    /** Runs inside delete, before the key goes. */
     var onDelete: (() -> Unit)? = null
 
-    /** Runs inside state, before it answers. */
     var onState: (() -> Unit)? = null
 
     override fun unavailable() = unavailable
@@ -149,13 +135,11 @@ class FakeDeviceKey : DeviceKey {
     }
 }
 
-/** The credential prompt, answering as told. */
 class FakePrompt : CredentialPrompt {
     val answers = ArrayDeque<CredentialPrompt.Result>()
     val subtitles = mutableListOf<String?>()
     var shown = 0
 
-    /** Runs while the prompt "shows". */
     var during: (() -> Unit)? = null
 
     override suspend fun confirm(crypto: BiometricPrompt.CryptoObject?, subtitle: String?): CredentialPrompt.Result {
@@ -166,7 +150,6 @@ class FakePrompt : CredentialPrompt {
     }
 }
 
-/** A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. */
 class TestVault(val dir: File, val iterations: Int = 1000) {
     val key = FakeDeviceKey()
     val prompt = FakePrompt()
@@ -193,7 +176,6 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     var failAppWipe = false
     var standInsMade = 0
 
-    /** Runs as setup builds the duress stand-in wallet. */
     var onStandIn: (() -> Unit)? = null
     val file = File(dir, "vault")
 
@@ -257,10 +239,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
         return (0 until VaultFile.SLOTS).firstOrNull { VaultCrypto.open(slotKey, f.aad(it), f.slot(it)) != null }
     }
 
-    /**
-     * Seals [body] into the slot [password] opens, as the main vault's: how a body this app no longer
-     * writes (a v1 JSON record, say) is put in a vault for the tests.
-     */
+    /** Inject records the app cannot write, including legacy JSON. */
     fun writeBody(password: String, body: ByteArray) {
         val f = VaultFile.decode(bytes(), key)!!
         val index = slotOf(password)!!
@@ -279,8 +258,7 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     }
 }
 
-// The vault takes passwords as CharArrays it zeroes; the tests name them as Strings and hand over a
-// fresh copy each time
+// Every password call consumes and zeroes its own copy.
 suspend fun Vault.setUp(main: String, decoy: String?, duress: String?, generation: Long): Vault.SetupResult =
     setUp(main.toCharArray(), decoy?.toCharArray(), duress?.toCharArray(), generation)
 
@@ -305,10 +283,6 @@ fun wallet(name: String, id: String = "id-$name"): StoredWallet = StoredWallet(
     )
 )
 
-/**
- * A session in memory holding [stored], or nothing: it reads while open and saves nothing. A test
- * that needs more overrides it.
- */
 open class FakeSession(@Volatile var stored: StoredWallet? = null) : VaultSession {
     @Volatile var open = true
     override val isOpen get() = open
@@ -327,9 +301,7 @@ open class FakeSession(@Volatile var stored: StoredWallet? = null) : VaultSessio
 
 /** A [FakeSession] holding [stored] whose read can be the last thing before a lock (MainActivity.onPause). */
 class LockingSession(private val sessions: Sessions, stored: StoredWallet) : FakeSession(stored) {
-    /** Locks right after the key is read. */
     var lockAfterRead = false
-    /** Locks right after the wallet list (the metadata) is read. */
     var lockAfterList = false
     override fun metadata(): WalletMetadata? = super.metadata().also {
         if (lockAfterList) {

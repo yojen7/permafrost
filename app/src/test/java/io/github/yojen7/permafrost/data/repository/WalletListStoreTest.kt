@@ -9,10 +9,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * The observable wallet list: every mutation publishes a fresh snapshot through `wallets`, keeps
- * display order, and stays atomic when several threads write at once.
- */
 class WalletListStoreTest {
 
     private val store = WalletListStore()

@@ -16,10 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * Direct tests of [SystemCredentialPrompt]'s showing-prompt lifecycle (task 2 L2): a late callback
- * for a cancelled prompt must not clear a newer prompt's [detach] handler.
- */
+// A late callback must never clear a newer prompt's detach handler.
 class SystemCredentialPromptTest {
 
     @get:Rule
@@ -95,7 +92,6 @@ class SystemCredentialPromptTest {
         main.runUntilIdle()
         assertTrue(SystemCredentialPrompt.hasShowing)
 
-        // Prompt A's job is cancelled before the system's error callback arrives
         scopeA.cancel()
         assertEquals(1, signalACancelled)
         assertFalse("cancel handler cleared A's endShowing", SystemCredentialPrompt.hasShowing)
@@ -103,7 +99,6 @@ class SystemCredentialPromptTest {
         caller.runUntilIdle()
         assertEquals("cancelled", resultA)
 
-        // Prompt B starts on the main thread
         var signalBCancelled = 0
         var resultB: CredentialPrompt.Result? = null
         val scopeB = Scope(caller)
@@ -115,11 +110,9 @@ class SystemCredentialPromptTest {
         main.runUntilIdle()
         assertTrue(SystemCredentialPrompt.hasShowing)
 
-        // Prompt A's late onAuthenticationError arrives after B is showing
         endA!!.invoke(CredentialPrompt.Result.CANCELLED)
         assertTrue("B's endShowing survived A's late callback", SystemCredentialPrompt.hasShowing)
 
-        // onPause calls detach: B must be cancelled synchronously before detach returns
         SystemCredentialPrompt.detach(activity)
         assertEquals("B's signal cancelled synchronously in detach", 1, signalBCancelled)
         assertFalse(SystemCredentialPrompt.hasShowing)

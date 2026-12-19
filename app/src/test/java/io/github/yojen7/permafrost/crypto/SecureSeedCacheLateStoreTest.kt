@@ -8,11 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * A session passphrase is turned into a seed (BIP-39, 2048 rounds) before it is kept for the
- * session, and the session can end meanwhile: the lock clears the cache. A seed stored after that
- * clear would let the passphrase wallet open in the next session without the passphrase.
- */
+// A BIP-39 derivation that outlives a lock must never unlock the next session without its passphrase.
 class SecureSeedCacheLateStoreTest {
 
     private val cache = SecureSeedCache()

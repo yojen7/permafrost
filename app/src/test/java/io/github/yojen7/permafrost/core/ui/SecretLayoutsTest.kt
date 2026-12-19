@@ -8,17 +8,12 @@ import java.nio.file.Files
 import java.nio.file.Paths
 import javax.xml.parsers.DocumentBuilderFactory
 
-/**
- * Screens that take a password or seed words keep their contents from accessibility services that
- * aren't accessibility tools: every SecureEditText in a layout file, and every view in [secretViews],
- * has itself or an ancestor marked `android:accessibilityDataSensitive="yes"`.
- */
+/** Keep password and seed data from accessibility services that are not accessibility tools. */
 class SecretLayoutsTest {
 
     private val layouts = Paths.get("src/main/res/layout")
     private val attr = "android:accessibilityDataSensitive"
 
-    /** Views that show what a seed is made of: the backup check's word count, checksum message and result. */
     private val secretViews = setOf("@+id/backup_check_word_count", "@+id/backup_check_invalid", "@+id/backup_check_result")
 
     private fun sensitive(e: Element): Boolean {

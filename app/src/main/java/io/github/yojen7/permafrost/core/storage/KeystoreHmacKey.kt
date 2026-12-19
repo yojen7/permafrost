@@ -12,19 +12,14 @@ import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 
-/**
- * Android Keystore plumbing for the device key: an HMAC-SHA256 key whose every operation needs the
- * device credential, and only while the device is unlocked. Where the key is placed is up to the
- * caller's [KeyGenParameterSpec.Builder]; [StrongBoxDeviceKey] asks for StrongBox and checks it got it.
- */
+/** Every credential key operation requires an unlocked device and fresh credential confirmation. */
 internal object KeystoreHmacKey {
     private const val KEY = "permafrost.device.v3.a"
-    // Names of earlier keys: never made or used now, only deleted
+    // Retired aliases are deletion targets only.
     private val OLD = listOf("permafrost.device.v1", "permafrost.device.v2", "permafrost.device.v3.b")
     private const val COUNTER = "permafrost.counter.v2"
     private const val KEYSTORE = "AndroidKeyStore"
 
-    /** The credential key and the counter key, every earlier key deleted first. */
     fun create(strongBox: Boolean) {
         delete()
         try {
@@ -64,7 +59,7 @@ internal object KeystoreHmacKey {
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
-    /** Present or absent. An invalidated key shows up only when [begin] uses it. */
+    /** An invalidated key can still appear present until [begin]. */
     fun state(): DeviceKey.State =
         if (keyStore().containsAlias(KEY)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
 
@@ -113,20 +108,14 @@ internal object KeystoreHmacKey {
                 throw DeviceKeyException("The device key refused the operation", e)
             }
 
-            // Resetting the Mac aborts its Keystore operation, which frees the slot in the secure
-            // element without waiting for the object to be collected
+            // Release the secure element slot without waiting for garbage collection.
             override fun abort() {
                 runCatching { mac.reset() }
             }
         }
     }
 
-    /**
-     * What an error of the Keystore means for the vault. Only a key the platform invalidated for good
-     * ([KeyPermanentlyInvalidatedException], thrown itself or as a cause) is lost: [KeyLostException].
-     * Anything else (the Keystore busy or not answering, the device locked) may pass, and must never
-     * lead to "Start over": [DeviceKeyException].
-     */
+    // Only permanent invalidation warrants Start over. A busy store or locked device can recover.
     internal fun failure(e: Exception, message: String): Exception {
         val invalidated = generateSequence<Throwable>(e) { it.cause?.takeIf { c -> c !== it } }
             .take(8).any { it is KeyPermanentlyInvalidatedException }

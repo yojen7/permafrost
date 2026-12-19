@@ -16,18 +16,12 @@ import kotlin.concurrent.thread
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 
-/**
- * The runtime's dispatch, cancellation, exceptions and delay, each against the kotlinx 1.11.0
- * behaviour the app relies on.
- */
 class RuntimeTest {
 
     @get:Rule
     val crashes = CrashRule()
 
     private val log = Collections.synchronizedList(ArrayList<String>())
-
-    // ---- dispatch and launch -----------------------------------------------------------------
 
     @Test
     fun `an immediate launch on its own thread runs the body before launch returns, a posted one after`() {
@@ -45,7 +39,6 @@ class RuntimeTest {
 
     @Test
     fun `a launch that switches to another dispatcher has suspended when launch returns`() {
-        // LastWordScreen: work = scope.launch { withContext(Default) { ... }; work = null }
         val loop = TestLoop(immediate = true)
         val other = TestLoop()
         var work: Job? = null
@@ -102,7 +95,6 @@ class RuntimeTest {
         val job = scope.launch { log += "ran" }
         assertTrue(job.isActive)
         job.cancel()
-        // Before its coroutine has run at all
         assertFalse(job.isActive)
         loop.runUntilIdle()
         assertTrue("a job cancelled before it starts never runs", log.isEmpty())
@@ -120,8 +112,6 @@ class RuntimeTest {
         assertFalse(done.isActive)
         assertTrue(scope.job.isActive)
     }
-
-    // ---- cancellation ------------------------------------------------------------------------
 
     @Test
     fun `the cancel handler runs once, on the cancelling thread, before cancel returns, and a later resume is ignored`() {
@@ -197,7 +187,6 @@ class RuntimeTest {
         loop.runUntilIdle()
         assertEquals("cancelled", got)
 
-        // The same for a value given to a suspended coroutine
         val shot = OneShot<Int>()
         var taken: Any? = null
         val waiter = Scope(loop).launch {
@@ -349,8 +338,6 @@ class RuntimeTest {
         }
     }
 
-    // ---- exceptions --------------------------------------------------------------------------
-
     @Test
     fun `a failing coroutine reaches the failure handler once, and its siblings and scope go on`() {
         val loop = TestLoop()
@@ -427,8 +414,6 @@ class RuntimeTest {
         assertTrue(caught is java.util.concurrent.CancellationException)
     }
 
-    // ---- delay -------------------------------------------------------------------------------
-
     @Test
     fun `delay resumes when its time comes, and a cancel takes its timer back at once`() {
         val loop = TestLoop()
@@ -460,7 +445,6 @@ class RuntimeTest {
         loop2.advanceBy(100)
         assertEquals(1, log.size)
 
-        // No time at all: no suspension, as kotlinx's
         log.clear()
         Scope(TestLoop(immediate = true)).launch {
             delay(0)
@@ -483,8 +467,6 @@ class RuntimeTest {
         assertTrue(System.nanoTime() - started >= TimeUnit.MILLISECONDS.toNanos(50))
         assertTrue(thread!!.startsWith("pf-bg-"))
     }
-
-    // ---- trampoline cleanup and Main dispatcher -----------------------------------------------
 
     @Test
     fun `a throw inside Trampoline removes the thread queue so the next step still runs`() {
@@ -513,16 +495,13 @@ class RuntimeTest {
         val immediate = makeMain(immediate = true)
         val nonImmediate = makeMain(immediate = false)
 
-        // On main thread: immediate needs no dispatch, non-immediate always does
         assertFalse(immediate.isDispatchNeeded())
         assertTrue(nonImmediate.isDispatchNeeded())
 
-        // Off main thread: even immediate needs dispatch
         var offThreadImmediate: Boolean? = null
         thread(name = "other") { offThreadImmediate = immediate.isDispatchNeeded() }.join()
         assertEquals(true, offThreadImmediate)
 
-        // Immediate and posted launches, and a launch inside a running one, on Main
         Scope(immediate).launch {
             log += "outer"
             Scope(immediate).launch { log += "inner" }
@@ -617,12 +596,10 @@ class RuntimeTest {
         val failures = ArrayList<Throwable>()
         val scope = Scope(loop) { failures += it }
 
-        // Normal completion
         var normalEnds = 0
         scope.launch(onEnd = { normalEnds++ }) { log += "normal" }
         assertEquals(1, normalEnds)
 
-        // Uncaught exception
         var failEnds = 0
         scope.launch(onEnd = { failEnds++ }) { throw IllegalStateException("boom") }
         assertEquals(1, failEnds)
@@ -648,7 +625,6 @@ class RuntimeTest {
         assertFalse("block never ran", queuedCancelledRan)
         assertEquals("onEnd still ran once", 1, queuedCancelledEnds)
 
-        // Already-cancelled scope
         var lateEnds = 0
         var lateRan = false
         scope.launch(onEnd = { lateEnds++ }) { lateRan = true }
