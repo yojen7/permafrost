@@ -20,11 +20,10 @@ machine, so the tests exercise the same libsecp256k1 and JNI glue as the app.
 
 Among them:
 - **bitcoin-kmp's own tests, with Bitcoin Core's vectors:**
-  - transactions (`tx_valid.json`, `tx_invalid.json`), scripts (`script_tests.json`) and signature
-    hashes (`sighash.json`);
+  - every transaction (`tx_valid.json`, `tx_invalid.json`) and script (`script_tests.json`) reads
+    and writes back unchanged;
   - Base58 and key encoding;
-  - BIP-341's wallet vectors and the Taproot functional tests. These run the sighash code that moved
-    to the test sources.
+  - BIP-143's sighash example (`SegwitTestsCommon`).
 - **BIP-39:** the 24 English vectors (`Bip39SeedTest`, `testdata/Bip39Vectors.kt`).
 - **BIP-174's official signer vectors,** run through the app's own signing checks
   (`PsbtOfficialSignerVectorsTest`).

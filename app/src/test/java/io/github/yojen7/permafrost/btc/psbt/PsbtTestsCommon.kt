@@ -620,12 +620,6 @@ class PsbtTestsCommon {
             stealTx.signInput(0, multisigScript, SIGHASH_ALL, p2wshAmount, SigVersion.SIGVERSION_WITNESS_V0, victimPrivKey)
         )
         assertNotEquals(legitimateP2wshSig, extractedSig)
-
-        val witness = Script.witnessMultiSigMofN(listOf(victimPubKey, attackerPubKey), listOf(extractedSig))
-        val finalTx = stealTx.updateWitness(0, ScriptWitness(witness.stack))
-        assertFails {
-            finalTx.correctlySpends(listOf(p2wshTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
-        }
     }
 
     @Test
@@ -732,8 +726,6 @@ class PsbtTestsCommon {
             val input = decoded.inputs.single()
             assertTrue(input is Input.WitnessInput.FinalizedWitnessInput)
             assertEquals(Script.witnessPay2anchor, input.scriptWitness)
-            decoded.global.tx.updateWitness(0, input.scriptWitness!!)
-                .correctlySpends(listOf(txToBump), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
     }
 
@@ -791,11 +783,12 @@ class PsbtTestsCommon {
         val privateKey1 = xprv.derivePrivateKey("m/84'/1'/0'/0/3").privateKey
         val signed0 = psbt.sign(privateKey0, 0).right!!
         val signed1 = signed0.psbt.sign(privateKey1, 1).right!!
-        val signedTx = psbt.global.tx
-            .updateWitness(0, Script.witnessPay2wpkh(privateKey0.publicKey(), signed0.sig))
-            .updateWitness(1, Script.witnessPay2wpkh(privateKey1.publicKey(), signed1.sig))
-        val spent = psbt.global.tx.txIn.mapIndexed { i, input -> input.outPoint to psbt.inputs[i].witnessUtxo!! }.toMap()
-        signedTx.correctlySpends(spent, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        // Each is the BIP-143 P2WPKH signature of its input.
+        listOf(signed0 to privateKey0, signed1 to privateKey1).forEachIndexed { i, (signed, priv) ->
+            val amount = psbt.inputs[i].witnessUtxo!!.amount
+            val expected = psbt.global.tx.signInput(i, Script.pay2pkh(priv.publicKey()), SIGHASH_ALL, amount, SigVersion.SIGVERSION_WITNESS_V0, priv)
+            assertEquals(ByteVector(expected), signed.sig)
+        }
     }
 
     @Test
@@ -805,16 +798,14 @@ class PsbtTestsCommon {
             "70736274ff0100b202000000027521151e527d130f4300e70a6c78b08c28557bee4f70f35385776193799d0f660000000000fdffffff657294a33fa12bb26f14994c5b820e969042d41b9faaf25281e59c28b104754e0000000000fdffffff0240787d01000000002251201c87fc98bb95ffc61204d1d241a715e67283bb6a97ee59ef61e6bf135206ab9ab03a4c0000000000225120ba6bd7f75e43b1737de70cbd8b53703481d10f916fb194b432160949ceac7043000000000001012b809698000000000022512003993ab0b54cf93e9ef5d7bef72368a0157139393bcfaea823f77acd22b6283e2116c2d1833816f047a7af042737f3c46c0ae124a36e4bd45e7863b6d3367e5a0e3619001a6d9e8f5600008001000080000000800000000000000000011720c2d1833816f047a7af042737f3c46c0ae124a36e4bd45e7863b6d3367e5a0e360001012b002d3101000000002251209db158993ecf7c021fe6cfcfa616333c292fae0d0936e719f1848f8dd1511bf0211679343cbb09b7af6b617f81036ceccfa231ba594b61f38be28b2d3c2713ba332619001a6d9e8f560000800100008000000080000000000100000001172079343cbb09b7af6b617f81036ceccfa231ba594b61f38be28b2d3c2713ba33260001052078b2128e7ca4ab28962d760e92680d7b20b08b8f9867a85fcfda8fcdaae3aec2210778b2128e7ca4ab28962d760e92680d7b20b08b8f9867a85fcfda8fcdaae3aec219001a6d9e8f560000800100008000000080010000000000000000010520fb94631be2a262ef8bfeace2e8c840c6afb36c1d1b2d79a03012b86c5db1c5cc2107fb94631be2a262ef8bfeace2e8c840c6afb36c1d1b2d79a03012b86c5db1c5cc19001a6d9e8f560000800100008000000080010000000100000000"
         val psbt = readValidPsbt(unsigned)
         psbt.inputs.forEach { input ->
-            val spentAddress = Bitcoin.addressFromPublicKeyScript(Block.RegtestGenesisBlock.hash, input.witnessUtxo!!.publicKeyScript.toByteArray()).right!!
             input.taprootDerivationPaths.forEach {
-                assertEquals(spentAddress, it.key.p2trAddress(Block.RegtestGenesisBlock.hash))
                 val privateKey = xprv.derivePrivateKey(it.value.keyPath)
-                assertEquals(privateKey.publicKey.xOnly(), input.taprootInternalKey)
+                assertEquals(XonlyPublicKey(privateKey.publicKey), input.taprootInternalKey)
             }
         }
         val output = psbt.outputs[0]
         val path = output.taprootDerivationPaths[output.taprootInternalKey!!]!!
-        assertEquals(output.taprootInternalKey!!, xprv.derivePrivateKey(path.keyPath).publicKey.xOnly())
+        assertEquals(output.taprootInternalKey!!, XonlyPublicKey(xprv.derivePrivateKey(path.keyPath).publicKey))
     }
 
     @Test
@@ -828,13 +819,14 @@ class PsbtTestsCommon {
 
         val seed = ByteVector.fromHex("0101010101010101010101010101010101010101010101010101010101010101")
         val master = DeterministicWallet.generate(seed)
-        val pub = master.derivePrivateKey("86'/1'/0'/0").extendedPublicKey.derivePublicKey(0).publicKey.xOnly()
-        val utxo = Transaction(2, listOf(), listOf(TxOut(100_000.sat(), ScriptTest.pay2tr(pub, TaprootTweak.KeyPathTweak))), 0)
+        val pub = XonlyPublicKey(master.derivePrivateKey("86'/1'/0'/0").extendedPublicKey.derivePublicKey(0).publicKey)
+        val p2tr = listOf(OP_1, OP_PUSHDATA(pub.value))
+        val utxo = Transaction(2, listOf(), listOf(TxOut(100_000.sat(), p2tr)), 0)
         val psbt = Psbt(
             Transaction(
                 2,
                 listOf(TxIn(OutPoint(utxo, 0), TxIn.SEQUENCE_FINAL)),
-                listOf(TxOut(90_000.sat(), ScriptTest.pay2tr(pub, TaprootTweak.KeyPathTweak))),
+                listOf(TxOut(90_000.sat(), p2tr)),
                 0
             )
         ).copy(

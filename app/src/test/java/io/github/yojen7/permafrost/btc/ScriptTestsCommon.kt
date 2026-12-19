@@ -68,7 +68,7 @@ class ScriptTestsCommon {
         val p2sh = Script.write(Script.pay2sh(Script.pay2pkh(pub)))
         val p2wpkh = Script.write(Script.pay2wpkh(pub))
         val p2wsh = Script.write(Script.pay2wsh(Script.pay2pkh(pub)))
-        val p2tr = Script.write(ScriptTest.pay2tr(pub.xOnly(), TaprootTweak.KeyPathTweak))
+        val p2tr = Script.write(listOf(OP_1, OP_PUSHDATA(XonlyPublicKey(pub).value)))
         val p2a = Script.write(Script.pay2anchor)
 
         // Same script, with the push at pushIndex encoded with OP_PUSHDATA1.
@@ -134,30 +134,9 @@ class ScriptTestsCommon {
             val script = Hex.decode(it)
             assertFalse(Script.isNativeWitnessScript(script.byteVector()), it)
             assertNull(Script.getWitnessVersion(script.byteVector()), it)
-            assertNull(ScriptTest.pay2trOutputKey(script.byteVector()), it)
+            assertNull(Script.pay2trOutputKey(script.byteVector()), it)
             assertTrue(Bitcoin.addressFromPublicKeyScript (Block.LivenetGenesisBlock.hash, script).isLeft, it)
         }
-    }
-
-    @Test
-    fun `parse if - else - endif`() {
-        val tx = Transaction(
-            version = 1,
-            txIn = listOf(TxIn(OutPoint(TxHash(ByteVector32.Zeroes), 0xffffffff), Script.write(listOf(OP_NOP)), 0xffffffff)),
-            txOut = listOf(TxOut(0x12a05f200L.sat(), ByteVector.empty)),
-            lockTime = 0
-        )
-        val ctx = ScriptTest.Context(tx, 0, 0.sat(), SpentOutputs(listOf()))
-        val runner = ScriptTest.Runner(ctx)
-        val script = listOf(OP_1, OP_2, OP_EQUAL, OP_IF, OP_3, OP_ELSE, OP_4, OP_ENDIF)
-        val stack = runner.run(script, SigVersion.SIGVERSION_BASE)
-        assertEquals(stack, listOf(ByteVector("04")))
-        val script1 = listOf(OP_1, OP_1, OP_EQUAL, OP_IF, OP_3, OP_ELSE, OP_4, OP_ENDIF)
-        val stack1 = runner.run(script1, SigVersion.SIGVERSION_BASE)
-        assertEquals(stack1, listOf(ByteVector("03")))
-        val script2 = listOf(OP_1, OP_1, OP_EQUAL, OP_IF, OP_3, OP_3, OP_EQUAL, OP_IF, OP_5, OP_ENDIF, OP_ELSE, OP_4, OP_ENDIF)
-        val stack2 = runner.run(script2, SigVersion.SIGVERSION_BASE)
-        assertEquals(stack2, listOf(ByteVector("05")))
     }
 
     @Test

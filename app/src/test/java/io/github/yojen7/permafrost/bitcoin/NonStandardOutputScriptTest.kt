@@ -25,16 +25,12 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.btc.ScriptTest
-import io.github.yojen7.permafrost.btc.TaprootTweak
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
-import io.github.yojen7.permafrost.btc.XonlyPublicKey
-import io.github.yojen7.permafrost.btc.p2trAddress
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -78,9 +74,8 @@ class NonStandardOutputScriptTest {
         }
     }
 
-    /** The BIP-86 output script of [key]: Permafrost pays these, but makes none of its own. */
-    private fun bip86Script(key: PublicKey): ByteArray =
-        Script.write(ScriptTest.pay2tr(XonlyPublicKey(key), TaprootTweak.KeyPathTweak))
+    /** BIP-86's output script for this seed's m/86'/0'/0'/1/0: Permafrost pays these, but makes none of its own. */
+    private val bip86Script = ByteVector("5120882d74e5d0572d5a816cef0041a96b6c1de832f6f9676d9605c44d5e9a97d3dc").toByteArray()
 
     /**
      * [script] with its direct push at [at] (a length byte below 0x4c) rewritten with [opcode]:
@@ -105,7 +100,6 @@ class NonStandardOutputScriptTest {
     private val cases: List<Triple<String, ByteArray, ByteArray>> by lazy {
         val p2wpkh = walletScript("m/84'/0'/0'", Template.P2WPKH)
         val p2wsh = Script.write(Script.pay2wsh(ByteArray(10) { 7 }))
-        val p2tr = bip86Script(key("m/86'/0'/0'", 1, 0))
         val p2pkh = walletScript("m/44'/0'/0'", Template.P2PKH)
         val p2sh = walletScript("m/49'/0'/0'", Template.P2SH_P2WPKH)
         listOf(
@@ -113,7 +107,7 @@ class NonStandardOutputScriptTest {
             Triple("P2WPKH, OP_PUSHDATA2", p2wpkh, widenPush(p2wpkh, 1, 0x4d)),
             Triple("P2WPKH, OP_PUSHDATA4", p2wpkh, widenPush(p2wpkh, 1, 0x4e)),
             Triple("P2WSH", p2wsh, widenPush(p2wsh, 1)),
-            Triple("P2TR", p2tr, widenPush(p2tr, 1)),
+            Triple("P2TR", bip86Script, widenPush(bip86Script, 1)),
             Triple("P2PKH", p2pkh, widenPush(p2pkh, 2)),
             Triple("P2SH", p2sh, widenPush(p2sh, 1)),
         )
@@ -134,9 +128,8 @@ class NonStandardOutputScriptTest {
             }
             assertEquals(path, expected, shown(walletScript(path, template)))
         }
-        // A Taproot output, which a transaction may pay
-        val taprootKey = key("m/86'/0'/0'", 1, 0)
-        assertEquals(XonlyPublicKey(taprootKey).p2trAddress(mainnet), shown(bip86Script(taprootKey)))
+        // A Taproot output, which a transaction may pay: BIP-86's address for it
+        assertEquals("bc1p3qkhfews2uk44qtvauqyr2ttdsw7svhkl9nkm9s9c3x4ax5h60wqwruhk7", shown(bip86Script))
     }
 
     @Test

@@ -58,13 +58,6 @@ fun <T> assertContentEquals(expected: Iterable<T>?, actual: Iterable<T>?, messag
     Assert.assertEquals(message, expected?.toList(), actual?.toList())
 }
 
-fun assertContains(charSequence: CharSequence, other: CharSequence, ignoreCase: Boolean = false, message: String? = null) {
-    Assert.assertTrue(
-        message ?: "Expected the char sequence to contain the substring.\nCharSequence <$charSequence>, substring <$other>, ignoreCase <$ignoreCase>.",
-        charSequence.contains(other, ignoreCase),
-    )
-}
-
 /** Fails unless [value] is a [T]; returns it as one. */
 @OptIn(ExperimentalContracts::class)
 inline fun <reified T> assertIs(value: Any?, message: String? = null): T {

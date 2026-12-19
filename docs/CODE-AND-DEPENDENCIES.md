@@ -162,9 +162,8 @@ The Gradle distribution itself is pinned by SHA-256 in the wrapper's properties.
 - **bitcoin-kmp** (ACINQ, Apache License 2.0), from tag `v0.34.1`, commit `ccbe6d3a`, absorbed on
   2026-12-14 (`app/src/bitcoin-kmp/ABSORBED.md`).
   - **Pruned:** MuSig2, block and proof-of-work code, the PSBT updater, finalizer, extractor,
-    combiner and joiner, and every signing branch except P2WPKH were removed. The script
-    interpreter, legacy and Taproot sighash and `ScriptTree` moved to the test source set, where
-    Bitcoin Core's vectors still run.
+    combiner and joiner, the script interpreter, legacy and Taproot sighash, and every signing
+    branch except P2WPKH were removed.
   - **Hardened:** private keys and BIP-32 keys own their arrays and wipe them, and BIP-32
     derivation wipes every intermediate. The PSBT reader requires every value to be read in full,
     and checks key lengths, prefixes and sizes. `Crypto.sign` verifies the signature it makes.

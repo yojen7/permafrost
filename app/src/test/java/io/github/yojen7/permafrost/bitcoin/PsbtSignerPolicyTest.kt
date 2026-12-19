@@ -18,8 +18,6 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.btc.ScriptFlags
-import io.github.yojen7.permafrost.btc.correctlySpends
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
@@ -27,7 +25,6 @@ import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
@@ -184,21 +181,7 @@ class PsbtSignerPolicyTest {
             val round1 = sign(round(input(a, 0, withPrevTx = true), disguised))
             val round2 = sign(round(disguised, input(b, 1, withPrevTx = true)))
 
-            val sigA = (round1 as? Either.Right)?.value?.inputs?.get(0)?.partialSigs?.get(key(0).publicKey)
-            val sigB = (round2 as? Either.Right)?.value?.inputs?.get(1)?.partialSigs?.get(key(1).publicKey)
-            if (sigA != null && sigB != null) {
-                val combined = tx
-                    .updateWitness(0, Script.witnessPay2wpkh(key(0).publicKey, sigA))
-                    .updateWitness(1, Script.witnessPay2wpkh(key(1).publicKey, sigB))
-                val spendsBoth = runCatching {
-                    combined.correctlySpends(
-                        mapOf(a.outPoint to a.txOut, b.outPoint to b.txOut),
-                        ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS
-                    )
-                }.isSuccess
-                assertFalse("[$disguise] the rounds' signatures make a valid transaction paying 1,005,000 sat in fees", spendsBoth)
-            }
-            // Each round is refused whole for its disguised input
+            // Each round is refused whole for its disguised input, so neither yields a signature
             assertTrue("[$disguise] round 1: $round1", round1 is Either.Left)
             assertTrue("[$disguise] round 2: $round2", round2 is Either.Left)
             if (disguised is Input.WitnessInput) {

@@ -26,8 +26,8 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.btc.ScriptTest
-import io.github.yojen7.permafrost.btc.TaprootTweak
+import io.github.yojen7.permafrost.btc.OP_1
+import io.github.yojen7.permafrost.btc.OP_PUSHDATA
 import io.github.yojen7.permafrost.btc.ScriptElt
 import io.github.yojen7.permafrost.btc.ScriptWitness
 import io.github.yojen7.permafrost.btc.SigHash
@@ -126,12 +126,12 @@ class SignWithinAccountTest {
     }
 
     /**
-     * A spend of the BIP-86 output of the key at [path], declared by its Taproot derivation (as a
+     * A spend of a Taproot output to the key at [path], declared by its Taproot derivation (as a
      * Taproot wallet would), or as an ordinary key when [asBip32].
      */
     private fun p2trSpend(path: String, asBip32: Boolean = false): Pair<Transaction, Input> {
         val internalKey = XonlyPublicKey(key(path))
-        val prevTx = prevTx(ScriptTest.pay2tr(internalKey, TaprootTweak.KeyPathTweak))
+        val prevTx = prevTx(listOf(OP_1, OP_PUSHDATA(internalKey.value)))
         if (asBip32) return prevTx to witnessInput(prevTx, claim(path))
         return prevTx to witnessInput(prevTx, emptyMap(), taprootClaim = internalKey to TaprootBip32DerivationPath(emptyList(), fingerprint, KeyPath(path)))
     }

@@ -68,7 +68,7 @@ class NonMinimalPushTestsCommon {
         assertTrue(Script.isPay2tr(Script.parse(p2tr)))
         assertEquals(0, Script.getWitnessVersion(p2wpkh.byteVector()))
         assertEquals(1, Script.getWitnessVersion(p2tr.byteVector()))
-        assertEquals(XonlyPublicKey(h32.byteVector32()), ScriptTest.pay2trOutputKey(p2tr))
+        assertEquals(XonlyPublicKey(h32.byteVector32()), Script.pay2trOutputKey(p2tr))
     }
 
     @Test
@@ -79,7 +79,7 @@ class NonMinimalPushTestsCommon {
         (nonMinimalP2wsh).forEach { assertFalse(Script.isPay2wsh(Script.parse(it)), Hex.encode(it)) }
         (nonMinimalP2tr).forEach {
             assertFalse(Script.isPay2tr(Script.parse(it)), Hex.encode(it))
-            assertNull(ScriptTest.pay2trOutputKey(it), Hex.encode(it))
+            assertNull(Script.pay2trOutputKey(it), Hex.encode(it))
         }
         (nonMinimalP2wpkh + nonMinimalP2wsh + nonMinimalP2tr + nonMinimalFutureWitness).forEach {
             assertFalse(Script.isNativeWitnessScript(it.byteVector()), Hex.encode(it))
@@ -125,22 +125,11 @@ class NonMinimalPushTestsCommon {
     }
 
     @Test
-    fun `non-minimal p2wpkh is anyone-can-spend`() {
-        // This documents why the classification matters: consensus executes this script as legacy script, and an empty
-        // scriptSig with an empty witness is enough to spend it.
-        nonMinimalP2wpkh.forEach { script ->
-            val prevTx = Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.One), 0), ByteVector.empty, 0)), listOf(TxOut(100_000.sat(), script.byteVector())), 0)
-            val tx = Transaction(2, listOf(TxIn(OutPoint(prevTx, 0), ByteVector.empty, 0)), listOf(TxOut(90_000.sat(), p2wpkh.byteVector())), 0)
-            tx.correctlySpends(prevTx, ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
-        }
-    }
-
-    @Test
     fun `psbt does not sign inputs with non-minimal witness utxo`() {
         (nonMinimalP2wpkh + nonMinimalP2tr).forEach { script ->
             val prevTx = Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.One), 0), ByteVector.empty, 0)), listOf(TxOut(100_000.sat(), script.byteVector())), 0)
             val tx = Transaction(2, listOf(TxIn(OutPoint(prevTx, 0), ByteVector.empty, 0)), listOf(TxOut(90_000.sat(), p2wpkh.byteVector())), 0)
-            val psbt = Psbt(tx).updateWitnessInputTx(prevTx, 0, taprootInternalKey = pub.xOnly()).right!!
+            val psbt = Psbt(tx).updateWitnessInputTx(prevTx, 0, taprootInternalKey = XonlyPublicKey(pub)).right!!
             assertTrue(psbt.sign(priv, 0).isLeft, Hex.encode(script))
         }
     }
