@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
+import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
@@ -72,9 +72,7 @@ class KatKnownAnswerTest {
             val master = master(wallet)
             for ((network, isTestnet) in listOf(wallet.mainnet to false, wallet.testnet to true)) {
                 val account = master.derivePrivateKey(KeyPath(network.accountPath)).extendedPublicKey
-                val descriptor = KeyEncodingService().getWalletDescriptor(
-                    BitcoinUtils.computeFingerprintHex(master), network.accountPath, account, isTestnet
-                )
+                val descriptor = Descriptors.wpkh(BitcoinUtils.computeFingerprintHex(master).toLong(16), network.accountPath, account, isTestnet)
                 assertEquals("${wallet.id} ${network.accountPath}", network.descriptor, descriptor)
                 for ((name, expected) in network.addresses) {
                     val isChange = name.startsWith("change")

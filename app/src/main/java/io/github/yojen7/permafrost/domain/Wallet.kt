@@ -13,11 +13,11 @@ import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
+import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
-import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -45,7 +45,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     private val passphraseManager = PassphraseManager(sessions, bitcoinService)
     private val accountManager = WalletAccountManager(sessions, walletList)
-    private val keyEncodingService = KeyEncodingService()
 
     private val walletRepository = WalletRepository(
         sessions = sessions,
@@ -259,7 +258,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
             DerivationPaths.requireNativeSegwit(state.derivationPath)
-            keyEncodingService.getWalletDescriptor(state.fingerprint, state.derivationPath, accountPublicKey, isActiveWalletTestnet())
+            Descriptors.wpkh(state.fingerprint.toLong(16), state.derivationPath, accountPublicKey, isActiveWalletTestnet())
         }.getOrNull()
     }
 
