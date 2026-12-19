@@ -21,7 +21,6 @@ import io.github.yojen7.permafrost.signer.Review
 import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.testdata.TestEntropy
 import org.junit.Assert.assertArrayEquals
@@ -54,6 +53,12 @@ class WalletSigningKeyTest {
     }
 
     // ==================== The review, on an open wallet ====================
+
+    /** What a review says when the wallet's keys couldn't be asked, and Sign is off. */
+    private val notLoaded = SigningRefusal(
+        "The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open the wallet " +
+            "again and scan it once more."
+    )
 
     private val falseClaim =
         "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
@@ -197,9 +202,9 @@ class WalletSigningKeyTest {
         wallet.getActiveWalletState()!!.wipe()
         val unchecked = review(kat06, key)
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unchecked.outputs)
-        assertEquals(SigningRefusal(WALLET_CHECK_FAILED), unchecked.refusal)
+        assertEquals(notLoaded, unchecked.refusal)
         // Whatever the PSBT is: one the gate refuses by itself is not blamed either
-        assertEquals(SigningRefusal(WALLET_CHECK_FAILED), review(bytes(Kat06.falseChangeClaim()), key).refusal)
+        assertEquals(notLoaded, review(bytes(Kat06.falseChangeClaim()), key).refusal)
         // And nothing is signed
         assertEquals(keysUnavailable, Signer.sign(kat06, key))
     }
@@ -219,7 +224,7 @@ class WalletSigningKeyTest {
         assertFalse(key.isOpen)
         val unchecked = review(kat06, key)
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unchecked.outputs)
-        assertEquals(SigningRefusal(WALLET_CHECK_FAILED), unchecked.refusal)
+        assertEquals(notLoaded, unchecked.refusal)
         assertEquals(keysUnavailable, Signer.sign(kat06, key))
     }
 }

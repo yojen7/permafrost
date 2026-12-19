@@ -97,14 +97,10 @@ data class SigningRefusal(
     }
 }
 
-/**
- * Why Sign is off when the wallet couldn't be asked about a PSBT that reads well: its keys were
- * wiped as the session ended, between reading the PSBT and checking it, say. The PSBT is not at
- * fault, and nothing is signed.
- */
+/** Why Sign is off when the wallet's keys couldn't be asked: the PSBT is not at fault. */
 const val WALLET_CHECK_FAILED =
-    "This transaction couldn't be checked against the wallet, so it can't be signed. Open the " +
-        "wallet again and scan it once more."
+    "The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open " +
+        "the wallet again and scan it once more."
 
 /**
  * "Input #2", "Inputs #0 and #3", or "Inputs #0 to #3" for a run of three or more, for the [noun]
