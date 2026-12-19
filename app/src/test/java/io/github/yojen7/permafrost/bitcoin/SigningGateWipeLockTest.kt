@@ -47,13 +47,13 @@ class SigningGateWipeLockTest {
                 while (started.isAlive && started.state != Thread.State.BLOCKED && System.nanoTime() < deadline) {
                     Thread.yield()
                 }
-                waited = started.state == Thread.State.BLOCKED && !state.isWiped()
+                waited = started.state == Thread.State.BLOCKED && state.key().isOpen
             }
         } finally {
             wiping?.join()
         }
         assertTrue("the wipe ran while the gate was deriving", waited)
-        assertTrue(state.isWiped())
+        assertFalse(state.key().isOpen)
         // The wipe zeroed the master key, not the key the gate derived from it
         val keys = (result as Either.Right<List<PrivateKey>>).value
         assertEquals(Kat06.psbt.inputs[0].derivationPaths.keys.single(), keys.single().publicKey())

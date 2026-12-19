@@ -138,7 +138,7 @@ class LateWalletLoadTest {
         // unload wipes each state before clearing the map.
         val state = wallet.getActiveWalletState()!!
         state.wipe()
-        assertNull(state.withMasterPrivateKey { it })
+        assertNull(state.key().withMaster { it })
         assertNull(state.getAccountPublicKey())
         assertNull(wallet.generateAddresses(1))
         sessions.close()
@@ -186,7 +186,7 @@ class LateWalletLoadTest {
 
         val first = runBlocking { repo.loadWalletFull(stored.metadata.id) }
         assertTrue(first.first)
-        val firstKey = first.second!!.withMasterPrivateKey { it }!!
+        val firstKey = first.second!!.key().withMaster { it }!!
 
         // A second load for the same id replaces the entry and must wipe the displaced state's key
         val second = runBlocking { repo.loadWalletFull(stored.metadata.id) }

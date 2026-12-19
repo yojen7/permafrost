@@ -14,8 +14,6 @@ class DerivedWalletKeys(
     val accountPublicKey: DeterministicWallet.ExtendedPublicKey,
     val fingerprint: String
 ) {
-    val masterPrivateKey: DeterministicWallet.ExtendedPrivateKey get() = master.key
-
     /** Zeroes the derived master key in place when this result is not handed over to a [WalletState]. */
     fun wipe() = master.wipe()
 

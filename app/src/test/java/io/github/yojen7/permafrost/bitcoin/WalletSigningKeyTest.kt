@@ -172,7 +172,7 @@ class WalletSigningKeyTest {
             lateinit var key: WalletKey
             var during: Pair<Review.Readable, Signed>? = null
             wallet = opened(sessions, Session(stored) {
-                assertFalse(wallet.getActiveWalletState()!!.isWiped())
+                assertTrue(wallet.getActiveWalletState()!!.key().isOpen)
                 during = review(kat06, key) to Signer.sign(kat06, key)
             })
             key = wallet.signingKey()

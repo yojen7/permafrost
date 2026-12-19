@@ -23,18 +23,6 @@ class WalletState(
     private val lock = Any()
     @Volatile private var wiped = false
 
-    fun isWiped(): Boolean = wiped
-
-    /**
-     * Borrow the live key for one synchronous derivation under the same lock as [wipe].
-     * Do not retain the key or return a view of its backing arrays.
-     * The use block must acquire no other lock and perform no I/O. A wipe waits for it to finish.
-     */
-    internal fun <T> withMasterPrivateKey(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? =
-        synchronized(lock) {
-            if (wiped) null else master?.key?.let(use)
-        }
-
     /**
      * This wallet's key as the signing core takes it ([WalletKey]): its network and account, and
      * the master key lent under [wipe]'s lock. Closed once this state is wiped.
@@ -42,7 +30,17 @@ class WalletState(
     fun key(): WalletKey = object : WalletKey {
         override val network = if (DerivationPaths.isTestnet(derivationPath)) Network.TESTNET else Network.MAINNET
         override val accountPath = KeyPath(derivationPath)
-        override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? = withMasterPrivateKey(use)
+
+        /**
+         * Borrow the live key for one synchronous derivation under the same lock as [wipe].
+         * Do not retain the key or return a view of its backing arrays.
+         * The use block must acquire no other lock and perform no I/O. A wipe waits for it to finish.
+         */
+        override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? =
+            synchronized(lock) {
+                if (wiped) null else master?.key?.let(use)
+            }
+
         override val isOpen: Boolean get() = !wiped
     }
 
