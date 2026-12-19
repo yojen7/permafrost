@@ -43,8 +43,6 @@ class WalletRepository(
     /**
      * Loads a wallet fully into memory: the seed to use (the stored one, or the session seed of a
      * wallet with a passphrase), the wallet derived from it, kept as a [WalletState].
-     *
-     * @return Pair of (success, loadedState or null)
      */
     suspend fun loadWalletFull(walletId: String): Pair<Boolean, WalletState?> =
         withContext(Dispatch.background) {
@@ -54,7 +52,6 @@ class WalletRepository(
                 val metadata = session.metadata()?.takeIf { it.id == walletId }
                     ?: return@withContext Pair(false, null)
 
-                // Use active account's derivation path
                 val derivationPath = metadata.getActiveDerivationPath()
 
                 // Which BIP39 seed: a wallet with a passphrase opens only from the session seed
@@ -117,10 +114,6 @@ class WalletRepository(
             }
         }
 
-    /**
-     * Gets the current active wallet state.
-     * Returns null if no wallet is active.
-     */
     fun getActiveWalletState(activeWalletId: String?): WalletState? =
         activeWalletId?.let { walletStates[it] }
 
@@ -157,30 +150,19 @@ class WalletRepository(
             }
         }
 
-    /**
-     * Unloads a single wallet from memory.
-     * Wipes sensitive data (keys, mnemonic).
-     * Clears active wallet if this was the active wallet.
-     */
+    /** Unloads a single wallet from memory, wiping its keys; clears the active wallet if it was it. */
     fun unloadWallet(walletId: String) {
         walletStates.remove(walletId)?.wipe()
     }
 
-    /**
-     * Wipes all wallet keys from memory but keeps metadata list.
-     * Use when navigating away from wallet screens (security).
-     * Resets RAM to same state as fresh app launch.
-     */
+    /** Wipes every wallet's keys from memory but keeps the metadata list (leaving the wallet screens). */
     fun unloadAllWalletKeys() {
         walletStates.values.forEach { it.wipe() }
         walletStates.clear()
-        passphraseManager.clearAll()  // Clear all passphrase-derived seeds
+        passphraseManager.clearAll()
     }
 
-    /**
-     * Full session wipe - clears both keys AND metadata.
-     * Use for lock/logout/emergency wipe.
-     */
+    /** Wipes keys AND metadata, for lock and emergency wipe. */
     fun unloadAllWallets() {
         walletStates.values.forEach { it.wipe() }
         walletStates.clear()

@@ -23,7 +23,6 @@ class WalletListStore {
 
     fun find(walletId: String): WalletMetadata? = _wallets.value.find { it.id == walletId }
 
-    /** Replaces the whole list, e.g. after loading it from storage. */
     fun replaceAll(wallets: List<WalletMetadata>) {
         _wallets.value = wallets.toList()
     }
