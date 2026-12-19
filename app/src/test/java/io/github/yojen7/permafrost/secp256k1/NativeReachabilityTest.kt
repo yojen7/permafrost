@@ -26,29 +26,6 @@ class NativeReachabilityTest {
         "secp256k1_der_to_compact",
     )
 
-    private val removed = setOf(
-        "secp256k1_ec_seckey_negate",
-        "secp256k1_ec_pubkey_negate",
-        "secp256k1_ec_seckey_tweak_mul",
-        "secp256k1_ec_pubkey_tweak_add",
-        "secp256k1_ec_pubkey_tweak_mul",
-        "secp256k1_ecdh",
-        "secp256k1_ecdh_raw",
-        "secp256k1_ecdsa_recover",
-        "secp256k1_schnorrsig_sign",
-        "secp256k1_schnorrsig_verify",
-        "secp256k1_musig_nonce_gen",
-        "secp256k1_musig_nonce_gen_counter",
-        "secp256k1_musig_nonce_agg",
-        "secp256k1_musig_pubkey_agg",
-        "secp256k1_musig_pubkey_ec_tweak_add",
-        "secp256k1_musig_pubkey_xonly_tweak_add",
-        "secp256k1_musig_nonce_process",
-        "secp256k1_musig_partial_sign",
-        "secp256k1_musig_partial_sig_verify",
-        "secp256k1_musig_partial_sig_agg",
-    )
-
     private val key = Hex.decode("67e56582298859ddae725f972992a07c6c4fb9f62a8fff58ce3ca926a1063530")
     private val message = Hex.decode("cf80cd8aed482d5d1527d7dc72fceff84e6326592848447d2dc0b0e87dfc9a90")
 
@@ -59,8 +36,6 @@ class NativeReachabilityTest {
             .map { it.name }
             .toSet()
         assertEquals(kept, actual)
-        assertEquals(33, kept.size + removed.size)
-        assertTrue(kept.intersect(removed).isEmpty())
     }
 
     @Test
