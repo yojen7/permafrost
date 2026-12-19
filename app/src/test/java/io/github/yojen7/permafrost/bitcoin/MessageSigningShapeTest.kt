@@ -1,8 +1,8 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.psbt.MessageSigningShape
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.Block
@@ -35,7 +35,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * Sign PSBT's refusal of a BIP-322 `to_sign`, by its shape rather than by the PSBT's message field,
@@ -98,7 +98,7 @@ class MessageSigningShapeTest {
     private fun toSpend(text: String = message) = Bip322Fixture.toSpend(ByteVector(Script.write(Script.pay2wpkh(receiveKey.first))), text)
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     /** What bitcoin-kmp itself makes of input 0 of [psbt], signed with the wallet's receive key. */

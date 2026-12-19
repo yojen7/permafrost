@@ -1,10 +1,12 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.psbt.MessageSigningShape
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.TransactionValidity
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
+import io.github.yojen7.permafrost.signer.internal.TransactionValidity
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -16,6 +18,7 @@ import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OP_RETURN
 import io.github.yojen7.permafrost.btc.OutPoint
+import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
@@ -28,9 +31,10 @@ import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * No signature for a transaction that can never be valid: one with no outputs, or whose outputs
@@ -74,7 +78,7 @@ class PsbtSignerTransactionValidityTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = false, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     private fun refusalsWithNothingSigned(result: Either<SigningRefusal, Psbt>): List<InputSigningRefusal> {
@@ -117,6 +121,65 @@ class PsbtSignerTransactionValidityTest {
 
         val refusal = refusalsWithNothingSigned(sign(psbt(listOf(a), listOf(input(a, 0)), txOuts))).single()
         assertEquals("the outputs add up to more than 21 million BTC", (refusal as InputSigningRefusal.Other).reason)
+    }
+
+    @Test
+    fun inputsAddingUpPastTwentyOneMillionBtcAreNotSigned() {
+        // Two coins of 21 million BTC each, with their previous transactions: each amount is in
+        // range, their sum is not
+        val maxMoney = Satoshi.MAX_MONEY.sat
+        val (a, b) = listOf(prevTx(0, maxMoney), prevTx(1, maxMoney))
+        val psbt = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1)), listOf(TxOut(Satoshi(99_000), payee)))
+
+        val refusals = refusalsWithNothingSigned(sign(psbt))
+        assertEquals(listOf(0, 1).map { InputSigningRefusal.Other(it, "the inputs add up to more than 21 million BTC") }, refusals)
+    }
+
+    @Test
+    fun theGateWipesEveryKeyItDerivedWhenALaterCheckRefuses() {
+        val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+        val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
+        val refused = mapOf(
+            // An output that is no address (check 6)
+            "output" to psbt(listOf(a), listOf(input(a, 0)), listOf(TxOut(Satoshi(1_000), listOf(OP_RETURN)))),
+            // Outputs worth more than the inputs (check 7)
+            "validity" to psbt(listOf(a), listOf(input(a, 0)), listOf(TxOut(Satoshi(150_000), payee))),
+            // Two inputs, one without its previous transaction (check 8)
+            "previous transaction" to psbt(listOf(a, b), listOf(input(a, 0), input(b, 1, withPrevTx = false)), listOf(TxOut(Satoshi(150_000), payee))),
+        )
+        for ((label, psbt) in refused) {
+            val derived = ArrayList<PrivateKey>()
+            val result = SigningGate.check(psbt, walletKey(master, false), scope = scope) { derived += it }
+            assertTrue("$label: $result", result is Either.Left)
+            assertEquals(label, psbt.inputs.size, derived.size)
+            assertTrue(label, derived.all { key -> key.value.toByteArray().all { it == 0.toByte() } })
+        }
+    }
+
+    @Test
+    fun theGateWipesEveryKeyItDerivedWhenALaterStepThrows() {
+        val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+        val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
+        val signable = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1)), listOf(TxOut(Satoshi(150_000), payee)))
+        val open = walletKey(master, false)
+        val throwsAfter = object : WalletKey by open {
+            override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? {
+                open.withMaster(use)
+                throw IllegalStateException("after the keys")
+            }
+        }
+        // While the second input's key is made, and once every key and the account are
+        for ((label, holder, throwAt) in listOf(Triple("second key", open, 2), Triple("after the keys", throwsAfter, 0))) {
+            val derived = ArrayList<PrivateKey>()
+            assertThrows(label, IllegalStateException::class.java) {
+                SigningGate.check(signable, holder, scope) {
+                    derived += it
+                    if (derived.size == throwAt) throw IllegalStateException(label)
+                }
+            }
+            assertEquals(label, 2, derived.size)
+            assertTrue(label, derived.all { k -> k.value.toByteArray().all { it == 0.toByte() } })
+        }
     }
 
     @Test

@@ -1,4 +1,4 @@
-package io.github.yojen7.permafrost.domain.service.bitcoin
+package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.btc.Bech32
 import io.github.yojen7.permafrost.btc.Bitcoin

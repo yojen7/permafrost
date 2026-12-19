@@ -1,15 +1,14 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -54,8 +53,8 @@ class KatKnownAnswerTest {
     private fun sign(case: KatKit.Case, accountPath: String): Either<SigningRefusal, Psbt> {
         val wallet = KatKit.wallet(case.wallet)
         return PsbtSigner.signParsedPsbt(
-            psbt(case.unsignedPsbt), master(wallet), isTestnet = accountPath == testnet,
-            scope = WalletSigningService.singleSigScope(accountPath),
+            psbt(case.unsignedPsbt), walletKey(master(wallet), accountPath == testnet),
+            scope = singleSigScope(accountPath),
         )
     }
 
@@ -91,10 +90,18 @@ class KatKnownAnswerTest {
     }
 
     @Test
+    fun everyCaseOfTheKitIsEitherSignedOrRefusedHere() {
+        // A filter below that dropped a case would otherwise still pass
+        assertEquals((1..7).map { "kat-0$it" }, KatKit.cases.map { it.id })
+        assertEquals(listOf("kat-01", "kat-02", "kat-06", "kat-07"), KatKit.cases.filter { it.expect == "sign" }.map { it.id })
+        assertEquals(listOf("K1", "K2", "K3"), KatKit.wallets.map { it.id })
+    }
+
+    @Test
     fun theTestnetWalletSignsItsCasesWithTheKitsBytes() {
         for (case in KatKit.cases.filter { it.id in setOf("kat-01", "kat-02", "kat-06", "kat-07") }) {
             val wallet = KatKit.wallet(case.wallet)
-            assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), master(wallet), true, WalletSigningService.singleSigScope(testnet)).left)
+            assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), walletKey(master(wallet), true), singleSigScope(testnet)).left)
             val signed = (sign(case, testnet) as Either.Right).value
             assertEquals(case.id, case.signedPsbt, written(signed))
         }

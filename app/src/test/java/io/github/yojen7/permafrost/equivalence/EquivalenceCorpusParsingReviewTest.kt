@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.equivalence
 
+import io.github.yojen7.permafrost.bitcoin.singleSigScope
+import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.bitcoin.Kat06
 import io.github.yojen7.permafrost.bitcoin.KatKit
@@ -21,11 +23,10 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.signerCheckVectors
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
@@ -210,7 +211,7 @@ class EquivalenceCorpusParsingReviewTest {
             for ((name, text) in scanCases) {
                 val res = ScanPayloadClassifier.classifyText(text)
                 val summary = when (res) {
-                    is ScannedPayload.Psbt -> "PSBT:${sha256Hex(b64Decode(res.base64))}"
+                    is ScannedPayload.Psbt -> "PSBT:${sha256Hex(res.bytes)}"
                     is ScannedPayload.Invalid -> "INVALID:${res.kind.name}:${escape(res.reason)}"
                 }
                 rows += listOf("SCAN_CLASSIFY", name, summary).joinToString("\t")
@@ -236,8 +237,8 @@ class EquivalenceCorpusParsingReviewTest {
         isTestnet: Boolean,
     ): String {
         val details = checkNotNull(PsbtAnalyzer.getPsbtDetails(psbt, isTestnet)) { id }
-        val scope = WalletSigningService.singleSigScope(accountPath)
-        val ownership = PsbtOutputClassifier.classify(psbt, master, scope)
+        val scope = singleSigScope(accountPath)
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), scope)!!
         val outRows = details.outputs.zip(ownership) { o, own -> OutputWithType.of(o, own) }
         val sending = sendingTotal(details, outRows)
         val selfSend = isSelfSend(details, sending)

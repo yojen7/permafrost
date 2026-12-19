@@ -5,7 +5,6 @@ import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.ReadState
 import io.github.yojen7.permafrost.core.run.State
 import io.github.yojen7.permafrost.core.run.withContext
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.data.model.WalletCreationResult
@@ -15,18 +14,16 @@ import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
-import io.github.yojen7.permafrost.data.model.PsbtDetails
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
+import io.github.yojen7.permafrost.signer.Network
+import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.data.repository.WalletListStore
 import io.github.yojen7.permafrost.data.repository.WalletRepository
 import io.github.yojen7.permafrost.domain.manager.PassphraseManager
@@ -34,15 +31,10 @@ import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import java.util.concurrent.ConcurrentHashMap
 
-/** Why nothing is signed, and the review offers no Sign, when the active wallet's keys aren't loaded. */
-private const val WALLET_NOT_LOADED = "Wallet is not loaded. Please open the wallet first."
-
 /**
- * Main Wallet Manager for the application.
- * Coordinates between the UI, the open vault session ([Sessions]) and the BitcoinService.
- *
- * Every storage call goes through the open session, taken once per call; there is no notion here
- * of which vault is open. When the session ends, everything this holds in memory goes.
+ * The wallet the screens use, over the open vault session ([Sessions]). Every storage call goes
+ * through the open session, taken once per call; there is no notion here of which vault is open.
+ * When the session ends, everything this holds in memory goes.
  */
 class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
@@ -52,13 +44,10 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     private val walletList = WalletListStore()
     val wallets: ReadState<List<WalletMetadata>> = walletList.wallets
 
-    // Managers for better separation of concerns
     private val passphraseManager = PassphraseManager(sessions, bitcoinService)
     private val accountManager = WalletAccountManager(sessions, walletList)
-    private val signingService = WalletSigningService(bitcoinService)
     private val keyEncodingService = KeyEncodingService()
 
-    // Repository for wallet CRUD and state management, sharing the in-memory wallet state.
     private val walletRepository = WalletRepository(
         sessions = sessions,
         bitcoinService = bitcoinService,
@@ -93,8 +82,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    // ==================== Session Management ====================
-
     /** Drop cached seeds before close can wait for a write. The listener clears any late store. */
     fun emergencyWipe() {
         passphraseManager.clearAll()
@@ -126,21 +113,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     private fun storedMetadata(walletId: String): WalletMetadata? =
         walletList.find(walletId) ?: sessions.current()?.metadata()?.takeIf { it.id == walletId }
 
-    // ==================== Wallet List Operations ====================
-
-    /**
-     * Loads wallet metadata list for display.
-     * Fast operation (<10ms) - no decryption needed for metadata.
-     * Delegates to WalletRepository.
-     */
     suspend fun loadWalletList(): Boolean = walletRepository.loadWalletList()
 
-    /**
-     * Refreshes the wallet list using current session.
-     */
     suspend fun refreshWallets(): Boolean = loadWalletList()
-
-    // ==================== Wallet Creation (delegated to WalletCreationManager) ====================
 
     /**
      * Creates the wallet of the current vault, which holds one. See
@@ -158,26 +133,14 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         name, entropy, derivationPath, passphrase, accountNumber
     )
 
-    // ==================== Wallet Loading ====================
-
-
-    /**
-     * Opens a wallet - loads it into memory for operations.
-     * Fast operation (<10ms) - just AES decryption.
-     * Delegates to WalletRepository for loading logic.
-     */
+    /** Loads [walletId] and makes it the active wallet. */
     suspend fun openWallet(walletId: String, showLoading: Boolean = true): Boolean {
-        // Already loaded and active
         if (walletStates.containsKey(walletId) && activeWalletId == walletId) {
             return true
         }
 
-        // Loaded but not active
-        if (walletStates.containsKey(walletId)) {
-            return setActiveWallet(walletId)
-        }
-
-        // Need to load from storage
+        // Loaded again even when a state of it is kept: a wallet made active again is a new state,
+        // which wipes the one it replaces, so a signing key taken before is never open again
         if (showLoading) _isLoading.value = true
 
         return try {
@@ -197,19 +160,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    fun setActiveWallet(walletId: String): Boolean {
-        return if (walletStates.containsKey(walletId)) {
-            activeWalletId = walletId
-            true
-        } else {
-            false
-        }
-    }
-
-    /** Gets the active wallet state. */
     fun getActiveWalletState(): WalletState? = walletRepository.getActiveWalletState(activeWalletId)
-
-    // ==================== Wallet Operations ====================
 
     /** Empties the open vault (Delete wallet, in Settings): its one wallet goes, the vault and its password stay. */
     suspend fun deleteVaultWallet(): Boolean = walletRepository.deleteVaultWallet().also { deleted ->
@@ -218,8 +169,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     suspend fun renameWallet(walletId: String, newName: String): Boolean =
         walletRepository.renameWallet(walletId, newName)
-
-    // ==================== Account Management (delegated to WalletAccountManager) ====================
 
     /** Add a new account number to a wallet. Returns false if already exists. */
     suspend fun addAccountToWallet(walletId: String, accountNumber: Int): Boolean =
@@ -240,38 +189,24 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
             onOpenWallet = { openWallet(it) }
         )
 
-    /** Get active account number for active wallet. */
     fun getActiveAccountNumber(): Int = accountManager.getActiveAccountNumber(activeWalletId)
-
-    // ==================== Memory Management ====================
 
     fun unloadWallet(walletId: String) {
         walletRepository.unloadWallet(walletId)
         if (activeWalletId == walletId) activeWalletId = null
     }
 
-    /**
-     * Wipe all wallet keys from memory but keep metadata list.
-     * Use when navigating away from wallet screens (security).
-     * Resets RAM to same state as fresh app launch: returning Home is "done with the wallet".
-     * Delegates to WalletRepository.
-     */
+    /** Wipes every wallet's keys and keeps the list: returning Home is "done with the wallet". */
     fun unloadAllWalletKeys() {
         walletRepository.unloadAllWalletKeys()
         activeWalletId = null
     }
 
-    /**
-     * Full session wipe - clears both keys AND metadata.
-     * Use for lock/logout/emergency wipe.
-     * Delegates to WalletRepository.
-     */
+    /** Wipes every wallet's keys and the list, as the session ends. */
     fun unloadAllWallets() {
         walletRepository.unloadAllWallets()
         activeWalletId = null
     }
-
-    // ==================== Bitcoin Operations ====================
 
     /**
      * Whether the active wallet is a testnet wallet; false when there is none. The wallet can go
@@ -284,65 +219,34 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     /**
-     * Result of PSBT signing operation.
+     * The open wallet's key, as the signing core takes it (`Signer`). The review of a PSBT and its
+     * signing are given the same one: it is closed once this wallet's keys are wiped, its session
+     * ends or another wallet or account is opened in its place, and a closed key signs nothing.
+     * With no wallet open, a key that was never open.
      */
-    sealed class PsbtSigningResult {
-        /**
-         * Every input is signed.
-         * @property signedPsbt The signed PSBT in base64 format
-         */
-        data class Success(val signedPsbt: String) : PsbtSigningResult()
+    fun signingKey(): WalletKey {
+        // The session before the state: a state read after a lock is a later session's, and closed
+        val session = sessions.current() ?: return NoWalletKey
+        val state = getActiveWalletState() ?: return NoWalletKey
+        val key = state.key()
+        return object : WalletKey by key {
+            // A session leaves current() before it closes and its listeners wipe the state
+            override val isOpen: Boolean
+                get() = key.isOpen && sessions.current() === session && getActiveWalletState() === state
 
-        /**
-         * Nothing is signed.
-         * @property error The error type (from WalletSigningService.SigningError)
-         * @property message Human-readable error message
-         */
-        data class Failure(
-            val error: WalletSigningService.SigningError,
-            val message: String,
-            /** The inputs that stopped signing, when the reason is theirs. */
-            val refusals: List<InputSigningRefusal> = emptyList(),
-        ) : PsbtSigningResult()
-    }
-
-    /**
-     * Signs every input of [psbtString] with the active wallet, or none.
-     *
-     * Each input must be a coin of the wallet, and the PSBT must pass every gate of
-     * `SigningGate`: no silent-payment fields, not shaped like a message-signing request, native
-     * segwit inputs only, keys of this network, no output passed off as this wallet's, and the
-     * previous transaction of every input when there are several. Otherwise nothing is signed and
-     * the reason is returned. There is no override.
-     */
-    fun signPsbt(psbtString: String): PsbtSigningResult {
-        if (activeWalletId?.let(::storedMetadata) == null) {
-            return PsbtSigningResult.Failure(
-                WalletSigningService.SigningError.NO_ACTIVE_WALLET,
-                "No wallet is currently active. Please open a wallet first."
-            )
-        }
-        val state = getActiveWalletState()
-            ?: return PsbtSigningResult.Failure(WalletSigningService.SigningError.WALLET_NOT_LOADED, WALLET_NOT_LOADED)
-        return when (val result = signingService.signSingleSig(psbtString, state, isActiveWalletTestnet())) {
-            is WalletSigningService.SigningResult.Success -> PsbtSigningResult.Success(result.signedPsbt)
-            is WalletSigningService.SigningResult.Failure ->
-                PsbtSigningResult.Failure(result.error, result.message, result.refusals)
+            // A closed key lends nothing, so no output is judged against a wallet that has gone
+            override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? =
+                if (isOpen) key.withMaster(use) else null
         }
     }
 
-    /**
-     * Why the active wallet won't sign [psbtString], for the review to show before Sign is
-     * pressed; null when it signs every input. It is the gate [signPsbt] applies (`SigningGate`),
-     * asked with the same keys, so the review and the signer can't disagree.
-     */
-    fun signingRefusal(psbtString: String): SigningRefusal? {
-        val state = getActiveWalletState() ?: return SigningRefusal(WALLET_NOT_LOADED)
-        return signingService.signingRefusal(psbtString, state, isActiveWalletTestnet())
+    /** The key when no wallet is open: nothing is derived from it, and nothing is signed. */
+    private object NoWalletKey : WalletKey {
+        override val network = Network.MAINNET
+        override val accountPath = KeyPath(DerivationPaths.nativeSegwit())
+        override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? = null
+        override val isOpen = false
     }
-
-    fun getPsbtDetails(psbtString: String): PsbtDetails? =
-        bitcoinService.getPsbtDetails(psbtString, isActiveWalletTestnet())
 
     fun generateAddresses(
         count: Int,
@@ -358,38 +262,18 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    /**
-     * Which outputs of [psbtString] pay the active wallet, in output order, as the review shows
-     * them ([PsbtOutputClassifier.classify]). Worked out from the master key and the signing scope
-     * that [signingRefusal]'s gate is given, so the review and the gate check the outputs against
-     * one account key, with one scan. Null when no wallet is open or the PSBT can't be read; the
-     * gate refuses it then too.
-     */
-    fun classifyPsbtOutputs(psbtString: String): List<PsbtOutputOwnership>? {
-        val psbt = PsbtUtils.parsePsbt(psbtString) ?: return null
-        val state = getActiveWalletState() ?: return null
-        val master = state.getMasterPrivateKey() ?: return null
-        return PsbtOutputClassifier.classify(psbt, master, WalletSigningService.singleSigScope(state.derivationPath))
-    }
-
-    // ==================== Wallet Info ====================
-
     fun getActiveWalletName(): String {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.name
         
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.name ?: "No Wallet"
     }
 
     fun getActiveWalletDerivationPath(): String {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.derivationPath
 
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.derivationPath ?: ""
     }
@@ -424,11 +308,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     fun getMasterFingerprint(): String? {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.fingerprint
         
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.masterFingerprint
     }
@@ -457,16 +339,12 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     }
 
     fun getActiveDerivationPath(): String? {
-        // Try wallet state first, then fall back to the stored metadata
         val state = getActiveWalletState()
         if (state != null) return state.derivationPath
         
-        // Not loaded: the stored metadata
         val metadata = activeWalletId?.let(::storedMetadata)
         return metadata?.derivationPath
     }
-
-    // ==================== Session Seed Management (delegated to PassphraseManager) ====================
 
     /** Whether a wallet with a passphrase has none entered this session. */
     override fun needsPassphraseInput(walletId: String): Boolean =

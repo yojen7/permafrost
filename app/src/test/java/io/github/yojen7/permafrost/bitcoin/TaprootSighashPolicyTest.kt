@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.btc.SigHash
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import org.junit.Assert.assertEquals

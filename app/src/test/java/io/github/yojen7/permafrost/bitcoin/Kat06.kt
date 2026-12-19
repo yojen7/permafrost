@@ -1,12 +1,11 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.SigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -39,7 +38,7 @@ internal object Kat06 {
     val accountPath = KeyPath(ACCOUNT_PATH)
     val accountKey: DeterministicWallet.ExtendedPublicKey = master.derivePrivateKey(accountPath).extendedPublicKey
     val account = SingleSigAccount(fingerprint, accountPath, accountKey)
-    val scope get() = WalletSigningService.singleSigScope(ACCOUNT_PATH)
+    val scope get() = singleSigScope(ACCOUNT_PATH)
 
     val psbt: Psbt = read(KatKit.case("kat-06").unsignedPsbt)
 
@@ -86,19 +85,19 @@ internal object Kat06 {
     fun falseChangeClaim(): Psbt = withOutput(1, Script.pay2wpkh(stranger), claim(key(1, 0), 1, 0))
 
     /** The signing gate, as the review asks it for the testnet wallet of the test mnemonic. */
-    fun gate(psbt: Psbt): SigningRefusal? = SigningGate.check(psbt, master, true, scope).left
+    fun gate(psbt: Psbt): SigningRefusal? = SigningGate.check(psbt, walletKey(master, true), scope).left
 
     /** What the signer does with [psbt] for that wallet. */
-    fun sign(psbt: Psbt): Either<SigningRefusal, Psbt> = PsbtSigner.signParsedPsbt(psbt, master, isTestnet = true, scope = scope)
+    fun sign(psbt: Psbt): Either<SigningRefusal, Psbt> = PsbtSigner.signParsedPsbt(psbt, walletKey(master, true), scope = scope)
 
     /**
-     * The review's rows for [psbt], as the view model builds them: `Wallet.classifyPsbtOutputs`'s
+     * The review's rows for [psbt], as the view model builds them: `Signer.review`'s
      * classification ([PsbtOutputClassifier.classify]), from the master key and signing scope the
      * gate is given ([gate]).
      */
     fun review(psbt: Psbt): List<OutputWithType> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = true)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, master, scope)
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), scope)!!
         return details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
     }
 }

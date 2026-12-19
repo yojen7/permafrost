@@ -99,12 +99,15 @@ class LateWalletLoadTest {
 
     @Test
     fun `a wallet whose session ends while it loads is not kept`() {
-        val (sessions, wallet, session) = opened()
+        val sessions = Sessions()
+        val session = Session(sessions, stored)
+        assertTrue(sessions.open(session, sessions.generation()))
+        val states = ConcurrentHashMap<String, WalletState>()
+        val repo = WalletRepository(sessions, bitcoin, PassphraseManager(sessions, bitcoin), states, WalletListStore())
         session.lockAfterRead = true
-        assertFalse(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertFalse(runBlocking { repo.loadWalletFull(stored.metadata.id) }.first)
         assertNull(sessions.current())
-        assertNull(wallet.getActiveWalletState())
-        assertFalse("no state kept for the wallet", wallet.setActiveWallet(stored.metadata.id))
+        assertTrue("no state kept for the wallet", states.isEmpty())
     }
 
     @Test
@@ -149,7 +152,7 @@ class LateWalletLoadTest {
         // unloadAllWalletKeys wipes each state before clearing the map.
         val state = wallet.getActiveWalletState()!!
         state.wipe()
-        assertNull(state.getMasterPrivateKey())
+        assertNull(state.withMasterPrivateKey { it })
         assertNull(state.getAccountPublicKey())
         assertNull(wallet.generateAddresses(1))
         sessions.close()
@@ -197,7 +200,7 @@ class LateWalletLoadTest {
 
         val first = runBlocking { repo.loadWalletFull(stored.metadata.id) }
         assertTrue(first.first)
-        val firstKey = first.second!!.getMasterPrivateKey()!!
+        val firstKey = first.second!!.withMasterPrivateKey { it }!!
 
         // A second load for the same id replaces the entry and must wipe the displaced state's key
         val second = runBlocking { repo.loadWalletFull(stored.metadata.id) }

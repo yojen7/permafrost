@@ -1,13 +1,13 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.data.model.OutputSigningRefusal
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
 import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
-import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 
 /**
@@ -33,25 +33,28 @@ internal object PsbtOutputClassifier {
 
     /**
      * Every output of [psbt], in output order, as the review shows it, for the open wallet whose
-     * master key is [master] and whose signing scope is [scope]: the two the signing gate is given
+     * key is [key] and whose signing scope is [scope]: the two the signing gate is given
      * (`SigningGate.check`). So the review checks each output against the account key the gate
      * derives ([SingleSigSigningScope.account]), and places it with the gate's scan
-     * ([SingleSigSigningScope.place]).
+     * ([SingleSigSigningScope.place]). Null when the key is wiped: nothing can be checked then.
+     *
+     * Only the account key is derived under the key's wipe lock; the scan runs outside it.
      *
      * The scan runs once, for all the outputs `Psbt.verifyOutput` does not prove ours: an output
      * with no entry of this seed can still pay the wallet, and the review shows which address. The
      * gate scans only those whose entry is false, the only ones whose refusal depends on it. An
      * output whose check throws is left to the scan (the gate refuses the PSBT then).
      *
-     * No Android and no wallet state: `Wallet.classifyPsbtOutputs` calls it with the open wallet's
+     * No Android and no wallet state: `Signer.review` calls it with the open wallet's
      * keys, and the tests call it as it does.
      */
     fun classify(
         psbt: Psbt,
-        master: DeterministicWallet.ExtendedPrivateKey,
+        key: WalletKey,
         scope: SingleSigSigningScope,
-    ): List<PsbtOutputOwnership> {
-        val account = scope.account(master, BitcoinUtils.computeFingerprintLong(master.publicKey))
+    ): List<PsbtOutputOwnership>? {
+        val account = key.withMaster { master -> scope.account(master, BitcoinUtils.computeFingerprintLong(master.publicKey)) }
+            ?: return null
         return classifyScripts(
             psbt.global.tx.txOut.map { it.publicKeyScript },
             { index -> psbt.verifyOutput(index, account) },

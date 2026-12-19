@@ -1,28 +1,51 @@
 package io.github.yojen7.permafrost.feature.transaction
 
-import android.app.Application
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.PsbtDetails
-import io.github.yojen7.permafrost.data.model.PsbtOutput
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.Wallet
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
+import io.github.yojen7.permafrost.bitcoin.Kat06
+import io.github.yojen7.permafrost.bitcoin.KatKit
+import io.github.yojen7.permafrost.bitcoin.walletKey
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.core.run.CrashRule
+import io.github.yojen7.permafrost.core.run.Scope
+import io.github.yojen7.permafrost.core.run.TestLoop
+import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.Signer
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
+import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.signer.PsbtOutput
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.Review
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
- * The Sign PSBT flow's decisions that need no wallet: how it starts, which scans it refuses, and
- * what a refused signing attempt says.
+ * The Sign PSBT flow's decisions that need no wallet: how it starts, which scans it refuses, how
+ * it shows the signing core's review, and what a refused signing attempt says.
  */
 class ScanPSBTViewModelTest {
 
-    private fun viewModel() = ScanPSBTViewModel(Application())
+    @get:Rule
+    val crashes = CrashRule()
+
+    private val loop = TestLoop(immediate = true)
+    private val scope = lazy { Scope(loop) }
+
+    private fun viewModel(
+        initial: Stage = Stage.Scanning(),
+        sign: (ByteArray, WalletKey) -> Signed = Signer::sign,
+    ) = ScanPSBTViewModel({ key }, sign, scope, ScanPSBTViewModel.UiState(initial))
 
     private val text = ScanPayloadClassifier.classifyText("hello")
 
@@ -45,57 +68,97 @@ class ScanPSBTViewModelTest {
         assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
     }
 
+    private val key = walletKey(Kat06.master, isTestnet = true)
+    private val psbt = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte())
+
     @Test
     fun aSecondSignWhileSigningStartsNothing() {
         val signing = Stage.Reviewing(
-            psbt = "cHNidP8=",
+            psbt = psbt,
+            key = key,
             details = PsbtDetails(emptyList(), emptyList(), fee = null, feeVerified = false, virtualSize = null),
             outputs = emptyList(),
             signBlockedReason = null,
             isSigning = true,
         )
-        val viewModel = ScanPSBTViewModel(Application(), ScanPSBTViewModel.UiState(signing))
+        val viewModel = viewModel(signing, signNot)
 
-        // Starting a signing needs the main thread and the wallet, and a JVM test has neither: a
-        // second one would throw here
         viewModel.sign()
 
+        loop.runUntil { !scope.value.job.hasChildren }
         assertEquals(signing, viewModel.uiState.value.stage)
     }
 
-    private fun failure(vararg refusals: InputSigningRefusal) = Wallet.PsbtSigningResult.Failure(
-        WalletSigningService.SigningError.entries.first(),
-        "Refused.",
-        refusals.toList()
-    )
+    /** A signing that must not start: what it throws fails the test (CrashRule). */
+    private val signNot: (ByteArray, WalletKey) -> Signed = { _, _ -> throw AssertionError("a signing started") }
+
+    private val kat06 = Psbt.write(Kat06.psbt).toByteArray()
+    private val kat06Signed = java.util.Base64.getDecoder().decode(KatKit.case("kat-06").signedPsbt!!)
 
     @Test
-    fun missingPreviousTransactionsPointToSparrowsJadeImport() {
-        val missing = failure(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.NotThisWallet(1))
-        assertTrue(missing.missesPreviousTransactions)
-        assertTrue(missing.reviewMessage.startsWith("Refused.\n\n"))
-        assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Jade pane" in missing.reviewMessage)
-        assertFalse("offers no override", "anyway" in missing.reviewMessage.lowercase())
+    fun theBytesReviewedAndSignedAreTheFlowsOwn() {
+        val scanned = kat06.copyOf()
+        val viewModel = viewModel()
+        assertTrue(viewModel.onScan(ScannedPayload.Psbt(scanned)))
+        loop.runUntil { viewModel.uiState.value.stage is Stage.Reviewing }
 
-        for (other in listOf(failure(InputSigningRefusal.NotThisWallet(0)), failure())) {
-            assertFalse(other.missesPreviousTransactions)
-            assertEquals("Refused.", other.reviewMessage)
+        // Whoever handed them over writes them after the review
+        scanned.fill(0)
+        viewModel.sign()
+        loop.runUntil { !scope.value.job.hasChildren }
+
+        val signed = viewModel.uiState.value.stage
+        assertTrue("$signed", signed is Stage.Signed)
+        assertArrayEquals(kat06Signed, (signed as Stage.Signed).psbt)
+    }
+
+    /** A review of kat-06 whose signing [sign] does, once the test lets it go on. */
+    private fun cancelledWhileSigning(sign: () -> Signed): ScanPSBTViewModel {
+        val started = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), signBlockedReason = null)
+        val viewModel = viewModel(review) { _, _ ->
+            started.countDown()
+            goOn.await()
+            sign()
         }
+        viewModel.sign()
+        assertTrue(started.await(10, TimeUnit.SECONDS))
+        viewModel.scanAgain()
+        goOn.countDown()
+        loop.runUntil { !scope.value.job.hasChildren }
+        return viewModel
     }
 
     @Test
-    fun theReviewSaysTheSameBeforeSign() {
-        // The signing gate's refusal, as the review shows it with Sign disabled
+    fun aSigningCancelledMidwayZeroesWhatItSigned() {
+        val signed = kat06Signed.copyOf()
+        val viewModel = cancelledWhileSigning { Signed.Ok(signed) }
+        assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
+        assertTrue(signed.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun nothingIsShownAfterScanningAgainThoughTheWorkThrowsLate() {
+        val viewModel = cancelledWhileSigning { throw IllegalStateException("late") }
+        assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
+    }
+
+    @Test
+    fun missingPreviousTransactionsPointToSparrowsJadeImport() {
+        // The signing gate's refusal, as the review shows it: with Sign disabled, and after Sign
         val missing = SigningRefusal.of(listOf(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.MissingPreviousTransaction(1)))
-        assertEquals(failure(*missing.inputs.toTypedArray()).copy(message = missing.message).reviewMessage, missing.reviewMessage)
+        assertTrue(missing.reviewMessage.startsWith(missing.message + "\n\n"))
         assertTrue(missing.reviewMessage, "In Sparrow, import this wallet's keystore through the Jade pane" in missing.reviewMessage)
+        assertFalse("offers no override", "anyway" in missing.reviewMessage.lowercase())
+
+        val mixed = SigningRefusal("Refused.", listOf(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.NotThisWallet(1)))
+        assertTrue(mixed.reviewMessage.startsWith("Refused.\n\n"))
+
         for (other in listOf(SigningRefusal("Refused."), SigningRefusal.of(listOf(InputSigningRefusal.NotThisWallet(0))))) {
             assertEquals(other.message, other.reviewMessage)
         }
     }
-
-    // Gate review N-A: the wallet's answers can throw (its keys wiped as the session ended, between
-    // reading the PSBT and checking it). The review then blamed the PSBT: "Failed to parse PSBT…"
 
     private val twoOutputs = PsbtDetails(
         inputs = emptyList(),
@@ -103,56 +166,37 @@ class ScanPSBTViewModelTest {
         fee = 100, feeVerified = true, virtualSize = 141
     )
 
-    private val wiped: () -> Nothing = { throw IllegalStateException("WalletState has been wiped") }
-
     @Test
-    fun whenTheOutputsCantBeJudgedTheReviewShowsTheGatesReason() {
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = wiped, refusal = { SigningRefusal("Refused by the gate.") })
+    fun aReviewTheCoreAllowsIsShownOpenWithEachOutputAsTheWalletSaysItIs() {
+        val owners = listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3))
+        val review = reviewing(psbt, key, Review.Readable(twoOutputs, owners, refusal = null))
 
-        assertEquals("Refused by the gate.", review.signBlockedReason)
+        assertEquals(null, review.signBlockedReason)
+        assertTrue(review.psbt === psbt && review.key === key)
         assertEquals(twoOutputs, review.details)
-        // No output is shown as the wallet's own
-        assertEquals(twoOutputs.outputs.map { OutputWithType.of(it, PsbtOutputOwnership.External) }, review.outputs)
+        assertEquals(twoOutputs.outputs.zip(owners) { output, owner -> OutputWithType.of(output, owner) }, review.outputs)
+        assertEquals("CHANGE #3", review.outputs[1].addressLabel)
     }
 
     @Test
-    fun whenTheWalletCantBeAskedAtAllSignIsOffAndThePsbtIsNotBlamed() {
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = wiped, refusal = wiped)
+    fun aReviewTheCoreRefusesIsShownWithItsReasonAndSignDoesNothing() {
+        val unchecked = Review.Readable(twoOutputs, twoOutputs.outputs.map { PsbtOutputOwnership.External }, SigningRefusal(WALLET_CHECK_FAILED))
+        val review = reviewing(psbt, key, unchecked)
 
         assertEquals(WALLET_CHECK_FAILED, review.signBlockedReason)
         assertFalse(review.signBlockedReason!!, "parse" in review.signBlockedReason!!.lowercase())
         assertFalse(review.signBlockedReason!!, "invalid" in review.signBlockedReason!!.lowercase())
         assertTrue(review.outputs.none { it.isOurAddress })
 
-        // Sign does nothing on it: starting a signing needs the main thread and the wallet, and a
-        // JVM test has neither, so it would throw here
-        val viewModel = ScanPSBTViewModel(Application(), ScanPSBTViewModel.UiState(review))
+        // Sign does nothing on it
+        val viewModel = viewModel(review, signNot)
         viewModel.sign()
+        loop.runUntil { !scope.value.job.hasChildren }
         assertEquals(review, viewModel.uiState.value.stage)
-    }
 
-    @Test
-    fun aGateWithNoRefusalIsNotBelievedOnceTheOutputsCouldntBeJudged() {
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = wiped, refusal = { null })
-        assertEquals(WALLET_CHECK_FAILED, review.signBlockedReason)
-
-        // The gate alone throwing closes it as well
-        val judged = { listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3)) }
-        assertEquals(WALLET_CHECK_FAILED, reviewOf("cHNidP8=", twoOutputs, judged, wiped).signBlockedReason)
-    }
-
-    @Test
-    fun aReviewThatBothAnswersAllowIsOpenAsBefore() {
-        val owners = listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3))
-        val review = reviewOf("cHNidP8=", twoOutputs, ownership = { owners }, refusal = { null })
-
-        assertEquals(null, review.signBlockedReason)
-        assertEquals(twoOutputs.outputs.zip(owners) { output, owner -> OutputWithType.of(output, owner) }, review.outputs)
-        assertEquals("CHANGE #3", review.outputs[1].addressLabel)
-
-        // No keys to ask (no wallet open): nothing is the wallet's own, and the gate's reason shows
-        val closed = reviewOf("cHNidP8=", twoOutputs, ownership = { null }, refusal = { SigningRefusal("No wallet.") })
-        assertEquals("No wallet.", closed.signBlockedReason)
-        assertTrue(closed.outputs.none { it.isOurAddress })
+        // Missing previous transactions say how to get them, before Sign too
+        val missing = SigningRefusal.of(listOf(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.MissingPreviousTransaction(1)))
+        val owners = twoOutputs.outputs.map { PsbtOutputOwnership.External }
+        assertEquals(missing.reviewMessage, reviewing(psbt, key, Review.Readable(twoOutputs, owners, missing)).signBlockedReason)
     }
 }

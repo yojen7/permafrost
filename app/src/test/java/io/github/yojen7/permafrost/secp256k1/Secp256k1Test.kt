@@ -17,7 +17,9 @@ class Secp256k1Test {
         }
     }
 
-    val random = Random.Default
+    /** Printed when the fuzz test fails, so the run can be repeated. */
+    private val seed = System.nanoTime()
+    val random = Random(seed)
 
     fun randomBytes(length: Int): ByteArray {
         val buffer = ByteArray(length)
@@ -388,13 +390,13 @@ class Secp256k1Test {
     fun fuzzEcdsaSignVerify() {
         repeat(200) {
             val priv = randomBytes(32)
-            assertTrue(Secp256k1.secKeyVerify(priv))
+            assertTrue(Secp256k1.secKeyVerify(priv), "seed $seed")
             val pub = Secp256k1.pubkeyCreate(priv)
             val message = randomBytes(32)
             val sig = Secp256k1.sign(message, priv)
-            assertTrue(Secp256k1.verify(sig, message, pub))
+            assertTrue(Secp256k1.verify(sig, message, pub), "seed $seed")
             val sig1 = Secp256k1.der2compact(Secp256k1.compact2der(sig))
-            assertTrue(Secp256k1.verify(sig1, message, pub))
+            assertTrue(Secp256k1.verify(sig1, message, pub), "seed $seed")
         }
     }
 

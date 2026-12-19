@@ -1,10 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -66,7 +65,7 @@ class OutputAddressRuleTest {
     private inner class Wallet(val isTestnet: Boolean) {
         private val path = if (isTestnet) "m/84'/1'/0'" else "m/84'/0'/0'"
         private val accountPath = KeyPath(path)
-        private val scope get() = WalletSigningService.singleSigScope(path)
+        private val scope get() = singleSigScope(path)
         val name = if (isTestnet) "testnet" else "mainnet"
 
         fun key(branch: Long, index: Long): PublicKey =
@@ -102,8 +101,8 @@ class OutputAddressRuleTest {
 
         /** The refusal at review and at signing, which must be the same; null when both sign. */
         fun refusal(psbt: Psbt): SigningRefusal? {
-            val atReview = SigningGate.check(psbt, master, isTestnet, scope).left
-            val signed = PsbtSigner.signParsedPsbt(psbt, master, isTestnet = isTestnet, scope = scope)
+            val atReview = SigningGate.check(psbt, walletKey(master, isTestnet), scope).left
+            val signed = PsbtSigner.signParsedPsbt(psbt, walletKey(master, isTestnet), scope = scope)
             if (atReview == null) {
                 assertTrue("$name: the review offers Sign, so the signer signs: $signed", signed is Either.Right)
                 assertEquals(name, 1, (signed as Either.Right).value.inputs[0].partialSigs.size)

@@ -1,10 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.MnemonicCode
@@ -64,10 +63,10 @@ class ReviewSigningGateTest {
 
     /** What the review shows for [psbt] on the wallet at [accountPath]: the gate's refusal, or null. */
     private fun review(psbt: Psbt, accountPath: String): SigningRefusal? =
-        SigningGate.check(psbt, master, isTestnet = accountPath == testnet, scope = WalletSigningService.singleSigScope(accountPath)).left
+        SigningGate.check(psbt, walletKey(master, accountPath == testnet), scope = singleSigScope(accountPath)).left
 
     private fun sign(psbt: Psbt, accountPath: String) =
-        PsbtSigner.signParsedPsbt(psbt, master, isTestnet = accountPath == testnet, scope = WalletSigningService.singleSigScope(accountPath))
+        PsbtSigner.signParsedPsbt(psbt, walletKey(master, accountPath == testnet), scope = singleSigScope(accountPath))
 
     @Test
     fun theTestnetWalletIsOfferedKat06AndSignsItWithTheKitsSignature() {

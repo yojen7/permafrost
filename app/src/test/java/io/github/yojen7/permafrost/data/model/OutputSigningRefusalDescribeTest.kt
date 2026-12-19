@@ -1,7 +1,11 @@
 package io.github.yojen7.permafrost.data.model
 
 import io.github.yojen7.permafrost.bitcoin.Kat06
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
 import org.junit.Assert.assertEquals

@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.data.model
 
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

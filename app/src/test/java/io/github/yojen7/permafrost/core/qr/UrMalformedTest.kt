@@ -76,8 +76,8 @@ class UrMalformedTest {
             "a reserved length" to byteArrayOf(0x5c) + psbt,
             "a length of 2^32 + 499" to byteArrayOf(0x5b, 0, 0, 0, 1, 0, 0, (n shr 8).toByte(), n.toByte()) + psbt,
         )
-        assertEquals(ScannedPayload.Psbt(psbtBase64), scan(single("crypto-psbt", wellFormed)))
-        assertEquals(ScannedPayload.Psbt(psbtBase64), scan(*twoParts(wellFormed).toTypedArray()))
+        assertEquals(ScannedPayload.Psbt(Base64.getDecoder().decode(psbtBase64)), scan(single("crypto-psbt", wellFormed)))
+        assertEquals(ScannedPayload.Psbt(Base64.getDecoder().decode(psbtBase64)), scan(*twoParts(wellFormed).toTypedArray()))
         val read = mutableListOf<String>()
         for ((label, cbor) in malformed) {
             for ((how, outcome) in listOf("single-part" to scan(single("crypto-psbt", cbor)), "in two parts" to scan(*twoParts(cbor).toTypedArray()))) {
@@ -115,14 +115,14 @@ class UrMalformedTest {
         )
         val honest1 = part("crypto-psbt", 1, 2, partCbor(1, 2, len, crc, f0))
         val honest2 = part("crypto-psbt", 2, 2, partCbor(2, 2, len, crc, f1))
-        assertEquals(ScannedPayload.Psbt(psbtBase64), scan(honest1, honest2))
+        assertEquals(ScannedPayload.Psbt(Base64.getDecoder().decode(psbtBase64)), scan(honest1, honest2))
         val accepted = variants.mapNotNull { (label, cbor) ->
             QRFrameAssembler().receive(part("crypto-psbt", 1, 2, cbor)).takeIf { it != FrameResult.Ignored }?.let { "$label: $it" }
         }
         assertTrue("accepted: $accepted", accepted.isEmpty())
         for ((label, cbor) in variants) {
             // After one, the honest frames still join, from scratch
-            assertEquals(label, ScannedPayload.Psbt(psbtBase64), scan(part("crypto-psbt", 1, 2, cbor), honest1, honest2))
+            assertEquals(label, ScannedPayload.Psbt(Base64.getDecoder().decode(psbtBase64)), scan(part("crypto-psbt", 1, 2, cbor), honest1, honest2))
         }
     }
 
@@ -227,7 +227,7 @@ class UrMalformedTest {
         assertEquals(FrameResult.Ignored, assembler.receive(other))
         var last: FrameResult = FrameResult.Ignored
         for (frame in animation.drop(1)) last = assembler.receive(frame)
-        assertEquals(ScannedPayload.Psbt(psbtBase64), ScanPayloadClassifier.classify((last as FrameResult.Complete).payload))
+        assertEquals(ScannedPayload.Psbt(Base64.getDecoder().decode(psbtBase64)), ScanPayloadClassifier.classify((last as FrameResult.Complete).payload))
         // Alone, it is a scan
         assertTrue(QRFrameAssembler().receive(other) is FrameResult.Complete)
     }

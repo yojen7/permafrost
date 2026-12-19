@@ -9,9 +9,13 @@ sealed interface ScannedPayload {
     /**
      * A transaction to review and sign.
      *
-     * @property base64 The PSBT, re-encoded as base64 whatever the transport
+     * @property bytes The PSBT as it was scanned, whatever the transport: the review and the
+     *   signer each read these same bytes
      */
-    data class Psbt(val base64: String) : ScannedPayload
+    class Psbt(val bytes: ByteArray) : ScannedPayload {
+        override fun equals(other: Any?) = other is Psbt && bytes.contentEquals(other.bytes)
+        override fun hashCode() = bytes.contentHashCode()
+    }
 
     /**
      * Anything else, or a PSBT that can't be used, with a reason fit to show the user. The reason

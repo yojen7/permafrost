@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.feature.auth
 
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.core.run.CrashRule
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.Vault

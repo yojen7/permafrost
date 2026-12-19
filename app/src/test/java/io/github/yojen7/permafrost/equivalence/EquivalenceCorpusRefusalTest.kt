@@ -1,5 +1,8 @@
 package io.github.yojen7.permafrost.equivalence
 
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.bitcoin.singleSigScope
+import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Kat06
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -25,15 +28,14 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.OutputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SignPolicy
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.escape
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katMaster
@@ -92,10 +94,10 @@ class EquivalenceCorpusRefusalTest {
         isTestnet: Boolean = true,
         accountPath: String = "m/84'/1'/0'",
     ) {
-        val scope = WalletSigningService.singleSigScope(accountPath)
-        val gate = SigningGate.check(psbt, master, isTestnet, scope)
+        val scope = singleSigScope(accountPath)
+        val gate = SigningGate.check(psbt, walletKey(master, isTestnet), scope)
         assertTrue("$caseId: gate must refuse, got $gate", gate is Either.Left)
-        val signed = PsbtSigner.signParsedPsbt(psbt, master, isTestnet, scope)
+        val signed = PsbtSigner.signParsedPsbt(psbt, walletKey(master, isTestnet), scope)
         assertTrue("$caseId: signer must refuse, got $signed", signed is Either.Left)
         val gateRefusal = (gate as Either.Left).value
         val signRefusal = (signed as Either.Left).value
@@ -329,11 +331,12 @@ class EquivalenceCorpusRefusalTest {
             recordGateAndSigner(rows, "stage8-two-inputs-missing-only-in1", "S8", missingOnePrevTx, k1Master, isTestnet = false, accountPath = "m/84'/0'/0'")
 
             // ---- Post-gate: PsbtSigner & SignPolicy ----
-            val unreadable = PsbtSigner.signingRefusal("not-valid-base64!!!", k1Master, true, Kat06.scope)!!
-            rows += formatRefusal("post-unreadable-base64", "POST", unreadable)
+            // The row's name is from when the signer took base64 text: bytes that hold no PSBT
+            val unreadable = PsbtSigner.signPsbt("not-valid-base64!!!".toByteArray(), walletKey(k1Master, true), Kat06.scope)
+            rows += formatRefusal("post-unreadable-base64", "POST", (unreadable as Signed.Refused).refusal)
 
             val faultyVerify = PsbtSigner.signParsedPsbt(
-                kat06Base(), k1Master, true, Kat06.scope,
+                kat06Base(), walletKey(k1Master, true), Kat06.scope,
                 signInput = { u, k, idx ->
                     u.sign(k, idx).map { res ->
                         val inp = res.psbt.inputs[idx] as Input.WitnessInput.PartiallySignedWitnessInput
@@ -353,9 +356,8 @@ class EquivalenceCorpusRefusalTest {
                 seed.fill(0)
                 val state = WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
                 val res = PsbtSigner.signParsedPsbt(
-                    kat06Base(), state.getMasterPrivateKey()!!, true, Kat06.scope,
+                    kat06Base(), state.key(), Kat06.scope,
                     signInput = { u, k, idx -> u.sign(k, idx).also { state.wipe() } },
-                    releaseRefusal = { WalletSigningService.releaseRefusal(state) },
                 )
                 (res as Either.Left).value
             }

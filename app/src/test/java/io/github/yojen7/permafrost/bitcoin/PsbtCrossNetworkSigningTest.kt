@@ -1,8 +1,8 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -24,11 +24,11 @@ import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * A wallet signs only for its own network.
@@ -80,13 +80,13 @@ class PsbtCrossNetworkSigningTest {
     }
 
     private fun sign(psbt: Psbt, accountPath: String, isTestnet: Boolean) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = isTestnet, scope = SingleSigSigningScope(KeyPath(accountPath), ScriptType.P2WPKH),
+        psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(KeyPath(accountPath), ScriptType.P2WPKH),
     )
 
     private fun signatureCount(psbt: Psbt, accountPath: String, scriptType: ScriptType, isTestnet: Boolean): Int {
         val path = KeyPath(accountPath)
         val result = PsbtSigner.signParsedPsbt(
-            psbt, master, isTestnet = isTestnet, scope = SingleSigSigningScope(path, scriptType),
+            psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(path, scriptType),
         )
         return when (result) {
             is Either.Left -> 0

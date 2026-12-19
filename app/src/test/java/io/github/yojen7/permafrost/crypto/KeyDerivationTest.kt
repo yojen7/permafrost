@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.crypto
 
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.signer.internal.pbkdf2Hmac
+import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -114,7 +115,7 @@ class KeyDerivationTest {
         assertArrayEquals(
             hex("145d44d70c92c370477ac580f4d94ff8fd651ea2c0151a4d3de324786591309f" +
                 "3237482796515baf755f291771bcaa27bbbd0d68482caa5dadf2e8a22fe805ee"),
-            KeyDerivation.pbkdf2Hmac("SHA-512", "x".repeat(200).toByteArray(), "mnemonicTREZOR".toByteArray(), 2048)
+            pbkdf2Hmac("SHA-512", "x".repeat(200).toByteArray(), "mnemonicTREZOR".toByteArray(), 2048)
         )
     }
 
@@ -156,7 +157,7 @@ class KeyDerivationTest {
         for (v in Bip39Vectors.english) {
             assertArrayEquals(
                 v.mnemonic, v.seed,
-                KeyDerivation.pbkdf2Hmac("SHA-512", v.mnemonic.toByteArray(), ("mnemonic" + Bip39Vectors.PASSPHRASE).toByteArray(), 2048)
+                pbkdf2Hmac("SHA-512", v.mnemonic.toByteArray(), ("mnemonic" + Bip39Vectors.PASSPHRASE).toByteArray(), 2048)
             )
         }
     }
@@ -172,7 +173,7 @@ class KeyDerivationTest {
     fun `pbkdf2Hmac leaves its inputs as they were`() {
         val password = "a made-up password".toByteArray()
         val salt = ByteArray(16) { 3 }
-        KeyDerivation.pbkdf2Hmac("SHA-256", password, salt, 10)
+        pbkdf2Hmac("SHA-256", password, salt, 10)
         assertArrayEquals("a made-up password".toByteArray(), password)
         assertArrayEquals(ByteArray(16) { 3 }, salt)
     }

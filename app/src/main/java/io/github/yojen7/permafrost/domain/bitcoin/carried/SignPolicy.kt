@@ -24,7 +24,7 @@
  */
 package io.github.yojen7.permafrost.domain.bitcoin.carried
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash

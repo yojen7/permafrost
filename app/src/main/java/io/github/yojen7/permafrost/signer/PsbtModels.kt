@@ -1,4 +1,4 @@
-package io.github.yojen7.permafrost.data.model
+package io.github.yojen7.permafrost.signer
 
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
@@ -72,9 +72,6 @@ sealed interface PsbtOutputOwnership {
     data class UntrackedIndex(val isChange: Boolean, val index: Long) : PsbtOutputOwnership
 }
 
-/** A PSBT signed by this wallet: every input carries this wallet's signature. */
-data class SigningResult(val signedPsbt: String)
-
 /**
  * Why Permafrost won't sign a PSBT. Nothing of it is signed: Permafrost signs a transaction only
  * when every input is a coin of the open wallet, and then signs every input.
@@ -99,6 +96,11 @@ data class SigningRefusal(
             SigningRefusal(OutputSigningRefusal.describe(outputs), outputs = outputs)
     }
 }
+
+/** Why Sign is off when the wallet's keys couldn't be asked: the PSBT is not at fault. */
+const val WALLET_CHECK_FAILED =
+    "The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open " +
+        "the wallet again and scan it once more."
 
 /**
  * "Input #2", "Inputs #0 and #3", or "Inputs #0 to #3" for a run of three or more, for the [noun]

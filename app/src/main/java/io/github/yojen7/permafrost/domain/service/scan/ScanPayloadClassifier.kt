@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.domain.service.scan
 
 import io.github.yojen7.permafrost.core.qr.AssembledQR
 import io.github.yojen7.permafrost.core.qr.ur.Ur
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtUtils
+import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import java.util.Base64
 
@@ -62,11 +62,11 @@ object ScanPayloadClassifier {
             it.key.size() == 1 && it.key[0] == PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE
         }
         if (isMessageRequest) return ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_UNSUPPORTED)
-        return ScannedPayload.Psbt(Base64.getEncoder().encodeToString(bytes))
+        return ScannedPayload.Psbt(bytes)
     }
 
     /**
-     * Reads a PSBT the way signing does (`PsbtUtils.parsePsbt`): one whose global xpubs fail
+     * Reads a PSBT the way the review and signing do (`PsbtUtils.readPsbt`): one whose global xpubs fail
      * bitcoin-kmp's strict check is read again without them, since signing never uses them. Some
      * coordinators write those xpubs with metadata that disagrees with their path, such as a
      * depth-3 key recorded at a 4-level path. The scan keeps the original bytes.

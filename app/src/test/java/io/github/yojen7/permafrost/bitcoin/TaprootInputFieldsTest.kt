@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.XonlyPublicKey
 import io.github.yojen7.permafrost.btc.psbt.DataEntry
@@ -52,7 +53,7 @@ class TaprootInputFieldsTest {
         assertEquals(
             "as the review reads it",
             atReview,
-            PsbtSigner.signingRefusal(Kat06.write(psbt), Kat06.master, isTestnet = true, scope = Kat06.scope)
+            SigningGate.refusal(readBack, walletKey(Kat06.master, true), scope = Kat06.scope)
         )
         for (candidate in listOf(psbt, readBack)) {
             val signed = Kat06.sign(candidate)

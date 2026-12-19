@@ -1,9 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -34,7 +34,7 @@ import org.junit.Test
  * How the review screen decides which outputs are the wallet's: `Psbt.verifyOutput` (carried)
  * first, then the gap scan, once, for everything it does not prove ours. The decision table on
  * given verdicts and scan results ([PsbtOutputClassifier.classifyScripts]), then end to end on
- * real PSBTs ([PsbtOutputClassifier.classify], as `Wallet.classifyPsbtOutputs` calls it).
+ * real PSBTs ([PsbtOutputClassifier.classify], as `Signer.review` calls it).
  */
 class PsbtOutputClassifierTest {
 
@@ -169,7 +169,7 @@ class PsbtOutputClassifierTest {
             Script.pay2wpkh(ourKey(1, 4)) to changeClaim,   // our real change
         )
 
-        val result = PsbtOutputClassifier.classify(parsed, master, scope)
+        val result = PsbtOutputClassifier.classify(parsed, walletKey(master), scope)!!
 
         assertEquals(
             listOf(
@@ -191,7 +191,7 @@ class PsbtOutputClassifierTest {
             Script.pay2wpkh(ourKey(1, far)) to farClaim,
         )
 
-        val result = PsbtOutputClassifier.classify(parsed, master, scope)
+        val result = PsbtOutputClassifier.classify(parsed, walletKey(master), scope)!!
 
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }

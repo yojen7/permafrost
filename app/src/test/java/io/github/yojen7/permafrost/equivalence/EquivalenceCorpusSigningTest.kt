@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.equivalence
 
+import io.github.yojen7.permafrost.bitcoin.singleSigScope
+import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.Crypto
@@ -12,15 +14,13 @@ import io.github.yojen7.permafrost.btc.SigVersion
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.bip143WitnessV0All
@@ -102,16 +102,19 @@ class EquivalenceCorpusSigningTest {
         for (case in signingCases()) {
             val wallet = KatKit.wallet(case.walletId)
             val master = katMaster(wallet)
-            val scope = WalletSigningService.singleSigScope(case.accountPath)
+            val scope = singleSigScope(case.accountPath)
             val unsigned = case.psbt()
 
-            val gateKeys = (SigningGate.check(unsigned, master, case.isTestnet, scope) as Either.Right).value
-            val signed = (PsbtSigner.signParsedPsbt(unsigned, master, case.isTestnet, scope) as Either.Right).value
+            val gateKeys = (SigningGate.check(unsigned, walletKey(master, case.isTestnet), scope) as Either.Right).value
+            val signed = (PsbtSigner.signParsedPsbt(unsigned, walletKey(master, case.isTestnet), scope) as Either.Right).value
             val signedBytes = writePsbtBytes(signed)
             val signedB64 = writePsbtBase64(signed)
             if (case.expectedKatSignedBase64 != null) {
                 assertEquals(case.id, case.expectedKatSignedBase64, signedB64)
             }
+            // The entry point the app calls gives the same bytes
+            val entry = PsbtSigner.signPsbt(writePsbtBytes(unsigned), walletKey(master, case.isTestnet), scope)
+            assertArrayEquals(case.id, signedBytes, (entry as io.github.yojen7.permafrost.signer.Signed.Ok).psbt)
 
             try {
                 for (i in unsigned.inputs.indices) {
@@ -220,7 +223,7 @@ class EquivalenceCorpusSigningTest {
                 val mainAddr = addressService.generateAddress(mainAcc, 0, false, ScriptType.P2WPKH, false)!!.address
                 val testAddr = addressService.generateAddress(testAcc, 0, false, ScriptType.P2WPKH, true)!!.address
                 val fp = bitcoinService.fingerprint(seed)!!
-                val hmac = KeyDerivation.hmacSha512("Bitcoin seed".toByteArray(Charsets.US_ASCII), seed)
+                val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), seed, 128)
                 rows += listOf(
                     "SEED_DIGEST",
                     wallet.id,
@@ -253,7 +256,7 @@ class EquivalenceCorpusSigningTest {
                 val testAcc = master.key.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
                 val mainAddr = addressService.generateAddress(mainAcc, 0, false, ScriptType.P2WPKH, false)!!.address
                 val testAddr = addressService.generateAddress(testAcc, 0, false, ScriptType.P2WPKH, true)!!.address
-                val hmac = KeyDerivation.hmacSha512("Bitcoin seed".toByteArray(Charsets.US_ASCII), derivedSeed)
+                val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), derivedSeed, 128)
                 rows += listOf(
                     "SEED_DIGEST",
                     "bip39-$idx",

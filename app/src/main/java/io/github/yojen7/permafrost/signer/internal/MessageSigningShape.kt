@@ -1,4 +1,4 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.btc.OP_RETURN
 import io.github.yojen7.permafrost.btc.psbt.Psbt

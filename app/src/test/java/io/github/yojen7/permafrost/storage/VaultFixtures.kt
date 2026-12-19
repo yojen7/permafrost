@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.storage
 
 import android.hardware.biometrics.BiometricPrompt
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.core.storage.AppData
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.VaultSession

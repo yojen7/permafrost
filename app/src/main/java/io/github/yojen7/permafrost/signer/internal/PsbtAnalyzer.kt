@@ -1,8 +1,8 @@
-package io.github.yojen7.permafrost.domain.service.psbt
+package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.data.model.PsbtDetails
-import io.github.yojen7.permafrost.data.model.PsbtInput
-import io.github.yojen7.permafrost.data.model.PsbtOutput
+import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.signer.PsbtInput
+import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.btc.psbt.*
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
@@ -26,15 +26,7 @@ internal object PsbtAnalyzer {
             "spends. Permafrost can size and check only native segwit inputs, so it doesn't sign this " +
             "transaction."
 
-    /**
-     * Extracts details from a PSBT for display purposes.
-     */
-    fun getPsbtDetails(psbtBase64: String, isTestnet: Boolean = false): PsbtDetails? {
-        val psbt = try { PsbtUtils.parsePsbt(psbtBase64) } catch (_: Exception) { null } ?: return null
-        return getPsbtDetails(psbt, isTestnet)
-    }
-
-    /** [getPsbtDetails] once decoded ([PsbtUtils.parsePsbt]). */
+    /** The details of [psbt] for the review to show; null when they can't be worked out. */
     internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {
             val chainHash = BitcoinUtils.getChainHash(isTestnet)

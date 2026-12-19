@@ -37,7 +37,7 @@ object QRCodeUtils {
      * Smart QR code generation that automatically handles large PSBTs.
      */
     fun generateSmartPSBTQR(
-        psbt: String,
+        psbt: ByteArray,
         foregroundColor: Int = Color.BLACK,
         backgroundColor: Int = Color.WHITE,
         density: QRDensity = QRDensity.MEDIUM

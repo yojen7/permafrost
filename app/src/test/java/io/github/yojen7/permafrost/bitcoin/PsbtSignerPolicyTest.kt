@@ -1,9 +1,11 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtAnalyzer
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
+import io.github.yojen7.permafrost.signer.Signer
+import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -27,7 +29,7 @@ import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * The previous-transaction rule for segwit v0 inputs as Permafrost applies it on top of
@@ -83,7 +85,7 @@ class PsbtSignerPolicyTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, master, isTestnet = true, scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, true), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
     )
 
     @Test
@@ -129,13 +131,20 @@ class PsbtSignerPolicyTest {
 
     @Test
     fun noSigningCallTakesAnOverride() {
-        // "Sign Anyway" is gone: isTestnet is the only flag the signing entry points take
+        // "Sign Anyway" is gone, and the network comes with the wallet's key: the signing entry
+        // points take no flag at all
         // signParsedPsbt is internal, so its JVM name carries the module; lambdas are left out
         val entryPoint = Regex("(signPsbt|signParsedPsbt)(\\\$app_\\w+)?")
         val entryPoints = PsbtSigner::class.java.declaredMethods.filter { entryPoint.matches(it.name) }
         assertTrue("signing entry points found", entryPoints.isNotEmpty())
         for (method in entryPoints) {
-            assertEquals(method.toString(), 1, method.parameterTypes.count { it == java.lang.Boolean.TYPE })
+            assertEquals(method.toString(), 0, method.parameterTypes.count { it == java.lang.Boolean.TYPE })
+        }
+        // The door the app uses takes the PSBT's bytes and the wallet's key, and nothing else
+        val door = Signer::class.java.declaredMethods.filter { it.name == "sign" || it.name == "review" }
+        assertEquals(2, door.size)
+        for (method in door) {
+            assertEquals(method.toString(), listOf(ByteArray::class.java, WalletKey::class.java), method.parameterTypes.toList())
         }
     }
 

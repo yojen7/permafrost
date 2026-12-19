@@ -1,10 +1,10 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.PsbtOutputOwnership
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
-import io.github.yojen7.permafrost.domain.service.bitcoin.OutputScripts
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.psbt.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.OutputScripts
+import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.OutPoint
@@ -78,7 +78,7 @@ class AddressOwnershipByScriptTest {
             // script the wallet doesn't make
             val payment = TxOut(Satoshi(10_000), OutputScripts.scriptOf(address, chain)!!)
             val psbt = Psbt(Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0L), ByteVector.empty, 0xfffffffdL)), listOf(payment), 0))
-            val ownership = PsbtOutputClassifier.classify(psbt, master(abandon), SingleSigSigningScope(KeyPath(path), ScriptType.P2WPKH))
+            val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master(abandon)), SingleSigSigningScope(KeyPath(path), ScriptType.P2WPKH))!!
             assertEquals(address, listOf(PsbtOutputOwnership.External), ownership)
         }
     }

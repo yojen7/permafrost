@@ -1,12 +1,12 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.InputSigningRefusal
-import io.github.yojen7.permafrost.data.model.SigningRefusal
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.domain.service.bitcoin.WalletSigningService
-import io.github.yojen7.permafrost.domain.service.psbt.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.psbt.SigningGate
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -81,7 +81,7 @@ class PsbtSignerSignatureCheckTest {
     }
 
     private fun signKat06(signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>) =
-        PsbtSigner.signParsedPsbt(Kat06.psbt, Kat06.master, isTestnet = true, scope = Kat06.scope, signInput = signer)
+        PsbtSigner.signParsedPsbt(Kat06.psbt, walletKey(Kat06.master, true), scope = Kat06.scope, signInput = signer)
 
     private fun assertNothingReleased(label: String, result: Either<SigningRefusal, Psbt>, inputs: List<Int> = listOf(0)) {
         assertTrue("$label: a signature was released: $result", result is Either.Left)
@@ -101,8 +101,6 @@ class PsbtSignerSignatureCheckTest {
         return ByteVector(Secp256k1.compact2der(compact.copyOfRange(0, 32) + s32) + bytes.last())
     }
 
-    // ==================== A sound signature ====================
-
     @Test
     fun kat06StillSignsWithTheKitsSignature() {
         val signed = (Kat06.sign(Kat06.psbt) as Either.Right).value
@@ -121,8 +119,6 @@ class PsbtSignerSignatureCheckTest {
         assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, signed, 0, otherKey))
         assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, Kat06.psbt, 0, key))
     }
-
-    // ==================== A faulty one ====================
 
     @Test
     fun aSignatureWithOneBitFlippedIsRefused() {
@@ -240,8 +236,7 @@ class PsbtSignerSignatureCheckTest {
         val produced = ArrayList<ByteVector>()
         val result = PsbtSigner.signParsedPsbt(
             Kat06.psbt,
-            state.getMasterPrivateKey()!!,
-            isTestnet = true,
+            state.key(),
             scope = Kat06.scope,
             signInput = { unsigned, key, index ->
                 unsigned.sign(key, index).also { signed ->
@@ -249,15 +244,12 @@ class PsbtSignerSignatureCheckTest {
                     state.wipe()
                 }
             },
-            releaseRefusal = { WalletSigningService.releaseRefusal(state) },
         )
         assertTrue("a signature was released: $result", result is Either.Left)
-        assertEquals("Failed to access wallet keys. Try reloading the wallet.", (result as Either.Left).value.message)
+        assertEquals(WALLET_CHECK_FAILED, (result as Either.Left).value.message)
         assertEquals(1, produced.size)
         assertTrue(produced.single().toByteArray().all { it == 0.toByte() })
     }
-
-    // ==================== Several inputs: all or nothing ====================
 
     private val master = DeterministicWallet.generate(
         io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
@@ -294,11 +286,11 @@ class PsbtSignerSignatureCheckTest {
     }
 
     private fun signTwoInputs(signer: ((Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>)? = null): Either<SigningRefusal, Psbt> {
-        val scope = WalletSigningService.singleSigScope(path)
+        val scope = singleSigScope(path)
         return if (signer == null) {
-            PsbtSigner.signParsedPsbt(twoInputs, master, isTestnet = false, scope = scope)
+            PsbtSigner.signParsedPsbt(twoInputs, walletKey(master, false), scope = scope)
         } else {
-            PsbtSigner.signParsedPsbt(twoInputs, master, isTestnet = false, scope = scope, signInput = signer)
+            PsbtSigner.signParsedPsbt(twoInputs, walletKey(master, false), scope = scope, signInput = signer)
         }
     }
 
@@ -319,7 +311,7 @@ class PsbtSignerSignatureCheckTest {
         val second = twoInputs.inputs[1] as Input.WitnessInput.PartiallySignedWitnessInput
         val malformed = twoInputs.copy(inputs = listOf(twoInputs.inputs[0], second.copy(derivationPaths = emptyMap())))
         val seen = ArrayList<PrivateKey>()
-        val result = SigningGate.check(malformed, master, isTestnet = false, scope = WalletSigningService.singleSigScope(path)) {
+        val result = SigningGate.check(malformed, walletKey(master, false), scope = singleSigScope(path)) {
             seen += it
         }
         assertTrue(result is Either.Left)
@@ -346,6 +338,81 @@ class PsbtSignerSignatureCheckTest {
                 "cause is known.",
             (result as Either.Left).value.message
         )
+    }
+
+    private fun ByteVector.isZeroed() = size() > 0 && toByteArray().all { it == 0.toByte() }
+
+    /** [signer], with every signature it hands back kept in [made]. */
+    private fun recording(
+        made: MutableList<ByteVector>,
+        signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
+    ): (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index ->
+        signer(unsigned, key, index).also { result -> result.right?.let { made += it.sig } }
+    }
+
+    @Test
+    fun releasedSignaturesAreLeftAsTheyAre() {
+        val made = ArrayList<ByteVector>()
+        val signed = (signTwoInputs(recording(made)) as Either.Right).value
+        assertEquals(2, made.size)
+        assertTrue(made.none { it.isZeroed() })
+        assertEquals(made, signed.inputs.flatMap { it.partialSigs.values })
+    }
+
+    @Test
+    fun aSignatureThatFailsItsCheckIsZeroedWithTheSoundOneBesideIt() {
+        for (faulty in listOf(0, 1)) {
+            val made = ArrayList<ByteVector>()
+            val result = signTwoInputs(recording(made, faultySigner(onInput = faulty, spoil = flipLastBit)))
+            assertNothingReleased("input $faulty", result, inputs = listOf(faulty))
+            assertEquals(2, made.size)
+            assertTrue("input $faulty", made.all { it.isZeroed() })
+        }
+    }
+
+    @Test
+    fun anInputTheLibraryDeclinesZeroesTheSignaturesAlreadyMade() {
+        val made = ArrayList<ByteVector>()
+        val result = signTwoInputs(recording(made) { unsigned, key, index ->
+            if (index == 1) Either.Left(UpdateFailure.CannotSignInput(1, "declined")) else unsigned.sign(key, index)
+        })
+        assertTrue("a signature was released: $result", result is Either.Left)
+        assertEquals(1, made.size)
+        assertTrue(made.single().isZeroed())
+    }
+
+    @Test
+    fun aLibraryVerificationFailureZeroesTheSignaturesAlreadyMade() {
+        val made = ArrayList<ByteVector>()
+        val result = signTwoInputs(recording(made) { unsigned, key, index ->
+            if (index == 1) throw Crypto.SignatureVerificationException() else unsigned.sign(key, index)
+        })
+        assertNothingReleased("library self-verification", result, inputs = listOf(1))
+        assertEquals(1, made.size)
+        assertTrue(made.single().isZeroed())
+    }
+
+    @Test
+    fun anExceptionWhileSigningZeroesTheSignaturesAlreadyMade() {
+        val made = ArrayList<ByteVector>()
+        val thrown = runCatching {
+            signTwoInputs(recording(made) { unsigned, key, index ->
+                if (index == 1) throw IllegalStateException("fault") else unsigned.sign(key, index)
+            })
+        }.exceptionOrNull()
+        assertTrue("$thrown", thrown is IllegalStateException)
+        assertEquals(1, made.size)
+        assertTrue(made.single().isZeroed())
+    }
+
+    @Test
+    fun theLibraryZeroesASignatureThatFailsItsOwnCheck() {
+        // Crypto.sign verifies what libsecp256k1 hands back; here the signer hands back 64 bytes
+        // that are no signature of this hash
+        val made = ByteArray(64) { 0x11 }
+        val thrown = runCatching { Crypto.sign(ByteArray(32) { 1 }, key(0).privateKey) { _, _ -> made } }.exceptionOrNull()
+        assertTrue("$thrown", thrown is Crypto.SignatureVerificationException)
+        assertTrue(made.all { it == 0.toByte() })
     }
 
     @Test

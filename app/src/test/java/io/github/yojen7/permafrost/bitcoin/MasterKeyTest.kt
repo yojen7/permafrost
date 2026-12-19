@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.core.crypto.KeyDerivation
+import io.github.yojen7.permafrost.btc.crypto.hmac
 import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
@@ -80,7 +80,7 @@ class MasterKeyTest {
     fun `wiping a wallet's state zeroes its master key`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.getMasterPrivateKey()!!
+        val key = state.withMasterPrivateKey { it }!!
         state.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
         assertTrue(key.chaincode.toByteArray().zeroed())
@@ -92,7 +92,7 @@ class MasterKeyTest {
         val path = "m/84'/0'/0'"
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, path)!!
         val state = WalletState("w", path, keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.getMasterPrivateKey()!!
+        val key = state.withMasterPrivateKey { it }!!
         lateinit var wiping: Thread
         val held = try {
             state.withMasterPrivateKey { borrowed ->
@@ -116,7 +116,7 @@ class MasterKeyTest {
     fun `wallet wipe publishes its flag before zeroing the master`() {
         val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
-        val key = state.getMasterPrivateKey()!!
+        val key = state.withMasterPrivateKey { it }!!
         var observed = false
         state.wipe {
             observed = state.isWiped()
@@ -154,7 +154,7 @@ class MasterKeyTest {
             }
             // SecretKeySpec refuses an empty key; HMAC pads it with zeros, as one zero byte is
             val expected = mac.doFinal(data)
-            assertArrayEquals("keySize=$size", expected, KeyDerivation.hmacSha512(key, data))
+            assertArrayEquals("keySize=$size", expected, hmac("SHA-512", key, data, 128))
         }
     }
 
@@ -258,7 +258,7 @@ class MasterKeyTest {
                 Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
                 Expected("Bip39Seed.seed", 1, "fingerprint wipes derived seed in finally"),
             ),
-            "src/main/java/io/github/yojen7/permafrost/domain/service/psbt/SingleSigSigningScope.kt" to listOf(
+            "src/main/java/io/github/yojen7/permafrost/signer/internal/SingleSigSigningScope.kt" to listOf(
                 Expected("derivePrivateKey", 2, "account and extended signing temporaries wiped in finally"),
                 Expected("privateKey property", 1, "gate owns success; signingKey wipes every other path"),
             ),
