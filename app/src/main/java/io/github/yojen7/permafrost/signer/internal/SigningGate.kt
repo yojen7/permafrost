@@ -83,9 +83,7 @@ internal object SigningGate {
 
             // No signature for a transaction that can never be valid; that is the reason to give,
             // before any missing previous transaction
-            TransactionValidity.invalidReason(psbt)?.let { reason ->
-                return Either.Left(SigningRefusal.of(psbt.inputs.indices.map { InputSigningRefusal.Other(it, reason) }))
-            }
+            TransactionValidity.invalidReason(psbt)?.let { return Either.Left(SigningRefusal(it)) }
             val missing = FeeVerification.missingPreviousTransactions(psbt)
             if (missing.isNotEmpty()) return Either.Left(SigningRefusal.of(missing))
 

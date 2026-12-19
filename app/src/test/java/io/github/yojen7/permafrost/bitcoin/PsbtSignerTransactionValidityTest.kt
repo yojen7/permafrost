@@ -79,10 +79,17 @@ class PsbtSignerTransactionValidityTest {
         psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath),
     )
 
-    private fun refusalsWithNothingSigned(result: Either<SigningRefusal, Psbt>): List<InputSigningRefusal> {
+    /** The refusal of the whole transaction, with no input named, and nothing signed. */
+    private fun transactionRefusal(result: Either<SigningRefusal, Psbt>): SigningRefusal {
         assertTrue("a signature was released: $result", result is Either.Left)
-        return (result as Either.Left).value.inputs
+        val refusal = (result as Either.Left).value
+        assertEquals(emptyList<InputSigningRefusal>(), refusal.inputs)
+        assertTrue(refusal.outputs.isEmpty())
+        return refusal
     }
+
+    private fun neverValid(why: String) =
+        SigningRefusal("This transaction can never be valid: $why. Check it in Sparrow and make it again.")
 
     @Test
     fun outputsWorthMoreThanTheInputsAreNotSigned() {
@@ -91,11 +98,9 @@ class PsbtSignerTransactionValidityTest {
         val a = prevTx(0, 100_000)
         val result = sign(psbt(listOf(a), listOf(input(a, 0)), listOf(TxOut(Satoshi(150_000), payee))))
 
-        val refusal = refusalsWithNothingSigned(result).single()
-        assertTrue("$refusal", refusal is InputSigningRefusal.Other)
         assertEquals(
-            "the outputs (150,000 sats) are worth more than the inputs (100,000 sats)",
-            (refusal as InputSigningRefusal.Other).reason
+            neverValid("its outputs (150,000 sats) add up to more than its inputs (100,000 sats)"),
+            transactionRefusal(result)
         )
     }
 
@@ -105,8 +110,7 @@ class PsbtSignerTransactionValidityTest {
         val psbt = psbt(listOf(a), listOf(input(a, 0)), emptyList())
         assertTrue("the decoder accepts it, so only the signer can refuse", Psbt.read(Psbt.write(psbt).toByteArray()) is Either.Right)
 
-        val refusal = refusalsWithNothingSigned(sign(psbt)).single()
-        assertEquals("the transaction has no outputs", (refusal as InputSigningRefusal.Other).reason)
+        assertEquals(neverValid("it has no outputs"), transactionRefusal(sign(psbt)))
     }
 
     @Test
@@ -117,8 +121,10 @@ class PsbtSignerTransactionValidityTest {
         assertTrue("a plain sum wraps to a negative total", txOuts.sumOf { it.amount.sat } < 0)
         val a = prevTx(0, 100_000)
 
-        val refusal = refusalsWithNothingSigned(sign(psbt(listOf(a), listOf(input(a, 0)), txOuts))).single()
-        assertEquals("the outputs add up to more than 21 million BTC", (refusal as InputSigningRefusal.Other).reason)
+        assertEquals(
+            neverValid("its amounts add up to more than 21 million BTC"),
+            transactionRefusal(sign(psbt(listOf(a), listOf(input(a, 0)), txOuts)))
+        )
     }
 
     @Test
@@ -129,8 +135,7 @@ class PsbtSignerTransactionValidityTest {
         val (a, b) = listOf(prevTx(0, maxMoney), prevTx(1, maxMoney))
         val psbt = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1)), listOf(TxOut(Satoshi(99_000), payee)))
 
-        val refusals = refusalsWithNothingSigned(sign(psbt))
-        assertEquals(listOf(0, 1).map { InputSigningRefusal.Other(it, "the inputs add up to more than 21 million BTC") }, refusals)
+        assertEquals(neverValid("its amounts add up to more than 21 million BTC"), transactionRefusal(sign(psbt)))
     }
 
     @Test
@@ -187,8 +192,8 @@ class PsbtSignerTransactionValidityTest {
         val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
         val psbt = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1, withPrevTx = false)), listOf(TxOut(Satoshi(250_000), payee)))
 
-        val refusals = refusalsWithNothingSigned(sign(psbt))
-        assertTrue("$refusals", refusals.isNotEmpty() && refusals.all { it is InputSigningRefusal.Other })
+        val refusal = transactionRefusal(sign(psbt))
+        assertTrue(refusal.message, refusal.message.startsWith("This transaction can never be valid: its outputs"))
     }
 
     @Test

@@ -58,7 +58,8 @@ sealed interface PsbtOutputOwnership {
 
 /**
  * Why Permafrost won't sign a PSBT; nothing of it is signed. [inputs] and [outputs] name the ones that
- * stop it, and are empty for a reason of the whole transaction (silent payments, the other network).
+ * stop it, and are empty for a reason of the whole transaction (silent payments, the other network,
+ * a transaction that can never be valid).
  */
 data class SigningRefusal(
     val message: String,
