@@ -17,16 +17,13 @@ final class GridSampler {
   private GridSampler() {
   }
 
+  /** A dimension-by-dimension grid; Detector passes a version's dimension, 21 to 177. */
   static BitMatrix sampleGrid(BitMatrix image,
-                              int dimensionX,
-                              int dimensionY,
+                              int dimension,
                               PerspectiveTransform transform) throws ReaderException {
-    if (dimensionX <= 0 || dimensionY <= 0) {
-      throw ReaderException.INSTANCE;
-    }
-    BitMatrix bits = new BitMatrix(dimensionX, dimensionY);
-    float[] points = new float[2 * dimensionX];
-    for (int y = 0; y < dimensionY; y++) {
+    BitMatrix bits = new BitMatrix(dimension, dimension);
+    float[] points = new float[2 * dimension];
+    for (int y = 0; y < dimension; y++) {
       int max = points.length;
       float iValue = y + 0.5f;
       for (int x = 0; x < max; x += 2) {

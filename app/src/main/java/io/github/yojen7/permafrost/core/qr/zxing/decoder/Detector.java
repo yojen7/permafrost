@@ -73,7 +73,7 @@ final class Detector {
     PerspectiveTransform transform =
         createTransform(topLeft, topRight, bottomLeft, alignmentPattern, dimension);
 
-    return sampleGrid(image, transform, dimension);
+    return GridSampler.sampleGrid(image, dimension, transform);
   }
 
   private static PerspectiveTransform createTransform(ResultPoint topLeft,
@@ -116,13 +116,6 @@ final class Detector {
         bottomRightY,
         bottomLeft.getX(),
         bottomLeft.getY());
-  }
-
-  private static BitMatrix sampleGrid(BitMatrix image,
-                                      PerspectiveTransform transform,
-                                      int dimension) throws ReaderException {
-
-    return GridSampler.sampleGrid(image, dimension, dimension, transform);
   }
 
   /**

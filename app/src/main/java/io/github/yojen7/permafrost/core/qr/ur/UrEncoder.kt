@@ -16,11 +16,8 @@ object UrEncoder {
      * fragments are as short as that count allows, and no more than [minFragmentLen]-byte fragments
      * would make. Lower case.
      */
-    fun encode(type: String, bytes: ByteArray, maxFragmentLen: Int, minFragmentLen: Int): List<String> =
-        encodeCbor(type, Cbor.byteString(bytes), maxFragmentLen, minFragmentLen)
-
-    /** As [encode], for a UR whose CBOR is [message] as it stands: one whole CBOR item of the type's own shape. */
-    fun encodeCbor(type: String, message: ByteArray, maxFragmentLen: Int, minFragmentLen: Int): List<String> {
+    fun encode(type: String, bytes: ByteArray, maxFragmentLen: Int, minFragmentLen: Int): List<String> {
+        val message = Cbor.byteString(bytes)
         val fragments = Fountain.fragments(message, Fountain.fragmentLength(message.size, minFragmentLen, maxFragmentLen))
         if (fragments.size == 1) return listOf(single(type, message))
         val checksum = CRC32().apply { update(message) }.value
