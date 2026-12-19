@@ -57,6 +57,6 @@ class AppSession internal constructor(private val vault: io.github.yojen7.permaf
 
     /** Returning from a loaded wallet requires a new unlock before its keys can be derived again. */
     fun onHomeOpened() {
-        if (!vault.sessions.closeAfterWalletUse()) wallet.unloadAllWalletKeys()
+        if (!vault.sessions.closeAfterWalletUse()) wallet.unload(keepList = true)
     }
 }

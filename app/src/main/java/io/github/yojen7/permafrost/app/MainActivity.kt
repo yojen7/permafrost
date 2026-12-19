@@ -266,12 +266,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         // Nothing the activity started outlives it: no job of it moves a screen, touches the
-        // window or reads the vault's status for an activity that is gone
+        // window or reads the vault's status for an activity that is gone. The session ended at
+        // onPause, which comes first
         scope.cancel()
         super.onDestroy()
-        // Only when the activity is being destroyed for good: the user closed it or swiped it from recents; a process the system kills takes its memory with it
-        if (isFinishing) {
-            Wallet.getInstance(applicationContext).emergencyWipe()
-        }
     }
 }

@@ -483,7 +483,7 @@ class PaperBackupTest {
         session.readable = true
 
         // Active wallet unloaded while session stays open
-        wallet.unloadAllWalletKeys()
+        wallet.unload(keepList = true)
         assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
         assertNull(session.lastCopy)
 

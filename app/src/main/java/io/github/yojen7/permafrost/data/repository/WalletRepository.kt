@@ -124,8 +124,7 @@ class WalletRepository(
     suspend fun deleteVaultWallet(): Boolean = withContext(Dispatch.background) {
         val session = sessions.current() ?: return@withContext false
         if (!session.deleteWallet()) return@withContext false
-        unloadAllWallets()
-        passphraseManager.clearAll()
+        unload(keepList = false)
         true
     }
 
@@ -155,18 +154,12 @@ class WalletRepository(
         walletStates.remove(walletId)?.wipe()
     }
 
-    /** Wipes every wallet's keys from memory but keeps the metadata list (leaving the wallet screens). */
-    fun unloadAllWalletKeys() {
+    /** Wipes every wallet's keys and the session seeds; [keepList] keeps the list (back on Home). */
+    fun unload(keepList: Boolean) {
         walletStates.values.forEach { it.wipe() }
         walletStates.clear()
         passphraseManager.clearAll()
-    }
-
-    /** Wipes keys AND metadata, for lock and emergency wipe. */
-    fun unloadAllWallets() {
-        walletStates.values.forEach { it.wipe() }
-        walletStates.clear()
-        walletList.clear()
+        if (!keepList) walletList.clear()
     }
 
 }

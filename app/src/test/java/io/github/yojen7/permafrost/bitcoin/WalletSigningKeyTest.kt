@@ -147,7 +147,7 @@ class WalletSigningKeyTest {
         assertNull(review(kat06, reviewed).refusal)
 
         // Leaving the wallet wipes its keys; it is then opened again, as the same wallet
-        wallet.unloadAllWalletKeys()
+        wallet.unload(keepList = true)
         assertFalse(reviewed.isOpen)
         assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
