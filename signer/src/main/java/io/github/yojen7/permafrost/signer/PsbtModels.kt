@@ -95,8 +95,9 @@ private fun numberedLabel(noun: String, indices: List<Int>): String {
 
 private val BEYOND_THE_BOUND = String.format(
     Locale.US,
-    "Permafrost and your other wallets look only at the first %,d addresses of each branch (#0 to " +
-        "#%,d), so coins sent here could be missed. In Sparrow, send to an address below #%,d.",
+    "Permafrost shows only the first %,d addresses of each branch (#0 to " +
+        "#%,d). Other wallets may not look further, so coins sent here could be missed. " +
+        "In Sparrow, send to an address below #%,d.",
     SINGLE_SIG_ADDRESS_GAP, SINGLE_SIG_ADDRESS_GAP - 1, SINGLE_SIG_ADDRESS_GAP,
 )
 
@@ -154,7 +155,7 @@ sealed class OutputSigningRefusal {
         val isChange: Boolean,
         val index: Long,
     ) : OutputSigningRefusal() {
-        private val address: String get() = "${if (isChange) "change" else "receive"} address #$index"
+        private val address: String get() = "${if (isChange) "change" else "receive"} address #${"%,d".format(Locale.US, index)}"
 
         override val detail: String
             get() = "This output pays this wallet's $address. $BEYOND_THE_BOUND"
@@ -321,21 +322,22 @@ sealed class InputSigningRefusal {
         private val key: String get() = if (keyPath == "m") "the master key (m)" else "the key at $keyPath"
 
         override val detail: String
-            get() = "This input needs $key. That key comes from this wallet's seed, but Permafrost has " +
-                "no account that uses it, so it can't sign this coin."
+            get() = "This input needs $key. That key comes from this wallet's seed, but it is outside the " +
+                "account in use. If it belongs to another account, switch to that account and export the " +
+                "PSBT again."
 
         override val groupKey: String get() = "outside $accountPath"
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
-            "These inputs need keys that come from this wallet's seed, such as $key, but Permafrost " +
-                "has no account that uses them, so it can't sign these coins."
+            "These inputs need keys that come from this wallet's seed, such as $key, but they are " +
+                "outside the account in use. If they belong to another account, switch to that account " +
+                "and export the PSBT again."
     }
 
     data class AlreadyFinalized(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
-            get() = "This input is already signed by another device. Permafrost signs a transaction " +
-                "only when it signs every input itself. Export the PSBT from Sparrow before any input " +
-                "is signed."
+            get() = "This input is already finalized. Permafrost signs a transaction only when it can sign " +
+                "every input itself. Export an unsigned PSBT from Sparrow."
     }
 
     /** A Taproot field (BIP-371) on an input: no coordinator writes one on a P2WPKH coin. */
@@ -380,12 +382,12 @@ sealed class InputSigningRefusal {
     /** The signature failed the check every one gets before any is released (`PsbtSigner.signatureVerifies`). */
     data class SignatureNotVerified(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
-            get() = "The signature made for this input didn't verify, so nothing was signed. That " +
+            get() = "The signature made for this input didn't verify, so no signed transaction was released. That " +
                 "is a fault in this device or in Permafrost, not in the transaction: don't sign " +
                 "with this device until the cause is known."
 
         override fun groupDetail(count: Int): String = if (count == 1) detail else
-            "The signatures made for these inputs didn't verify, so nothing was signed. That is a " +
+            "The signatures made for these inputs didn't verify, so no signed transaction was released. That is a " +
                 "fault in this device or in Permafrost, not in the transaction: don't sign with " +
                 "this device until the cause is known."
     }

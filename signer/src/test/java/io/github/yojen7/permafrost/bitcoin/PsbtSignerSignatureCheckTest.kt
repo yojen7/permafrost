@@ -47,7 +47,7 @@ import java.math.BigInteger
 class PsbtSignerSignatureCheckTest {
 
     private val notVerified =
-        "The signature made for this input didn't verify, so nothing was signed. That is a fault in this " +
+        "The signature made for this input didn't verify, so no signed transaction was released. That is a fault in this " +
             "device or in Permafrost, not in the transaction: don't sign with this device until the cause is known."
 
     /** kat-06's input 0: Core's low-R signature for the key at m/84'/1'/0'/0/0. */
@@ -322,7 +322,7 @@ class PsbtSignerSignatureCheckTest {
         val result = signTwoInputs(faultySigner(spoil = flipLastBit))
         assertNothingReleased("both", result, inputs = listOf(0, 1))
         assertEquals(
-            "Inputs #0 and #1: The signatures made for these inputs didn't verify, so nothing was signed. That is a " +
+            "Inputs #0 and #1: The signatures made for these inputs didn't verify, so no signed transaction was released. That is a " +
                 "fault in this device or in Permafrost, not in the transaction: don't sign with this device until the " +
                 "cause is known.",
             (result as Either.Left).value.message

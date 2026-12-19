@@ -112,14 +112,14 @@ internal object SigningGate {
     }
 
     const val TESTNET_PSBT =
-        "This transaction is for testnet, and this wallet is on mainnet. The addresses below are " +
-            "shown as mainnet addresses (bc1…), which they are not. Check that Sparrow and Permafrost " +
-            "use the same network."
+        "An input lists this seed's fingerprint with testnet's coin type, but this wallet is on " +
+            "mainnet. The addresses below use mainnet formatting and may not be the intended addresses. " +
+            "Check that Sparrow and Permafrost use the same network, then export the PSBT again."
 
     const val MAINNET_PSBT =
-        "This transaction is for mainnet, and this wallet is on testnet. The addresses below are " +
-            "shown as testnet addresses (tb1…), which they are not. Check that Sparrow and Permafrost " +
-            "use the same network."
+        "An input lists this seed's fingerprint with mainnet's coin type, but this wallet is on " +
+            "testnet. The addresses below use testnet formatting and may not be the intended addresses. " +
+            "Check that Sparrow and Permafrost use the same network, then export the PSBT again."
 
     /**
      * When an input names a key of this seed with the other network's coin type (1' on mainnet, 0' on

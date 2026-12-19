@@ -34,9 +34,9 @@ class OutputRefusalGateTest {
             "check the computer that made it."
 
     private fun untracked(address: String) =
-        "Output #1: This output pays this wallet's $address. Permafrost and your other wallets look " +
-            "only at the first 2,000 addresses of each branch (#0 to #1,999), so coins sent here could " +
-            "be missed. In Sparrow, send to an address below #2,000."
+        "Output #1: This output pays this wallet's $address. Permafrost shows only the first 2,000 " +
+            "addresses of each branch (#0 to #1,999). Other wallets may not look further, so coins sent " +
+            "here could be missed. In Sparrow, send to an address below #2,000."
 
     /** The refusal at review and at signing, which must be the same; null when both sign. */
     private fun refusal(psbt: Psbt): String? {
@@ -124,19 +124,19 @@ class OutputRefusalGateTest {
     @Test
     fun changeAtIndex1999SignsAnd2000Refuses() {
         assertNull(refusal(Kat06.changeAt(1, 1_999)))
-        assertEquals(untracked("change address #2000"), refusal(Kat06.changeAt(1, 2_000)))
+        assertEquals(untracked("change address #2,000"), refusal(Kat06.changeAt(1, 2_000)))
     }
 
     @Test
     fun receiveAtIndex1999SignsAnd2000Refuses() {
         assertNull(refusal(Kat06.changeAt(0, 1_999)))
-        assertEquals(untracked("receive address #2000"), refusal(Kat06.changeAt(0, 2_000)))
+        assertEquals(untracked("receive address #2,000"), refusal(Kat06.changeAt(0, 2_000)))
     }
 
     @Test
     fun theDeepestIndexRefuses() {
         val far = DeterministicWallet.hardenedKeyIndex - 1  // 2^31 - 1
-        assertEquals(untracked("change address #$far"), refusal(Kat06.changeAt(1, far)))
+        assertEquals(untracked("change address #2,147,483,647"), refusal(Kat06.changeAt(1, far)))
     }
 
     @Test
@@ -195,14 +195,14 @@ class OutputRefusalGateTest {
 
     @Test
     fun aTrueEntryBesideAFalseOneProvesAnIndexTheScanCannotReach() {
-        // Change #2500: only the true entry can place it, so a false entry read first must not
+        // Change #2,500: only the true entry can place it, so a false entry read first must not
         // decide; the output is then refused as untracked, not as a false claim
         val key = Kat06.key(1, 2_500)
         val falseEntry = entry(Kat06.key(1, 0), path(1, 0))
         val trueEntry = entry(key, path(1, 2_500))
         for (entries in listOf(mapOf(falseEntry, trueEntry), mapOf(trueEntry, falseEntry))) {
             val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), entries)
-            assertEquals(untracked("change address #2500"), refusal(psbt))
+            assertEquals(untracked("change address #2,500"), refusal(psbt))
             assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_500), Kat06.ownership(psbt)[1])
             assertReviewAgrees(psbt)
         }
@@ -258,8 +258,8 @@ class OutputRefusalGateTest {
         assertEquals(falseClaim, refusal(consistent))
         assertReviewAgrees(consistent)
 
-        // Change #2500's key, declared one element deeper than it is: the path is no address
-        // path, so the entry proves nothing, and the scan doesn't reach #2500
+        // Change #2,500's key, declared one element deeper than it is: the path is no address
+        // path, so the entry proves nothing, and the scan doesn't reach #2,500
         val key = Kat06.key(1, 2_500)
         val misplaced = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, path(1, 2_500, 0))))
         assertEquals(falseClaim, refusal(misplaced))

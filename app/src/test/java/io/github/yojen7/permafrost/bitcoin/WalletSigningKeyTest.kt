@@ -113,9 +113,10 @@ class WalletSigningKeyTest {
             Triple(
                 Kat06.changeAt(1, 2_000),
                 listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000)),
-                "Output #1: This output pays this wallet's change address #2000. Permafrost and your other " +
-                    "wallets look only at the first 2,000 addresses of each branch (#0 to #1,999), so coins " +
-                    "sent here could be missed. In Sparrow, send to an address below #2,000."
+                "Output #1: This output pays this wallet's change address #2,000. Permafrost shows " +
+                    "only the first 2,000 addresses of each branch (#0 to #1,999). Other wallets may not " +
+                    "look further, so coins sent here could be missed. In Sparrow, send to an address " +
+                    "below #2,000."
             ),
         )
         val key = wallet.signingKey()
@@ -306,7 +307,7 @@ class WalletSigningKeyTest {
         val damaged = kat06.copyOf(kat06.size - 6)
         val key = wallet.signingKey()
         assertEquals(Review.Unreadable(SigningRefusal(Signer.CANNOT_REVIEW)), Signer.review(damaged, key))
-        val unreadable = "This transaction couldn't be checked, so nothing was signed. Export it from Sparrow again and scan it once more."
+        val unreadable = "This transaction couldn't be checked, so no signed transaction was released. Export it from Sparrow again and scan it once more."
         assertEquals(Signed.Refused(SigningRefusal(unreadable)), Signer.sign(damaged, key))
     }
 

@@ -164,7 +164,7 @@ class ReviewFeeNoteTest {
         )
         // Out of range comes first: the fee is then unknown as well
         assertEquals(
-            "The amounts add up to more than 21 million BTC, so this transaction can never be valid.",
+            "An amount is negative or over 21 million BTC, or the total exceeds 21 million BTC. This transaction can never be valid.",
             unverifiedFeeNote(details(fee = null, feeVerified = false, amountsInRange = false))
         )
         assertNull(unverifiedFeeNote(details(fee = 141, feeVerified = true)))

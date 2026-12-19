@@ -33,8 +33,9 @@ internal object SilentPaymentFieldGate {
     internal val OUTPUT_TYPES = setOf(PSBT_OUT_SP_V0_INFO, PSBT_OUT_SP_V0_LABEL)
 
     const val REFUSAL =
-        "This transaction carries silent-payment data (BIP-375 or BIP-376), and Permafrost doesn't " +
-            "pay or spend silent payments. In Sparrow, pay a regular address instead."
+        "This transaction carries silent-payment data (BIP-375 or BIP-376), which Permafrost doesn't " +
+            "support. Make the transaction again in Sparrow using only ordinary addresses and this " +
+            "wallet's native SegWit coins."
 
     fun refusal(psbt: Psbt): String? = if (carriesSilentPaymentField(psbt)) REFUSAL else null
 

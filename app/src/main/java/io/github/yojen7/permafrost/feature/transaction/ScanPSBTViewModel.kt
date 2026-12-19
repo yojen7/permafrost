@@ -190,7 +190,7 @@ class ScanPSBTViewModel internal constructor(
     private suspend fun outcome(review: Stage.Reviewing, signing: Signed?): Stage {
         val state = _uiState.value
         return when (signing) {
-            null -> review.copy(error = "Signing stopped before it finished, and nothing was signed. Tap Sign to try again.")
+            null -> review.copy(error = "Signing stopped before it finished, and no signed transaction was released. Tap Sign to try again.")
             is Signed.Refused -> review.copy(error = signing.refusal.reviewMessage)
             is Signed.Ok -> {
                 val shown = inBackground {

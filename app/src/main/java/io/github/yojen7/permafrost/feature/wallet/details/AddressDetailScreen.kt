@@ -29,7 +29,7 @@ class AddressDetailScreen(
 
     override fun createView(context: Context): View {
         val title = context.getString(
-            if (address.isChange) R.string.address_change_title else R.string.address_receive_title, address.index
+            if (address.isChange) R.string.address_change_title else R.string.address_receive_title, "%,d".format(java.util.Locale.US, address.index)
         )
         val qr = QrFrame(context, context.getString(R.string.address_qr))
         val column = column(context)

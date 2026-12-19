@@ -50,7 +50,7 @@ class PsbtVersionTest {
     fun `a version 2 PSBT is never read, so never signed`() {
         assertNull(Signer.read(v2))
         val key = walletKey(Kat06.master, true)
-        val unreadable = "This transaction couldn't be checked, so nothing was signed. Export it from Sparrow again and scan it once more."
+        val unreadable = "This transaction couldn't be checked, so no signed transaction was released. Export it from Sparrow again and scan it once more."
         assertEquals(Signed.Refused(SigningRefusal(unreadable)), Signer.sign(v2, key))
         assertEquals(Review.Unreadable(SigningRefusal(Signer.CANNOT_REVIEW)), Signer.review(v2, key))
     }

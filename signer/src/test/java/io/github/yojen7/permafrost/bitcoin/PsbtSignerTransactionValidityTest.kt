@@ -122,7 +122,7 @@ class PsbtSignerTransactionValidityTest {
         val a = prevTx(0, 100_000)
 
         assertEquals(
-            neverValid("its amounts add up to more than 21 million BTC"),
+            neverValid("an amount is negative or over 21 million BTC, or the total exceeds 21 million BTC"),
             transactionRefusal(sign(psbt(listOf(a), listOf(input(a, 0)), txOuts)))
         )
     }
@@ -135,7 +135,7 @@ class PsbtSignerTransactionValidityTest {
         val (a, b) = listOf(prevTx(0, maxMoney), prevTx(1, maxMoney))
         val psbt = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1)), listOf(TxOut(Satoshi(99_000), payee)))
 
-        assertEquals(neverValid("its amounts add up to more than 21 million BTC"), transactionRefusal(sign(psbt)))
+        assertEquals(neverValid("an amount is negative or over 21 million BTC, or the total exceeds 21 million BTC"), transactionRefusal(sign(psbt)))
     }
 
     @Test

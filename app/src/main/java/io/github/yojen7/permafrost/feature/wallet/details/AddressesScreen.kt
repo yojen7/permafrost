@@ -64,7 +64,7 @@ class AddressesScreen(
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val row = convertView as? LinearLayout ?: row(parent.context)
             val address = getItem(position)
-            (row.getChildAt(0) as TextView).text = parent.context.getString(R.string.addresses_index, address.index)
+            (row.getChildAt(0) as TextView).text = parent.context.getString(R.string.addresses_index, "%,d".format(java.util.Locale.US, address.index))
             (row.getChildAt(1) as TextView).text = address.address
             return row
         }

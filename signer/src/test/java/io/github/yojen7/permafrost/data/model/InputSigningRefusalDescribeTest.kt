@@ -63,7 +63,7 @@ class InputSigningRefusalDescribeTest {
     }
 
     @Test
-    fun aKeyOutsideTheWalletSaysNoAccountUsesIt() {
+    fun keysOutsideTheActiveAccountSuggestSwitchingAccounts() {
         // One text for every such key, whatever its path: no account or address type is offered
         val one = InputSigningRefusal.OutsideWallet(0, "m/84'/0'/3'/0/5", "m/84'/0'/0'")
         val texts = listOf(
@@ -71,8 +71,8 @@ class InputSigningRefusalDescribeTest {
             InputSigningRefusal.describe(listOf(one, one.copy(inputIndex = 1))),
         )
 
-        assertTrue(texts[0], texts[0].endsWith("but Permafrost has no account that uses it, so it can't sign this coin."))
-        assertTrue(texts[1], texts[1].endsWith("but Permafrost has no account that uses them, so it can't sign these coins."))
+        assertTrue(texts[0], texts[0].endsWith("but it is outside the account in use. If it belongs to another account, switch to that account and export the PSBT again."))
+        assertTrue(texts[1], texts[1].endsWith("but they are outside the account in use. If they belong to another account, switch to that account and export the PSBT again."))
         texts.forEach { assertFalse(it, "address type" in it) }
     }
 }

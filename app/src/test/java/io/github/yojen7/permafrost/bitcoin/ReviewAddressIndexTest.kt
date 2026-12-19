@@ -35,7 +35,7 @@ class ReviewAddressIndexTest {
         assertEquals(true, rows[1].isOurAddress)
         assertEquals(57L, rows[1].addressIndex)
         assertEquals("CHANGE #57", rows[1].addressLabel)
-        assertEquals("RECEIVE #1999", Kat06.review(Kat06.changeAt(0, 1999, declared = false))[1].addressLabel)
+        assertEquals("RECEIVE #1,999", Kat06.review(Kat06.changeAt(0, 1999, declared = false))[1].addressLabel)
     }
 
     @Test
@@ -60,7 +60,7 @@ class ReviewAddressIndexTest {
 
         assertEquals(104, rows.size)
         assertNull(rows[0].addressLabel)
-        assertEquals("CHANGE #1999", rows[1].addressLabel)
+        assertEquals("CHANGE #1,999", rows[1].addressLabel)
         for (row in rows.subList(2, 102)) assertNull(row.addressLabel)
         assertEquals("RECEIVE #3", rows[102].addressLabel)
         assertEquals("CHANGE #57", rows[103].addressLabel)

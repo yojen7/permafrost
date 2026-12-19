@@ -77,17 +77,10 @@ class PsbtCrossNetworkSigningTest {
         psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(KeyPath(accountPath)),
     )
 
-    private fun signatureCount(psbt: Psbt, accountPath: String, isTestnet: Boolean): Int {
-        val path = KeyPath(accountPath)
-        val result = PsbtSigner.signParsedPsbt(
-            psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(path),
-        )
-        return when (result) {
-            is Either.Left -> 0
-            is Either.Right -> result.value.inputs.sumOf { input ->
-                input.partialSigs.size + (if (input.taprootKeySignature != null) 1 else 0)
-            }
-        }
+    @Test
+    fun testnetWalletRefusesASingleMainnetInput() {
+        val psbt = p2wpkhSpend("m/84'/0'/0'/0/3")
+        assertEquals(Either.Left(SigningRefusal(SigningGate.MAINNET_PSBT)), sign(psbt, "m/84'/1'/0'", isTestnet = true))
     }
 
     @Test
@@ -96,7 +89,6 @@ class PsbtCrossNetworkSigningTest {
         // not derive the declared key, and no sweep looks for it elsewhere. It names the
         // other network, so that is the refusal.
         val psbt = p2wpkhSpend(keyPath = "m/84'/0'/0'/0/3", declaredPath = "m/84'/1'/0'/0/3")
-        assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", isTestnet = false))
         assertEquals(Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(psbt, "m/84'/0'/0'", isTestnet = false))
     }
 }

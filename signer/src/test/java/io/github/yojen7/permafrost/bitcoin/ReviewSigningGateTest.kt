@@ -52,7 +52,6 @@ class ReviewSigningGateTest {
     fun theMainnetWalletRefusesKat06AsATestnetTransactionOnTheReview() {
         val refusal = review(kat06, mainnet)
         assertEquals(SigningRefusal(SigningGate.TESTNET_PSBT), refusal)
-        assertTrue(refusal!!.message, refusal.message.startsWith("This transaction is for testnet"))
         assertEquals(Either.Left(refusal), sign(kat06, mainnet))
     }
 

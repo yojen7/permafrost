@@ -72,7 +72,7 @@ data class OutputWithType(
 ) {
     /** The badge of an output that pays this wallet, with its address index: "CHANGE #57", "RECEIVE #3". */
     val addressLabel: String?
-        get() = addressIndex?.let { "${if (isChangeAddress == true) "CHANGE" else "RECEIVE"} #$it" }
+        get() = addressIndex?.let { "${if (isChangeAddress == true) "CHANGE" else "RECEIVE"} #${"%,d".format(Locale.US, it)}" }
 
     companion object {
         fun of(output: PsbtOutput, ownership: PsbtOutputOwnership): OutputWithType = when (ownership) {
@@ -123,7 +123,7 @@ internal fun isSelfSend(details: PsbtDetails, sending: Long?): Boolean {
 internal fun unverifiedFeeNote(details: PsbtDetails): String? = when {
     details.fee != null && details.feeVerified -> null
     !details.amountsInRange ->
-        "The amounts add up to more than 21 million BTC, so this transaction can never be valid."
+        "An amount is negative or over 21 million BTC, or the total exceeds 21 million BTC. This transaction can never be valid."
     details.fee == null -> "An input doesn't state its amount, so the fee can't be worked out."
     else -> "Previous transactions are missing, so this fee is only what the PSBT claims."
 }

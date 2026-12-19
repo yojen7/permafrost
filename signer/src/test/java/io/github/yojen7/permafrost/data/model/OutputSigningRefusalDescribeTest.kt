@@ -35,7 +35,7 @@ class OutputSigningRefusalDescribeTest {
         val text = OutputSigningRefusal.describe(
             listOf(OutputSigningRefusal.UntrackedIndex(0, isChange = true, index = 2_000), OutputSigningRefusal.UntrackedIndex(1, isChange = false, index = 7_000))
         )
-        assertTrue(text, text.startsWith("Outputs #0 and #1: These outputs pay this wallet at addresses such as change address #2000. "))
+        assertTrue(text, text.startsWith("Outputs #0 and #1: These outputs pay this wallet at addresses such as change address #2,000. "))
         assertEquals("one paragraph expected:\n$text", 1, text.split("\n\n").size)
     }
 

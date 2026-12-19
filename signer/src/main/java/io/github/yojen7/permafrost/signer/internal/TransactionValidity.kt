@@ -22,10 +22,10 @@ internal object TransactionValidity {
     private fun problem(psbt: Psbt): String? {
         val tx = psbt.global.tx
         if (tx.txOut.isEmpty()) return "it has no outputs"
-        val totalOut = moneyTotal(tx.txOut.map { it.amount.toLong() }) ?: return OVER_THE_SUPPLY
+        val totalOut = moneyTotal(tx.txOut.map { it.amount.toLong() }) ?: return INVALID_AMOUNTS
         if (psbt.inputs.any { it.witnessUtxo == null && it.nonWitnessUtxo == null }) return null
         val amountsIn = runCatching { psbt.inputs.map { PsbtUtils.getInputValue(it) } }.getOrNull() ?: return null
-        val totalIn = moneyTotal(amountsIn) ?: return OVER_THE_SUPPLY
+        val totalIn = moneyTotal(amountsIn) ?: return INVALID_AMOUNTS
         return if (totalOut > totalIn) {
             "its outputs (${formatSats(totalOut)}) add up to more than its inputs (${formatSats(totalIn)})"
         } else {
@@ -33,5 +33,5 @@ internal object TransactionValidity {
         }
     }
 
-    private const val OVER_THE_SUPPLY = "its amounts add up to more than 21 million BTC"
+    private const val INVALID_AMOUNTS = "an amount is negative or over 21 million BTC, or the total exceeds 21 million BTC"
 }

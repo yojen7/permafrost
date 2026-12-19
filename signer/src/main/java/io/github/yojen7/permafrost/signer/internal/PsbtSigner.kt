@@ -22,7 +22,7 @@ import io.github.yojen7.permafrost.signer.WalletKey
 internal object PsbtSigner {
 
     const val UNREADABLE =
-        "This transaction couldn't be checked, so nothing was signed. Export it from Sparrow again and scan it once more."
+        "This transaction couldn't be checked, so no signed transaction was released. Export it from Sparrow again and scan it once more."
 
     /** See [signParsedPsbt]. A wallet that is gone is refused as that, whatever the PSBT is. */
     fun signPsbt(
