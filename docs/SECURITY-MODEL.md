@@ -16,7 +16,7 @@ what is checked before a signature leaves the phone.
 ## The layers
 
 The signing core takes a PSBT and the key of one wallet, runs the checks, signs, verifies, and
-returns the signed PSBT. It keeps no wallet state, session or screen. It is `{SIGNER_PATH}`
+returns the signed PSBT. It keeps no wallet state, session or screen. It is `signer/src/main/java/io/github/yojen7/permafrost/signer`
 ({CORE_LINES} lines), over the absorbed bitcoin-kmp code and Bitcoin Core's libsecp256k1 with
 secp256k1-kmp's JNI glue. The vault, the session, the decoy and duress passwords and the screens
 sit outside it, and hand it a wallet's key and nothing else.

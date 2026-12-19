@@ -44,6 +44,8 @@ class DerivationPathsTest {
             "m/44'/0'/0'", "m/49'/0'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "m/48'/0'/0'/2'",
             "m/84'/2'/0'", "m/84'/0'/0'/0/0", "m/84'/0'/0", "m/84h/0h/0h", "84'/0'/0'", "", "multisig/2of3",
             "m/84'/0'/99999999999'",
+            // and the other shapes the signing core refuses a scope for (SignWithinAccountTest)
+            "m/84/0'/0'", "m/84'/0'", "m/84'/0'/0'/0",
         )
         for (path in refused) {
             assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.getAccountNumber(path) }

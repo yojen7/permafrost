@@ -9,7 +9,7 @@
 # EmulatorDeviceKey in src/main or src/release, releaseTestPresent= ReleaseDeviceKeyTest checks it.
 # BUILD_RELEASE_CONFIG: minSdk=, targetSdk=, minify= and shrink= build.gradle.kts sets
 # isMinifyEnabled and isShrinkResources true, abi= the release ABI filter, pgKeepException= and
-# pgKeepNative= proguard-rules.pro keeps Secp256k1Exception(String) and the native methods.
+# pgKeepNative= signer/consumer-rules.pro keeps Secp256k1Exception(String) and the native methods.
 NATIVE_METHOD	secp256k1_compact_to_der	(J[B)[B
 NATIVE_METHOD	secp256k1_context_create	(I)J
 NATIVE_METHOD	secp256k1_context_destroy	(J)V

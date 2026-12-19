@@ -56,7 +56,7 @@ class BuildVerification(private val context: Context) {
     fun apkSha256(): String = File(context.applicationInfo.sourceDir).inputStream().use { sha256Hex(it) }
 
     companion object {
-        /** The libsecp256k1 commit src/secp256k1 builds, unmodified (its CMakeLists.txt). */
+        /** The libsecp256k1 commit signer/src/secp256k1 builds, unmodified (its CMakeLists.txt). */
         const val LIBSECP256K1_COMMIT = "a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544"
 
         /** The SHA-256 of what [input] holds, in lowercase hex. */

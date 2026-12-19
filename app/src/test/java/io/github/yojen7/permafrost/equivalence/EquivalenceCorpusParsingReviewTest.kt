@@ -1,12 +1,10 @@
 package io.github.yojen7.permafrost.equivalence
 
-import io.github.yojen7.permafrost.bitcoin.singleSigScope
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.bitcoin.Kat06
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.Base58Check
-import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -25,9 +23,8 @@ import io.github.yojen7.permafrost.btc.psbt.signerCheckVectors
 import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.btc.decodeWithIntPrefix
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
-import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
-import io.github.yojen7.permafrost.signer.internal.PsbtUtils
+import io.github.yojen7.permafrost.signer.Review
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
@@ -111,13 +108,13 @@ class EquivalenceCorpusParsingReviewTest {
             // 1. KAT unsigned & signed PSBTs: parse + round-trip byte-identity
             for (case in KatKit.cases) {
                 val unsignedBytes = b64Decode(case.unsignedPsbt)
-                val parsed = checkNotNull(PsbtUtils.readPsbt(unsignedBytes)) { "${case.id} unsigned" }
+                val parsed = checkNotNull(Signer.read(unsignedBytes)) { "${case.id} unsigned" }
                 val written = writePsbtBytes(parsed)
                 assertArrayEquals("${case.id} unsigned round-trip", unsignedBytes, written)
                 rows += summarizeParsed("${case.id}-unsigned", parsed, written)
                 if (case.signedPsbt != null) {
                     val signedBytes = b64Decode(case.signedPsbt)
-                    val parsedSigned = checkNotNull(PsbtUtils.readPsbt(signedBytes)) { "${case.id} signed" }
+                    val parsedSigned = checkNotNull(Signer.read(signedBytes)) { "${case.id} signed" }
                     val writtenSigned = writePsbtBytes(parsedSigned)
                     assertArrayEquals("${case.id} signed round-trip", signedBytes, writtenSigned)
                     rows += summarizeParsed("${case.id}-signed", parsedSigned, writtenSigned)
@@ -126,7 +123,7 @@ class EquivalenceCorpusParsingReviewTest {
 
             // 2. Preserved unknown fields across parse -> serialize
             val unknownOriginal = writePsbtBytes(psbtWithUnknownEntries())
-            val unknownParsed = checkNotNull(PsbtUtils.readPsbt(unknownOriginal))
+            val unknownParsed = checkNotNull(Signer.read(unknownOriginal))
             val unknownWritten = writePsbtBytes(unknownParsed)
             assertArrayEquals("unknown entries round-trip", unknownOriginal, unknownWritten)
             rows += summarizeParsed("unknown-entries", unknownParsed, unknownWritten)
@@ -147,7 +144,7 @@ class EquivalenceCorpusParsingReviewTest {
             )
             for ((name, psbt) in variantCases) {
                 val orig = writePsbtBytes(psbt)
-                val back = checkNotNull(PsbtUtils.readPsbt(orig)) { name }
+                val back = checkNotNull(Signer.read(orig)) { name }
                 val rewritten = writePsbtBytes(back)
                 assertArrayEquals("$name round-trip", orig, rewritten)
                 rows += summarizeParsed(name, back, rewritten)
@@ -156,14 +153,14 @@ class EquivalenceCorpusParsingReviewTest {
             // 4. Global xpub recovery (valid xpub in kat-06, mismatched depth/path, malformed short key)
             val baseNoXpub = writePsbtBytes(kat06.copy(global = kat06.global.copy(extendedPublicKeys = emptyList())))
             val mismatchedXpub = withMismatchedGlobalXpub(baseNoXpub, k1Master)
-            val recoveredMismatch = checkNotNull(PsbtUtils.readPsbt(mismatchedXpub)) { "mismatched xpub recovery" }
+            val recoveredMismatch = checkNotNull(Signer.read(mismatchedXpub)) { "mismatched xpub recovery" }
             val recoveredMismatchWritten = writePsbtBytes(recoveredMismatch)
             assertArrayEquals("mismatched xpub stripped cleanly", baseNoXpub, recoveredMismatchWritten)
             rows += summarizeParsed("xpub-recovery-mismatched-path", recoveredMismatch, recoveredMismatchWritten)
 
             val shortBadXpub = byteArrayOf(11, 0x01) + ByteArray(10) { 0x42 } + byteArrayOf(4) + unhex("deadbeef")
             val withShortBad = baseNoXpub.copyOfRange(0, 5) + shortBadXpub + baseNoXpub.copyOfRange(5, baseNoXpub.size)
-            val recoveredShort = checkNotNull(PsbtUtils.readPsbt(withShortBad)) { "short xpub recovery" }
+            val recoveredShort = checkNotNull(Signer.read(withShortBad)) { "short xpub recovery" }
             val recoveredShortWritten = writePsbtBytes(recoveredShort)
             assertArrayEquals("short xpub stripped cleanly", baseNoXpub, recoveredShortWritten)
             rows += summarizeParsed("xpub-recovery-short-key", recoveredShort, recoveredShortWritten)
@@ -171,7 +168,7 @@ class EquivalenceCorpusParsingReviewTest {
             // 5. Official BIP-174 signer check vectors parse cleanly
             signerCheckVectors.forEachIndexed { idx, vec ->
                 val raw = ByteVector(vec.hex).toByteArray()
-                val parsed = checkNotNull(PsbtUtils.readPsbt(raw)) { "signerCheckVector-$idx" }
+                val parsed = checkNotNull(Signer.read(raw)) { "signerCheckVector-$idx" }
                 val rewritten = writePsbtBytes(parsed)
                 rows += summarizeParsed("official-signer-vector-$idx", parsed, rewritten)
             }
@@ -182,8 +179,8 @@ class EquivalenceCorpusParsingReviewTest {
                 val v2Entry = byteArrayOf(1, 0xfb.toByte(), 4, 2, 0, 0, 0)
                 baseNoXpub.copyOfRange(0, 5) + v2Entry + baseNoXpub.copyOfRange(5, baseNoXpub.size)
             }
-            assertNull(PsbtUtils.readPsbt(v2Bytes))
-            assertEquals(2L, PsbtUtils.unreadVersion(v2Bytes))
+            assertNull(Signer.read(v2Bytes))
+            assertEquals(2L, Signer.unreadVersion(v2Bytes))
 
             val bip322MsgBytes = run {
                 val recvKey = k1Master.derivePrivateKey(KeyPath("m/84'/0'/0'/0/0")).publicKey
@@ -238,9 +235,11 @@ class EquivalenceCorpusParsingReviewTest {
         accountPath: String,
         isTestnet: Boolean,
     ): String {
-        val details = checkNotNull(PsbtAnalyzer.getPsbtDetails(psbt, isTestnet)) { id }
-        val scope = singleSigScope(accountPath)
-        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), scope)!!
+        // Reviewed through the door the view model calls, by the wallet's first account on that network
+        assertEquals(id, if (isTestnet) "m/84'/1'/0'" else "m/84'/0'/0'", accountPath)
+        val review = checkNotNull(Signer.review(writePsbtBytes(psbt), walletKey(master, isTestnet)) as? Review.Readable) { id }
+        val details = review.details
+        val ownership = review.outputs
         val outRows = details.outputs.zip(ownership) { o, own -> OutputWithType.of(o, own) }
         val sending = sendingTotal(details, outRows)
         val selfSend = isSelfSend(details, sending)
@@ -281,6 +280,16 @@ class EquivalenceCorpusParsingReviewTest {
             "feeLabel=${summary.feeLabel}:verified=${summary.feeVerified}",
             "badges=" + summary.badges.joinToString(";") { it?.run { if (red) "!$text" else text } ?: "-" },
         ).joinToString("\t")
+    }
+
+    /** How the review shows an output paying [script]: kat-06 with its output #0 paying it, reviewed on that network. */
+    private fun shown(script: ByteVector, master: DeterministicWallet.ExtendedPrivateKey, isTestnet: Boolean): String {
+        val base = readPsbt(KatKit.case("kat-06").unsignedPsbt)
+        val tx = base.global.tx
+        val outputs = tx.txOut.toMutableList().also { it[0] = TxOut(it[0].amount, script) }
+        val psbt = Psbt(base.global.copy(tx = tx.copy(txOut = outputs)), base.inputs, base.outputs)
+        val review = Signer.review(writePsbtBytes(psbt), walletKey(master, isTestnet)) as Review.Readable
+        return review.details.outputs[0].address
     }
 
     internal fun computeReviewRows(): List<String> {
@@ -351,7 +360,7 @@ class EquivalenceCorpusParsingReviewTest {
             val missingUtxo = readPsbt(KatKit.case("kat-06").unsignedPsbt).let { b ->
                 b.copy(inputs = listOf(Input.PartiallySignedInputWithoutUtxo(null, emptyMap(), emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList())))
             }
-            val missingDetails = checkNotNull(PsbtAnalyzer.getPsbtDetails(missingUtxo, true))
+            val missingDetails = checkNotNull((Signer.review(writePsbtBytes(missingUtxo), walletKey(k1, true)) as? Review.Readable)?.details)
             assertNull(missingDetails.fee)
             assertNull(missingDetails.virtualSize)
             rows += listOf(
@@ -376,8 +385,8 @@ class EquivalenceCorpusParsingReviewTest {
             )
             for ((label, scriptHex) in scripts) {
                 val bv = ByteVector(scriptHex)
-                val mainText = PsbtUtils.describeScript(bv, Block.LivenetGenesisBlock.hash)
-                val testText = PsbtUtils.describeScript(bv, Block.Testnet3GenesisBlock.hash)
+                val mainText = shown(bv, k1, isTestnet = false)
+                val testText = shown(bv, k1, isTestnet = true)
                 rows += listOf("SCRIPT_TEXT", label, scriptHex, mainText, testText).joinToString("\t")
             }
         } finally {

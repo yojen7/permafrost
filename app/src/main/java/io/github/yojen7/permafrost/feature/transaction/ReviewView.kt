@@ -159,8 +159,9 @@ class ReviewView(
         val inputs = details.inputs.size
         val outputCount = details.outputs.size
         val virtualSize = details.virtualSize
-        val feeRate = if (details.fee != null && virtualSize != null && virtualSize > 0) {
-            formatFeeRate(details.fee, virtualSize)
+        val fee = details.fee
+        val feeRate = if (fee != null && virtualSize != null && virtualSize > 0) {
+            formatFeeRate(fee, virtualSize)
         } else {
             null
         }

@@ -55,7 +55,7 @@ class EquivalenceCorpusBuildTest {
         }
 
         // Verify JNI C header declares every native method
-        val header = File("src/secp256k1/jni/io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions.h")
+        val header = File("../signer/src/secp256k1/jni/io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions.h")
         assertTrue("missing JNI header: ${header.absolutePath}", header.isFile)
         val headerText = header.readText(Charsets.UTF_8)
         val headerSymbols = Regex("""Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_(\w+)""")
@@ -102,23 +102,26 @@ class EquivalenceCorpusBuildTest {
 
         // 4. Minified JNI loading: -keep, not -keepclasseswithmembernames, so an unreferenced
         // native method is not shrunk.
-        val proguard = File("proguard-rules.pro")
-        assertTrue("missing proguard-rules.pro", proguard.isFile)
+        // The rules are the core's, which the app's R8 run applies
+        val proguard = File("../signer/consumer-rules.pro")
+        assertTrue("missing signer/consumer-rules.pro", proguard.isFile)
         val pgText = proguard.readText(Charsets.UTF_8)
         val keepsException = Regex("""-keep\s+class\s+io\.github\.yojen7\.permafrost\.secp256k1\.Secp256k1Exception\s*\{[^}]*public\s+<init>\(java\.lang\.String\);[^}]*\}""", RegexOption.DOT_MATCHES_ALL)
             .containsMatchIn(pgText)
         val keepsNativeMethods = Regex("""-keep\s+class\s+io\.github\.yojen7\.permafrost\.secp256k1\.Secp256k1CFunctions\s*\{[^}]*native\s+<methods>;[^}]*\}""", RegexOption.DOT_MATCHES_ALL)
             .containsMatchIn(pgText)
-        assertTrue("proguard-rules.pro must keep Secp256k1Exception(String)", keepsException)
-        assertTrue("proguard-rules.pro must keep native <methods> for Secp256k1CFunctions", keepsNativeMethods)
+        assertTrue("consumer-rules.pro must keep Secp256k1Exception(String)", keepsException)
+        assertTrue("consumer-rules.pro must keep native <methods> for Secp256k1CFunctions", keepsNativeMethods)
 
         val gradle = File("build.gradle.kts").readText(Charsets.UTF_8)
+        // The native library's ABIs are the core's to build; the app packages what it gets
+        val core = File("../signer/build.gradle.kts").readText(Charsets.UTF_8)
         val minSdk = Regex("""val\s+minSdkValue\s*=\s*(\d+)""").find(gradle)!!.groupValues[1]
         val targetSdk = Regex("""val\s+targetSdkValue\s*=\s*(\d+)""").find(gradle)!!.groupValues[1]
         val minify = gradle.contains("isMinifyEnabled = true")
         val shrink = gradle.contains("isShrinkResources = true")
         val releaseAbi = Regex("""release\s*\{[^}]*abiFilters\s*\+=\s*"([^"]+)"""", RegexOption.DOT_MATCHES_ALL)
-            .find(gradle)!!.groupValues[1]
+            .find(core)!!.groupValues[1]
         rows += listOf(
             "BUILD_RELEASE_CONFIG",
             "minSdk=$minSdk",

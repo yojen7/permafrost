@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.equivalence
 
-import io.github.yojen7.permafrost.bitcoin.singleSigScope
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -16,8 +15,8 @@ import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.signer.internal.PsbtSigner
-import io.github.yojen7.permafrost.signer.internal.SigningGate
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.bip143WitnessV0All
@@ -99,19 +98,21 @@ class EquivalenceCorpusSigningTest {
         for (case in signingCases()) {
             val wallet = KatKit.wallet(case.walletId)
             val master = katMaster(wallet)
-            val scope = singleSigScope(case.accountPath)
             val unsigned = case.psbt()
 
-            val gateKeys = (SigningGate.check(unsigned, walletKey(master, case.isTestnet), scope) as Either.Right).value
-            val signed = (PsbtSigner.signParsedPsbt(unsigned, walletKey(master, case.isTestnet), scope) as Either.Right).value
-            val signedBytes = writePsbtBytes(signed)
+            // Each input's key, from the wallet's master key by the input's own derivation path; the
+            // partial signatures below are checked against them
+            val gateKeys = unsigned.inputs.map { input ->
+                master.derivePrivateKey(input.derivationPaths.values.single().keyPath).privateKey
+            }
+            // Signed through the door the app calls, by the wallet's first account on the case's network
+            val signedBytes = (Signer.sign(writePsbtBytes(unsigned), walletKey(master, case.isTestnet)) as Signed.Ok).psbt
+            val signed = (Psbt.read(signedBytes) as Either.Right).value
             val signedB64 = writePsbtBase64(signed)
+            assertArrayEquals(case.id, signedBytes, writePsbtBytes(signed))
             if (case.expectedKatSignedBase64 != null) {
                 assertEquals(case.id, case.expectedKatSignedBase64, signedB64)
             }
-            // The entry point the app calls gives the same bytes
-            val entry = PsbtSigner.signPsbt(writePsbtBytes(unsigned), walletKey(master, case.isTestnet), scope)
-            assertArrayEquals(case.id, signedBytes, (entry as io.github.yojen7.permafrost.signer.Signed.Ok).psbt)
 
             try {
                 for (i in unsigned.inputs.indices) {
@@ -150,7 +151,6 @@ class EquivalenceCorpusSigningTest {
                     val expectedPartialSig = ByteVector(der + byteArrayOf(SigHash.SIGHASH_ALL.toByte()))
                     val actualPartialSig = signed.inputs[i].partialSigs.getValue(pubKey)
                     assertEquals("${case.id}#$i partialSig", expectedPartialSig, actualPartialSig)
-                    assertTrue("${case.id}#$i PsbtSigner.signatureVerifies", PsbtSigner.signatureVerifies(unsigned, signed, i, privKey))
 
                     rows += listOf(
                         "SIG_INPUT",

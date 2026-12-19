@@ -29,4 +29,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Permafrost"
-include(":app")
+include(":app", ":signer")

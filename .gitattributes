@@ -1,4 +1,4 @@
 # Imported third-party source (secp256k1-kmp, libsecp256k1) is kept byte for byte.
-app/src/secp256k1/** -text
+signer/src/secp256k1/** -text
 # Absorbed bitcoin-kmp: its test vectors are pinned by SHA-256 (ABSORBED.md).
-app/src/bitcoin-kmp/** -text
+signer/src/bitcoin-kmp/** -text

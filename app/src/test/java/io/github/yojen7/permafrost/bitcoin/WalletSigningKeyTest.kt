@@ -25,7 +25,6 @@ import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WalletKey
-import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.testdata.TestEntropy
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -307,7 +306,8 @@ class WalletSigningKeyTest {
         val damaged = kat06.copyOf(kat06.size - 6)
         val key = wallet.signingKey()
         assertEquals(Review.Unreadable(SigningRefusal(Signer.CANNOT_REVIEW)), Signer.review(damaged, key))
-        assertEquals(Signed.Refused(SigningRefusal(PsbtSigner.UNREADABLE)), Signer.sign(damaged, key))
+        val unreadable = "This transaction couldn't be checked, so nothing was signed. Export it from Sparrow again and scan it once more."
+        assertEquals(Signed.Refused(SigningRefusal(unreadable)), Signer.sign(damaged, key))
     }
 
     @Test

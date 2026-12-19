@@ -56,7 +56,7 @@ public final class ToolchainPins {
             if (!matcher.find()) throw new IOException("No CMake compiler in " + file);
             File candidate = new File(matcher.group(1)).getCanonicalFile();
             if (matcher.find() || (selected != null && !selected.equals(candidate))) {
-                throw new IOException("Conflicting CMake compilers. Delete app/.cxx and rebuild. If the conflict persists, check the selected tools.");
+                throw new IOException("Conflicting CMake compilers. Delete signer/.cxx and rebuild. If the conflict persists, check the selected tools.");
             }
             selected = candidate;
         }
@@ -72,7 +72,7 @@ public final class ToolchainPins {
             if (!matcher.find()) throw new IOException("No " + key + " in " + cache);
             File candidate = new File(matcher.group(1)).getCanonicalFile();
             if (matcher.find() || (selected != null && !selected.equals(candidate))) {
-                throw new IOException("Conflicting CMake tool paths. Delete app/.cxx and rebuild. If the conflict persists, check the selected tools.");
+                throw new IOException("Conflicting CMake tool paths. Delete signer/.cxx and rebuild. If the conflict persists, check the selected tools.");
             }
             selected = candidate;
         }

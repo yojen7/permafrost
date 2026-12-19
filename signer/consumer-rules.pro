@@ -1,0 +1,21 @@
+# R8 rules the signing core gives the app that ships it.
+
+# =====================================
+# libsecp256k1's JNI glue (signer/src/secp256k1)
+# =====================================
+# The native library reaches into the dex by name in two places only, and each has its rule:
+#  - it throws io.github.yojen7.permafrost.secp256k1.Secp256k1Exception: FindClass by that name, then ThrowNew, which
+#    calls the constructor that takes a String. Nothing in the dex has to create one for a catch of
+#    it to be live, so the class and that constructor are kept as they are.
+#  - the VM binds each `native` method of Secp256k1CFunctions to the C function named after the
+#    class and the method (Java_io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions_<method>).
+#    -keep retains the class and every native method, including one the release call graph
+#    does not reach. A name-only keep would let that method be removed.
+# Everything else in the package is ordinary Kotlin that bitcoin-kmp calls directly, in this same
+# dex, and R8 may shrink and rename it with the rest.
+-keep class io.github.yojen7.permafrost.secp256k1.Secp256k1Exception {
+    public <init>(java.lang.String);
+}
+-keep class io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions {
+    native <methods>;
+}

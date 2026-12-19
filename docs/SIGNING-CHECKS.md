@@ -2,7 +2,7 @@
 
 Permafrost signs a PSBT only when every check below passes, and then it signs every input. The
 checks run before the review offers **Sign**, and again on the same PSBT when you tap it, so the
-review and the signer can't disagree. They are in `{SIGNER_PATH}/internal/SigningGate.kt`.
+review and the signer can't disagree. They are in `signer/src/main/java/io/github/yojen7/permafrost/signer/internal/SigningGate.kt`.
 
 ## Reading the QR codes
 

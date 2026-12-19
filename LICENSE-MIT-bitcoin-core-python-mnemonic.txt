@@ -1,8 +1,8 @@
-Bitcoin Core's test vectors (app/src/bitcoin-kmp/commonTest/resources/data/),
+Bitcoin Core's test vectors (signer/src/bitcoin-kmp/commonTest/resources/data/),
 Trezor python-mnemonic's BIP-39 test vectors, cut to English
-(app/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json), and the BIP-39
+(signer/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json), and the BIP-39
 English word list (in
-app/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/MnemonicCode.kt)
+signer/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/MnemonicCode.kt)
 are under the MIT License. The first two lines below are Bitcoin Core's; the
 third is python-mnemonic's, whose copy of the word list is the one BIP-39
 publishes.
