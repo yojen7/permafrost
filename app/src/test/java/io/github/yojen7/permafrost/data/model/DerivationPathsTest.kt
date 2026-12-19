@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * Permafrost's one account type is BIP-84 native segwit. The path helpers build and read
  * `m/84'/coin'/account'` on mainnet and testnet, and refuse every other path rather than read it
- * as native segwit, as they once defaulted to.
+ * as native segwit.
  */
 class DerivationPathsTest {
 

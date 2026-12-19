@@ -7,32 +7,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 
-/**
- * ZXing's QR black-box images (resources blackbox/qrcode-1 to -6, from ZXing 3.5.4) through the
- * absorbed decoder, image by image: the measure that decoding does not get worse while ZXing's
- * code is trimmed and modernized.
- *
- * For each set and rotation (0, 90, 180 and 270 degrees, as ZXing's QRCodeBlackBoxNTestCase) it
- * finds which images decode to the text they hold, in two ways:
- *  - plain: dark on light only, as ZXing's QRCodeReader read an image;
- *  - scanner: plain, then the same binarized image inverted, then turned a quarter, as
- *    QrScannerView tries a frame.
- * The images that decode are checked against resources qr/blackbox-baseline.txt, measured on
- * ZXing 3.5.4 imported unmodified: every image there whose text is ASCII must still decode, and
- * none may misread (ZXing 3.5.4 misreads none). Permafrost reads ASCII payloads only, so the
- * decoder no longer reads Kanji or guesses Shift_JIS, and the 14 images of Japanese text in
- * qrcode-2 are out of scope.
- */
-/**
- * Dark on light only, as ZXing's QRCodeReader read an image: QrDecoder.decode without its retries.
- * Here, in the decoder's package, since only tests read an image this way.
- */
+/** Dark on light only, as ZXing's QRCodeReader read an image: QrDecoder.decode without its retries. */
 internal fun decodePlain(luminance: ByteArray, width: Int, height: Int): String? = try {
     Decoder.decode(Detector(HybridBinarizer.binarize(luminance, width, height)).detect())
 } catch (_: ReaderException) {
     null
 }
 
+/**
+ * ZXing's QR black-box images (resources blackbox/qrcode-1 to -6, from ZXing 3.5.4) through the
+ * absorbed decoder, image by image, so decoding never gets worse.
+ *
+ * For each set and rotation (0, 90, 180 and 270 degrees, as ZXing's QRCodeBlackBoxNTestCase) it
+ * finds which images decode to the text they hold, in two ways:
+ *  - plain: dark on light only, as ZXing's QRCodeReader read an image;
+ *  - scanner: as QrScannerView tries a frame (QrDecoder.decode).
+ * The images that decode are checked against resources qr/blackbox-baseline.txt, measured on
+ * ZXing 3.5.4 imported unmodified: every image there whose text is ASCII must still decode, and
+ * none may misread. Permafrost reads ASCII payloads only, so the 14 images of Japanese text in
+ * qrcode-2 are out of scope.
+ */
 class QrDecoderBlackBoxTest {
 
     private enum class Way { PLAIN, SCANNER }

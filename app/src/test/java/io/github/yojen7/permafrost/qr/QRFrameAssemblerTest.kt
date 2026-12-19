@@ -39,8 +39,6 @@ class QRFrameAssemblerTest {
         return generateSequence(0) { it + 1 }.map { frames[it % frames.size] }
     }
 
-    // ==================== Single frames ====================
-
     @Test
     fun plainTextCompletesOnFirstFrame() {
         val result = QRFrameAssembler().receive("bc1qexample")
@@ -66,8 +64,6 @@ class QRFrameAssemblerTest {
         assembler.reset()
         assertEquals("second", (assembler.receive("second") as FrameResult.Complete).payload.asText().text)
     }
-
-    // ==================== BC-UR ====================
 
     @Test
     fun singlePartUrOfAnyTypeCompletesImmediately() {
@@ -139,13 +135,10 @@ class QRFrameAssemblerTest {
         assertEquals("plain text", (result as FrameResult.Complete).payload.asText().text)
     }
 
-    // ==================== Oversized input ====================
-
     /**
-     * A fountain decoder is sized by the part count the first frame declares: without a limit, a
-     * single `ur:bytes/1-2000000000/…` frame made bcur-kotlin build a set of two billion part
-     * indexes and run out of memory, which crashed the app. A frame declaring more than 10,000 parts
-     * fails the scan before its part is read.
+     * A fountain decoder is sized by the part count the first frame declares, so without a limit
+     * one `ur:bytes/1-2000000000/…` frame could exhaust memory. A frame declaring more than 10,000
+     * parts fails the scan before its part is read.
      */
     @Test
     fun urDeclaringMoreThanTenThousandPartsIsRefused() {

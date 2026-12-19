@@ -21,14 +21,12 @@ import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
 
 /**
- * Asks for a wallet's BIP-39 passphrase as the wallet is opened: Permafrost never saves one. One
- * dialog for one [prompt] of [state], which is given the answer; the screen dismisses the dialog
- * when the state moves on ([PassphrasePromptState.onChange]).
+ * Asks for a wallet's BIP-39 passphrase as the wallet is opened: Permafrost never saves one. The
+ * screen dismisses the dialog when [state] moves on.
  *
- * The field is masked, with the reveal control. Once the typing pauses, the dialog says what is
- * wrong with the passphrase ([SeedTextRules]), or shows the master fingerprint it gives, in upper
- * case; "Open" works only then. The state refuses a passphrase that gives another fingerprint
- * than the wallet's, and its next prompt says so ([PassphrasePromptState.Prompt.error]).
+ * Once the typing pauses, the dialog says what is wrong with the passphrase, or shows the master
+ * fingerprint it gives; "Open" works only then. The state refuses a passphrase that gives another
+ * fingerprint than the wallet's, and its next prompt says so.
  *
  * The passphrase is copied out of the field once per pause in the typing, as a `CharArray`, and
  * checked against the rules on that copy; no String is made of it. The copy whose fingerprint is
@@ -81,9 +79,8 @@ class PassphraseDialog(
     }
 
     /**
-     * Checks what is typed once the typing has paused; until then nothing can be sent. As before
-     * the port, no passphrase at all can be sent too: the state refuses it like any other that
-     * gives another fingerprint.
+     * Checks what is typed once the typing has paused; until then nothing can be sent. An empty
+     * passphrase can be sent too: the state refuses it like any other that gives another fingerprint.
      */
     private fun recheck() {
         pending?.cancel()

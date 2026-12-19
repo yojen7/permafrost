@@ -11,22 +11,17 @@ import java.nio.file.Files
 import java.util.Base64
 
 /**
- * The QR codes Permafrost draws, for its real payloads, stay the same to the module and to the
- * drawn position while ZXing's encoder is trimmed and modernized; and the decoder reads them back
- * as it did.
+ * The QR codes Permafrost draws for its real payloads stay the same to the module and to the
+ * drawn position, and the decoder reads them back as it did.
  *
- * The payloads: the Sparrow export descriptor and the address QR of the BIP-84 test wallet (the
- * KAT kit's K1, mainnet and testnet), and the BC-UR `crypto-psbt` frames of KAT case kat-06's
- * signed PSBT at the three densities, plus a 3,000-byte PSBT for frames of the larger versions.
- * (The drawing is made by QRCodeGenerator.fillRow, the row helper that generateQRCode and QrView
- * scale with too, so this hash is what the address and export QR bitmaps show.)
- * Each is encoded as QRCodeGenerator does (error correction M, UTF-8, a one-module margin, 768 by
- * 768). Each line of resources qr/encoder-golden.txt, recorded on ZXing 3.5.4 imported
- * unmodified, holds a payload's name, its size in modules, the SHA-256 of its modules and of its
- * 768 x 768 drawing, and whether the decoder reads it back from a clean picture (four positions
- * per module, quiet zone of four) and from the drawing itself: `reads`, `unread` or `misread`.
- * Every field must stay the same. ZXing 3.5.4 leaves three of these codes unread (see the golden
- * file); a later decoder should read them, and then the golden file says so.
+ * The payloads: the export descriptor and the address QR of the KAT kit's K1 (mainnet and
+ * testnet), kat-06's signed PSBT as `crypto-psbt` frames at the three densities, and a 3,000-byte
+ * PSBT for the larger versions, each encoded and drawn (QRCodeGenerator.fillRow) as the app does.
+ * Each line of resources qr/encoder-golden.txt, recorded on ZXing 3.5.4 imported unmodified,
+ * holds a payload's name, its size in modules, the SHA-256 of its modules and of its 768 x 768
+ * drawing, and whether the decoder reads it back from a clean picture and from the drawing:
+ * `reads`, `unread` or `misread`. Every field must stay the same. ZXing 3.5.4 leaves three of
+ * these codes unread; a later decoder should read them, and then the golden file says so.
  */
 class QrEncoderIdentityTest {
 
@@ -39,7 +34,7 @@ class QrEncoderIdentityTest {
         const val ADDRESS_MAINNET = "bitcoin:bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"
         const val ADDRESS_TESTNET = "bitcoin:tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl"
 
-        // kat-06's signed PSBT as the app signs it now: the KAT kit's bytes, low-R (F-095)
+        // kat-06's signed PSBT as the app signs it now: the KAT kit's bytes, low-R
         val KAT06_SIGNED: String get() = KatKit.case("kat-06").signedPsbt!!
 
         /** Large enough for several frames at every density. Seeded, so identical on every JVM. */

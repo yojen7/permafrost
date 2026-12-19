@@ -14,15 +14,14 @@ import java.util.Base64
 import java.util.Random
 
 /**
- * Verifies F-007 / R-024: signed PSBT animations retain only lightweight UR texts and a bounded
- * module-matrix cache rather than pre-rendering and retaining a 768x768 Bitmap per frame, while
- * preserving exact UR frame strings, QR module matrices, and playback delay rules.
+ * A signed PSBT's animation keeps its UR texts and a bounded cache of module grids, not a bitmap
+ * per frame, with the frame strings, the modules and the playback delays unchanged.
  */
 class AnimatedQRResultTest {
 
     @Test
     fun longAnimationRetainsBoundedCacheInsteadOfEveryFrame() {
-        // ~60 KB PSBT produces >600 frames at LOW density; previously >675 MiB of 768x768 bitmaps.
+        // ~60 KB PSBT produces >600 frames at LOW density
         val largePsbt = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) +
             ByteArray(60_000).also { Random(20261216L).nextBytes(it) }
         val encoded = Base64.getEncoder().encodeToString(largePsbt)
@@ -119,7 +118,7 @@ class AnimatedQRResultTest {
 
     /**
      * PSBTQREncoder checks only the last frame against QR capacity, because it is the longest.
-     * Hold that invariant (Q-D3 L1): across sizes and densities no frame is longer than the last,
+     * Hold that invariant: across sizes and densities no frame is longer than the last,
      * and every frame encodes whenever the last does.
      */
     @Test

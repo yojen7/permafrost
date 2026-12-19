@@ -18,10 +18,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * The vault holds one seed and has one way to empty it, Delete All Wallets. Deleting from Wallet
- * Details crashed the app: the screen was composed once more after the wallet had gone, and read
- * the network from an empty derivation path (IllegalArgumentException in DerivationPaths.parse).
- * Whatever takes the wallet away (the delete, a lock), the open wallet's queries answer "none".
+ * The vault holds one seed and has one way to empty it, Delete All Wallets. Whatever takes the
+ * wallet away (the delete, a lock), the open wallet's queries answer "none": a screen composed
+ * once more after the wallet has gone must not parse an empty derivation path.
  */
 class OneWipePathTest {
 

@@ -1,8 +1,6 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/CborTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
-// JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have. Trimmed and
-// rewritten with the code it tests: FountainPart and Cbor.byteString in place of
-// FountainEncoder.Part and Cbor.wrapInByteString, and the single-part UR from UrEncoder.
+// JUnit 4, and trimmed and rewritten with the code it tests.
 
 package io.github.yojen7.permafrost.core.qr.ur
 

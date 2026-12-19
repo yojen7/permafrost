@@ -2,27 +2,20 @@ package io.github.yojen7.permafrost.core.qr
 
 import android.graphics.Color
 
-/**
- * QR code density options for controlling frame capacity.
- * Based on Sparrow Hummingbird library recommendations.
- */
 enum class QRDensity(val displayName: String) {
     LOW("Low"),      // Easy to scan, more frames (~QR v10-15)
     MEDIUM("Medium"), // Balanced approach, recommended sweet spot (~QR v21-27)
     HIGH("High")     // Dense QR, fewer frames (~QR v35-40)
 }
 
-/**
- * Density settings for the signed PSBT's BC-UR frames.
- * Values based on Sparrow Hummingbird: https://github.com/sparrowwallet/hummingbird
- */
+/** The signed PSBT's BC-UR fragment lengths, after Sparrow's https://github.com/sparrowwallet/hummingbird */
 internal object DensitySettings {
-    // BC-UR fragment lengths (bytes before UR encoding)
+    // In bytes, before UR encoding
     const val UR_MAX_FRAG_LOW = 100     // Sparrow default
     const val UR_MIN_FRAG_LOW = 10
-    const val UR_MAX_FRAG_MEDIUM = 250  // Current default
+    const val UR_MAX_FRAG_MEDIUM = 250
     const val UR_MIN_FRAG_MEDIUM = 50
-    const val UR_MAX_FRAG_HIGH = 400    // Dense QR
+    const val UR_MAX_FRAG_HIGH = 400
     const val UR_MIN_FRAG_HIGH = 100
 
     fun getURFragmentLengths(density: QRDensity): Pair<Int, Int> = when (density) {
@@ -33,9 +26,8 @@ internal object DensitySettings {
 }
 
 /**
- * Bounded on-demand animated QR result. Retains only the lightweight uppercase UR frame texts and
- * caches at most [maxCachedFrames] encoded QR module grids at a time, so long animations stay in
- * O(1) rendering memory instead of holding a full-size Bitmap for every frame.
+ * An animated QR as its upper-case UR frame texts, with at most [maxCachedFrames] module grids
+ * encoded at a time: a long animation holds no bitmap per frame.
  */
 class AnimatedQRResult internal constructor(
     val frameTexts: List<String>,
@@ -61,10 +53,7 @@ class AnimatedQRResult internal constructor(
     @Synchronized
     fun cachedModules(index: Int): Array<BooleanArray>? = cache[index]
 
-    /**
-     * Returns the QR module matrix for [index], encoding it on demand when absent from the
-     * bounded LRU cache.
-     */
+    /** The module grid of [index], encoded on demand. */
     fun modules(index: Int): Array<BooleanArray>? {
         if (index !in frameTexts.indices) return null
         synchronized(this) {
@@ -77,7 +66,6 @@ class AnimatedQRResult internal constructor(
         return encoded
     }
 
-    /** Releases all cached module matrices. */
     @Synchronized
     fun clearCache() {
         cache.clear()

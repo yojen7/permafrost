@@ -23,7 +23,6 @@ import io.github.yojen7.permafrost.feature.auth.MIN_PASSWORD_LENGTH
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.feature.auth.onDone
 
-/** The three fields of Change password. */
 internal enum class PasswordField { CURRENT, NEW, AGAIN }
 
 /**
@@ -83,14 +82,11 @@ internal fun changePasswordError(result: ChangeResult): ChangePasswordError? {
 }
 
 /**
- * Changes the password that opens the vault now open, whichever vault that is: the current
- * password, the new one, and the new one again, each with the reveal control (a new password
- * mistyped twice the same way could never be typed again).
+ * Changes the password that opens the vault now open, whichever vault that is. Each field has the
+ * reveal control: a new password mistyped twice the same way could never be typed again.
  *
- * "Change" first checks the new password here ([newPasswordError]); then [change] checks the
- * current one and asks for the device's screen lock. While it runs the ring shows in place of the
- * fields and the dialog can't be closed. A refusal is said under the fields, which keep what was
- * typed, and goes when a field it is about changes; success closes the dialog and says so.
+ * "Change" checks the new password here, then [change] checks the current one and asks for the
+ * screen lock; meanwhile the dialog can't be closed. A refusal keeps what was typed.
  *
  * The passwords stay in the three fields. "Change" copies them out as CharArrays, compares the
  * two new ones as such, and hands the current and the new one to [change], which zeroes them; the

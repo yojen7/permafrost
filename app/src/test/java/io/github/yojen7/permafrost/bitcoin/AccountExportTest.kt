@@ -15,15 +15,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The export QR's UR ([ExportFormat]), for the KAT kit's wallet K1 (the BIP-39 test
- * mnemonic, no passphrase).
- *
- * The pinned CBOR and UR strings of mainnet account 0 are the worked example of
- * `a review hand-off`, question 5 (the audit worktree): written there by
- * other software, from BCR-2020-007 and BCR-2020-010, and checked against BCR-2020-010's
- * test vector 4. The testnet strings were made the same way by a third implementation (a
- * standard-library script that reads the kit's tpub), which also gives the mainnet one. No
- * Sparrow has read any of them yet.
+ * The export QR's UR ([ExportFormat]), for the KAT kit's wallet K1 (the BIP-39 test mnemonic, no
+ * passphrase). The pinned CBOR and UR strings were written by two other implementations from
+ * BCR-2020-007 and BCR-2020-010; the mainnet one is checked against BCR-2020-010's test vector 4.
  */
 class AccountExportTest {
 
@@ -52,8 +46,6 @@ class AccountExportTest {
     }
 
     private val oldTags = listOf("012f", "0130", "0131")
-
-    // ==================== crypto-output, the default ====================
 
     @Test
     fun theAppExportsACryptoOutput() {
@@ -123,8 +115,6 @@ class AccountExportTest {
             AccountExport.cbor(ExportFormat.DEFAULT, -1, account("m/84'/0'/0'"), testnet = false)
         }
     }
-
-    // ==================== the UR types in one place ====================
 
     @Test
     fun theSignedPsbtIsStillACryptoPsbt() {

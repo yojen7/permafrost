@@ -66,7 +66,6 @@ class QRFrameAssembler {
         return result
     }
 
-    /** Forget every frame so the next one starts a new scan. */
     fun reset() {
         completed = null
         urDecoder = null

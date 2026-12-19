@@ -14,9 +14,8 @@ import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 
 /**
- * The body of a dialog that asks for one thing: [label] over [input], and under it what is wrong
- * with the answer ([error]). While the answer is worked on ([busy]) the ring shows in place of the
- * input.
+ * The body of a dialog that asks for one thing: [label], [input], and the [error] under it. While
+ * [busy], the ring shows in place of the input.
  */
 internal class DialogField(context: Context, label: CharSequence, val input: EditText) : LinearLayout(context) {
 
@@ -42,7 +41,7 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
 
     init {
         orientation = VERTICAL
-        // As the layouts that hold a secret field: the label and the error with it (F-093)
+        // As in the XML layouts around a secret field: the label and the error are sensitive too
         if (input is SecureEditText) setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)
         input.id = View.generateViewId()
         addView(TextView(context).apply {
@@ -64,7 +63,6 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
         input.post { input.windowInsetsController?.show(WindowInsets.Type.ime()) }
     }
 
-    /** Calls [changed] after every change to the text. */
     fun onChange(changed: () -> Unit) = input.afterTextChanged { changed() }
 
     /** Calls [done] for the keyboard's action, and for Enter on a hardware keyboard (once, going down). */
