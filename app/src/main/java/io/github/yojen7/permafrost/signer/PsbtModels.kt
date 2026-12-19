@@ -90,8 +90,8 @@ private fun numberedLabel(noun: String, indices: List<Int>): String {
 }
 
 private val BEYOND_THE_BOUND =
-    "Permafrost shows and checks only the first ${WalletConstants.SINGLE_SIG_ADDRESS_GAP} addresses of each " +
-        "branch (#0 to #${WalletConstants.SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
+    "Permafrost shows and checks only the first ${SINGLE_SIG_ADDRESS_GAP} addresses of each " +
+        "branch (#0 to #${SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
         "far for these coins, so it refused."
 
 private const val ONLY_FIVE_ADDRESS_TYPES =

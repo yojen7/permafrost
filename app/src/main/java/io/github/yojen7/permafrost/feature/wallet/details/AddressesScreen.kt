@@ -20,7 +20,7 @@ import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.domain.Wallet
-import io.github.yojen7.permafrost.signer.WalletConstants
+import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
@@ -34,7 +34,7 @@ internal const val ADDRESS_BATCH = 20
  * the app would refuse.
  */
 internal fun nextAddressCount(loaded: Int): Int =
-    minOf(ADDRESS_BATCH, WalletConstants.SINGLE_SIG_ADDRESS_GAP - loaded).coerceAtLeast(0)
+    minOf(ADDRESS_BATCH, SINGLE_SIG_ADDRESS_GAP - loaded).coerceAtLeast(0)
 
 /**
  * The open account's addresses: its receive branch or its change branch, twenty at first and

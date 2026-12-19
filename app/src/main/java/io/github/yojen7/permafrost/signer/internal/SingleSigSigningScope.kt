@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
-import io.github.yojen7.permafrost.signer.WalletConstants
+import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Input
@@ -90,7 +90,7 @@ internal class SingleSigSigningScope(private val accountPath: KeyPath) {
 internal fun findScripts(
     scripts: Set<ByteVector>,
     accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-    scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP
+    scanRange: Int = SINGLE_SIG_ADDRESS_GAP
 ): Map<ByteVector, AddressCheckResult> {
     val found = HashMap<ByteVector, AddressCheckResult>()
     if (scripts.isEmpty()) return found

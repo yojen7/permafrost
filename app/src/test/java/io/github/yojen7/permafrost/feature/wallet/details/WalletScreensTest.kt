@@ -5,7 +5,7 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
-import io.github.yojen7.permafrost.signer.WalletConstants
+import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.navigation.ScreenStack
@@ -80,7 +80,7 @@ class WalletScreensTest {
         var loaded = 0
         while (nextAddressCount(loaded) > 0) loaded += nextAddressCount(loaded)
         assertEquals(2_000, loaded)
-        assertEquals(WalletConstants.SINGLE_SIG_ADDRESS_GAP, loaded)
+        assertEquals(SINGLE_SIG_ADDRESS_GAP, loaded)
     }
 
     // ==================== Accounts ====================

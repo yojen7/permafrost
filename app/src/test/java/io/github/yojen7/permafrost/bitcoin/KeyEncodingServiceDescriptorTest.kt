@@ -41,17 +41,16 @@ class KeyEncodingServiceDescriptorTest {
 
     @Test
     fun singleSigDescriptorsCarryTheAccountPublicKey() {
-        for (path in listOf("m/84'/1'/0'")) {
-            val account = master.derivePrivateKey(KeyPath(path))
-            val tpub = account.extendedPublicKey.encode(DeterministicWallet.tpub)
+        val path = "m/84'/1'/0'"
+        val account = master.derivePrivateKey(KeyPath(path))
+        val tpub = account.extendedPublicKey.encode(DeterministicWallet.tpub)
 
-            val pubDesc = service.getWalletDescriptor(fingerprint, path, account.extendedPublicKey, isTestnet = true)
+        val pubDesc = service.getWalletDescriptor(fingerprint, path, account.extendedPublicKey, isTestnet = true)
 
-            val body = pubDesc.substringBeforeLast('#')
-            assertTrue("descriptor should carry the tpub", body.contains(tpub))
-            assertFalse("descriptor carries no private key", body.contains("prv"))
-            assertEquals("checksum", Descriptor.checksum(body), pubDesc.substringAfterLast('#'))
-        }
+        val body = pubDesc.substringBeforeLast('#')
+        assertTrue("descriptor should carry the tpub", body.contains(tpub))
+        assertFalse("descriptor carries no private key", body.contains("prv"))
+        assertEquals("checksum", Descriptor.checksum(body), pubDesc.substringAfterLast('#'))
     }
 
     @Test

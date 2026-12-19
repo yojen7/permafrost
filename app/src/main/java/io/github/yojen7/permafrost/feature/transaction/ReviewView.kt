@@ -14,7 +14,7 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.signer.WalletConstants
+import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.formatAmount
@@ -30,7 +30,7 @@ private const val CLAIM_MISMATCH_NOTE = "The PSBT marks this output as yours, bu
 
 /** The line under an output that pays this wallet at an address index no wallet scans. */
 private const val UNTRACKED_INDEX_NOTE =
-    "Untracked: past the first ${WalletConstants.SINGLE_SIG_ADDRESS_GAP} addresses of its " +
+    "Untracked: past the first ${SINGLE_SIG_ADDRESS_GAP} addresses of its " +
         "branch, which Permafrost shows and checks. Your wallets may never find these coins."
 
 /**

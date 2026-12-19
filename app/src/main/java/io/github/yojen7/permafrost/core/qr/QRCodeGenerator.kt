@@ -54,8 +54,8 @@ object QRCodeGenerator {
     }
 
     /** Drawn a row at a time, so no full-frame pixel buffer is made. */
-    fun generateQRCode(content: String, size: Int = 768): Bitmap? {
-        if (size <= 0) return null
+    fun generateQRCode(content: String): Bitmap? {
+        val size = 768
         val modules = encodeModules(content) ?: return null
         return try {
             val scale = Scale(modules.size, size)
