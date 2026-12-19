@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.btc.LegacyMnemonicCode
+import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.ChangeResult
@@ -9,13 +9,11 @@ import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
-import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
-import io.github.yojen7.permafrost.domain.signingKeyOf
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.Review
 import io.github.yojen7.permafrost.signer.Signed
@@ -71,7 +69,7 @@ class WalletSigningKeyTest {
     )!!
 
     /** A session holding [stored]; [closing] runs as it closes, before the wallet's keys are wiped. */
-    private class Session(private val stored: StoredWallet, private val closing: () -> Unit = {}) : VaultSession {
+    private class Session(@Volatile var stored: StoredWallet, private val closing: () -> Unit = {}) : VaultSession {
         @Volatile
         private var open = true
         override val isOpen get() = open
@@ -79,7 +77,7 @@ class WalletSigningKeyTest {
         override fun entropy(): ByteArray? = if (open) stored.entropy.copyOf() else null
         override fun hasWallet() = open
         override fun saveWallet(wallet: StoredWallet) = false
-        override fun updateMetadata(metadata: WalletMetadata) = false
+        override fun updateMetadata(metadata: WalletMetadata) = open.also { if (it) stored = StoredWallet(stored.entropy, metadata) }
         override fun deleteWallet() = false
         override fun checkPassword(password: CharArray) = false
         override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
@@ -189,31 +187,42 @@ class WalletSigningKeyTest {
     }
 
     @Test
-    fun anotherWalletInItsPlaceClosesTheKeyThoughNothingWasWiped() {
-        fun state(): WalletState {
-            val seed = LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
-            val keys = BitcoinService().walletFromSeed(seed, "m/84'/1'/0'")!!
-            return WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
-        }
-        val reviewedBy = state()
-        val other = state()
-        var active: WalletState? = reviewedBy
-        val key = signingKeyOf(reviewedBy, { active })
-        assertTrue(key.isOpen)
-        assertNull(review(kat06, key).refusal)
+    fun anotherWalletMadeActiveAndThenThisOneAgainClosesTheKey() {
+        val other = WalletCreationManager.buildWallet(
+            BitcoinService(), "other", TestEntropy.of(TestEntropy.ABANDON_ABOUT),
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0
+        )!!
+        val session = Session(stored)
+        val wallet = opened(session = session)
+        val reviewed = wallet.signingKey()
+        assertNull(review(kat06, reviewed).refusal)
 
-        // The same seed and account, even: it is not the wallet the review asked
-        active = other
-        assertFalse(reviewedBy.isWiped())
-        assertFalse(key.isOpen)
-        assertEquals(keysUnavailable, Signer.sign(kat06, key))
+        // In the same session, with nothing wiped by the switch
+        session.stored = other
+        assertTrue(runBlocking { wallet.openWallet(other.metadata.id, showLoading = false) })
+        assertFalse(reviewed.isOpen)
+        session.stored = stored
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertFalse(reviewed.isOpen)
+        assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
 
-        active = null
-        assertFalse(key.isOpen)
-        assertEquals(keysUnavailable, Signer.sign(kat06, key))
-        active = reviewedBy
-        assertTrue(key.isOpen)
-        assertSigned(Signer.sign(kat06, key))
+        assertSigned(Signer.sign(kat06, wallet.signingKey()))
+    }
+
+    @Test
+    fun anAccountSwitchedAwayAndBackClosesTheKey() {
+        val wallet = opened(session = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1)))))
+        val id = stored.metadata.id
+        val reviewed = wallet.signingKey()
+        assertNull(review(kat06, reviewed).refusal)
+
+        assertTrue(runBlocking { wallet.switchActiveAccount(id, 1) })
+        assertEquals(KeyPath("m/84'/1'/1'"), wallet.signingKey().accountPath)
+        assertTrue(runBlocking { wallet.switchActiveAccount(id, 0) })
+        assertFalse(reviewed.isOpen)
+        assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
+
+        assertSigned(Signer.sign(kat06, wallet.signingKey()))
     }
 
     @Test
