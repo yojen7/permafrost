@@ -134,7 +134,6 @@ fun addNotice(parent: ViewGroup, title: CharSequence, text: CharSequence): View 
 class SegmentedControl @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     LinearLayout(context, attrs) {
 
-    /** Called with the index of an option when the user picks another one. */
     var onSelect: ((Int) -> Unit)? = null
 
     var selectedIndex: Int = 0
@@ -180,7 +179,6 @@ internal fun EditText.afterTextChanged(changed: (Editable) -> Unit) = addTextCha
     override fun afterTextChanged(s: Editable) = changed(s)
 })
 
-/** Shows [message] in this view, or hides the view when there is none. */
 internal fun TextView.showMessage(message: CharSequence?) {
     text = message
     visibility = if (message.isNullOrEmpty()) View.GONE else View.VISIBLE

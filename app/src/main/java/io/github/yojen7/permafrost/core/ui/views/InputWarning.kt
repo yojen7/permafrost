@@ -9,7 +9,7 @@ import android.view.inputmethod.InputMethodManager
 import android.accessibilityservice.AccessibilityServiceInfo
 
 /**
- * The rule (F-140): warn unless the default keyboard is a system app and every enabled
+ * The rule: warn unless the default keyboard is a system app and every enabled
  * accessibility service is too. A keyboard that could not be read ([keyboardIsSystem] null) warns.
  * Nothing is kept: the warning shows whenever the settings are like this and goes when they are not.
  */

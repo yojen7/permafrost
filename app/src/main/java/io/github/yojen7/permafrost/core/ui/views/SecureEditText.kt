@@ -110,7 +110,6 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
             refresh()
         }
 
-    /** Whether the field offers a control that shows the text. */
     var revealable: Boolean = false
         set(value) {
             field = value

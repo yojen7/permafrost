@@ -13,9 +13,6 @@ import io.github.yojen7.permafrost.R
  * The base of every dialog in the app. A dialog's window does not inherit the activity's flags, so
  * each one sets FLAG_SECURE and hides overlays itself; it registers with [registry] while it shows,
  * and wipes its secret fields as it goes, however it goes.
- *
- * The content is the dialog style of the theme: a title, a message, an optional view (fields, a
- * progress ring), and text buttons at the end, Cancel before the action.
  */
 open class SecureDialog(context: Context, private val registry: DialogRegistry) :
     Dialog(context, R.style.Theme_Permafrost_Dialog), DialogRegistry.Entry {

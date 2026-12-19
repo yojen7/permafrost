@@ -89,7 +89,6 @@ class PassphrasePromptState(
         passphrase.fill('\u0000')
     }
 
-    /** The user backed out. */
     fun cancel() {
         current?.answer?.complete(null)
     }
