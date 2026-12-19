@@ -1,10 +1,5 @@
 package io.github.yojen7.permafrost.domain.service.util
 
-/**
- * Centralized constants for wallet and address operations.
- *
- * Avoids magic numbers scattered across services and ensures consistency.
- */
 object WalletConstants {
 
     /**
