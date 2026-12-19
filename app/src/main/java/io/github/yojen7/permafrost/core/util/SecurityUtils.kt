@@ -5,14 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.view.WindowManager
 
-/**
- * Security utilities for protecting sensitive data
- */
 object SecurityUtils {
 
-    /**
-     * Disables screenshots and screen recording for an activity
-     */
+    /** FLAG_SECURE: no screenshots, screen recording or recents thumbnail. */
     fun disableScreenshots(activity: Activity) {
         activity.window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
