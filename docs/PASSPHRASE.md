@@ -20,8 +20,11 @@ different wallet:
 - **It is checked by fingerprint.**
   - At import, the app records the master fingerprint of the seed with your passphrase.
   - Each later entry derives the seed again and compares the fingerprints.
-  - A mismatch is refused, naming both fingerprints, so a typo never opens a different, empty
+  - A mismatch is refused, naming both fingerprints, so a typo does not open a different, empty
     wallet under your wallet's name.
+  - The fingerprint is four bytes. A wrong passphrase has about one chance in four billion of
+    giving the same one, so a match is strong evidence of the right passphrase, not proof. The
+    addresses are the proof: compare the first receive address with your records.
 - **It is typed twice at import** ("Type it again").
 - **It is held in memory only while the wallet is open.**
   - The derived seed is kept, as bytes, for the session, and wiped when the session ends.
