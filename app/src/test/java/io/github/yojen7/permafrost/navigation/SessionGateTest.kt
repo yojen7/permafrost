@@ -75,8 +75,8 @@ class SessionGateTest {
 
     @Test
     fun `the end of a session removes its screens even when another has opened since`() {
-        // A session that ended and one that opened before the gate ran: the screens on the
-        // stack are the one that ended; the new session's come after the gate
+        // A session that ended and one that opened before the gate ran (a port review): the
+        // screens on the stack are the one that ended; the new session's come after the gate
         val home = TestScreen(Route.HOME)
         val secret = TestScreen(Route.IMPORT_WALLET)
         stack.resetTo(home)
