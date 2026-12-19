@@ -242,7 +242,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         if (state != null) return state.name
         
         val metadata = activeWalletId?.let(::storedMetadata)
-        return metadata?.name ?: "No Wallet"
+        // Wallet details after an account switch that left no wallet open
+        return metadata?.name ?: "No wallet"
     }
 
     fun getActiveWalletDerivationPath(): String {

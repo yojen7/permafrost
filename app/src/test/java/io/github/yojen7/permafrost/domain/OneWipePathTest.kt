@@ -52,7 +52,7 @@ class OneWipePathTest {
         assertEquals("", wallet.getActiveWalletDerivationPath())
         assertNull(wallet.getActiveDerivationPath())
         assertNull(wallet.getMasterFingerprint())
-        assertEquals("No Wallet", wallet.getActiveWalletName())
+        assertEquals("No wallet", wallet.getActiveWalletName())
     }
 
     @Test

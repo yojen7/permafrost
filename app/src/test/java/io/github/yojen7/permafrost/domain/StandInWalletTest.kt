@@ -23,7 +23,7 @@ class StandInWalletTest {
             bitcoin, WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
             DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
         )!!
-        assertEquals("Imported Wallet", standIn.metadata.name)
+        assertEquals("Imported wallet", standIn.metadata.name)
         val same = { m: io.github.yojen7.permafrost.data.model.WalletMetadata ->
             listOf(m.name, m.derivationPath, m.hasPassphrase, m.accounts, m.activeAccountNumber)
         }
