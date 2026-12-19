@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The texts V wrote in code (Q-D6) now live in strings XML and layouts, and read as they did.
+ * The vault and unlock texts live in strings XML and layouts, not in code.
  * What a screen shows is the platform's to check; this holds the words, and that the code no
  * longer carries them.
  */

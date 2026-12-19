@@ -50,7 +50,7 @@ class UrMalformedTest {
         }
     }
 
-    // ==================== U08-4: the UR's CBOR ====================
+    // ==================== The UR's CBOR ====================
 
     /**
      * bcur-kotlin read the length of any head as a byte string's, and ignored what followed it: a
@@ -85,7 +85,7 @@ class UrMalformedTest {
         assertTrue("read as a PSBT: $read", read.isEmpty())
     }
 
-    // ==================== U08-4: a fountain part's CBOR ====================
+    // ==================== A fountain part's CBOR ====================
 
     /**
      * A part is `[seqNum, seqLen, messageLen, checksum, data]`, four unsigned 32-bit integers and a
@@ -124,7 +124,7 @@ class UrMalformedTest {
         }
     }
 
-    // ==================== U08-6 and U07-8: parts that disagree ====================
+    // ==================== Parts that disagree ====================
 
     /** A 30-byte message, a CBOR byte string of 28 bytes, as the three 10-byte fragments of a crypto-psbt. */
     private class Message(val payload: ByteArray) {
@@ -210,7 +210,7 @@ class UrMalformedTest {
         println("two animations, one header: $seen")
     }
 
-    // ==================== U07-8 and U08-8: what a scan under way takes ====================
+    // ==================== What a scan under way takes ====================
 
     /**
      * Mid-way through an animation, a single-part UR of the same type (another QR code in view)

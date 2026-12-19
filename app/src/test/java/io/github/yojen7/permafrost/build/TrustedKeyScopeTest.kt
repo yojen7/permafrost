@@ -7,7 +7,7 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** F-094 source contract for the dependency trust policy, including its component inventory. */
+/** The dependency trust policy's source contract, including its component inventory. */
 class TrustedKeyScopeTest {
     private fun scopes(xml: String): List<String> {
         val factory = DocumentBuilderFactory.newInstance().apply {

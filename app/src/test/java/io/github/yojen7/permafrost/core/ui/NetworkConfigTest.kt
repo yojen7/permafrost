@@ -7,7 +7,7 @@ import org.junit.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/** The network security config says what it does, and does it (F-066). */
+/** The network security config says what it does, and does it. */
 class NetworkConfigTest {
 
     private val xml = String(Files.readAllBytes(Paths.get("src/main/res/xml/network_security_config.xml")), Charsets.UTF_8)

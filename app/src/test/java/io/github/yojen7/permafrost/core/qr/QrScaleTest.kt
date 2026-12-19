@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * The scaling of a QR grid onto pixels is decided in one place, [QRCodeGenerator.Scale] and
  * [QRCodeGenerator.fillRow], which the address and export bitmaps and the signed animation's
- * view all use (Q-D1, R-008).
+ * view all use.
  */
 class QrScaleTest {
 

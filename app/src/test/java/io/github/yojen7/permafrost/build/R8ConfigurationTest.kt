@@ -6,9 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * F-130 / R-015 and F-047. One JNI keep rule, for Secp256k1CFunctions, and R8 strict full
- * mode left on. The keep retains every native method, and assembleRelease checks the release
- * dex for each one. The app-wide native keep was the same rule a second time.
+ * One JNI keep rule, for Secp256k1CFunctions, and R8 strict full mode left on. The keep retains
+ * every native method, and assembleRelease checks the release dex for each one.
  */
 class R8ConfigurationTest {
 

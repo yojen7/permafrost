@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Unit tests for [CameraScanLifecycle] (F-039 / R-097):
+ * Unit tests for [CameraScanLifecycle]:
  * verifies idempotent cleanup and single unavailable reporting across configure failures,
  * request errors, disconnects, and intentional close interleavings.
  */
@@ -177,7 +177,7 @@ class QrScannerLifecycleTest {
         assertEquals(listOf("releasePreview", "quitThread"), h.events)
     }
 
-    /** `failed` is written on the camera thread and read by isActive on the main thread (Q-D3 L4). */
+    /** `failed` is written on the camera thread and read by isActive on the main thread. */
     @Test
     fun failedIsVolatileBecauseTwoThreadsShareIt() {
         val field = CameraScanLifecycle::class.java.getDeclaredField("failed")

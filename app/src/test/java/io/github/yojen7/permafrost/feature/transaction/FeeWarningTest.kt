@@ -16,7 +16,7 @@ import org.junit.Test
 import java.util.Locale
 
 /**
- * The review's fee warning (M3): red, in the fee section, when the fee is over 10% of what is sent
+ * The review's fee warning: red, in the fee section, when the fee is over 10% of what is sent
  * (of the outputs' total when nothing leaves the wallet) or over 1,000 sats/vB. It never blocks
  * Sign. Decided at and around both limits, in whole numbers.
  */

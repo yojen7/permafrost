@@ -2,7 +2,7 @@
 # payload, size in modules, SHA-256 of the modules, SHA-256 of the 768 x 768 drawing, read back from a clean picture, read back from the drawing.
 # ZXing 3.5.4 left three unread (ur-kat06-medium-2, ur-large-medium-12, ur-large-high-2); they read
 # back since QrDecoder retries a frame turned a quarter.
-# F-095 (rc2): the ur-kat06-* lines were re-recorded for the current low-R kat-06 signed PSBT (KatKit, 606 bytes), replacing the historical high-R one (607 bytes). Every other line is unchanged, including the address and export QR drawings.
+# The ur-kat06-* lines were recorded again for the low-R kat-06 signed PSBT (KatKit, 606 bytes), replacing the historical high-R one (607 bytes). Every other line is unchanged, including the address and export QR drawings.
 descriptor-mainnet 53 f9bcd9c701903f06b9c71d3893d850616d773054e3e1df7c360fb3c3c1c1485d c461860dec87abaebdf7ff39d51dfa1d9c5e61751ac9bdec7b5b21e7694f744b reads reads
 descriptor-testnet 53 48c058b47a307c09fd253c156cebf2233f214b906a2828fd2493d8df7636b19b 5e1b548868e05b142601b78de10a0f88c1255fae53e581aadd3e2629cc53d7fc reads reads
 address-mainnet 33 9a3ab2d86a811ca81815bd46da60ffd6e051f3fac29d1ae00281fb13512ba46a fe5be77eb6cdf120ab4f97ba010dbbc9bcae0d5f39e4fa682b2986de1cf0ccdf reads reads

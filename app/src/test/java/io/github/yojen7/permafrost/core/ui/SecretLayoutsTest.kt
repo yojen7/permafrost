@@ -9,7 +9,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Screens that take a password or seed words keep their contents from accessibility services that
- * aren't accessibility tools (F-093): every SecureEditText in a layout file has itself or an
+ * aren't accessibility tools: every SecureEditText in a layout file has itself or an
  * ancestor marked `android:accessibilityDataSensitive="yes"`.
  */
 class SecretLayoutsTest {
@@ -46,7 +46,7 @@ class SecretLayoutsTest {
         assertTrue("secret fields found: $fields", fields >= 14)
     }
 
-    /** R-014: every colour, string and dimension resource is used by the code, a layout or a style. */
+    /** Every colour, string and dimension resource is used by the code, a layout or a style. */
     @Test
     fun noColourOrStringResourceIsLeftUnused() {
         val main = Paths.get("src/main")

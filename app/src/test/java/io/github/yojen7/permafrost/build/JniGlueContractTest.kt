@@ -6,9 +6,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * F-070, F-071 and the R-058 string. The illegal-argument callback must not return into
- * libsecp256k1, and a failed NewByteArray must not call FindClass. A C mutant is not run:
- * the known-answer test on a device is the check that the built library still signs.
+ * The JNI glue: the illegal-argument callback must not return into libsecp256k1, a failed
+ * NewByteArray must not call FindClass, and der-to-compact's error names the compact serialiser.
+ * A C mutant is not run: the known-answer test on a device is the check that the built library
+ * still signs.
  */
 class JniGlueContractTest {
 

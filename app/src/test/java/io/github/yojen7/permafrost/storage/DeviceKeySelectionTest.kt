@@ -5,7 +5,7 @@ import org.junit.Test
 import java.lang.reflect.Modifier
 
 /**
- * L-7: the alias a keystore device key has selected is written by setup and by every header read,
+ * The alias a keystore device key has selected is written by setup and by every header read,
  * which may run on different threads; readers must see the latest. The field is volatile in each
  * implementation the build holds (the emulator's only in debug builds).
  */

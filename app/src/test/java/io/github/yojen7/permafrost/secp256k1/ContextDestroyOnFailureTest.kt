@@ -4,7 +4,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * F-074. A context that is not returned to the caller is destroyed, including when seeding or
+ * A context that is not returned to the caller is destroyed, including when seeding or
  * randomizing throws. The success path is [ContextRandomizeTest].
  */
 class ContextDestroyOnFailureTest {

@@ -16,7 +16,7 @@ import java.io.File
 import java.lang.reflect.Modifier
 
 /**
- * Stage 0 (R-001) build equivalence corpus: native JNI declaration inventory and header parity,
+ * The build equivalence corpus: native JNI declaration inventory and header parity,
  * live JNI smoke and exception constructor check, release DeviceKeyFactory source-set isolation,
  * and ProGuard/R8 JNI keep rules + key release build settings.
  */
@@ -101,7 +101,7 @@ class EquivalenceCorpusBuildTest {
         rows += listOf("RELEASE_FACTORY", "StrongBoxOnly=true", "bannerNull=true", "emulatorAbsent=true", "releaseTestPresent=true").joinToString("\t")
 
         // 4. Minified JNI loading: -keep, not -keepclasseswithmembernames, so an unreferenced
-        // native method is not shrunk (F-047). The app-wide duplicate is gone (F-130).
+        // native method is not shrunk.
         val proguard = File("proguard-rules.pro")
         assertTrue("missing proguard-rules.pro", proguard.isFile)
         val pgText = proguard.readText(Charsets.UTF_8)

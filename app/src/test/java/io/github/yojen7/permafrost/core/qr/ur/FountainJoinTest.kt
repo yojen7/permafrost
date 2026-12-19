@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.zip.CRC32
 
-/** The join of a fountain message: the padding must be zero and the CRC the declared one (R-025). */
+/** The join of a fountain message: the padding must be zero and the CRC the declared one. */
 class FountainJoinTest {
 
     private fun crc(message: ByteArray) = CRC32().apply { update(message) }.value

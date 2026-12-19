@@ -4,7 +4,7 @@ import java.io.File
 import org.junit.Test
 
 /**
- * F-100. A direct native test loads libsecp256k1-jni itself. The load is not a side effect of
+ * A direct native test loads libsecp256k1-jni itself. The load is not a side effect of
  * whichever class happened to initialize [Secp256k1] earlier in the same process.
  */
 class JniLibraryLoadTest {

@@ -180,7 +180,7 @@ class ScanSessionTest {
         assertEquals(ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."), payload)
     }
 
-    // ========== Stall timeout for incomplete animated QRs (F-089) ==========
+    // ========== Stall timeout for incomplete animated QRs ==========
 
     @Test
     fun stalledPartialAnimatedScanResetsAfterTimeoutSoNewQrCompletes() {
@@ -242,7 +242,7 @@ class ScanSessionTest {
         assertEquals(InvalidKind.PSBT, payload.kind)
     }
 
-    // ========== One clock: expireIfStalled and the generation race (F-089) ==========
+    // ========== One clock: expireIfStalled and the generation race ==========
 
     @Test
     fun expireIfStalledHasTheSameBoundaryAsReceive() {

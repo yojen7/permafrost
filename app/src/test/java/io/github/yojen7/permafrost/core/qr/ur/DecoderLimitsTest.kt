@@ -74,7 +74,7 @@ class DecoderLimitsTest {
         assertEquals(ignored, UrDecoder().receive(urPart(seqLen = 3, messageLen = 30, seqNum = 0)))
     }
 
-    // ========== Fragment length and total message size caps (F-038) ==========
+    // ========== Fragment length and total message size caps ==========
 
     @Test
     fun fragmentLengthAboveCapIsRefusedBeforeAllocation() {
@@ -125,7 +125,7 @@ class DecoderLimitsTest {
         assertEquals(0, decoder.partCount)
     }
 
-    // ========== Foreign over-long frame mid-scan (F-087) ==========
+    // ========== Foreign over-long frame mid-scan ==========
 
     @Test
     fun foreignFrameWithTooManyPartsIsIgnoredWithoutAbortingActiveScan() {
@@ -157,7 +157,7 @@ class DecoderLimitsTest {
         assertArrayEquals(payload, complete.ur.bytes())
     }
 
-    // ========== An over-size first part fails visibly; mid-scan it is ignored (Q-D2) ==========
+    // ========== An over-size first part fails visibly; mid-scan it is ignored ==========
 
     @Test
     fun anOverSizeFirstPartFailsTheScanOnlyWhenNoScanIsActive() {

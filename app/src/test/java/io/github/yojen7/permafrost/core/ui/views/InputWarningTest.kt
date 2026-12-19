@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** F-140: the rule behind the keyboard warning, and that nothing is kept for it. */
+/** The rule behind the keyboard warning, and that nothing is kept for it. */
 class InputWarningTest {
 
     @Test
