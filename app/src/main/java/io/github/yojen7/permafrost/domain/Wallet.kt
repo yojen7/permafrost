@@ -244,14 +244,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         return metadata?.name ?: "No Wallet"
     }
 
-    fun getActiveWalletDerivationPath(): String {
-        val state = getActiveWalletState()
-        if (state != null) return state.derivationPath
-
-        val metadata = activeWalletId?.let(::storedMetadata)
-        return metadata?.derivationPath ?: ""
-    }
-
     /** The open account's multipath `wpkh()` descriptor, Permafrost's one export; null when it can't be made. */
     fun getExportDescriptor(): String? {
         val state = getActiveWalletState() ?: return null

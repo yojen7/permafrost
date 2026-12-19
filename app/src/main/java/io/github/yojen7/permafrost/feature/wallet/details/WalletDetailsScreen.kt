@@ -88,7 +88,7 @@ class WalletDetailsScreen(
         bar.title = wallet.getActiveWalletName()
         testnet.visibility = if (onTestnet) View.VISIBLE else View.GONE
         type.setText(if (onTestnet) R.string.wallet_type_testnet else R.string.wallet_type_mainnet)
-        path.text = wallet.getActiveWalletDerivationPath()
+        path.text = wallet.getActiveDerivationPath().orEmpty()
         account.text = context.getString(R.string.accounts_account, wallet.getActiveAccountNumber())
 
         // The fingerprint of the keys in memory, red when the stored wallet's is another

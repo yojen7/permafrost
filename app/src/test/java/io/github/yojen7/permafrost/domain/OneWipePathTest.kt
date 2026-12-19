@@ -49,7 +49,6 @@ class OneWipePathTest {
     private fun assertNoOpenWallet() {
         assertNull(wallet.getActiveWalletId())
         assertFalse(wallet.isActiveWalletTestnet())
-        assertEquals("", wallet.getActiveWalletDerivationPath())
         assertNull(wallet.getActiveDerivationPath())
         assertNull(wallet.getMasterFingerprint())
         assertEquals("No Wallet", wallet.getActiveWalletName())
