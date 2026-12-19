@@ -13,9 +13,6 @@ option) any later version (GPL-3.0-or-later). The full text is in LICENSE.txt.
 There is no warranty, to the extent permitted by applicable law. See sections
 15 and 16 of the license.
 
-The libraries Permafrost uses are separate works under their own licenses.
-README.md lists them, in its License section; the app shows no list.
-
 Permafrost contains code from bitcoin-kmp, by ACINQ
 (https://github.com/ACINQ/bitcoin-kmp): the library's source of release 0.34.1
 (tag v0.34.1, commit ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f), absorbed into
@@ -23,22 +20,23 @@ app/src/bitcoin-kmp/ on 2026-12-14. yojen7 changed it for Permafrost in 2026:
 declarations the app doesn't use were removed, its packages were renamed to
 io.github.yojen7.permafrost.btc, and parts were rewritten.
 app/src/bitcoin-kmp/ABSORBED.md records what was taken and how it was changed,
-and each changed file says so at its top. bitcoin-kmp is licensed under the Apache License,
-Version 2.0 (Copyright 2014 ACINQ SAS, as upstream's LICENSE file says); its
-text is in LICENSE-APACHE-2.0.txt. Each file that has a copyright and license header
-keeps it. bitcoin-kmp has no NOTICE file.
+and each changed file says so at its top. bitcoin-kmp is licensed under the
+Apache License, Version 2.0 (Copyright 2014 ACINQ SAS, as upstream's LICENSE
+file says); its text is in LICENSE-APACHE-2.0.txt. Each file that has a
+copyright and license header keeps it. bitcoin-kmp has no NOTICE file.
 bitcoin-kmp's own tests come with it, for Permafrost's test runs only (they
 are in no APK): reference vectors of its src/commonTest/resources in
 app/src/bitcoin-kmp/commonTest/resources/, unmodified but for the BIP-39
 vectors, cut to English (ABSORBED.md pins each file), and its test sources
 under app/src/test/java/io/github/yojen7/permafrost/btc/, which yojen7 changed
-for Permafrost in 2026. Among the vectors, as bitcoin-kmp's history and the
-files themselves say: transaction, script, Base58 and key-encoding vectors
-from Bitcoin Core (MIT License, the Bitcoin Core developers), and the BIP-39
-vectors from Trezor's python-mnemonic (MIT License).
+for Permafrost in 2026. Among the vectors are Bitcoin Core's transaction,
+script, Base58 and key-encoding vectors, and Trezor python-mnemonic's BIP-39
+vectors, both under the MIT License; its text and their copyright lines are in
+LICENSE-MIT-test-vectors.txt.
 
 The files in
-app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/ hold
+app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/, and
+OutputOwnership.kt and SignPolicy.kt in {SIGNER_PATH}/internal/, hold
 code carried from vaultovich 0.3.1 (commit
 bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), a fork of bitcoin-kmp, under the
 Apache License 2.0, whose text is in LICENSE-APACHE-2.0.txt. Each of those
@@ -60,28 +58,25 @@ tests and test images under app/src/test/. ZXing is licensed under the Apache
 License, Version 2.0; its text is in LICENSE-APACHE-2.0.txt. Each file keeps
 its copyright and license header. yojen7 changed the files for Permafrost in
 2026: trimmed to the QR code Permafrost reads and writes, moved into its
-package, and in part rewritten in Kotlin; each changed file says so. The
-history of this repository has the release's files as they were and each
-change since.
+package, and in part rewritten in Kotlin; each changed file says so.
 
 Permafrost contains code from bcur-kotlin, by gorunjinian
 (https://github.com/gorunjinian/bcur-kotlin): the BC-UR (Uniform Resources)
 encoder and decoder of release 1.1.0 (tag 1.1.0, commit
 126cbd192034c55907a1f84f9ef911ae6673bd8e), in
 app/src/main/java/io/github/yojen7/permafrost/core/qr/ur/, and bcur-kotlin's
-tests of that code under app/src/test/java/io/github/yojen7/permafrost/core/qr/ur/.
-bcur-kotlin is licensed under the MIT License; its text, with bcur-kotlin's
-copyright notice, is in LICENSE-MIT-bcur-kotlin.txt. Its files carry no license
-header of their own. yojen7 changed the files for Permafrost in 2026: trimmed
-to the UR code Permafrost reads and writes, its decoding made strict, the
-fountain decoder made to solve the parts as equations, and the code moved into
-Permafrost's package and rewritten in current Kotlin; each file says so at its
-top. The history of this repository has the release's files as they were and
-each change since.
-As bcur-kotlin's NOTICE below says, the code derives from hummingbird, under
-the Apache License, Version 2.0 (its text is in LICENSE-APACHE-2.0.txt), and
-from kotlin-hardware-wallet, under the same MIT License text as bcur-kotlin
-with its own copyright line. bcur-kotlin's NOTICE:
+tests of that code under
+app/src/test/java/io/github/yojen7/permafrost/core/qr/ur/. bcur-kotlin is
+licensed under the MIT License; its text, with bcur-kotlin's and
+kotlin-hardware-wallet's copyright notices, is in LICENSE-MIT-bcur-kotlin.txt.
+Its files carry no license header of their own. yojen7 changed the files for
+Permafrost in 2026: trimmed to the UR code Permafrost reads and writes, its
+decoding made strict, the fountain decoder made to solve the parts as
+equations, and the code moved into Permafrost's package and rewritten in
+current Kotlin; each file says so at its top. As bcur-kotlin's NOTICE below
+says, the code derives from hummingbird, under the Apache License, Version 2.0
+(its text is in LICENSE-APACHE-2.0.txt), and from kotlin-hardware-wallet,
+under the MIT License. bcur-kotlin's NOTICE:
 
   bcur-kotlin
   Copyright (c) 2026 gorunjinian
@@ -139,8 +134,7 @@ JNI C glue of release 0.26.0 (tag v0.26.0, commit
 app/src/secp256k1/. secp256k1-kmp is licensed under the Apache License,
 Version 2.0; its text is in LICENSE-APACHE-2.0.txt. Each file that has a
 copyright and license header keeps it. yojen7 changed the files for Permafrost
-in 2026, and each changed file says so at its top. The history of this
-repository has the release's files as they were and each change since.
+in 2026, and each changed file says so at its top.
 
 Permafrost's native library holds libsecp256k1, by Pieter Wuille and the
 libsecp256k1 contributors (https://github.com/bitcoin-core/secp256k1), at
