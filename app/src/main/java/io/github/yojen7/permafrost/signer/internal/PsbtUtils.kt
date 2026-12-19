@@ -72,10 +72,8 @@ internal object PsbtUtils {
      */
     fun stripGlobalXpubs(psbtBytes: ByteArray): ByteArray? {
         return try {
-            // PSBT structure: magic (5) + global section + inputs + outputs
             if (psbtBytes.size < 5) return null
 
-            // Magic: "psbt\xff"
             if (!psbtBytes.copyOf(5).contentEquals(MAGIC)) return null
 
             val output = ByteArrayOutput()

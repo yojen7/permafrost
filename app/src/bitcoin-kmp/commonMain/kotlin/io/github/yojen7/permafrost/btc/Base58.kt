@@ -40,7 +40,6 @@ public object Base58 {
 
     @JvmStatic
     public fun encode(input: ByteArray): String {
-        // Skip & count leading zeroes.
         var zeroes = 0
         var length = 0
         var begin = 0
@@ -49,10 +48,8 @@ public object Base58 {
             begin++
             zeroes++
         }
-        // Allocate enough space in big-endian base58 representation.
         val size = (end - begin) * 138 / 100 + 1 // log(256) / log(58), rounded up.
         val b58 = ByteArray(size)
-        // Process the bytes.
         while (begin != end) {
             var carry = input[begin].toInt() and 0xff
             // Apply "b58 = b58 * 256 + ch".
@@ -68,12 +65,10 @@ public object Base58 {
             length = i
             begin++
         }
-        // Skip leading zeroes in base58 result.
         var it = size - length
         while (it != b58.size && b58[it] == 0.toByte()) {
             it++
         }
-        // Translate the result into a string.
         val str = StringBuilder()
         repeat(zeroes) { str.append('1') }
         while (it < b58.size) {
@@ -85,24 +80,19 @@ public object Base58 {
 
     @JvmStatic
     public fun decode(input: String): ByteArray {
-        // Skip leading spaces.
         var psz = 0
         while (psz < input.length && input[psz].isWhitespace()) {
             psz++
         }
-        // Skip and count leading '1's.
         var zeroes = 0
         var length = 0
         while (psz < input.length && input[psz] == '1') {
             zeroes++
             psz++
         }
-        // Allocate enough space in big-endian base256 representation.
         val size = (input.length - psz) * 733 / 1000 + 1 // log(58) / log(256), rounded up.
         val b256 = ByteArray(size)
-        // Process the characters.
         while (psz < input.length && !input[psz].isWhitespace()) {
-            // Decode base58 character
             val code = input[psz].code
             require(code < mapBase58.size)
             var carry = mapBase58[code]
@@ -119,10 +109,8 @@ public object Base58 {
             length = i
             psz++
         }
-        // Skip trailing spaces.
         while (psz < input.length && input[psz].isWhitespace()) psz++
         require(psz == input.length)
-        // Skip leading zeroes in b256.
         var it = size - length
         val output = ByteArray(zeroes + b256.size - it)
         while (it < b256.size) {

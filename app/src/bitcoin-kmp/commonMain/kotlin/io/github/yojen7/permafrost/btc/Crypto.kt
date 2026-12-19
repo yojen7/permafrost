@@ -93,14 +93,7 @@ public object Crypto {
         else -> false
     }
 
-    /**
-     * Sign data with a private key, using RCF6979 deterministic signatures
-     *
-     * @param data       data to sign
-     * @param privateKey private key. If you are using bitcoin "compressed" private keys make sure to only use the first 32 bytes of
-     *                   the key (there is an extra "1" appended to the key)
-     * @return an ECDSA signature in compact format (64 bytes)
-     */
+    /** An RFC 6979 deterministic ECDSA signature, in compact format (64 bytes). */
     @JvmStatic
     public fun sign(data: ByteArray, privateKey: PrivateKey): ByteVector64 = sign(data, privateKey) { hash, key -> Secp256k1.sign(hash, key) }
 
@@ -124,12 +117,6 @@ public object Crypto {
     public fun sign(data: ByteVector32, privateKey: PrivateKey): ByteVector64 =
         sign(data.toByteArray(), privateKey)
 
-    /**
-     * @param data      data
-     * @param signature signature
-     * @param publicKey public key
-     * @return true is signature is valid for this data with this public key
-     */
     @JvmStatic
     public fun verifySignature(data: ByteArray, signature: ByteVector64, publicKey: PublicKey): Boolean = try {
         Secp256k1.verify(
