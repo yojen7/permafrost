@@ -13,7 +13,6 @@ import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.decodePlain
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
-import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession
@@ -127,8 +126,8 @@ class EquivalenceCorpusQrTest {
             try {
                 val acc = master.derivePrivateKey(KeyPath(path)).extendedPublicKey
                 val fp = wallet.fingerprint.toLong(16)
-                val cbor = AccountExport.cbor(ExportFormat.CRYPTO_OUTPUT, fp, acc, isTestnet)
-                val ur = AccountExport.ur(ExportFormat.CRYPTO_OUTPUT, fp, acc, isTestnet)
+                val cbor = AccountExport.cbor(fp, acc, isTestnet)
+                val ur = AccountExport.ur(fp, acc, isTestnet)
                 val upper = ur.uppercase()
                 val decoded = (UrDecoder().receive(upper) as UrDecoder.Result.Complete).ur
                 assertEquals("crypto-output", decoded.type)

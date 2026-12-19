@@ -17,8 +17,7 @@ import io.github.yojen7.permafrost.navigation.Screen
  * The one export: the open account's public descriptor for Sparrow, `wpkh()` around the
  * origin-qualified account xpub with the `<0;1>` step and a wildcard.
  *
- * The QR code holds it as a UR (`Wallet.getExportUr`, in the format `ExportFormat.DEFAULT`
- * names), in upper case so the code can be drawn in its denser alphanumeric mode. Sparrow's
+ * The QR code holds it as a UR (`Wallet.getExportUr`), in upper case so the code can be drawn in its denser alphanumeric mode. Sparrow's
  * scanner decodes a UR before any of its panes parses text, so the code imports through each of
  * them; the instruction names the Jade pane, whose keystores get the previous transactions a
  * multi-input PSBT must carry. Under the code is the same descriptor as plain text with its

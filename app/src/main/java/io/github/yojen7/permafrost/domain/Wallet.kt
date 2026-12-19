@@ -17,7 +17,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
-import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
@@ -272,12 +271,12 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }.getOrNull()
     }
 
-    /** The same descriptor as the export QR's text: a single-part UR ([ExportFormat.DEFAULT]), lower case. */
+    /** The same descriptor as the export QR's text: a single-part UR, lower case. */
     fun getExportUr(): String? {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
-            AccountExport.ur(ExportFormat.DEFAULT, state.fingerprint.toLong(16), accountPublicKey, isActiveWalletTestnet())
+            AccountExport.ur(state.fingerprint.toLong(16), accountPublicKey, isActiveWalletTestnet())
         }.getOrNull()
     }
 
