@@ -30,7 +30,6 @@ class WalletMetadataJsonTest {
         createdAt = 1_700_000_000_000L,
         accounts = listOf(0, 1, 5),
         activeAccountNumber = 5,
-        keyIds = listOf("key-a")
     )
 
     private fun roundTrip(m: WalletMetadata) = WalletMetadata.fromJson(m.toJson())
@@ -80,16 +79,17 @@ class WalletMetadataJsonTest {
         assertFalse(JSONObject(parsed.toJson()).has("accountNames"))
         // The fields a record has: nothing else is written
         assertEquals(
-            setOf("id", "name", "derivationPath", "masterFingerprint", "hasPassphrase", "createdAt", "accounts", "activeAccountNumber", "keyIds"),
+            setOf("id", "name", "derivationPath", "masterFingerprint", "hasPassphrase", "createdAt", "accounts", "activeAccountNumber"),
             JSONObject(fullyPopulated().toJson()).keys().asSequence().toSet()
         )
     }
 
     @Test
-    fun `empty keyIds is omitted from the JSON and reads back empty`() {
-        val m = fullyPopulated().copy(keyIds = emptyList())
-        assertFalse(JSONObject(m.toJson()).has("keyIds"))
-        assertEquals(emptyList<String>(), roundTrip(m).keyIds)
+    fun `key ids an earlier body stored are dropped`() {
+        val withKeyIds = JSONObject(fullyPopulated().toJson()).put("keyIds", org.json.JSONArray(listOf("key-a")))
+        val parsed = WalletMetadata.fromJson(withKeyIds.toString())
+        assertEquals(fullyPopulated(), parsed)
+        assertFalse(JSONObject(parsed.toJson()).has("keyIds"))
     }
 
     @Test
@@ -136,7 +136,6 @@ class WalletMetadataJsonTest {
         val parsed = WalletMetadata.fromJson(legacy)
         assertEquals(listOf(0), parsed.accounts)
         assertEquals(0, parsed.activeAccountNumber)
-        assertEquals(emptyList<String>(), parsed.keyIds)
     }
 
     @Test

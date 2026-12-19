@@ -1091,7 +1091,6 @@ class VaultTest {
             WalletMetadata(
                 id = "i".repeat(36), name = worst, derivationPath = "m/84'/1'/99'", masterFingerprint = "ffffffff",
                 hasPassphrase = true, createdAt = Long.MAX_VALUE, accounts = (0..99).toList(), activeAccountNumber = 99,
-                keyIds = listOf("k".repeat(36))
             )
         )
     }

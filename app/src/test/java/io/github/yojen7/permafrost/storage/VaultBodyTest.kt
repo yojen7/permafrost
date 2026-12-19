@@ -47,7 +47,6 @@ class VaultBodyTest {
     private val fullyPopulated = WalletMetadata(
         id = "wallet-1", name = "Main Wallet", derivationPath = "m/84'/0'/5'", masterFingerprint = "1a2b3c4d",
         hasPassphrase = true, createdAt = 1_700_000_000_000L, accounts = listOf(0, 1, 5), activeAccountNumber = 5,
-        keyIds = listOf("key-a")
     )
 
     /** Entropy holding every byte value from 0x80 on: not UTF-8. */
