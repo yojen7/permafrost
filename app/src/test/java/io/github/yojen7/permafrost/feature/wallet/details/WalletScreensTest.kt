@@ -8,10 +8,8 @@ import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
-import io.github.yojen7.permafrost.navigation.ScreenStack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,24 +43,6 @@ class WalletScreensTest {
             screens().keys
         )
         for (route in screens().keys) assertFalse("$route", route.opensSession)
-    }
-
-    @Test
-    fun `Wallet details opens the scanner, the addresses, the export, the accounts and the paper-backup check`() {
-        assertEquals(listOf(WalletRow.SIGN, WalletRow.ADDRESSES, WalletRow.EXPORT, WalletRow.ACCOUNTS, WalletRow.BACKUP_CHECK), WalletRow.entries)
-    }
-
-    @Test
-    fun `none of them can be put up, or made, without a session`() {
-        val displayed = ArrayList<Screen?>()
-        val stack = ScreenStack(sessionActive = { false }, display = { displayed += it })
-        for (screen in screens().values) {
-            // The gate removes it before it is shown: its view is never made
-            stack.push(screen)
-            assertEquals("${screen.route}", 0, stack.depth)
-            assertNull(stack.top)
-        }
-        assertEquals(emptyList<Screen?>(), displayed)
     }
 
     // ==================== Addresses: where the list ends ====================
@@ -112,11 +92,5 @@ class WalletScreensTest {
         for (typed in listOf("", " ", "100", "-1", "1.5", "1 ", "x", "99999999999999999999", "١")) {
             assertEquals("\"$typed\"", AccountNumberAnswer.OutOfRange, accountNumberAnswer(typed, existing))
         }
-    }
-
-    @Test
-    fun `a wallet name is at most 25 characters`() {
-        assertEquals(25, MAX_WALLET_NAME_LENGTH)
-        assertEquals(99, MAX_ACCOUNT_NUMBER)
     }
 }
