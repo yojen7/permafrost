@@ -111,7 +111,6 @@ class DuressTest {
         assertEquals(0, after.failures)
         assertArrayEquals(before.salt, after.salt)
         assertEquals(before.iterations, after.iterations)
-        assertEquals(before.keyAlias, after.keyAlias)
         assertArrayEquals("its own slot is kept", own, t.slotBytes(slot))
         siblings.forEach { (i, bytes) -> assertFalse("slot $i", bytes.contentEquals(t.slotBytes(i))) }
         assertNull(t.slotOf(MAIN))

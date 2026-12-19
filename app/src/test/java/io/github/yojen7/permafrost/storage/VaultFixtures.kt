@@ -27,40 +27,34 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The JVM stand-in for the secure element: HMAC-SHA256 keys in memory, under the two credential
- * aliases and the counter key KeystoreHmacKey names. Its state can be set, and it counts what is
- * done with it.
+ * The JVM stand-in for the secure element: HMAC-SHA256 keys in memory, the credential key and the
+ * counter key, under the names KeystoreHmacKey gives them. Its state can be set, and it counts what
+ * is done with it.
  */
 class FakeDeviceKey : DeviceKey {
-    private var active: Int? = null
-    private val pair = arrayOfNulls<ByteArray>(2)
+    /** The credential key. */
+    var key: ByteArray? = null
+        private set
     private var counter: ByteArray? = null
 
     /** The keystore aliases this fake holds, named as KeystoreHmacKey names them. */
     val aliasSet: Set<String> get() = buildSet {
-        pair.forEachIndexed { i, k -> if (k != null) add(PAIR_ALIASES[i]) }
+        if (key != null) add("permafrost.device.v3.a")
         if (counter != null) add("permafrost.counter.v2")
     }
 
-    /**
-     * Fixed keys, for golden vectors: [keys] under the aliases in order (both, for a device set up
-     * when setup made the pair), [counterKey], [active] selected.
-     */
-    fun install(keys: List<ByteArray>, counterKey: ByteArray, active: Int) {
-        keys.forEachIndexed { i, k -> pair[i] = k.copyOf() }
+    /** Fixed keys, for golden vectors: the credential key [key] and [counterKey]. */
+    fun install(key: ByteArray, counterKey: ByteArray) {
+        this.key = key.copyOf()
         counter = counterKey.copyOf()
-        this.active = active
     }
 
-    override fun select(alias: Int) { require(alias in 0..1); active = alias }
-
-    override fun create(alias: Int) {
+    override fun create() {
         delete()
         creates++
         if (refuseCreate) throw KeyRefusedException("refused")
-        pair[alias] = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        key = ByteArray(32).also { SecureRandom().nextBytes(it) }
         counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        select(alias)
     }
 
     var unavailable: DeviceKey.Unavailable? = null
@@ -87,8 +81,6 @@ class FakeDeviceKey : DeviceKey {
     /** state() and begin() throw what may pass (the Keystore not answering, say). */
     var failState = false
     var failBegin = false
-    /** The selected credential key. */
-    val key: ByteArray? get() = active?.let { pair[it] }
 
     val begun = AtomicInteger()
     val finished = AtomicInteger()
@@ -107,10 +99,6 @@ class FakeDeviceKey : DeviceKey {
 
     override fun unavailable() = unavailable
 
-    override fun otherKeyPresent(): Boolean = active.let { a ->
-        if (a == null) pair.any { it != null } else pair[1 - a] != null
-    }
-
     override fun state(): DeviceKey.State {
         onState?.invoke()
         return when {
@@ -125,9 +113,8 @@ class FakeDeviceKey : DeviceKey {
         deletes++
         onDelete?.invoke()
         if (failDelete) throw DeviceKeyException("deletion refused (test)")
-        pair.forEach { it?.fill(0) }
-        pair.fill(null)
-        active = null
+        key?.fill(0)
+        key = null
         counter = null
         invalidated = false
         invalidatedAtBegin = false
@@ -135,7 +122,7 @@ class FakeDeviceKey : DeviceKey {
 
     /** Removes the key the way the platform does when the screen lock goes. */
     fun lose() {
-        active?.let { pair[it] = null }
+        key = null
     }
 
     override fun begin(): DeviceKey.Operation {
@@ -158,8 +145,6 @@ class FakeDeviceKey : DeviceKey {
     }
 
     companion object {
-        val PAIR_ALIASES = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
-
         fun hmac(key: ByteArray, data: ByteArray): ByteArray =
             Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
     }

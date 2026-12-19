@@ -163,23 +163,14 @@ class Vault(
     private fun existingStatus(): Status {
         // Only a successful read with a bad format or tag permits destructive recovery.
         return storageAttempt {
-            // Only version 3 is read: an older file is damaged, and Start over restores from paper
-            if (!commits.selectKey()) return Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
-            if (deviceKey.state() != DeviceKey.State.PRESENT)
-                return if (editedAlias()) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT) else Status.KeyLost
+            // Only version 3 is read: any other file is damaged, whatever key is there, and Start over
+            // restores from paper
+            if (!commits.isVersion3()) return Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
+            if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
             if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             else Status.Ready
         }.getOrDefault(Status.Ready)
     }
-
-    /**
-     * The key is chosen from a header byte read before the header's tag is checked. With no key
-     * under the alias it names while another credential key is there, the tag decides: a header that
-     * doesn't authenticate was edited (the alias bit flipped), and the vault is damaged, not its key
-     * lost. A header that does is a key that is gone.
-     */
-    private fun editedAlias(): Boolean =
-        deviceKey.otherKeyPresent() && commits.read() == VaultCommits.Read.Damaged
 
     /** Called only after the damaged-file confirmation. A recovered or newly opened vault stays. */
     internal suspend fun startOverDamaged(): Boolean = gate.withLock {
@@ -221,10 +212,8 @@ class Vault(
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
         if (storageAttempt { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
-        // New files name alias A; the bit still selects the key of a file set up before
-        val keyAlias = 0
         try {
-            deviceKey.create(keyAlias)
+            deviceKey.create()
         } catch (e: KeyRefusedException) {
             storageAttempt { deviceKey.delete() }
             return SetupResult.Unsupported(UnsupportedReason.KEY_REFUSED)
@@ -260,7 +249,7 @@ class Vault(
 
             // Roles in random positions; every slot starts as random bytes
             val positions = (0 until VaultFile.SLOTS).shuffled(random)
-            var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) }, keyAlias)
+            var file = VaultFile(iterations, salt, 0, List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) })
             passwords.forEachIndexed { k, (role, _) ->
                 val payload = secret("setup payload", VaultCrypto.payload(role, if (role == Role.DURESS) standIn!! else ByteArray(0))!!)
                 try {
@@ -312,12 +301,11 @@ class Vault(
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
         val state = storageAttempt {
-            if (!commits.selectKey()) return UnlockResult.Failed
+            // A file of another version reads as damaged, which the status then shows
+            if (!commits.isVersion3()) return UnlockResult.Failed
             deviceKey.state()
         }.getOrElse { return UnlockResult.Failed }
-        // An edited alias byte reads as a damaged vault, which the status then shows
-        if (state != DeviceKey.State.PRESENT)
-            return if (storageAttempt { editedAlias() }.getOrDefault(true)) UnlockResult.Failed else UnlockResult.KeyLost
+        if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
         val header = commits.current() ?: return UnlockResult.Failed
         // A crash after reserving the last guess must never buy another one.
         if (header.failures >= MAX_FAILURES) return wipeResult()

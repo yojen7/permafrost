@@ -155,10 +155,10 @@ class VaultTest {
     }
 
     @Test
-    fun `a setup makes one credential key, under alias A, and the counter key`() {
+    fun `a setup makes one credential key and the counter key, and writes version 3`() {
         setup(MAIN, DECOY, DURESS)
         assertEquals(setOf("permafrost.device.v3.a", "permafrost.counter.v2"), t.key.aliasSet)
-        assertEquals(0, VaultFile.keyAlias(t.bytes()))
+        assertEquals(3.toByte(), t.bytes()[4])
     }
 
     @Test
@@ -683,7 +683,7 @@ class VaultTest {
         assertFalse(t.store.wipePending())
 
         // A key with no vault file, from a setup cut short: there until recover
-        t.key.create(0)
+        t.key.create()
         assertEquals(Status.Fresh, t.vault.status())
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
         assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
@@ -692,7 +692,7 @@ class VaultTest {
 
     @Test
     fun `a setup that starts while recover clears a leftover key keeps its own key`() {
-        t.key.create(0) // left over: no file
+        t.key.create() // left over: no file
         val loop = TestLoop()
         val scope = Scope(loop)
         var result: SetupResult? = null
@@ -725,7 +725,7 @@ class VaultTest {
 
     @Test
     fun `a key without a file is a setup cut short and goes`() {
-        t.key.create(0)
+        t.key.create()
         assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
@@ -1125,35 +1125,25 @@ class VaultTest {
 
     /** The key is chosen from a header byte read before the header's tag is checked. */
     @Test
-    fun `an edited alias bit reads as a damaged vault, never as a lost key, and redirects no guess`() {
-        threeVaults()
-        val aliases = t.key.aliasSet
-        val bytes = t.bytes()
-        bytes[4] = (bytes[4].toInt() xor 0x80).toByte()
-        t.file.writeBytes(bytes)
-        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
-        t.resetCounts()
-        assertEquals(UnlockResult.Failed, unlock(MAIN))
-        assertEquals(0, t.prompt.shown)
-        assertFalse("the lost-key screen's Start over", runBlocking { t.vault.startOver() })
-        assertTrue(t.file.exists())
-        assertEquals(aliases, t.key.aliasSet)
-    }
-
-    @Test
-    fun `a vault from before the alias pair reads as damaged, and Start over erases it`() {
+    fun `a file of another version reads as damaged, whatever key is there, and Start over erases it`() {
         threeVaults()
         val v3 = t.bytes()
-        // Version 1: untagged on the first single key, tagged once a counter key came
-        for (bytes in listOf(v3.copyOf(VaultFile.FILE_SIZE), v3)) {
-            t.file.writeBytes(bytes.copyOf().also { it[4] = 1 })
+        val keys = t.key.aliasSet
+        // Version 1, untagged on the first single key and tagged once a counter key came; and 0x83,
+        // which interim test builds wrote under a second key
+        for ((version, bytes) in listOf(1 to v3.copyOf(VaultFile.FILE_SIZE), 1 to v3, 0x83 to v3)) {
+            t.file.writeBytes(bytes.copyOf().also { it[4] = version.toByte() })
             assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
             t.resetCounts()
             assertEquals(UnlockResult.Failed, unlock(MAIN))
             assertEquals("nothing tried", 0, t.prompt.shown)
             assertFalse("not a lost key", runBlocking { t.vault.startOver() })
             assertTrue(t.file.exists())
+            assertEquals(keys, t.key.aliasSet)
         }
+        // A device whose key has another name (a version-1 vault's) has none of this app's: damaged still
+        t.key.lose()
+        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
         assertTrue(runBlocking { t.vault.startOverDamaged() })
         assertFalse(t.file.exists())
         assertEquals(emptySet<String>(), t.key.aliasSet)

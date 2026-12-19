@@ -27,22 +27,13 @@ interface DeviceKey {
     fun unavailable(): Unavailable?
 
     /**
-     * Creates the credential key under [alias] (the vault file's alias bit) and the counter key, after
-     * deleting every earlier key, and selects it. Leaves no key behind when it fails.
+     * Creates the credential key and the counter key, after deleting every earlier key. Leaves no key
+     * behind when it fails.
      * @throws KeyRefusedException when the secure element will not hold them
      */
-    fun create(alias: Int)
-
-    /** Selects the key the file's alias bit names, without creating, deleting or using it. */
-    fun select(alias: Int)
+    fun create()
 
     fun state(): State
-
-    /**
-     * Whether a credential key other than the selected one is there. Lets a header byte that names a
-     * missing key be told from a lost key.
-     */
-    fun otherKeyPresent(): Boolean = false
 
     /** Deletes the key; nothing when there is none. After this no vault slot can be opened by anyone. */
     fun delete()

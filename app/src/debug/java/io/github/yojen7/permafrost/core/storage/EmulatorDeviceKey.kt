@@ -13,16 +13,9 @@ import android.content.Context
  */
 class EmulatorDeviceKey(private val context: Context) : DeviceKey {
 
-    // Set by setup and by every header read, which may run on different threads
-    @Volatile
-    private var active: Int? = null
-
-    override fun select(alias: Int) { require(alias in 0..1); active = alias }
-
-    override fun create(alias: Int) {
-        select(alias)
+    override fun create() {
         try {
-            KeystoreHmacKey.create(alias, strongBox = false)
+            KeystoreHmacKey.create(strongBox = false)
         } catch (e: Exception) {
             throw KeyRefusedException("The keys could not be made", e)
         }
@@ -32,15 +25,13 @@ class EmulatorDeviceKey(private val context: Context) : DeviceKey {
         if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) null
         else DeviceKey.Unavailable.NO_SCREEN_LOCK
 
-    override fun state(): DeviceKey.State = KeystoreHmacKey.state(active)
+    override fun state(): DeviceKey.State = KeystoreHmacKey.state()
 
-    override fun otherKeyPresent(): Boolean = KeystoreHmacKey.otherKeyPresent(active)
-
-    override fun delete() { KeystoreHmacKey.delete(); active = null }
+    override fun delete() = KeystoreHmacKey.delete()
 
     override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header)
 
-    override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin(active)
+    override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin()
 
     companion object {
         /** Found in a debug APK's dex, never in a release one's. */

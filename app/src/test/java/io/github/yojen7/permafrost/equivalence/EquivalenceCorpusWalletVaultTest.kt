@@ -113,15 +113,15 @@ class EquivalenceCorpusWalletVaultTest {
             return iv + cipher.doFinal(payload)
         }
 
-        /** The golden vault's keys: [GOLDEN_DEVICE_KEY] under alias A, selected, and a fixed counter key. */
-        fun goldenKey() = FakeDeviceKey().apply { install(listOf(GOLDEN_DEVICE_KEY), GOLDEN_COUNTER_KEY, 0) }
+        /** The golden vault's keys: [GOLDEN_DEVICE_KEY] and a fixed counter key. */
+        fun goldenKey() = FakeDeviceKey().apply { install(GOLDEN_DEVICE_KEY, GOLDEN_COUNTER_KEY) }
 
         /**
-         * Deterministic v3 vault file (alias A) with fixed salt, IVs, keys and distinct slot entropies;
+         * Deterministic v3 vault file with fixed salt, IVs, keys and distinct slot entropies;
          * the duress slot holds a stand-in wallet.
          */
         fun buildGoldenVaultBytes(): ByteArray {
-            val template = VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) }, 0)
+            val template = VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) })
             val slotSpecs = listOf(
                 Triple(MAIN, Role.MAIN, VaultCrypto.body(StoredWallet(GOLDEN_MAIN_ENTROPY, goldenMainMetadata()))),
                 Triple(DECOY, Role.DECOY, VaultCrypto.body(StoredWallet(GOLDEN_DECOY_ENTROPY, goldenDecoyMetadata()))),
@@ -135,7 +135,7 @@ class EquivalenceCorpusWalletVaultTest {
                 val iv = ByteArray(KeyDerivation.GCM_IV_SIZE) { ((idx + 1) * 16 + it).toByte() }
                 sealDeterministic(slotKey, template.aad(idx), payload, iv)
             }
-            return VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, sealedSlots, 0).encode(goldenKey())
+            return VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, sealedSlots).encode(goldenKey())
         }
 
         private fun distinctWallet(name: String, seedByte: Byte): StoredWallet {
