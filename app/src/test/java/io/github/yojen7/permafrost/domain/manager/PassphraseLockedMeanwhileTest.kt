@@ -42,13 +42,13 @@ class PassphraseLockedMeanwhileTest {
         override fun metadata(): WalletMetadata? = (if (open) stored.metadata else null).also {
             if (lockAfterList) {
                 lockAfterList = false
-                sessions.close() // MainActivity.onPause -> emergencyWipe, as the passphrase is checked
+                sessions.close() // MainActivity.onPause -> lock, as the passphrase is checked
             }
         }
         override fun entropy(): ByteArray? = (if (open) stored.entropy.copyOf() else null).also {
             if (lockAfterRead) {
                 lockAfterRead = false
-                sessions.close() // MainActivity.onPause -> emergencyWipe, as the passphrase is checked
+                sessions.close() // MainActivity.onPause -> lock, as the passphrase is checked
             }
         }
         override fun hasWallet() = open

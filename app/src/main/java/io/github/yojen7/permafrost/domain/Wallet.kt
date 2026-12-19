@@ -81,8 +81,11 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    /** Drop cached seeds before close can wait for a write. The listener clears any late store. */
-    fun emergencyWipe() {
+    /**
+     * Locks the app: the keys in memory go and the session closes. The vault on disk stays. Cached
+     * seeds are dropped before close can wait for a write; the listener clears any late store.
+     */
+    fun lock() {
         passphraseManager.clearAll()
         sessions.close()
     }
@@ -138,7 +141,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
             val loaded = result.second
             if (result.first && loaded != null && walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
                 activeWalletId = walletId
-                // Re-check in case emergencyWipe ran concurrently after loadWalletFull returned
+                // Re-check in case lock ran concurrently after loadWalletFull returned
                 if (walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
                     return true
                 }

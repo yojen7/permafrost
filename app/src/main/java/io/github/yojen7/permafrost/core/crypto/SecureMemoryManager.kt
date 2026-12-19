@@ -14,12 +14,12 @@ class SecureMemoryManager internal constructor() : ComponentCallbacks2 {
         this.wallet = wallet
     }
 
-    fun performEmergencyWipe() {
-        wallet?.emergencyWipe()
+    fun lock() {
+        wallet?.lock()
     }
 
     override fun onTrimMemory(level: Int) {
-        if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) performEmergencyWipe()
+        if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) lock()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) = Unit

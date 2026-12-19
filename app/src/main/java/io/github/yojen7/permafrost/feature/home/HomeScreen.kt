@@ -62,7 +62,7 @@ class HomeScreen(
             addAction(R.drawable.ic_settings, context.getString(R.string.settings), onSettings)
             addAction(R.drawable.ic_lock, context.getString(R.string.lock)) {
                 page.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                wallet.emergencyWipe()
+                wallet.lock()
                 onLock()
             }
         }
