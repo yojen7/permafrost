@@ -152,9 +152,6 @@ class ImportWalletViewModel internal constructor(
         _uiState.update { it.copy(isTestnet = enabled) }
     }
 
-    /** Takes [word], a word of the wordlist, as the next seed word. */
-    fun addWord(word: String) = seed.add(word)
-
     // After every change of the words: an invalid seed is said as soon as the last word is in, and
     // no longer the moment a word is taken out
     private fun seedChanged() {

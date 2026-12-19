@@ -13,7 +13,7 @@ class SeedHandoffTest {
     fun importStillClearsTypedWordsWhenGoingBackToStepOne() {
         val viewModel = ImportWalletViewModel(Application())
         viewModel.goToNextStep()
-        words12.forEach { viewModel.addWord(it) }
+        words12.forEach { viewModel.seed.add(it) }
 
         viewModel.goToPreviousStep()
 

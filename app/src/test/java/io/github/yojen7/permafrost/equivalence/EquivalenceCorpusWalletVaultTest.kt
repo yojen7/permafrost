@@ -204,7 +204,7 @@ class EquivalenceCorpusWalletVaultTest {
             scope = vmScope,
         )
         vm.goToNextStep()
-        KatKit.wallet("K1").mnemonic.split(" ").forEach(vm::addWord)
+        KatKit.wallet("K1").mnemonic.split(" ").forEach(vm.seed::add)
         val warnOnK1 = vm.uiState.value.seedWarning?.name ?: "NONE"
         vm.acceptSeedWarning(true)
         vm.goToNextStep()

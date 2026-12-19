@@ -87,8 +87,8 @@ class ImportWalletViewModelTest {
 
     private fun toWords(last: String = "about") {
         model.goToNextStep()
-        repeat(11) { model.addWord("abandon") }
-        model.addWord(last)
+        repeat(11) { model.seed.add("abandon") }
+        model.seed.add(last)
     }
 
     private fun toPassphrase() {
@@ -122,11 +122,11 @@ class ImportWalletViewModelTest {
     @Test
     fun `Next is offered only for all the words with a valid checksum`() {
         model.goToNextStep()
-        repeat(11) { model.addWord("abandon") }
+        repeat(11) { model.seed.add("abandon") }
         assertFalse(state.isMnemonicComplete)
         assertFalse(state.isMnemonicValid)
 
-        model.addWord("abandon")
+        model.seed.add("abandon")
         assertTrue(state.isMnemonicComplete)
         assertFalse("twelve times abandon has no valid checksum", state.isMnemonicValid)
         model.goToNextStep()
@@ -141,7 +141,7 @@ class ImportWalletViewModelTest {
         model.seed.remove(11)
         assertFalse("nothing is wrong with eleven words", state.isMnemonicComplete)
 
-        model.addWord("about")
+        model.seed.add("about")
         assertTrue(state.isMnemonicValid)
         model.acceptSeedWarning(true)
         model.goToNextStep()
@@ -190,7 +190,7 @@ class ImportWalletViewModelTest {
         // Any change of the words takes the owner's word back
         model.acceptSeedWarning(true)
         model.seed.remove(11)
-        model.addWord("about")
+        model.seed.add("about")
         assertFalse(state.seedWarningAccepted)
         model.goToNextStep()
         assertEquals(2, state.currentStep)
@@ -228,7 +228,7 @@ class ImportWalletViewModelTest {
     fun `a seed of few different words is said to repeat, a random one says nothing, an invalid one says that`() {
         fun type(entropy: ByteArray) {
             model.seed.wipe()
-            Bip39Seed.indexes(entropy).forEach { model.addWord(MnemonicCode.englishWordlist[it]) }
+            Bip39Seed.indexes(entropy).forEach { model.seed.add(MnemonicCode.englishWordlist[it]) }
         }
         model.goToNextStep()
         type(ByteArray(16) { 1 })
@@ -242,7 +242,7 @@ class ImportWalletViewModelTest {
         model.seed.remove(11)
         assertNull("nothing said before the words are in", state.seedWarning)
         val valid = Bip39Seed.lastWords(model.seed.indexes()).toSet()
-        model.addWord(MnemonicCode.englishWordlist.first { it !in valid })
+        model.seed.add(MnemonicCode.englishWordlist.first { it !in valid })
         assertFalse(state.isMnemonicValid)
         assertNull("an invalid seed says that instead", state.seedWarning)
     }
@@ -251,9 +251,9 @@ class ImportWalletViewModelTest {
     fun `24 words are asked for when chosen`() {
         model.setWordCount(24)
         model.goToNextStep()
-        repeat(23) { model.addWord("abandon") }
+        repeat(23) { model.seed.add("abandon") }
         assertFalse(state.isMnemonicComplete)
-        model.addWord("art")
+        model.seed.add("art")
         assertTrue(state.isMnemonicValid)
     }
 
@@ -497,7 +497,7 @@ class ImportWalletViewModelTest {
     fun `the entropy and passphrase an import is given are zeroed once it returns, accepted or refused`() {
         // A BIP-39 vector whose entropy is not zero (7f x 16), so its zeroing shows
         model.goToNextStep()
-        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model::addWord)
+        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model.seed::add)
         model.acceptSeedWarning(true)
         model.goToNextStep()
         assertEquals(3, state.currentStep)
@@ -523,8 +523,8 @@ class ImportWalletViewModelTest {
         model.close()
         // A tap that reaches the model after the screen went: close() zeroed the words, so they
         // are typed and accepted again here to get past the checks that come before the fields are read
-        repeat(11) { model.addWord("abandon") }
-        model.addWord("about")
+        repeat(11) { model.seed.add("abandon") }
+        model.seed.add("about")
         model.acceptSeedWarning(true)
         val copies = listOf(chars("two words"), chars("two words"))
         model.importWallet({ copies[0] }, { copies[1] })
@@ -552,8 +552,8 @@ class ImportWalletViewModelTest {
             scope = lazy { Scope(bgLoop) },
         ).also { it.onImported = { importedThread = Thread.currentThread() } }
         m.goToNextStep()
-        repeat(11) { m.addWord("abandon") }
-        m.addWord("about")
+        repeat(11) { m.seed.add("abandon") }
+        m.seed.add("about")
         m.acceptSeedWarning(true)
         m.goToNextStep()
         m.importWallet({ chars("") }, { chars("") })
@@ -565,7 +565,7 @@ class ImportWalletViewModelTest {
     fun `an import launched from inside a running step receives real secrets when active and zeroes when cancelled`() {
         // A BIP-39 vector whose entropy is not zero (7f x 16)
         model.goToNextStep()
-        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model::addWord)
+        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model.seed::add)
         model.acceptSeedWarning(true)
         model.goToNextStep()
         model.setUseBip39Passphrase(true)
@@ -597,7 +597,7 @@ class ImportWalletViewModelTest {
             scope = lazy { cancelScope },
         )
         cancelModel.goToNextStep()
-        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(cancelModel::addWord)
+        "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(cancelModel.seed::add)
         cancelModel.acceptSeedWarning(true)
         cancelModel.goToNextStep()
         cancelModel.setUseBip39Passphrase(true)
