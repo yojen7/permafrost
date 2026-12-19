@@ -52,8 +52,9 @@ The app works out the last word once it is set up (section 4).
 The first screen asks you to confirm **I have my paper seed**: you have its words up to the last
 one, and the app is needed to finish it. Then choose:
 
-- **The app password:** at least 8 characters. Someone with the phone and its screen lock has only
-  this password left to guess.
+- **The app password:** like every new password, it needs at least 8 printable ASCII characters
+  (letters A to Z and a to z, digits, punctuation and spaces). Someone with the phone and its
+  screen lock has only this password left to guess.
 - **A decoy password,** if you want one: it opens a separate vault, empty until you import a wallet
   into it.
 - **A duress password,** if you want one: typed at unlock, it destroys the main and decoy vaults

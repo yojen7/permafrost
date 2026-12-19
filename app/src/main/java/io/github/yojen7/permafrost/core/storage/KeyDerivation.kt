@@ -41,6 +41,10 @@ object KeyDerivation {
     /**
      * Valid UTF-16 without NUL. A trailing zero byte can be indistinguishable from HMAC padding.
      */
+    fun printable(chars: CharSequence) = chars.all { it in ' '..'~' }
+
+    fun printable(chars: CharArray) = printable(java.nio.CharBuffer.wrap(chars))
+
     fun isEncodable(chars: CharArray): Boolean = isEncodable(java.nio.CharBuffer.wrap(chars))
 
     fun isEncodable(chars: CharSequence): Boolean {

@@ -44,14 +44,14 @@ fun changePasswordMessage(result: ChangeResult): String? = when (result) {
 
 /** What is wrong with the new password as typed twice, checked before anything is asked of the vault. */
 internal fun newPasswordError(new: CharArray, again: CharArray): ChangePasswordError? {
-    val badNew = !KeyDerivation.isEncodable(new)
-    val badAgain = !KeyDerivation.isEncodable(again)
+    val badNew = !KeyDerivation.printable(new)
+    val badAgain = !KeyDerivation.printable(again)
     if (badNew || badAgain) {
         val about = buildSet {
             if (badNew) add(PasswordField.NEW)
             if (badAgain) add(PasswordField.AGAIN)
         }
-        return ChangePasswordError(Vault.PASSWORD_UNENCODABLE, about)
+        return ChangePasswordError(Vault.PASSWORD_CHARACTERS, about)
     }
     return when {
         new.size < MIN_PASSWORD_LENGTH ->

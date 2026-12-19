@@ -5,7 +5,7 @@
     <string name="input_environment_warning">A keyboard or accessibility service that isn\'t part of the system is on, and it may read what you type. Switch to the system keyboard and turn the service off before you type a password or passphrase.</string>
     <string name="confirm_delete_wallet">Delete wallet for good</string>
     <!-- Change password -->
-    <string name="password_reuse_warning">Keep your main, decoy and duress passwords different. Reusing one can hide a wallet or erase it on unlock.</string>
+    <string name="password_reuse_warning">Keep your passwords different. Reusing one can hide a wallet or erase it on unlock.</string>
     <!-- The vault can't be used: Unsupported and Key lost -->
     <string name="unsupported_no_strongbox">Permafrost keeps seeds only under a key in a StrongBox secure element, and this device does not report one. There is no software fallback.</string>
     <string name="unsupported_no_screen_lock">Set a screen lock (PIN, pattern or password) in the system settings, then open Permafrost again.</string>

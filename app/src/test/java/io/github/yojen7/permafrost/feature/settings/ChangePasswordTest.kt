@@ -87,13 +87,14 @@ class ChangePasswordTest {
 
     @Test
     fun `source contract wires the reuse warning and results do not reveal a vault role`() {
-        for (word in listOf("main", "decoy", "duress", "different", "hide", "erase")) {
-            assertTrue(io.github.yojen7.permafrost.core.ui.ResStrings["password_reuse_warning"].contains(word))
+        val warning = io.github.yojen7.permafrost.core.ui.ResStrings["password_reuse_warning"]
+        for (word in listOf("different", "hide", "erase")) {
+            assertTrue(warning.contains(word))
         }
         val dialog = java.io.File("src/main/java/io/github/yojen7/permafrost/feature/settings/ChangePasswordDialog.kt")
         assertTrue(dialog.readText().contains("setMessage(context.getString(R.string.password_reuse_warning))"))
         val texts = results.mapNotNull(::changePasswordMessage) +
-            Vault.PASSWORD_UNENCODABLE +
+            warning + Vault.PASSWORD_CHARACTERS + Vault.PASSWORD_UNENCODABLE +
             newPasswordError(chars("short"), chars("short"))!!.message +
             newPasswordError(chars("test-pass-2"), chars("test-pass-3"))!!.message
         for (text in texts) for (word in listOf("decoy", "duress", "main", "wipe")) {
@@ -102,7 +103,7 @@ class ChangePasswordTest {
     }
 
     @Test
-    fun `unpaired UTF-16 surrogates are refused before touching the vault, naming the offending fields`() {
+    fun `only new passwords must be printable ASCII, naming the offending fields`() {
         val ok = "test-pass-2"
         val bad = "bad-\uD83D-pass"
 
@@ -111,19 +112,22 @@ class ChangePasswordTest {
         assertEquals(setOf(PasswordField.CURRENT), badOld.about)
 
         val badNew = changePasswordInputError(chars(ok), chars(bad), chars(ok))!!
-        assertEquals(Vault.PASSWORD_UNENCODABLE, badNew.message)
+        assertEquals(Vault.PASSWORD_CHARACTERS, badNew.message)
         assertEquals(setOf(PasswordField.NEW), badNew.about)
 
         val badAgain = changePasswordInputError(chars(ok), chars(ok), chars(bad))!!
-        assertEquals(Vault.PASSWORD_UNENCODABLE, badAgain.message)
+        assertEquals(Vault.PASSWORD_CHARACTERS, badAgain.message)
         assertEquals(setOf(PasswordField.AGAIN), badAgain.about)
 
         val badBoth = changePasswordInputError(chars(ok), chars(bad), chars(bad))!!
-        assertEquals(Vault.PASSWORD_UNENCODABLE, badBoth.message)
+        assertEquals(Vault.PASSWORD_CHARACTERS, badBoth.message)
         assertEquals(setOf(PasswordField.NEW, PasswordField.AGAIN), badBoth.about)
 
         val emoji = "valid-\uD83D\uDD11-pass"
-        assertNull(changePasswordInputError(chars(ok), chars(emoji), chars(emoji)))
+        assertNull(changePasswordInputError(chars(emoji), chars(ok), chars(ok)))
+        assertEquals(Vault.PASSWORD_CHARACTERS, newPasswordError(chars(emoji), chars(emoji))!!.message)
+        val printable = (' '..'~').joinToString("")
+        assertNull(newPasswordError(chars(printable), chars(printable)))
     }
 
     @Test

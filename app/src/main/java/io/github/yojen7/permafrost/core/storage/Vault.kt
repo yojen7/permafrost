@@ -60,6 +60,7 @@ class Vault(
         /** Wrong app passwords since the last main or duress unlock at which everything is wiped. */
         const val MAX_FAILURES = 10
 
+        const val PASSWORD_CHARACTERS = "Use only printable ASCII for the password (letters A to Z and a to z, digits, punctuation and spaces)."
         const val PASSWORD_UNAVAILABLE = "This password can't be used. Choose another."
 
         /** Shown for an unpaired surrogate or NUL before touching the vault. */
@@ -173,7 +174,7 @@ class Vault(
             decoy?.let { Role.DECOY to it },
             duress?.let { Role.DURESS to it }
         )
-        if (passwords.any { !KeyDerivation.isEncodable(it.second) }) return SetupResult.Failed
+        if (passwords.any { !KeyDerivation.printable(it.second) }) return SetupResult.Failed
         for (i in passwords.indices) for (j in i + 1 until passwords.size) {
             if (passwords[i].second.contentEquals(passwords[j].second)) return SetupResult.Failed
         }
@@ -523,7 +524,7 @@ class Vault(
         }
 
         private suspend fun changePasswordLocked(old: CharArray, new: CharArray): ChangeResult = gate.withLock {
-            if (!KeyDerivation.isEncodable(new)) return ChangeResult.Failed
+            if (!KeyDerivation.printable(new)) return ChangeResult.Failed
             if (!withContext(Dispatch.background) { checkPassword(old) }) return ChangeResult.WrongPassword
             val derived = when (val c = auth.confirm(new, salt, iterations)) {
                 is Confirmation.Ok -> c

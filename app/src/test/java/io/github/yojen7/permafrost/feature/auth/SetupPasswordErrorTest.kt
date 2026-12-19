@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.feature.auth
 
-import io.github.yojen7.permafrost.core.storage.Vault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -27,20 +26,22 @@ class SetupPasswordErrorTest {
     @Test
     fun `the passwords must all be different`() {
         val d = "test-decoy-pass-1"
-        assertEquals("Use a different password for each of main, decoy and duress.", setupPasswordError(ok, ok, ok to ok, null))
-        assertEquals("Use a different password for each of main, decoy and duress.", setupPasswordError(ok, ok, null, ok to ok))
-        assertEquals("Use a different password for each of main, decoy and duress.", setupPasswordError(ok, ok, d to d, d to d))
+        assertEquals("Keep your passwords different.", setupPasswordError(ok, ok, ok to ok, null))
+        assertEquals("Keep your passwords different.", setupPasswordError(ok, ok, null, ok to ok))
+        assertEquals("Keep your passwords different.", setupPasswordError(ok, ok, d to d, d to d))
         assertNull(setupPasswordError(ok, ok, d to d, "test-duress-pass-1" to "test-duress-pass-1"))
     }
 
     @Test
-    fun `unpaired UTF-16 surrogates are refused with a clear sentence and valid pairs are accepted`() {
-        val bad = "bad-\uD83D-pass"
-        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(bad, bad, null, null))
-        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(ok, bad, null, null))
-        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(ok, ok, bad to bad, null))
-        assertEquals(Vault.PASSWORD_UNENCODABLE, setupPasswordError(ok, ok, null, bad to bad))
-        val emoji = "valid-\uD83D\uDD11-pass"
-        assertNull(setupPasswordError(emoji, emoji, null, null))
+    fun `only printable ASCII is allowed in every password and confirmation`() {
+        val printable = (' '..'~').joinToString("")
+        assertNull(setupPasswordError(printable, printable, null, null))
+        val rule = "Use only printable ASCII for the password (letters A to Z and a to z, digits, punctuation and spaces)."
+        for (bad in listOf("$ok\u001f", "$ok\u007f", "$ok\u00e9", "$ok\uD83D", "\uD83D\uDD11".repeat(4))) {
+            assertEquals(rule, setupPasswordError(bad, bad, null, null))
+            assertEquals(rule, setupPasswordError(ok, bad, null, null))
+            assertEquals(rule, setupPasswordError(ok, ok, bad to bad, null))
+            assertEquals(rule, setupPasswordError(ok, ok, null, bad to bad))
+        }
     }
 }

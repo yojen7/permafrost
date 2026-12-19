@@ -37,17 +37,17 @@ fun setupPasswordError(
     decoy: Pair<CharSequence, CharSequence>?,
     duress: Pair<CharSequence, CharSequence>?
 ): String? {
-    if (!KeyDerivation.isEncodable(main) || !KeyDerivation.isEncodable(mainConfirm)) return Vault.PASSWORD_UNENCODABLE
+    if (!KeyDerivation.printable(main) || !KeyDerivation.printable(mainConfirm)) return Vault.PASSWORD_CHARACTERS
     if (main.length < MIN_PASSWORD_LENGTH) return "Use at least $MIN_PASSWORD_LENGTH characters for the password."
     if (main != mainConfirm) return "The two passwords don't match."
     for ((label, pair) in listOf("decoy" to decoy, "duress" to duress)) {
         val (password, confirm) = pair ?: continue
-        if (!KeyDerivation.isEncodable(password) || !KeyDerivation.isEncodable(confirm)) return Vault.PASSWORD_UNENCODABLE
+        if (!KeyDerivation.printable(password) || !KeyDerivation.printable(confirm)) return Vault.PASSWORD_CHARACTERS
         if (password.length < MIN_PASSWORD_LENGTH) return "Use at least $MIN_PASSWORD_LENGTH characters for the $label password."
         if (password != confirm) return "The two $label passwords don't match."
     }
     val all = listOfNotNull(main, decoy?.first, duress?.first)
-    if (all.distinct().size != all.size) return "Use a different password for each of main, decoy and duress."
+    if (all.distinct().size != all.size) return "Keep your passwords different."
     return null
 }
 

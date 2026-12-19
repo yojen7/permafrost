@@ -1,6 +1,8 @@
 package io.github.yojen7.permafrost.feature.auth
 
 import io.github.yojen7.permafrost.core.ui.ResStrings
+import io.github.yojen7.permafrost.core.storage.Vault
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,5 +27,13 @@ class StartOverConfirmTest {
     fun `the question names neither a decoy nor a duress password`() {
         assertFalse(text, "decoy" in text)
         assertFalse(text, "duress" in text)
+    }
+
+    @Test
+    fun `unlock warns about the failure limit without a remaining count`() {
+        assertEquals(
+            "10 wrong passwords erase everything Permafrost stores. The count starts again when you unlock with your main password.",
+            ResStrings["unlock_warning"].replace("%1\$d", Vault.MAX_FAILURES.toString()),
+        )
     }
 }

@@ -362,7 +362,7 @@ class AuthViewModelTest {
         val mainBad = listOf(bad, bad, "", "", "", "").map { it.toCharArray() }
         val m1 = model { it.setupPassword(mainBad[0], mainBad[1], mainBad[2], mainBad[3], mainBad[4], mainBad[5]) }
         assertTrue(mainBad.all { it.zeroed() })
-        assertEquals(Vault.PASSWORD_UNENCODABLE, m1.setupState.value.errorMessage)
+        assertEquals(Vault.PASSWORD_CHARACTERS, m1.setupState.value.errorMessage)
         assertEquals(0, t.prompt.shown)
         assertEquals(0, t.pbkdf2Calls.get())
         assertFalse(t.file.exists())
@@ -373,7 +373,7 @@ class AuthViewModelTest {
             it.setupPassword(decoyBad[0], decoyBad[1], decoyBad[2], decoyBad[3], decoyBad[4], decoyBad[5])
         }
         assertTrue(decoyBad.all { it.zeroed() })
-        assertEquals(Vault.PASSWORD_UNENCODABLE, m2.setupState.value.errorMessage)
+        assertEquals(Vault.PASSWORD_CHARACTERS, m2.setupState.value.errorMessage)
         assertEquals(0, t.prompt.shown)
         assertEquals(0, t.pbkdf2Calls.get())
         assertFalse(t.file.exists())
