@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Setup, Unlock and the vault-state screens (step 1 of the Views port). The messages the vault's
-     answers turn into are in feature/auth, next to the code that chooses them. -->
+<!-- Setup, Unlock and the vault-state screens. The messages the vault's answers turn into are in
+     feature/auth, next to the code that chooses them. -->
 <resources>
     <!-- Setup -->
     <string name="setup_title">Before you start</string>

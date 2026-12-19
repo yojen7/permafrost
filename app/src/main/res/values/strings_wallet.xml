@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The wallet screens (step 4 of the Views port): Wallet details, Addresses, an address, Export
-     to Sparrow, Accounts, and their dialogs -->
+<!-- The wallet screens: Wallet details, Addresses, an address, Export to Sparrow, Accounts, and
+     their dialogs -->
 <resources>
     <!-- Wallet details -->
     <string name="wallet_address_type">Address type</string>
