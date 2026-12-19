@@ -261,7 +261,7 @@ class QrScannerView(
 }
 
 /**
- * Explicit resource ownership and terminal state transitions for one camera opening (F-039 / R-097).
+ * Explicit resource ownership and terminal state transitions for one camera opening.
  *
  * Ensures configuration failures, capture-request errors, disconnections, and camera errors share
  * one idempotent teardown path that releases session, device, reader, preview, and handler thread,

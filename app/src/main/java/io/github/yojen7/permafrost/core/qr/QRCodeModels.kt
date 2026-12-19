@@ -49,7 +49,6 @@ class AnimatedQRResult internal constructor(
             size > maxCachedFrames
     }
 
-    /** Returns the cached module matrix for [index], or null if not yet encoded. */
     @Synchronized
     fun cachedModules(index: Int): Array<BooleanArray>? = cache[index]
 

@@ -101,7 +101,7 @@ class UrDecoder {
         if (part.seqNum != seqNum || part.seqLen.toLong() != seqLen) return Result.Ignored
 
         // Like an over-count first part, an over-size one fails the scan visibly; once a scan is
-        // active, such a part is a foreign frame and is ignored (F-087)
+        // active, such a part is a foreign frame and is ignored
         if (active == null && FountainDecoder.exceedsSizeCaps(part)) return fail(Failure.TOO_LARGE)
         val decoder = fountain ?: FountainDecoder()
         if (!decoder.receive(part)) return Result.Ignored

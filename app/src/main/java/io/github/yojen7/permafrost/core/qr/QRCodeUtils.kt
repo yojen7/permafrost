@@ -3,21 +3,9 @@ package io.github.yojen7.permafrost.core.qr
 import android.graphics.Bitmap
 import android.graphics.Color
 
-/**
- * Facade for QR code utilities - delegates to specialized modules.
- *
- * This object provides backward-compatible access to all QR code functionality.
- * For new code, consider using the specialized classes directly:
- * - [QRCodeGenerator] - Basic QR bitmap generation
- * - [PSBTQREncoder] - PSBT encoding to QR formats
- */
+/** Delegates to [QRCodeGenerator] and [PSBTQREncoder]. */
 object QRCodeUtils {
 
-    // ==================== Basic QR Generation (delegates to QRCodeGenerator) ====================
-
-    /**
-     * Generates QR code bitmap from text.
-     */
     fun generateQRCode(
         content: String,
         size: Int = 768,
@@ -25,17 +13,10 @@ object QRCodeUtils {
         backgroundColor: Int = Color.WHITE
     ): Bitmap? = QRCodeGenerator.generateQRCode(content, size, foregroundColor, backgroundColor)
 
-    /**
-     * Generates QR code for Bitcoin address with bitcoin: URI prefix
-     */
+    /** The QR of [address] with the `bitcoin:` URI prefix. */
     fun generateAddressQRCode(address: String, size: Int = 768): Bitmap? =
         QRCodeGenerator.generateAddressQRCode(address, size)
 
-    // ==================== PSBT Encoding (delegates to PSBTQREncoder) ====================
-
-    /**
-     * Smart QR code generation that automatically handles large PSBTs.
-     */
     fun generateSmartPSBTQR(
         psbt: ByteArray,
         foregroundColor: Int = Color.BLACK,
