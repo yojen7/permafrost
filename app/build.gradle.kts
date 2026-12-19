@@ -68,6 +68,7 @@ android {
             minorApiLevel = 1
         }
     }
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "io.github.yojen7.permafrost"
