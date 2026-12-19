@@ -21,8 +21,8 @@ class ScanSession internal constructor(
 
     /** What one frame did to the scan. */
     sealed interface Update {
-        /** Accepted; more frames are needed. [label] is the progress in words, e.g. `42% BC-UR`. */
-        data class Progress(val percent: Int, val label: String) : Update
+        /** Accepted; more frames are needed. [percent] is 0-99. */
+        data class Progress(val percent: Int) : Update
 
         /** The scan finished. Frames that can't be joined finish it too, as [ScannedPayload.Invalid]. */
         class Complete(val payload: ScannedPayload) : Update
@@ -93,7 +93,7 @@ class ScanSession internal constructor(
             val update = when (val result = assembler.receive(text)) {
                 is FrameResult.Progress -> {
                     lastAcceptedMs = now
-                    Update.Progress(result.percent, assembler.progressLabel)
+                    Update.Progress(result.percent)
                 }
                 is FrameResult.Ignored -> Update.Ignored
                 is FrameResult.Failed -> unreadable(result.reason)

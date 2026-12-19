@@ -46,7 +46,7 @@ class ScanSessionTest {
         val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10).iterator()
         val first = receive(frames.next())
         assertTrue("$first", first is Update.Progress)
-        assertTrue((first as Update.Progress).label.endsWith("% BC-UR"))
+        assertTrue((first as Update.Progress).percent in 0..99)
 
         var update: Update = first
         while (update !is Update.Complete && frames.hasNext()) {

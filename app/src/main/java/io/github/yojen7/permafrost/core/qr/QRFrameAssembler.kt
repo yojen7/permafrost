@@ -48,11 +48,6 @@ class QRFrameAssembler {
     /** Set once the first frame was a UR: the scan joins UR parts from then on. */
     private var urDecoder: UrDecoder? = null
 
-    /** Short progress text for the viewfinder, e.g. `42% BC-UR`. */
-    val progressLabel: String
-        get() = urDecoder?.let { "${it.percent}% BC-UR" }
-            ?: "Scanning..."
-
     /** Feed one decoded frame: the QR's text as ZXing decoded it. */
     fun receive(text: String): FrameResult {
         if (completed != null || text.isEmpty()) return FrameResult.Ignored
