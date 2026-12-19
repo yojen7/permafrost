@@ -23,7 +23,7 @@ import java.security.MessageDigest
  *
  * A slot is a vault sealed under its password's slot key, or random bytes; nothing tells the two
  * apart. There is no verifier, no index and no role outside the ciphertext. [failures] counts wrong
- * app passwords since the last main unlock. The version and alias bit are in the AAD. Only version 3
+ * app passwords since the last main or duress unlock. The version and alias bit are in the AAD. Only version 3
  * is read. A tag detects edits but cannot detect replay of a previously authenticated header with
  * its tag.
  * Readers accept 1 through 2,000,000 PBKDF2 iterations, independently of the creation default.
