@@ -6,12 +6,10 @@ import java.security.MessageDigest
  * PBKDF2 (RFC 8018) with HMAC over [digest] ("SHA-256" or "SHA-512"), giving one block: as many
  * bytes as the digest (32 or 64), which is all the vault and BIP-39 take.
  *
- * The app's own, and not the platform's SecretKeyFactory: the platform's keeps copies of the
- * password and salt (its key object, its working buffers) that the caller can't reach, and
- * BIP-39's salt holds the passphrase. Here every array is this function's own and is zeroed
- * before it returns, and the digest is reset; [password] and [salt] are only read. The
- * caller zeroes the result. The pads are built once here and reused for every round: a keyed
- * HMAC shared with BIP-32's is not less code, and one HMAC call per round rebuilds them.
+ * Not the platform's SecretKeyFactory, which keeps copies of the password and salt the caller can't
+ * reach, and BIP-39's salt holds the passphrase. Every array here is zeroed before it returns and the
+ * digest is reset; [password] and [salt] are only read; the caller zeroes the result. The pads are
+ * built once and reused every round, which a shared HMAC call per round would rebuild.
  */
 fun pbkdf2Hmac(digest: String, password: ByteArray, salt: ByteArray, iterations: Int): ByteArray {
     require(iterations > 0) { "iterations must be positive" }

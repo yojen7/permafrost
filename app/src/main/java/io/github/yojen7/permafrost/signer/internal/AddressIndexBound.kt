@@ -4,27 +4,17 @@ import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 
 /**
- * How deep into its receive or change branch an output may sit and still be paid by a transaction
- * Permafrost signs.
+ * How deep into its receive or change branch an output may sit and still be paid. `Psbt.verifyOutput`
+ * proves an output ours at any unhardened index, but no wallet scans to 2^31 − 1 (gap limits run from
+ * 20 to a few thousand), so change sent that deep would never be found: a hostile coordinator could
+ * hide or ransom the coins.
  *
- * `Psbt.verifyOutput` (carried from vaultovich) proves an output ours at any unhardened index, up
- * to 2^31 − 1. No wallet or coordinator scans that far (gap limits run from 20 to a few thousand),
- * so change sent that deep would never be found again: a hostile coordinator could hide or ransom
- * the coins. Hardware signers bound the index for this reason.
- *
- * The bound is [WalletConstants.SINGLE_SIG_ADDRESS_GAP], one constant for everything: the review's
- * gap scan looks at the addresses below it, the Addresses screen's "Show More" stops at it, and an
- * output of this wallet at it or beyond is flagged on the review and refuses the PSBT
- * ([PsbtOutputClassifier], [SigningGate]). So the app never shows an address it would refuse to pay.
+ * The bound, [WalletConstants.SINGLE_SIG_ADDRESS_GAP], is also where the review's gap scan and the
+ * Addresses screen stop, so the app never shows an address it would refuse to pay.
  */
 internal object AddressIndexBound {
 
-    /**
-     * Whether [ownership] proves an output ours at an index outside 0 to
-     * [WalletConstants.SINGLE_SIG_ADDRESS_GAP] − 1: at the bound or beyond, or below 0, where no
-     * address is. `Psbt.verifyOutput` proves none below 0 (`addressPath`), but this bound holds
-     * whatever it is given.
-     */
+    /** Below 0 counts as past the limit too, whatever `Psbt.verifyOutput` gives. */
     fun isPastLimit(ownership: OutputOwnership): Boolean =
         ownership is OutputOwnership.Ours && ownership.index !in 0L until WalletConstants.SINGLE_SIG_ADDRESS_GAP
 }

@@ -20,9 +20,8 @@ internal object PsbtSizeCalculator {
     private const val INPUT_BASE_SIZE = 41
 
     /**
-     * The virtual size (vBytes) of the final signed transaction, or null when an input isn't a
-     * native segwit one. A finalized input counts its actual witness; an unsigned one its
-     * signature when present, an estimate otherwise.
+     * In vBytes, of the signed transaction. A finalized input counts its actual witness; an unsigned
+     * one its signature when present, an estimate otherwise.
      */
     fun calculateVirtualSize(psbt: Psbt, tx: Transaction): Int? {
         var weight = 0L
@@ -40,12 +39,10 @@ internal object PsbtSizeCalculator {
         return ((weight + 3) / 4).toInt()
     }
 
-    /** Whether [input] spends a native segwit (P2WPKH) output named by its witness UTXO. */
     fun isNativeSegwit(input: Input): Boolean =
         input is Input.WitnessInput &&
             runCatching { Script.isPay2wpkh(Script.parse(input.txOut.publicKeyScript)) }.getOrDefault(false)
 
-    /** The weight of [input] in the signed transaction; null when it isn't native segwit. */
     private fun inputWeight(input: Input): Long? {
         if (!isNativeSegwit(input)) return null
         val witnessSize = when (input) {
@@ -64,7 +61,6 @@ internal object PsbtSizeCalculator {
         return 4L * INPUT_BASE_SIZE + witnessSize
     }
 
-    /** The size of a Bitcoin variable-length integer encoding. */
     private fun varIntSize(value: Long): Int = when {
         value < 0xFD -> 1
         value <= 0xFFFF -> 3

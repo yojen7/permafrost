@@ -6,16 +6,12 @@ import io.github.yojen7.permafrost.btc.psbt.*
 import io.github.yojen7.permafrost.btc.utils.Either
 import java.io.ByteArrayOutputStream
 
-/**
- * Shared utilities and data classes for PSBT operations.
- */
 internal object PsbtUtils {
 
     /**
-     * Reads a PSBT from [psbtBytes], the bytes that were scanned, as the scan (`ScanPayloadClassifier`),
-     * the review and the signer all read them. Null when they hold none Permafrost can read: retried with
-     * the global xpubs stripped ([stripGlobalXpubs]) when it fails as it is. bitcoin-kmp reads
-     * PSBT version 0 only and converts malformed-input exceptions to a parse failure.
+     * As the scan (`ScanPayloadClassifier`), the review and the signer all read the scanned bytes;
+     * retried with the global xpubs stripped ([stripGlobalXpubs]). bitcoin-kmp reads PSBT version 0
+     * only and turns malformed-input exceptions into a parse failure.
      */
     fun readPsbt(psbtBytes: ByteArray): Psbt? {
         read(psbtBytes)?.let { return it }
@@ -26,18 +22,12 @@ internal object PsbtUtils {
     private fun read(bytes: ByteArray): Psbt? = (Psbt.read(bytes) as? Either.Right)?.value
 
     /**
-     * The version [psbtBytes] declare in their global version field (`PSBT_GLOBAL_VERSION`) when
-     * that is the reason bitcoin-kmp won't read them: any version but 0, such as the version 2
-     * (BIP-370) that Bitcoin Core writes by default. Null when they read, or fail for another
-     * reason. Telling the user which version it is changes nothing: such a PSBT is never read,
-     * so never signed.
+     * The `PSBT_GLOBAL_VERSION` when it is why bitcoin-kmp won't read [psbtBytes]: any but 0, such as
+     * the version 2 (BIP-370) Bitcoin Core writes by default. Such a PSBT is never read, so never signed.
      */
     fun unreadVersion(psbtBytes: ByteArray): Long? =
         ((Psbt.read(psbtBytes) as? Either.Left)?.value as? ParseFailure.UnsupportedPsbtVersion)?.version
 
-    /**
-     * Extracts the scriptPubKey from a PSBT input.
-     */
     fun getInputScriptPubKey(input: Input): ByteVector? {
         return when (input) {
             is Input.WitnessInput.PartiallySignedWitnessInput -> input.txOut.publicKeyScript
@@ -53,9 +43,7 @@ internal object PsbtUtils {
         }
     }
 
-    /**
-     * Extracts the satoshi value from a PSBT input.
-     */
+    /** In sats; 0 when the input declares no amount. */
     fun getInputValue(input: Input?): Long {
         return when (input) {
             is Input.WitnessInput.PartiallySignedWitnessInput -> input.amount.toLong()
@@ -68,37 +56,27 @@ internal object PsbtUtils {
         }
     }
 
-    /**
-     * Extracts an address string from a transaction output; see [describeScript].
-     */
     fun extractAddressFromOutput(txOut: TxOut, chainHash: BlockHash): String =
         describeScript(txOut.publicKeyScript, chainHash)
 
     /**
-     * What the review shows for an output [script]: its address when it is one of the five address
-     * types and that address pays exactly these bytes ([OutputScripts.addressOf]). A script that
-     * would pass for an address but has none ([OutputScripts.isLookalike]) is shown as a
-     * non-standard script with its bytes, never as the address it resembles: a witness program
-     * that is not P2WPKH, P2WSH or P2TR, such as one of version 1 and 20 bytes (anyone can spend
-     * it), whose bech32 encoding would read `bc1p…`, and a template written with a longer push,
-     * such as `OP_0 OP_PUSHDATA1 0x14 <20 bytes>`. Any other script is "Unknown". The signing gate
-     * refuses a transaction with an output that has no address (`OutputAddressRule`).
+     * A script that would pass for an address but has none ([OutputScripts.isLookalike]) is shown as
+     * its bytes, never as the address it resembles. The gate refuses any output with no address.
      */
     fun describeScript(script: ByteVector, chainHash: BlockHash): String =
         OutputScripts.addressOf(script, chainHash)
             ?: if (OutputScripts.isLookalike(script)) "Non-standard script: ${script.toHex()}" else "Unknown"
 
     /**
-     * Strips global xpub entries (keytype 0x01) from PSBT bytes.
-     * This is a workaround for PSBTs with malformed xpub metadata that fail strict validation.
-     * The global xpubs are not required for signing - we use derivation paths from inputs instead.
+     * Drops the global xpub entries (key type 0x01), for PSBTs whose malformed xpub metadata fails
+     * strict reading. Signing doesn't need them: it uses the inputs' derivation paths.
      */
     fun stripGlobalXpubs(psbtBytes: ByteArray): ByteArray? {
         return try {
             // PSBT structure: magic (5) + global section + inputs + outputs
             if (psbtBytes.size < 5) return null
 
-            // Verify magic header: "psbt\xff"
+            // Magic: "psbt\xff"
             if (psbtBytes[0] != 0x70.toByte() ||
                 psbtBytes[1] != 0x73.toByte() ||
                 psbtBytes[2] != 0x62.toByte() ||
@@ -108,17 +86,14 @@ internal object PsbtUtils {
             }
 
             val output = ByteArrayOutputStream()
-            // Write magic header
             output.write(psbtBytes, 0, 5)
 
             var pos = 5
 
-            // Parse global section, excluding xpub entries (keytype 0x01)
             while (pos < psbtBytes.size) {
-                // Read key length
                 val (keyLen, keyLenBytes) = readVarint(psbtBytes, pos)
                 if (keyLen == 0L) {
-                    // End of global section - write separator
+                    // The separator that ends the global map
                     output.write(0x00)
                     pos += keyLenBytes
                     break
@@ -133,7 +108,6 @@ internal object PsbtUtils {
                 val keyFirstByte = psbtBytes[pos]
                 pos += keyLen.toInt()
 
-                // Read value length
                 val (valueLen, valueLenBytes) = readVarint(psbtBytes, pos)
                 pos += valueLenBytes
                 if (valueLen < 0 || valueLen > psbtBytes.size - pos) return null
@@ -141,7 +115,7 @@ internal object PsbtUtils {
                 val valueStart = pos
                 pos += valueLen.toInt()
 
-                // Skip xpub entries (keytype 0x01), keep everything else
+                // Key type 0x01 is PSBT_GLOBAL_XPUB
                 if (keyFirstByte != 0x01.toByte()) {
                     writeVarint(keyLen, output)
                     output.write(psbtBytes, keyStart, keyLen.toInt())
@@ -151,7 +125,6 @@ internal object PsbtUtils {
                 }
             }
 
-            // Copy the rest of the PSBT (inputs and outputs) unchanged
             if (pos < psbtBytes.size) {
                 output.write(psbtBytes, pos, psbtBytes.size - pos)
             }
@@ -162,10 +135,7 @@ internal object PsbtUtils {
         }
     }
 
-    /**
-     * Reads a varint from byte array at given position.
-     * @return Pair of (value, bytesRead)
-     */
+    /** The compact size at [pos], little-endian, as (value, bytes read); (0, 0) when the bytes run out. */
     fun readVarint(bytes: ByteArray, pos: Int): Pair<Long, Int> {
         if (pos >= bytes.size) return Pair(0, 0)
         val first = bytes[pos].toInt() and 0xFF
@@ -196,9 +166,6 @@ internal object PsbtUtils {
         }
     }
 
-    /**
-     * Writes a varint to output stream.
-     */
     fun writeVarint(value: Long, output: ByteArrayOutputStream) {
         when {
             value < 0xFD -> output.write(value.toInt())

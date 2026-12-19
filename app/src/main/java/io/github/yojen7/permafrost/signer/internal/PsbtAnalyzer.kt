@@ -7,16 +7,11 @@ import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.btc.psbt.*
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 
-/**
- * Handles PSBT analysis and details extraction for the review screen.
- */
 internal object PsbtAnalyzer {
 
     /**
-     * Why Permafrost doesn't sign [psbt] because of an input it can't evaluate, or null. Every
-     * input must spend a native segwit (P2WPKH) output named by its witness UTXO: only those can be
-     * sized for the fee rate ([PsbtSizeCalculator]). Another signer's Taproot, multisig, legacy or
-     * nested segwit input is not estimated; the PSBT is refused instead.
+     * Every input must spend a P2WPKH output named by its witness UTXO: only those can be sized for
+     * the fee rate ([PsbtSizeCalculator]). Any other input is not estimated; the PSBT is refused.
      */
     fun unsupportedInputRefusal(psbt: Psbt): String? =
         if (psbt.inputs.all(PsbtSizeCalculator::isNativeSegwit)) null else UNSUPPORTED_INPUT_REFUSAL
@@ -26,7 +21,6 @@ internal object PsbtAnalyzer {
             "spends. Permafrost can size and check only native segwit inputs, so it doesn't sign this " +
             "transaction."
 
-    /** The details of [psbt] for the review to show; null when they can't be worked out. */
     internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {
             val chainHash = BitcoinUtils.getChainHash(isTestnet)
@@ -35,7 +29,6 @@ internal object PsbtAnalyzer {
             val inputs = tx.txIn.mapIndexed { index, txIn ->
                 val input = psbt.inputs.getOrNull(index)
                 PsbtInput(
-                    // The spent script's address, written as for an output (see PsbtUtils.describeScript)
                     address = input?.let { PsbtUtils.getInputScriptPubKey(it) }
                         ?.let { PsbtUtils.describeScript(it, chainHash) } ?: "Unknown",
                     prevTxHash = txIn.outPoint.txid.toString(),
@@ -51,14 +44,12 @@ internal object PsbtAnalyzer {
                 )
             }
 
-            // Summed as the signer sums them, null past 21 million BTC: `sumOf` would wrap, and enough
-            // outputs of up to 21 million BTC each could add up to an ordinary-looking total and fee
+            // Summed as the signer sums them, null past 21 million BTC, where `sumOf` would wrap to an
+            // ordinary-looking total and fee
             val totalInput = TransactionValidity.moneyTotal(inputs.map { it.value })
             val totalOutput = TransactionValidity.moneyTotal(outputs.map { it.value })
-            // What the declared amounts give; null when an input declares none, which would count as 0.
-            // Unverified when a signature could be spent with a different fee (several inputs, one
-            // without its previous transaction): the screen shows it marked as such.
-            // Inputs that all declare 0 (a BIP-322 message PSBT) give a fee of 0, not an unknown one.
+            // Null when an input declares no amount, which would count as 0; inputs that all declare 0
+            // (a BIP-322 message PSBT) give a fee of 0, not an unknown one
             val declaresEveryAmount = psbt.inputs.all { it.witnessUtxo != null || it.nonWitnessUtxo != null }
             val fee = if (psbt.inputs.isNotEmpty() && declaresEveryAmount && totalInput != null && totalOutput != null) {
                 totalInput - totalOutput

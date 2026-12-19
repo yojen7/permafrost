@@ -13,15 +13,13 @@ import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.utils.Either
 
 /**
- * What a single-sig wallet signs: its own coins. A coin of the wallet is paid to one key on its
- * own receive or change branch, `account/0/i` or `account/1/i` below [accountPath], in the
- * single-key script of the wallet's address type ([scriptType]) for that key.
+ * What a single-sig wallet signs: its own coins, each paid to one key at `account/0/i` or
+ * `account/1/i` below [accountPath], in the wallet's script type ([scriptType]).
  *
- * Only an input's BIP-174 `PSBT_IN_BIP32_DERIVATION` entries say which key it needs. Nothing is
- * guessed: there is no sweep of other purposes or accounts for a key the path doesn't derive, and
- * no search of the wallet's addresses for an input that names no key. One seed can hold several
- * wallets (accounts) and be a key of a multisig setup elsewhere, and a transaction names none of
- * them, so a key being the seed's does not make an input the open wallet's.
+ * Only an input's `PSBT_IN_BIP32_DERIVATION` entries (BIP-174) say which key it needs. Nothing is
+ * guessed: no sweep of other purposes or accounts, and no address search for an input that names no
+ * key. One seed can hold several wallets and be a key of a multisig elsewhere, so a key being the
+ * seed's does not make an input the open wallet's.
  */
 class SingleSigSigningScope(
     private val accountPath: KeyPath,
@@ -29,11 +27,7 @@ class SingleSigSigningScope(
 ) {
     private val addressService = AddressService()
 
-    /**
-     * The wallet's account, as `Psbt.verifyOutput` checks an output against it: its account key,
-     * derived from [master] at [accountPath], under the seed's [fingerprint]. The review
-     * ([PsbtOutputClassifier.classify]) and the signing gate ([SigningGate]) both take it from here.
-     */
+    /** The account `Psbt.verifyOutput` checks outputs against; the review and the gate both take it here. */
     internal fun account(master: DeterministicWallet.ExtendedPrivateKey, fingerprint: Long): SingleSigAccount {
         val account = master.derivePrivateKey(accountPath)
         return try {
@@ -44,19 +38,16 @@ class SingleSigSigningScope(
     }
 
     /**
-     * The gap scan of the review ([PsbtOutputClassifier.classify]) and of the signing gate
-     * ([SigningGate]): which of [scripts] are among the first `WalletConstants.SINGLE_SIG_ADDRESS_GAP`
-     * receive and change addresses of [account], in the wallet's script type, compared byte for
-     * byte, in one pass.
+     * The gap scan of the review and the gate: which of [scripts] are, byte for byte, among the first
+     * `WalletConstants.SINGLE_SIG_ADDRESS_GAP` receive and change addresses of [account].
      */
     internal fun place(scripts: Set<ByteVector>, account: SingleSigAccount): Map<ByteVector, AddressCheckResult> =
         addressService.findScripts(scripts, account.accountKey, scriptType)
 
     /**
-     * The key that signs input [inputIndex], or why none may. The input must name exactly one key
-     * under this seed's [fingerprint]; that key's path must be on the wallet's branches and derive,
-     * from [master], the key named; and the input's coin must be paid to that key in the wallet's
-     * script. Which network the path is for is the signing gate's check (`SigningGate`).
+     * The input must name exactly one key of this seed, on the wallet's branches, that [master]
+     * derives there, and its coin must be paid to that key in the wallet's script. The network is
+     * `SigningGate`'s check.
      */
     internal fun signingKey(
         inputIndex: Int,
@@ -99,11 +90,7 @@ class SingleSigSigningScope(
         }
     }
 
-    /**
-     * Whether [keyPath] is `accountPath/branch/index` with branch 0 (receive) or 1 (change) and an
-     * unhardened index, where the wallet keeps its addresses. The index is not bounded: a coin at a
-     * deep index is still the wallet's own.
-     */
+    /** The index is unhardened but not bounded: a coin at a deep index is still the wallet's own. */
     private fun onWalletBranches(keyPath: KeyPath): Boolean {
         val account = accountPath.path
         val path = keyPath.path

@@ -5,13 +5,9 @@ import io.github.yojen7.permafrost.btc.psbt.DataEntry
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 
 /**
- * Permafrost has no silent payments (BIP-352): it neither pays a silent-payment address nor spends
- * a silent payment it received. A PSBT that carries any field BIP-375 or BIP-376 defines is
- * refused whole by the signing gate ([SigningGate]), which the review asks before it offers Sign
- * and the signer again before it signs.
- *
- * bitcoin-kmp keeps these fields in each map's unknown entries, keyed by their type, so this reads
- * the key type of every global, input and output entry it did not otherwise recognize.
+ * Permafrost has no silent payments (BIP-352), so a PSBT with any field BIP-375 or BIP-376 defines is
+ * refused whole. bitcoin-kmp keeps these fields among each map's unknown entries, so this reads the
+ * key type of every global, input and output entry it did not otherwise recognize.
  */
 internal object SilentPaymentFieldGate {
     // BIP-375, global
@@ -40,7 +36,6 @@ internal object SilentPaymentFieldGate {
         "This transaction carries silent-payment data (BIP-375 or BIP-376). Permafrost doesn't " +
             "pay or spend silent payments, so it won't sign it."
 
-    /** [REFUSAL] when [psbt] carries a silent-payment field anywhere; null when it carries none. */
     fun refusal(psbt: Psbt): String? = if (carriesSilentPaymentField(psbt)) REFUSAL else null
 
     fun carriesSilentPaymentField(psbt: Psbt): Boolean =
@@ -51,9 +46,8 @@ internal object SilentPaymentFieldGate {
     private fun DataEntry.hasType(types: Set<Long>): Boolean = keyType(key)?.let { it in types } ?: false
 
     /**
-     * The key type, the compact size that starts a PSBT key (BIP-174), in any of its encodings, so
-     * that a type written in more bytes than it needs is still recognized. Null for an empty key or
-     * one too short for its own length prefix.
+     * The compact size that starts a PSBT key (BIP-174), in any of its encodings, so a type written in
+     * more bytes than it needs is still recognized. Null for an empty key or one too short for its prefix.
      */
     internal fun keyType(key: ByteVector): Long? {
         if (key.size() == 0) return null

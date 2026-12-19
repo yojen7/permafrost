@@ -40,10 +40,7 @@ import io.github.yojen7.permafrost.btc.utils.Either
  */
 internal object SigningGate {
 
-    /**
-     * Why [check] refuses [psbt], for the review to show before Sign is offered; null when the
-     * signer signs every input. The keys [check] derived are wiped: nothing is signed here.
-     */
+    /** For the review: the keys [check] derived are wiped, as nothing is signed here. */
     fun refusal(psbt: Psbt, key: WalletKey, scope: SingleSigSigningScope): SigningRefusal? =
         when (val gate = check(psbt, key, scope)) {
             is Either.Left -> gate.value
@@ -54,15 +51,12 @@ internal object SigningGate {
         }
 
     /**
-     * The key that signs each input of [psbt], in input order, or why the PSBT is not signed.
-     * [key] is the open wallet's key and [scope] what it signs.
-     * [onKey] is given every key derived for an input, for a test to see that it is wiped.
+     * The key that signs each input of [psbt], in input order, or why the PSBT is not signed. [onKey]
+     * sees every key derived, for a test to check that it is wiped.
      *
-     * The master key is used only inside [WalletKey.withMaster], under its holder's wipe lock, so
-     * a wipe can't zero it halfway through a derivation: the seed's fingerprint, every input's key
-     * and the account's public key are derived there, and the master key is not kept. The keys
-     * that come out are this call's own copies. The rest, the scan of the wallet's addresses
-     * included, runs outside the lock.
+     * The master key is used only inside [WalletKey.withMaster], under its holder's wipe lock, so a
+     * wipe can't zero it halfway through a derivation, and it is not kept; the keys that come out are
+     * this call's own copies. The rest, the address scan included, runs outside the lock.
      */
     fun check(
         psbt: Psbt,
@@ -105,11 +99,7 @@ internal object SigningGate {
         }
     }
 
-    /**
-     * What [check] takes from [master] while it holds it: the key that signs each input, each
-     * given to [onKey] as it is made, and the wallet's account for the output checks; or the
-     * refusal of a PSBT for the other network, or of the inputs that are not this wallet's to sign.
-     */
+    /** What [check] takes from [master] while it holds it: each input's key, and the account. */
     private fun derive(
         psbt: Psbt,
         master: DeterministicWallet.ExtendedPrivateKey,
@@ -135,11 +125,9 @@ internal object SigningGate {
             "Its addresses are shown below as testnet addresses (tb1…), which they are not."
 
     /**
-     * [TESTNET_PSBT] or [MAINNET_PSBT] when an input of [psbt] names a key of this seed (its
-     * [fingerprint]) whose path has the other network's coin type: 1' on a mainnet wallet, 0' on a
-     * testnet one. A transaction carries no network tag, so this is what says which network it is
-     * for. A testnet wallet that signed for the same seed's m/84'/0'/… key would hand out a valid
-     * mainnet signature while every address on screen reads tb1….
+     * When an input names a key of this seed with the other network's coin type (1' on mainnet, 0' on
+     * testnet). A transaction carries no network tag: a testnet wallet that signed for the seed's
+     * m/84'/0'/… key would hand out a valid mainnet signature while every address on screen reads tb1….
      */
     internal fun networkRefusal(psbt: Psbt, fingerprint: Long, isTestnet: Boolean): String? {
         val otherCoinType = DeterministicWallet.hardened(if (isTestnet) 0L else 1L)
@@ -154,21 +142,11 @@ internal object SigningGate {
     }
 
     /**
-     * The outputs of [psbt] that stop signing, each with its one reason, in output order.
-     *
-     * First, an output that is not one of the five address types ([OutputAddressRule]): its coins
-     * could be taken by anyone, or lost. That is decided from the script's bytes alone, and it is
-     * the reason given for such an output whatever the PSBT says about it.
-     *
-     * Then, decided as the review flags them ([PsbtOutputClassifier.ownership], with the same
-     * `Psbt.verifyOutput` against the same [account], and the same gap scan): an output whose
-     * derivation entry names this seed's key but which pays no address of this wallet, and one that
-     * pays this wallet at an address index at or past [AddressIndexBound].
-     *
-     * The scan is run, in one pass, only for the outputs whose answer it can change: those whose
-     * entry names a key of this seed that doesn't derive the output. An output with no such entry is
-     * never refused by it (the scan would place it below the address index bound, or not at all), so
-     * it is not scanned; a Sparrow PSBT has no output of the other kind, and so costs no scan here.
+     * One reason per output, in output order. Not one of the five address types ([OutputAddressRule])
+     * comes first, from the script's bytes alone, whatever the PSBT says about it. Then the output is
+     * judged as the review judges it ([PsbtOutputClassifier.ownership]). Only `Mismatch` outputs are
+     * scanned, in one pass: for any other the scan can't change whether it is refused, as it places
+     * outputs only below the address index bound.
      */
     internal fun outputRefusals(psbt: Psbt, account: SingleSigAccount, scope: SingleSigSigningScope): List<OutputSigningRefusal> {
         // The transaction's outputs, the list the review walks, not the PSBT's output maps
@@ -183,7 +161,6 @@ internal object SigningGate {
         }
     }
 
-    /** The key that signs input [index], or why it can't be signed. */
     private fun inputKey(
         index: Int,
         input: Input,
@@ -192,16 +169,13 @@ internal object SigningGate {
         scope: SingleSigSigningScope,
         onKey: (PrivateKey) -> Unit,
     ): Either<InputSigningRefusal, PrivateKey> {
-        // Sparrow never sends a finalized input for this wallet. One carries a signature made
-        // elsewhere, so this wallet can't sign every input of the transaction.
         if (input.isFinalized) return Either.Left(InputSigningRefusal.AlreadyFinalized(index))
-        // Permafrost signs P2WPKH coins only, and none has Taproot data: whatever else the input
-        // says, a PSBT that carries some is malformed or hostile
+        // A P2WPKH coin has no Taproot data: whatever else the input says, a PSBT with some is malformed or hostile
         if (carriesTaprootField(input)) return Either.Left(InputSigningRefusal.TaprootFields(index))
         val key = scope.signingKey(index, input, master, fingerprint)
         if (key is Either.Left) return key
         key.right?.let(onKey)
-        // Permafrost signs a P2WPKH input with SIGHASH_ALL only (the signing policy refuses any other type too)
+        // SIGHASH_ALL only; SignPolicy refuses any other type too
         val sighashType = input.sighashType
         if (sighashType != null && sighashType != SigHash.SIGHASH_ALL) {
             return Either.Left(InputSigningRefusal.SighashNotAllowed(index, sighashType))
@@ -213,15 +187,11 @@ internal object SigningGate {
     internal val TAPROOT_INPUT_TYPES = 0x13L..0x18L
 
     /**
-     * Whether [input] carries any Taproot field (BIP-371). bitcoin-kmp reads three of the six into
-     * properties of [Input], and keeps them on an input that is not finalized and has a witness
-     * UTXO, the only kind that gets this far: PSBT_IN_TAP_KEY_SIG (0x13, `taprootKeySignature`),
-     * PSBT_IN_TAP_BIP32_DERIVATION (0x16, `taprootDerivationPaths`) and PSBT_IN_TAP_INTERNAL_KEY
-     * (0x17, `taprootInternalKey`). The other three, PSBT_IN_TAP_SCRIPT_SIG (0x14),
-     * PSBT_IN_TAP_LEAF_SCRIPT (0x15) and PSBT_IN_TAP_MERKLE_ROOT (0x18), it leaves among the
-     * unknown entries, as it does any of the six whose type is written in more bytes than it needs
-     * (it reads a key's first byte only), so those are found by their key type
-     * ([SilentPaymentFieldGate.keyType], which reads every encoding).
+     * bitcoin-kmp reads 0x13, 0x16 and 0x17 (key signature, derivation, internal key) into properties
+     * of [Input], kept on an unfinalized input with a witness UTXO, the only kind that gets this far.
+     * It leaves 0x14, 0x15 and 0x18 among the unknown entries, as it does any type written in more
+     * bytes than it needs (it reads a key's first byte only), so those are found by key type
+     * ([SilentPaymentFieldGate.keyType] reads every encoding).
      */
     internal fun carriesTaprootField(input: Input): Boolean =
         input.taprootKeySignature != null ||
@@ -229,7 +199,6 @@ internal object SigningGate {
             input.taprootInternalKey != null ||
             input.unknown.any { entry -> SilentPaymentFieldGate.keyType(entry.key)?.let { it in TAPROOT_INPUT_TYPES } ?: false }
 
-    /** True for the three finalized [Input] subtypes: nothing further can or should be signed. */
     private val Input.isFinalized: Boolean
         get() = this is Input.FinalizedInputWithoutUtxo ||
             this is Input.WitnessInput.FinalizedWitnessInput ||

@@ -20,21 +20,12 @@ import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
 
-/**
- * Signs a PSBT for the open wallet: every input, or none ([SigningGate]).
- */
+/** Signs a PSBT for the open wallet: every input, or none ([SigningGate]). */
 internal object PsbtSigner {
 
-    /** What a PSBT that couldn't be read, or a signing attempt that failed, is refused with. */
     const val UNREADABLE = "Couldn't read this PSBT, so nothing was signed."
 
-    /**
-     * Signs every input of the PSBT in [psbt] with the key [SigningGate] finds for it, within
-     * [scope], for the wallet whose key is [walletKey]. See [signParsedPsbt]; [signInput] is its.
-     *
-     * @return the signed PSBT's bytes, or why nothing was signed. A wallet that is gone is
-     *   refused as that, whatever the PSBT is.
-     */
+    /** See [signParsedPsbt]. A wallet that is gone is refused as that, whatever the PSBT is. */
     fun signPsbt(
         psbt: ByteArray,
         walletKey: WalletKey,
@@ -68,25 +59,14 @@ internal object PsbtSigner {
         }
     }
 
-    /**
-     * Why nothing signed for [walletKey] is released, once its wallet is gone or was replaced: a
-     * reload alone doesn't help, as the key that reviewed the PSBT is the one that signs it.
-     */
+    /** Once the wallet is gone or replaced, a reload doesn't help: the key that reviewed the PSBT signs it. */
     private fun closedRefusal(walletKey: WalletKey): SigningRefusal? =
         if (walletKey.isOpen) null else SigningRefusal(WALLET_CHECK_FAILED)
 
     /**
-     * Signs every input of an already-parsed PSBT.
-     *
-     * @param scope Which inputs this session may sign, and with which keys: the open wallet's
-     *   (`Signer.sign`)
-     * @param signInput What makes one input's signature: bitcoin-kmp's `Psbt.sign`. Only a test
-     *   passes another, to hand back a faulty signature.
-     * @return the psbt with every input signed, or why nothing was signed: [SigningGate]'s
-     *   refusal, the signing policy's or bitcoin-kmp's for an input they then declined, or a
-     *   signature that failed its check ([signatureVerifies]). No signature leaves the device
-     *   unless every input has one, every one verifies, and [walletKey] is still open once they
-     *   are made; otherwise every signature made is zeroed.
+     * No signature leaves the device unless every input has one, every one verifies
+     * ([signatureVerifies]), and [walletKey] is still open once they are made; otherwise every
+     * signature made is zeroed. Only a test passes another [signInput], to hand back a faulty one.
      */
     internal fun signParsedPsbt(
         psbt: Psbt,
@@ -100,15 +80,11 @@ internal object PsbtSigner {
             is Either.Left -> return Either.Left(gate.value)
             is Either.Right -> gate.value
         }
-        // bitcoin-kmp's Psbt.sign takes no policy, so the one vaultovich applied inside it is checked
-        // first (SignPolicy): a P2WPKH input paying the key, SIGHASH_ALL, and its previous
-        // transaction. That last refuses a segwit v0 input that lacks PSBT_IN_NON_WITNESS_UTXO:
-        // without the previous transaction the *other* inputs' amounts, and so the fee, cannot be
-        // verified (the BIP-143 fee attack, CVE-2020-14199). That attack needs two or more inputs
-        // and two signing rounds; with a single input the one signature commits to the only amount
-        // there is. Sparrow omits previous transactions for segwit wallets over QR, so demanding
-        // them for single-input spends would refuse every ordinary transaction for no gain. A
-        // multi-input spend must carry them (the gate has checked); Permafrost has no override.
+        // bitcoin-kmp's Psbt.sign takes no policy, so SignPolicy is checked first. Its previous-
+        // transaction check (the BIP-143 fee attack, CVE-2020-14199) needs two or more inputs and two
+        // signing rounds, so a single input is trusted on its witness UTXO: Sparrow omits previous
+        // transactions for segwit wallets over QR, and demanding them would refuse every ordinary
+        // spend for no gain. A multi-input spend must carry them (the gate has checked).
         val producedSignatures = ArrayList<ByteVector>()
         var released = false
         return try {
@@ -154,14 +130,11 @@ internal object PsbtSigner {
     }
 
     /**
-     * Whether input [index] of [signed] carries a signature by [key] that libsecp256k1 verifies
-     * (`secp256k1_ecdsa_verify`, which takes a low-S signature only) for that input of [unsigned],
-     * the PSBT the gate passed: an ECDSA signature in strict DER followed by the SIGHASH_ALL byte,
-     * over the BIP-143 hash of [unsigned]'s transaction for this input, whose script code is the
-     * key's P2PKH script and whose amount is the one [unsigned] declares, against [key]'s public
-     * key. The hash is worked out here again, from the PSBT as it was before signing, so a
-     * signature over any other transaction, amount or sighash type fails. Anything that can't be
-     * checked is a failure.
+     * Whether input [index] of [signed] carries a signature by [key] that libsecp256k1 verifies (low-S
+     * only): strict DER plus the SIGHASH_ALL byte, over the BIP-143 hash for this input (script code
+     * the key's P2PKH script, amount as declared). The hash is recomputed from [unsigned], the PSBT the
+     * gate passed, so a signature over any other transaction, amount or sighash type fails. Anything
+     * that can't be checked is a failure.
      */
     internal fun signatureVerifies(unsigned: Psbt, signed: Psbt, index: Int, key: PrivateKey): Boolean = runCatching {
         val reviewed = unsigned.inputs[index] as? Input.WitnessInput.PartiallySignedWitnessInput ?: return false
