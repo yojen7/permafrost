@@ -5,10 +5,7 @@ import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import io.github.yojen7.permafrost.domain.Wallet
 
-/**
- * Manages memory security for the application.
- * Monitors lifecycle events and memory conditions to wipe sensitive data.
- */
+/** Wipes sensitive data on lifecycle and memory events. */
 class SecureMemoryManager internal constructor() : ComponentCallbacks2 {
 
     private var wallet: Wallet? = null
