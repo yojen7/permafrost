@@ -5,7 +5,7 @@ object WalletConstants {
     /**
      * How many addresses of each branch, receive and change, the app knows: indices 0 to 1999.
      * One bound for everything (`AddressIndexBound`): the gap scan that decides whether an output
-     * pays the wallet (`SingleSigSigningScope.place`) looks at these, the Addresses screen shows no
+     * pays the wallet (`findScripts`) looks at these, the Addresses screen shows no
      * more, and a transaction paying the wallet at a deeper index is refused.
      */
     const val SINGLE_SIG_ADDRESS_GAP = 2000

@@ -44,7 +44,7 @@ class AddressOwnershipByScriptTest {
         addressService.generateAddress(accountKey(path), 0, isChange, isTestnet)!!.address
 
     private fun belongs(address: String, path: String) =
-        addressService.checkAddressBelongsToWallet(address, accountKey(path), scanRange = range)?.belongs == true
+        addressService.checkAddressBelongsToWallet(address, accountKey(path), scanRange = range) != null
 
     private val base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
     private fun swapCase(c: Char) = if (c.isUpperCase()) c.lowercaseChar() else c.uppercaseChar()

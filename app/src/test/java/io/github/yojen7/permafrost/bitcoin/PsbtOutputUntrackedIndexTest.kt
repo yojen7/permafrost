@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.signer.internal.AddressCheckResult
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
@@ -38,12 +37,10 @@ import org.junit.Test
  */
 class PsbtOutputUntrackedIndexTest {
 
-    private val notFound = AddressCheckResult(false, null, null, null)
-
     /** One output, with [verdict], which the scan doesn't find. */
     private fun classifyOne(verdict: OutputOwnership): PsbtOutputOwnership {
         val script = ByteVector(byteArrayOf(0x00, 0x14) + ByteArray(20))
-        return PsbtOutputClassifier.classifyScripts(listOf(script), { verdict }, { asked -> asked.associateWith { notFound } }).single()
+        return PsbtOutputClassifier.classifyScripts(listOf(script), { verdict }, { emptyMap() }).single()
     }
 
     @Test

@@ -9,8 +9,8 @@ import io.github.yojen7.permafrost.signer.WalletConstants
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /**
- * Test code only: whether [address], as text, is one of the wallet's first [scanRange] receive or
- * change addresses. The app asks this of output scripts and never of text
+ * Test code only: where [address], as text, is among the wallet's first [scanRange] receive or
+ * change addresses, or null. The app asks this of output scripts and never of text
  * (`findScripts`); it was the app's own function until nothing but tests called it.
  *
  * Compared as output scripts: [address] is decoded on the wallet's network and its script is
@@ -24,9 +24,7 @@ internal fun AddressService.checkAddressBelongsToWallet(
     isTestnet: Boolean = false,
     scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP,
 ): AddressCheckResult? = try {
-    val script = OutputScripts.scriptOf(address, chainHash(isTestnet))
-    val found = script?.let { findScripts(setOf(it), accountPublicKey, scanRange)[it] }
-    found ?: AddressCheckResult(false, null, null, null)
+    OutputScripts.scriptOf(address, chainHash(isTestnet))?.let { findScripts(setOf(it), accountPublicKey, scanRange)[it] }
 } catch (_: Exception) {
     null
 }

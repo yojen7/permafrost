@@ -36,8 +36,8 @@ import org.junit.Test
  */
 class PsbtOutputClassifierTest {
 
-    private val notFound = AddressCheckResult(false, null, null, null)
-    private fun found(isChange: Boolean) = AddressCheckResult(true, "m/84'/0'/0'/${if (isChange) 1 else 0}/3", 3, isChange)
+    private val notFound: AddressCheckResult? = null
+    private fun found(isChange: Boolean) = AddressCheckResult(3, isChange)
 
     /** An output script; the decision table never looks into it. */
     private fun script(n: Int) = ByteVector(byteArrayOf(0x00, 0x14) + ByteArray(20) { n.toByte() })

@@ -31,13 +31,6 @@ internal class SingleSigSigningScope(private val accountPath: KeyPath) {
     }
 
     /**
-     * The gap scan of the review and the gate: which of [scripts] are, byte for byte, among the first
-     * [WalletConstants.SINGLE_SIG_ADDRESS_GAP] receive and change addresses of [account].
-     */
-    internal fun place(scripts: Set<ByteVector>, account: SingleSigAccount): Map<ByteVector, AddressCheckResult> =
-        findScripts(scripts, account.accountKey)
-
-    /**
      * The input must name exactly one key of this seed, on the wallet's branches, that [master]
      * derives there, and its coin must be paid to that key in the wallet's script. The network is
      * `SigningGate`'s check.
@@ -86,8 +79,9 @@ internal class SingleSigSigningScope(private val accountPath: KeyPath) {
 }
 
 /**
- * Finds each of [scripts] among the output scripts of the wallet's first [scanRange] receive
- * and change addresses, comparing bytes, in one pass that stops once all are found.
+ * The gap scan of the review and the gate: finds each of [scripts] among the output scripts of the
+ * wallet's first [scanRange] receive and change addresses, comparing bytes, in one pass that stops
+ * once all are found.
  *
  * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and
  * none is to come back: the tests' own helper (`checkAddressBelongsToWallet`, in the test
@@ -108,12 +102,7 @@ internal fun findScripts(
                 p2wpkhScript(branch.derivePublicKey(index.toLong()).publicKey)
             }.getOrNull() ?: continue
             if (script in scripts && script !in found) {
-                found[script] = AddressCheckResult(
-                    belongs = true,
-                    derivationPath = "${accountPublicKey.path}/$changeIndex/$index",
-                    index = index,
-                    isChange = changeIndex == 1L
-                )
+                found[script] = AddressCheckResult(index, isChange = changeIndex == 1L)
                 if (found.size == scripts.size) return found
             }
         }
@@ -121,9 +110,5 @@ internal fun findScripts(
     return found
 }
 
-internal data class AddressCheckResult(
-    val belongs: Boolean,
-    val derivationPath: String?,
-    val index: Int?,
-    val isChange: Boolean?
-)
+/** Where the gap scan found a script: at [index] of the change branch, or of the receive branch. */
+internal data class AddressCheckResult(val index: Int, val isChange: Boolean)

@@ -32,7 +32,6 @@ import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -287,7 +286,7 @@ class WitnessProgramOutputTest {
             assertEquals(label, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), ownership)
             assertEquals(label, 11_000L, sending)
             val address = OutputScripts.addressOf(ByteVector(script), mainnet) ?: continue
-            assertNotEquals(label, true, addressService.checkAddressBelongsToWallet(address, account.accountKey, scanRange = 20)?.belongs)
+            assertNull(label, addressService.checkAddressBelongsToWallet(address, account.accountKey, scanRange = 20))
         }
     }
 }
