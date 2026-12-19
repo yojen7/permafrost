@@ -21,6 +21,7 @@ import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.coroutineContext
 
 /**
  * Appended to a refusal for missing previous transactions. Permafrost has no override: the way on
@@ -191,8 +192,14 @@ class ScanPSBTViewModel internal constructor(
         setStage(review.copy(isSigning = true))
         work?.cancel()
         work = scope.launch {
-            val signing = inBackground { sign(review.psbt, review.key) }
-            setStage(outcome(review, signing))
+            var signed: ByteArray? = null
+            try {
+                val signing = inBackground { sign(review.psbt, review.key).also { signed = (it as? Signed.Ok)?.psbt } }
+                setStage(outcome(review, signing))
+            } finally {
+                // However this ends, cancelled included, the signed bytes are kept only on screen
+                if ((_uiState.value.stage as? Stage.Signed)?.psbt !== signed) signed?.fill(0)
+            }
         }
     }
 
@@ -207,7 +214,6 @@ class ScanPSBTViewModel internal constructor(
                     drawQr(signing.psbt, state.density)
                         ?.let { qr -> Stage.Signed(signing.psbt, qr) }
                 }
-                if (shown == null) signing.psbt.fill(0)
                 shown ?: review.copy(error = "Failed to generate QR code")
             }
         }
@@ -262,13 +268,15 @@ class ScanPSBTViewModel internal constructor(
 
     /**
      * Runs [block] off the main thread. An exception becomes null, so its text never reaches the
-     * screen (release builds rename classes, and it means nothing to the user anyway).
+     * screen (release builds rename classes, and it means nothing to the user anyway). Work
+     * cancelled meanwhile goes no further, whatever [block] threw: nothing is shown after it.
      */
     private suspend fun <T> inBackground(block: () -> T): T? = try {
         withContext(Dispatch.background) { block() }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        coroutineContext[Job]?.cancellation()?.let { throw it }
         null
     }
 }

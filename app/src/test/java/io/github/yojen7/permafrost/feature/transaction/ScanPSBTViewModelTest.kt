@@ -27,6 +27,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The Sign PSBT flow's decisions that need no wallet: how it starts, which scans it refuses, how
@@ -108,6 +110,38 @@ class ScanPSBTViewModelTest {
         val signed = viewModel.uiState.value.stage
         assertTrue("$signed", signed is Stage.Signed)
         assertArrayEquals(kat06Signed, (signed as Stage.Signed).psbt)
+    }
+
+    /** A review of kat-06 whose signing [sign] does, once the test lets it go on. */
+    private fun cancelledWhileSigning(sign: () -> Signed): ScanPSBTViewModel {
+        val started = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), signBlockedReason = null)
+        val viewModel = viewModel(review) { _, _ ->
+            started.countDown()
+            goOn.await()
+            sign()
+        }
+        viewModel.sign()
+        assertTrue(started.await(10, TimeUnit.SECONDS))
+        viewModel.scanAgain()
+        goOn.countDown()
+        loop.runUntil { !scope.value.job.hasChildren }
+        return viewModel
+    }
+
+    @Test
+    fun aSigningCancelledMidwayZeroesWhatItSigned() {
+        val signed = kat06Signed.copyOf()
+        val viewModel = cancelledWhileSigning { Signed.Ok(signed) }
+        assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
+        assertTrue(signed.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun nothingIsShownAfterScanningAgainThoughTheWorkThrowsLate() {
+        val viewModel = cancelledWhileSigning { throw IllegalStateException("late") }
+        assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
     }
 
     @Test
