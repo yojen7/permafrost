@@ -22,25 +22,20 @@ Permafrost contains code from bitcoin-kmp, by ACINQ
 app/src/bitcoin-kmp/ on 2026-12-14. yojen7 changed it for Permafrost in 2026:
 declarations the app doesn't use were removed, its packages were renamed to
 io.github.yojen7.permafrost.btc, and parts were rewritten.
-app/src/bitcoin-kmp/ABSORBED.md maps every file to its upstream path, with its
-status (unchanged, pruned or rewritten) and its upstream blob, and each changed
-file says so at its top. bitcoin-kmp is licensed under the Apache License,
+app/src/bitcoin-kmp/ABSORBED.md records what was taken and how it was changed,
+and each changed file says so at its top. bitcoin-kmp is licensed under the Apache License,
 Version 2.0 (Copyright 2014 ACINQ SAS, as upstream's LICENSE file says); its
 text is in LICENSE-APACHE-2.0.txt. Each file that has a copyright and license header
 keeps it. bitcoin-kmp has no NOTICE file.
 bitcoin-kmp's own tests come with it, for Permafrost's test runs only (they
-are in no APK): the reference vectors of its src/commonTest/resources,
-unmodified, in app/src/bitcoin-kmp/commonTest/resources/, and its test
-sources under app/src/test/java/io/github/yojen7/permafrost/btc/, which yojen7
-changed for Permafrost in 2026 (ABSORBED.md, and
-app/src/test/java/io/github/yojen7/permafrost/build/BitcoinKmpTreeTest.kt,
-which checks the map). Among the vectors, as bitcoin-kmp's history and the files
-themselves say: transaction, script, signature-hash, Base58 and key-encoding
-vectors and the Taproot functional test cases from Bitcoin Core (MIT
-License, the Bitcoin Core developers); the BIP-39 word lists and the BIP-341
-vectors from the Bitcoin Improvement Proposals
-repository; and the BIP-39 vectors from Trezor's python-mnemonic (MIT
-License).
+are in no APK): reference vectors of its src/commonTest/resources in
+app/src/bitcoin-kmp/commonTest/resources/, unmodified but for the BIP-39
+vectors, cut to English (ABSORBED.md pins each file), and its test sources
+under app/src/test/java/io/github/yojen7/permafrost/btc/, which yojen7 changed
+for Permafrost in 2026. Among the vectors, as bitcoin-kmp's history and the
+files themselves say: transaction, script, Base58 and key-encoding vectors
+from Bitcoin Core (MIT License, the Bitcoin Core developers), and the BIP-39
+vectors from Trezor's python-mnemonic (MIT License).
 
 The files in
 app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/ hold
