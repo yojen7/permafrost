@@ -32,7 +32,6 @@ internal object VaultCrypto {
     private val SLOT_INFO = "permafrost/slot/v1".toByteArray(Charsets.US_ASCII)
     private val CHECK_INFO = "permafrost/check/v1".toByteArray(Charsets.US_ASCII)
 
-    /** The largest body a payload holds: the payload less its role and length. */
     const val MAX_BODY = VaultFile.PAYLOAD_SIZE - 3
 
     fun slotKey(stretched: ByteArray): ByteArray = KeyDerivation.hkdfSha256(stretched, SLOT_INFO)

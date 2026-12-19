@@ -43,7 +43,6 @@ object KeyDerivation {
      */
     fun isEncodable(chars: CharArray): Boolean = isEncodable(java.nio.CharBuffer.wrap(chars))
 
-    /** The same password rule for text still in a field. */
     fun isEncodable(chars: CharSequence): Boolean {
         var i = 0
         while (i < chars.length) {
@@ -108,10 +107,7 @@ object KeyDerivation {
         return out
     }
 
-    /**
-     * Simplified single-block HKDF-SHA256 (zero-salt extract, one expand round).
-     * Byte-identical to MetroVault's historical SessionKeyManager.hkdfDerive().
-     */
+    /** Single-block HKDF-SHA256 (zero-salt extract, one expand round). */
     fun hkdfSha256(inputKey: ByteArray, info: ByteArray): ByteArray {
         val salt = ByteArray(32) // Zero salt (acceptable: input is already strong)
         val prk = hmacSha256(salt, inputKey)

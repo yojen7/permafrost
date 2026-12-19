@@ -32,7 +32,6 @@ object SystemCredentialPrompt : CredentialPrompt {
     /** Whether a prompt's cancel closure is currently registered (for tests). */
     internal val hasShowing: Boolean get() = endShowing != null
 
-    /** From the activity's onResume. */
     fun attach(activity: Activity) {
         this.activity = activity
     }

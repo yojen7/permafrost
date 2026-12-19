@@ -134,10 +134,6 @@ class Vault(
     // Setup, unlock and password changes, one at a time
     private val gate = VaultGate()
 
-    // ============================================================================================
-    // Status
-    // ============================================================================================
-
     /** Where the app stands, at launch and after every session. */
     @Volatile private var previousStatus: Status = Status.Fresh
 
@@ -154,8 +150,8 @@ class Vault(
         }
         if (synchronized(fileLock) { store.exists() }) return existingStatus()
         // No vault. A key, or any other file, is left over from a setup or wipe cut short, or was
-        // written by a session that had no file (a duress session kept in memory, for a vault set up
-        // before F-139 or a replacement that could not be written): it goes before setup.
+        // written by a session that had no file (a duress session kept in memory, or a replacement
+        // that could not be written): it goes before setup.
         // Holding the gate meanwhile, so no setup can start and make its key in between; while a
         // setup, an unlock or a change holds it, nothing goes
         if (gate.tryLock()) {
@@ -185,7 +181,7 @@ class Vault(
     }
 
     /**
-     * L-6: the key is chosen from a header byte read before the header's tag is checked. With no key
+     * The key is chosen from a header byte read before the header's tag is checked. With no key
      * under the alias it names while another credential key is there, the tag decides: a header that
      * doesn't authenticate was edited (the alias bit flipped, the version set back to 1), and the
      * vault is damaged, not its key lost. A header that does is a key that is gone.
@@ -197,10 +193,6 @@ class Vault(
     internal suspend fun startOverDamaged(): Boolean = gate.withLock {
         sessions.current() == null && existingStatus() == Status.Unsupported(UnsupportedReason.DAMAGED_VAULT) && wipe()
     }
-
-    // ============================================================================================
-    // Setup
-    // ============================================================================================
 
     /**
      * First setup: two new device keys, one credential prompt per password and one extra for the
@@ -330,10 +322,6 @@ class Vault(
         }
     }
 
-    // ============================================================================================
-    // Unlock
-    // ============================================================================================
-
     /**
      * Unlock with [password]: the credential prompt, then one device key operation and a trial of all
      * three slots. [generation] is [Sessions.generation] read when the user acted: if the app is locked
@@ -356,7 +344,7 @@ class Vault(
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
         val state = storageAttempt { commits.selectKey(); deviceKey.state() }.getOrElse { return UnlockResult.Failed }
-        // An edited alias byte reads as a damaged vault, which the status then shows (L-6)
+        // An edited alias byte reads as a damaged vault, which the status then shows
         if (state != DeviceKey.State.PRESENT)
             return if (storageAttempt { editedAlias() }.getOrDefault(true)) UnlockResult.Failed else UnlockResult.KeyLost
         val header = commits.current() ?: return UnlockResult.Failed
@@ -501,7 +489,7 @@ class Vault(
         }
 
         // A renamed but unsynced file must not survive alongside an in-memory fallback. Each step
-        // is tried even when one before it failed (L-2): a marker that can't be made or synced
+        // is tried even when one before it failed: a marker that can't be made or synced
         // still lets the keys and the file go. The marker stays unless every step worked, so a
         // restart finishes the cleanup before using any file.
         val marked = storageAttempt { store.beginWipe() }.isSuccess
@@ -517,10 +505,6 @@ class Vault(
         val session = Open(index, slotKey, checkTag, role, body.copyOf(), file.salt, file.iterations)
         return if (sessions.open(session, generation)) UnlockResult.Opened(session) else UnlockResult.Interrupted
     }
-
-    // ============================================================================================
-    // Wipe
-    // ============================================================================================
 
     /**
      * Destroys everything, each step tried even when one before it failed: the device key first,
@@ -586,10 +570,6 @@ class Vault(
         lost && wipe()
     }
 
-    // ============================================================================================
-    // Shared steps
-    // ============================================================================================
-
     private fun wipeResult() = if (wipe()) UnlockResult.Wiped else UnlockResult.Failed
 
     /** Session writes take fileLock but can run during a prompt or key operation. Keep their slots. */
@@ -605,13 +585,9 @@ class Vault(
         DeviceKey.Unavailable.NO_SCREEN_LOCK -> UnsupportedReason.NO_SCREEN_LOCK
     }
 
-    // ============================================================================================
-    // The session
-    // ============================================================================================
-
     /**
-     * An open vault. [index] is its slot, or -1 for a duress session kept in memory (a vault set up
-     * before F-139, or a replacement that could not be written), which has no file behind it and
+     * An open vault. [index] is its slot, or -1 for a duress session kept in memory (a replacement
+     * that could not be written), which has no file behind it and
      * keeps everything in RAM; a replacement that was written is an ordinary main session. [role]
      * stays in here: [VaultSession] has no way to it.
      */

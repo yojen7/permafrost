@@ -12,14 +12,8 @@ import android.hardware.biometrics.BiometricPrompt
  * stretched = Operation.finish(pre)      (one operation, one credential prompt)
  * ```
  *
- * This interface is the only way to the key, and it is the whole of the StrongBox step: an
- * implementation decides what [Operation.finish] does with its 32 bytes. [StrongBoxDeviceKey] is an
- * HMAC-SHA256 key in StrongBox. The design's variant W (an AES-256-GCM key that unwraps a device
- * secret once per operation, then HMAC in software) would be another implementation of this
- * interface and change nothing else.
- *
- * Release builds hold one implementation, [StrongBoxDeviceKey], chosen by `DeviceKeyFactory` in the
- * release source set. Debug builds add one for the emulator, which has no StrongBox.
+ * This interface is the only way to the key: an implementation decides what [Operation.finish]
+ * does with its 32 bytes ([StrongBoxDeviceKey]: HMAC-SHA256 in StrongBox).
  */
 interface DeviceKey {
 
@@ -56,7 +50,7 @@ interface DeviceKey {
     /**
      * Whether a credential key other than the selected one is there: the other alias of a pair, or
      * any pair key when a legacy key is selected, or a legacy key when a pair key is. Lets a header
-     * byte that names a missing key be told from a lost key (L-6).
+     * byte that names a missing key be told from a lost key.
      */
     fun otherKeyPresent(): Boolean = false
 

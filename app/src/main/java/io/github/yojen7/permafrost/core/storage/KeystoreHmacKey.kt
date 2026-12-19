@@ -127,7 +127,6 @@ internal object KeystoreHmacKey {
     }
 
     fun begin(active: Int? = null): DeviceKey.Operation {
-        // No key under the alias: gone
         val key = try {
             val ks = keyStore()
             ks.getKey(active?.let { PAIR[it] } ?: if (ks.containsAlias(ALIAS)) ALIAS else LEGACY, null) as? SecretKey
