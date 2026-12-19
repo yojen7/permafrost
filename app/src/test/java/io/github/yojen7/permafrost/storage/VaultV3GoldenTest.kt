@@ -24,7 +24,8 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Golden vector of the v3 vault file (version byte 0x03), as setup wrote it before the stand-in was
  * sealed at setup: 100 bytes of key material for a replacement vault, made under a spare credential
- * key, in the duress slot. Such a vault still opens, its duress slot as an empty vault.
+ * key, in the duress slot. Such a vault still opens; its duress slot holds a record that doesn't
+ * read, as a damaged wallet.
  *
  * `storage/vault-golden-v3-03.bin` was recorded by an independent implementation of the format
  * (Python: hashlib's PBKDF2 and HMAC, the `cryptography` package's AES-GCM), from fixed inputs
@@ -142,9 +143,9 @@ class VaultV3GoldenTest {
         })
     }
 
-    /** A vault set up before the stand-in was sealed at setup: no migration, its material is an empty vault. */
+    /** A vault set up before the stand-in was sealed at setup: no migration, its material is a record that doesn't read. */
     @Test
-    fun `a vault opens the golden v3 file, and its duress slot as an empty vault that destroys the others`(): Unit = runBlocking {
+    fun `a vault opens the golden v3 file, and its duress slot as a damaged wallet that destroys the others`(): Unit = runBlocking {
         val dir = tmp.newFolder()
         val store = VaultStore(File(dir, "vault"))
         File(dir, "vault").writeBytes(golden())
@@ -168,8 +169,9 @@ class VaultV3GoldenTest {
         val keys = key.aliasSet
         val duress = (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session
         assertEquals(1, prompt.shown)
-        assertFalse(duress.hasWallet())
+        assertTrue("a wallet that doesn't read", duress.hasWallet())
         assertNull(duress.metadata())
+        assertNull(duress.entropy())
         val written = checkNotNull(VaultFile.decode(File(dir, "vault").readBytes(), key))
         assertArrayEquals(SALT, written.salt)
         assertEquals(0, written.failures)
@@ -179,6 +181,8 @@ class VaultV3GoldenTest {
             assertTrue(pw, (0 until VaultFile.SLOTS).none { VaultCrypto.open(slotKey(KEY, pw, SALT), written.aad(it), written.slot(it)) != null })
         }
         assertEquals("the keys stay", keys, key.aliasSet)
+        assertFalse("not over the damaged record", duress.saveWallet(wallet("new")))
+        assertTrue(duress.deleteWallet())
         assertTrue(duress.saveWallet(wallet("new")))
         vault.sessions.close()
         assertEquals("new", (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session.metadata()!!.name)

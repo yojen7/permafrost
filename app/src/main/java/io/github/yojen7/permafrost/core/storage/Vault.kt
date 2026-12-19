@@ -373,8 +373,7 @@ class Vault(
                 Role.MAIN -> updateFailures(file, 0) != null
             }
             if (!written) return UnlockResult.Failed
-            val body = if (role == Role.DURESS) Duress.body(bodies[slot]!!) else bodies[slot]!!
-            return openSession(slot, role, slotKey, checkTag, body, file, generation).also { handedOver = true }
+            return openSession(slot, role, slotKey, checkTag, bodies[slot]!!, file, generation).also { handedOver = true }
         } finally {
             bodies.forEach { it?.fill(0) }
             if (!handedOver) {
