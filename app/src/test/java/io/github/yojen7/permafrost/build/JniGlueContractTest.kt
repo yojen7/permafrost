@@ -24,11 +24,7 @@ class JniGlueContractTest {
         assertTrue(callback, callback.lines().any { it.trim() == "abort();" })
         assertFalse(callback, callback.contains("return"))
 
-        val copy = between(
-            c,
-            "static inline jbyteArray copy_bytes_to_java",
-            "Class:     io_github_yojen7_permafrost_secp256k1_Secp256k1CFunctions",
-        )
+        val copy = between(c, "static inline jbyteArray copy_bytes_to_java", "JNIEXPORT")
         assertTrue(copy, copy.contains("if (dest == NULL)"))
         assertTrue(copy, copy.contains("return NULL;"))
         assertFalse(copy, copy.contains("CHECKRESULT("))
