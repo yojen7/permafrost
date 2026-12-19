@@ -169,21 +169,4 @@ public object Base58Check {
         require(checksum.contentEquals(checksum(versionAndHash))) { "invalid Base58Check data $encoded" }
         return Pair(versionAndHash[0], versionAndHash.drop(1).toByteArray())
     }
-
-    /** Returns (prefix, data) for an integer prefix. @throws IllegalArgumentException if the checksum does not verify. */
-    @JvmStatic
-    public fun decodeWithIntPrefix(encoded: String): Pair<Int, ByteArray> {
-        val (prefix, data) = decodeWithPrefixLen(encoded, 4)
-        return Pair(Pack.int32BE(prefix), data)
-    }
-
-    /** Returns (prefix, data) for a multi-byte prefix. @throws IllegalArgumentException if the checksum does not verify. */
-    @JvmStatic
-    public fun decodeWithPrefixLen(encoded: String, prefixLen: Int): Pair<ByteArray, ByteArray> {
-        val raw = Base58.decode(encoded)
-        val versionAndHash = raw.dropLast(4).toByteArray()
-        val checksum = raw.takeLast(4).toByteArray()
-        require(checksum.contentEquals(checksum(versionAndHash))) { "invalid Base58Check data $encoded" }
-        return Pair(versionAndHash.take(prefixLen).toByteArray(), versionAndHash.drop(prefixLen).toByteArray())
-    }
 }

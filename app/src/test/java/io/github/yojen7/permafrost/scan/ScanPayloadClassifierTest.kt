@@ -32,6 +32,8 @@ import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.byteVector
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.zpub
+import io.github.yojen7.permafrost.btc.decodeWithIntPrefix
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

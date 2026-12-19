@@ -208,30 +208,6 @@ public object DeterministicWallet {
         public companion object {
             internal fun fromOwned(secret: ByteArray, chain: ByteArray, depth: Int, path: KeyPath, parent: Long): ExtendedPrivateKey =
                 ExtendedPrivateKey(secret, chain, depth, path, parent, Unit)
-
-            @JvmStatic
-            public fun decode(input: String, parentPath: KeyPath = KeyPath.empty): Pair<Int, ExtendedPrivateKey> {
-                val (prefix, bin) = Base58Check.decodeWithIntPrefix(input)
-                val secretKeyBytes = ByteArray(32)
-                val chaincode = ByteArray(32)
-                return try {
-                    require(prefix == xprv || prefix == yprv || prefix == zprv || prefix == tprv || prefix == uprv || prefix == vprv) { "invalid prefix" }
-                    // Serialized extended keys are 78 bytes long, including the 4 bytes prefix.
-                    require(bin.size == 74) { "invalid extended key length" }
-                    val bis = ByteArrayInput(bin)
-                    val depth = bis.read()
-                    val parent = Pack.int32BE(bis).toLong() and 0xffffffff
-                    val childNumber = Pack.int32BE(bis).toLong() and 0xffffffff
-                    bis.read(chaincode, 0)
-                    require(bis.read() == 0)
-                    bis.read(secretKeyBytes, 0)
-                    Pair(prefix, ExtendedPrivateKey(secretKeyBytes.byteVector32(), chaincode.byteVector32(), depth, parentPath.derive(childNumber), parent))
-                } finally {
-                    bin.fill(0)
-                    secretKeyBytes.fill(0)
-                    chaincode.fill(0)
-                }
-            }
         }
     }
 
@@ -311,24 +287,7 @@ public object DeterministicWallet {
             out.write(publickeybytes.toByteArray())
         }
 
-        public companion object {
-            @JvmStatic
-            public fun decode(input: String, parentPath: KeyPath = KeyPath.empty): Pair<Int, ExtendedPublicKey> {
-                val (prefix, bin) = Base58Check.decodeWithIntPrefix(input)
-                require(prefix == xpub || prefix == ypub || prefix == zpub || prefix == tpub || prefix == upub || prefix == vpub) { "invalid prefix" }
-                // Serialized extended keys are 78 bytes long, including the 4 bytes prefix.
-                require(bin.size == 74) { "invalid extended key length" }
-                val bis = ByteArrayInput(bin)
-                val depth = bis.read()
-                val parent = Pack.int32BE(bis).toLong() and 0xffffffff
-                val childNumber = Pack.int32BE(bis).toLong() and 0xffffffff
-                val chaincode = ByteArray(32)
-                bis.read(chaincode, 0)
-                val publicKeyBytes = ByteArray(33)
-                bis.read(publicKeyBytes, 0)
-                return Pair(prefix, ExtendedPublicKey(publicKeyBytes.byteVector(), chaincode.byteVector32(), depth, parentPath.derive(childNumber), parent))
-            }
-        }
+        public companion object
     }
 
     internal data class MasterDerivationBuffers(
@@ -372,30 +331,10 @@ public object DeterministicWallet {
             bytes.fill(0)
         }
     }
-    
-    // p2pkh mainnet
-    public const val xprv: Int = 0x0488ade4
+
+    // p2pkh version bytes: mainnet, testnet
     public const val xpub: Int = 0x0488b21e
-
-    // p2sh-of-p2wpkh mainnet
-    public const val yprv: Int = 0x049d7878
-    public const val ypub: Int = 0x049d7cb2
-
-    // p2wpkh mainnet
-    public const val zprv: Int = 0x04b2430c
-    public const val zpub: Int = 0x04b24746
-
-    // p2pkh testnet
-    public const val tprv: Int = 0x04358394
     public const val tpub: Int = 0x043587cf
-
-    // p2sh-of-p2wpkh testnet
-    public const val uprv: Int = 0x044a4e28
-    public const val upub: Int = 0x044a5262
-
-    // p2wpkh testnet
-    public const val vprv: Int = 0x045f18bc
-    public const val vpub: Int = 0x045f1cf6
 }
 
 public data class KeyPath(@JvmField val path: List<Long>) {

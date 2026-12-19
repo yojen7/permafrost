@@ -10,6 +10,7 @@ import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.encode
+import io.github.yojen7.permafrost.btc.xprv
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -202,7 +203,7 @@ class MasterKeyTest {
             ),
             extendedPrivateKey to listOf(
                 Expected("PrivateKey", 1, "privateKey getter transfers an independent key to its caller"),
-                Expected("ExtendedPrivateKey", 2, "fromOwned/decode results own their arrays; decode inputs wiped in finally"),
+                Expected("ExtendedPrivateKey", 1, "the fromOwned result owns its arrays"),
                 Expected("privateKey property", 1, "publicKey cache wipes its temporary in finally"),
                 Expected("derivePrivateKey", 6, "returned child owner; derivation buffers and intermediates wiped"),
                 Expected("generate", 2, "ByteArray forwarding transfers ownership; ByteVector seed copy wiped in finally"),
