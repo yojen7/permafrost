@@ -101,13 +101,6 @@ class PsbtSignerSignatureCheckTest {
     }
 
     @Test
-    fun kat06StillSignsWithTheKitsSignature() {
-        val signed = (Kat06.sign(Kat06.psbt) as Either.Right).value
-        assertEquals(mapOf(Kat06.key(0, 0) to kat06Signature), signed.inputs[0].partialSigs)
-        assertEquals(KatKit.case("kat-06").signedPsbt, Kat06.write(signed))
-    }
-
-    @Test
     fun theKitsSignatureVerifiesAndASignerThatSpoilsNothingSigns() {
         val signed = (signKat06(faultySigner { signature, _, _, _ -> signature }) as Either.Right).value
         assertEquals(mapOf(Kat06.key(0, 0) to kat06Signature), signed.inputs[0].partialSigs)
