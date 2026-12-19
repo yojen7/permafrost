@@ -17,9 +17,6 @@ public interface Secp256k1 {
      */
     public fun sign(message: ByteArray, privkey: ByteArray, ndata: ByteArray? = null): ByteArray
 
-    /** Converts to lower-S form (a bitcoin standardness rule). Returns the signature and true if the input was not normalized. */
-    public fun signatureNormalize(sig: ByteArray): Pair<ByteArray, Boolean>
-
     public fun secKeyVerify(privkey: ByteArray): Boolean
 
     /** Returns the uncompressed public key (65 bytes). */

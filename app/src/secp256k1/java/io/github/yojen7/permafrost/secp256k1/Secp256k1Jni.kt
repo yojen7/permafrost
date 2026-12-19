@@ -24,13 +24,6 @@ public object Secp256k1Jni : Secp256k1 {
         }
     }
 
-    override fun signatureNormalize(sig: ByteArray): Pair<ByteArray, Boolean> {
-        require(sig.size == 64) { "signature must be 64 bytes" }
-        val sigout = ByteArray(64)
-        val result = Secp256k1CFunctions.secp256k1_ecdsa_signature_normalize(Secp256k1Context.getContext(), sig, sigout)
-        return Pair(sigout, result == 1)
-    }
-
     override fun secKeyVerify(privkey: ByteArray): Boolean {
         if (privkey.size != 32) return false
         return Secp256k1CFunctions.secp256k1_ec_seckey_verify(Secp256k1Context.getContext(), privkey) == 1
