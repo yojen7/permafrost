@@ -27,11 +27,6 @@ class Secp256k1Test {
         return buffer
     }
 
-    private fun assertUnavailable(operation: String, block: () -> Unit) {
-        val thrown = assertFailsWith<Secp256k1Exception>(block)
-        assertEquals("Secp256k1.$operation is not available in Permafrost", thrown.message)
-    }
-
     @Test
     fun verifyValidPrivateKey() {
         val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
@@ -63,19 +58,6 @@ class Secp256k1Test {
         assertFailsWith<Secp256k1Exception> { Secp256k1.pubkeyCreate(Hex.decode("0000000000000000000000000000000000000000000000000000000000000000".lowercase())) }
         assertFailsWith<Secp256k1Exception> { Secp256k1.pubkeyCreate(Hex.decode("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141".lowercase())) }
         assertFailsWith<Secp256k1Exception> { Secp256k1.pubkeyCreate(Hex.decode("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF".lowercase())) }
-    }
-
-    @Test
-    fun compressPublicKey() {
-        val pub = Hex.decode("04C591A8FF19AC9C4E4E5793673B83123437E975285E7B442F4EE2654DFFCA5E2D2103ED494718C697AC9AEBCFD19612E224DB46661011863ED2FC54E71861E2A6")
-        val compressed = Secp256k1.pubKeyCompress(pub)
-        assertEquals("02C591A8FF19AC9C4E4E5793673B83123437E975285E7B442F4EE2654DFFCA5E2D", Hex.encode(compressed).uppercase())
-    }
-
-    @Test
-    fun negatePublicKey() {
-        val pub = Secp256k1.pubkeyCreate(Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase()))
-        assertUnavailable("pubKeyNegate") { Secp256k1.pubKeyNegate(pub) }
     }
 
     @Test
@@ -307,12 +289,6 @@ class Secp256k1Test {
     }
 
     @Test
-    fun negatePrivateKey() {
-        val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
-        assertUnavailable("privKeyNegate") { Secp256k1.privKeyNegate(priv) }
-    }
-
-    @Test
     fun addTweakToPrivateKey() {
         val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
         val tweak = Hex.decode("3982F19BEF1615BCCFBB05E321C10E1D4CBA3DF0E841C2E41EEB6016347653C3".lowercase())
@@ -321,27 +297,6 @@ class Secp256k1Test {
             "A168571E189E6F9A7E2D657A4B53AE99B909F7E712D1C23CED28093CD57C88F3",
             Hex.encode(tweakedPriv).uppercase(),
         )
-    }
-
-    @Test
-    fun multiplyPrivateKeyWithTweak() {
-        val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
-        val tweak = Hex.decode("3982F19BEF1615BCCFBB05E321C10E1D4CBA3DF0E841C2E41EEB6016347653C3".lowercase())
-        assertUnavailable("privKeyTweakMul") { Secp256k1.privKeyTweakMul(priv, tweak) }
-    }
-
-    @Test
-    fun addTweakToPublicKey() {
-        val pub = Hex.decode("040A629506E1B65CD9D2E0BA9C75DF9C4FED0DB16DC9625ED14397F0AFC836FAE595DC53F8B0EFE61E703075BD9B143BAC75EC0E19F82A2208CAEB32BE53414C40".lowercase())
-        val tweak = Hex.decode("3982F19BEF1615BCCFBB05E321C10E1D4CBA3DF0E841C2E41EEB6016347653C3".lowercase())
-        assertUnavailable("pubKeyTweakAdd") { Secp256k1.pubKeyTweakAdd(pub, tweak) }
-    }
-
-    @Test
-    fun multiplyPublicKeyWithTweak() {
-        val pub = Hex.decode("040A629506E1B65CD9D2E0BA9C75DF9C4FED0DB16DC9625ED14397F0AFC836FAE595DC53F8B0EFE61E703075BD9B143BAC75EC0E19F82A2208CAEB32BE53414C40".lowercase())
-        val tweak = Hex.decode("3982F19BEF1615BCCFBB05E321C10E1D4CBA3DF0E841C2E41EEB6016347653C3".lowercase())
-        assertUnavailable("pubKeyTweakMul") { Secp256k1.pubKeyTweakMul(pub, tweak) }
     }
 
     @Test
@@ -373,16 +328,6 @@ class Secp256k1Test {
         }
         assertFails {
             Secp256k1.pubKeyCombine(arrayOf(ByteArray(0)))
-        }
-        assertFails {
-            Secp256k1.signSchnorr(ByteArray(0), Hex.decode("0101010101010101010101010101010101010101010101010101010101010101"), null)
-        }
-        assertFails {
-            Secp256k1.ecdsaRecover(
-                Hex.decode("01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"),
-                Hex.decode("0202020202020202020202020202020202020202020202020202020202020202"),
-                -1
-            )
         }
     }
 

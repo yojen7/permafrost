@@ -26,18 +26,6 @@ public class Secp256k1CFunctions {
     public static final int SECP256K1_EC_COMPRESSED = (SECP256K1_FLAGS_TYPE_COMPRESSION | SECP256K1_FLAGS_BIT_COMPRESSION);
     public static final int SECP256K1_EC_UNCOMPRESSED = (SECP256K1_FLAGS_TYPE_COMPRESSION);
 
-    /** Two elliptic curve points. */
-    public static final int SECP256K1_MUSIG_PUBLIC_NONCE_SIZE = 66;
-
-    /** Two scalars, but treat as an opaque blob. */
-    public static final int SECP256K1_MUSIG_SECRET_NONCE_SIZE = 132;
-
-    /** Key aggregation cache: opaque, must not be interpreted. */
-    public static final int SECP256K1_MUSIG_KEYAGG_CACHE_SIZE = 197;
-
-    /** Signing session data: opaque, must not be interpreted. */
-    public static final int SECP256K1_MUSIG_SESSION_SIZE = 133;
-
     public static native long secp256k1_context_create(int flags);
 
     public static native void secp256k1_context_destroy(long ctx);

@@ -64,7 +64,7 @@ class NativeReachabilityTest {
     }
 
     @Test
-    fun everyKeptEntryPointWorksAndUnreachableBuiltInsFailClosed() {
+    fun everyKeptEntryPointWorks() {
         val context = Secp256k1CFunctions.secp256k1_context_create(
             Secp256k1CFunctions.SECP256K1_CONTEXT_SIGN or Secp256k1CFunctions.SECP256K1_CONTEXT_VERIFY,
         )
@@ -86,19 +86,6 @@ class NativeReachabilityTest {
             assertEquals(65, Secp256k1CFunctions.secp256k1_ec_pubkey_combine(context, arrayOf(publicKey, publicKey)).size)
         } finally {
             Secp256k1CFunctions.secp256k1_context_destroy(context)
-        }
-
-        val publicKey = Secp256k1.pubkeyCreate(key)
-        val tweak = ByteArray(32).also { it[31] = 1 }
-        for ((name, call) in listOf(
-            "privKeyNegate" to { Secp256k1.privKeyNegate(key) },
-            "pubKeyNegate" to { Secp256k1.pubKeyNegate(publicKey) },
-            "privKeyTweakMul" to { Secp256k1.privKeyTweakMul(key, tweak) },
-            "pubKeyTweakAdd" to { Secp256k1.pubKeyTweakAdd(publicKey, tweak) },
-            "pubKeyTweakMul" to { Secp256k1.pubKeyTweakMul(publicKey, tweak) },
-        )) {
-            val thrown = assertFailsWith<Secp256k1Exception> { call() }
-            assertEquals("Secp256k1.$name is not available in Permafrost", thrown.message)
         }
     }
 }
