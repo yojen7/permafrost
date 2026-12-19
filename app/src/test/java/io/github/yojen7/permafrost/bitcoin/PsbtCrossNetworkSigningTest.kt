@@ -18,7 +18,6 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.ScriptElt
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -80,13 +79,13 @@ class PsbtCrossNetworkSigningTest {
     }
 
     private fun sign(psbt: Psbt, accountPath: String, isTestnet: Boolean) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(KeyPath(accountPath), ScriptType.P2WPKH),
+        psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(KeyPath(accountPath)),
     )
 
-    private fun signatureCount(psbt: Psbt, accountPath: String, scriptType: ScriptType, isTestnet: Boolean): Int {
+    private fun signatureCount(psbt: Psbt, accountPath: String, isTestnet: Boolean): Int {
         val path = KeyPath(accountPath)
         val result = PsbtSigner.signParsedPsbt(
-            psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(path, scriptType),
+            psbt, walletKey(master, isTestnet), scope = SingleSigSigningScope(path),
         )
         return when (result) {
             is Either.Left -> 0
@@ -100,7 +99,7 @@ class PsbtCrossNetworkSigningTest {
     fun testnetWalletDoesNotSignForTheSameSeedsMainnetKey() {
         // The input is a real mainnet coin; the testnet review screen shows its address as tb1…
         val psbt = p2wpkhSpend("m/84'/0'/0'/0/0")
-        assertEquals(0, signatureCount(psbt, "m/84'/1'/0'", ScriptType.P2WPKH, isTestnet = true))
+        assertEquals(0, signatureCount(psbt, "m/84'/1'/0'", isTestnet = true))
         assertEquals(Either.Left(SigningRefusal(SigningGate.MAINNET_PSBT)), sign(psbt, "m/84'/1'/0'", isTestnet = true))
     }
 
@@ -108,7 +107,7 @@ class PsbtCrossNetworkSigningTest {
     fun mainnetWalletDoesNotSignForTheSameSeedsTestnetKey() {
         // The review screen shows the testnet PSBT's addresses as bc1…; the refusal says why
         val psbt = p2wpkhSpend("m/84'/1'/0'/0/0")
-        assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
+        assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", isTestnet = false))
         assertEquals(Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(psbt, "m/84'/0'/0'", isTestnet = false))
         assertTrue(SigningGate.TESTNET_PSBT.startsWith("This transaction is for testnet"))
     }
@@ -131,8 +130,8 @@ class PsbtCrossNetworkSigningTest {
 
     @Test
     fun eachWalletStillSignsForItsOwnNetwork() {
-        assertEquals(1, signatureCount(p2wpkhSpend("m/84'/0'/0'/0/0"), "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
-        assertEquals(1, signatureCount(p2wpkhSpend("m/84'/1'/0'/0/0"), "m/84'/1'/0'", ScriptType.P2WPKH, isTestnet = true))
+        assertEquals(1, signatureCount(p2wpkhSpend("m/84'/0'/0'/0/0"), "m/84'/0'/0'", isTestnet = false))
+        assertEquals(1, signatureCount(p2wpkhSpend("m/84'/1'/0'/0/0"), "m/84'/1'/0'", isTestnet = true))
     }
 
     @Test
@@ -141,7 +140,7 @@ class PsbtCrossNetworkSigningTest {
         // not derive the declared key, and no sweep looks for it elsewhere (P1). It names the
         // other network, so that is the refusal.
         val psbt = p2wpkhSpend(keyPath = "m/84'/0'/0'/0/3", declaredPath = "m/84'/1'/0'/0/3")
-        assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", ScriptType.P2WPKH, isTestnet = false))
+        assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", isTestnet = false))
         assertEquals(Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(psbt, "m/84'/0'/0'", isTestnet = false))
     }
 }

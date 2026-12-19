@@ -5,7 +5,6 @@ import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -93,7 +92,7 @@ class PsbtOutputUntrackedIndexTest {
             outputs.map { (_, claims) -> Output.WitnessOutput(null, null, claims, null, emptyMap(), emptyList()) }
         )
 
-        val result = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath, ScriptType.P2WPKH))!!
+        val result = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
 
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }

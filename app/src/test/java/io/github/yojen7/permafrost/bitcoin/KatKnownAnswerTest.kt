@@ -14,7 +14,6 @@ import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.psbt.Psbt
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -75,12 +74,12 @@ class KatKnownAnswerTest {
             for ((network, isTestnet) in listOf(wallet.mainnet to false, wallet.testnet to true)) {
                 val account = master.derivePrivateKey(KeyPath(network.accountPath)).extendedPublicKey
                 val descriptor = KeyEncodingService().getWalletDescriptor(
-                    BitcoinUtils.computeFingerprintHex(master.publicKey), network.accountPath, account, ScriptType.P2WPKH, isTestnet
+                    BitcoinUtils.computeFingerprintHex(master.publicKey), network.accountPath, account, isTestnet
                 )
                 assertEquals("${wallet.id} ${network.accountPath}", network.descriptor, descriptor)
                 for ((name, expected) in network.addresses) {
                     val isChange = name.startsWith("change")
-                    val address = AddressService().generateAddress(account, name.last().digitToInt(), isChange, ScriptType.P2WPKH, isTestnet)!!
+                    val address = AddressService().generateAddress(account, name.last().digitToInt(), isChange, isTestnet)!!
                     assertEquals("${wallet.id} $name", expected.address, address.address)
                     assertEquals("${wallet.id} $name", expected.path, address.derivationPath)
                     assertEquals("${wallet.id} $name", expected.pubkey, address.publicKey)

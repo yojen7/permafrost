@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
@@ -21,12 +20,11 @@ import io.github.yojen7.permafrost.btc.DeterministicWallet
 internal fun AddressService.checkAddressBelongsToWallet(
     address: String,
     accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-    scriptType: ScriptType,
     isTestnet: Boolean = false,
     scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP,
 ): AddressCheckResult? = try {
     val script = OutputScripts.scriptOf(address, BitcoinUtils.getChainHash(isTestnet))
-    val found = script?.let { findScripts(setOf(it), accountPublicKey, scriptType, scanRange)[it] }
+    val found = script?.let { findScripts(setOf(it), accountPublicKey, scanRange)[it] }
     found ?: AddressCheckResult(false, null, null, null)
 } catch (_: Exception) {
     null

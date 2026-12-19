@@ -24,7 +24,6 @@ import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.ScriptElt
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -98,7 +97,7 @@ class MessageSigningShapeTest {
     private fun toSpend(text: String = message) = Bip322Fixture.toSpend(ByteVector(Script.write(Script.pay2wpkh(receiveKey.first))), text)
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath),
     )
 
     /** What bitcoin-kmp itself makes of input 0 of [psbt], signed with the wallet's receive key. */

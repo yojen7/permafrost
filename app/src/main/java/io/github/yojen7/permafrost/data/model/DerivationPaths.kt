@@ -1,7 +1,5 @@
 package io.github.yojen7.permafrost.data.model
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-
 /**
  * Permafrost's one account type: BIP-84 native segwit, `m/84'/coin'/account'`, with coin type 0'
  * on mainnet and 1' on testnet.
@@ -39,10 +37,9 @@ object DerivationPaths {
     /** The account-0 path on [testnet] or mainnet, for the import wizard's testnet toggle. */
     fun forNetwork(testnet: Boolean): String = nativeSegwit(0, testnet)
 
-    /** The script type of a derivation path: P2WPKH, the only one Permafrost makes. */
-    fun getScriptType(path: String): ScriptType {
+    /** Throws for any path but a BIP-84 account's: no other account is read as native segwit. */
+    fun requireNativeSegwit(path: String) {
         parse(path)
-        return ScriptType.P2WPKH
     }
 
     private val ACCOUNT_PATH = Regex("""m/$PURPOSE'/([01])'/(\d{1,10})'""")

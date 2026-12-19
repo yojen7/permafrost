@@ -6,7 +6,6 @@ import io.github.yojen7.permafrost.core.run.ReadState
 import io.github.yojen7.permafrost.core.run.State
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.data.model.WalletCreationResult
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.data.model.DerivationPaths
@@ -238,9 +237,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val isTestnet = isActiveWalletTestnet()
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
-        val scriptType = getScriptType(state.derivationPath)
+        DerivationPaths.requireNativeSegwit(state.derivationPath)
         return (0 until count).mapNotNull { i ->
-            bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, scriptType, isTestnet)
+            bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, isTestnet)
         }
     }
 
@@ -265,10 +264,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
-            keyEncodingService.getWalletDescriptor(
-                state.fingerprint, state.derivationPath, accountPublicKey,
-                getScriptType(state.derivationPath), isActiveWalletTestnet()
-            )
+            DerivationPaths.requireNativeSegwit(state.derivationPath)
+            keyEncodingService.getWalletDescriptor(state.fingerprint, state.derivationPath, accountPublicKey, isActiveWalletTestnet())
         }.getOrNull()
     }
 
@@ -340,6 +337,4 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     /** [entropy] and [passphrase] are only read. */
     fun fingerprint(entropy: ByteArray, passphrase: CharArray): String? =
         bitcoinService.fingerprint(entropy, passphrase)
-
-    private fun getScriptType(path: String): ScriptType = DerivationPaths.getScriptType(path)
 }

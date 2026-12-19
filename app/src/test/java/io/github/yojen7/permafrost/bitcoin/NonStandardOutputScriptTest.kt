@@ -25,7 +25,6 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
@@ -70,7 +69,7 @@ class NonStandardOutputScriptTest {
     private fun walletScript(path: String, template: Template, branch: Long = 1, index: Long = 0): ByteArray {
         val key = key(path, branch, index)
         return when (template) {
-            Template.P2WPKH -> addressService.createScriptPubKey(key, ScriptType.P2WPKH)!!.toByteArray()
+            Template.P2WPKH -> addressService.createScriptPubKey(key)!!.toByteArray()
             Template.P2PKH -> Script.write(Script.pay2pkh(key))
             Template.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
         }
@@ -126,7 +125,7 @@ class NonStandardOutputScriptTest {
             val expected = when (template) {
                 Template.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
                 Template.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
-                Template.P2WPKH -> addressService.generateAddress(accountKey(path), 0, true, ScriptType.P2WPKH)!!.address
+                Template.P2WPKH -> addressService.generateAddress(accountKey(path), 0, true)!!.address
             }
             assertEquals(path, expected, shown(walletScript(path, template)))
         }
@@ -196,7 +195,7 @@ class NonStandardOutputScriptTest {
     /** The review's rows and "Sending", as `Signer.review` and the view model work them out. */
     private fun review(psbt: Psbt): Pair<List<PsbtOutputOwnership>, Long?> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath, ScriptType.P2WPKH))!!
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
         val rows = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
         return ownership to sendingTotal(details, rows)
     }

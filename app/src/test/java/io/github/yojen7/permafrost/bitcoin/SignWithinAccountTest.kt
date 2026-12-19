@@ -418,7 +418,7 @@ class SignWithinAccountTest {
         // before anything is signed, rather than read as native segwit
         for (accountPath in listOf("m/44'/0'/0'", "m/49'/0'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "m/84'/2'/0'")) {
             assertThrows(accountPath, IllegalArgumentException::class.java) { singleSigScope(accountPath) }
-            assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.getScriptType(accountPath) }
+            assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.requireNativeSegwit(accountPath) }
         }
     }
 

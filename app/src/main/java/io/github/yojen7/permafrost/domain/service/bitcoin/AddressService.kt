@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.domain.service.bitcoin
 
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 
@@ -12,7 +11,6 @@ class AddressService {
         accountPublicKey: DeterministicWallet.ExtendedPublicKey,
         index: Int,
         isChange: Boolean,
-        scriptType: ScriptType,
         isTestnet: Boolean = false
     ): BitcoinAddress? {
         return try {
@@ -23,7 +21,7 @@ class AddressService {
                 .derivePublicKey(index.toLong())
 
             val publicKey = addressKey.publicKey
-            val address = encodeAddress(publicKey, scriptType, chainHash)
+            val address = Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
 
             val fullPath = "${accountPublicKey.path}/$changeIndex/$index"
 
@@ -32,8 +30,7 @@ class AddressService {
                 derivationPath = fullPath,
                 index = index,
                 isChange = isChange,
-                publicKey = publicKey.toHex(),
-                scriptType = scriptType
+                publicKey = publicKey.toHex()
             )
         } catch (_: Exception) {
             null
@@ -52,7 +49,6 @@ class AddressService {
     internal fun findScripts(
         scripts: Set<ByteVector>,
         accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-        scriptType: ScriptType,
         scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP
     ): Map<ByteVector, AddressCheckResult> {
         val found = HashMap<ByteVector, AddressCheckResult>()
@@ -62,7 +58,7 @@ class AddressService {
             for (index in 0 until scanRange) {
                 // Derivation fails for about one index in 2^127; such an index has no script
                 val script = runCatching {
-                    createScriptPubKey(branch.derivePublicKey(index.toLong()).publicKey, scriptType)
+                    createScriptPubKey(branch.derivePublicKey(index.toLong()).publicKey)
                 }.getOrNull() ?: continue
                 if (script in scripts && script !in found) {
                     found[script] = AddressCheckResult(
@@ -78,15 +74,9 @@ class AddressService {
         return found
     }
 
-    /** Permafrost's wallets are BIP-84 only. */
-    private fun encodeAddress(publicKey: PublicKey, scriptType: ScriptType, chainHash: BlockHash): String = when (scriptType) {
-        ScriptType.P2WPKH -> Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
-    }
-
     /** The scriptPubKey the wallet makes for [publicKey]: P2WPKH. */
-    fun createScriptPubKey(publicKey: PublicKey, scriptType: ScriptType): ByteVector? = when (scriptType) {
-        ScriptType.P2WPKH -> runCatching { Script.write(Script.pay2wpkh(publicKey)).byteVector() }.getOrNull()
-    }
+    fun createScriptPubKey(publicKey: PublicKey): ByteVector? =
+        runCatching { Script.write(Script.pay2wpkh(publicKey)).byteVector() }.getOrNull()
 }
 
 data class AddressCheckResult(

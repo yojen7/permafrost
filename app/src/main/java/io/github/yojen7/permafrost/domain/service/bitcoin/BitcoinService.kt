@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.domain.service.bitcoin
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.data.model.DerivedWalletKeys
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 
 /** Delegates to [Bip39Seed] and [MasterKey] (seeds, in arrays that are zeroed), [AddressService] and [KeyEncodingService]. */
@@ -76,7 +75,6 @@ class BitcoinService {
         accountPublicKey: DeterministicWallet.ExtendedPublicKey,
         index: Int,
         isChange: Boolean,
-        scriptType: ScriptType,
         isTestnet: Boolean = false
-    ): BitcoinAddress? = addressService.generateAddress(accountPublicKey, index, isChange, scriptType, isTestnet)
+    ): BitcoinAddress? = addressService.generateAddress(accountPublicKey, index, isChange, isTestnet)
 }

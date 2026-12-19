@@ -19,7 +19,6 @@ import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.MnemonicCode
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -41,11 +40,11 @@ class AddressOwnershipByScriptTest {
 
     private fun accountKey(path: String) = master(abandon).derivePrivateKey(KeyPath(path)).extendedPublicKey
 
-    private fun address(path: String, scriptType: ScriptType, isChange: Boolean, isTestnet: Boolean = false) =
-        addressService.generateAddress(accountKey(path), 0, isChange, scriptType, isTestnet)!!.address
+    private fun address(path: String, isChange: Boolean, isTestnet: Boolean = false) =
+        addressService.generateAddress(accountKey(path), 0, isChange, isTestnet)!!.address
 
-    private fun belongs(address: String, path: String, scriptType: ScriptType) =
-        addressService.checkAddressBelongsToWallet(address, accountKey(path), scriptType, scanRange = range)?.belongs == true
+    private fun belongs(address: String, path: String) =
+        addressService.checkAddressBelongsToWallet(address, accountKey(path), scanRange = range)?.belongs == true
 
     private val base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
     private fun swapCase(c: Char) = if (c.isUpperCase()) c.lowercaseChar() else c.uppercaseChar()
@@ -72,30 +71,29 @@ class AddressOwnershipByScriptTest {
             val variant = base58CaseVariant(address)
             assertNotEquals(address, variant)
             for (candidate in listOf(address, variant)) {
-                assertFalse(candidate, belongs(candidate, path, ScriptType.P2WPKH))
+                assertFalse(candidate, belongs(candidate, path))
             }
             // The review reads no address text: it compares the output's script, the key's in a
             // script the wallet doesn't make
             val payment = TxOut(Satoshi(10_000), OutputScripts.scriptOf(address, chain)!!)
             val psbt = Psbt(Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0L), ByteVector.empty, 0xfffffffdL)), listOf(payment), 0))
-            val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master(abandon)), SingleSigSigningScope(KeyPath(path), ScriptType.P2WPKH))!!
+            val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master(abandon)), SingleSigSigningScope(KeyPath(path)))!!
             assertEquals(address, listOf(PsbtOutputOwnership.External), ownership)
         }
     }
 
     @Test
     fun bech32IsReadInEitherCaseButNotInMixedCase() {
-        for ((path, scriptType) in listOf("m/84'/0'/0'" to ScriptType.P2WPKH)) {
-            val ours = address(path, scriptType, isChange = true)
-            assertTrue("$path: ${ours.uppercase()}", belongs(ours.uppercase(), path, scriptType))
-            assertFalse("$path: ${mixedCase(ours)} is not valid bech32", belongs(mixedCase(ours), path, scriptType))
-        }
+        val path = "m/84'/0'/0'"
+        val ours = address(path, isChange = true)
+        assertTrue(ours.uppercase(), belongs(ours.uppercase(), path))
+        assertFalse("${mixedCase(ours)} is not valid bech32", belongs(mixedCase(ours), path))
     }
 
     @Test
     fun anAddressOnAnotherNetworkIsNotTheWallets() {
         val path = "m/84'/0'/0'"
-        val testnetEncoding = address(path, ScriptType.P2WPKH, isChange = false, isTestnet = true)
-        assertFalse(belongs(testnetEncoding, path, ScriptType.P2WPKH))
+        val testnetEncoding = address(path, isChange = false, isTestnet = true)
+        assertFalse(belongs(testnetEncoding, path))
     }
 }

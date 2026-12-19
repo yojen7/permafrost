@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
@@ -14,17 +13,14 @@ import io.github.yojen7.permafrost.btc.utils.Either
 
 /**
  * What a single-sig wallet signs: its own coins, each paid to one key at `account/0/i` or
- * `account/1/i` below [accountPath], in the wallet's script type ([scriptType]).
+ * `account/1/i` below [accountPath], as P2WPKH.
  *
  * Only an input's `PSBT_IN_BIP32_DERIVATION` entries (BIP-174) say which key it needs. Nothing is
  * guessed: no sweep of other purposes or accounts, and no address search for an input that names no
  * key. One seed can hold several wallets and be a key of a multisig elsewhere, so a key being the
  * seed's does not make an input the open wallet's.
  */
-class SingleSigSigningScope(
-    private val accountPath: KeyPath,
-    private val scriptType: ScriptType,
-) {
+class SingleSigSigningScope(private val accountPath: KeyPath) {
     private val addressService = AddressService()
 
     /** The account `Psbt.verifyOutput` checks outputs against; the review and the gate both take it here. */
@@ -42,7 +38,7 @@ class SingleSigSigningScope(
      * `WalletConstants.SINGLE_SIG_ADDRESS_GAP` receive and change addresses of [account].
      */
     internal fun place(scripts: Set<ByteVector>, account: SingleSigAccount): Map<ByteVector, AddressCheckResult> =
-        addressService.findScripts(scripts, account.accountKey, scriptType)
+        addressService.findScripts(scripts, account.accountKey)
 
     /**
      * The input must name exactly one key of this seed, on the wallet's branches, that [master]
@@ -74,7 +70,7 @@ class SingleSigSigningScope(
             privateKey = extended.privateKey
             val scriptPubKey = PsbtUtils.getInputScriptPubKey(input)
             if (publicKeyOf(privateKey!!) != publicKey ||
-                scriptPubKey != addressService.createScriptPubKey(publicKey, scriptType)
+                scriptPubKey != addressService.createScriptPubKey(publicKey)
             ) {
                 return Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
             }

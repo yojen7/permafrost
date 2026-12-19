@@ -23,7 +23,6 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -78,7 +77,7 @@ class PsbtSignerTransactionValidityTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath),
     )
 
     private fun refusalsWithNothingSigned(result: Either<SigningRefusal, Psbt>): List<InputSigningRefusal> {
@@ -137,7 +136,7 @@ class PsbtSignerTransactionValidityTest {
 
     @Test
     fun theGateWipesEveryKeyItDerivedWhenALaterCheckRefuses() {
-        val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+        val scope = SingleSigSigningScope(accountPath)
         val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
         val refused = mapOf(
             // An output that is no address (check 6)
@@ -158,7 +157,7 @@ class PsbtSignerTransactionValidityTest {
 
     @Test
     fun theGateWipesEveryKeyItDerivedWhenALaterStepThrows() {
-        val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+        val scope = SingleSigSigningScope(accountPath)
         val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
         val signable = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1)), listOf(TxOut(Satoshi(150_000), payee)))
         val open = walletKey(master, false)

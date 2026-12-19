@@ -5,7 +5,6 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -25,7 +24,7 @@ class WalletScreensTest {
 
     private val wallet = Wallet(Sessions())
     private val dialogs = DialogRegistry()
-    private val address = BitcoinAddress("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", "m/84'/0'/0'/0/0", 0, false, "", ScriptType.P2WPKH)
+    private val address = BitcoinAddress("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", "m/84'/0'/0'/0/0", 0, false, "")
 
     /** The six screens as AppScreens makes them, by the route each sits under. */
     private fun screens(): Map<Route, Screen> = listOf(

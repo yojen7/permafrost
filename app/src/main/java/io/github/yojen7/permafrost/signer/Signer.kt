@@ -67,8 +67,10 @@ object Signer {
     private fun scopeOf(key: WalletKey) = scopeOf(key.accountPath)
 
     /** Any account but a BIP-84 one throws [IllegalArgumentException]; it is never read as native segwit. */
-    internal fun scopeOf(accountPath: KeyPath) =
-        SingleSigSigningScope(accountPath, DerivationPaths.getScriptType(accountPath.toString()))
+    internal fun scopeOf(accountPath: KeyPath): SingleSigSigningScope {
+        DerivationPaths.requireNativeSegwit(accountPath.toString())
+        return SingleSigSigningScope(accountPath)
+    }
 }
 
 sealed interface Review {

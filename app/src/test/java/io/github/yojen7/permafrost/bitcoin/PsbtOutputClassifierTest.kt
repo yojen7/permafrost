@@ -4,7 +4,6 @@ import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -139,7 +138,7 @@ class PsbtOutputClassifierTest {
     private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
-    private val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+    private val scope = SingleSigSigningScope(accountPath)
     private fun ourKey(branch: Long, index: Long): PublicKey = accountKey.derivePublicKey(listOf(branch, index)).publicKey
     private val attackerKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
 

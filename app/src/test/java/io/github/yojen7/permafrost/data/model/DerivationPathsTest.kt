@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.data.model
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -21,7 +20,7 @@ class DerivationPathsTest {
             assertEquals(if (testnet) "m/84'/1'/7'" else "m/84'/0'/7'", path)
             assertEquals(7, DerivationPaths.getAccountNumber(path))
             assertEquals(testnet, DerivationPaths.isTestnet(path))
-            assertEquals(ScriptType.P2WPKH, DerivationPaths.getScriptType(path))
+            DerivationPaths.requireNativeSegwit(path)
         }
     }
 
@@ -49,7 +48,7 @@ class DerivationPathsTest {
         for (path in refused) {
             assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.getAccountNumber(path) }
             assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.isTestnet(path) }
-            assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.getScriptType(path) }
+            assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.requireNativeSegwit(path) }
             assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.withAccountNumber(path, 0) }
         }
         assertThrows(IllegalArgumentException::class.java) { DerivationPaths.nativeSegwit(account = -1) }

@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.SigningGate
@@ -21,7 +20,7 @@ class PsbtOfficialSignerVectorsTest {
     private val master = DeterministicWallet.generate(
         io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
-    private val scope = SingleSigSigningScope(KeyPath("m/84'/1'/0'"), ScriptType.P2WPKH)
+    private val scope = SingleSigSigningScope(KeyPath("m/84'/1'/0'"))
 
     @Test
     fun officialSignerCheckVectorsAreRefusedByTheAppGate() {
