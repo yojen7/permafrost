@@ -696,7 +696,7 @@ class PsbtTestsCommon {
             )
         )
         assertTrue(psbt.sign(priv1, 0).isLeft)
-        assertTrue(psbt.sign(priv3, OutPoint(inputTx, 1)).isLeft)
+        assertTrue(psbt.sign(priv3, 1).isLeft)
     }
 
     @Test

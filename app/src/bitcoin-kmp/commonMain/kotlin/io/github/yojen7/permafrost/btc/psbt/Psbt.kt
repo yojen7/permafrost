@@ -22,25 +22,11 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         require(global.tx.txOut.size == outputs.size) { "there must be one partially signed output per output of the unsigned tx" }
     }
 
-    /** Implements the PSBT creator role. */
-    public constructor(tx: Transaction) : this(
-        Global(Version, tx.copy(txIn = tx.txIn.map { it.copy(signatureScript = ByteVector.empty, witness = ScriptWitness.empty) }), listOf(), listOf()),
-        tx.txIn.map { Input.PartiallySignedInputWithoutUtxo(null, mapOf(), setOf(), setOf(), setOf(), setOf(), null, mapOf(), null, listOf()) },
-        tx.txOut.map { Output.UnspecifiedOutput(mapOf(), null, mapOf(), listOf()) }
-    )
-
     /**
-     * Implements the PSBT signer role: sign a given input.
+     * Implements the PSBT signer role: sign the input at [inputIndex].
      * The caller needs to carefully verify that it wants to spend that input, and that the unsigned transaction matches
      * what it expects.
      */
-    public fun sign(priv: PrivateKey, outPoint: OutPoint): Either<UpdateFailure, SignPsbtResult> {
-        val inputIndex = global.tx.txIn.indexOfFirst { it.outPoint == outPoint }
-        if (inputIndex < 0) return Either.Left(UpdateFailure.InvalidInput("psbt transaction does not spend the provided outpoint"))
-        return sign(priv, inputIndex)
-    }
-
-    /** Same as above, selecting the input by index. */
     public fun sign(priv: PrivateKey, inputIndex: Int): Either<UpdateFailure, SignPsbtResult> {
         if (inputIndex >= inputs.size) return Either.Left(UpdateFailure.InvalidInput("input index must exist in the input tx"))
         val input = inputs[inputIndex]
