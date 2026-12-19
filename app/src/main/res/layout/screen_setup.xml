@@ -64,6 +64,16 @@
             android:text="@string/setup_password_hint"
             android:textAppearance="@style/TextAppearance.Permafrost.Small" />
 
+        <!-- Shown, as on Unlock, while the keyboard or an accessibility service is not a system app -->
+        <TextView
+            android:id="@+id/setup_input_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/input_environment_warning"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

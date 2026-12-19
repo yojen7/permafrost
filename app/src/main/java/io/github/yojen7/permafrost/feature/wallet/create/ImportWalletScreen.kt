@@ -15,6 +15,7 @@ import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
@@ -87,6 +88,9 @@ class ImportWalletScreen(
         seedAccept.setOnCheckedChangeListener { _, on -> model.acceptSeedWarning(on) }
 
         // Step 3
+        // The passphrase is typed in full only here: warned of a keyboard that may read it, as on Unlock.
+        // Leaving the app ends the session, and this screen with it, so it is read once
+        page.findViewById<View>(R.id.import_input_warning).showInputWarning()
         val usePassphrase = page.findViewById<Switch>(R.id.import_use_passphrase)
         val passphraseFields = page.findViewById<View>(R.id.import_passphrase_fields)
         val passphrase = page.findViewById<SecureEditText>(R.id.import_passphrase)
