@@ -5,7 +5,6 @@ import io.github.yojen7.permafrost.vendortest.io.buffered
 import io.github.yojen7.permafrost.vendortest.io.files.Path
 import io.github.yojen7.permafrost.vendortest.io.files.SystemFileSystem
 import io.github.yojen7.permafrost.vendortest.io.readByteArray
-import io.github.yojen7.permafrost.vendortest.io.readLine
 import io.github.yojen7.permafrost.vendortest.io.readString
 import io.github.yojen7.permafrost.vendortest.json.Json
 import io.github.yojen7.permafrost.vendortest.json.JsonElement
@@ -22,15 +21,5 @@ object TestHelpers {
 
     fun readResourceAsByteArray(filename: String): ByteArray {
         return SystemFileSystem.source(Path(resourcesPath, filename)).buffered().readByteArray()
-    }
-
-    fun readResourceAsLines(filename: String): List<String> {
-        val source = SystemFileSystem.source(Path(resourcesPath, filename)).buffered()
-        return buildList {
-            while (true) {
-                val value = source.readLine() ?: break
-                add(value)
-            }
-        }
     }
 }

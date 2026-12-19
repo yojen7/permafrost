@@ -6,9 +6,9 @@ import io.github.yojen7.permafrost.vendortest.json.jsonPrimitive
 import io.github.yojen7.permafrost.btc.TestHelpers
 
 /**
- * The 24 English test vectors of BIP-39 (passphrase "TREZOR"), from bitcoin-kmp's vendored test
- * resources (`app/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json`, byte-identical to the
- * BIP's own file): entropy, mnemonic, seed and master xprv.
+ * The 24 English test vectors of BIP-39 (passphrase "TREZOR"), from bitcoin-kmp's test resources
+ * (`app/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json`, its English vectors only):
+ * entropy, mnemonic, seed and master xprv.
  */
 object Bip39Vectors {
     class Vector(val entropy: ByteArray, val mnemonic: String, val seed: ByteArray, val xprv: String) {

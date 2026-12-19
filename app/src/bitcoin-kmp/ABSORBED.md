@@ -43,16 +43,7 @@ The statuses mean: **unchanged** (the Git blob ID is the upstream tag's), **prun
 | `src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/utils/Either.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/utils/Either.kt` | rewritten | 5d1141b810512d835f5346c4f3a8f5c3cb148ca7 |
 | `src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/XonlyPublicKey.kt` | `src/commonMain/kotlin/fr/acinq/bitcoin/XonlyPublicKey.kt` | rewritten | 758a30e5a09cd45ecc8b36e3f58c1aea823192dd |
 | `src/bitcoin-kmp/commonTest/resources/block1.dat` | `src/commonTest/resources/block1.dat` | unchanged | c49185a20d59cdbe041d52c6982f0455170e8bb6 |
-| `src/bitcoin-kmp/commonTest/resources/bip39/chinese_simplified.txt` | `src/commonTest/resources/bip39/chinese_simplified.txt` | unchanged | b90f1ed85b2a90855a82f12cb9d83124724cff5f |
-| `src/bitcoin-kmp/commonTest/resources/bip39/chinese_traditional.txt` | `src/commonTest/resources/bip39/chinese_traditional.txt` | unchanged | 9b02047921eee8f1c669c87c461c61fa23a5d488 |
-| `src/bitcoin-kmp/commonTest/resources/bip39/czech.txt` | `src/commonTest/resources/bip39/czech.txt` | unchanged | fdab4a2aea8529b763dd98ae9a18da12d94100ac |
-| `src/bitcoin-kmp/commonTest/resources/bip39/french.txt` | `src/commonTest/resources/bip39/french.txt` | unchanged | 1d749904f2eb805d9e554066816cd6cf0856c990 |
-| `src/bitcoin-kmp/commonTest/resources/bip39/italian.txt` | `src/commonTest/resources/bip39/italian.txt` | unchanged | c47370f4eee3ffede6b4aaa9ebba3e5c05afab33 |
-| `src/bitcoin-kmp/commonTest/resources/bip39/japanese.txt` | `src/commonTest/resources/bip39/japanese.txt` | unchanged | fb8501a6ede7dc7744e5fda05f3bd6b357acc13c |
-| `src/bitcoin-kmp/commonTest/resources/bip39/korean.txt` | `src/commonTest/resources/bip39/korean.txt` | unchanged | 1acebf75a56a581dc36208fdf1d322f4bf6292d8 |
-| `src/bitcoin-kmp/commonTest/resources/bip39/portuguese.txt` | `src/commonTest/resources/bip39/portuguese.txt` | unchanged | 4a89105506c66c3926e6218dc0b9939a6c8e1746 |
-| `src/bitcoin-kmp/commonTest/resources/bip39/spanish.txt` | `src/commonTest/resources/bip39/spanish.txt` | unchanged | fdbc23c73a660f180b0369ad375c1c2a8faf5049 |
-| `src/bitcoin-kmp/commonTest/resources/bip39/vectors.json` | `src/commonTest/resources/bip39/vectors.json` | unchanged | d362a5d4eb1ba800a52aec30116915cd4576e1fd |
+| `src/bitcoin-kmp/commonTest/resources/bip39/vectors.json` | `src/commonTest/resources/bip39/vectors.json` | pruned | d362a5d4eb1ba800a52aec30116915cd4576e1fd |
 | `src/bitcoin-kmp/commonTest/resources/data/base58_encode_decode.json` | `src/commonTest/resources/data/base58_encode_decode.json` | unchanged | 7255fd45c8003ad99ee95c507d8c54f49b50e4c2 |
 | `src/bitcoin-kmp/commonTest/resources/data/base58_keys_valid.json` | `src/commonTest/resources/data/base58_keys_valid.json` | unchanged | e1e252e22d1dcb5800227fb71f0a2cb9337c8e7b |
 | `src/bitcoin-kmp/commonTest/resources/data/key_io_invalid.json` | `src/commonTest/resources/data/key_io_invalid.json` | unchanged | 8f55abfec731bf2dec806804bb4dd903487294dc |
