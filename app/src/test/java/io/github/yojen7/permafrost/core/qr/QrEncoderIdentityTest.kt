@@ -14,10 +14,10 @@ import java.util.Base64
  * drawn position, and the decoder reads them back as it did.
  *
  * The payloads: the export descriptor and the address QR of the KAT kit's K1 (mainnet and
- * testnet), kat-06's signed PSBT as `crypto-psbt` frames at the three densities, and a 3,000-byte
- * PSBT for the larger versions, each encoded and drawn (QRCodeGenerator.fillRow) as the app does.
- * Each line of resources qr/encoder-golden.txt, recorded on ZXing 3.5.4 imported unmodified,
- * holds a payload's name, its size in modules, the SHA-256 of its modules and of its 768 x 768
+ * testnet), kat-06's signed PSBT as `crypto-psbt` frames at the three densities, a 3,000-byte
+ * PSBT for the larger versions, and one frame above version 18, each encoded and drawn
+ * (QRCodeGenerator.fillRow) as the app does. Each line of resources qr/encoder-golden.txt (whose
+ * header says where each line comes from) holds a payload's name, its size in modules, the SHA-256 of its modules and of its 768 x 768
  * drawing, and whether the decoder reads it back from a clean picture and from the drawing:
  * `reads`, `unread` or `misread`. Every field must stay the same. ZXing 3.5.4 leaves three of
  * these codes unread; a later decoder should read them, and then the golden file says so.
@@ -55,6 +55,9 @@ class QrEncoderIdentityTest {
                 }
             }
         }
+        // Above version 18: 1,597 bytes are a 1,600-byte message, four fragments of the full 400
+        // bytes at high density, 855 characters a frame, version 19
+        list += "ur-v19-high-1" to PSBTQREncoder.urFrames(LARGE_PSBT.copyOf(1597), QRDensity.HIGH).first()
         return list
     }
 
