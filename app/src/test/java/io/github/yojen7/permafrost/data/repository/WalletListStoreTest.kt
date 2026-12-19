@@ -41,8 +41,10 @@ class WalletListStoreTest {
     @Test
     fun addAppendsInDisplayOrder() {
         store.add(wallet("a"))
+        val first = store.wallets.value
         store.add(wallet("b"))
 
+        assertEquals(listOf("a"), first.map { it.id })
         assertEquals(listOf("a", "b"), ids())
         assertEquals("Wallet b", store.find("b")?.name)
     }

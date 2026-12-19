@@ -42,11 +42,14 @@ class SecretLayoutsTest {
             val all = doc.getElementsByTagName("*")
             for (i in 0 until all.length) {
                 val e = all.item(i) as Element
-                val secretView = e.getAttribute("android:id") in secretViews
-                if (secretView) views += e.getAttribute("android:id")
-                if (e.tagName.endsWith("SecureEditText") || secretView) {
-                    if (!secretView) fields++
-                    assertTrue("${file.fileName}: ${e.getAttribute("android:id")} is not data sensitive", sensitive(e))
+                val id = e.getAttribute("android:id")
+                if (id in secretViews) {
+                    assertEquals(id, "screen_backup_check.xml", file.fileName.toString())
+                    assertEquals(id, "yes", e.getAttribute(attr))
+                    views += id
+                } else if (e.tagName.endsWith("SecureEditText")) {
+                    fields++
+                    assertTrue("${file.fileName}: $id is not data sensitive", sensitive(e))
                 }
             }
         }

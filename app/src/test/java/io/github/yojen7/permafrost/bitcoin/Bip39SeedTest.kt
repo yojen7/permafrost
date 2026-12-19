@@ -45,6 +45,7 @@ class Bip39SeedTest {
 
     @Test
     fun `entropy to words and back, for every size, as MnemonicCode has it`() {
+        assertEquals(setOf(12, 15, 18, 21, 24), Bip39Seed.WORD_COUNTS)
         val random = Random(39)
         for (size in listOf(16, 20, 24, 28, 32)) repeat(200) {
             val entropy = ByteArray(size).also(random::nextBytes)
@@ -134,8 +135,7 @@ class Bip39SeedTest {
         val twelve = indexesOf(Bip39Vectors.english.first().words)
         assertNull(Bip39Seed.entropy(twelve.copyOf(11)))
         assertNull(Bip39Seed.entropy(twelve + 0))
-        assertNull(Bip39Seed.entropy(IntArray(25)))
-        assertNull(Bip39Seed.entropy(IntArray(0)))
+        for (count in listOf(0, 9, 25, 27)) assertNull(Bip39Seed.entropy(IntArray(count)))
         assertNull(Bip39Seed.entropy(twelve.copyOf().also { it[3] = 2048 }))
         assertNull(Bip39Seed.entropy(twelve.copyOf().also { it[3] = -1 }))
         for (size in listOf(0, 12, 15, 17, 33, 36)) {
@@ -148,7 +148,7 @@ class Bip39SeedTest {
     @Test
     fun `indexOf finds every listed word and nothing else`() {
         for ((i, w) in list.withIndex()) assertEquals(w, i, Bip39Seed.indexOf(w.toCharArray()))
-        for (w in listOf("", "a", "aban", "abandonx", "zooo", "Abandon", "about ", "yellowy", "zz")) {
+        for (w in listOf("", "a", "aban", "abandonx", "zooo", "Abandon", "About", "about ", "notaword", "yellowy", "zz")) {
             assertEquals(w, -1, Bip39Seed.indexOf(w.toCharArray()))
         }
     }
@@ -172,8 +172,10 @@ class Bip39SeedTest {
             val first = List(count) { list[random.nextInt(2048)] }
             assertEquals(referenceLastWords(first), Bip39Seed.lastWords(indexesOf(first)))
         }
-        assertEquals(emptyList<String>(), Bip39Seed.lastWords(IntArray(10)))
-        assertEquals(emptyList<String>(), Bip39Seed.lastWords(IntArray(11).also { it[0] = 2048 }))
+        val complete = indexesOf(Bip39Vectors.english.first().words)
+        for (prefix in listOf(IntArray(0), IntArray(10), complete, IntArray(10) + -1, IntArray(10) + 2048)) {
+            assertEquals(emptyList<String>(), Bip39Seed.lastWords(prefix))
+        }
     }
 
     @Test
