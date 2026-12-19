@@ -3,7 +3,7 @@
 - **Upstream:** ACINQ `bitcoin-kmp`, tag `v0.34.1`, commit `ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f`, absorbed 2026-12-14.
 - **Licence:** Apache License 2.0, copyright ACINQ SAS; the text is `LICENSE-APACHE-2.0.txt` at the root. Upstream has no NOTICE file.
 - **Taken:** `src/commonMain` (here `commonMain/kotlin`), part of `src/commonTest` and `src/jvmTest` (here `../test/java/io/github/yojen7/permafrost/btc`), and the test vectors below.
-- **Changed:** packages renamed from `fr.acinq.bitcoin` to `io.github.yojen7.permafrost.btc`; pruned to what the app uses, which signs P2WPKH only (`docs/CODE-AND-DEPENDENCIES.md` lists what went); keys wiped and parsing made stricter. Each changed source has one "Modified for Permafrost" line.
+- **Changed:** packages renamed from `fr.acinq.bitcoin` to `io.github.yojen7.permafrost.btc`; pruned to what the app uses, which signs P2WPKH only (the commits since the absorb list what went); keys wiped and parsing made stricter. Each changed source has one "Modified for Permafrost" line.
 - **Test vectors**, under `commonTest/resources`: upstream's bytes, except `bip39/vectors.json`, cut to its English vectors. `BitcoinKmpTreeTest` checks that these are all the files there, with these hashes.
 
 | File | SHA-256 |

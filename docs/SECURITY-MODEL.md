@@ -1,264 +1,159 @@
 # Security model
 
-Code paths are relative to `app/src/main/java/io/github/yojen7/permafrost/` unless they start with
-`app/`. Each section says what is true, how it was shown, and where to check it.
+What Permafrost protects, how, and what it doesn't. [SIGNING-CHECKS.md](SIGNING-CHECKS.md) covers
+what is checked before a signature leaves the phone.
+
+## What you trust
+
+- **The phone and its OS:** the keystore and StrongBox, the screen-lock prompt, the camera, the
+  keyboard, and the Java providers' SHA-256 and SHA-512 (which the app's own PBKDF2 and HMAC run
+  on), AES-GCM and random generator.
+- **The build toolchain and `kotlin-stdlib`:** the JDK, Gradle, the Android Gradle plugin with D8
+  and R8, the Kotlin compiler, the SDK and the NDK. They are pinned by hash, not built from source
+  ([BUILD.md](BUILD.md)).
+- **Sparrow,** to build the transactions. Permafrost checks them rather than trusting them.
+
+## The layers
+
+The signing core takes a PSBT and the key of one wallet, runs the checks, signs, verifies, and
+returns the signed PSBT. It keeps no wallet state, session or screen. It is `{SIGNER_PATH}`
+({CORE_LINES} lines), over the absorbed bitcoin-kmp code and Bitcoin Core's libsecp256k1 with
+secp256k1-kmp's JNI glue. The vault, the session, the decoy and duress passwords and the screens
+sit outside it, and hand it a wallet's key and nothing else.
 
 ## Keys at rest
 
-- **What is stored:** the seed's BIP-39 entropy, never the words, the passphrase or anything
-  derived from them. It goes in a vault body together with the wallet's public metadata
-  (`core/storage/VaultCrypto.kt`; `domain/manager/WalletCreationManager.kt`).
-- **The vault file:**
-  - one file of fixed size, with three slots;
-  - each slot is a vault encrypted with AES-256-GCM, or random bytes;
-  - each payload is padded to 24 KiB;
-  - no password check value is stored (`core/storage/VaultFile.kt`).
-- **Its key:**
-  1. the app password goes through PBKDF2-HMAC-SHA256 with 600,000 iterations;
-  2. then HMAC-SHA256 under a key in the StrongBox secure element, which needs the screen lock for
-     every use;
-  3. then HKDF to each slot's key (`core/storage/Vault.kt`).
+- **What is stored:** the seed's BIP-39 entropy and the wallet's public metadata. Never the words or
+  the passphrase.
+- **The vault file:** one file of fixed size, a header and three slots. A slot holds a vault sealed
+  with AES-256-GCM, its payload padded to 24 KiB, or random bytes. No password verifier is stored.
+- **A slot's key:** PBKDF2-HMAC-SHA256 of the password (600,000 iterations), then HMAC-SHA256 under a
+  StrongBox key, then HKDF. The StrongBox key needs the screen lock for every operation, and works
+  only while the phone is unlocked. Every unlock guess therefore needs your screen lock and an
+  operation inside this phone's secure element: a copy of the file can't be searched offline.
+- **StrongBox holds HMAC keys only:** two that need the screen lock, the one in use and a spare, and
+  a counter key, which doesn't, whose tag covers the file's header and so its wrong-password count.
+  After making a key, the app reads where the system put it; if that isn't StrongBox, it deletes
+  the keys and refuses. The seed is never in StrongBox: signing happens in the app.
+- **Decoy and duress vaults** are made at first setup only. When one password would open several
+  slots, the duress slot wins, then the decoy, then the main vault. Change password changes the
+  password of whichever vault is open, a decoy's too. Keep the three different: a decoy changed to
+  the main password hides the main vault, and one changed to the duress password erases everything
+  at unlock.
+- **Ten wrong passwords erase everything.** The count runs since the last unlock with the main
+  password. A decoy unlock leaves it as it was, and a cancelled screen-lock prompt counts nothing.
+  A guess is counted, durably, before its key operation ends. A wipe deletes the StrongBox keys
+  first, then the files. The app adds no timed lockout and has no switch for the wipe; the system's
+  own screen-lock throttling still applies.
+- **Key loss is permanent.** The system destroys the keys when the screen lock is removed or reset
+  without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
+  opened, and offers Start over. A missing vault file means setup; an edited header or a lost counter
+  key shows a damaged vault, which only a confirmed Start over clears.
+- **Backups:** the app opts out of Android's backup, its data-extraction rules exclude its files from
+  cloud backup and device transfer, and the vault file sits in the no-backup directory.
+- **Not covered, by design:** the header's tag detects an edited wrong-password count, not an older
+  header put back with its tag. Someone who can write the app's private files (with root, say) could
+  reset the count that way. An older copy of the file also still opens with the password it had,
+  since Change password keeps the salt and the StrongBox key. The app adds no code against either.
 
-  Every password guess therefore needs your screen lock and an operation inside this phone's
-  secure element. A copy of the file alone can't be searched offline. [STRONGBOX.md](STRONGBOX.md)
-  has the details.
-- **Unlocking:** the app password, then the system's screen-lock prompt, then all three slots are
-  tried.
-- **Decoy and duress passwords**, set at first setup or never:
-  - a decoy password opens a second, separate vault;
-  - a duress password, typed at unlock, wipes everything, then opens a vault with a new throwaway
-    wallet that looks like an ordinary import;
-  - when one password would open two vaults, the duress one wins, then the decoy, then the main
-    one.
-- **Wrong passwords:** the tenth wrong app password since the last main unlock wipes everything.
-  The StrongBox key is deleted first, then the files (`core/storage/Vault.kt`, `MAX_FAILURES = 10`).
-  There are no timed lockouts, and the wipe can't be turned off.
-- **Backups:** the app is excluded from Android's backup and device transfer (`allowBackup="false"`,
-  with backup and data-extraction rules, in `app/src/main/AndroidManifest.xml`).
+{EXTRAS}
 
 ## Keys in memory
 
-While a wallet is open:
-- the session holds the BIP-39 seed, as bytes (`core/crypto/SecureSeedCache.kt`);
-- it holds the master key in a 64-byte array that the app owns (`data/model/WalletState.kt`).
-
-Both are zeroed when the session ends.
-
-**How secrets are handled:**
-- **Passwords** are `CharArray`s all the way to PBKDF2, and whoever receives one zeroes it.
-- **Typed seed words** become word indexes, then entropy, then the seed, all as arrays. No `String`
-  of a word or a sentence is made (`domain/service/bitcoin/Bip39Seed.kt`).
-- **The vault body** is decoded as text only for its public metadata.
-- **PBKDF2 and HMAC** are the app's own, over `MessageDigest`, with every working array, the pads
-  included, zeroed in `finally` (`core/crypto/KeyDerivation.kt`).
-- **Private keys and BIP-32 extended keys** own their arrays and wipe them. BIP-32 derivation zeroes
-  its HMAC output and every intermediate on every path
-  (`app/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/PrivateKey.kt`,
-  `DeterministicWallet.kt`).
-- **Private-key export code** (WIF, private hex, xprv) is not in the app at all: it exists only in
-  the test sources.
-- **The native glue** wipes every secret it copies onto its stack, on every return path
-  (`app/src/secp256k1/jni/`). Disassembly of the release library shows the zeroing stores.
-- **Wipes during signing:** if the wallet is wiped while a signature is being made, the signer
-  refuses to release it, and zeroes it (`domain/service/psbt/PsbtSigner.kt`, `releaseRefusal`).
-
-**Enforced by tests:** a source-structure test lists every place in the shipped source where a
-secret array is copied, and fails when a copy is added or removed without being listed (the
-ownership inventory in `MasterKeyTest`). Its stated limits are aliases, reflection and wrappers. A
-listed wipe site doesn't by itself prove the bytes were erased at run time, which is what the
-memory scan is for.
-
-### The memory scan
-
-The audit's memory scan runs the debug APK on an emulator:
-1. it imports a public test seed and opens the wallet;
-2. it locks the app;
-3. it searches the whole process's memory for the secrets, as raw bytes, hex and UTF-16, and for
-   the HMAC pads;
-4. it forces a garbage collection and searches again.
-
-A control then types the password on the unlock screen without submitting it, to show the scan
-finds text that is there.
-
-Results on commit `9ded1fbd` (`rc1/emu-rc1/out/m4-memscan.jsonl`, pid 2403, 407 regions,
-857,321,472 bytes, `same_pid=true`; debug APK `a private run folder/out/Permafrost-0.1.0-debug.apk`,
-SHA-256 `c0f584cc81d0c74341089e1f61e377611d1d833c05dcc9151ce4309507ec4e82`, `a private run record`),
-using the public BIP-39 ozone vector (`ozone drill grab fiber curtain grace pudding thank cruise
-elder eight picnic`), passphrase `qzjxkvwpmhpp`, password `qzjxkvwpmhpw`, account `m/84'/0'/0'`
-(fingerprint `08CDBE4D`):
-
-| Needle | Locked, before GC | After `SIGUSR1` GC | Password control |
-|---|---:|---:|---:|
-| `password:bytes` / `password:utf16` | 0 / 0 | 0 / 0 | 0 / 1 |
-| `passphrase:bytes` / `passphrase:utf16` | 1 / 0 | 0 / 0 | 0 / 0 |
-| `sentence`, `salt` (bytes, UTF-16) | 0 | 0 | 0 |
-| `seed`, `seed-bare` (raw, hex, UTF-16) | 0 | 0 | 0 |
-| `entropy:raw` / `entropy:hex` (`entropy:hex16`) | 1 / 1 (0) | 1 / 1 (0) | 1 / 1 (0) |
-| `master-secret:raw` (hex, UTF-16: 0) | 3 | 0 | 0 |
-| `master-chain:raw` (hex, UTF-16: 0) | 3 | 0 | 0 |
-| `account-secret:raw` (hex, UTF-16: 0) | 0 | 0 | 0 |
-| `account-chain:raw` (hex, UTF-16: 0) | 2 | 0 | 0 |
-| `master-hmac:raw` (64-byte) | 3 | 0 | — |
-| `ckd0-hmac:raw`, `ckd1-hmac:raw`, `ckd2-hmac:raw` (64-byte) | 1, 1, 1 | 0, 0, 0 | — |
-| `password:hmac-sha256-ipad` / `opad` | 0 / 0 | 0 / 0 | 0 / 0 |
-| `sentence:hmac-sha512-ipad` / `opad` | 0 / 0 | 0 / 0 | 0 / 0 |
-
-The four 64-byte HMAC needles are not included in the password-control step (matching
-`sweep-b/emu-ctrl`).
-
-Pad control on commit `9ded1fbd` (`rc1/emu-pad/out/m4-memscan.jsonl`, pid 2379, 406 regions,
-859,574,272 bytes, `same_pid=true`; debug APK
-`a private run folder/out/Permafrost-0.1.0-debug.apk`, SHA-256
-`9721dd99ebd91d7865b1c81ef32a11ae6c82397420849757ac3261bae37cbb6a`, built with
-`rc1/pad-control.patch` leaving `pbkdf2Hmac`'s inner and outer pads unzeroed):
-
-| Pad | Clean (before / after / control) | Pad control (before / after / control) |
-|---|---:|---:|
-| `password:hmac-sha256-ipad` | 0 / 0 / 0 | 2 / 2 / 2 |
-| `password:hmac-sha256-opad` | 0 / 0 / 0 | 2 / 2 / 2 |
-| `sentence:hmac-sha512-ipad` | 0 / 0 / 0 | 6 / 6 / 6 |
-| `sentence:hmac-sha512-opad` | 0 / 0 / 0 | 6 / 6 / 6 |
-
-- **`passphrase:bytes`:** `1` hit before GC and `0` after `SIGUSR1` GC on both the clean rc1 APK
-  and the pad-control APK (compared with `0` on the earlier `sweep-b` tip scans at commit
-  `2122c77b`). Which buffer held that copy has not been traced yet (`a private run record`).
-- **Password control:** found the typed 12-character password as `password:utf16` (`1` hit,
-  `found=true`, `password:bytes=0`) on both the clean and pad-control runs.
-- **The entropy hits** (one raw, one as hex) are the app's own list of published test seeds,
-  which holds this test vector. A run with no wallet imported shows the same hits.
-- **The pads:** clean rc1 is `0` for all four pads; with pad wiping deliberately removed
-  (`rc1/pad-control.patch`), the four pads show `2, 2, 6, 6` and survive `SIGUSR1` GC and the
-  password control, showing the scan detects them. Every other needle on the pad-control APK
-  matched the clean rc1 scan at each phase.
-- **Where the copies left before GC came from in cleanup sweep B** (commit `dd3517fa`; two scans
-  with the 64-byte HMAC outputs as extra needles on `2122c77b`, and a diagnostic build that tracked
-  the app's arrays — not re-measured with a diagnostic build on `9ded1fbd`, though every non-`passphrase:bytes`
-  count matches `2122c77b`):
-  - each master private key and master chain code copy was one half of an unreachable 64-byte
-    HMAC-SHA512 output inside the platform's digest. The app's own buffers were already zeroed, and
-    the app never held those arrays. Those scans counted 3 such blocks, and a collection took them
-    all;
-  - one account chain code was the account's extended public key, which the wallet keeps for the
-    export to Sparrow and drops on lock. It is public;
-  - the other was the last BIP-32 step's HMAC output, the same kind of platform temporary;
-  - no copy was found that the app's own code failed to zero.
-  The exact platform method that allocates these temporaries wasn't identified (marked
-  suspected in the sweep's report).
-- **Absorb step 2 moved these numbers.** Before it (commit `28a358da`), the locked process held 12
-  copies of the master private key, 4 of the master chain code, 5 of the account private key and 3
-  of the account chain code, all gone after GC.
+- **From unlock to lock,** the open vault holds its slot key, a password check tag and the wallet's
+  entropy. An open wallet holds its master key; one with a passphrase also holds its BIP-39 seed
+  from the moment the passphrase is accepted. Going back to Home drops the wallet's keys and seeds,
+  and going back to Home after a wallet was opened ends the session. Everything else goes when the
+  session ends.
+- **The check tag** is HKDF over the PBKDF2 output, with no StrongBox step. Inside an open session,
+  the password asked before Change password, Delete wallet and removing an account is checked
+  against it: no screen-lock prompt, and no count. Someone who reads an unlocked app's memory can
+  test password guesses against it offline.
+- Passwords are `CharArray`s, zeroed by whoever receives them. Seed words are typed on the app's
+  own keyboard and become indexes, entropy and the seed, all as arrays, never as `String`s.
+- The code zeroes the working arrays of PBKDF2 and HMAC (the app's own), every BIP-32
+  intermediate, and every secret the JNI glue copies, on every return path. The unit tests check
+  the passwords, BIP-32's intermediates and the wallet wipe; the rest is by reading. Copies the
+  platform's providers keep (the AES key spec, the keystore's input) are not wiped.
+- The app exports no private key: no WIF, xprv or spending descriptor.
+- `MasterKeyTest` counts, per source file, the places that copy a secret array, by a fixed list of
+  spellings, and fails when a count changes. It can't see aliases, reflection or wrappers, nor the
+  C glue.
 
 **Limits:**
-- **Collection timing.** A copy that isn't zeroed lives on the Java heap until garbage collection,
-  and the app can't force that to happen at a given moment.
-- **Text fields.** Android's text fields (`EditText`) and the keyboard keep their own copies of
-  typed text, which the app can't reach. The seed words avoid this by being typed on the app's own
-  keyboard. The app password and the passphrase use the system keyboard, with learning,
-  suggestions and the full-screen editor turned off.
-- **Clipboard suggestions.** A keyboard's own clipboard suggestion can't be told apart from typing.
-  Paste is blocked in password and passphrase fields, and the clipboard is cleared when the app
-  leaves the foreground.
-- **One emulator.** The scan ran on an emulator, not on a phone.
+- A copy the Java runtime makes lives until garbage collection, which the app can't time.
+- The system keyboard and text fields keep their own copies of the app password and the passphrase.
+  The app asks the keyboard not to learn or suggest and not to open its full-screen editor, and
+  refuses paste in password and passphrase fields. A keyboard's own clipboard suggestion can't be
+  told apart from typing.
 
-## Sessions
+## Sessions and the screen
 
-- **Leaving the app locks it.** Home, the app switcher, turning the screen off or a system dialog
-  all count as leaving. Locking:
-  - ends the session and wipes the keys;
-  - clears the clipboard;
-  - cancels any open screen-lock prompt;
-  - closes every screen that needed the session.
+- **Leaving the app locks it:** anything that pauses it, such as Home, the app switcher, the screen
+  turning off or a permission dialog. The screen-lock prompt doesn't pause it. The session ends, the
+  keys are wiped, and every screen that needed the session closes. On a pause the app also tries to
+  clear the whole clipboard, another app's content included. The Lock button locks too, without
+  clearing the clipboard.
+- **Keep screen on:** while unlocked, the screen stays on until 1 to 60 minutes pass without a touch
+  (10 by default), so a signing isn't cut off.
+- **No screenshots:** `FLAG_SECURE` on the window and every dialog, so no screenshot, screen
+  recording or app-switcher picture. Other apps' overlay windows are hidden.
+- **The clipboard:** the app never copies anything to it.
 
-  Swiping the app away does the same (`app/MainActivity.kt`, `navigation/SessionGate.kt`).
-- **Tested on an emulator:**
-  - **U10-1** checked that no secret is on screen after a lock. It ran 66 trials over three ways of
-    leaving and four secrets, and found 0 frames with a secret after the return. The control saw
-    the secret before the leave in all 66.
-  - **P10-1** checked that coming back always lands on Unlock. It ran 80 trials, all of which ended
-    on Unlock, and 3 controls (commit `3cc87e40`).
+## The manifest
 
-  <!-- PENDING: rerun U10-1 and P10-1 on rc1. -->
-- **Keep screen on:** while the app is unlocked, the screen stays on until a set time passes
-  without a touch, so a signing isn't cut off. The time is 1 minute to 3 hours, with a default of
-  10 minutes (`core/util/KeepAwake.kt`).
+- **Three permissions:** `CAMERA`; `USE_BIOMETRIC`, which the system's credential prompt needs (the
+  app asks only for the screen lock, never a fingerprint or a face); `HIDE_OVERLAY_WINDOWS`.
+- **No network permission.** That is what keeps the app offline. As a second layer, the network
+  security configuration refuses cleartext and trusts no certificate authority, for the platform's
+  HTTP and TLS stacks; it doesn't block a socket opened directly.
+- **StrongBox is a required feature.** One activity in release builds; no service, receiver or
+  provider.
 
-## The screen and input
+## Randomness
 
-- **No screenshots and no screen recording:** `FLAG_SECURE` is set on the window and on every
-  dialog. The app switcher shows no picture of the app, and other apps' overlay windows are hidden
-  while it shows (`app/MainActivity.kt`, `core/ui/views/SecureDialog.kt`).
-- **Seed words** are typed on the app's own keyboard, never the system's
-  (`core/ui/views/MnemonicKeyboardView.kt`).
-- **Secret fields** (`core/ui/views/SecureEditText.kt`):
-  - no personalised learning, no suggestions, no autocorrect and no full-screen editor;
-  - marked sensitive for accessibility;
-  - no paste, rich content or drag-and-drop.
-- **The clipboard:** nothing is ever copied to it.
+- Your wallet's seed is never generated: you roll it. The one exception is the throwaway wallet a
+  duress password opens.
+- Signing nonces are RFC 6979, from the key and the message, with Bitcoin Core's low-R grinding.
+- The platform's random generator gives the vault's salt and random slots, libsecp256k1's
+  side-channel blinding (`secp256k1_context_randomize`), and the duress throwaway wallet. AES-GCM
+  makes its own nonces.
 
-## Permissions and the manifest
+## Quantum
 
-- **Exactly three permissions:**
-  - `CAMERA`, to read QR codes;
-  - `USE_BIOMETRIC`, which the system's credential prompt needs (no fingerprint or face is ever
-    used);
-  - `HIDE_OVERLAY_WINDOWS`.
+Permafrost makes no post-quantum claim. A P2WPKH output holds a hash of its key, and the key is
+published when the output is spent. So use each address once, and keep the account xpub, which
+derives every public key of the account and which the export to Sparrow holds, on your own
+machines.
 
-  The release check confirms this on every build (section 11).
-- **No network permission.** The network configuration trusts no certificate and refuses
-  cleartext (`app/src/main/res/xml/network_security_config.xml`), so a network permission added by
-  mistake would still connect to nothing.
-- **StrongBox is a required feature.** Installers that honour features refuse a phone without it.
-- **One activity, started only by the launcher's intent** (`intentMatchingFlags="enforceIntentFilter"`).
-  There is no service, receiver or provider.
-- **Camera access** is asked for only while the app is locked, at setup and on the unlock screen.
+## How it is tested
 
-## What was removed
+The unit tests in this repository (`./gradlew test`, on Linux) include:
+- bitcoin-kmp's own tests, with Bitcoin Core's transaction, script, Base58 and key vectors and
+  BIP-143's sighash example;
+- BIP-39's English vectors, and BIP-174's four signer-check vectors, which the app's checks refuse
+  (none of their inputs is native SegWit);
+- a known-answer kit whose seeds, addresses and whole signed PSBTs were made by independent
+  software, compared byte for byte;
+- an equivalence corpus that pins parsing, the review, refusals, QR frames and signing;
+- the native surface: the wrapper declares exactly 13 native functions, and a test calls each with
+  valid input;
+- the provenance of the absorbed code: libsecp256k1 file by file against its commit's tree, and
+  bitcoin-kmp's vectors by hash.
 
-Permafrost started as a fork of MetroVault. Each feature below was removed because a bare signer
-doesn't need it:
+The maintainer also ran the app on an emulator, with the debug key rather than StrongBox, against
+Bitcoin Core 32.1 on regtest, and scanned the locked app's memory for secrets. Those records are
+kept privately by the maintainer. The reviews and audits were done by AI models, not by human
+auditors.
 
-- **Silent payments (BIP-352):** no silent-payment wallets, addresses, sending or spending. A PSBT
-  that carries any BIP-375 or BIP-376 field is refused at the review and again at signing.
-- **Taproot wallets and Taproot signing:** no Taproot (BIP-86) wallets, address type, `tr(`
-  descriptors or exports, and no Taproot input or message is signed (no Schnorr signatures). A PSBT
-  with an input that carries a Taproot field is refused. Transactions that pay a Taproot address
-  (`bc1p`, exactly 32 bytes) are still read, shown and signed ([QUANTUM.md](QUANTUM.md)).
-- **Paying anything but an address:** every output must be one of five address types, or the
-  transaction is refused ([SIGNING-CHECKS.md](SIGNING-CHECKS.md)).
-- **Seed generation:** no Create Wallet flow, no coin or dice entropy screens, no BIP-85 child
-  seeds. Seeds are made elsewhere and imported. BIP-39 checksum validation and Calculate last word
-  stay. The one mnemonic the app still makes is the throwaway wallet of a duress unlock.
-- **Private-key and seed reveal:**
-  - no address key (WIF) dialog, BIP-32 root key screen, account or BIP-48 xprv, or spending
-    descriptor;
-  - no seed phrase screen or SeedQR.
+## Known limits
 
-  The paper backup is the backup ([BACKUP-AND-RECOVERY.md](BACKUP-AND-RECOVERY.md)).
-- **Stateless wallets:** every wallet is stored in the vault.
-- **Sign Anyway:** a transaction with more than one input whose PSBT leaves out the previous
-  transactions is refused, with no override.
-- **Multisig:** no multisig wallets, cosigners, setup imports or exports, or saved-keys manager. A
-  PSBT with an input that needs several signatures is refused ([DESIGN.md](DESIGN.md)).
-- **Account types other than BIP-84:** no BIP-44 or BIP-49 wallets, address-type switch or
-  start-index setting.
-- **Several seeds in a vault:** a vault holds one wallet, with numbered accounts.
-- **Saved passphrases:** a BIP-39 passphrase is never stored ([PASSPHRASE.md](PASSPHRASE.md)).
-- **Partial signing, payjoin and coinjoin:** a PSBT is signed only when every input is a coin of the
-  open wallet, and then every input is signed.
-- **Signing extras:** no Finalize, raw-transaction view or message signing.
-- **Scanning anything but a PSBT:**
-  - no SeedQR, CompactSeedQR or `ur:crypto-bip39` import;
-  - no BBQr, `p1/n` parts or Key Check.
-- **Address tools:** no Check Address. Addresses are a plain list and a detail view.
-- **Biometric unlock,** with its biometric duress wipe, and auto-open of the only wallet.
-- **MetroVault's storage:** EncryptedSharedPreferences (and with it `security-crypto`, Tink and
-  gson), the stored password verifiers, and the two vault files.
-- **Timed lockouts,** and the switch for the wipe after wrong passwords.
-- **Changing decoy or duress passwords after setup.**
-- **The clipboard:** nothing is ever copied.
-- **Extras:**
-  - no appearance settings (the app is always dark);
-  - no wallet-card shortcuts or drag-reorder;
-  - no White Paper, library list or quotes;
-  - no debug logging (R8 strips `android.util.Log` calls from the release build,
-    `app/proguard-rules.pro`).
+- A high fee shows a red warning, but doesn't block signing.
+- Amounts use US digit grouping (1,234) and dates `yyyy-MM-dd HH:mm` UTC, whatever the phone's
+  region.
+- Decoy and duress passwords help against a demand to open the app, not against someone who knows
+  they exist or holds the paper backup.
+- A debug build on a phone without StrongBox keeps its key in the ordinary keystore, and says so in a
+  banner. Never keep real funds on one.
+- The signing context is randomized once. Whether a phone leaks signing through timing or power was
+  not measured.

@@ -1,0 +1,89 @@
+# Build, sign and install
+
+You build Permafrost from source and sign it with your own key: no app store delivers it, and there
+are no binary releases. You take on the build machine, the downloaded toolchain and the signing key.
+
+## What is built, and what is downloaded
+
+The app, the absorbed bitcoin-kmp and secp256k1-kmp code, and Bitcoin Core's libsecp256k1,
+unmodified, are compiled from this repository. The build downloads Gradle 9.9.3, the Android Gradle
+plugin 9.5.3 and the Kotlin plugin 2.5.0 with their dependencies, JUnit and org.json for the tests,
+and one library that goes into the APK: `kotlin-stdlib` 2.5.0. Keys also pass through the Android
+platform: its keystore, AES-GCM and SHA-2.
+
+`gradle/verification-metadata.xml` pins every downloaded artifact by SHA-256 and, where upstream
+signs it, by PGP signature, with key servers off. The wrapper pins the Gradle distribution by
+SHA-256. A mismatch stops the build.
+
+## What you need
+
+- Linux, with `git` and a C compiler on the `PATH` as `cc`. The unit tests and the release build
+  both compile libsecp256k1 for the build machine with it.
+- OpenJDK 21, a full JDK. Gradle doesn't download one.
+- The Android SDK with platform 37.1, NDK `30.0.16248370`, and CMake `3.31.5` (with Ninja) from
+  the SDK manager.
+- For a release build, the exact tools `app/toolchain-digests.sha256` pins: the JDK (OpenJDK
+  21.0.13.1+2), the NDK's clang and lld, CMake, Ninja, the build machine's C compiler, apksigner,
+  zipalign and the platform's `android.jar`. The release build checks their bytes and stops on a
+  mismatch. {TOOLCHAIN_RECIPE}
+
+## Build
+
+1. Clone the repository and check out the release tag.
+2. Make your signing key, once. Keep it offline, with a backup.
+
+   ```bash
+   keytool -genkeypair -keystore permafrost-release.jks -alias permafrost \
+     -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+   Lose it, and you can't install updates over your app. Leak it, and someone else can.
+3. Tell the build where the key is: copy `keystore.properties.example` to `keystore.properties`
+   (git ignores it) and fill it in, with an absolute `storeFile`. Or, with no `keystore.properties`,
+   set `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. A missing field stops
+   the release build, which names it.
+4. Build from a clean checkout:
+
+   ```bash
+   ./gradlew assembleRelease
+   ```
+
+   The release build takes the source commit and its date from Git, and refuses a tree with changes
+   or untracked files. Before it packages, it checks the toolchain, the native library against its
+   pinned hash, the native methods and the signing key. After signing, it checks that the APK holds
+   the code and library it checked, and deletes the APK if not.
+5. The APK is `app/build/outputs/apk/release/Permafrost-<version>-release.apk`: shrunk by R8, 64-bit
+   ARM only, English only, with no dependency-info block.
+
+## Verify and install
+
+```bash
+apksigner verify --print-certs app/build/outputs/apk/release/Permafrost-*-release.apk
+sha256sum app/build/outputs/apk/release/Permafrost-*-release.apk
+```
+
+1. Turn USB debugging on, `adb install` the APK, and turn USB debugging off again.
+2. Open **Settings** (the gear on the home screen), then **About Permafrost**. It shows the version,
+   the build type, the source commit, its date and tree, the bitcoin-kmp and secp256k1-kmp versions,
+   the signing certificate's SHA-256 and the installed APK's SHA-256. The two hashes must match what
+   `apksigner` and `sha256sum` printed.
+
+Every check above compares your build with files in your checkout, so it is only as good as the
+checkout you started from. That the installed APK is the one you built is all the About screen
+proves.
+
+## Comparing two builds
+
+Comparing your APK with another builder's tests the build itself. Build at the same directory path:
+the native library's build ID depends on it. The two APKs are signed with different keys, so
+compare them without the signatures: copy one signature onto the other's unsigned APK with
+`apksigcopier`, or compare the two with `diffoscope`.
+
+## Debug builds
+
+`./gradlew assembleDebug` makes the app ID `io.github.yojen7.permafrost.debug`, adds the x86_64
+library for the emulator, and shows a "DEBUG BUILD" banner on the screens before unlock. On a
+device without StrongBox its key isn't in StrongBox, and the banner says so. It can't update or read
+a release install. Its About screen takes `-Ppermafrost.sourceCommit`,
+`-Ppermafrost.sourceCommitDate` and `-Ppermafrost.sourceTree`, or shows "unknown". Never keep real
+funds on a debug build.

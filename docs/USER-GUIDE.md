@@ -1,0 +1,207 @@
+# User guide
+
+Permafrost signs. Sparrow, on another computer, keeps a watch-only copy of your wallet, builds the
+transactions and broadcasts them. The two exchange transactions only as QR codes.
+
+## 1. The phone
+
+- Android 15 or later: Permafrost doesn't install on anything older.
+- A StrongBox secure element, a 64-bit ARM processor and a back camera.
+- A screen lock: a PIN, pattern or password. Permafrost always asks for the screen lock itself,
+  never for a fingerprint or a face.
+
+Without StrongBox or a screen lock, the app says "This device can't run Permafrost." and goes no
+further. To check a phone first: with USB debugging on, `adb shell pm list features` lists
+`android.hardware.strongbox_keystore` on a phone that reports StrongBox.
+
+Use the phone for nothing else: no accounts signed in, no SIM, and Wi-Fi, Bluetooth, NFC and mobile
+data off. Choose a screen lock that is hard to guess.
+
+The stored wallet is locked to this phone's secure element and its screen lock. It is lost for good
+if the screen lock is removed or reset without the old one, if the system is downgraded, or after a
+factory reset. Changing your PIN normally or installing a system update is fine. After a loss,
+Permafrost says "The stored wallet can't be opened any more." and offers **Start over**; your paper
+backup is then the only copy.
+
+Install Permafrost as [BUILD.md](BUILD.md) says.
+
+## 2. Roll a seed with dice
+
+Permafrost doesn't generate seeds. You roll the seed on paper with one six-sided die, away from
+cameras and from any device that is online. You need the English BIP-39 word list, numbered 1 to
+2048.
+
+| Seed | Rolls | Words from rolls | Rolls for the last word | Last-word candidates |
+|---|---:|---:|---:|---:|
+| 12 words | 128 | 11 | 7 | 128 |
+| 24 words | 256 | 23 | 3 | 8 |
+
+1. **One roll is one bit:** odd is 1, even is 0. Every roll counts as it falls: never roll again
+   or skip one.
+2. **Each of the first 11 (or 23) words:** roll 11 times, and write the bits left to right under the
+   place values `1024 512 256 128 64 32 16 8 4 2 1`. Add the values that have a 1 under them, then
+   add 1: that is the word's line number. For example, `0 0 1 0 1 1 0 0 0 0 1` is
+   256 + 64 + 32 + 1 = 353, so line 354.
+3. **The last word's bits:** roll 7 more times (or 3), and work out their value **v** with the
+   place values 64, 32, 16, 8, 4, 2, 1 (or 4, 2, 1).
+
+The app works out the last word once it is set up (section 4).
+
+## 3. Set up the app
+
+The first screen asks you to confirm **I have my paper seed**: you have its words up to the last
+one, and the app is needed to finish it. Then choose:
+
+- **The app password:** at least 8 characters. Someone with the phone and its screen lock has only
+  this password left to guess.
+- **A decoy password,** if you want one: it opens a separate vault, empty until you import a wallet
+  into it.
+- **A duress password,** if you want one: typed at unlock, it erases everything, then opens like a
+  normal password.
+
+{EXTRAS}
+
+Decoy and duress vaults can be made at setup only. Setup then asks for the screen lock, once for
+each password.
+
+To unlock, type the app password, then confirm the screen lock. The tenth wrong password since the
+last unlock with the app password erases everything.
+
+**Settings**, **Security**, **Change password** changes the password of the vault that is open, a
+decoy's included. Keep all three passwords different: a decoy changed to the app password hides
+the main wallet, and one changed to the duress password erases everything at unlock.
+
+## 4. The last word
+
+1. Open **Settings**, **Tools**, **Calculate last word**.
+2. Choose **11 words** or **23 words**, type them on the app's own keyboard, and tap **Calculate**.
+3. The list is in the order of v: take entry number v + 1.
+4. Check it on paper: if the chosen word is on line L, then (L − 1) divided by 16 (or by 256 for 24
+   words), rounded down, must equal v.
+
+Write all the words in order, numbered, in block letters. Destroy the roll sheets, or keep them as
+safe as the words: they are the seed.
+
+## 5. Import
+
+1. On the home screen, choose **Import wallet**, and **12 words** or **24 words**.
+2. Under **More options**, **Testnet** is for test runs. Leave the account number at 0 unless you
+   know you need another (0 to 99).
+3. Type the words on the app's own keyboard. A seed whose checksum fails is refused.
+4. If you use a passphrase, turn on **This seed has a passphrase** and type it twice (section 6).
+
+The import warns when the words are a published example seed, repeat words far more than a random
+seed does, or follow a simple byte pattern. On testnet you can go on. On mainnet, **Next** stays
+off until you turn on **I understand, and I want this seed on mainnet**. No warning doesn't mean
+the seed is random.
+
+A vault holds one wallet, and its network is set at import. To go from a testnet wallet to your
+mainnet seed, delete the testnet wallet first (section 11).
+
+Write down, next to the words: the network, every account number you use, the master fingerprint,
+and the first receive address of each account you fund. A restore needs the network and the
+accounts; the fingerprint and the addresses confirm it.
+
+## 6. The passphrase
+
+A BIP-39 passphrase turns the same words into a different wallet. Permafrost never saves it: you
+type it each time you open the wallet.
+
+- **Characters:** printable ASCII only (space to `~`), with no space at the start or the end, so
+  that every wallet derives the same seed from what you wrote down.
+- **Checked by fingerprint:** a passphrase that gives another master fingerprint is refused, so a
+  typo doesn't open an empty wallet. The fingerprint is 4 bytes and can match by chance: compare
+  the first receive address after a restore.
+- **A lost passphrase loses the coins.** Keep it on paper. Stored with the words, one find gives
+  both; stored apart, a thief needs both, and so does your heir.
+
+## 7. Accounts and addresses
+
+A wallet can hold several accounts, numbered 0 to 99, all from the same seed (**Accounts** on the
+wallet's screen). Export and signing use only the account in use: to spend another account's
+coins, switch to it.
+
+**Addresses** shows each account's receive and change addresses, 20 at a time, up to #1,999.
+Permafrost doesn't track which addresses have been used: use a new one for each payment.
+
+## 8. Pair with Sparrow
+
+Point Sparrow at your own Bitcoin Core node or your own Electrum server. A public server learns
+every address of your wallet.
+
+1. On the phone, open the wallet and choose **Export to Sparrow**. The phone shows the account's
+   watch-only descriptor as a QR code, with the same as text underneath.
+2. In Sparrow, choose **New Wallet**, **Airgapped Hardware Wallet**, then **Jade**, and scan the QR
+   code. Sparrow labels the keystore "Jade": that is expected.
+3. Compare receive address #0 in Sparrow and on the phone (**Addresses**, **Receive**), every
+   character.
+
+Pair through the Jade pane: a transaction with more than one input is signed only when its PSBT
+carries the previous transaction of every input, and Sparrow includes them for a keystore imported
+that way (as Sparrow 2.5.7's source reads; Permafrost can't check what Sparrow does).
+
+Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
+
+## 9. Sign
+
+1. In Sparrow, make the transaction on the **Send** tab, click **Create Transaction**, then
+   **Show QR**.
+2. On the phone, open the wallet, choose **Sign a transaction**, and scan.
+3. Read the review on the phone, not on the computer: every output address, every amount and the
+   fee. Your own outputs carry CHANGE or RECEIVE with their index. A fee over 10% of what you send,
+   or over 1,000 sat/vB, shows in red, and you can still sign.
+4. Tap **Sign**. The app checks everything again, signs every input, verifies every signature, and
+   shows the signed PSBT as QR codes.
+5. In Sparrow, click **Scan QR** and scan the phone. Then click **Broadcast Transaction**.
+
+## 10. When it refuses
+
+Some codes are refused as they are scanned, before any review:
+- a QR code that holds no PSBT: "This QR code doesn't hold a transaction to sign.";
+- a PSBT of any version but 0: export it as version 0;
+- a message-signing request (BIP-322).
+
+Otherwise the review says "Permafrost won't sign this", gives the reason, names the inputs or
+outputs it concerns, and **Sign** stays off. Nothing is signed. The usual reasons:
+- **Several inputs without their previous transactions:** the fee can't be checked. Pair through
+  the Jade pane (section 8) and export the PSBT again.
+- **A coin that isn't this wallet's,** or one of another account of this seed (switch to that
+  account).
+- **An output that isn't one of the five standard address types,** such as `OP_RETURN` or a bare
+  script.
+- **An output that pays one of your own addresses at index 2,000 or more.**
+- **An input that names this seed's key with the other network's coin type.** A PSBT carries no
+  network of its own, so testnet, testnet4, signet and regtest all count as testnet.
+
+[SIGNING-CHECKS.md](SIGNING-CHECKS.md) lists every check.
+
+## 11. Back up, and check the backup
+
+Your paper backup (the words, and the passphrase if you use one) is the only copy that outlives the
+phone. The app never shows the seed.
+
+To check the paper: open the wallet, choose **Check paper backup**, pick the number of words (12,
+15, 18, 21 or 24), type them and tap **Check**. The app compares them with the stored seed, says
+only whether they match, then wipes them. It doesn't check the passphrase.
+
+Once the wallet holds coins, never check a backup by deleting the wallet and importing it again. If
+the paper is wrong, that deletes the only correct copy.
+
+**Settings**, **Danger zone**, **Delete wallet** removes the wallet from the vault that is open,
+after your app password. The vault, its password and the phone's key stay.
+
+Keep the backup in more than one place, safe from fire and water. Leave your heirs a note of what
+exists and where, without the secrets.
+
+## 12. Recover
+
+- **The phone is lost or broken, or its key is gone.** The coins stay on the chain. Restore from the
+  paper on a new phone with Permafrost, or in any wallet that takes English BIP-39 words and BIP-84,
+  with the same passphrase, network and every account number you used. Check one address of each
+  funded account.
+- **The paper is lost.** Treat the seed as exposed. While this phone can still sign: make a new
+  seed, set it up on a second signer, and send everything to the new wallet from this phone. Then
+  delete the old wallet.
+- **The phone is taken.** A thief needs your app password, and your screen lock for every guess,
+  and the tenth wrong password erases everything. If both may be known, move the coins to a new
+  seed.
