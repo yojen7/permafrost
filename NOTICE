@@ -25,8 +25,8 @@ io.github.yojen7.permafrost.btc, and parts were rewritten.
 app/src/bitcoin-kmp/ABSORBED.md maps every file to its upstream path, with its
 status (unchanged, pruned or rewritten) and its upstream blob, and each changed
 file says so at its top. bitcoin-kmp is licensed under the Apache License,
-Version 2.0; its text is in LICENSE-APACHE-2.0.txt, and upstream's LICENSE is
-kept in app/src/bitcoin-kmp/. Each file that has a copyright and license header
+Version 2.0 (Copyright 2014 ACINQ SAS, as upstream's LICENSE file says); its
+text is in LICENSE-APACHE-2.0.txt. Each file that has a copyright and license header
 keeps it. bitcoin-kmp has no NOTICE file.
 bitcoin-kmp's own tests come with it, for Permafrost's test runs only (they
 are in no APK): the reference vectors of its src/commonTest/resources,

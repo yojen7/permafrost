@@ -261,7 +261,7 @@ tasks.withType<Test>().configureEach {
     inputs.files("build.gradle.kts", "proguard-rules.pro", "toolchain-digests.sha256")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(rootProject.files(
-        ".gitattributes", ".gitignore", "LICENSE-MIT-libsecp256k1.txt", "settings.gradle.kts",
+        ".gitattributes", ".gitignore", "LICENSE-APACHE-2.0.txt", "LICENSE-MIT-libsecp256k1.txt", "settings.gradle.kts",
         "gradle.properties", "gradle/gradle-daemon-jvm.properties", "gradle/verification-metadata.xml",
     )).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(secp256k1HostDir.map { it.file("libsecp256k1-jni.so") })
