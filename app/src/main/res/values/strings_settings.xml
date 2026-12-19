@@ -11,7 +11,7 @@
     <string name="changing_password_detail">This may take a moment</string>
     <string name="password_changed">Password changed</string>
     <!-- Keep screen on -->
-    <string name="keep_screen_on_body">While Permafrost is unlocked, the screen stays on until this long passes without a touch. Leaving the app locks it.</string>
+    <string name="keep_screen_on_body">While Permafrost is unlocked, the screen stays on until this long passes without a touch. When the screen turns off, or you leave the app, Permafrost locks.</string>
     <!-- Delete wallet -->
     <string name="delete_wallet">Delete wallet</string>
     <string name="delete_wallet_title">Delete wallet?</string>

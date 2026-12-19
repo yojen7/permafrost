@@ -18,7 +18,7 @@ class VaultStateStringsTest {
         val expected = mapOf(
             "password_reuse_warning" to "Keep your main, decoy and duress passwords different. Reusing one can hide a wallet or erase it on unlock.",
             "input_environment_warning" to "A keyboard or accessibility service that isn't part of the system is on, and it may read what you type. Switch to the system keyboard and turn the service off before you type a password or passphrase.",
-            "unlock_warning" to "%1\$d incorrect unlock attempts erase the vault.",
+            "unlock_warning" to "%1\$d wrong passwords erase everything Permafrost stores. The count starts again when you unlock with your main password.",
             "confirm_delete_wallet" to "Delete wallet for good",
             "delete_wallet" to "Delete wallet",
             "unsupported_no_strongbox" to "Permafrost keeps seeds only under a key in a StrongBox secure element, and this device does not report one. There is no software fallback.",
@@ -44,7 +44,7 @@ class VaultStateStringsTest {
         for (f in files) {
             val src = File(base + f).readText()
             for (phrase in listOf("Cleanup incomplete", "Retry cleanup", "The stored wallet can't be read", "Couldn't erase", "Delete wallet for good",
-                "Keep your main", "incorrect unlock attempts", "StrongBox secure element", "Erase the stored wallet")) {
+                "Keep your main", "wrong passwords erase", "StrongBox secure element", "Erase the stored wallet")) {
                 assertFalse("$f still says \"$phrase\"", src.contains(phrase))
             }
             assertFalse("$f builds a Button in code", Regex("""\bButton\(context\)""").containsMatchIn(src))
