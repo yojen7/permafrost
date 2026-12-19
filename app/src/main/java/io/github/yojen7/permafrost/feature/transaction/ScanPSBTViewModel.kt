@@ -24,11 +24,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 
 /**
- * Appended to a refusal for missing previous transactions. Permafrost has no override: the way on
- * is a PSBT that carries them, which Sparrow exports for a keystore imported through its Jade or
- * Krux pane. Both panes accept Permafrost's `crypto-output` UR export without going through the
- * pane's text parser; the Krux pane's `sh()` wrapping applies only to plain descriptor text.
- * The note below names the Jade pane to match the export screen's instruction.
+ * Missing previous transactions have no override: the way on is a PSBT that carries them, which
+ * Sparrow exports for a keystore imported through its Jade or Krux pane. Both read the `crypto-output`
+ * UR export as is (Krux's `sh()` wrapping applies to descriptor text only); Jade is named to match
+ * the export screen.
  */
 private const val PREVIOUS_TRANSACTIONS_NOTE =
     "Permafrost signs a transaction with more than one input only when the PSBT carries the " +
@@ -38,17 +37,10 @@ private const val PREVIOUS_TRANSACTIONS_NOTE =
 
 private const val QR_FAILED = "Couldn't draw that QR code. The previous one is still shown."
 
-/**
- * What the review shows for this refusal of the signing gate, before Sign and after it: missing
- * previous transactions say how to get them.
- */
+/** Before Sign and after it: missing previous transactions say how to get them. */
 internal val SigningRefusal.reviewMessage: String
     get() = withPreviousTransactionsNote(message, inputs)
 
-/**
- * The review stage for [psbt], as the signing core reviewed it for the wallet whose key is [key]:
- * each output with what the wallet says of it, and why Sign is off, if it is.
- */
 internal fun reviewing(psbt: ByteArray, key: WalletKey, review: Review.Readable) = ScanPSBTViewModel.Stage.Reviewing(
     psbt = psbt,
     key = key,
@@ -61,14 +53,8 @@ private fun withPreviousTransactionsNote(message: String, refusals: List<InputSi
     if (refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
 
 /**
- * The Sign PSBT flow: a scanned PSBT is reviewed, signed, and shown as a QR again. Each [Stage]
- * holds only what it shows, so moving to another stage can't leave stale state behind.
- *
- * A plain class, owned by the Sign screen, which calls [close] when it leaves the stack.
- *
- * @param signingKey the open wallet's key ([Wallet.signingKey])
- * @param sign [Signer.sign]
- * @param scope where the flow's work runs, on the main thread; made on first use
+ * The Sign PSBT flow: a scanned PSBT is reviewed, signed, and shown as a QR again. Each [Stage] holds
+ * only what it shows, so moving on can't leave stale state behind. The Sign screen calls [close].
  */
 class ScanPSBTViewModel internal constructor(
     private val signingKey: () -> WalletKey,
@@ -96,13 +82,9 @@ class ScanPSBTViewModel internal constructor(
         data object Parsing : Stage
 
         /**
-         * @property psbt The PSBT as it was scanned: the bytes that were reviewed are the bytes
-         *   Sign is given
-         * @property key The key of the wallet that was open when the PSBT was scanned, which the
-         *   review was checked against. Sign is given this same one, so a wallet opened in its
-         *   place since, or a session that has ended, signs nothing ([Wallet.signingKey]).
-         * @property signBlockedReason Why the wallet won't sign it ([Signer.review], the signing
-         *   gate); Sign is then disabled, and [Signer.sign] checks again
+         * Sign is given these same [psbt] bytes and this same [key], so a wallet opened in its place
+         * since, or an ended session, signs nothing. [signBlockedReason] disables Sign, and
+         * [Signer.sign] checks again anyway.
          */
         data class Reviewing(
             val psbt: ByteArray,
@@ -148,7 +130,6 @@ class ScanPSBTViewModel internal constructor(
         }
     }
 
-    /** Back to the camera, for Cancel on the review and "Sign another". */
     fun scanAgain() {
         work?.cancel()
         forget()
@@ -173,14 +154,12 @@ class ScanPSBTViewModel internal constructor(
     }
 
     /**
-     * Signs the PSBT under review. Nothing while it is being signed already: a second press (the
-     * button is disabled then, but an accessibility action or a fast double tap can still arrive)
-     * starts no second signing.
+     * A second press while signing (an accessibility action or a fast double tap past the disabled
+     * button) starts no second signing.
      */
     fun sign() {
         val current = _uiState.value.stage as? Stage.Reviewing ?: return
         if (current.isSigning) return
-        // What every outcome builds on: the previous attempt's error is gone
         val review = current.copy(error = "")
         // Blocked by the signing gates (the button is disabled too)
         if (review.signBlockedReason != null) return
@@ -203,7 +182,6 @@ class ScanPSBTViewModel internal constructor(
         }
     }
 
-    /** Where signing [review] goes next: the signed QR, or the review saying why not. */
     private suspend fun outcome(review: Stage.Reviewing, signing: Signed?): Stage {
         val state = _uiState.value
         return when (signing) {
@@ -219,17 +197,13 @@ class ScanPSBTViewModel internal constructor(
         }
     }
 
-    /**
-     * Draws the signed QR at [density]. The choice is kept only once its QR is drawn, so the
-     * selector and the QR on screen never disagree.
-     */
+    /** The choice is kept only once its QR is drawn, so the selector and the QR shown never disagree. */
     fun setDensity(density: QRDensity) {
         val state = _uiState.value
         val current = state.stage as? Stage.Signed ?: return
         val unchanged = density == state.density
         // A drawing in progress still has to be replaced, even by what's already shown
         if (unchanged && !current.isDrawingQr) return
-        // What every outcome builds on
         val signed = current.copy(isDrawingQr = false, error = "")
         setStage(signed.copy(isDrawingQr = true))
         work?.cancel()
@@ -263,8 +237,7 @@ class ScanPSBTViewModel internal constructor(
     private fun setStage(stage: Stage) = _uiState.update { it.copy(stage = stage) }
 
     /**
-     * Runs [block] off the main thread. An exception becomes null, so its text never reaches the
-     * screen (release builds rename classes, and it means nothing to the user anyway). Work
+     * Off the main thread. An exception becomes null, so its text never reaches the screen. Work
      * cancelled meanwhile goes no further, whatever [block] threw: nothing is shown after it.
      */
     private suspend fun <T> inBackground(block: () -> T): T? = try {

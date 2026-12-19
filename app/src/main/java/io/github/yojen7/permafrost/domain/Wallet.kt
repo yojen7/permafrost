@@ -88,20 +88,14 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         sessions.close()
     }
 
-    /**
-     * Whether [password] is the open vault's, checked against the open session only (PBKDF2, on a
-     * background thread). Nothing is counted. [password] is zeroed, whatever the outcome.
-     */
+    /** Against the open session only; nothing is counted. [password] is zeroed, whatever the outcome. */
     suspend fun checkPassword(password: CharArray): Boolean = try {
         withContext(Dispatch.background) { sessions.current()?.checkPassword(password) == true }
     } finally {
         password.fill('\u0000')
     }
 
-    /**
-     * Changes the open vault's password; the system credential prompt confirms the new one. Both
-     * arrays are zeroed, whatever the outcome.
-     */
+    /** The system credential prompt confirms the new password. Both arrays are zeroed, whatever the outcome. */
     suspend fun changePassword(old: CharArray, new: CharArray): ChangeResult = try {
         withContext(Dispatch.background) { sessions.current()?.changePassword(old, new) ?: ChangeResult.Failed }
     } finally {
@@ -118,10 +112,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     suspend fun refreshWallets(): Boolean = loadWalletList()
 
     /**
-     * Creates the wallet of the current vault, which holds one. See
-     * [WalletCreationManager.createWallet] for the security model around the stored entropy and the
-     * passphrase, which is never saved. [entropy] and [passphrase] are only read; the caller zeroes
-     * them.
+     * The current vault's one wallet. The passphrase is never saved ([WalletCreationManager.createWallet]);
+     * [entropy] and [passphrase] are only read, and the caller zeroes them.
      */
     suspend fun createWallet(
         name: String,
@@ -133,7 +125,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         name, entropy, derivationPath, passphrase, accountNumber
     )
 
-    /** Loads [walletId] and makes it the active wallet. */
     suspend fun openWallet(walletId: String, showLoading: Boolean = true): Boolean {
         if (walletStates.containsKey(walletId) && activeWalletId == walletId) {
             return true
@@ -170,18 +161,14 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     suspend fun renameWallet(walletId: String, newName: String): Boolean =
         walletRepository.renameWallet(walletId, newName)
 
-    /** Add a new account number to a wallet. Returns false if already exists. */
+    /** False if the account already exists. */
     suspend fun addAccountToWallet(walletId: String, accountNumber: Int): Boolean =
         accountManager.addAccount(walletId, accountNumber)
 
-    /**
-     * Remove an account from a wallet.
-     * Returns false if: account doesn't exist, is currently active, or is the last account.
-     */
+    /** False if the account doesn't exist, is active, or is the last one. */
     suspend fun removeAccountFromWallet(walletId: String, accountNumber: Int): Boolean =
         accountManager.removeAccount(walletId, accountNumber)
 
-    /** Switch active account. Reloads wallet with new derivation path. */
     suspend fun switchActiveAccount(walletId: String, accountNumber: Int): Boolean =
         accountManager.switchAccount(
             walletId, accountNumber,
@@ -208,21 +195,16 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         activeWalletId = null
     }
 
-    /**
-     * Whether the active wallet is a testnet wallet; false when there is none. The wallet can go
-     * while a screen still asks (the session ends, Delete wallet): that is no wallet, not a
-     * malformed path.
-     */
+    /** False when there is no wallet: it can go while a screen still asks, which is not a malformed path. */
     fun isActiveWalletTestnet(): Boolean {
         val path = getActiveDerivationPath() ?: return false
         return DerivationPaths.isTestnet(path)
     }
 
     /**
-     * The open wallet's key, as the signing core takes it (`Signer`). The review of a PSBT and its
-     * signing are given the same one: it is closed once this wallet's keys are wiped, its session
-     * ends or another wallet or account is opened in its place, and a closed key signs nothing.
-     * With no wallet open, a key that was never open.
+     * The review of a PSBT and its signing are given the same key. It closes once this wallet's keys
+     * are wiped, its session ends or another wallet or account is opened in its place, and a closed
+     * key signs nothing. With no wallet open, a key that was never open.
      */
     fun signingKey(): WalletKey {
         // The session before the state: a state read after a lock is a later session's, and closed
@@ -278,12 +260,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         return metadata?.derivationPath ?: ""
     }
 
-    /**
-     * The open account's public descriptor in multipath form: `wpkh()` around the origin-qualified
-     * account xpub, with the `<0;1>` step and a wildcard, and its checksum. Permafrost's one export.
-     * Built from the account public key already in memory; null when no wallet is open or the key
-     * can't be encoded.
-     */
+    /** The open account's multipath `wpkh()` descriptor, Permafrost's one export; null when it can't be made. */
     fun getExportDescriptor(): String? {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
@@ -295,10 +272,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }.getOrNull()
     }
 
-    /**
-     * The same descriptor as the text of the export QR: a single-part UR in the app's export
-     * format ([ExportFormat.DEFAULT]), lower case. Null when no wallet is open or it can't be made.
-     */
+    /** The same descriptor as the export QR's text: a single-part UR ([ExportFormat.DEFAULT]), lower case. */
     fun getExportUr(): String? {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
@@ -318,9 +292,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     fun getActiveWalletId(): String? = activeWalletId
 
     /**
-     * Checks whether [entered] matches the active wallet's stored entropy. Returns
-     * [PaperBackupResult.UNAVAILABLE] when no session is open, no wallet is active and loaded,
-     * the open session's wallet is not the active one, or the stored entropy cannot be read.
+     * [PaperBackupResult.UNAVAILABLE] unless the active wallet is loaded and is the open session's.
      * The stored copy is zeroed; the caller zeroes [entered].
      */
     fun matchesPaperBackup(entered: ByteArray): PaperBackupResult {
@@ -346,15 +318,13 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         return metadata?.derivationPath
     }
 
-    /** Whether a wallet with a passphrase has none entered this session. */
     override fun needsPassphraseInput(walletId: String): Boolean =
         passphraseManager.needsPassphraseInput(walletId)
 
     /**
-     * Sets the session seed for a wallet from the entered passphrase, when it gives the wallet's
-     * master fingerprint; returns why not otherwise, and nothing is kept
-     * ([PassphraseManager.setWalletPassphrase]). A wallet already in memory is unloaded, so the
-     * next [openWallet] derives from the new seed. [passphrase] is only read; the caller zeroes it.
+     * Only when the passphrase gives the wallet's master fingerprint; else why not, and nothing is
+     * kept. A wallet in memory is unloaded, so the next [openWallet] derives from the new seed.
+     * [passphrase] is only read; the caller zeroes it.
      */
     override suspend fun setSessionPassphrase(walletId: String, passphrase: CharArray): String? {
         val refusal = passphraseManager.setWalletPassphrase(walletId, passphrase)
@@ -364,14 +334,10 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     override fun canReadKey(walletId: String): Boolean = passphraseManager.canReadKey(walletId)
 
-    /** The master fingerprint the open vault's wallet [walletId] has with [passphrase], for the preview. */
     override fun passphraseFingerprint(walletId: String, passphrase: CharArray): String? =
         passphraseManager.fingerprint(walletId, passphrase)
 
-    /**
-     * The master fingerprint of [entropy] with [passphrase], both only read: the import wizard's
-     * preview.
-     */
+    /** [entropy] and [passphrase] are only read. */
     fun fingerprint(entropy: ByteArray, passphrase: CharArray): String? =
         bitcoinService.fingerprint(entropy, passphrase)
 
