@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.btc.Bitcoin
@@ -119,7 +120,7 @@ class MessageSigningShapeTest {
         assertTrue(Bip322Fixture.verifies(signed!!, toSpend()))
 
         assertTrue(MessageSigningShape.matches(request))
-        assertEquals(Either.Left(SigningRefusal(MessageSigningShape.REFUSAL)), sign(request))
+        assertEquals(Either.Left(SigningRefusal(MESSAGE_SIGNING_REFUSAL)), sign(request))
     }
 
     @Test
@@ -145,14 +146,14 @@ class MessageSigningShapeTest {
         assertEquals(1, librarySigns(request)?.inputs?.get(0)?.partialSigs?.size)
 
         assertTrue(MessageSigningShape.matches(request))
-        assertEquals(Either.Left(SigningRefusal(MessageSigningShape.REFUSAL)), sign(request))
+        assertEquals(Either.Left(SigningRefusal(MESSAGE_SIGNING_REFUSAL)), sign(request))
     }
 
     @Test
     fun theRefusalPointsNowhere() {
         // There is no Sign Message screen to send the user to
-        assertFalse(MessageSigningShape.REFUSAL.contains("Sign/Verify Message"))
-        assertTrue(MessageSigningShape.REFUSAL.contains("doesn't sign messages"))
+        assertFalse(MESSAGE_SIGNING_REFUSAL.contains("Sign/Verify Message"))
+        assertTrue(MESSAGE_SIGNING_REFUSAL.contains("doesn't sign messages"))
     }
 
     @Test

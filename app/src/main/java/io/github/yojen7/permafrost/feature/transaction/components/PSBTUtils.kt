@@ -50,9 +50,9 @@ fun formatFeeRate(fee: Long, virtualSize: Int): String {
 
 /**
  * A transaction's size as the review shows it, in English (US) whatever the phone's region, with a
- * comma between thousands as amounts have: "141 vBytes", "1,234 vBytes".
+ * comma between thousands as amounts have, and the unit of the fee rate: "141 vB", "1,234 vB".
  */
-fun formatVirtualSize(virtualSize: Int): String = String.format(Locale.US, "%,d vBytes", virtualSize)
+fun formatVirtualSize(virtualSize: Int): String = String.format(Locale.US, "%,d vB", virtualSize)
 
 /**
  * @property claimMismatch the PSBT claims this output for the wallet but its script does not
@@ -124,8 +124,8 @@ internal fun unverifiedFeeNote(details: PsbtDetails): String? = when {
     details.fee != null && details.feeVerified -> null
     !details.amountsInRange ->
         "The amounts add up to more than 21 million BTC, so this transaction can never be valid."
-    details.fee == null -> "An input does not state its amount, so the fee cannot be worked out."
-    else -> "Previous transactions missing; correct only if you sign these inputs once."
+    details.fee == null -> "An input doesn't state its amount, so the fee can't be worked out."
+    else -> "Previous transactions are missing, so this fee is only what the PSBT claims."
 }
 
 /**

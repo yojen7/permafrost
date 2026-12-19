@@ -26,12 +26,13 @@ import io.github.yojen7.permafrost.feature.transaction.components.text
 import java.util.Locale
 
 /** The line under a NOT YOURS output saying what the badge means. */
-private const val CLAIM_MISMATCH_NOTE = "The PSBT marks this output as yours, but it does not pay this wallet."
+private const val CLAIM_MISMATCH_NOTE = "The PSBT marks this output as this wallet's, but it doesn't pay this wallet."
 
 /** The line under an output that pays this wallet at an address index no wallet scans. */
-private const val UNTRACKED_INDEX_NOTE =
-    "Untracked: past the first ${SINGLE_SIG_ADDRESS_GAP} addresses of its " +
-        "branch, which Permafrost shows and checks. Your wallets may never find these coins."
+private val UNTRACKED_INDEX_NOTE = String.format(
+    Locale.US, "Past the first %,d addresses of its branch: your wallets may never look this far for these coins.",
+    SINGLE_SIG_ADDRESS_GAP,
+)
 
 /**
  * The review of a scanned transaction before signing. It only shows what the domain code decided:
@@ -44,7 +45,7 @@ private const val UNTRACKED_INDEX_NOTE =
  *   the total, in sats and under it in BTC;
  * - the outputs, each with CHANGE or RECEIVE and its address index ("CHANGE #57") when it pays
  *   this wallet, NOT YOURS when the PSBT claims it for this wallet but it does not derive from its
- *   keys, and the index in red with an "Untracked" note when it pays this wallet at an address
+ *   keys, and the index in red with a note when it pays this wallet at an address
  *   index no wallet scans (both refuse the PSBT: the signing gate);
  * - the inputs, each with its outpoint;
  * - the size, fee rate, structure, and the lock time when there is one;
@@ -149,7 +150,7 @@ class ReviewView(
                     input.address,
                     sats(input.value),
                     address = true,
-                    detail = "${input.prevTxHash.take(8)}...${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}",
+                    detail = "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}",
                 )
             }
         }

@@ -4,14 +4,14 @@
 <resources>
     <string name="sign_title">Sign a transaction</string>
     <string name="scan_hint">Point the camera at the transaction QR code in Sparrow.</string>
-    <string name="scan_progress_title">Reading animated code</string>
+    <string name="scan_progress_title">Reading animated QR code</string>
     <string name="scan_progress_percent">%1$d%%</string>
     <string name="scan_parsing">Reading the transaction…</string>
     <string name="camera_off_title">Camera access is off</string>
-    <string name="camera_off_text">To scan a transaction, allow the camera for Permafrost in the system settings: Settings, Apps, Permafrost, Permissions, Camera. Leaving the app locks it; unlock again when you are back.</string>
+    <string name="camera_off_text">To scan a transaction, allow Permafrost to use the camera in the system settings, under Apps, Permafrost, Permissions. Going there locks Permafrost: unlock it again when you\'re back.</string>
 
     <string name="camera_unavailable_title">The camera can\'t be used</string>
-    <string name="camera_unavailable_text">Permafrost couldn\'t open the back camera. Close any other app that is using it, then open Sign again. If it stays this way, restart the phone.</string>
+    <string name="camera_unavailable_text">Permafrost couldn\'t open the back camera. Close any other app that is using it, then open Sign a transaction again. If it stays this way, restart the phone.</string>
 
     <string name="review_title">Review transaction</string>
     <string name="review_refused_title">Permafrost won\'t sign this</string>

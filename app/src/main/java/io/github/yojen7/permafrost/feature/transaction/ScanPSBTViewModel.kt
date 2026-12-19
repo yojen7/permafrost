@@ -35,7 +35,7 @@ private const val PREVIOUS_TRANSACTIONS_NOTE =
         "Jade pane (Airgapped Hardware Wallet, then Jade), so the PSBTs it exports include them, and " +
         "export this PSBT again."
 
-private const val QR_FAILED = "Couldn't draw that QR code. The previous one is still shown."
+private const val QR_FAILED = "Couldn't draw the QR code at this density. The previous one is still shown."
 
 /** Before Sign and after it: missing previous transactions say how to get them. */
 internal val SigningRefusal.reviewMessage: String
@@ -185,7 +185,7 @@ class ScanPSBTViewModel internal constructor(
     private suspend fun outcome(review: Stage.Reviewing, signing: Signed?): Stage {
         val state = _uiState.value
         return when (signing) {
-            null -> review.copy(error = "Something went wrong while signing. Try again.")
+            null -> review.copy(error = "Signing stopped before it finished, and nothing was signed. Tap Sign to try again.")
             is Signed.Refused -> review.copy(error = signing.refusal.reviewMessage)
             is Signed.Ok -> {
                 val shown = inBackground {

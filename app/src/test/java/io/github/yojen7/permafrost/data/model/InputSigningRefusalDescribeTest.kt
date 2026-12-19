@@ -59,7 +59,7 @@ class InputSigningRefusalDescribeTest {
     fun perInputMessageCarriesTheIndexAndTheDetail() {
         val refusal = InputSigningRefusal.Other(4, "already finalized")
 
-        assertEquals("Input #4: Could not be signed: already finalized", refusal.message)
+        assertEquals("Input #4: Permafrost won't sign this input: already finalized.", refusal.message)
     }
 
     @Test

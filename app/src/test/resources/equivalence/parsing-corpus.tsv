@@ -29,5 +29,5 @@ SCAN_CLASSIFY	scan-negative-compactsize	INVALID:PSBT:This PSBT couldn't be read.
 SCAN_CLASSIFY	scan-damaged-b64-bang	INVALID:PSBT:This PSBT's encoding is damaged.
 SCAN_CLASSIFY	scan-wrapped-b64	PSBT:063d0f17d49adbba451992bf7e4a4e533e6a2a639a0921fcdd9aea7b9331a345
 SCAN_CLASSIFY	scan-hex-psbt	PSBT:063d0f17d49adbba451992bf7e4a4e533e6a2a639a0921fcdd9aea7b9331a345
-SCAN_CLASSIFY	scan-bip322-global-msg	INVALID:PSBT:This PSBT is a message-signing request (BIP-322). Permafrost doesn't sign messages.
+SCAN_CLASSIFY	scan-bip322-global-msg	INVALID:PSBT:This is a message-signing request (BIP-322), not a transaction. Permafrost doesn't sign messages.
 SCAN_CLASSIFY	scan-mismatched-xpub-b64	PSBT:47f1b1d2249056497b2e4857c30e62a02e0e0421f8bee31fd957ddfadf7cab3f

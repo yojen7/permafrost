@@ -100,7 +100,7 @@ internal object PsbtSigner {
                         producedSignatures += result.value.sig
                         result.value.psbt
                     }
-                    is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.from(index, result.value))))
+                    is Either.Left -> return Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.declined(index))))
                 }
             }
             // Every signature is verified before any is released, as Bitcoin Core does (CKey::Sign): a

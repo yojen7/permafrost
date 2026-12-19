@@ -4,7 +4,7 @@ import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
-import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.signer.internal.SilentPaymentFieldGate
@@ -457,7 +457,7 @@ class SignWithinAccountTest {
         assertEquals(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL, messages[0])
         assertEquals(SigningGate.TESTNET_PSBT, messages[4])
         assertEquals(SilentPaymentFieldGate.REFUSAL, messages[5])
-        assertEquals(MessageSigningShape.REFUSAL, messages[6])
+        assertEquals(MESSAGE_SIGNING_REFUSAL, messages[6])
         // And what it offers to sign, the signer signs
         assertEquals(null, SigningGate.check(ordinary, walletKey(master, false), scope = scope).left)
         assertEquals(listOf(0), signedInputs(sign(ordinary)))

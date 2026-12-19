@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.SigningRefusal
@@ -61,7 +62,7 @@ internal object SigningGate {
         onKey: (PrivateKey) -> Unit = { },
     ): Either<SigningRefusal, List<PrivateKey>> {
         SilentPaymentFieldGate.refusal(psbt)?.let { return Either.Left(SigningRefusal(it)) }
-        if (MessageSigningShape.matches(psbt)) return Either.Left(SigningRefusal(MessageSigningShape.REFUSAL))
+        if (MessageSigningShape.matches(psbt)) return Either.Left(SigningRefusal(MESSAGE_SIGNING_REFUSAL))
         PsbtAnalyzer.unsupportedInputRefusal(psbt)?.let { return Either.Left(SigningRefusal(it)) }
 
         // Every key derived here is wiped on every way out but the one that hands them over, a

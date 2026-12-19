@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.signer
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.BlockHash
 import io.github.yojen7.permafrost.btc.Satoshi
-import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import java.util.Locale
 
 data class PsbtDetails(
@@ -78,6 +77,10 @@ data class SigningRefusal(
 const val WALLET_CHECK_FAILED =
     "The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open " +
         "the wallet again and scan it once more."
+
+/** A message-signing request (BIP-322), whether the scan or the signing gate finds it. */
+const val MESSAGE_SIGNING_REFUSAL =
+    "This is a message-signing request (BIP-322), not a transaction. Permafrost doesn't sign messages."
 
 /** "Input #2", "Inputs #0 and #3", or "Inputs #0 to #3" for a run of three or more. */
 private fun numberedLabel(noun: String, indices: List<Int>): String {
@@ -376,7 +379,7 @@ sealed class InputSigningRefusal {
         override val inputIndex: Int,
         val reason: String,
     ) : InputSigningRefusal() {
-        override val detail: String get() = "Could not be signed: $reason"
+        override val detail: String get() = "Permafrost won't sign this input: $reason."
     }
 
     companion object {
@@ -385,14 +388,11 @@ sealed class InputSigningRefusal {
                 "${numberedLabel("Input", group.map { it.inputIndex })}: ${group.first().groupDetail(group.size)}"
             }
 
-        /** A fallback: `SigningGate` and `SignPolicy` refuse every input bitcoin-kmp would decline. */
-        fun from(inputIndex: Int, failure: UpdateFailure): InputSigningRefusal = when (failure) {
-            is UpdateFailure.CannotSignInput -> Other(inputIndex, failure.reason)
-            is UpdateFailure.InvalidWitnessUtxo -> Other(inputIndex, failure.reason)
-            is UpdateFailure.InvalidNonWitnessUtxo -> Other(inputIndex, failure.reason)
-            is UpdateFailure.InvalidInput -> Other(inputIndex, failure.reason)
-            else -> Other(inputIndex, failure.toString())
-        }
+        /**
+         * An input bitcoin-kmp declined to sign, a fallback: `SigningGate` and `SignPolicy` refuse
+         * every input it would decline. Its reason is the library's text, which is not shown.
+         */
+        fun declined(inputIndex: Int): InputSigningRefusal = Other(inputIndex, "it couldn't be checked")
     }
 }
 

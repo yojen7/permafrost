@@ -2,6 +2,7 @@ package io.github.yojen7.permafrost.domain.service.scan
 
 import io.github.yojen7.permafrost.core.qr.AssembledQR
 import io.github.yojen7.permafrost.core.qr.ur.Ur
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import java.util.Base64
@@ -60,7 +61,7 @@ object ScanPayloadClassifier {
         val isMessageRequest = psbt.global.unknown.any {
             it.key.size() == 1 && it.key[0] == PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE
         }
-        if (isMessageRequest) return ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_UNSUPPORTED)
+        if (isMessageRequest) return ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_REFUSAL)
         return ScannedPayload.Psbt(bytes)
     }
 
@@ -103,8 +104,4 @@ object ScanPayloadClassifier {
     fun versionNotRead(version: Long): String =
         "This is a version $version PSBT. Permafrost reads version 0 only: export it as version 0 " +
             "(in Bitcoin Core, psbt_version=0)."
-
-    /** Permafrost signs no messages (BIP-137, BIP-322), so a message-signing PSBT is named and refused. */
-    const val MESSAGE_SIGNING_UNSUPPORTED =
-        "This PSBT is a message-signing request (BIP-322). Permafrost doesn't sign messages."
 }

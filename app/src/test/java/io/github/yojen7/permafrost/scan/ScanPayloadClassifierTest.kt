@@ -7,6 +7,7 @@ import io.github.yojen7.permafrost.core.qr.ur.Ur
 import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.btc.Base58Check
 import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.btc.Block
@@ -278,7 +279,7 @@ class ScanPayloadClassifierTest {
     fun bip322MessagePsbtIsRefused() {
         // Permafrost signs no messages
         assertEquals(
-            ScannedPayload.Invalid(InvalidKind.PSBT, ScanPayloadClassifier.MESSAGE_SIGNING_UNSUPPORTED),
+            ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_REFUSAL),
             scan(ur("crypto-psbt", messagePsbt()))
         )
     }

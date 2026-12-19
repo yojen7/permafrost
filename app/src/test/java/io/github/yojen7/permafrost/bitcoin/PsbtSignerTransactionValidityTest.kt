@@ -3,7 +3,7 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WalletKey
-import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.signer.internal.TransactionValidity
@@ -209,6 +209,6 @@ class PsbtSignerTransactionValidityTest {
         val psbt = psbt(listOf(toSpend), listOf(input(toSpend, 0)), listOf(opReturn))
 
         assertNull(TransactionValidity.invalidReason(psbt))
-        assertEquals(Either.Left(SigningRefusal(MessageSigningShape.REFUSAL)), sign(psbt))
+        assertEquals(Either.Left(SigningRefusal(MESSAGE_SIGNING_REFUSAL)), sign(psbt))
     }
 }
