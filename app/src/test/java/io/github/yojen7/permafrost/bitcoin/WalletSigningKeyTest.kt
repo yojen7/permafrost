@@ -70,8 +70,8 @@ class WalletSigningKeyTest {
         DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0
     )!!
 
-    /** A session holding [stored]. */
-    private class Session(private val stored: StoredWallet) : VaultSession {
+    /** A session holding [stored]; [closing] runs as it closes, before the wallet's keys are wiped. */
+    private class Session(private val stored: StoredWallet, private val closing: () -> Unit = {}) : VaultSession {
         @Volatile
         private var open = true
         override val isOpen get() = open
@@ -84,14 +84,14 @@ class WalletSigningKeyTest {
         override fun checkPassword(password: CharArray) = false
         override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
         override fun close() {
+            closing()
             open = false
         }
     }
 
-    private fun opened(): Wallet {
-        val sessions = Sessions()
+    private fun opened(sessions: Sessions = Sessions(), session: VaultSession = Session(stored)): Wallet {
         val wallet = Wallet(sessions)
-        assertTrue(sessions.open(Session(stored), sessions.generation()))
+        assertTrue(sessions.open(session, sessions.generation()))
         assertTrue(runBlocking { wallet.loadWalletList() })
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
         return wallet
@@ -162,6 +162,30 @@ class WalletSigningKeyTest {
         val again = wallet.signingKey()
         assertNull(review(kat06, again).refusal)
         assertSigned(Signer.sign(kat06, again))
+    }
+
+    @Test
+    fun aSessionThatEndsSignsNothingEvenBeforeItsWalletIsWiped() {
+        // Its close can wait for a write in progress, and the wallet's keys are wiped only after it
+        for (end in listOf<(Sessions) -> Unit>({ it.close() }, { it.open(Session(stored), it.generation()) })) {
+            val sessions = Sessions()
+            lateinit var wallet: Wallet
+            lateinit var key: WalletKey
+            var during: Pair<Review.Readable, Signed>? = null
+            wallet = opened(sessions, Session(stored) {
+                assertFalse(wallet.getActiveWalletState()!!.isWiped())
+                during = review(kat06, key) to Signer.sign(kat06, key)
+            })
+            key = wallet.signingKey()
+            assertNull(review(kat06, key).refusal)
+
+            end(sessions)
+            val (unchecked, signed) = during!!
+            assertEquals(notLoaded, unchecked.refusal)
+            assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unchecked.outputs)
+            assertEquals(keysUnavailable, signed)
+            assertFalse(key.isOpen)
+        }
     }
 
     @Test

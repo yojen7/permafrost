@@ -33,12 +33,15 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The key of [state] ([WalletState.key]), open only while [state] is not wiped and is still the
- * wallet [active] answers: another wallet in its place closes it, wiped or not.
+ * wallet [active] answers: another wallet in its place closes it, wiped or not. A closed key lends
+ * no master key, so nothing is derived from it.
  */
 internal fun signingKeyOf(state: WalletState, active: () -> WalletState?): WalletKey {
     val key = state.key()
     return object : WalletKey by key {
         override val isOpen: Boolean get() = key.isOpen && active() === state
+        override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? =
+            if (isOpen) key.withMaster(use) else null
     }
 }
 
@@ -289,13 +292,16 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     /**
      * The open wallet's key, as the signing core takes it (`Signer`). The review of a PSBT and its
-     * signing are given the same one: it is closed once this wallet's keys are wiped (the session ended, a
-     * lock) or another wallet or account was opened in its place, and a closed key signs nothing.
+     * signing are given the same one: it is closed once this wallet's keys are wiped, its session
+     * ends or another wallet or account is opened in its place, and a closed key signs nothing.
      * With no wallet open, a key that was never open.
      */
     fun signingKey(): WalletKey {
+        // The session before the state: a state read after a lock is a later session's, and closed
+        val session = sessions.current() ?: return NoWalletKey
         val state = getActiveWalletState() ?: return NoWalletKey
-        return signingKeyOf(state, ::getActiveWalletState)
+        // A session leaves current() before it closes and its listeners wipe the state
+        return signingKeyOf(state) { getActiveWalletState().takeIf { sessions.current() === session } }
     }
 
     /** The key when no wallet is open: nothing is derived from it, and nothing is signed. */
