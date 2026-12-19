@@ -22,10 +22,6 @@ private const val SATS_PER_BTC = 100_000_000L
  * comma between thousands ("1,234,567 sats", "1 sat": [BitcoinUtils.formatSats]), or in BTC with a
  * point before up to eight decimals and no trailing zeros ("0.0012 BTC"). BTC is worked out in
  * whole numbers, so no amount is rounded.
- *
- * @param satoshis The amount in satoshis
- * @param showInSats If true, display as sats with comma separators; if false, display as BTC
- * @return Formatted string with appropriate unit suffix
  */
 fun formatAmount(satoshis: Long, showInSats: Boolean): String =
     if (showInSats) BitcoinUtils.formatSats(satoshis) else "${formatBtc(satoshis)} BTC"
@@ -58,8 +54,6 @@ fun formatFeeRate(fee: Long, virtualSize: Int): String {
 fun formatVirtualSize(virtualSize: Int): String = String.format(Locale.US, "%,d vBytes", virtualSize)
 
 /**
- * Helper data class to track output type during display
- *
  * @property claimMismatch the PSBT claims this output for the wallet but its script does not
  *   derive from the wallet's keys; it is counted as sent and flagged
  * @property untrackedIndex the output pays the wallet, but at an address index no wallet scans;
