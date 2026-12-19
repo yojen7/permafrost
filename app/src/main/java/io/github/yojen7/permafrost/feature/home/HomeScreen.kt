@@ -5,9 +5,11 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.TextView
+import android.widget.Toast
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Job
 import io.github.yojen7.permafrost.core.run.Scope
+import io.github.yojen7.permafrost.core.run.ensureActive
 import io.github.yojen7.permafrost.core.ui.dialogs.BusyDialog
 import io.github.yojen7.permafrost.core.ui.dialogs.PassphraseDialog
 import io.github.yojen7.permafrost.core.ui.dialogs.PassphrasePromptState
@@ -112,7 +114,15 @@ class HomeScreen(
         // One opening at a time: a second tap while the keys load opens nothing more
         if (opening?.isActive == true) return
         passphrase?.open(item) {
-            opening = scope.launch { if (wallet.openWallet(item.id)) onWalletOpened() }
+            opening = scope.launch {
+                if (wallet.openWallet(item.id)) {
+                    onWalletOpened()
+                } else {
+                    // Said only while Home is still shown: after a lock meanwhile, nothing
+                    ensureActive()
+                    Toast.makeText(page.context, R.string.open_wallet_failed, Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 

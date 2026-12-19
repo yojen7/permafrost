@@ -11,6 +11,7 @@
     <string name="fingerprint">Fingerprint</string>
     <string name="testnet">Testnet</string>
     <string name="opening_wallet">Opening wallet…</string>
+    <string name="open_wallet_failed">Permafrost couldn\'t open the wallet. Lock it and unlock again.</string>
     <!-- Settings -->
     <string name="group_security">Security</string>
     <string name="change_password">Change password</string>
