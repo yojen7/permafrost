@@ -28,6 +28,9 @@ import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.XonlyPublicKey
+import io.github.yojen7.permafrost.btc.createMultiSigMofN
+import io.github.yojen7.permafrost.btc.pay2sh
+import io.github.yojen7.permafrost.btc.pay2wsh
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

@@ -11,6 +11,7 @@ import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.pay2sh
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

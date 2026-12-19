@@ -29,13 +29,13 @@ class TransactionTestsCommon {
         val txId = TxId("2f8dbf25b36aef3ab1c14c302e3d07fddd8a9d860126bc6a03e8533bb6a31cbe")
 
         val p2wpkhInputNoWitness = TxIn(OutPoint(txId, 3), ByteVector.empty, 0)
-        val p2wpkhInputWithWitness = TxIn(OutPoint(txId, 3), ByteVector.empty, 0, Script.witnessPay2wpkh(publicKey1, sig))
+        val p2wpkhInputWithWitness = TxIn(OutPoint(txId, 3), ByteVector.empty, 0, ScriptWitness(listOf(sig, publicKey1.value)))
         // See https://bitcoin.stackexchange.com/questions/100159/what-is-the-size-and-weight-of-a-p2wpkh-input
         assertEquals(p2wpkhInputNoWitness.weight(), 164)
         assertEquals(p2wpkhInputWithWitness.weight(), 273)
 
         // This is similar to a lightning channel funding input.
-        val p2wshInputWithWitness = TxIn(OutPoint(txId, 3), ByteVector.empty, 0, Script.witnessMultiSigMofN(listOf(publicKey1, publicKey2), listOf(sig, sig)))
+        val p2wshInputWithWitness = TxIn(OutPoint(txId, 3), ByteVector.empty, 0, ScriptWitness(listOf(ByteVector.empty, sig, sig, ByteVector(Script.write(Script.createMultiSigMofN(2, listOf(publicKey1, publicKey2)))))))
         assertEquals(p2wshInputWithWitness.weight(), 386)
 
         val p2wpkhOutput = TxOut(Satoshi(150_000), Script.pay2wpkh(publicKey1))

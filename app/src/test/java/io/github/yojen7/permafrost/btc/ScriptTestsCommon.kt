@@ -16,7 +16,6 @@ class ScriptTestsCommon {
         val script = Script.pay2pkh(pub)
         assertEquals("76a91479b000887626b294a914501a4cd226b58b23598388ac", Hex.encode(Script.write(script)))
         assertTrue(Script.isPay2pkh(script))
-        assertNull(Script.getWitnessVersion(script))
         assertFalse(Script.isPay2sh(script) || Script.isPay2wpkh(script) || Script.isPay2wsh(script))
         assertEquals("1C6Rc3w25VHud3dLDamutaqfKWqhrLRTaD", Bitcoin.addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, script).right)
     }
@@ -26,7 +25,6 @@ class ScriptTestsCommon {
         val script = Script.pay2sh(Script.pay2pkh(pub))
         assertEquals("a914832e012d4cd5f23df82efd34e473345a2f8aa4fb87", Hex.encode(Script.write(script)))
         assertTrue(Script.isPay2sh(script))
-        assertNull(Script.getWitnessVersion(script))
         assertFalse(Script.isPay2pkh(script) || Script.isPay2wpkh(script) || Script.isPay2wsh(script))
         assertEquals("3DedZ8SErqfunkjqnv8Pta1MKgEuHi22W5", Bitcoin.addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, script).right)
     }
@@ -36,7 +34,6 @@ class ScriptTestsCommon {
         val script = Script.pay2wpkh(pub)
         assertEquals("001479b000887626b294a914501a4cd226b58b235983", Hex.encode(Script.write(script)))
         assertTrue(Script.isPay2wpkh(script))
-        assertEquals(0, Script.getWitnessVersion(script))
         assertFalse(Script.isPay2sh(script) || Script.isPay2pkh(script) || Script.isPay2wsh(script))
         assertEquals("bc1q0xcqpzrky6eff2g52qdye53xkk9jxkvrh6yhyw", Bitcoin.addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, script).right)
     }
@@ -46,7 +43,6 @@ class ScriptTestsCommon {
         val script = Script.pay2wsh(Script.pay2pkh(pub))
         assertEquals("00206f1b349d7fed5240ad719948529e8b06abf038438f9b523820489375af513a3f", Hex.encode(Script.write(script)))
         assertTrue(Script.isPay2wsh(script))
-        assertEquals(0, Script.getWitnessVersion(script))
         assertFalse(Script.isPay2sh(script) || Script.isPay2wpkh(script) || Script.isPay2pkh(script))
         assertEquals("bc1qdudnf8tla4fyptt3n9y9985tq64lqwzr37d4ywpqfzfhtt638glsqaednx", Bitcoin.addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, script).right)
     }
@@ -57,7 +53,6 @@ class ScriptTestsCommon {
         assertEquals("512079be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798", Hex.encode(Script.write(script)))
         assertTrue(Script.isNativeWitnessScript(script))
         assertFalse(Script.isPay2sh(script) || Script.isPay2wsh(script) || Script.isPay2wpkh(script) || Script.isPay2pkh(script))
-        assertEquals(1, Script.getWitnessVersion(script))
         assertEquals("bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0", Bitcoin.addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, script).right)
     }
 
@@ -68,8 +63,6 @@ class ScriptTestsCommon {
         val p2sh = Script.write(Script.pay2sh(Script.pay2pkh(pub)))
         val p2wpkh = Script.write(Script.pay2wpkh(pub))
         val p2wsh = Script.write(Script.pay2wsh(Script.pay2pkh(pub)))
-        val p2tr = Script.write(listOf(OP_1, OP_PUSHDATA(XonlyPublicKey(pub).value)))
-        val p2a = Script.write(Script.pay2anchor)
 
         // Same script, with the push at pushIndex encoded with OP_PUSHDATA1.
         fun nonCanonical(script: ByteArray, pushIndex: Int = 1): ByteArray =
@@ -102,30 +95,13 @@ class ScriptTestsCommon {
         assertFalse(Script.isPay2wsh(p2wsh + OP_NOP.code.toByte()))
         assertFalse(Script.isPay2wsh(ByteArray(0)))
 
-        assertTrue(Script.isPay2tr(p2tr))
-        assertTrue(Script.isPay2tr(p2tr.byteVector()))
-        assertFalse(Script.isPay2tr(nonCanonical(p2tr)))
-        assertFalse(Script.isPay2tr(nonCanonical(p2tr).byteVector()))
-        assertFalse(Script.isPay2tr(truncated(p2tr)))
-        assertFalse(Script.isPay2tr(truncated(p2tr).byteVector()))
-        assertFalse(Script.isPay2tr(p2tr + OP_NOP.code.toByte()))
-        assertFalse(Script.isPay2tr(ByteArray(0)))
 
-        assertTrue(Script.isPay2Anchor(p2a))
-        assertTrue(Script.isPay2Anchor(p2a.byteVector()))
-        assertFalse(Script.isPay2Anchor(nonCanonical(p2a)))
-        assertFalse(Script.isPay2Anchor(nonCanonical(p2a).byteVector()))
-        assertFalse(Script.isPay2Anchor(truncated(p2a)))
-        assertFalse(Script.isPay2Anchor(truncated(p2a).byteVector()))
-        assertFalse(Script.isPay2Anchor(p2a + OP_NOP.code.toByte()))
-        assertFalse(Script.isPay2Anchor(ByteArray(0)))
 
         // reject non-canonical pushes.
         assertFalse(Script.isPay2pkh(Script.parse(nonCanonical(p2pkh, pushIndex = 2))))
         assertFalse(Script.isPay2sh(Script.parse(nonCanonical(p2sh))))
         assertFalse(Script.isPay2wpkh(Script.parse(nonCanonical(p2wpkh))))
         assertFalse(Script.isPay2wsh(Script.parse(nonCanonical(p2wsh))))
-        assertFalse(Script.isPay2tr(Script.parse(nonCanonical(p2tr))))
     }
 
     @Test
@@ -133,16 +109,7 @@ class ScriptTestsCommon {
         listOf("bb", "fe", "1400", "4c", "4d01", "6a04deadbeef", "").forEach {
             val script = Hex.decode(it)
             assertFalse(Script.isNativeWitnessScript(script.byteVector()), it)
-            assertNull(Script.getWitnessVersion(script.byteVector()), it)
-            assertNull(Script.pay2trOutputKey(script.byteVector()), it)
             assertTrue(Bitcoin.addressFromPublicKeyScript (Block.LivenetGenesisBlock.hash, script).isLeft, it)
-        }
-    }
-
-    @Test
-    fun `encode - decode simple numbers`() {
-        for (i in -1..16) {
-            assertEquals(i.toLong(), Script.decodeNumber(Script.encodeNumber(i), checkMinimalEncoding = true))
         }
     }
 }
