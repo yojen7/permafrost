@@ -10,8 +10,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 
 /**
- * Manages passphrase input and session seed caching.
- *
  * Security model:
  * - Passphrases are never stored on disk: the vault holds the wallet's entropy alone
  * - A wallet with a passphrase asks for it each time it opens; the session seed is derived from
@@ -87,10 +85,6 @@ class PassphraseManager(
      *
      * The seed is not kept either when the session ends while it is derived (every pause locks
      * the app); that is refused too ([LOCKED_MEANWHILE]), so no caller goes on as if it were set.
-     *
-     * @param walletId Wallet ID
-     * @param passphrase User-entered passphrase, only read
-     * @return null when the seed is set; why not otherwise
      */
     suspend fun setWalletPassphrase(walletId: String, passphrase: CharArray): String? {
         // Read when the user acts: if the session ends while the seed is
@@ -137,9 +131,7 @@ class PassphraseManager(
         }
     }
 
-    /**
-     * Clears all session seeds. Call when session ends.
-     */
+    /** Clears all session seeds. */
     fun clearAll() {
         sessionSeeds.clear()
     }

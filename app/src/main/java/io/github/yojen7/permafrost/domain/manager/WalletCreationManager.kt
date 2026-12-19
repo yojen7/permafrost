@@ -26,8 +26,6 @@ class WalletCreationManager(
 ) {
 
     /**
-     * Creates the vault's wallet from a mnemonic.
-     *
      * Security model:
      * - A vault holds one wallet, so one seed: a second is refused ([WalletCreationError.VAULT_HAS_WALLET])
      * - What is stored is the mnemonic's BIP-39 entropy, nothing derived from it
@@ -94,9 +92,9 @@ class WalletCreationManager(
         private const val STAND_IN_ENTROPY = 16
 
         /**
-         * The wallet a duress unlock leaves, so Home is not empty: written into the replacement vault
-         * (F-139), or held in RAM only by the fallback session of a vault set up before F-139 or of a
-         * replacement that could not be written. New entropy from system randomness that nobody knows. Everything else is what an import with
+         * The wallet a duress unlock leaves, so Home is not empty: written into the replacement vault,
+         * or held in RAM only by the fallback session of a replacement that could not be written.
+         * New entropy from system randomness that nobody knows. Everything else is what an import with
          * the wizard's defaults records (name, mainnet account 0, no passphrase), so nothing on
          * screen sets it apart from an ordinary import. The vault zeroes its entropy.
          */
