@@ -76,10 +76,14 @@ class KatKnownAnswerTest {
                 assertEquals("${wallet.id} ${network.accountPath}", network.descriptor, descriptor)
                 for ((name, expected) in network.addresses) {
                     val isChange = name.startsWith("change")
-                    val address = BitcoinService().generateAddress(account, name.last().digitToInt(), isChange, isTestnet)!!
+                    val index = name.last().digitToInt()
+                    val address = BitcoinService().generateAddress(account, index, isChange, isTestnet)!!
                     assertEquals("${wallet.id} $name", expected.address, address.address)
-                    assertEquals("${wallet.id} $name", expected.path, address.derivationPath)
-                    assertEquals("${wallet.id} $name", expected.pubkey, address.publicKey)
+                    // The kit's key and path for it: the app shows neither, so they are derived here
+                    val branch = if (isChange) 1 else 0
+                    assertEquals("${wallet.id} $name", expected.path, "${network.accountPath}/$branch/$index")
+                    val key = account.derivePublicKey(branch.toLong()).derivePublicKey(index.toLong())
+                    assertEquals("${wallet.id} $name", expected.pubkey, key.publicKey.toHex())
                 }
             }
         }

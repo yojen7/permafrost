@@ -24,7 +24,7 @@ class WalletScreensTest {
 
     private val wallet = Wallet(Sessions())
     private val dialogs = DialogRegistry()
-    private val address = BitcoinAddress("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", "m/84'/0'/0'/0/0", 0, false, "")
+    private val address = BitcoinAddress("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", 0, false)
 
     /** The six screens as AppScreens makes them, by the route each sits under. */
     private fun screens(): Map<Route, Screen> = listOf(
