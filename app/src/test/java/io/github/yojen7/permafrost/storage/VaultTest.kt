@@ -124,22 +124,11 @@ class VaultTest {
     }
 
     @Test
-    fun `main, decoy and duress passwords open their own vaults`() {
+    fun `main and decoy passwords open their own vaults`() {
         threeVaults()
         assertEquals("main", nameIn(opened(MAIN)))
         lock()
         assertEquals("decoy", nameIn(opened(DECOY)))
-        lock()
-        val duress = opened(DURESS)
-        assertEquals("stand-in", nameIn(duress))
-        // Made at setup; the other vaults are gone, the key and the file stay
-        assertEquals(1, t.standInsMade)
-        assertTrue(t.file.exists())
-        assertEquals(DeviceKey.State.PRESENT, t.key.state())
-        lock()
-        assertEquals(UnlockResult.Wrong, unlock(MAIN))
-        assertEquals(UnlockResult.Wrong, unlock(DECOY))
-        assertEquals("stand-in", nameIn(opened(DURESS)))
     }
 
     @Test
@@ -1007,7 +996,7 @@ class VaultTest {
     // ---- 13. generation ---------------------------------------------------------------------
 
     @Test
-    fun `a lock during the unlock opens nothing, and a duress match still destroys the other vaults`() {
+    fun `a lock during the unlock opens nothing, and a main or decoy match still writes the count`() {
         threeVaults()
         unlock(WRONG)
         t.prompt.during = { lock() }
@@ -1016,27 +1005,10 @@ class VaultTest {
         assertEquals("a main match still clears the count", 0, t.failures())
         unlock(WRONG)
         assertEquals(UnlockResult.Interrupted, unlock(DECOY))
-        assertEquals("a decoy match puts it back", 1, t.failures())
-        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         assertNull(t.sessions.current())
+        assertEquals("a decoy match puts it back", 1, t.failures())
         t.prompt.during = null
         assertEquals(Status.Ready, t.vault.status())
-        assertEquals(UnlockResult.Wrong, unlock(MAIN))
-        assertEquals("stand-in", nameIn(opened(DURESS)))
-    }
-
-    @Test
-    fun `after a duress unlock cut short by a lock, the next unlock is an ordinary one`() {
-        threeVaults()
-        t.prompt.during = { lock() } // the app is paused as the prompt is confirmed
-        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
-        t.prompt.during = null
-        // The unlock screen may still be up; the user types again: a wrong password, as on any vault
-        t.resetCounts()
-        assertEquals(UnlockResult.Wrong, unlock(WRONG))
-        assertEquals(1, t.prompt.shown)
-        assertEquals(Status.Ready, t.vault.status())
-        assertEquals(1, t.failures())
     }
 
     @Test
