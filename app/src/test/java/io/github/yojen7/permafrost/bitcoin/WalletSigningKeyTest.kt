@@ -9,11 +9,13 @@ import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
+import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
+import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.Review
 import io.github.yojen7.permafrost.signer.Signed
@@ -223,6 +225,15 @@ class WalletSigningKeyTest {
         assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
 
         assertSigned(Signer.sign(kat06, wallet.signingKey()))
+    }
+
+    @Test
+    fun aWalletsKeyHasItsWalletsNetworkAndAccount() {
+        // The signer takes both from the key alone; the other tests make their keys without a WalletState
+        val paths = listOf("m/84'/0'/0'", "m/84'/0'/1'", "m/84'/1'/0'", "m/84'/1'/7'")
+        val networks = listOf(Network.MAINNET, Network.MAINNET, Network.TESTNET, Network.TESTNET)
+        val keys = paths.map { WalletState("w", it, "00000000", master = null, accountPublicKey = null).key() }
+        assertEquals(networks.zip(paths.map(::KeyPath)), keys.map { it.network to it.accountPath })
     }
 
     @Test
