@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home, Settings, and the dialogs Home opens (step 2 of the Views port). Why a passphrase is
-     refused is written by the domain code (PassphraseManager, SeedTextRules), not here. -->
+<!-- Home, Settings, and the dialogs Home opens. Why a passphrase is refused is written by the
+     domain code (PassphraseManager, SeedTextRules), not here. -->
 <resources>
     <!-- Home -->
     <string name="settings">Settings</string>

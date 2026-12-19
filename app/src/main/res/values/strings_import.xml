@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The import wizard, the in-app seed keyboard and Calculate last word (step 3 of the Views
-     port). What an import is refused for is written by the domain code, not here. -->
+<!-- The import wizard, the in-app seed keyboard and Calculate last word. What an import is
+     refused for is written by the domain code, not here. -->
 <resources>
     <!-- Import, the options -->
     <string name="import_title">Import wallet</string>

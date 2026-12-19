@@ -12,7 +12,7 @@ class SetupLockNoteTest {
 
     @Test
     fun theDuressNoteCountsTheExtraPromptAndTheScreenSwitchesToIt() {
-        val strings = read("src/main/res/values/strings_step1.xml")
+        val strings = read("src/main/res/values/strings_auth.xml")
         assertTrue(Regex("""name="setup_lock_note_duress">[^<]*once more[^<]*duress""").containsMatchIn(strings))
         assertTrue(read("src/main/res/layout/screen_setup.xml").contains("@+id/setup_lock_note"))
         val screen = read("src/main/java/io/github/yojen7/permafrost/feature/auth/SetupPasswordScreen.kt")
