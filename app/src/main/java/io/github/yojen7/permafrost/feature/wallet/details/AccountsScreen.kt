@@ -17,6 +17,7 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.domain.manager.AccountSwitch
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
@@ -132,9 +133,13 @@ class AccountsScreen(
         switching = true
         show(shown)
         scope.launch {
-            val switched = wallet.switchActiveAccount(id, number)
+            val failure = when (wallet.switchActiveAccount(id, number)) {
+                AccountSwitch.SWITCHED -> null
+                AccountSwitch.UNCHANGED -> R.string.accounts_switch_failed
+                AccountSwitch.NOTHING_OPEN -> R.string.accounts_switch_closed
+            }
             switching = false
-            if (!switched) Toast.makeText(rows.context, R.string.accounts_switch_failed, Toast.LENGTH_LONG).show()
+            if (failure != null) Toast.makeText(rows.context, failure, Toast.LENGTH_LONG).show()
             show(wallet.wallets.value.find { it.id == id })
         }
     }

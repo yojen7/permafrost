@@ -26,6 +26,7 @@ import io.github.yojen7.permafrost.data.repository.WalletListStore
 import io.github.yojen7.permafrost.data.repository.WalletRepository
 import io.github.yojen7.permafrost.domain.manager.PassphraseManager
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
+import io.github.yojen7.permafrost.domain.manager.AccountSwitch
 import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import java.util.concurrent.ConcurrentHashMap
 
@@ -170,7 +171,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     suspend fun removeAccountFromWallet(walletId: String, accountNumber: Int): Boolean =
         accountManager.removeAccount(walletId, accountNumber)
 
-    suspend fun switchActiveAccount(walletId: String, accountNumber: Int): Boolean =
+    suspend fun switchActiveAccount(walletId: String, accountNumber: Int): AccountSwitch =
         accountManager.switchAccount(
             walletId, accountNumber,
             onUnloadWallet = { unloadWallet(it) },
