@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
@@ -216,7 +215,6 @@ class WitnessProgramOutputTest {
     private val accountKey = master.derivePrivateKey(accountPath)
     private val fingerprint = master.fingerprint()
     private val account = SingleSigAccount(fingerprint, accountPath, accountKey.extendedPublicKey)
-    private val addressService = AddressService()
     private val payee = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
 
     private fun key(branch: Long, index: Long) = master.derivePrivateKey(accountPath.append(listOf(branch, index)))
@@ -286,7 +284,7 @@ class WitnessProgramOutputTest {
             assertEquals(label, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), ownership)
             assertEquals(label, 11_000L, sending)
             val address = OutputScripts.addressOf(ByteVector(script), mainnet) ?: continue
-            assertNull(label, addressService.checkAddressBelongsToWallet(address, account.accountKey, scanRange = 20))
+            assertNull(label, checkAddressBelongsToWallet(address, account.accountKey, scanRange = 20))
         }
     }
 }

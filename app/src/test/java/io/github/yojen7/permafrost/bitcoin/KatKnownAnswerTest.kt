@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
@@ -79,7 +78,7 @@ class KatKnownAnswerTest {
                 assertEquals("${wallet.id} ${network.accountPath}", network.descriptor, descriptor)
                 for ((name, expected) in network.addresses) {
                     val isChange = name.startsWith("change")
-                    val address = AddressService().generateAddress(account, name.last().digitToInt(), isChange, isTestnet)!!
+                    val address = BitcoinService().generateAddress(account, name.last().digitToInt(), isChange, isTestnet)!!
                     assertEquals("${wallet.id} $name", expected.address, address.address)
                     assertEquals("${wallet.id} $name", expected.path, address.derivationPath)
                     assertEquals("${wallet.id} $name", expected.pubkey, address.publicKey)

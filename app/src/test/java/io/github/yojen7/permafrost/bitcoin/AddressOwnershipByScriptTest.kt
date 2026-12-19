@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
+import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
@@ -35,16 +35,16 @@ class AddressOwnershipByScriptTest {
 
     private val abandon = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
     private fun master(words: String) = DeterministicWallet.generate(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words.split(" "), ""))
-    private val addressService = AddressService()
+    private val bitcoinService = BitcoinService()
     private val range = 20
 
     private fun accountKey(path: String) = master(abandon).derivePrivateKey(KeyPath(path)).extendedPublicKey
 
     private fun address(path: String, isChange: Boolean, isTestnet: Boolean = false) =
-        addressService.generateAddress(accountKey(path), 0, isChange, isTestnet)!!.address
+        bitcoinService.generateAddress(accountKey(path), 0, isChange, isTestnet)!!.address
 
     private fun belongs(address: String, path: String) =
-        addressService.checkAddressBelongsToWallet(address, accountKey(path), scanRange = range) != null
+        checkAddressBelongsToWallet(address, accountKey(path), scanRange = range) != null
 
     private val base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
     private fun swapCase(c: Char) = if (c.isUpperCase()) c.lowercaseChar() else c.uppercaseChar()

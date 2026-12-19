@@ -13,7 +13,6 @@ import io.github.yojen7.permafrost.btc.SigHash
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
@@ -211,15 +210,14 @@ class EquivalenceCorpusSigningTest {
 
         // 3. Seed and digest equivalence (for R-046 digest consolidation and BIP-32/39 stability)
         val bitcoinService = BitcoinService()
-        val addressService = AddressService()
         for (wallet in KatKit.wallets) {
             val seed = katSeed(wallet)
             val master = MasterKey.of(seed)
             try {
                 val mainAcc = master.key.derivePrivateKey(KeyPath("m/84'/0'/0'")).extendedPublicKey
                 val testAcc = master.key.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
-                val mainAddr = addressService.generateAddress(mainAcc, 0, false, false)!!.address
-                val testAddr = addressService.generateAddress(testAcc, 0, false, true)!!.address
+                val mainAddr = bitcoinService.generateAddress(mainAcc, 0, false, false)!!.address
+                val testAddr = bitcoinService.generateAddress(testAcc, 0, false, true)!!.address
                 val fp = bitcoinService.fingerprint(seed)!!
                 val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), seed, 128)
                 rows += listOf(
@@ -252,8 +250,8 @@ class EquivalenceCorpusSigningTest {
                 val fp = BitcoinUtils.computeFingerprintHex(master.key)
                 val mainAcc = master.key.derivePrivateKey(KeyPath("m/84'/0'/0'")).extendedPublicKey
                 val testAcc = master.key.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
-                val mainAddr = addressService.generateAddress(mainAcc, 0, false, false)!!.address
-                val testAddr = addressService.generateAddress(testAcc, 0, false, true)!!.address
+                val mainAddr = bitcoinService.generateAddress(mainAcc, 0, false, false)!!.address
+                val testAddr = bitcoinService.generateAddress(testAcc, 0, false, true)!!.address
                 val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), derivedSeed, 128)
                 rows += listOf(
                     "SEED_DIGEST",

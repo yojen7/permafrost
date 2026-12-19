@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.internal.AddressCheckResult
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.signer.internal.findScripts
 import io.github.yojen7.permafrost.signer.chainHash
@@ -18,7 +17,7 @@ import io.github.yojen7.permafrost.btc.DeterministicWallet
  * to no wallet. Comparing the text would be wrong for Base58, which is case-sensitive: a string
  * that differs from one of ours only in case is another address.
  */
-internal fun AddressService.checkAddressBelongsToWallet(
+internal fun checkAddressBelongsToWallet(
     address: String,
     accountPublicKey: DeterministicWallet.ExtendedPublicKey,
     isTestnet: Boolean = false,

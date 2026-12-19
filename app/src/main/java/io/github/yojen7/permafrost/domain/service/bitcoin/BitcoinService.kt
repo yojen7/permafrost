@@ -4,13 +4,11 @@ import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.data.model.DerivedWalletKeys
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.chainHash
 
-/** Delegates to [Bip39Seed] and [MasterKey] (seeds, in arrays that are zeroed), [AddressService] and [KeyEncodingService]. */
+/** Delegates to [Bip39Seed] and [MasterKey] (seeds, in arrays that are zeroed), and derives addresses. */
 @Suppress("unused")
 class BitcoinService {
-
-    // Delegate services
-    private val addressService = AddressService()
 
     /**
      * The master fingerprint of BIP-39 [entropy] with [passphrase], both only read; null when the
@@ -76,5 +74,28 @@ class BitcoinService {
         index: Int,
         isChange: Boolean,
         isTestnet: Boolean = false
-    ): BitcoinAddress? = addressService.generateAddress(accountPublicKey, index, isChange, isTestnet)
+    ): BitcoinAddress? {
+        return try {
+            val chain = chainHash(isTestnet)
+            val changeIndex = if (isChange) 1L else 0L
+            val addressKey = accountPublicKey
+                .derivePublicKey(changeIndex)
+                .derivePublicKey(index.toLong())
+
+            val publicKey = addressKey.publicKey
+            val address = Bitcoin.computeP2WpkhAddress(publicKey, chain)
+
+            val fullPath = "${accountPublicKey.path}/$changeIndex/$index"
+
+            BitcoinAddress(
+                address = address,
+                derivationPath = fullPath,
+                index = index,
+                isChange = isChange,
+                publicKey = publicKey.toHex()
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

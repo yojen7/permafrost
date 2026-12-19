@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
+import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
@@ -54,7 +54,7 @@ class NonStandardOutputScriptTest {
         )
     )
     private val mainnet = chainHash(false)
-    private val addressService = AddressService()
+    private val bitcoinService = BitcoinService()
 
     private fun accountKey(path: String) = master.derivePrivateKey(KeyPath(path)).extendedPublicKey
     private fun key(path: String, branch: Long, index: Long): PublicKey =
@@ -126,7 +126,7 @@ class NonStandardOutputScriptTest {
             val expected = when (template) {
                 Template.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
                 Template.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
-                Template.P2WPKH -> addressService.generateAddress(accountKey(path), 0, true)!!.address
+                Template.P2WPKH -> bitcoinService.generateAddress(accountKey(path), 0, true)!!.address
             }
             assertEquals(path, expected, shown(walletScript(path, template)))
         }
