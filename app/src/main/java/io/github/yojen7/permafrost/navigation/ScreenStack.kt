@@ -42,7 +42,6 @@ enum class Route(val opensSession: Boolean = false) {
 abstract class Screen(val route: Route) {
     private var view: View? = null
 
-    /** The screen's view, made on first use. */
     fun view(context: Context): View = view ?: createView(context).also { view = it }
 
     protected abstract fun createView(context: Context): View
@@ -133,13 +132,11 @@ class ScreenStack(
     // Whether the app is in the foreground (between the activity's onResume and onPause)
     private var resumed = false
 
-    /** Opens [screen] over the one on display. */
     fun push(screen: Screen) = change {
         screens += added(screen)
         emptyList()
     }
 
-    /** Makes [screen] the only one. */
     fun resetTo(screen: Screen) = change {
         val old = screens.toList()
         screens.clear()
