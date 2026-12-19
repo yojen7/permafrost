@@ -28,7 +28,6 @@ class PassphrasePromptState(
      */
     class Prompt internal constructor(
         val label: String,
-        val fingerprint: String,
         val error: String?,
         internal val walletId: String,
         /** Applies the passphrase to the session: null when done, why not otherwise. */
@@ -40,7 +39,7 @@ class PassphrasePromptState(
         internal var handed: CharArray? = null
 
         /** The same prompt again, saying why [error] refused the last passphrase. */
-        internal fun again(error: String) = Prompt(label, fingerprint, error, walletId, enter)
+        internal fun again(error: String) = Prompt(label, error, walletId, enter)
     }
 
     /** The passphrase being asked for; null when there is none. */
@@ -60,18 +59,16 @@ class PassphrasePromptState(
 
     /**
      * Calls [onReady] once the wallet can be opened: right away when nothing is missing, otherwise
-     * after the user enters the passphrase.
-     *
-     * @param onCancel Called instead when the wallet won't open: the user backed out, or the
-     *   wallet's key couldn't be read. Not called when a newer request replaces this one.
+     * after the user enters the passphrase. Never when the user backs out or the wallet's key
+     * can't be read.
      */
-    fun open(metadata: WalletMetadata, onCancel: () -> Unit = {}, onReady: () -> Unit) = start {
+    fun open(metadata: WalletMetadata, onReady: () -> Unit) = start {
         if (!wallet.needsPassphraseInput(metadata.id)) return@start onReady()
-        if (!wallet.canReadKey(metadata.id)) return@start onCancel()
-        val prompt = Prompt(metadata.name, metadata.masterFingerprint, null, metadata.id) { passphrase ->
+        if (!wallet.canReadKey(metadata.id)) return@start
+        val prompt = Prompt(metadata.name, null, metadata.id) { passphrase ->
             wallet.setSessionPassphrase(metadata.id, passphrase)
         }
-        if (ask(prompt)) onReady() else onCancel()
+        if (ask(prompt)) onReady()
     }
 
     /**
