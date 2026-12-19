@@ -237,7 +237,8 @@ class ImportWalletViewModel internal constructor(
     /**
      * Imports the wallet. [passphrase] and [confirmation] give copies of the fields, zeroed here.
      * They are called only once nothing else stops the import first: not for a second tap while
-     * one runs, nor for an invalid seed, nor when the seed has no passphrase.
+     * one runs, nor for an invalid seed or a warned one not accepted, nor when the seed has no
+     * passphrase.
      */
     fun importWallet(passphrase: () -> CharArray, confirmation: () -> CharArray) {
         val state = _uiState.value
@@ -248,6 +249,8 @@ class ImportWalletViewModel internal constructor(
             _uiState.update { it.copy(errorMessage = "Invalid mnemonic phrase") }
             return
         }
+        // The words step asks this before it lets go; asked again so no other way here skips it
+        if (!state.canLeaveWords) return
 
         val use = state.useBip39Passphrase
         val typed = if (use) passphrase() else CharArray(0)

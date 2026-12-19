@@ -201,6 +201,20 @@ class ImportWalletViewModelTest {
     }
 
     @Test
+    fun `a published seed the owner has not accepted on mainnet is not imported`() {
+        toWords()
+        val field = Field()
+        model.importWallet(field.read, field.read)
+        assertEquals(emptyList<Import>(), imports)
+        assertFalse(state.isImportingWallet)
+        assertEquals(0, field.copies.size)
+
+        model.acceptSeedWarning(true)
+        model.importWallet(field.read, field.read)
+        assertEquals(1, imports.size)
+    }
+
+    @Test
     fun `on testnet a published seed is said to be one, and Next stays offered`() {
         model.setTestnetMode(true)
         toWords()
@@ -508,9 +522,10 @@ class ImportWalletViewModelTest {
         model.setUseBip39Passphrase(true)
         model.close()
         // A tap that reaches the model after the screen went: close() zeroed the words, so they
-        // are typed again here to get past the check that comes before the fields are read
+        // are typed and accepted again here to get past the checks that come before the fields are read
         repeat(11) { model.addWord("abandon") }
         model.addWord("about")
+        model.acceptSeedWarning(true)
         val copies = listOf(chars("two words"), chars("two words"))
         model.importWallet({ copies[0] }, { copies[1] })
         assertTrue(copies.all { it.zeroed() })
