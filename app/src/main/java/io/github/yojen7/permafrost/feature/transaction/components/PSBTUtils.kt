@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.feature.transaction.components
 
+import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
@@ -125,6 +126,73 @@ internal fun unverifiedFeeNote(details: PsbtDetails): String? = when {
         "The amounts add up to more than 21 million BTC, so this transaction can never be valid."
     details.fee == null -> "An input does not state its amount, so the fee cannot be worked out."
     else -> "Previous transactions missing; correct only if you sign these inputs once."
+}
+
+/**
+ * What the review's summary card and output badges say, as values: the view only formats them.
+ *
+ * @property sending see [sendingTotal]; null is shown as out of range
+ * @property feeVerified false for a fee that is only what the PSBT declares, or unknown: shown in red
+ * @property feeWarnings a fee over 10% of what is sent, or over 1,000 sats/vB: said in red, Sign still offered
+ * @property total [sending] and the fee when it is known; null is shown as out of range
+ * @property badges one per output, in order; null for an output that gets none
+ */
+internal class ReviewSummary(
+    val sending: Long?,
+    val feeLabel: FeeLabel,
+    val feeVerified: Boolean,
+    val feeWarnings: List<FeeWarning>,
+    val feeNote: String?,
+    val totalLabel: TotalLabel,
+    val total: Long?,
+    val selfSend: Boolean,
+    val badges: List<Badge?>,
+) {
+    enum class FeeLabel(val text: Int) {
+        FEE(R.string.review_fee),
+        UNVERIFIED(R.string.review_fee_unverified),
+    }
+
+    enum class TotalLabel(val text: Int) {
+        TOTAL(R.string.review_total),
+        WITHOUT_FEE(R.string.review_total_without_fee),
+        UNVERIFIED(R.string.review_total_unverified),
+    }
+
+    class Badge(val text: String, val red: Boolean)
+}
+
+internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>): ReviewSummary {
+    val sending = sendingTotal(details, outputs)
+    val fee = details.fee
+    val feeVerified = fee != null && details.feeVerified
+    return ReviewSummary(
+        sending = sending,
+        feeLabel = if (feeVerified || fee == null) ReviewSummary.FeeLabel.FEE else ReviewSummary.FeeLabel.UNVERIFIED,
+        feeVerified = feeVerified,
+        feeWarnings = feeWarnings(details, sending),
+        feeNote = unverifiedFeeNote(details),
+        totalLabel = when {
+            feeVerified -> ReviewSummary.TotalLabel.TOTAL
+            fee == null -> ReviewSummary.TotalLabel.WITHOUT_FEE
+            else -> ReviewSummary.TotalLabel.UNVERIFIED
+        },
+        // Both terms are within 21 million BTC, so the sum cannot overflow
+        total = sending?.let { it + (fee ?: 0) },
+        // Not for an unverified fee, which is what to check, nor a fee of 0 (see isSelfSend)
+        selfSend = isSelfSend(details, sending),
+        badges = outputs.map { output ->
+            val text = when {
+                output.claimMismatch -> "NOT YOURS"
+                output.untrackedIndex -> output.addressLabel ?: "UNTRACKED"
+                // "CHANGE #57", "RECEIVE #3": the address of this wallet it pays
+                output.isChangeAddress == true -> output.addressLabel ?: "CHANGE"
+                output.isOurAddress -> output.addressLabel ?: "RECEIVE"
+                else -> null
+            }
+            text?.let { ReviewSummary.Badge(it, red = output.claimMismatch || output.untrackedIndex) }
+        },
+    )
 }
 
 /** From this value on, a transaction's lock time is a Unix time in seconds; below it, a block height. */

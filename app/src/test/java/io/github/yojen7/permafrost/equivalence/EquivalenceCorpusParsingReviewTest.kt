@@ -51,6 +51,7 @@ import io.github.yojen7.permafrost.feature.transaction.components.formatFeeRate
 import io.github.yojen7.permafrost.feature.transaction.components.formatVirtualSize
 import io.github.yojen7.permafrost.feature.transaction.components.isSelfSend
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
+import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.feature.transaction.components.text
 import io.github.yojen7.permafrost.feature.transaction.components.unverifiedFeeNote
@@ -243,6 +244,9 @@ class EquivalenceCorpusParsingReviewTest {
         val outRows = details.outputs.zip(ownership) { o, own -> OutputWithType.of(o, own) }
         val sending = sendingTotal(details, outRows)
         val selfSend = isSelfSend(details, sending)
+        val summary = reviewSummary(details, outRows)
+        assertEquals(id, sending, summary.sending)
+        assertEquals(id, selfSend, summary.selfSend)
         val unverified = unverifiedFeeNote(details) ?: "NONE"
         val lockText = lockTimeText(details.lockTime) ?: "NONE"
         val warnings = feeWarnings(details, sending)
@@ -273,6 +277,9 @@ class EquivalenceCorpusParsingReviewTest {
             "note=${escape(unverified)}",
             "warnSats=${escape(warningsSats)}",
             "warnBtc=${escape(warningsBtc)}",
+            "total=${summary.total ?: "NONE"}:${summary.totalLabel}",
+            "feeLabel=${summary.feeLabel}:verified=${summary.feeVerified}",
+            "badges=" + summary.badges.joinToString(";") { it?.run { if (red) "!$text" else text } ?: "-" },
         ).joinToString("\t")
     }
 
