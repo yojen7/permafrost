@@ -19,18 +19,3 @@
 -keep class io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions {
     native <methods>;
 }
-
-# =====================================
-# Logging — the app logs nothing. These rules strip any `android.util.Log`
-# calls in libraries that survive minification.
-# =====================================
--assumenosideeffects class android.util.Log {
-    public static *** v(...);
-    public static *** d(...);
-    public static *** i(...);
-    public static *** w(...);
-    public static *** e(...);
-    public static *** wtf(...);
-    public static *** println(...);
-    public static boolean isLoggable(java.lang.String, int);
-}
