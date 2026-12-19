@@ -7,6 +7,11 @@
 package io.github.yojen7.permafrost.secp256k1
 
 public object Secp256k1Jni : Secp256k1 {
+    // The only library loaded. If it can't be, the first use of [Secp256k1] throws UnsatisfiedLinkError.
+    init {
+        System.loadLibrary("secp256k1-jni")
+    }
+
     override fun verify(signature: ByteArray, message: ByteArray, pubkey: ByteArray): Boolean {
         require(signature.size == 64) { "signature must be 64 bytes" }
         require(message.size == 32) { "message must be 32 bytes" }

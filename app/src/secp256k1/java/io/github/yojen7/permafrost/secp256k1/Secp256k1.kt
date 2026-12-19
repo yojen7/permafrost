@@ -34,7 +34,7 @@ public interface Secp256k1 {
 
     public fun der2compact(sig: ByteArray): ByteArray
 
-    public companion object : Secp256k1 by getSecpk256k1()
+    public companion object : Secp256k1 by Secp256k1Jni
 }
 
 public class Secp256k1Exception : RuntimeException {
