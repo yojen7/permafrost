@@ -154,8 +154,12 @@ public class JniKeepRulesTest {
 
     @Test public void rejectsTruncatedAndOutOfRangeTables() throws Exception {
         byte[] good = fixture(nativeMethod(DexJni.OWNER, "[B", 0x109, true), constructor("Ljava/lang/String;", 0x10001));
-        assertThrows(IOException.class, () -> DexJni.read(java.util.Arrays.copyOf(good, 100)));
+        assertRefused("Unsupported DEX header", java.util.Arrays.copyOf(good, 100));
         ByteBuffer.wrap(good).order(ByteOrder.LITTLE_ENDIAN).putInt(92, good.length - 1);
-        assertThrows(IOException.class, () -> DexJni.read(good));
+        assertRefused("DEX table outside file", good);
+    }
+
+    private static void assertRefused(String why, byte[] dex) {
+        assertEquals(why, assertThrows(IOException.class, () -> DexJni.verify(List.of(dex), Set.of(SIGN))).getMessage());
     }
 }

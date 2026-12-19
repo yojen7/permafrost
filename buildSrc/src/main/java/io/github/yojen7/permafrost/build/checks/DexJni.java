@@ -56,10 +56,6 @@ public final class DexJni {
         }
     }
 
-    public static List<Definition> read(byte[] bytes) throws IOException {
-        return contents(bytes).methods();
-    }
-
     private static Contents contents(byte[] bytes) throws IOException {
         try {
             return new Reader(bytes).definitions();
