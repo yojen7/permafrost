@@ -27,7 +27,7 @@ data class PsbtInput(
     val address: String,
     val prevTxHash: String,
     val prevTxIndex: Int,
-    val value: Long
+    val value: Long?  // In sats; null when the input declares no amount
 )
 
 data class PsbtOutput(

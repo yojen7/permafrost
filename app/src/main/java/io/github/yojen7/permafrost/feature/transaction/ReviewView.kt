@@ -148,7 +148,8 @@ class ReviewView(
             details.inputs.forEach { input ->
                 row(
                     input.address,
-                    sats(input.value),
+                    // An input that declares no amount is refused; its amount is not 0, but unknown
+                    input.value?.let(::sats) ?: unknown,
                     address = true,
                     detail = "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}",
                 )

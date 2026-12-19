@@ -34,7 +34,8 @@ internal object PsbtAnalyzer {
                         ?.let { PsbtUtils.describeScript(it, chain) } ?: "Unknown",
                     prevTxHash = txIn.outPoint.txid.toString(),
                     prevTxIndex = txIn.outPoint.index.toInt(),
-                    value = PsbtUtils.getInputValue(input)
+                    value = input?.takeIf { it.witnessUtxo != null || it.nonWitnessUtxo != null }
+                        ?.let(PsbtUtils::getInputValue)
                 )
             }
 
@@ -47,7 +48,7 @@ internal object PsbtAnalyzer {
 
             // Summed as the signer sums them, null past 21 million BTC, where `sumOf` would wrap to an
             // ordinary-looking total and fee
-            val totalInput = moneyTotal(inputs.map { it.value })
+            val totalInput = moneyTotal(inputs.map { it.value ?: 0L })
             val totalOutput = moneyTotal(outputs.map { it.value })
             // Null when an input declares no amount, which would count as 0; inputs that all declare 0
             // (a BIP-322 message PSBT) give a fee of 0, not an unknown one
