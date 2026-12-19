@@ -113,7 +113,7 @@ class AddressesScreen(
             addView(tabs, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 setMargins(margin, 0, margin, 0)
             })
-            // F-138: the list has no use history, so the screen says so
+            // The list has no use history, so the screen says so
             addView(
                 text(context, R.style.TextAppearance_Permafrost_Small, context.getString(R.string.addresses_reuse_note)),
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {

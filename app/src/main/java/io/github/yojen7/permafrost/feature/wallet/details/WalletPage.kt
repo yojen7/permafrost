@@ -58,7 +58,7 @@ internal class QrFrame(context: Context, description: CharSequence) : FrameLayou
     private val code = QrView(context).apply { contentDescription = description }
     private val ring = ProgressBar(context)
 
-    // Said in place of a code that could not be made: never an empty white square (F-092)
+    // Said in place of a code that could not be made: never an empty white square
     private val failure = text(context, R.style.TextAppearance_Permafrost_Body, context.getString(R.string.qr_failed)).apply {
         visibility = View.GONE
         setTextColor(context.getColor(R.color.qr_dark))
