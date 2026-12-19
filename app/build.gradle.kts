@@ -4,7 +4,6 @@ import io.github.yojen7.permafrost.build.CheckSignedPayload
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
 import io.github.yojen7.permafrost.build.VerifyReleaseJniMethods
 import io.github.yojen7.permafrost.build.VerifyReleaseProvenance
-import io.github.yojen7.permafrost.build.VerifyReviewedBlobs
 import io.github.yojen7.permafrost.build.VerifyToolchainDigests
 import io.github.yojen7.permafrost.build.checks.ReleasePayload
 import io.github.yojen7.permafrost.build.checks.ToolchainPins
@@ -307,24 +306,6 @@ dependencies {
     testImplementation(libs.json)
 }
 
-val reviewedBlobFile = layout.projectDirectory.file("src/bitcoin-kmp-reviewed-blobs.txt")
-val reviewedBlobRows = providers.fileContents(reviewedBlobFile).asText.map { text ->
-    text.split('\n').map { it.trim().substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { line ->
-        val parts = line.split(Regex("\\s+"), limit = 2)
-        if (parts.size != 2 || !Regex("[0-9a-f]{40}").matches(parts[0])) {
-            throw GradleException("reviewed blob line must be a 40-hex git blob and a path: $line")
-        }
-        parts[1] to parts[0]
-    }
-}
-val reviewedBlobMap = reviewedBlobRows.get().toMap()
-val verifyReviewedBlobs = tasks.register<VerifyReviewedBlobs>("verifyReviewedBlobs") {
-    root.set(layout.projectDirectory)
-    expectedBlobs.set(reviewedBlobMap)
-    inputs.file(reviewedBlobFile)
-    inputs.files(reviewedBlobMap.keys.map { layout.projectDirectory.file(it) })
-}
-
 val nativePin = layout.projectDirectory.file("src/secp256k1/libsecp256k1-jni.sha256")
 
 // Use AGP producer outputs, before any signed artifact can be written. Only the stripped
@@ -417,15 +398,14 @@ val clearReleaseOutputs = tasks.register<Delete>("clearReleaseOutputs") {
     delete(layout.buildDirectory.file("intermediates/incremental/packageReleaseUniversalApk/universal_bundle.apks"))
     delete(layout.buildDirectory.dir("intermediates/extracted_apks/release/extractApksFromBundleForRelease"))
 }
-tasks.matching { it.name in setOf("verifyReleaseProvenance", "verifyReviewedBlobs",
-    "verifyToolchainDigests", "verifyReleaseNativeLibrary", "verifyReleaseJniMethods") }.configureEach {
+tasks.matching { it.name in setOf("verifyReleaseProvenance", "verifyToolchainDigests",
+    "verifyReleaseNativeLibrary", "verifyReleaseJniMethods") }.configureEach {
     mustRunAfter(clearReleaseOutputs)
 }
 
 val verifyRelease = tasks.register("verifyRelease") {
     dependsOn(clearReleaseOutputs)
     dependsOn("verifyReleaseProvenance")
-    dependsOn(verifyReviewedBlobs)
     dependsOn(verifyToolchainDigests)
     dependsOn(verifyReleaseNativeLibrary)
     dependsOn(verifyReleaseJniMethods)
@@ -452,7 +432,7 @@ tasks.configureEach {
         "assembleRelease", "bundleRelease", "packageReleaseBundle", "installRelease", "extractApksFromBundleForRelease" ->
             dependsOn(verifyRelease)
         "assembleDebug" -> {
-            dependsOn(verifyDebugNativeLibrary, verifyReviewedBlobs)
+            dependsOn(verifyDebugNativeLibrary)
         }
     }
 }

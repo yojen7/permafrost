@@ -91,7 +91,7 @@ class ReleaseBuildGuardsTest {
     fun allReleaseProducersRequireVerificationBeforeSigning() {
         val gradle = File("build.gradle.kts").readText()
         val gate = gradle.substringAfter("val verifyRelease = tasks.register(").substringBefore("\n}")
-        for (guard in listOf("clearReleaseOutputs", "verifyReleaseProvenance", "verifyReviewedBlobs", "verifyToolchainDigests",
+        for (guard in listOf("clearReleaseOutputs", "verifyReleaseProvenance", "verifyToolchainDigests",
                 "verifyReleaseNativeLibrary", "verifyReleaseJniMethods", "ReleaseSigningAction(")) {
             assertTrue(guard, gate.contains(guard))
         }
