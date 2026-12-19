@@ -16,20 +16,20 @@ class SetupPasswordErrorTest {
 
     @Test
     fun `each password needs eight characters and its confirmation`() {
-        assertEquals("Password must be at least 8 characters", setupPasswordError("short", "short", null, null))
-        assertEquals("Passwords do not match", setupPasswordError(ok, "test-main-pass-2", null, null))
-        assertEquals("Decoy password must be at least 8 characters", setupPasswordError(ok, ok, "short" to "short", null))
-        assertEquals("Decoy passwords do not match", setupPasswordError(ok, ok, "test-decoy-pass-1" to "x", null))
-        assertEquals("Duress password must be at least 8 characters", setupPasswordError(ok, ok, null, "short" to "short"))
-        assertEquals("Duress passwords do not match", setupPasswordError(ok, ok, null, "test-duress-pass-1" to "x"))
+        assertEquals("Use at least 8 characters for the password.", setupPasswordError("short", "short", null, null))
+        assertEquals("The two passwords don't match.", setupPasswordError(ok, "test-main-pass-2", null, null))
+        assertEquals("Use at least 8 characters for the decoy password.", setupPasswordError(ok, ok, "short" to "short", null))
+        assertEquals("The two decoy passwords don't match.", setupPasswordError(ok, ok, "test-decoy-pass-1" to "x", null))
+        assertEquals("Use at least 8 characters for the duress password.", setupPasswordError(ok, ok, null, "short" to "short"))
+        assertEquals("The two duress passwords don't match.", setupPasswordError(ok, ok, null, "test-duress-pass-1" to "x"))
     }
 
     @Test
     fun `the passwords must all be different`() {
         val d = "test-decoy-pass-1"
-        assertEquals("The passwords must all be different", setupPasswordError(ok, ok, ok to ok, null))
-        assertEquals("The passwords must all be different", setupPasswordError(ok, ok, null, ok to ok))
-        assertEquals("The passwords must all be different", setupPasswordError(ok, ok, d to d, d to d))
+        assertEquals("Use a different password for each of main, decoy and duress.", setupPasswordError(ok, ok, ok to ok, null))
+        assertEquals("Use a different password for each of main, decoy and duress.", setupPasswordError(ok, ok, null, ok to ok))
+        assertEquals("Use a different password for each of main, decoy and duress.", setupPasswordError(ok, ok, d to d, d to d))
         assertNull(setupPasswordError(ok, ok, d to d, "test-duress-pass-1" to "test-duress-pass-1"))
     }
 

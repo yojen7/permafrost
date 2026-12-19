@@ -11,9 +11,6 @@ import io.github.yojen7.permafrost.btc.Satoshi
  */
 internal object MessageSigningShape {
 
-    const val REFUSAL = "This PSBT is shaped like a message-signing request (BIP-322), not a " +
-        "transaction. Permafrost doesn't sign messages. Signing refused."
-
     /**
      * Version 0, which no relayed transaction has (Bitcoin Core's policy requires 1 or more); or only
      * zero-value OP_RETURN outputs and an input declaring 0 sat. The second covers BIP-322's full

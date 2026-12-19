@@ -174,6 +174,8 @@ class PsbtAnalyzerFeeTest {
 
         assertNull(details.fee)
         assertFalse(details.feeVerified)
+        // Its own amount is unknown too, not 0: the review shows it as such
+        assertEquals(listOf(1_000_000L, null), details.inputs.map { it.value })
     }
 
     @Test

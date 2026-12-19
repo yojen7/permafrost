@@ -13,7 +13,7 @@ fun validateBip39Passphrase(
     confirmPassphrase: CharArray
 ): String? = when {
     !usePassphrase -> null
-    passphrase.isEmpty() -> "Please enter a BIP39 passphrase or turn off the toggle to continue without one"
-    !passphrase.contentEquals(confirmPassphrase) -> "BIP39 passphrases do not match"
+    passphrase.isEmpty() -> "Type the passphrase, or turn off \"This seed has a passphrase\"."
+    !passphrase.contentEquals(confirmPassphrase) -> "The two passphrases don't match."
     else -> SeedTextRules.passphraseProblem(passphrase)
 }

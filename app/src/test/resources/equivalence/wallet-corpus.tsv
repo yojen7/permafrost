@@ -1,10 +1,26 @@
-# Stage 0 (R-001) wallet equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
+# Wallet equivalence corpus. Throwaway test fixtures only.
+# WALLET_IMPORT: case, derivation path, master fingerprint, pass= has a passphrase, accounts= the
+# account numbers, active= the active account.
+# WALLET_IMPORT_ERR: case, the error's reason, its message.
+# WALLET_IMPORT_VM: case, the published-seed warning on K1's words, the live fingerprint without a
+# passphrase, then with one, the error shown when the two passphrase entries differ.
+# KNOWN_SEED: case, the published-seed warning (KNOWN, REPEATS, PATTERN or NONE).
+# LAST_WORDS: case, the number of valid last words, SHA-256 of them joined by commas, the first, the
+# last.
+# BIP39_ROUNDTRIP: entropy size in bytes, word count, the word indexes (, between).
+# PAPER_BACKUP: case, the backup check with the stored seed, with another seed, the paper backup
+# screen's check of the stored seed's words, the backup check with the session closed.
+# PASSPHRASE: case; before=, after= and afterClear=, whether the wallet needs its passphrase before
+# it is set, after, and after clearing; preview=, the fingerprint with the passphrase; badPreview=,
+# with one the text rules refuse (NULL for none); seedSha=, SHA-256 of the cached seed; wrongMsg=,
+# the message for a wrong passphrase.
+# SEED_RULE: case, the passphrase rule the text breaks, as shown, or OK.
 WALLET_IMPORT	k1-mainnet-acc0	m/84'/0'/0'	73c5da0a	pass=false	accounts=0	active=0
-WALLET_IMPORT_ERR	second-wallet	VAULT_HAS_WALLET	This vault already holds a wallet. Permafrost keeps one seed per vault: Delete All Wallets, in Settings, Advanced, empties it.
-WALLET_IMPORT_ERR	invalid-entropy-len	INVALID_MNEMONIC	Invalid mnemonic phrase. Please check and try again.
+WALLET_IMPORT_ERR	second-wallet	VAULT_HAS_WALLET	There's already a wallet here, and Permafrost keeps one. To replace it, delete it first: Settings, Delete wallet.
+WALLET_IMPORT_ERR	invalid-entropy-len	INVALID_MNEMONIC	These words don't form a valid seed. Check each word.
 WALLET_IMPORT	k2-testnet-acc7-pass	m/84'/1'/7'	e5ddd654	pass=true	accounts=7	active=7
-WALLET_IMPORT_VM	k1-wizard	KNOWN	73C5DA0A	B4E3F5ED	BIP39 passphrases do not match
-WALLET_IMPORT_ERR	not-authenticated	NOT_AUTHENTICATED	Session not authenticated. Please unlock the app first.
+WALLET_IMPORT_VM	k1-wizard	KNOWN	73C5DA0A	B4E3F5ED	The two passphrases don't match.
+WALLET_IMPORT_ERR	not-authenticated	NOT_AUTHENTICATED	Permafrost locked before the wallet was saved. Unlock it and import again.
 KNOWN_SEED	k1	KNOWN
 KNOWN_SEED	k2	KNOWN
 KNOWN_SEED	k3	NONE

@@ -11,17 +11,17 @@
     <string name="changing_password_detail">This may take a moment</string>
     <string name="password_changed">Password changed</string>
     <!-- Keep screen on -->
-    <string name="keep_screen_on_body">While Permafrost is unlocked, the screen stays on until this long passes without a touch. Leaving the app locks it.</string>
+    <string name="keep_screen_on_body">While Permafrost is unlocked, the screen stays on until this long passes without a touch. When the screen turns off, or you leave the app, Permafrost locks.</string>
     <!-- Delete wallet -->
     <string name="delete_wallet">Delete wallet</string>
     <string name="delete_wallet_title">Delete wallet?</string>
     <string name="delete_wallet_body">This removes the wallet from this device, with its keys. You can restore it only from your seed words, and its passphrase if it has one.</string>
     <string name="delete_wallet_action">Delete</string>
     <string name="wallet_deleted">Wallet deleted</string>
-    <string name="delete_wallet_failed">Couldn\'t delete the wallet.</string>
+    <string name="delete_wallet_failed">Couldn\'t delete the wallet. Lock Permafrost, unlock it, and try again.</string>
     <!-- About -->
     <string name="about_title">About</string>
-    <string name="about_line">An offline Bitcoin signer. It has no network permission. It reads transactions from QR codes and returns the signatures as QR codes.</string>
+    <string name="about_line">An offline Bitcoin signer. It has no network permission. It reads transactions from QR codes and returns the signed transaction as a QR code.</string>
     <string name="this_build">This build</string>
     <string name="build_cert">Signing certificate SHA-256</string>
     <string name="build_cert_unreadable">Couldn\'t read the signing certificate</string>

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Setup, Unlock and the vault-state screens (step 1 of the Views port). The messages the vault's
-     answers turn into are in feature/auth, next to the code that chooses them. -->
+<!-- Setup, Unlock and the vault-state screens. The messages the vault's answers turn into are in
+     feature/auth, next to the code that chooses them. -->
 <resources>
     <!-- Setup -->
     <string name="setup_title">Before you start</string>
+    <string name="setup_wiped">%1$d wrong passwords erased everything Permafrost stored. Restore your wallet from your paper seed.</string>
     <string name="setup_warning_1">Your wallet is locked to this phone\'s secure chip and to its screen lock.</string>
-    <string name="setup_warning_2">It is lost for good if the screen lock is removed or reset without the old one, if the system is downgraded, or after a factory reset. Changing your PIN normally or installing a system update is fine.</string>
+    <string name="setup_warning_2">It is lost for good if the screen lock is removed or reset without the old one, if the system is downgraded, or after a factory reset. Changing your screen lock normally or installing a system update is fine.</string>
     <string name="setup_warning_3">After a loss you restore from your paper seed. Don\'t go on without it.</string>
     <string name="setup_have_seed">I have my paper seed</string>
     <string name="setup_password_title">App password</string>
@@ -14,21 +15,22 @@
     <string name="confirm_password">Confirm password</string>
     <string name="decoy_password">Decoy password</string>
     <string name="confirm_decoy_password">Confirm decoy password</string>
-    <string name="decoy_hint">Opens a separate, empty wallet. You can set it only now.</string>
+    <string name="decoy_hint">Opens a separate space with no wallet in it, where you can import another seed. You can set it only now.</string>
     <string name="duress_password">Duress password</string>
     <string name="confirm_duress_password">Confirm duress password</string>
-    <string name="duress_hint">Typed at unlock, it erases everything, then opens like a normal password. You can set it only now.</string>
+    <string name="duress_hint">Typed at unlock, it erases your wallets, then opens like a normal password. You can set it only now.</string>
     <string name="setup_lock_note">Next, your screen lock is asked for once for each password.</string>
-    <string name="setup_button">Set Up</string>
+    <string name="setup_button">Set up</string>
     <!-- Unlock -->
-    <string name="unlock_prompt">Enter your password to unlock</string>
+    <string name="unlock_prompt">Enter your password</string>
     <string name="unlock">Unlock</string>
     <string name="unlocking">Unlocking…</string>
     <!-- Vault states -->
-    <string name="key_lost_title">The stored wallet can\'t be opened any more.</string>
+    <string name="key_lost_title">The stored wallet can\'t be opened any more</string>
     <string name="key_lost_body">The key that protected it is gone. This happens when the screen lock was removed or reset, the system was downgraded, or the device was reset. Nothing on this device can recover it.</string>
     <string name="key_lost_restore">Restore from your paper seed.</string>
     <string name="start_over">Start over</string>
     <string name="erase">Erase</string>
-    <string name="unsupported_title">This device can\'t run Permafrost.</string>
+    <string name="unsupported_title">This device can\'t run Permafrost</string>
+    <string name="no_screen_lock_title">Set a screen lock first</string>
 </resources>

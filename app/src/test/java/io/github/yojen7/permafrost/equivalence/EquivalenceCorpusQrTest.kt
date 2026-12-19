@@ -240,7 +240,7 @@ class EquivalenceCorpusQrTest {
 
         rows += listOf(
             "SCAN_SESSION",
-            "progress0=${u0.percent}:${escape(u0.label)}",
+            "progress0=${u0.percent}",
             "stray=Ignored",
             "reset=${escape((afterReset.payload as ScannedPayload.Invalid).reason)}",
             "invalidate=Ignored",

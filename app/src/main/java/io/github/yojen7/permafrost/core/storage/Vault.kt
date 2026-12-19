@@ -64,10 +64,10 @@ class Vault(
         const val MAX_FAILURES = 10
 
         /** What a refused new password says, in every session alike. */
-        const val PASSWORD_UNAVAILABLE = "This password is unavailable — choose a different one"
+        const val PASSWORD_UNAVAILABLE = "This password can't be used. Choose another."
 
         /** Shown for an unpaired surrogate or NUL before touching the vault. */
-        const val PASSWORD_UNENCODABLE = "The password contains a character the app can't use"
+        const val PASSWORD_UNENCODABLE = "This password has a character Permafrost can't use. Remove it and type the password again."
     }
 
     sealed interface Status {

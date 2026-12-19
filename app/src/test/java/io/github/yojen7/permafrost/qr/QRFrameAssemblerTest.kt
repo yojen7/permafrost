@@ -101,7 +101,6 @@ class QRFrameAssemblerTest {
         val first = assembler.receive(frames.next())
         assertTrue("first frame of many should be progress: $first", first is FrameResult.Progress)
         assertTrue((first as FrameResult.Progress).percent in 0..99)
-        assertTrue(assembler.progressLabel.endsWith("% BC-UR"))
     }
 
     @Test
@@ -127,8 +126,8 @@ class QRFrameAssemblerTest {
     fun malformedFirstUrFrameDoesNotLockTheTransport() {
         val assembler = QRFrameAssembler()
         assertEquals(FrameResult.Ignored, assembler.receive("ur:bytes/not-bytewords!"))
-        assertEquals("Scanning...", assembler.progressLabel)
 
+        // Not locked into UR mode: a plain QR is still a scan of its own
         val result = assembler.receive("plain text")
         assertEquals("plain text", (result as FrameResult.Complete).payload.asText().text)
     }
@@ -144,6 +143,6 @@ class QRFrameAssemblerTest {
         val first = UrEncoder.encode("bytes", ByteArray(100_000), maxFragmentLen = 10, minFragmentLen = 1).first()
         assertTrue(first, first.startsWith("ur:bytes/1-10001/"))
 
-        assertEquals(FrameResult.Failed("This BC-UR has too many parts."), QRFrameAssembler().receive(first))
+        assertEquals(FrameResult.Failed("This animated QR code is larger than any transaction Permafrost signs, so it stopped reading it."), QRFrameAssembler().receive(first))
     }
 }

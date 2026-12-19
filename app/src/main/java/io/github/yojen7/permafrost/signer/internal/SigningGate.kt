@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.SigningRefusal
@@ -61,7 +62,7 @@ internal object SigningGate {
         onKey: (PrivateKey) -> Unit = { },
     ): Either<SigningRefusal, List<PrivateKey>> {
         SilentPaymentFieldGate.refusal(psbt)?.let { return Either.Left(SigningRefusal(it)) }
-        if (MessageSigningShape.matches(psbt)) return Either.Left(SigningRefusal(MessageSigningShape.REFUSAL))
+        if (MessageSigningShape.matches(psbt)) return Either.Left(SigningRefusal(MESSAGE_SIGNING_REFUSAL))
         PsbtAnalyzer.unsupportedInputRefusal(psbt)?.let { return Either.Left(SigningRefusal(it)) }
 
         // Every key derived here is wiped on every way out but the one that hands them over, a
@@ -82,9 +83,7 @@ internal object SigningGate {
 
             // No signature for a transaction that can never be valid; that is the reason to give,
             // before any missing previous transaction
-            TransactionValidity.invalidReason(psbt)?.let { reason ->
-                return Either.Left(SigningRefusal.of(psbt.inputs.indices.map { InputSigningRefusal.Other(it, reason) }))
-            }
+            TransactionValidity.invalidReason(psbt)?.let { return Either.Left(SigningRefusal(it)) }
             val missing = FeeVerification.missingPreviousTransactions(psbt)
             if (missing.isNotEmpty()) return Either.Left(SigningRefusal.of(missing))
 
@@ -113,12 +112,14 @@ internal object SigningGate {
     }
 
     const val TESTNET_PSBT =
-        "This transaction is for testnet, and this is a mainnet wallet, so Permafrost won't sign it. " +
-            "Its addresses are shown below as mainnet addresses (bc1…), which they are not."
+        "This transaction is for testnet, and this wallet is on mainnet. The addresses below are " +
+            "shown as mainnet addresses (bc1…), which they are not. Check that Sparrow and Permafrost " +
+            "use the same network."
 
     const val MAINNET_PSBT =
-        "This transaction is for mainnet, and this is a testnet wallet, so Permafrost won't sign it. " +
-            "Its addresses are shown below as testnet addresses (tb1…), which they are not."
+        "This transaction is for mainnet, and this wallet is on testnet. The addresses below are " +
+            "shown as testnet addresses (tb1…), which they are not. Check that Sparrow and Permafrost " +
+            "use the same network."
 
     /**
      * When an input names a key of this seed with the other network's coin type (1' on mainnet, 0' on

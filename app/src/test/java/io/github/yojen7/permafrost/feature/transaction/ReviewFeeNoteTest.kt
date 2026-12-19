@@ -39,7 +39,7 @@ import java.util.TimeZone
  * Two lines of the review that the screen only prints: why a fee is not shown as fact, and the
  * transaction's lock time.
  *
- * The fee line "Previous transactions missing" is still reached. A transaction of several inputs
+ * The fee line "Previous transactions are missing" is still reached. A transaction of several inputs
  * of this wallet, none with its previous transaction, opens the review with its declared fee,
  * unverified; the signing gate refuses it there, so Sign is disabled and that fee is never signed.
  */
@@ -124,7 +124,7 @@ class ReviewFeeNoteTest {
         assertEquals(150_000_000L, details.fee)
         assertFalse(details.feeVerified)
         assertTrue(details.amountsInRange)
-        assertEquals("Previous transactions missing; correct only if you sign these inputs once.", unverifiedFeeNote(details))
+        assertEquals("Previous transactions are missing, so this fee is only what the PSBT claims.", unverifiedFeeNote(details))
 
         // And Sign is disabled on it: the gate refuses the PSBT for exactly that
         val refusal = refusal(psbt)
@@ -140,7 +140,7 @@ class ReviewFeeNoteTest {
     fun oneInputWithoutItsPreviousTransactionIsEnoughForTheLine() {
         val psbt = psbt(withPrevTx = listOf(true, false))
 
-        assertEquals("Previous transactions missing; correct only if you sign these inputs once.", unverifiedFeeNote(details(psbt)))
+        assertEquals("Previous transactions are missing, so this fee is only what the PSBT claims.", unverifiedFeeNote(details(psbt)))
         assertEquals(listOf(InputSigningRefusal.MissingPreviousTransaction(1)), refusal(psbt)!!.inputs)
     }
 
@@ -158,7 +158,7 @@ class ReviewFeeNoteTest {
     @Test
     fun anUnknownOrImpossibleFeeSaysWhy() {
         assertEquals(
-            "An input does not state its amount, so the fee cannot be worked out.",
+            "An input doesn't state its amount, so the fee can't be worked out.",
             unverifiedFeeNote(details(fee = null, feeVerified = false))
         )
         // Out of range comes first: the fee is then unknown as well

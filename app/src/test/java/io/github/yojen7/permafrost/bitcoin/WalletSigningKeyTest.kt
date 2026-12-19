@@ -25,6 +25,7 @@ import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.testdata.TestEntropy
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -62,8 +63,9 @@ class WalletSigningKeyTest {
     )
 
     private val falseClaim =
-        "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
-            "Permafrost won't sign a transaction that passes off another address as the wallet's own."
+        "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet: someone " +
+            "may be trying to pass off their address as your change. Don't use this transaction, and " +
+            "check the computer that made it."
 
     /** The testnet wallet of kat-06's mnemonic, as imported. */
     private val stored = WalletCreationManager.buildWallet(
@@ -112,9 +114,9 @@ class WalletSigningKeyTest {
             Triple(
                 Kat06.changeAt(1, 2_000),
                 listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000)),
-                "Output #1: This output pays this wallet's change address #2000. Permafrost shows and checks only the " +
-                    "first 2000 addresses of each branch (#0 to #1999), and your wallets may never look this " +
-                    "far for these coins, so it refused."
+                "Output #1: This output pays this wallet's change address #2000. Permafrost and your other " +
+                    "wallets look only at the first 2,000 addresses of each branch (#0 to #1,999), so coins " +
+                    "sent here could be missed. In Sparrow, send to an address below #2,000."
             ),
         )
         val key = wallet.signingKey()
@@ -304,8 +306,8 @@ class WalletSigningKeyTest {
         val wallet = opened()
         val damaged = kat06.copyOf(kat06.size - 6)
         val key = wallet.signingKey()
-        assertEquals(Review.Unreadable(SigningRefusal("Failed to parse PSBT. Invalid format or unsupported transaction type.")), Signer.review(damaged, key))
-        assertEquals(Signed.Refused(SigningRefusal("Couldn't read this PSBT, so nothing was signed.")), Signer.sign(damaged, key))
+        assertEquals(Review.Unreadable(SigningRefusal(Signer.CANNOT_REVIEW)), Signer.review(damaged, key))
+        assertEquals(Signed.Refused(SigningRefusal(PsbtSigner.UNREADABLE)), Signer.sign(damaged, key))
     }
 
     @Test

@@ -82,8 +82,12 @@ class ScannerHost(
     private val endFlash = Runnable { viewfinder.isActivated = false }
     private val stallReset = Runnable { expireStalledScan() }
 
+    // The error line says an animated scan stalled: the next part read takes that away
+    private var stallShown = false
+
     /** Says under the camera why the last scan wasn't taken; nothing for an empty [message]. */
     fun showError(message: String) {
+        stallShown = false
         error.showMessage(message)
     }
 
@@ -103,6 +107,7 @@ class ScannerHost(
                 when (update) {
                     is ScanSession.Update.Ignored -> {}
                     is ScanSession.Update.Progress -> {
+                        if (stallShown) showError("")
                         flash()
                         showProgress(update.percent)
                         armStallTimeout()
@@ -136,13 +141,15 @@ class ScannerHost(
         showProgress(0)
     }
 
-    /** The timer's end: the session decides whether the scan stalled; this only shows it. */
+    /** The timer's end: the session decides whether the scan stalled; this only shows it, and says so. */
     private fun expireStalledScan() {
         if (!session.expireIfStalled()) return
         currentGeneration = session.currentGeneration()
         Work.start { session.clearStale() }
         lastFrame = null
         showProgress(0)
+        showError(context.getString(R.string.scan_stalled))
+        stallShown = true
     }
 
     private fun armStallTimeout() {

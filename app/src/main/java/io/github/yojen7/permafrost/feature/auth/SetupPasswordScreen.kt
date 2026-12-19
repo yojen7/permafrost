@@ -9,7 +9,9 @@ import android.widget.Switch
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
+import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.SetupStep
@@ -23,6 +25,8 @@ import io.github.yojen7.permafrost.navigation.Screen
  *
  * The passwords live only in the six fields. They are wiped when the screen leaves the stack, when
  * the app leaves the foreground, and on Back, which returns from the passwords to the warning.
+ *
+ * @param wiped the last wrong password allowed has just erased everything: the warning says so
  */
 class SetupPasswordScreen(
     private val activity: Activity,
@@ -30,11 +34,13 @@ class SetupPasswordScreen(
     private val onInterrupted: () -> Unit,
     private val onUnsupported: (UnsupportedReason) -> Unit,
     private val onReroute: () -> Unit,
+    private val wiped: Boolean = false,
 ) : Screen(Route.SETUP_PASSWORD) {
 
     private val scope = screenScope()
     private val model = AuthViewModel(activity, scope, ::onEvent)
     private var fields = emptyList<SecureEditText>()
+    private var inputWarning: View? = null
 
     private fun onEvent(event: AuthEvent) = when (event) {
         AuthEvent.SetupComplete -> onPasswordSet()
@@ -97,6 +103,12 @@ class SetupPasswordScreen(
             }
         }
 
+        // The passwords are typed here first: warned of a keyboard that may read them, as on Unlock
+        inputWarning = page.findViewById<View>(R.id.setup_input_warning).also { it.showInputWarning() }
+        if (wiped) page.findViewById<TextView>(R.id.setup_wiped).apply {
+            text = context.getString(R.string.setup_wiped, Vault.MAX_FAILURES)
+            visibility = View.VISIBLE
+        }
         val header = page.findViewById<View>(R.id.auth_header)
         val warning = page.findViewById<View>(R.id.setup_warning)
         val passwords = page.findViewById<View>(R.id.setup_passwords)
@@ -138,7 +150,10 @@ class SetupPasswordScreen(
         if (model.setupState.value.step == SetupStep.PASSWORDS) activity.askForCamera(model)
     }
 
-    override fun onResume() = askForCamera()
+    override fun onResume() {
+        inputWarning?.showInputWarning()
+        askForCamera()
+    }
 
     /** On the passwords, Back is the screen's: it returns to the warning. */
     override val wantsBack: Boolean get() = model.setupState.value.step == SetupStep.PASSWORDS
@@ -153,5 +168,6 @@ class SetupPasswordScreen(
     override fun onRemoved() {
         scope.cancel()
         fields = emptyList()
+        inputWarning = null
     }
 }

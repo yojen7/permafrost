@@ -29,8 +29,11 @@ class BuildVerification(private val context: Context) {
         Fact("Source commit", BuildConfig.SOURCE_COMMIT),
         Fact("Commit date", BuildConfig.SOURCE_COMMIT_DATE),
         Fact("Source tree", BuildConfig.SOURCE_TREE),
-        Fact("bitcoin-kmp", BuildConfig.BITCOIN_KMP_VERSION),
-        Fact("secp256k1-kmp", BuildConfig.SECP256K1_KMP_VERSION),
+        // Absorbed, renamed and pruned copies, so named by where they came from, not as dependencies;
+        // libsecp256k1, which signs, by its own commit
+        Fact("Bitcoin code", "from bitcoin-kmp ${BuildConfig.BITCOIN_KMP_VERSION}"),
+        Fact("secp256k1 wrapper", "from secp256k1-kmp ${BuildConfig.SECP256K1_KMP_VERSION}"),
+        Fact("libsecp256k1", LIBSECP256K1_COMMIT),
     )
 
     /**
@@ -53,6 +56,9 @@ class BuildVerification(private val context: Context) {
     fun apkSha256(): String = File(context.applicationInfo.sourceDir).inputStream().use { sha256Hex(it) }
 
     companion object {
+        /** The libsecp256k1 commit src/secp256k1 builds, unmodified (its CMakeLists.txt). */
+        const val LIBSECP256K1_COMMIT = "a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544"
+
         /** The SHA-256 of what [input] holds, in lowercase hex. */
         fun sha256Hex(input: InputStream): String {
             val digest = MessageDigest.getInstance("SHA-256")

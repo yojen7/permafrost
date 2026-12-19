@@ -1,5 +1,28 @@
-# Stage 0 (R-001) vault equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
-# Re-recorded on rc2-extras. The v1 format dropped: VAULT_GOLDEN_FILE (a v3 golden built in code, alias A, the stand-in in its duress slot; the HKDF and body columns unchanged) and VAULT_LOCK_RACES duress (the corpus vaults are v3). Duress (b): VAULT_GOLDEN_REPLAY duress (its slot opens, the others destroyed, nothing wiped) and VAULT_LOCK_RACES without standIn (no stand-in is made at unlock).
+# Vault equivalence corpus. Throwaway test fixtures only.
+# Results and statuses are as the app names them: f= the failure count after, key= the device key's
+# state, status= and after= the vault's status.
+# VAULT_GOLDEN_FILE: a v3 vault built in code from fixed keys, salt and IVs (a stand-in wallet in
+# its duress slot): size in bytes, SHA-256, header in hex, SHA-256 of each slot's AAD (, between),
+# the HKDF slot key and check tag of a fixed input, SHA-256 of the main wallet's slot body.
+# VAULT_GOLDEN_REPLAY, unlocks of that file: wrong=, result:f=; decoy= and main=, wallet name:its
+# entropy in hex:f=; duress=, wallet name:file= the file still there:key=:check= the duress
+# password checks in its session:wipes= app data wiped:after= once locked.
+# The rows below use a fresh vault with main, decoy and duress passwords.
+# VAULT_10_FAILURES: result of each of nine wrong passwords, at9= failures after them, tenth= the
+# tenth's result, file= the file still there, key=, status=.
+# VAULT_PROMPTS_CORRUPT: ANSWER->result:f= for each answer of the prompt (, between), corrupt= the
+# result for a file cut short.
+# VAULT_LOCK_RACES, locked during the prompt: main= and decoy=, result:f=; duress=, result:next= the
+# result of a wrong password next:status=; setup=, result when locked at the second
+# prompt:session= a session still open:status=.
+# VAULT_DELETION: decoyHas= the decoy slot holds a wallet after its delete, mainIntact= the main
+# wallet's name then, startOverWorking= Start over wiped a working vault, keyBeforeFile= the file
+# was still there when the wipe deleted the key, afterWipe= status, lost=, status with the key
+# lost:startOver= it wiped:after=.
+# VAULT_PASS_CHANGE: wrongOld= the result with a wrong old password, cancelled= with the prompt
+# cancelled; main=, result:checkNew= and checkOld= the new and old password checks:oldUnlock=
+# unlock by the old one:newName= wallet opened by the new; decoy=, result:newName=:mainStill= the
+# main wallet opened by its new password after.
 VAULT_GOLDEN_FILE	73886	e3513ba0bf426150d0ae63ae854b5e5077800734dedf16e220fc5cb246592131	5046563103000003e80102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2002	1f839b9583e20614ddc290b525ff05fdf2eeccbb95eacd40afc29c740f8cfedc,930fd532c5680a0a54d09de57eb5b3681e031e3b388a2b45e125aa8c70708a94,c5c915d65dc8c0018b3c775c886a06272ab02ce0ec5a3b726d680f26a88d94db	efd62340e95581c46dbd884737a528a2ae9b3d9a5d0338a6fc0c3ea296a6c433	96c8cfb24c614900e7698ef9ea018fc6c60bd057a56a7157be3ebc2ea49644a3	3cbb11fb89d680e03e9738cb47221e97b6d0b145fab05792abd806f1b1334188
 VAULT_GOLDEN_REPLAY	wrong=Wrong:f=3	decoy=Decoy Golden:202122232425262728292a2b2c2d2e2f:f=3	main=Main Golden:101112131415161718191a1b1c1d1e1f:f=0	duress=stand-in:file=true:key=PRESENT:check=true:wipes=false:after=Ready
 VAULT_10_FAILURES	Wrong	at9=9	tenth=Wiped	file=false	key=ABSENT	status=Fresh

@@ -175,6 +175,16 @@
                     android:text="@string/import_passphrase_title"
                     android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
 
+                <!-- Shown, as on Unlock, while the keyboard or an accessibility service is not a system app -->
+                <TextView
+                    android:id="@+id/import_input_warning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:text="@string/input_environment_warning"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Body"
+                    android:visibility="gone" />
+
                 <Switch
                     android:id="@+id/import_use_passphrase"
                     android:layout_width="match_parent"

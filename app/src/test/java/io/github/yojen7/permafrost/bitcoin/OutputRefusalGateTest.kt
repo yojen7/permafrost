@@ -28,13 +28,14 @@ import org.junit.Test
 class OutputRefusalGateTest {
 
     private val falseClaim =
-        "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
-            "Permafrost won't sign a transaction that passes off another address as the wallet's own."
+        "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet: someone " +
+            "may be trying to pass off their address as your change. Don't use this transaction, and " +
+            "check the computer that made it."
 
     private fun untracked(address: String) =
-        "Output #1: This output pays this wallet's $address. Permafrost shows and checks only the " +
-            "first 2000 addresses of each branch (#0 to #1999), and your wallets may never look this " +
-            "far for these coins, so it refused."
+        "Output #1: This output pays this wallet's $address. Permafrost and your other wallets look " +
+            "only at the first 2,000 addresses of each branch (#0 to #1,999), so coins sent here could " +
+            "be missed. In Sparrow, send to an address below #2,000."
 
     /** The refusal at review and at signing, which must be the same; null when both sign. */
     private fun refusal(psbt: Psbt): String? {
@@ -113,7 +114,8 @@ class OutputRefusalGateTest {
 
         assertEquals(
             "Outputs #0 and #1: The PSBT marks these outputs as this wallet's, but they don't pay this " +
-                "wallet. Permafrost won't sign a transaction that passes off other addresses as the wallet's own.",
+                "wallet: someone may be trying to pass off their addresses as your change. Don't use this " +
+                "transaction, and check the computer that made it.",
             refusal(both)
         )
     }

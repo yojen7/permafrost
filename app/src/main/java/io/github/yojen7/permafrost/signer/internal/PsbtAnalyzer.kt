@@ -18,9 +18,9 @@ internal object PsbtAnalyzer {
         if (psbt.inputs.all(PsbtSizeCalculator::isNativeSegwit)) null else UNSUPPORTED_INPUT_REFUSAL
 
     const val UNSUPPORTED_INPUT_REFUSAL =
-        "This transaction spends an input that isn't native segwit (P2WPKH), or doesn't say what it " +
-            "spends. Permafrost can size and check only native segwit inputs, so it doesn't sign this " +
-            "transaction."
+        "An input of this transaction isn't a native segwit (bc1q) coin, or doesn't say which coin it " +
+            "spends, so Permafrost can't check it. In Sparrow, spend only coins of the wallet you " +
+            "exported from Permafrost, and export the PSBT again."
 
     internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {
@@ -34,7 +34,8 @@ internal object PsbtAnalyzer {
                         ?.let { PsbtUtils.describeScript(it, chain) } ?: "Unknown",
                     prevTxHash = txIn.outPoint.txid.toString(),
                     prevTxIndex = txIn.outPoint.index.toInt(),
-                    value = PsbtUtils.getInputValue(input)
+                    value = input?.takeIf { it.witnessUtxo != null || it.nonWitnessUtxo != null }
+                        ?.let(PsbtUtils::getInputValue)
                 )
             }
 
@@ -47,7 +48,7 @@ internal object PsbtAnalyzer {
 
             // Summed as the signer sums them, null past 21 million BTC, where `sumOf` would wrap to an
             // ordinary-looking total and fee
-            val totalInput = moneyTotal(inputs.map { it.value })
+            val totalInput = moneyTotal(inputs.map { it.value ?: 0L })
             val totalOutput = moneyTotal(outputs.map { it.value })
             // Null when an input declares no amount, which would count as 0; inputs that all declare 0
             // (a BIP-322 message PSBT) give a fee of 0, not an unknown one

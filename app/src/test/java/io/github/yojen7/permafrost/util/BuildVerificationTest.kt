@@ -46,11 +46,15 @@ class BuildVerificationTest {
     }
 
     @Test
-    fun itNamesTheVersionTheBuildTypeAndTheBitcoinLibraries() {
+    fun itNamesTheVersionTheBuildTypeAndTheBitcoinCode() {
         assertEquals("0.1.0 (version code 1)", facts.getValue("Version"))
         // The unit tests run against the debug build and, in the release check, the release build
         assertEquals(if (BuildConfig.DEBUG) "debug" else "release", facts.getValue("Build type"))
-        assertEquals("0.34.1", facts.getValue("bitcoin-kmp"))
-        assertEquals("0.26.0", facts.getValue("secp256k1-kmp"))
+        assertEquals("from bitcoin-kmp 0.34.1", facts.getValue("Bitcoin code"))
+        assertEquals("from secp256k1-kmp 0.26.0", facts.getValue("secp256k1 wrapper"))
+        // The commit the native build reads, as its CMakeLists.txt names it
+        val commit = facts.getValue("libsecp256k1")
+        assertTrue(commit, Regex("[0-9a-f]{40}").matches(commit))
+        assertTrue(java.io.File("src/secp256k1/CMakeLists.txt").readText().contains("# $commit that this build reads"))
     }
 }

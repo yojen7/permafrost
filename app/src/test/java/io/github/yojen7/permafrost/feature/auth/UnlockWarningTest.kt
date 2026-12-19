@@ -11,7 +11,7 @@ class UnlockWarningTest {
     @Test
     fun `source contract shows a fixed threshold and no remaining count`() {
         assertEquals(
-            "10 incorrect unlock attempts erase the vault.",
+            "10 wrong passwords erase everything Permafrost stores. The count starts again when you unlock with your main password.",
             ResStrings["unlock_warning"].replace("%1\$d", Vault.MAX_FAILURES.toString()),
         )
         val source = File("src/main/java/io/github/yojen7/permafrost/feature/auth/UnlockScreen.kt")

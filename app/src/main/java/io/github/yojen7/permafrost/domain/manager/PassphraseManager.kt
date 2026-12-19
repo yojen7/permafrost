@@ -24,7 +24,7 @@ class PassphraseManager(
 ) {
     companion object {
         /** What a passphrase entry says when the wallet's key can't be read. */
-        private const val UNREADABLE = "This wallet's key couldn't be read."
+        private const val UNREADABLE = "This wallet's key couldn't be read. Lock Permafrost and unlock it again."
 
         /** What a passphrase entry says when the app locked while it was checked: nothing was kept. */
         internal const val LOCKED_MEANWHILE = "The app locked while this passphrase was checked, so it wasn't kept."

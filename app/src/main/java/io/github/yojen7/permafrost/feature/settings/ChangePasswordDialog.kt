@@ -35,11 +35,11 @@ internal data class ChangePasswordError(val message: String, val about: Set<Pass
 /** What a password change tells the user, by result; null when it worked. */
 fun changePasswordMessage(result: ChangeResult): String? = when (result) {
     ChangeResult.Changed -> null
-    ChangeResult.WrongPassword -> "Current password is incorrect"
+    ChangeResult.WrongPassword -> "Wrong current password."
     ChangeResult.Unavailable -> Vault.PASSWORD_UNAVAILABLE
-    ChangeResult.Cancelled -> "Cancelled. The password was not changed"
-    ChangeResult.LockedOut -> "Too many wrong screen lock attempts. Try again later"
-    ChangeResult.Failed -> "Password change failed — no data was modified"
+    ChangeResult.Cancelled -> "The screen lock was cancelled, so the password wasn't changed."
+    ChangeResult.LockedOut -> "Too many wrong screen lock attempts. Wait until the screen lock lets you try again."
+    ChangeResult.Failed -> "The password wasn't changed, and nothing else was. Try again."
 }
 
 /** What is wrong with the new password as typed twice, checked before anything is asked of the vault. */
@@ -57,7 +57,7 @@ internal fun newPasswordError(new: CharArray, again: CharArray): ChangePasswordE
         new.size < MIN_PASSWORD_LENGTH ->
             ChangePasswordError("New password must be at least $MIN_PASSWORD_LENGTH characters", setOf(PasswordField.NEW))
         !new.contentEquals(again) ->
-            ChangePasswordError("New passwords do not match", setOf(PasswordField.NEW, PasswordField.AGAIN))
+            ChangePasswordError("The two new passwords don't match.", setOf(PasswordField.NEW, PasswordField.AGAIN))
         else -> null
     }
 }

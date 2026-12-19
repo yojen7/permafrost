@@ -23,8 +23,9 @@ import org.junit.Test
 class PathElementFactsTest {
 
     private val falseClaim =
-        "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet. " +
-            "Permafrost won't sign a transaction that passes off another address as the wallet's own."
+        "Output #1: The PSBT marks this output as this wallet's, but it doesn't pay this wallet: someone " +
+            "may be trying to pass off their address as your change. Don't use this transaction, and " +
+            "check the computer that made it."
 
     private val largest = 0xFFFFFFFFL
     private val path = Kat06.accountPath.append(listOf(1L, largest))

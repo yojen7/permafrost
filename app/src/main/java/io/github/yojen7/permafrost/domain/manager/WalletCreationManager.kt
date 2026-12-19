@@ -86,7 +86,7 @@ class WalletCreationManager(
         }
 
         /** The name every import gets (the import wizard's), and the stand-in wallet too. */
-        const val IMPORTED_WALLET_NAME = "Imported Wallet"
+        const val IMPORTED_WALLET_NAME = "Imported wallet"
 
         // The import wizard's default length: 12 words
         private const val STAND_IN_ENTROPY = 16

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- M4: the warning on a seed nobody should keep coins on (domain/service/bitcoin/KnownSeeds.kt),
+<!-- The warning on a seed nobody should keep coins on (domain/service/bitcoin/KnownSeeds.kt),
      shown on the import's words step in the place of the invalid-seed line, and the switch a
      mainnet import of such a seed waits for. -->
 <resources>

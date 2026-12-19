@@ -12,6 +12,7 @@ import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
+import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -95,7 +96,7 @@ class SignerReviewTest {
         val review = review(kat06, throwing)
         assertEquals(unjudged, review.outputs)
         // The signer's own word for a check that failed inside; its text is kept back
-        assertEquals(SigningRefusal("Couldn't read this PSBT, so nothing was signed."), review.refusal)
+        assertEquals(SigningRefusal(PsbtSigner.UNREADABLE), review.refusal)
     }
 
     @Test
@@ -111,7 +112,7 @@ class SignerReviewTest {
 
     @Test
     fun bytesThatHoldNoPsbtAreNotReviewed() {
-        val expected = Review.Unreadable(SigningRefusal("Failed to parse PSBT. Invalid format or unsupported transaction type."))
+        val expected = Review.Unreadable(SigningRefusal(Signer.CANNOT_REVIEW))
         for (psbt in listOf(ByteArray(0), "hello".toByteArray(), kat06.copyOf(kat06.size - 6))) {
             assertEquals("${psbt.size} bytes", expected, Signer.review(psbt, key { true }))
         }

@@ -7,6 +7,7 @@ import io.github.yojen7.permafrost.core.qr.ur.Ur
 import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
+import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.btc.Base58Check
 import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.btc.Block
@@ -230,7 +231,7 @@ class ScanPayloadClassifierTest {
     private fun ScannedPayload.expectDamagedEncoding(case: String) {
         val invalid = expect<ScannedPayload.Invalid>()
         assertEquals(case, InvalidKind.PSBT, invalid.kind)
-        assertEquals(case, "This PSBT's encoding is damaged.", invalid.reason)
+        assertEquals(case, "This transaction's QR code is damaged. Show it again in Sparrow and scan it once more.", invalid.reason)
     }
 
     @Test
@@ -278,7 +279,7 @@ class ScanPayloadClassifierTest {
     fun bip322MessagePsbtIsRefused() {
         // Permafrost signs no messages
         assertEquals(
-            ScannedPayload.Invalid(InvalidKind.PSBT, ScanPayloadClassifier.MESSAGE_SIGNING_UNSUPPORTED),
+            ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_REFUSAL),
             scan(ur("crypto-psbt", messagePsbt()))
         )
     }
@@ -362,9 +363,9 @@ class ScanPayloadClassifierTest {
     fun anUnreadableUrGetsTheFixedUnreadableText() {
         val ur = AssembledQR.Ur(Ur("crypto-psbt", byteArrayOf(0x01)))
         assertEquals(
-            ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."),
+            ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read. Hold the camera steady on it and scan it again."),
             ScanPayloadClassifier.classify(ur),
         )
-        assertEquals("This QR code couldn't be read.", ScanPayloadClassifier.UNREADABLE_QR)
+        assertEquals("This QR code couldn't be read. Hold the camera steady on it and scan it again.", ScanPayloadClassifier.UNREADABLE_QR)
     }
 }

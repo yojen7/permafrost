@@ -56,14 +56,15 @@ class AppScreens(
         stack.pop()
     }
 
-    private fun setupPassword(): Screen = SetupPasswordScreen(
+    private fun setupPassword(wiped: Boolean = false): Screen = SetupPasswordScreen(
         activity,
         onPasswordSet = { stack.resetTo(home()) },
         // The vault was written but the app was locked meanwhile: unlock it
         onInterrupted = { stack.resetTo(unlock()) },
         onUnsupported = { reason -> stack.resetTo(unsupported(reason)) },
         // A vault is there already, which setup refused to replace
-        onReroute = moveForStatus
+        onReroute = moveForStatus,
+        wiped = wiped,
     )
 
     private fun unlock(): Screen = UnlockScreen(
@@ -71,9 +72,9 @@ class AppScreens(
         // Home, where a wallet is opened by tapping it
         onUnlockSuccess = { stack.resetTo(home()) },
         onDataWiped = {
-            // The last allowed wrong password wiped everything: setup
+            // The last allowed wrong password wiped everything: setup, which says so
             preferences.reload()
-            stack.resetTo(setupPassword())
+            stack.resetTo(setupPassword(wiped = true))
         },
         onKeyLost = { stack.resetTo(keyLost()) },
         // Nothing opened, and the vault may be gone (a wipe meanwhile)

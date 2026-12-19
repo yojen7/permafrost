@@ -1,4 +1,22 @@
-# Stage 0 (R-001) QR equivalence corpus recorded on unmodified v1.0.0-rc1 (34b499551929ffe97d17d6cc198eabe7571e80ff). Throwaway test fixtures only.
+# QR equivalence corpus. Throwaway test fixtures only.
+# The measures of a QR code are five columns: its side in modules, SHA-256 of its modules (a byte
+# each, 1 for dark, row by row), SHA-256 of the app's 768x768 drawing of it (a byte per pixel, 1
+# for dark), then whether the scanner reads a clean picture of its modules, then the drawing:
+# reads, misread or unread.
+# QR_RESOURCE: a golden file of the QR tests, present=true.
+# QR_PSBT_FRAME: case-density-n/frames (n the frame number) for a KAT's signed PSBT as UR, the
+# measures, the frame's text.
+# QR_EXPORT: wallet:account path, the account export's CBOR in hex, its UR, the measures of the UR
+# in upper case.
+# QR_ADDRESS: wallet:network, the text (bitcoin: and the first receive address), the measures.
+# FOUNTAIN_CHOOSE: len=:crc=, the sequence length and checksum in hex; SHA-256 of n:i,j,... for each
+# sequence number n from 1 to len+25, then 1000 and 10000, | between; m1=, the fragment indexes for
+# n = len+1; s1000=, those for n = 1000.
+# QR_BLACKBOX: image set, rotation in degrees, then plain: and scanner:, each read/images:names of
+# the images read, by ZXing's plain decode and by the app's scanner (images of ASCII text only).
+# SCAN_SESSION: progress0=, the percent after a first frame; stray=, what a non-UR text gets
+# mid-scan; reset=, the message for one after reset; invalidate=, what a frame of an old scan gets;
+# clearStalePreservesActive=, the percent of the newest scan, which clearStale keeps.
 QR_RESOURCE	blackbox-baseline.txt	present=true
 QR_RESOURCE	encoder-golden.txt	present=true
 QR_RESOURCE	ur-golden.txt	present=true
@@ -122,4 +140,4 @@ QR_BLACKBOX	qrcode-6	0	plain:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	scanner:1
 QR_BLACKBOX	qrcode-6	90	plain:14/15:1,2,3,4,5,6,7,8,9,10,11,13,14,15	scanner:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 QR_BLACKBOX	qrcode-6	180	plain:13/15:1,2,3,4,5,6,8,9,10,11,12,13,15	scanner:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 QR_BLACKBOX	qrcode-6	270	plain:14/15:1,2,3,4,5,6,7,8,9,10,11,12,14,15	scanner:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-SCAN_SESSION	progress0=14:14% BC-UR	stray=Ignored	reset=This QR code doesn't hold a transaction to sign.	invalidate=Ignored	clearStalePreservesActive=14
+SCAN_SESSION	progress0=14	stray=Ignored	reset=This QR code doesn't hold a transaction to sign. In Sparrow, open the transaction and show it as a QR code.	invalidate=Ignored	clearStalePreservesActive=14

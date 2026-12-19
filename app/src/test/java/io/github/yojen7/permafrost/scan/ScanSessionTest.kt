@@ -4,6 +4,7 @@ import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.core.qr.UrTestFrames
 import io.github.yojen7.permafrost.core.qr.ur.UrEncoder
 import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
+import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession.Update
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
@@ -33,7 +34,7 @@ class ScanSessionTest {
     private val psbtLikeBytes = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) +
         ByteArray(2_000).also { Random(7).nextBytes(it) }
 
-    private val notAPsbt = ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, "This QR code doesn't hold a transaction to sign.")
+    private val notAPsbt = ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT)
 
     @Test
     fun aPlainQrIsClassified() {
@@ -45,7 +46,7 @@ class ScanSessionTest {
         val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10).iterator()
         val first = receive(frames.next())
         assertTrue("$first", first is Update.Progress)
-        assertTrue((first as Update.Progress).label.endsWith("% BC-UR"))
+        assertTrue((first as Update.Progress).percent in 0..99)
 
         var update: Update = first
         while (update !is Update.Complete && frames.hasNext()) {
@@ -177,7 +178,7 @@ class ScanSessionTest {
         val update = throwingCurrent.receive("plain", currentGen)
         assertTrue("expected Complete(Invalid), got $update", update is Update.Complete)
         val payload = (update as Update.Complete).payload
-        assertEquals(ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."), payload)
+        assertEquals(ScannedPayload.Invalid(InvalidKind.UNREADABLE, ScanPayloadClassifier.UNREADABLE_QR), payload)
     }
 
     // ========== Stall timeout for incomplete animated QRs ==========

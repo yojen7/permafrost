@@ -10,6 +10,7 @@ import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.ensureActive
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.data.model.DerivationPaths
+import io.github.yojen7.permafrost.data.model.WalletCreationError
 import io.github.yojen7.permafrost.data.model.WalletCreationResult
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
@@ -246,7 +247,7 @@ class ImportWalletViewModel internal constructor(
 
         // Validate mnemonic
         if (!state.isMnemonicValid) {
-            _uiState.update { it.copy(errorMessage = "Invalid mnemonic phrase") }
+            _uiState.update { it.copy(errorMessage = WalletCreationError.INVALID_MNEMONIC.message) }
             return
         }
         // The words step asks this before it lets go; asked again so no other way here skips it

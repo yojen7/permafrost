@@ -129,11 +129,11 @@ class AmountFormatTest {
     fun sizesAreGroupedAsAmountsAreEverywhere() {
         for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
             Locale.setDefault(locale)
-            assertEquals("$locale", "141 vBytes", formatVirtualSize(141))
-            assertEquals("$locale", "999 vBytes", formatVirtualSize(999))
+            assertEquals("$locale", "141 vB", formatVirtualSize(141))
+            assertEquals("$locale", "999 vB", formatVirtualSize(999))
             // It read "1234 vBytes"
-            assertEquals("$locale", "1,234 vBytes", formatVirtualSize(1_234))
-            assertEquals("$locale", "100,000 vBytes", formatVirtualSize(100_000))
+            assertEquals("$locale", "1,234 vB", formatVirtualSize(1_234))
+            assertEquals("$locale", "100,000 vB", formatVirtualSize(100_000))
         }
     }
 }
