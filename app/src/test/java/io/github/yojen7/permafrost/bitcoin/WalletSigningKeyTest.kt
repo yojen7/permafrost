@@ -94,7 +94,7 @@ class WalletSigningKeyTest {
         val wallet = Wallet(sessions)
         assertTrue(sessions.open(session, sessions.generation()))
         assertTrue(runBlocking { wallet.loadWalletList() })
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         return wallet
     }
 
@@ -153,7 +153,7 @@ class WalletSigningKeyTest {
         wallet.unload(keepList = true)
         assertFalse(reviewed.isOpen)
         assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         assertFalse(reviewed.isOpen)
         assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
 
@@ -200,10 +200,10 @@ class WalletSigningKeyTest {
 
         // In the same session, with nothing wiped by the switch
         session.stored = other
-        assertTrue(runBlocking { wallet.openWallet(other.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(other.metadata.id) })
         assertFalse(reviewed.isOpen)
         session.stored = stored
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         assertFalse(reviewed.isOpen)
         assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
 

@@ -42,7 +42,7 @@ class OneWipePathTest {
         }
         assertTrue(created is WalletCreationResult.Success)
         val id = (created as WalletCreationResult.Success).metadata.id
-        assertTrue(runBlocking { wallet.openWallet(id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(id) })
         assertTrue(wallet.isActiveWalletTestnet())
     }
 

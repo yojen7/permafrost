@@ -270,9 +270,9 @@ class EquivalenceCorpusWalletVaultTest {
         val openedMain = (runBlocking { tv.vault.unlock(MAIN, tv.sessions.generation()) } as UnlockResult.Opened).session
         assertTrue(openedMain.hasWallet())
         val walletObj = Wallet(tv.sessions)
-        assertFalse("passphrase wallet cannot open before passphrase entry", runBlocking { walletObj.openWallet(meta2.id, showLoading = false) })
+        assertFalse("passphrase wallet cannot open before passphrase entry", runBlocking { walletObj.openWallet(meta2.id) })
         assertNull(runBlocking { walletObj.setSessionPassphrase(meta2.id, k2.passphrase.toCharArray()) })
-        assertTrue(runBlocking { walletObj.openWallet(meta2.id, showLoading = false) })
+        assertTrue(runBlocking { walletObj.openWallet(meta2.id) })
         // Stored wallet is K2 (24 words, hasPassphrase=true) -> backup checks stored entropy regardless of passphrase
         assertTrue(sameEntropy(k2Entropy, k2Entropy.copyOf()))
         assertFalse(sameEntropy(k2Entropy, k1Entropy))

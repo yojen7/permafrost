@@ -123,14 +123,14 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         name, entropy, derivationPath, passphrase, accountNumber
     )
 
-    suspend fun openWallet(walletId: String, showLoading: Boolean = true): Boolean {
+    suspend fun openWallet(walletId: String): Boolean {
         if (walletStates.containsKey(walletId) && activeWalletId == walletId) {
             return true
         }
 
         // Loaded again even when a state of it is kept: a wallet made active again is a new state,
         // which wipes the one it replaces, so a signing key taken before is never open again
-        if (showLoading) _isLoading.value = true
+        _isLoading.value = true
 
         return try {
             val result = walletRepository.loadWalletFull(walletId)
@@ -145,7 +145,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
             }
             false
         } finally {
-            if (showLoading) _isLoading.value = false
+            _isLoading.value = false
         }
     }
 

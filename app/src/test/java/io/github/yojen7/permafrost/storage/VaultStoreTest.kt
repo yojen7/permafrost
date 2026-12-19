@@ -36,7 +36,7 @@ class VaultStoreTest {
     fun `an absent vault and a malformed vault are different read outcomes`() {
         val file = File(tmp.newFolder(), "vault")
         val commits = VaultCommits(VaultStore(file), FakeDeviceKey())
-        assertEquals(VaultCommits.Read.Missing, commits.read())
+        assertEquals(VaultCommits.Read.Unavailable, commits.read())
         file.writeBytes(byteArrayOf(1))
         assertEquals(VaultCommits.Read.Damaged, commits.read())
     }

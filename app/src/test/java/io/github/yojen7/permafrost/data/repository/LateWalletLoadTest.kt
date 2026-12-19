@@ -147,7 +147,7 @@ class LateWalletLoadTest {
     @Test
     fun `with the session open to the end the wallet loads`() {
         val (_, wallet, _) = opened()
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         assertNotNull(wallet.getActiveWalletState())
     }
 
@@ -157,7 +157,7 @@ class LateWalletLoadTest {
         val loop = TestLoop()
         var openedResult: Boolean? = null
         Scope(loop).launch {
-            openedResult = wallet.openWallet(stored.metadata.id, showLoading = false)
+            openedResult = wallet.openWallet(stored.metadata.id)
         }
         // Starts openWallet and dispatches loadWalletFull to Dispatch.background
         loop.runUntilIdle()

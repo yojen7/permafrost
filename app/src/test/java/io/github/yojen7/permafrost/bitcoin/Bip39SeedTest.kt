@@ -151,8 +151,6 @@ class Bip39SeedTest {
         for (w in listOf("", "a", "aban", "abandonx", "zooo", "Abandon", "about ", "yellowy", "zz")) {
             assertEquals(w, -1, Bip39Seed.indexOf(w.toCharArray()))
         }
-        // The first letters of a longer buffer
-        assertEquals(list.indexOf("zoo"), Bip39Seed.indexOf("zoology".toCharArray(), 3))
     }
 
     // ---- the last word ---------------------------------------------------------------------------

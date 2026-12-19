@@ -31,10 +31,10 @@ object Bip39Seed {
     private val list: List<String> get() = MnemonicCode.englishWordlist
 
     /**
-     * The index of the first [length] characters of [word] in the English list, or -1 when they are
-     * not a listed word. A binary search that compares characters: no `String` is made.
+     * The index of [word] in the English list, or -1 when it is not a listed word. A binary search
+     * that compares characters: no `String` is made.
      */
-    fun indexOf(word: CharArray, length: Int = word.size): Int {
+    fun indexOf(word: CharArray): Int {
         var low = 0
         var high = LIST_SIZE - 1
         while (low <= high) {
@@ -42,11 +42,11 @@ object Bip39Seed {
             val listed = list[mid]
             var c = 0
             var i = 0
-            while (c == 0 && i < minOf(listed.length, length)) {
+            while (c == 0 && i < minOf(listed.length, word.size)) {
                 c = listed[i] - word[i]
                 i++
             }
-            if (c == 0) c = listed.length - length
+            if (c == 0) c = listed.length - word.size
             when {
                 c < 0 -> low = mid + 1
                 c > 0 -> high = mid - 1

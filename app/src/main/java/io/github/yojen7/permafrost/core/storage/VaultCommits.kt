@@ -19,8 +19,8 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
 
     sealed interface Read {
         class Loaded(val file: VaultFile) : Read
-        data object Missing : Read
         data object Damaged : Read
+        /** No file, or one that can't be read now. */
         data object Unavailable : Read
     }
 
@@ -33,7 +33,7 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
 
     fun read(): Read = synchronized(lock) {
         storageAttempt {
-            val bytes = store.read() ?: return Read.Missing
+            val bytes = store.read() ?: return Read.Unavailable
             deviceKey.select(VaultFile.keyAlias(bytes) ?: return Read.Damaged)
             val file = VaultFile.decode(bytes, deviceKey) ?: return Read.Damaged
             Read.Loaded(file)

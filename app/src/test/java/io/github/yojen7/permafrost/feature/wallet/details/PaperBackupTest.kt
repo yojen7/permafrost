@@ -459,7 +459,7 @@ class PaperBackupTest {
         assertNull(session.lastCopy)
 
         // Active wallet open: match and mismatch
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         assertEquals(PaperBackupResult.MATCH, wallet.matchesPaperBackup(vector.entropy.copyOf()))
         assertNotNull(session.lastCopy)
         assertTrue(session.lastCopy!!.zeroed())
@@ -488,7 +488,7 @@ class PaperBackupTest {
         assertNull(session.lastCopy)
 
         // Closed session
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         sessions.close()
         assertEquals(PaperBackupResult.UNAVAILABLE, wallet.matchesPaperBackup(vector.entropy.copyOf()))
     }
@@ -504,7 +504,7 @@ class PaperBackupTest {
         val wallet = Wallet(sessions)
         val session = Session(stored.entropy.copyOf(), stored.metadata)
         assertTrue(sessions.open(session, sessions.generation()))
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
 
         val screen = PaperBackupScreen(wallet, DialogRegistry(), onBack = {})
         val stack = ScreenStack(sessionActive = { sessions.isActive.value }, display = {})
@@ -637,7 +637,7 @@ class PaperBackupTest {
         val wallet = Wallet(sessions)
         val session = Session(stored.entropy.copyOf(), stored.metadata)
         assertTrue(sessions.open(session, sessions.generation()))
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id, showLoading = false) })
+        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         return wallet to session
     }
 
