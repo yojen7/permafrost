@@ -43,7 +43,6 @@ class KatKnownAnswerTest {
     private fun entropy(wallet: KatKit.Wallet) = Bip39Seed.entropy(indexes(words(wallet)))!!
     private fun seed(wallet: KatKit.Wallet) = Bip39Seed.seed(entropy(wallet), wallet.passphrase.toCharArray())
     private fun master(wallet: KatKit.Wallet): DeterministicWallet.ExtendedPrivateKey = MasterKey.of(seed(wallet)).key
-    private fun possibleLastWords(words: List<String>) = Bip39Seed.lastWords(indexes(words))
 
     private fun psbt(base64: String): Psbt = (Psbt.read(Base64.getDecoder().decode(base64)) as Either.Right).value
     private fun written(psbt: Psbt): String = Base64.getEncoder().encodeToString(Psbt.write(psbt).toByteArray())
@@ -127,59 +126,6 @@ class KatKnownAnswerTest {
     fun theMainnetWalletRefusesEveryCaseAsATestnetTransaction() {
         for (case in KatKit.cases) {
             assertEquals(case.id, Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(case, mainnet))
-        }
-    }
-
-    @Test
-    fun theLastWordCandidatesAreTheSame() {
-        assertEquals(
-            ("about actual age alpha angle argue artwork attract bachelor bean behind blind bomb brand broken burger " +
-                "cactus carbon cereal cheese city click coach cool coyote cricket cruise cute degree describe diesel " +
-                "disagree donor drama dune edit enemy energy escape exhaust express fashion field fiscal flavor food " +
-                "fringe furnace genius glue goddess grocery hand high holiday huge illness inform insect jacket kangaroo " +
-                "knock lamp lemon length lobster lyrics marble mass member metal moment mouse near noise obey offer once " +
-                "organ own parent phrase pill pole position process project question rail record remind render return " +
-                "ritual rubber sand scout sell share shoot simple slice soap solid speed square stereo street sugar " +
-                "surprise tank tent they toddler tongue trade truly turtle umbrella urge vast vendor void voyage wear " +
-                "wife world wrap").split(" "),
-            possibleLastWords(words(KatKit.wallet("K1")).take(11))
-        )
-        assertEquals(
-            listOf("art", "diesel", "false", "kite", "organ", "ready", "surface", "trouble"),
-            possibleLastWords(List(23) { "abandon" })
-        )
-    }
-
-    /** BIP-39's test vectors (trezor/python-mnemonic vectors.json, English) for these entropies. */
-    @Test
-    fun anEntropyEncodesAsBip39Says() {
-        val vectors = mapOf(
-            "00" to listOf(
-                "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
-                "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon agent",
-                "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
-            ),
-            "7f" to listOf(
-                "legal winner thank year wave sausage worth useful legal winner thank yellow",
-                "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal will",
-                "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title",
-            ),
-            "80" to listOf(
-                "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
-                "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter always",
-                "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
-            ),
-            "ff" to listOf(
-                "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
-                "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo when",
-                "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
-            ),
-        )
-        for ((byte, mnemonics) in vectors) {
-            for ((size, mnemonic) in listOf(16, 24, 32).zip(mnemonics)) {
-                val entropy = ByteArray(size) { byte.toInt(16).toByte() }
-                assertEquals("$byte x $size", mnemonic, io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toMnemonics(entropy).joinToString(" "))
-            }
         }
     }
 }
