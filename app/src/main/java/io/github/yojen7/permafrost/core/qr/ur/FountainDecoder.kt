@@ -112,11 +112,8 @@ internal class FountainDecoder {
 
     /** Every fragment is known, so each row is that fragment alone. */
     private fun join(): Result {
-        val totalBytes = seqLen.toLong() * fragmentLen
-        if (totalBytes > Int.MAX_VALUE || totalBytes < messageLen.toLong()) {
-            return Result.Failed(UrDecoder.Failure.CHECKSUM)
-        }
-        val message = ByteArray(totalBytes.toInt())
+        // start() bounded the total to the size caps and at least messageLen
+        val message = ByteArray(seqLen * fragmentLen)
         for (p in 0 until seqLen) {
             val row = rows[p] ?: return Result.Failed(UrDecoder.Failure.CHECKSUM)
             row.data.copyInto(message, p * fragmentLen)
