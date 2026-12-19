@@ -70,7 +70,6 @@ class UrDecodingTest {
         }
         val single = join(kit.getValue("single"))!!
         assertArrayEquals(kat06, single.bytes())
-        assertEquals(false, (single as AssembledQR.Ur).isMultipart)
         // and the classifier takes it as the PSBT it is
         assertEquals(ScannedPayload.Psbt(kat06), ScanPayloadClassifier.classify(single))
     }

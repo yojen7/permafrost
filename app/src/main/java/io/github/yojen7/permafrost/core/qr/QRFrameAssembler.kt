@@ -10,8 +10,8 @@ sealed interface AssembledQR {
     /** One plain QR. */
     class Text(val text: String) : AssembledQR
 
-    /** A BC-UR of any registry type, undecoded. [isMultipart] when it arrived fountain-coded. */
-    class Ur(val ur: io.github.yojen7.permafrost.core.qr.ur.Ur, val isMultipart: Boolean) : AssembledQR
+    /** A BC-UR of any registry type, undecoded. */
+    class Ur(val ur: io.github.yojen7.permafrost.core.qr.ur.Ur) : AssembledQR
 }
 
 /**
@@ -47,7 +47,6 @@ class QRFrameAssembler {
 
     /** Set once the first frame was a UR: the scan joins UR parts from then on. */
     private var urDecoder: UrDecoder? = null
-    private var urFramesAccepted = 0
 
     /** Short progress text for the viewfinder, e.g. `42% BC-UR`. */
     val progressLabel: String
@@ -69,21 +68,14 @@ class QRFrameAssembler {
     fun reset() {
         completed = null
         urDecoder = null
-        urFramesAccepted = 0
     }
 
     private fun receiveUr(text: String): FrameResult {
         val decoder = urDecoder ?: return FrameResult.Ignored
         return when (val result = decoder.receive(text)) {
             UrDecoder.Result.Ignored -> FrameResult.Ignored
-            UrDecoder.Result.Taken -> {
-                urFramesAccepted++
-                FrameResult.Progress(decoder.percent)
-            }
-            is UrDecoder.Result.Complete -> {
-                urFramesAccepted++
-                complete(AssembledQR.Ur(result.ur, isMultipart = urFramesAccepted > 1 || decoder.partCount > 1))
-            }
+            UrDecoder.Result.Taken -> FrameResult.Progress(decoder.percent)
+            is UrDecoder.Result.Complete -> complete(AssembledQR.Ur(result.ur))
             // A part count that would size the decoder past its limit (one `ur:bytes/1-2000000000/…`
             // frame), parts that contradict each other, or a joined message that isn't the one declared
             is UrDecoder.Result.Failed -> FrameResult.Failed(

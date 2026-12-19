@@ -354,14 +354,14 @@ class ScanPayloadClassifierTest {
                 if (bytes.size > 5) bytes[5 + random.nextInt(bytes.size - 5)] = random.nextInt(256).toByte()
             }
             text(Base64.getEncoder().encodeToString(bytes))
-            ScanPayloadClassifier.classify(AssembledQR.Ur(Ur("crypto-psbt", UrTestFrames.byteString(bytes)), isMultipart = false))
+            ScanPayloadClassifier.classify(AssembledQR.Ur(Ur("crypto-psbt", UrTestFrames.byteString(bytes))))
         }
     }
 
     /** A UR whose CBOR is not one byte string says what every unreadable QR says (Q-D4). */
     @Test
     fun anUnreadableUrGetsTheFixedUnreadableText() {
-        val ur = AssembledQR.Ur(Ur("crypto-psbt", byteArrayOf(0x01)), isMultipart = false)
+        val ur = AssembledQR.Ur(Ur("crypto-psbt", byteArrayOf(0x01)))
         assertEquals(
             ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."),
             ScanPayloadClassifier.classify(ur),

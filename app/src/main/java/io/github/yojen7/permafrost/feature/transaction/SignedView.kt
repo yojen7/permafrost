@@ -128,7 +128,7 @@ class SignedView(
         prefetching?.cancel()
         prefetching = null
         val result = qr ?: return
-        if (paused || !result.isAnimated || result.totalParts < 2) return
+        if (paused || !result.isAnimated) return
         playing = scope.launch {
             while (true) {
                 delay(result.recommendedFrameDelayMs)
@@ -178,12 +178,12 @@ class SignedView(
      * the one before it under the new count.
      */
     private fun draw(result: AnimatedQRResult, modules: Array<BooleanArray>?, shown: Int) {
-        code.setModules(modules, result.foregroundColor, result.backgroundColor)
+        code.setModules(modules)
         part.text = String.format(Locale.US, context.getString(R.string.signed_part), shown + 1, result.totalParts)
     }
 
     private fun prefetchNext(result: AnimatedQRResult, currentFrame: Int) {
-        if (result.totalParts < 2) return
+        if (!result.isAnimated) return
         val nextFrame = (currentFrame + 1) % result.totalParts
         if (result.cachedModules(nextFrame) != null) return
         prefetching?.cancel()

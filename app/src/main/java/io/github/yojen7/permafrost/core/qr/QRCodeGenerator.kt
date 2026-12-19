@@ -54,12 +54,7 @@ object QRCodeGenerator {
     }
 
     /** Drawn a row at a time, so no full-frame pixel buffer is made. */
-    fun generateQRCode(
-        content: String,
-        size: Int = 768,
-        foregroundColor: Int = Color.BLACK,
-        backgroundColor: Int = Color.WHITE
-    ): Bitmap? {
+    fun generateQRCode(content: String, size: Int = 768): Bitmap? {
         if (size <= 0) return null
         val modules = encodeModules(content) ?: return null
         return try {
@@ -69,7 +64,7 @@ object QRCodeGenerator {
             val rowPixels = IntArray(size)
             for (y in 0 until size) {
                 fillRow(modules, scale, size, y, row)
-                for (x in 0 until size) rowPixels[x] = if (row[x]) foregroundColor else backgroundColor
+                for (x in 0 until size) rowPixels[x] = if (row[x]) Color.BLACK else Color.WHITE
                 bitmap.setPixels(rowPixels, 0, size, 0, y, size, 1)
             }
             bitmap
@@ -78,7 +73,6 @@ object QRCodeGenerator {
         }
     }
 
-    fun generateAddressQRCode(address: String, size: Int = 768): Bitmap? {
-        return generateQRCode("bitcoin:$address", size)
-    }
+    /** The QR of [address] with the `bitcoin:` URI prefix. */
+    fun generateAddressQRCode(address: String): Bitmap? = generateQRCode("bitcoin:$address")
 }

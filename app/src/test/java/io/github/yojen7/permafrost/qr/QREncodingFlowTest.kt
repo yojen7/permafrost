@@ -53,7 +53,6 @@ class QREncodingFlowTest {
         val ur = assemble(frames + frames) as AssembledQR.Ur
         assertEquals(type, ur.ur.type)
         assertArrayEquals(data, ur.ur.bytes())
-        assertEquals(isMultipart, ur.isMultipart)
     }
 
     // ==================== PSBT ====================
