@@ -1,6 +1,7 @@
-# libsecp256k1-jni.so: Bitcoin Core's libsecp256k1 (libsecp256k1/, the unmodified tree of commit
-# a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544) and the JNI glue that binds it to
-# io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions (jni/), from secp256k1-kmp 0.26.0.
+# libsecp256k1-jni.so: Bitcoin Core's libsecp256k1 (libsecp256k1/, the files of commit
+# a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544 that this build reads, unmodified) and the JNI glue
+# that binds it to io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions (jni/), from
+# secp256k1-kmp 0.26.0.
 #
 # This file stands in for three of secp256k1-kmp's: native/build.gradle.kts (the options),
 # native/build-android.sh (libsecp256k1 as a static library, for API level 21, in its own default

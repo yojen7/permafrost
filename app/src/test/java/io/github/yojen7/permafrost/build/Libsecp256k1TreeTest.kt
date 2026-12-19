@@ -8,16 +8,15 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * libsecp256k1 is Bitcoin Core's library, kept unmodified: the directory
- * `app/src/secp256k1/libsecp256k1` must be, file for file and byte for byte, the tree of the one
- * commit named here. The native build reads nothing of libsecp256k1 from anywhere else.
+ * libsecp256k1 is Bitcoin Core's library, kept unmodified: every file in
+ * `app/src/secp256k1/libsecp256k1` is, byte for byte, that file of the one commit named here.
+ * Files the build doesn't read are left out; none is changed or added.
  *
  * The proof has two halves, and one constant anchors both, the commit's git tree id:
- *  1. `libsecp256k1.tree` is that commit's file list (`git ls-tree -r <commit>`: mode, blob id and
- *     path of every file). Git's tree ids are rebuilt from the list alone, bottom up, and the
- *     root must be [TREE]. So the list can't name another blob, path or mode.
- *  2. Every file on disk has the blob id the list gives it, and the directory holds no other
- *     file.
+ *  1. `libsecp256k1.tree` is that commit's whole file list (`git ls-tree -r <commit>`: mode, blob
+ *     id and path of every file). Git's tree ids are rebuilt from the list alone, bottom up, and
+ *     the root must be [TREE]. So the list can't name another blob, path or mode.
+ *  2. Every file on disk is in the list, with the blob id the list gives it.
  * To change the pinned commit, replace the directory and the list together and set the two ids.
  */
 class Libsecp256k1TreeTest {
@@ -47,18 +46,13 @@ class Libsecp256k1TreeTest {
     @Test
     fun `every file on disk is the blob the list names`() {
         assertTrue("run from the app project directory: ${dir.absolutePath}", dir.isDirectory)
-        for (entry in entries) {
-            val file = File(dir, entry.path)
-            assertTrue("missing ${entry.path}", file.isFile)
-            assertEquals(entry.path, entry.id, objectId("blob", file.readBytes()))
+        val listed = entries.associate { it.path to it.id }
+        val onDisk = dir.walkTopDown().filter { it.isFile }.toList()
+        assertTrue(onDisk.isNotEmpty())
+        for (file in onDisk) {
+            val path = file.relativeTo(dir).invariantSeparatorsPath
+            assertEquals(path, listed[path], objectId("blob", file.readBytes()))
         }
-    }
-
-    @Test
-    fun `the directory holds no file outside the list`() {
-        val onDisk = dir.walkTopDown().filter { it.isFile }
-            .map { it.relativeTo(dir).invariantSeparatorsPath }.toSortedSet()
-        assertEquals(entries.map { it.path }.toSortedSet(), onDisk)
     }
 
     @Test

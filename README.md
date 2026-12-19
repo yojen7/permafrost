@@ -62,7 +62,7 @@ and APK size from `a private run folder`.
 | The app's own code | 178 Kotlin and Java files, 22,853 lines (`app/src/main/java`), including the QR code reader and writer (`core/qr`, 50 files, 7,711 lines, of which ZXing's encoder and decoder, trimmed, are 6,404) |
 | The Bitcoin layer (absorbed bitcoin-kmp) | 30 Kotlin files, 6,372 lines |
 | The JNI wrapper and glue | 6 Kotlin and Java files (710 lines), plus 659 lines of C |
-| libsecp256k1, unmodified | 66,572 lines of C and headers, built from source |
+| libsecp256k1, unmodified | 64,751 lines of C and headers, built from source |
 | JVM unit tests | 1,158, 0 failures (`a private test run`); 1,160, 0 failures in `testReleaseUnitTest` (`a private run folder`) |
 | Release checks on the built APKs | 134 of 134 (`a private run folder`) |
 | Release APK | 1,866,082 bytes, `arm64-v8a` only (`a private run folder`) |

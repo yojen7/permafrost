@@ -18,7 +18,7 @@ for `libsecp256k1`).
 | The Bitcoin layer, absorbed bitcoin-kmp (`app/src/bitcoin-kmp/commonMain`) | 30 | 6,372 | yes |
 | The JNI wrapper (`app/src/secp256k1/java`) | 6 | 710 | yes |
 | The JNI glue, C (`app/src/secp256k1/jni`) | 2 | 659 | yes, as native code |
-| libsecp256k1, unmodified (`app/src/secp256k1/libsecp256k1`) | 189 | 66,572 (C and headers) | the modules the app uses, as native code |
+| libsecp256k1, unmodified (`app/src/secp256k1/libsecp256k1`) | 142 | 64,751 (C and headers) | the modules the app uses, as native code |
 | Unit tests (`app/src/test`, `app/src/testRelease`) | 216 | 33,447 | no |
 
 R8 shrinks the release build, removing every class that nothing reaches. At commit `9ded1fbd`
@@ -177,8 +177,8 @@ The Gradle distribution itself is pinned by SHA-256 in the wrapper's properties.
     `secp256k1_context_randomize` on the context it creates. Low-R grinding is done the way Bitcoin
     Core's `CKey::Sign` does it.
 - **libsecp256k1** (MIT License) at commit `a0e2e23a`, the commit secp256k1-kmp 0.26.0 builds.
-  - **Unmodified:** no file is changed, added or left out (`app/src/secp256k1/libsecp256k1.tree`,
-    `Libsecp256k1TreeTest`).
+  - **Unmodified:** no file is changed or added; files the build doesn't read are left out
+    (`app/src/secp256k1/libsecp256k1.tree`, `Libsecp256k1TreeTest`).
   - **Pinned:** the native library the build makes is pinned by hash for each ABI
     (`app/src/secp256k1/libsecp256k1-jni.sha256`), with the linker's build ID masked, and the
     release check compares every APK's library with it.

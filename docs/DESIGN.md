@@ -18,7 +18,7 @@ the phone does step 2. QR codes do the carrying.
 
 | An offline computer with Bitcoin Core | Permafrost | Where to check |
 |---|---|---|
-| libsecp256k1 for keys and signatures | The same library, at a pinned commit, built from source in this repository and unmodified | `app/src/secp256k1/libsecp256k1/`, `app/src/secp256k1/libsecp256k1.tree`, `Libsecp256k1TreeTest` |
+| libsecp256k1 for keys and signatures | The same library, at a pinned commit, built from source in this repository, unmodified (files the build doesn't read are left out) | `app/src/secp256k1/libsecp256k1/`, `app/src/secp256k1/libsecp256k1.tree`, `Libsecp256k1TreeTest` |
 | RFC 6979 nonces, with low-R grinding (`CKey::Sign`) | The same grinding, done the way `CKey::Sign` does it: first without extra data, then with a little-endian counter, until R's first byte is below `0x80` | `app/src/secp256k1/java/io/github/yojen7/permafrost/secp256k1/Secp256k1Jni.kt`; compared byte for byte with Bitcoin Core ([TESTING-AND-AUDITS.md](TESTING-AND-AUDITS.md)) |
 | Every signature verified before it is used (`CKey::Sign`) | Every signature verified twice before any leaves the phone: once inside the Bitcoin layer, and once against the hash the app works out again from the reviewed transaction | `domain/service/psbt/PsbtSigner.kt`; `app/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/Crypto.kt` |
 | Bitcoin Core's PSBT, transaction and sighash code (C++) | A pruned copy of ACINQ's bitcoin-kmp 0.34.1 (Kotlin), with stricter parsing. This is the main part that isn't Bitcoin Core's code. It runs Bitcoin Core's transaction, script and sighash test vectors, and its output is compared with Bitcoin Core's | `app/src/bitcoin-kmp/ABSORBED.md`; [TESTING-AND-AUDITS.md](TESTING-AND-AUDITS.md) |

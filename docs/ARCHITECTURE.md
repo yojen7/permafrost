@@ -72,7 +72,7 @@ including comments and blank lines (newline count, as `wc -l`).
 | Bitcoin layer | `app/src/bitcoin-kmp/commonMain/` | 30 | 6,372 | PSBT, transactions, scripts, sighash, BIP-32 keys, the BIP-39 word list |
 | JNI wrapper | `app/src/secp256k1/java/` | 6 | 710 | The Kotlin and Java side of the native calls: 13 native functions |
 | JNI glue | `app/src/secp256k1/jni/` | 2 | 659 | The C side, which wipes every secret it copies |
-| libsecp256k1 | `app/src/secp256k1/libsecp256k1/` | 189 | 66,572 (C and headers) | Bitcoin Core's library, unmodified |
+| libsecp256k1 | `app/src/secp256k1/libsecp256k1/` | 142 | 64,751 (C and headers) | Bitcoin Core's library, unmodified |
 
 ## Trust boundaries
 
