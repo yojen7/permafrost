@@ -348,8 +348,7 @@ class Vault(
         val slotKey = derived.key
         val checkTag = checkNotNull(derived.tag)
         val bodies = arrayOfNulls<ByteArray>(VaultFile.SLOTS)
-        var slotHandedOver = false
-        var tagHandedOver = false
+        var handedOver = false
         try {
             val roles = arrayOfNulls<Role>(VaultFile.SLOTS)
             try {
@@ -371,40 +370,27 @@ class Vault(
                 return UnlockResult.Failed
             }
             fun slotOf(role: Role) = roles.indexOf(role).takeIf { it >= 0 }
-            val duress = slotOf(Role.DURESS)
-            val decoy = slotOf(Role.DECOY)
-            val main = slotOf(Role.MAIN)
-
-            return when {
-                // The duress slot opens as a decoy's would, once the other slots are random bytes and
-                // the count zero, durably. A lock meanwhile opens nothing, and the write stands
-                duress != null -> if (!destroySiblings(file, duress)) UnlockResult.Failed else {
-                    openSession(duress, Role.DURESS, slotKey, checkTag, Duress.body(bodies[duress]!!), file, generation).also {
-                        slotHandedOver = true
-                        tagHandedOver = true
-                    }
-                }
-                // A decoy unlock puts the count back, a main one clears it, and the session opens only
-                // once that is durable. A failed reset opens nothing.
-                decoy != null -> if (updateFailures(file, before) == null) UnlockResult.Failed else {
-                    openSession(decoy, Role.DECOY, slotKey, checkTag, bodies[decoy]!!, file, generation).also {
-                        slotHandedOver = true
-                        tagHandedOver = true
-                    }
-                }
-                main != null -> if (updateFailures(file, 0) == null) UnlockResult.Failed else {
-                    openSession(main, Role.MAIN, slotKey, checkTag, bodies[main]!!, file, generation).also {
-                        slotHandedOver = true
-                        tagHandedOver = true
-                    }
-                }
-                file.failures >= MAX_FAILURES -> wipeResult()
-                else -> UnlockResult.Wrong
+            val slot = slotOf(Role.DURESS) ?: slotOf(Role.DECOY) ?: slotOf(Role.MAIN)
+                ?: return if (file.failures >= MAX_FAILURES) wipeResult() else UnlockResult.Wrong
+            val role = roles[slot]!!
+            // Durable before anything opens, and a failed write opens nothing. The duress slot opens as
+            // a decoy's would, once the other slots are random bytes and the count zero; a decoy unlock
+            // puts the count back, a main one clears it. A lock meanwhile opens nothing, and the write
+            // stands
+            val written = when (role) {
+                Role.DURESS -> destroySiblings(file, slot)
+                Role.DECOY -> updateFailures(file, before) != null
+                Role.MAIN -> updateFailures(file, 0) != null
             }
+            if (!written) return UnlockResult.Failed
+            val body = if (role == Role.DURESS) Duress.body(bodies[slot]!!) else bodies[slot]!!
+            return openSession(slot, role, slotKey, checkTag, body, file, generation).also { handedOver = true }
         } finally {
             bodies.forEach { it?.fill(0) }
-            if (!slotHandedOver) slotKey.fill(0)
-            if (!tagHandedOver) checkTag.fill(0)
+            if (!handedOver) {
+                slotKey.fill(0)
+                checkTag.fill(0)
+            }
         }
     }
 
