@@ -252,6 +252,35 @@ class RuntimeTest {
     }
 
     @Test
+    fun `secret cleanup precedes cancellation and failure on either dispatcher`() {
+        val caller = TestLoop(immediate = true)
+        for (target in listOf(caller, TestLoop())) for (cancel in listOf(true, false)) {
+            val scope = Scope(caller)
+            lateinit var secret: ByteArray
+            var caughtAfterCleanup = false
+            scope.launch {
+                try {
+                    withContext(target) {
+                        secret = byteArrayOf(7)
+                        try {
+                            if (cancel) scope.cancel() else throw IOException()
+                        } finally {
+                            secret.fill(0)
+                        }
+                    }
+                } catch (e: Exception) {
+                    assertTrue(if (cancel) e is CancellationException else e is IOException)
+                    caughtAfterCleanup = secret.single() == 0.toByte()
+                }
+            }
+            target.runUntilIdle()
+            caller.runUntilIdle()
+            assertTrue("same dispatcher=${target === caller}, cancel=$cancel", caughtAfterCleanup)
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `fast context return observes caller cancellation after the child ends`() {
         val loop = TestLoop()
         val scope = Scope(loop)

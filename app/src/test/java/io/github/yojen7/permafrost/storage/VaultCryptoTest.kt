@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.storage
 
+import io.github.yojen7.permafrost.core.storage.KeyDerivation.GCM_IV_SIZE
 import io.github.yojen7.permafrost.core.storage.Role
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.VaultFile
@@ -29,11 +30,14 @@ class VaultCryptoTest {
     fun `a sealed payload is one slot and opens only with its key and AAD`() {
         val key = VaultCrypto.slotKey(ikm)
         val payload = VaultCrypto.payload(Role.DECOY, "body".toByteArray())!!
-        val sealed = VaultCrypto.seal(key, byteArrayOf(1, 2, 3), payload)
+        val aad = byteArrayOf(1, 2, 3)
+        val sealed = VaultCrypto.seal(key, aad, payload)
+        val again = VaultCrypto.seal(key, aad, payload)
+        assertFalse(sealed.copyOf(GCM_IV_SIZE).contentEquals(again.copyOf(GCM_IV_SIZE)))
         assertEquals(VaultFile.SLOT_SIZE, sealed.size)
-        assertArrayEquals(payload, VaultCrypto.open(key, byteArrayOf(1, 2, 3), sealed))
+        assertArrayEquals(payload, VaultCrypto.open(key, aad, sealed))
         assertNull(VaultCrypto.open(key, byteArrayOf(1, 2, 4), sealed))
-        assertNull(VaultCrypto.open(VaultCrypto.checkTag(ikm), byteArrayOf(1, 2, 3), sealed))
+        assertNull(VaultCrypto.open(VaultCrypto.checkTag(ikm), aad, sealed))
         val (role, body) = VaultCrypto.parsePayload(payload)!!
         assertEquals(Role.DECOY, role)
         assertArrayEquals("body".toByteArray(), body)

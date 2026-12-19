@@ -18,19 +18,21 @@ class SecureSeedCacheLateStoreTest {
     private val cache = SecureSeedCache()
 
     @Test
-    fun `switching wallet closes the previous seed and a clear invalidates a pending read`() {
-        cache.store("first", byteArrayOf(1))
-        assertNull(cache.copy("first") { old ->
-            assertTrue(cache.store("second", byteArrayOf(2)))
-            old.copy()
-        })
-        assertFalse(cache.containsKey("first"))
-        assertArrayEquals(byteArrayOf(2), cache.copy("second"))
-        assertNull(cache.copy("second") { pending ->
-            cache.clear()
-            pending.copy()
-        })
-        assertFalse(cache.containsKey("second"))
+    fun `replacement and clear invalidate pending reads without evicting new seeds`() {
+        for (id in listOf("first", "second")) {
+            cache.store("first", byteArrayOf(1))
+            assertNull(cache.copy("first") { old ->
+                assertTrue(cache.store(id, byteArrayOf(2)))
+                old.copy()
+            })
+            if (id != "first") assertFalse(cache.containsKey("first"))
+            assertArrayEquals(byteArrayOf(2), cache.copy(id))
+            assertNull(cache.copy(id) { pending ->
+                cache.clear()
+                pending.copy()
+            })
+            assertFalse(cache.containsKey(id))
+        }
     }
 
     @Test
