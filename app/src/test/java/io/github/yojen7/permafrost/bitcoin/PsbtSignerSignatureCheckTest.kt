@@ -339,16 +339,6 @@ class PsbtSignerSignatureCheckTest {
         )
     }
 
-    private fun ByteVector.isZeroed() = size() > 0 && toByteArray().all { it == 0.toByte() }
-
-    /** [signer], with every signature it hands back kept in [made]. */
-    private fun recording(
-        made: MutableList<ByteVector>,
-        signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
-    ): (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index ->
-        signer(unsigned, key, index).also { result -> result.right?.let { made += it.sig } }
-    }
-
     @Test
     fun releasedSignaturesAreLeftAsTheyAre() {
         val made = ArrayList<ByteVector>()
