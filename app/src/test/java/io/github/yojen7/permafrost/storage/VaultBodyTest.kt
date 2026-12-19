@@ -55,6 +55,10 @@ class VaultBodyTest {
     private fun body(entropy: ByteArray, metadata: WalletMetadata = fullyPopulated) =
         VaultCrypto.body(StoredWallet(entropy, metadata))
 
+    /** The entropy as an open vault reads it from [body]: none unless the metadata reads too. */
+    private fun entropyOf(body: ByteArray): ByteArray? =
+        VaultCrypto.metadata(body)?.let { VaultCrypto.entropySize(body) }?.let { body.copyOfRange(2, 2 + it) }
+
     // ---- the names kept from WalletKeysJsonTest --------------------------------------------------
 
     @Test
@@ -64,7 +68,7 @@ class VaultBodyTest {
             assertEquals(2 + size + fullyPopulated.toJson().toByteArray().size, b.size)
             assertEquals(2.toByte(), b[0])
             assertEquals(size.toByte(), b[1])
-            assertArrayEquals(entropy(size), VaultCrypto.entropy(b))
+            assertArrayEquals(entropy(size), entropyOf(b))
             assertEquals(fullyPopulated, VaultCrypto.metadata(b))
         }
     }
@@ -72,7 +76,7 @@ class VaultBodyTest {
     @Test
     fun `a key JSON survives two round-trips identically`() {
         val once = body(entropy(32))
-        val twice = body(VaultCrypto.entropy(once)!!, VaultCrypto.metadata(once)!!)
+        val twice = body(entropyOf(once)!!, VaultCrypto.metadata(once)!!)
         assertArrayEquals(once, twice)
     }
 
@@ -96,10 +100,10 @@ class VaultBodyTest {
         }
         for ((what, b) in refused) {
             assertNull(what, VaultCrypto.metadata(b))
-            assertNull(what, VaultCrypto.entropy(b))
+            assertNull(what, entropyOf(b))
         }
         assertNull(VaultCrypto.metadata(ByteArray(0)))
-        assertNull(VaultCrypto.entropy(ByteArray(0)))
+        assertNull(entropyOf(ByteArray(0)))
         assertNull("no metadata refused before JSON parsing", VaultCrypto.entropySize(good.copyOf(2 + 24)))
         assertEquals(24, VaultCrypto.entropySize(good))
     }
@@ -109,7 +113,7 @@ class VaultBodyTest {
         val json = JSONObject(fullyPopulated.toJson()).put("someFutureField", 1).toString().toByteArray()
         val b = byteArrayOf(2, 16) + entropy(16) + json
         assertEquals(fullyPopulated, VaultCrypto.metadata(b))
-        assertArrayEquals(entropy(16), VaultCrypto.entropy(b))
+        assertArrayEquals(entropy(16), entropyOf(b))
     }
 
     // ---- the body ----------------------------------------------------------------------------------
@@ -119,7 +123,7 @@ class VaultBodyTest {
         // A reader decoding the whole body as UTF-8 would turn these bytes into U+FFFD and fail
         val all = ByteArray(32) { (0xE0 + it % 32).toByte() }
         val b = body(all)
-        assertArrayEquals(all, VaultCrypto.entropy(b))
+        assertArrayEquals(all, entropyOf(b))
         assertEquals(fullyPopulated, VaultCrypto.metadata(b))
     }
 
@@ -131,7 +135,7 @@ class VaultBodyTest {
         for (entropy in listOf("é".repeat(8).toByteArray(), "\uD83D\uDD11".repeat(8).toByteArray(),
             ("é".repeat(4) + "\uD83D\uDD11".repeat(2)).toByteArray())) {
             val b = body(entropy)
-            assertArrayEquals(entropy, VaultCrypto.entropy(b))
+            assertArrayEquals(entropy, entropyOf(b))
             assertEquals(fullyPopulated, VaultCrypto.metadata(b))
         }
     }
@@ -148,7 +152,7 @@ class VaultBodyTest {
         val e = entropy(16)
         val b = body(e)
         e.fill(0)
-        assertArrayEquals(entropy(16), VaultCrypto.entropy(b))
+        assertArrayEquals(entropy(16), entropyOf(b))
     }
 
     // ---- through the vault -------------------------------------------------------------------------
