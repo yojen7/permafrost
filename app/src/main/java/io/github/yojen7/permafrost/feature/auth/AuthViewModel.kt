@@ -38,16 +38,16 @@ fun setupPasswordError(
     duress: Pair<CharSequence, CharSequence>?
 ): String? {
     if (!KeyDerivation.isEncodable(main) || !KeyDerivation.isEncodable(mainConfirm)) return Vault.PASSWORD_UNENCODABLE
-    if (main.length < MIN_PASSWORD_LENGTH) return "Password must be at least $MIN_PASSWORD_LENGTH characters"
-    if (main != mainConfirm) return "Passwords do not match"
-    for ((label, pair) in listOf("Decoy" to decoy, "Duress" to duress)) {
+    if (main.length < MIN_PASSWORD_LENGTH) return "Use at least $MIN_PASSWORD_LENGTH characters for the password."
+    if (main != mainConfirm) return "The two passwords don't match."
+    for ((label, pair) in listOf("decoy" to decoy, "duress" to duress)) {
         val (password, confirm) = pair ?: continue
         if (!KeyDerivation.isEncodable(password) || !KeyDerivation.isEncodable(confirm)) return Vault.PASSWORD_UNENCODABLE
-        if (password.length < MIN_PASSWORD_LENGTH) return "$label password must be at least $MIN_PASSWORD_LENGTH characters"
-        if (password != confirm) return "$label passwords do not match"
+        if (password.length < MIN_PASSWORD_LENGTH) return "Use at least $MIN_PASSWORD_LENGTH characters for the $label password."
+        if (password != confirm) return "The two $label passwords don't match."
     }
     val all = listOfNotNull(main, decoy?.first, duress?.first)
-    if (all.distinct().size != all.size) return "The passwords must all be different"
+    if (all.distinct().size != all.size) return "Use a different password for each of main, decoy and duress."
     return null
 }
 
@@ -123,7 +123,7 @@ class AuthViewModel internal constructor(
                 onEvent(AuthEvent.UnlockSuccess)
             } else {
                 _unlockState.update { it.copy(isAuthenticating = false,
-                    errorMessage = "Could not delete the wallet record. Unlock and try again.") }
+                    errorMessage = "Couldn't delete the wallet. Unlock and try again.") }
             }
         }
     }
@@ -191,7 +191,7 @@ class AuthViewModel internal constructor(
             return
         }
         if (typed.isEmpty()) {
-            _unlockState.update { it.copy(errorMessage = "Password cannot be empty") }
+            _unlockState.update { it.copy(errorMessage = "Type your password first.") }
             return
         }
         if (!KeyDerivation.isEncodable(typed)) {
@@ -238,13 +238,13 @@ class AuthViewModel internal constructor(
                         damagedSession = result.session
                         handedToUi = true
                         _unlockState.value = _unlockState.value.copy(
-                            errorMessage = "This vault's wallet record is damaged. Delete it to restore from your paper seed.",
+                            errorMessage = "This wallet's stored record is damaged. Delete it, then import your paper seed again.",
                             isAuthenticating = false, walletDamaged = true, confirmDelete = false)
                         return@launch
                     }
-                    "Failed to load wallets"
+                    "Permafrost unlocked but couldn't load the wallet. Tap Unlock to try again."
                 }
-                UnlockResult.Wrong -> "Incorrect password"
+                UnlockResult.Wrong -> "Wrong password. Check it and try again."
                 UnlockResult.Wiped -> {
                     onEvent(AuthEvent.DataWiped)
                     ""
@@ -256,19 +256,19 @@ class AuthViewModel internal constructor(
                 // Nothing was tried: the prompt was cancelled
                 UnlockResult.Cancelled -> ""
                 // Nothing was tried either, but the prompt never came up or ended in an error
-                UnlockResult.PromptFailed -> "The screen lock prompt could not be shown. Try again"
+                UnlockResult.PromptFailed -> "The screen lock prompt couldn't be shown. Tap Unlock to try again."
                 // Nothing opened: the app was locked meanwhile, or there is no vault any more (a wipe)
                 UnlockResult.Interrupted, UnlockResult.NoVault -> {
                     onEvent(AuthEvent.Reroute)
                     ""
                 }
-                UnlockResult.LockedOut -> "Too many wrong screen lock attempts. Try again later"
+                UnlockResult.LockedOut -> "Too many wrong screen lock attempts. Wait until the screen lock lets you try again."
                 UnlockResult.Failed -> {
                     val status = withContext(Dispatch.background) { vault.recover() }
                     if (status is Vault.Status.Unsupported) {
                         onEvent(AuthEvent.Reroute)
                         ""
-                    } else "Unlock the device and try again"
+                    } else "The phone's secure chip didn't answer. Unlock the phone and try again."
                 }
             }
             _unlockState.update { it.copy(isAuthenticating = false, errorMessage = error) }
@@ -377,9 +377,9 @@ class AuthViewModel internal constructor(
                     onEvent(AuthEvent.Unsupported(result.reason))
                     ""
                 }
-                SetupResult.Cancelled -> "Setup was cancelled. Nothing was saved"
-                SetupResult.LockedOut -> "Too many wrong screen lock attempts. Try again later. Nothing was saved"
-                SetupResult.Failed -> "Setup failed. Nothing was saved"
+                SetupResult.Cancelled -> "The screen lock was cancelled, so nothing was saved. Tap Set up to try again."
+                SetupResult.LockedOut -> "Too many wrong screen lock attempts. Nothing was saved: wait until the screen lock lets you try again."
+                SetupResult.Failed -> "Setup didn't finish, and nothing was saved. Tap Set up to try again."
             }
             _setupState.update { it.copy(isProcessing = false, errorMessage = message) }
         }

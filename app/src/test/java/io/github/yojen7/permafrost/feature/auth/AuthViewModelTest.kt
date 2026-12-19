@@ -73,7 +73,7 @@ class AuthViewModelTest {
         val m = model { it.setupPassword(typed[0], typed[1], typed[2], typed[3], typed[4], typed[5]) }
 
         assertTrue(typed.all { it.zeroed() })
-        assertEquals("Password must be at least 8 characters", m.setupState.value.errorMessage)
+        assertEquals("Use at least 8 characters for the password.", m.setupState.value.errorMessage)
         assertEquals(0, t.prompt.shown)
         assertFalse(t.file.exists())
         assertEquals(emptyList<AuthEvent>(), events)
@@ -120,7 +120,7 @@ class AuthViewModelTest {
         val m = model { it.setupPassword(typed[0], typed[1], none, none, none, none) }
 
         assertTrue(typed.all { it.zeroed() })
-        assertEquals("Setup was cancelled. Nothing was saved", m.setupState.value.errorMessage)
+        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", m.setupState.value.errorMessage)
         assertFalse(m.setupState.value.isProcessing)
         assertEquals(emptyList<AuthEvent>(), events)
         assertFalse("no vault file", t.file.exists())
@@ -138,10 +138,10 @@ class AuthViewModelTest {
         t.prompt.answers += CredentialPrompt.Result.CANCELLED
         val again = model {
             it.setupPassword("short".toCharArray(), "other".toCharArray(), none, none, none, none)
-            assertEquals("Password must be at least 8 characters", it.setupState.value.errorMessage)
+            assertEquals("Use at least 8 characters for the password.", it.setupState.value.errorMessage)
             it.setupPassword(MAIN.toCharArray(), MAIN.toCharArray(), none, none, none, none)
         }
-        assertEquals("Setup was cancelled. Nothing was saved", again.setupState.value.errorMessage)
+        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", again.setupState.value.errorMessage)
     }
 
     @Test
@@ -173,7 +173,7 @@ class AuthViewModelTest {
 
         val m = model { it.unlockWithPassword(wrong) }
         assertTrue(wrong.zeroed())
-        assertEquals("Incorrect password", m.unlockState.value.errorMessage)
+        assertEquals("Wrong password. Check it and try again.", m.unlockState.value.errorMessage)
         assertFalse(m.unlockState.value.isAuthenticating)
         assertEquals(emptyList<AuthEvent>(), events)
 
@@ -188,7 +188,7 @@ class AuthViewModelTest {
         vault()
         val prompts = t.prompt.shown
         val m = model { it.unlockWithPassword(none) }
-        assertEquals("Password cannot be empty", m.unlockState.value.errorMessage)
+        assertEquals("Type your password first.", m.unlockState.value.errorMessage)
         assertEquals(prompts, t.prompt.shown)
 
         m.unlockTyped()
@@ -214,7 +214,7 @@ class AuthViewModelTest {
         vault()
         repeat(9) { i ->
             val m = model { it.unlockWithPassword("$WRONG-$i".toCharArray()) }
-            assertEquals("Incorrect password", m.unlockState.value.errorMessage)
+            assertEquals("Wrong password. Check it and try again.", m.unlockState.value.errorMessage)
         }
         assertEquals(emptyList<AuthEvent>(), events)
         assertEquals(9, t.failures())

@@ -35,7 +35,6 @@
     <string name="review_lock_time">Locktime</string>
     <string name="review_sign">Sign</string>
     <string name="review_signing">Signing…</string>
-    <string name="review_cancel">Cancel</string>
 
     <string name="signed_title">Signed</string>
     <string name="signed_hint">Scan this with Sparrow.</string>

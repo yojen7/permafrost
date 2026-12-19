@@ -88,7 +88,7 @@ class SeedTextRulesTest {
         assertEquals(SeedTextRules.PASSPHRASE_NOT_ASCII, validateBip39Passphrase(true, "café", "café"))
         assertNull(validateBip39Passphrase(true, "two words", "two words"))
         // A mismatch is still reported as one
-        assertEquals("BIP39 passphrases do not match", validateBip39Passphrase(true, "secret", "secret "))
+        assertEquals("The two passphrases don't match.", validateBip39Passphrase(true, "secret", "secret "))
         assertNull(validateBip39Passphrase(false, " ignored ", ""))
     }
 

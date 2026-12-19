@@ -40,7 +40,7 @@ class ChangePasswordTest {
     fun `new passwords that differ are refused, and that is about both of them`() {
         for ((new, again) in listOf("test-pass-2" to "test-pass-3", "test-pass-2" to "", "test-pass-2" to "test-pass-22", "test-pass-2" to "Test-pass-2")) {
             val error = newPasswordError(chars(new), chars(again))!!
-            assertEquals("New passwords do not match", error.message)
+            assertEquals("The two new passwords don't match.", error.message)
             assertEquals(setOf(PasswordField.NEW, PasswordField.AGAIN), error.about)
         }
         // Too short is said first, as before the port
@@ -70,11 +70,11 @@ class ChangePasswordTest {
         val said = results.filter { it != ChangeResult.Changed }.associateWith { changePasswordError(it)!!.message }
         assertEquals(
             mapOf(
-                ChangeResult.WrongPassword to "Current password is incorrect",
-                ChangeResult.Unavailable to "This password is unavailable — choose a different one",
-                ChangeResult.Cancelled to "Cancelled. The password was not changed",
-                ChangeResult.LockedOut to "Too many wrong screen lock attempts. Try again later",
-                ChangeResult.Failed to "Password change failed — no data was modified",
+                ChangeResult.WrongPassword to "Wrong current password.",
+                ChangeResult.Unavailable to "This password can't be used. Choose another.",
+                ChangeResult.Cancelled to "The screen lock was cancelled, so the password wasn't changed.",
+                ChangeResult.LockedOut to "Too many wrong screen lock attempts. Wait until the screen lock lets you try again.",
+                ChangeResult.Failed to "The password wasn't changed, and nothing else was. Try again.",
             ),
             said
         )

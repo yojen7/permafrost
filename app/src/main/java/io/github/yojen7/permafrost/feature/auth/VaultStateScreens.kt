@@ -88,7 +88,7 @@ class UnsupportedScreen(
                 cancelConfirmation?.invoke()
             } else {
                 message.setText(R.string.start_over_text)
-                action.setText(android.R.string.cancel)
+                action.setText(R.string.cancel)
                 erase.visibility = View.VISIBLE
             }
         }

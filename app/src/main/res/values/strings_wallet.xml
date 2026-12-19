@@ -7,8 +7,8 @@
     <string name="wallet_type_mainnet">Native SegWit (bc1q…)</string>
     <string name="wallet_type_testnet">Native SegWit (tb1q…)</string>
     <string name="wallet_path">Path</string>
-    <string name="wallet_fingerprint">Master fingerprint</string>
-    <string name="wallet_fingerprint_mismatch">Doesn\'t match the stored fingerprint</string>
+    <string name="wallet_fingerprint">Fingerprint</string>
+    <string name="wallet_fingerprint_mismatch">This doesn\'t match the fingerprint saved at import. Lock Permafrost and open the wallet again.</string>
     <string name="wallet_sign">Sign a transaction</string>
     <string name="wallet_addresses">Addresses</string>
     <string name="wallet_export">Export to Sparrow</string>
@@ -16,7 +16,7 @@
     <string name="wallet_rename">Rename wallet</string>
     <string name="wallet_name">Name</string>
     <string name="wallet_rename_save">Save</string>
-    <string name="wallet_rename_failed">Couldn\'t rename the wallet.</string>
+    <string name="wallet_rename_failed">Couldn\'t rename the wallet. Lock Permafrost, unlock it, and try again.</string>
     <!-- Addresses, and one address -->
     <string name="addresses_receive">Receive</string>
     <string name="addresses_change">Change</string>
@@ -38,16 +38,16 @@
     <string name="accounts_in_use">In use</string>
     <string name="accounts_add">Add account</string>
     <string name="accounts_add_action">Add</string>
-    <string name="accounts_number">Account number (0-99)</string>
+    <string name="accounts_number">Account number (0 to 99)</string>
     <string name="accounts_number_invalid">Use a number from 0 to 99</string>
     <string name="accounts_exists">Account %1$d already exists</string>
-    <string name="accounts_add_failed">Couldn\'t add the account.</string>
+    <string name="accounts_add_failed">Couldn\'t add the account. Lock Permafrost, unlock it, and try again.</string>
     <string name="accounts_switch_failed">Couldn\'t switch to that account. The one in use hasn\'t changed.</string>
     <string name="accounts_switch_closed">Couldn\'t switch accounts. Unlock again to continue.</string>
     <string name="accounts_remove">Remove</string>
-    <string name="accounts_remove_title">Remove Account %1$d?</string>
+    <string name="accounts_remove_title">Remove account %1$d?</string>
     <string name="accounts_remove_text">This removes Account %1$d from this wallet. You can add the same account number again later, and any coins on it come back with it.</string>
-    <string name="accounts_remove_failed">Couldn\'t remove the account.</string>
+    <string name="accounts_remove_failed">Couldn\'t remove the account. Lock Permafrost, unlock it, and try again.</string>
     <!-- Confirming with the app password -->
     <string name="confirm_password_title">Enter your password</string>
     <string name="confirm_password_wrong">Incorrect password</string>

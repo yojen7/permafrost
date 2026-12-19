@@ -375,16 +375,16 @@ class ImportWalletViewModelTest {
         }
 
         assertEquals(
-            "Please enter a BIP39 passphrase or turn off the toggle to continue without one", refused("", "")
+            "Type the passphrase, or turn off \"This seed has a passphrase\".", refused("", "")
         )
         model.passphraseChanged { chars("secret") }
         assertEquals("typing the passphrase answers it", "", state.errorMessage)
 
-        assertEquals("BIP39 passphrases do not match", refused("secret", "secreT"))
+        assertEquals("The two passphrases don't match.", refused("secret", "secreT"))
         model.confirmationChanged()
         assertEquals("", state.errorMessage)
 
-        assertEquals("BIP39 passphrases do not match", refused("secret", "other"))
+        assertEquals("The two passphrases don't match.", refused("secret", "other"))
         model.setUseBip39Passphrase(false)
         assertEquals("", state.errorMessage)
         assertEquals(emptyList<Import>(), imports)
@@ -458,7 +458,7 @@ class ImportWalletViewModelTest {
         val field = Field().apply { text = chars("secret") }
         model.setUseBip39Passphrase(true)
         model.importWallet(field.read, field.read)
-        assertEquals("Invalid mnemonic phrase", state.errorMessage)
+        assertEquals("These words don't form a valid seed. Check each word.", state.errorMessage)
         assertEquals(0, field.copies.size)
     }
 
