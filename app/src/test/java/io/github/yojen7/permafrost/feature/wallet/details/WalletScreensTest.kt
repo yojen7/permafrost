@@ -5,7 +5,7 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
-import io.github.yojen7.permafrost.domain.service.util.WalletConstants
+import io.github.yojen7.permafrost.signer.WalletConstants
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.navigation.ScreenStack

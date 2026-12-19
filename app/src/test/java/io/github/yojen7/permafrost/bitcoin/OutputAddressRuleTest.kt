@@ -4,7 +4,6 @@ import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -120,7 +119,7 @@ class OutputAddressRuleTest {
         fun shown(psbt: Psbt): List<String> =
             PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = isTestnet)!!.outputs.map { it.address }
 
-        val chainHash get() = BitcoinUtils.getChainHash(isTestnet)
+        val chainHash get() = io.github.yojen7.permafrost.signer.chainHash(isTestnet)
     }
 
     private val wallets = listOf(Wallet(isTestnet = false), Wallet(isTestnet = true))

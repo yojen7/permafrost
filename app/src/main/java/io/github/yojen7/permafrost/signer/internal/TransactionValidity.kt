@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.formatSats
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 
@@ -26,7 +26,7 @@ internal object TransactionValidity {
         val amountsIn = runCatching { psbt.inputs.map { PsbtUtils.getInputValue(it) } }.getOrNull() ?: return null
         val totalIn = moneyTotal(amountsIn) ?: return "the inputs add up to more than 21 million BTC"
         return if (totalOut > totalIn) {
-            "the outputs (${BitcoinUtils.formatSats(totalOut)}) are worth more than the inputs (${BitcoinUtils.formatSats(totalIn)})"
+            "the outputs (${formatSats(totalOut)}) are worth more than the inputs (${formatSats(totalIn)})"
         } else {
             null
         }

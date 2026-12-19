@@ -6,10 +6,6 @@ import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
-import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.PrivateKey

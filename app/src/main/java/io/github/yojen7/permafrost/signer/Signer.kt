@@ -1,7 +1,8 @@
 package io.github.yojen7.permafrost.signer
 
+import io.github.yojen7.permafrost.btc.DeterministicWallet.hardened
+import io.github.yojen7.permafrost.btc.DeterministicWallet.hardenedKeyIndex
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -66,9 +67,16 @@ object Signer {
 
     private fun scopeOf(key: WalletKey) = scopeOf(key.accountPath)
 
-    /** Any account but a BIP-84 one throws [IllegalArgumentException]; it is never read as native segwit. */
+    /**
+     * Any account but a BIP-84 one (`m/84'/0'/n'`, or `m/84'/1'/n'` on testnet) throws
+     * [IllegalArgumentException]; it is never read as native segwit.
+     */
     internal fun scopeOf(accountPath: KeyPath): SingleSigSigningScope {
-        DerivationPaths.requireNativeSegwit(accountPath.toString())
+        val path = accountPath.path
+        require(
+            path.size == 3 && path[0] == hardened(84) && (path[1] == hardened(0) || path[1] == hardened(1)) &&
+                path[2] in hardenedKeyIndex until 2 * hardenedKeyIndex
+        ) { "Permafrost has only BIP-84 native segwit accounts (m/84'/0'/n' or m/84'/1'/n')" }
         return SingleSigSigningScope(accountPath)
     }
 }

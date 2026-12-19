@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.service.util.WalletConstants
+import io.github.yojen7.permafrost.signer.WalletConstants
 
 /**
  * How deep into its receive or change branch an output may sit and still be paid. `Psbt.verifyOutput`

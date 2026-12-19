@@ -3,10 +3,6 @@ package io.github.yojen7.permafrost.signer.internal
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.WalletKey
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 

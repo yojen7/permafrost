@@ -38,7 +38,9 @@ from Bitcoin Core (MIT License, the Bitcoin Core developers), and the BIP-39
 vectors from Trezor's python-mnemonic (MIT License).
 
 The files in
-app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/ hold
+app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/, and
+OutputOwnership.kt and SignPolicy.kt in
+app/src/main/java/io/github/yojen7/permafrost/signer/internal/, hold
 code carried from vaultovich 0.3.1 (commit
 bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), a fork of bitcoin-kmp, under the
 Apache License 2.0, whose text is in LICENSE-APACHE-2.0.txt. Each of those

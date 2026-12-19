@@ -6,7 +6,7 @@
 // Changed for Permafrost: checked before bitcoin-kmp's `Psbt.sign`, which takes no policy; partially
 // signed P2WPKH inputs with SIGHASH_ALL only, every other input refused; refusals in the app's terms.
 
-package io.github.yojen7.permafrost.domain.bitcoin.carried
+package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.btc.PrivateKey

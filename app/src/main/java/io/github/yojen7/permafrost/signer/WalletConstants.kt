@@ -1,4 +1,4 @@
-package io.github.yojen7.permafrost.domain.service.util
+package io.github.yojen7.permafrost.signer
 
 object WalletConstants {
 

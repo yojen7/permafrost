@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.btc.io.ByteArrayOutput
 import io.github.yojen7.permafrost.btc.psbt.*

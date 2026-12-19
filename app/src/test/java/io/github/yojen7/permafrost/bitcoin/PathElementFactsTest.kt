@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
+import io.github.yojen7.permafrost.signer.internal.OutputOwnership
+import io.github.yojen7.permafrost.signer.internal.verifyOutput
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.Script

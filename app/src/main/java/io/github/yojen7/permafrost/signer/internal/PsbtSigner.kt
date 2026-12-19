@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SignPolicy
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector64
 import io.github.yojen7.permafrost.btc.Crypto

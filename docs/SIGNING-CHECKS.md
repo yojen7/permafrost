@@ -157,7 +157,7 @@ region.
 ## Signing, and verifying before release
 
 1. **The per-input policy** runs again: a P2WPKH input paying the key, `SIGHASH_ALL`, and its
-   previous transaction when there are several inputs (`domain/bitcoin/carried/SignPolicy.kt`).
+   previous transaction when there are several inputs (`signer/internal/SignPolicy.kt`).
 2. **Each input is signed** by libsecp256k1's ECDSA, with an RFC 6979 nonce and a low-S signature.
    When R is high, the app grinds the way Bitcoin Core's `CKey::Sign` does:
    - first without extra data;

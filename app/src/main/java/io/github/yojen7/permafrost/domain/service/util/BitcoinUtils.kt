@@ -1,22 +1,9 @@
 package io.github.yojen7.permafrost.domain.service.util
 
-import io.github.yojen7.permafrost.btc.Block
-import io.github.yojen7.permafrost.btc.BlockHash
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import java.util.Locale
 
 object BitcoinUtils {
-
-    /**
-     * [satoshis] as Permafrost writes an amount in sats, in English (US) whatever the phone's
-     * region: with a comma between thousands, "1,234,567 sats", and "1 sat" for one.
-     */
-    fun formatSats(satoshis: Long): String =
-        if (satoshis == 1L) "1 sat" else String.format(Locale.US, "%,d sats", satoshis)
-
-    fun getChainHash(isTestnet: Boolean): BlockHash {
-        return if (isTestnet) Block.Testnet4GenesisBlock.hash else Block.LivenetGenesisBlock.hash
-    }
 
     /** [master]'s fingerprint (BIP-32: the first 4 bytes of hash160 of its public key) as 8 hex characters. */
     fun computeFingerprintHex(master: DeterministicWallet.ExtendedPrivateKey): String =

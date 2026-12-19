@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
+import io.github.yojen7.permafrost.signer.internal.SingleSigAccount
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner

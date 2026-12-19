@@ -6,8 +6,8 @@ import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
+import io.github.yojen7.permafrost.signer.internal.AddressCheckResult
+import io.github.yojen7.permafrost.signer.internal.OutputOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

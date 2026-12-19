@@ -6,7 +6,7 @@ import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.Bitcoin
@@ -25,8 +25,8 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
-import io.github.yojen7.permafrost.domain.bitcoin.carried.p2wpkhScript
+import io.github.yojen7.permafrost.signer.internal.SingleSigAccount
+import io.github.yojen7.permafrost.signer.internal.p2wpkhScript
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -53,7 +53,7 @@ class NonStandardOutputScriptTest {
             ""
         )
     )
-    private val mainnet = BitcoinUtils.getChainHash(false)
+    private val mainnet = chainHash(false)
     private val addressService = AddressService()
 
     private fun accountKey(path: String) = master.derivePrivateKey(KeyPath(path)).extendedPublicKey
@@ -142,7 +142,7 @@ class NonStandardOutputScriptTest {
         assertEquals("Non-standard script: 51024e73", shown(anchor))
         assertEquals(
             "Non-standard script: 51024e73",
-            PsbtUtils.extractAddressFromOutput(TxOut(Satoshi(1), anchor), BitcoinUtils.getChainHash(true))
+            PsbtUtils.extractAddressFromOutput(TxOut(Satoshi(1), anchor), chainHash(true))
         )
         // Nor is the same program with a wider push
         assertEquals("Non-standard script: 514c024e73", shown(widenPush(anchor, 1)))

@@ -5,7 +5,7 @@ import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.TransactionValidity
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.formatSats
 import io.github.yojen7.permafrost.btc.Satoshi
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -20,12 +20,12 @@ private const val SATS_PER_BTC = 100_000_000L
 
 /**
  * An amount as the review shows it, in English (US) whatever the phone's region: in sats with a
- * comma between thousands ("1,234,567 sats", "1 sat": [BitcoinUtils.formatSats]), or in BTC with a
+ * comma between thousands ("1,234,567 sats", "1 sat": [formatSats]), or in BTC with a
  * point before up to eight decimals and no trailing zeros ("0.0012 BTC"). BTC is worked out in
  * whole numbers, so no amount is rounded.
  */
 fun formatAmount(satoshis: Long, showInSats: Boolean): String =
-    if (showInSats) BitcoinUtils.formatSats(satoshis) else "${formatBtc(satoshis)} BTC"
+    if (showInSats) formatSats(satoshis) else "${formatBtc(satoshis)} BTC"
 
 /** [satoshis] in BTC, as [formatAmount] writes it, without the unit. */
 private fun formatBtc(satoshis: Long): String {

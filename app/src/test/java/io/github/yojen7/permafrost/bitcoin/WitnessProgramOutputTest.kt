@@ -8,7 +8,7 @@ import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.BlockHash
@@ -25,7 +25,7 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
+import io.github.yojen7.permafrost.signer.internal.SingleSigAccount
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -52,8 +52,8 @@ import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
  */
 class WitnessProgramOutputTest {
 
-    private val mainnet = BitcoinUtils.getChainHash(false)
-    private val testnet = BitcoinUtils.getChainHash(true)
+    private val mainnet = chainHash(false)
+    private val testnet = chainHash(true)
 
     private fun networkOf(address: String) = if (address.lowercase().startsWith("bc1")) mainnet else testnet
     private fun bytes(hex: String) = ByteVector(hex).toByteArray()

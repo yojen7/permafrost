@@ -1,11 +1,7 @@
 package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
-import io.github.yojen7.permafrost.domain.bitcoin.carried.addressPath
-import io.github.yojen7.permafrost.domain.bitcoin.carried.p2wpkhScript
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
+import io.github.yojen7.permafrost.signer.WalletConstants
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Input
@@ -22,8 +18,7 @@ import io.github.yojen7.permafrost.btc.utils.Either
  * key. One seed can hold several wallets and be a key of a multisig elsewhere, so a key being the
  * seed's does not make an input the open wallet's.
  */
-class SingleSigSigningScope(private val accountPath: KeyPath) {
-    private val addressService = AddressService()
+internal class SingleSigSigningScope(private val accountPath: KeyPath) {
 
     /** The account `Psbt.verifyOutput` checks outputs against; the review and the gate both take it here. */
     internal fun account(master: DeterministicWallet.ExtendedPrivateKey, fingerprint: Long): SingleSigAccount {
@@ -37,10 +32,10 @@ class SingleSigSigningScope(private val accountPath: KeyPath) {
 
     /**
      * The gap scan of the review and the gate: which of [scripts] are, byte for byte, among the first
-     * `WalletConstants.SINGLE_SIG_ADDRESS_GAP` receive and change addresses of [account].
+     * [WalletConstants.SINGLE_SIG_ADDRESS_GAP] receive and change addresses of [account].
      */
     internal fun place(scripts: Set<ByteVector>, account: SingleSigAccount): Map<ByteVector, AddressCheckResult> =
-        addressService.findScripts(scripts, account.accountKey)
+        findScripts(scripts, account.accountKey)
 
     /**
      * The input must name exactly one key of this seed, on the wallet's branches, that [master]
@@ -89,3 +84,46 @@ class SingleSigSigningScope(private val accountPath: KeyPath) {
         }
     }
 }
+
+/**
+ * Finds each of [scripts] among the output scripts of the wallet's first [scanRange] receive
+ * and change addresses, comparing bytes, in one pass that stops once all are found.
+ *
+ * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and
+ * none is to come back: the tests' own helper (`checkAddressBelongsToWallet`, in the test
+ * sources) decodes the address to its script and calls this.
+ */
+internal fun findScripts(
+    scripts: Set<ByteVector>,
+    accountPublicKey: DeterministicWallet.ExtendedPublicKey,
+    scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP
+): Map<ByteVector, AddressCheckResult> {
+    val found = HashMap<ByteVector, AddressCheckResult>()
+    if (scripts.isEmpty()) return found
+    for (changeIndex in 0L..1L) {
+        val branch = runCatching { accountPublicKey.derivePublicKey(changeIndex) }.getOrNull() ?: continue
+        for (index in 0 until scanRange) {
+            // Derivation fails for about one index in 2^127; such an index has no script
+            val script = runCatching {
+                p2wpkhScript(branch.derivePublicKey(index.toLong()).publicKey)
+            }.getOrNull() ?: continue
+            if (script in scripts && script !in found) {
+                found[script] = AddressCheckResult(
+                    belongs = true,
+                    derivationPath = "${accountPublicKey.path}/$changeIndex/$index",
+                    index = index,
+                    isChange = changeIndex == 1L
+                )
+                if (found.size == scripts.size) return found
+            }
+        }
+    }
+    return found
+}
+
+data class AddressCheckResult(
+    val belongs: Boolean,
+    val derivationPath: String?,
+    val index: Int?,
+    val isChange: Boolean?
+)

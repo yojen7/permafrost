@@ -4,7 +4,7 @@
 // Changed for Permafrost: bitcoin-kmp's types; single-sig P2WPKH receive and change branches only;
 // no reason given for a mismatch; the path check is [addressPath], unhardened indices only.
 
-package io.github.yojen7.permafrost.domain.bitcoin.carried
+package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet

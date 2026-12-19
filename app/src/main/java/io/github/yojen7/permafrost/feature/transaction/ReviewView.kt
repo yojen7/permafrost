@@ -14,7 +14,7 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.domain.service.util.WalletConstants
+import io.github.yojen7.permafrost.signer.WalletConstants
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.formatAmount

@@ -2,8 +2,8 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.addressPath
+import io.github.yojen7.permafrost.signer.internal.OutputOwnership
+import io.github.yojen7.permafrost.signer.internal.addressPath
 import io.github.yojen7.permafrost.signer.internal.AddressIndexBound
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.btc.DeterministicWallet

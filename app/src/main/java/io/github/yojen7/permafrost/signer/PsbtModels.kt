@@ -1,7 +1,9 @@
 package io.github.yojen7.permafrost.signer
 
-import io.github.yojen7.permafrost.domain.service.util.WalletConstants
+import io.github.yojen7.permafrost.btc.Block
+import io.github.yojen7.permafrost.btc.BlockHash
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
+import java.util.Locale
 
 data class PsbtDetails(
     val inputs: List<PsbtInput>,
@@ -392,3 +394,14 @@ sealed class InputSigningRefusal {
         }
     }
 }
+
+/**
+ * [satoshis] as Permafrost writes an amount in sats, in English (US) whatever the phone's
+ * region: with a comma between thousands, "1,234,567 sats", and "1 sat" for one.
+ */
+fun formatSats(satoshis: Long): String =
+    if (satoshis == 1L) "1 sat" else String.format(Locale.US, "%,d sats", satoshis)
+
+/** The genesis block of the chain a wallet is on, which names it: mainnet, or testnet4. */
+fun chainHash(isTestnet: Boolean): BlockHash =
+    if (isTestnet) Block.Testnet4GenesisBlock.hash else Block.LivenetGenesisBlock.hash

@@ -2,9 +2,7 @@ package io.github.yojen7.permafrost.domain.service.bitcoin
 
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
-import io.github.yojen7.permafrost.domain.bitcoin.carried.p2wpkhScript
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
-import io.github.yojen7.permafrost.domain.service.util.WalletConstants
+import io.github.yojen7.permafrost.signer.chainHash
 
 class AddressService {
 
@@ -15,14 +13,14 @@ class AddressService {
         isTestnet: Boolean = false
     ): BitcoinAddress? {
         return try {
-            val chainHash = BitcoinUtils.getChainHash(isTestnet)
+            val chain = chainHash(isTestnet)
             val changeIndex = if (isChange) 1L else 0L
             val addressKey = accountPublicKey
                 .derivePublicKey(changeIndex)
                 .derivePublicKey(index.toLong())
 
             val publicKey = addressKey.publicKey
-            val address = Bitcoin.computeP2WpkhAddress(publicKey, chainHash)
+            val address = Bitcoin.computeP2WpkhAddress(publicKey, chain)
 
             val fullPath = "${accountPublicKey.path}/$changeIndex/$index"
 
@@ -37,48 +35,4 @@ class AddressService {
             null
         }
     }
-
-    /**
-     * Finds each of [scripts] among the output scripts of the wallet's first [scanRange] receive
-     * and change addresses, comparing bytes, in one pass that stops once all are found. The gap scan
-     * of the review and of the signing gate (`SingleSigSigningScope.place`).
-     *
-     * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and
-     * none is to come back: the tests' own helper (`checkAddressBelongsToWallet`, in the test
-     * sources) decodes the address to its script and calls this.
-     */
-    internal fun findScripts(
-        scripts: Set<ByteVector>,
-        accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-        scanRange: Int = WalletConstants.SINGLE_SIG_ADDRESS_GAP
-    ): Map<ByteVector, AddressCheckResult> {
-        val found = HashMap<ByteVector, AddressCheckResult>()
-        if (scripts.isEmpty()) return found
-        for (changeIndex in 0L..1L) {
-            val branch = runCatching { accountPublicKey.derivePublicKey(changeIndex) }.getOrNull() ?: continue
-            for (index in 0 until scanRange) {
-                // Derivation fails for about one index in 2^127; such an index has no script
-                val script = runCatching {
-                    p2wpkhScript(branch.derivePublicKey(index.toLong()).publicKey)
-                }.getOrNull() ?: continue
-                if (script in scripts && script !in found) {
-                    found[script] = AddressCheckResult(
-                        belongs = true,
-                        derivationPath = "${accountPublicKey.path}/$changeIndex/$index",
-                        index = index,
-                        isChange = changeIndex == 1L
-                    )
-                    if (found.size == scripts.size) return found
-                }
-            }
-        }
-        return found
-    }
 }
-
-data class AddressCheckResult(
-    val belongs: Boolean,
-    val derivationPath: String?,
-    val index: Int?,
-    val isChange: Boolean?
-)
