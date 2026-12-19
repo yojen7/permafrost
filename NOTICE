@@ -55,9 +55,7 @@ Under the MIT License:
   (https://github.com/bitcoin-core/secp256k1, commit
   a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544): app/src/secp256k1/libsecp256k1/,
   files of that commit, unmodified. Its COPYING there holds the license and
-  the copyright notice. Its src/wycheproof/ holds test vectors from Project
-  Wycheproof, under the Apache License, Version 2.0 (WYCHEPROOF_COPYING
-  there).
+  the copyright notice.
 - bcur-kotlin 1.1.0, by gorunjinian (https://github.com/gorunjinian/bcur-kotlin,
   commit 126cbd192034c55907a1f84f9ef911ae6673bd8e), with code from
   kotlin-hardware-wallet, by iml1s: the UR code in

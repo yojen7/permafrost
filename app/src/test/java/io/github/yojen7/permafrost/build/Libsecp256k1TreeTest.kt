@@ -48,7 +48,8 @@ class Libsecp256k1TreeTest {
         assertTrue("run from the app project directory: ${dir.absolutePath}", dir.isDirectory)
         val listed = entries.associate { it.path to it.id }
         val onDisk = dir.walkTopDown().filter { it.isFile }.toList()
-        assertTrue(onDisk.isNotEmpty())
+        // The files the build reads, with COPYING and README.md: 77 of the commit's 189
+        assertEquals(77, onDisk.size)
         for (file in onDisk) {
             val path = file.relativeTo(dir).invariantSeparatorsPath
             assertEquals(path, listed[path], objectId("blob", file.readBytes()))
