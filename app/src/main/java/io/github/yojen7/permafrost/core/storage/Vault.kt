@@ -132,22 +132,14 @@ class Vault(
     // Setup, unlock and password changes, one at a time
     private val gate = VaultGate()
 
-    /** The status last read, for a read while a wipe holds the gate. */
-    @Volatile private var previousStatus: Status = Status.Fresh
-
     /**
-     * Where the app stands, after every session. It only reads: a wipe cut short reads as cleanup
-     * needed until [recover] finishes it, and one under way as the status read before it.
+     * Where the app stands, after every session. It only reads: a wipe cut short, or one under way,
+     * reads as cleanup needed until [recover] finishes it.
      */
     fun status(): Status {
-        if (store.wipePending()) {
-            if (!gate.tryLock()) return previousStatus
-            gate.unlock()
-            return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
-        }
-        val now = if (synchronized(fileLock) { store.exists() }) existingStatus()
+        if (store.wipePending()) return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
+        return if (synchronized(fileLock) { store.exists() }) existingStatus()
             else deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
-        return now.also { previousStatus = it }
     }
 
     /**

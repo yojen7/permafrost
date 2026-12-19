@@ -733,17 +733,9 @@ class VaultTest {
     // ---- 10. wipe ----------------------------------------------------------------------------
 
     @Test
-    fun `cleanup failure has a retry state and a busy wipe keeps the prior status`() {
+    fun `cleanup failure has a retry state`() {
         threeVaults()
         assertEquals(Status.Ready, t.vault.status())
-        t.prompt.during = {
-            t.store.beginWipe()
-            assertEquals(Status.Ready, t.vault.status())
-            t.store.finishWipe()
-        }
-        opened(MAIN)
-        t.prompt.during = null
-        lock()
         t.key.lose()
         t.failAppWipe = true
         assertFalse(runBlocking { t.vault.startOver() })
