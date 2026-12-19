@@ -20,8 +20,8 @@ fun entryFor(status: Vault.Status): Entry = when (status) {
 /**
  * Where to go once there is no session: to [target] (Unlock, or setup when no vault is left),
  * unless [current] is that screen already, in which case null. A lock from inside the app opens
- * Unlock itself, and needs no second Unlock; but when that lock ends the session after a duress
- * unlock, [target] is setup and the move is still made. Screens are compared without their
+ * Unlock itself, and needs no second Unlock; but when no vault is left, [target] is setup and the
+ * move is still made. Screens are compared without their
  * arguments. [current] is null when the gate has left nothing on display.
  */
 internal fun moveAfterSessionEnd(target: Route, current: Route?): Route? =

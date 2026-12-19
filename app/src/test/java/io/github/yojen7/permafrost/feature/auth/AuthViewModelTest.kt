@@ -92,7 +92,7 @@ class AuthViewModelTest {
         assertTrue(typed.all { it.zeroed() })
         assertEquals(listOf<AuthEvent>(AuthEvent.SetupComplete), events)
         assertEquals("", m.setupState.value.errorMessage)
-        assertEquals("one screen lock prompt for each password, and one for the duress replacement", 4, t.prompt.shown)
+        assertEquals("one screen lock prompt for each password", 3, t.prompt.shown)
         val slots = listOf(MAIN, DECOY, DURESS).map { t.slotOf(it) }
         assertTrue("$slots", slots.all { it != null })
         assertEquals("each password has its own slot", 3, slots.distinct().size)

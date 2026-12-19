@@ -26,76 +26,49 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The JVM stand-in for the secure element: an HMAC-SHA256 key in memory. Its state can be set, and
- * it counts what is done with it.
- *
- * [paired] (the default, V-D9) is the format every setup writes since F-139: two credential aliases
- * and a counter key, a v3 file. False is the single legacy key of a v1 or v2 file, which only the
- * legacy suite asks for (LegacyVaultTest, the v1 and v2 golden vectors, legacy duress fallbacks).
+ * The JVM stand-in for the secure element: HMAC-SHA256 keys in memory, under the two credential
+ * aliases and the counter key KeystoreHmacKey names. Its state can be set, and it counts what is
+ * done with it.
  */
-class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
+class FakeDeviceKey : DeviceKey {
     private var active: Int? = null
     private val pair = arrayOfNulls<ByteArray>(2)
-    private var legacyKey: ByteArray? = null
     private var counter: ByteArray? = null
 
     /** The keystore aliases this fake holds, named as KeystoreHmacKey names them. */
     val aliasSet: Set<String> get() = buildSet {
-        if (legacyKey != null) add("permafrost.device.v2")
         pair.forEachIndexed { i, k -> if (k != null) add(PAIR_ALIASES[i]) }
         if (counter != null) add("permafrost.counter.v2")
     }
 
-    /** A copy of the credential key under [alias], or null when there is none. */
-    fun keyUnder(alias: Int): ByteArray? = pair[alias]?.copyOf()
-
-    /** Fixed keys, for golden vectors: [pairKeys] under the two aliases, [counterKey], [active] selected. */
-    fun install(pairKeys: List<ByteArray>, counterKey: ByteArray, active: Int) {
-        pairKeys.forEachIndexed { i, k -> pair[i] = k.copyOf() }
+    /**
+     * Fixed keys, for golden vectors: [keys] under the aliases in order (both, for a device set up
+     * when setup made the pair), [counterKey], [active] selected.
+     */
+    fun install(keys: List<ByteArray>, counterKey: ByteArray, active: Int) {
+        keys.forEachIndexed { i, k -> pair[i] = k.copyOf() }
         counter = counterKey.copyOf()
         this.active = active
     }
-    var refuseSpare = false
-    override val aliases: DeviceKey.Aliases? = if (!paired) null else object : DeviceKey.Aliases {
-        override fun select(active: Int?) { require(active == null || active in 0..1); this@FakeDeviceKey.active = active }
-        override fun createPair(active: Int) {
-            delete()
-            creates++
-            if (refuseCreate) throw KeyRefusedException("refused")
-            for (i in pair.indices) pair[i] = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            select(active)
-        }
-        override fun preserve(active: Int) {
-            deletes++
-            onDelete?.invoke()
-            if (failDelete) throw DeviceKeyException("deletion refused (test)")
-            check(pair[active] != null)
-            pair[1 - active]?.fill(0)
-            pair[1 - active] = null
-            legacyKey?.fill(0)
-            legacyKey = null
-            counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            select(active)
-        }
-        // As the Keystore: a key made under an alias in use replaces the one there
-        override fun replaceSpare(spare: Int) {
-            spares++
-            pair[spare]?.fill(0)
-            pair[spare] = null
-            if (refuseSpare) throw KeyRefusedException("refused (test)")
-            pair[spare] = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        }
+
+    override fun select(alias: Int) { require(alias in 0..1); active = alias }
+
+    override fun create(alias: Int) {
+        delete()
+        creates++
+        if (refuseCreate) throw KeyRefusedException("refused")
+        pair[alias] = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        select(alias)
     }
+
     var unavailable: DeviceKey.Unavailable? = null
-    // Fixed, independent test key so the authenticated header also has a golden vector.
     var missingCounter = false
     var onCounterTag: (() -> Unit)? = null
     override fun counterTag(header: ByteArray): ByteArray {
         onCounterTag?.invoke()
-        if (missingCounter) throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException()
-        return hmac(if (active == null) ByteArray(32) { it.toByte() } else
-            counter ?: throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException(), header)
+        val key = counter?.takeUnless { missingCounter } ?: throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException()
+        return hmac(key, header)
     }
 
     var refuseCreate = false
@@ -113,16 +86,14 @@ class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
     /** state() and begin() throw what may pass (the Keystore not answering, say). */
     var failState = false
     var failBegin = false
-    var key: ByteArray?
-        get() = active?.let { pair[it] } ?: if (active == null) legacyKey else null
-        private set(value) { val index = active; if (index == null) legacyKey = value else pair[index] = value }
+    /** The selected credential key. */
+    val key: ByteArray? get() = active?.let { pair[it] }
 
     val begun = AtomicInteger()
     val finished = AtomicInteger()
     val aborted = AtomicInteger()
     var creates = 0
     var deletes = 0
-    var spares = 0
 
     /** Runs inside finish, before the result is computed. */
     var onFinish: (() -> Unit)? = null
@@ -136,7 +107,7 @@ class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
     override fun unavailable() = unavailable
 
     override fun otherKeyPresent(): Boolean = active.let { a ->
-        if (a == null) pair.any { it != null } else legacyKey != null || pair[1 - a] != null
+        if (a == null) pair.any { it != null } else pair[1 - a] != null
     }
 
     override fun state(): DeviceKey.State {
@@ -149,23 +120,12 @@ class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
         }
     }
 
-    override fun create() {
-        creates++
-        key = null
-        if (refuseCreate) throw KeyRefusedException("refused")
-        key = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        invalidated = false
-        invalidatedAtBegin = false
-    }
-
     override fun delete() {
         deletes++
         onDelete?.invoke()
         if (failDelete) throw DeviceKeyException("deletion refused (test)")
         pair.forEach { it?.fill(0) }
         pair.fill(null)
-        legacyKey?.fill(0)
-        legacyKey = null
         active = null
         counter = null
         invalidated = false
@@ -174,7 +134,7 @@ class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
 
     /** Removes the key the way the platform does when the screen lock goes. */
     fun lose() {
-        key = null
+        active?.let { pair[it] = null }
     }
 
     override fun begin(): DeviceKey.Operation {
@@ -198,7 +158,6 @@ class FakeDeviceKey(paired: Boolean = true) : DeviceKey {
 
     companion object {
         val PAIR_ALIASES = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
-        val ORDINARY_ALIASES = setOf("permafrost.device.v3.a", "permafrost.device.v3.b", "permafrost.counter.v2")
 
         fun hmac(key: ByteArray, data: ByteArray): ByteArray =
             Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
@@ -222,12 +181,9 @@ class FakePrompt : CredentialPrompt {
     }
 }
 
-/**
- * A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. The
- * current (v3, paired) format unless [paired] is false: see [FakeDeviceKey].
- */
-class TestVault(val dir: File, val iterations: Int = 1000, paired: Boolean = true, random: SecureRandom = SecureRandom()) {
-    val key = FakeDeviceKey(paired)
+/** A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. */
+class TestVault(val dir: File, val iterations: Int = 1000, random: SecureRandom = SecureRandom()) {
+    val key = FakeDeviceKey()
     val prompt = FakePrompt()
     val pbkdf2Calls = AtomicInteger()
 
@@ -252,7 +208,7 @@ class TestVault(val dir: File, val iterations: Int = 1000, paired: Boolean = tru
     var failAppWipe = false
     var standInsMade = 0
 
-    /** Runs as the duress stand-in wallet is built, after the wipe. */
+    /** Runs as setup builds the duress stand-in wallet. */
     var onStandIn: (() -> Unit)? = null
     val file = File(dir, "vault")
 

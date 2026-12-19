@@ -16,7 +16,6 @@ import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.VaultFile
 import io.github.yojen7.permafrost.core.storage.VaultSession
-import io.github.yojen7.permafrost.core.storage.VaultStore
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertArrayEquals
@@ -133,7 +132,7 @@ class VaultTest {
         lock()
         val duress = opened(DURESS)
         assertEquals("stand-in", nameIn(duress))
-        // v3: the old vault is gone, a replacement holds the stand-in (LegacyVaultTest: no file)
+        // Made at setup; the other vaults are gone, the key and the file stay
         assertEquals(1, t.standInsMade)
         assertTrue(t.file.exists())
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
@@ -146,14 +145,20 @@ class VaultTest {
     @Test
     fun `setup asks once per password and numbers the prompts`() {
         setup(MAIN, DECOY, DURESS)
-        // v3: one more for the replacement prepared under the spare key (LegacyVaultTest: 3)
-        assertEquals(listOf("1 of 4", "2 of 4", "3 of 4", "4 of 4"), t.prompt.subtitles)
+        assertEquals(listOf("1 of 3", "2 of 3", "3 of 3"), t.prompt.subtitles)
         t = TestVault(tmp.newFolder())
         setup(MAIN, DECOY)
         assertEquals(listOf("1 of 2", "2 of 2"), t.prompt.subtitles)
         t = TestVault(tmp.newFolder())
         setup(MAIN)
         assertEquals(listOf<String?>(null), t.prompt.subtitles)
+    }
+
+    @Test
+    fun `a setup makes one credential key, under alias A, and the counter key`() {
+        setup(MAIN, DECOY, DURESS)
+        assertEquals(setOf("permafrost.device.v3.a", "permafrost.counter.v2"), t.key.aliasSet)
+        assertEquals(0, VaultFile.keyAlias(t.bytes()))
     }
 
     @Test
@@ -452,11 +457,11 @@ class VaultTest {
     }
 
     @Test
-    fun `a decoy password changed to the duress password wipes at the next unlock`() {
+    fun `a decoy password changed to the duress password destroys the main vault at the next unlock`() {
         threeVaults()
         assertEquals(ChangeResult.Changed, runBlocking { opened(DECOY).changePassword(DECOY, DURESS) })
         lock()
-        // The duress slot wins: the old vault goes, and the replacement holds the stand-in
+        // The duress slot wins, and the other two go
         assertEquals("stand-in", nameIn(opened(DURESS)))
         lock()
         assertEquals(UnlockResult.Wrong, unlock(MAIN))
@@ -658,34 +663,42 @@ class VaultTest {
     }
 
     @Test
-    fun `startup rechecks a stale absence under the gate before deleting any data`() {
+    fun `the status only reads, and recover deletes nothing while there is a vault`() {
         threeVaults()
         val before = t.bytes()
-        val stale = object : File(t.file.path) {
-            var first = true
-            override fun isFile(): Boolean {
-                if (!first) return super.isFile()
-                first = false
-                return false
-            }
-        }
-        var wiped = false
-        val vault = Vault(VaultStore(stale), t.key, t.prompt, { wiped = true }, { null })
-        assertEquals(Status.Ready, vault.status())
-        assertFalse(wiped)
+        assertEquals(Status.Ready, runBlocking { t.vault.recover() })
+        assertEquals(0, t.appWipes)
         assertArrayEquals(before, t.bytes())
-        assertEquals("main", nameIn(opened(MAIN)))
+
+        // A wipe cut short reads as cleanup needed, and only recover finishes it
+        t.key.lose()
+        t.failAppWipe = true
+        assertFalse(runBlocking { t.vault.startOver() })
+        t.failAppWipe = false
+        val wipes = t.appWipes
+        repeat(2) { assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), t.vault.status()) }
+        assertTrue(t.store.wipePending())
+        assertEquals("nothing retried", wipes, t.appWipes)
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
+        assertFalse(t.store.wipePending())
+
+        // A key with no vault file, from a setup cut short: there until recover
+        t.key.create(0)
+        assertEquals(Status.Fresh, t.vault.status())
+        assertEquals(DeviceKey.State.PRESENT, t.key.state())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
+        assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
 
     @Test
-    fun `a setup that starts while the status clears a leftover key keeps its own key`() {
-        t.key.create() // left over: no file
+    fun `a setup that starts while recover clears a leftover key keeps its own key`() {
+        t.key.create(0) // left over: no file
         val loop = TestLoop()
         val scope = Scope(loop)
         var result: SetupResult? = null
         var first = true
-        // The status reads the leftover key's state, then deletes it. A setup starting in between
-        // would make its key, and lose it to that delete, unless it has to wait for the status
+        // Recover deletes the leftover key and reads its state. A setup starting in between would make
+        // its key, and lose it, unless it has to wait for recover
         t.key.onState = {
             if (first) {
                 first = false
@@ -696,7 +709,7 @@ class VaultTest {
             }
         }
         try {
-            assertEquals(Status.Fresh, t.vault.status())
+            assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
             loop.runUntil { result != null }
         } finally {
             t.key.onState = null
@@ -712,8 +725,8 @@ class VaultTest {
 
     @Test
     fun `a key without a file is a setup cut short and goes`() {
-        t.key.create()
-        assertEquals(Status.Fresh, t.vault.status())
+        t.key.create(0)
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
 
@@ -736,7 +749,7 @@ class VaultTest {
         assertFalse(runBlocking { t.vault.startOver() })
         assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), t.vault.status())
         t.failAppWipe = false
-        assertEquals(Status.Fresh, t.vault.status())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
     }
 
     @Test
@@ -747,24 +760,6 @@ class VaultTest {
         assertEquals(UnlockResult.Failed, unlock(MAIN))
         t.key.missingCounter = false
         assertEquals(Status.Ready, t.vault.status())
-    }
-
-    @Test
-    fun `duress refuses a stand-in after key deletion fails and restart completes the wipe`() {
-        threeVaults()
-        t.key.onDelete = { error("refused") }
-        assertEquals(UnlockResult.Failed, unlock(DURESS))
-        assertNull(t.sessions.current())
-        assertEquals(0, t.standInsMade)
-        assertFalse(t.file.exists())
-        assertTrue(t.store.wipePending())
-        assertEquals(SetupResult.Failed, setup())
-        assertEquals(UnlockResult.Failed, unlock(MAIN))
-        t.key.onDelete = null
-        val restarted = Vault(t.store, t.key, t.prompt, { t.appWipes++ }, { null })
-        assertEquals(Status.Fresh, restarted.status())
-        assertFalse(t.store.wipePending())
-        assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
 
     @Test
@@ -792,7 +787,7 @@ class VaultTest {
         assertEquals(UnlockResult.Failed, unlock(WRONG))
         assertTrue(t.store.wipePending())
         t.failAppWipe = false
-        assertEquals(Status.Fresh, t.vault.status())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertFalse(t.store.wipePending())
     }
 
@@ -853,36 +848,17 @@ class VaultTest {
     }
 
     @Test
-    fun `duress keeps only the check tag and clears the actual slot key before returning`() {
+    fun `a session keeps its slot key until it closes, a duress one as a main one`() {
         threeVaults()
-        lateinit var key: ByteArray
-        t.onSlotTrial = { key = it }
-        opened(MAIN)
-        assertTrue(key.any { it != 0.toByte() })
-        lock()
-        assertTrue(key.all { it == 0.toByte() })
-        var seenLive = false
-        t.onSlotTrial = {
-            seenLive = it.any { b -> b != 0.toByte() }
-            key = it
+        for (password in listOf(MAIN, DURESS)) {
+            lateinit var key: ByteArray
+            t.onSlotTrial = { key = it }
+            val session = opened(password)
+            assertTrue(password, key.any { it != 0.toByte() })
+            assertTrue(session.checkPassword(password))
+            lock()
+            assertTrue(password, key.all { it == 0.toByte() })
         }
-        val session = opened(DURESS)
-        assertTrue(seenLive)
-        assertTrue(key.all { it == 0.toByte() })
-        assertTrue(session.checkPassword(DURESS))
-        lock()
-    }
-
-    @Test
-    fun `a duress replacement whose stand-in could not be built is an empty vault, as after setup`() {
-        threeVaults()
-        t.onStandIn = { error("unavailable") }
-        val session = opened(DURESS)
-        assertFalse(session.hasWallet())
-        // v3: an ordinary main vault with no wallet yet (LegacyVaultTest: the in-memory one refuses)
-        assertTrue(session.saveWallet(wallet("again")))
-        lock()
-        assertEquals("again", nameIn(opened(DURESS)))
     }
 
     // ---- 11. setup refusals -----------------------------------------------------------------------
@@ -1045,7 +1021,7 @@ class VaultTest {
 
     @Test
     fun `whatever setup or an unlock ends in, its PBKDF2 outputs are zeroed`() {
-        threeVaults() // four setup prompts (the fourth the duress replacement's) and a decoy unlock
+        threeVaults() // three setup prompts and a decoy unlock
         for (password in listOf(MAIN, DECOY, WRONG)) {
             unlock(password)
             lock()
@@ -1056,14 +1032,14 @@ class VaultTest {
         }
         unlock(DURESS)
         lock()
-        assertEquals(5 + 3 + 3 + 1, t.pbkdf2Outputs.size)
+        assertEquals(4 + 3 + 3 + 1, t.pbkdf2Outputs.size)
         t.pbkdf2Outputs.forEachIndexed { i, out -> assertTrue("output $i", out.all { it == 0.toByte() }) }
     }
 
     // ---- 13. generation ---------------------------------------------------------------------
 
     @Test
-    fun `a lock during the unlock opens nothing, and a duress match still wipes`() {
+    fun `a lock during the unlock opens nothing, and a duress match still destroys the other vaults`() {
         threeVaults()
         unlock(WRONG)
         t.prompt.during = { lock() }
@@ -1075,7 +1051,6 @@ class VaultTest {
         assertEquals("a decoy match puts it back", 1, t.failures())
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         assertNull(t.sessions.current())
-        // v3: the old vault is wiped and its replacement written, ready for the next unlock
         t.prompt.during = null
         assertEquals(Status.Ready, t.vault.status())
         assertEquals(UnlockResult.Wrong, unlock(MAIN))
@@ -1083,43 +1058,12 @@ class VaultTest {
     }
 
     @Test
-    fun `a lock while the duress unlock builds its stand-in opens no session (review R1)`() {
-        threeVaults()
-        // MainActivity.onPause -> lock -> Sessions.close, after the match was found
-        t.onStandIn = { lock() }
-        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
-        assertNull("no session may be open after the lock", t.sessions.current())
-        assertFalse(t.sessions.isActive.value)
-        // v3: the duress match still wiped the old vault; its replacement is ready
-        t.onStandIn = null
-        assertEquals(Status.Ready, t.vault.status())
-        assertEquals(UnlockResult.Wrong, unlock(MAIN))
-        assertEquals("stand-in", nameIn(opened(DURESS)))
-    }
-
-    @Test
-    fun `a lock while the duress unlock wipes opens no session`() {
-        threeVaults()
-        // The wipe deletes the key first: the lock lands there, before the wipe's own close
-        t.key.onDelete = { lock() }
-        assertEquals(UnlockResult.Interrupted, unlock(DURESS))
-        assertNull(t.sessions.current())
-        // v3: the replacement is written all the same, so the next start finds a vault (LegacyVaultTest:
-        // no stand-in is built and nothing is left)
-        assertEquals(1, t.standInsMade)
-        t.key.onDelete = null
-        assertEquals(Status.Ready, t.vault.status())
-        assertEquals(UnlockResult.Wrong, unlock(MAIN))
-    }
-
-    @Test
-    fun `after a duress unlock cut short by a lock, the next unlock finds no vault, not a lost key (review R2)`() {
+    fun `after a duress unlock cut short by a lock, the next unlock is an ordinary one (review R2)`() {
         threeVaults()
         t.prompt.during = { lock() } // the app is paused as the prompt is confirmed
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         t.prompt.during = null
-        // The unlock screen may still be up; the user types again. v3: the replacement is there, so
-        // this is an ordinary wrong password, as on any vault (LegacyVaultTest: no vault, setup next)
+        // The unlock screen may still be up; the user types again: a wrong password, as on any vault
         t.resetCounts()
         assertEquals(UnlockResult.Wrong, unlock(WRONG))
         assertEquals(1, t.prompt.shown)
@@ -1147,7 +1091,6 @@ class VaultTest {
             WalletMetadata(
                 id = "i".repeat(36), name = worst, derivationPath = "m/84'/1'/99'", masterFingerprint = "ffffffff",
                 hasPassphrase = true, createdAt = Long.MAX_VALUE, accounts = (0..99).toList(), activeAccountNumber = 99,
-                keyIds = listOf("k".repeat(36))
             )
         )
     }
@@ -1210,6 +1153,43 @@ class VaultTest {
         assertEquals(UnlockResult.Failed, unlock(MAIN))
         t.file.writeBytes(original)
         assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
+    }
+
+    /** The key is chosen from a header byte read before the header's tag is checked. */
+    @Test
+    fun `an edited alias bit reads as a damaged vault, never as a lost key, and redirects no guess`() {
+        threeVaults()
+        val aliases = t.key.aliasSet
+        val bytes = t.bytes()
+        bytes[4] = (bytes[4].toInt() xor 0x80).toByte()
+        t.file.writeBytes(bytes)
+        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+        t.resetCounts()
+        assertEquals(UnlockResult.Failed, unlock(MAIN))
+        assertEquals(0, t.prompt.shown)
+        assertFalse("the lost-key screen's Start over", runBlocking { t.vault.startOver() })
+        assertTrue(t.file.exists())
+        assertEquals(aliases, t.key.aliasSet)
+    }
+
+    @Test
+    fun `a vault from before the alias pair reads as damaged, and Start over erases it`() {
+        threeVaults()
+        val v3 = t.bytes()
+        // Version 1: untagged on the first single key, tagged once a counter key came
+        for (bytes in listOf(v3.copyOf(VaultFile.FILE_SIZE), v3)) {
+            t.file.writeBytes(bytes.copyOf().also { it[4] = 1 })
+            assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+            t.resetCounts()
+            assertEquals(UnlockResult.Failed, unlock(MAIN))
+            assertEquals("nothing tried", 0, t.prompt.shown)
+            assertFalse("not a lost key", runBlocking { t.vault.startOver() })
+            assertTrue(t.file.exists())
+        }
+        assertTrue(runBlocking { t.vault.startOverDamaged() })
+        assertFalse(t.file.exists())
+        assertEquals(emptySet<String>(), t.key.aliasSet)
+        assertEquals(Status.Fresh, t.vault.status())
     }
 
     @Test

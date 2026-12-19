@@ -19,7 +19,6 @@
     <string name="confirm_duress_password">Confirm duress password</string>
     <string name="duress_hint">Typed at unlock, it erases everything, then opens like a normal password. You can set it only now.</string>
     <string name="setup_lock_note">Next, your screen lock is asked for once for each password.</string>
-    <string name="setup_lock_note_duress">Next, your screen lock is asked for once for each password, and once more for the duress password.</string>
     <string name="setup_button">Set Up</string>
     <!-- Unlock -->
     <string name="unlock_prompt">Enter your password to unlock</string>

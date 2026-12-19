@@ -220,8 +220,8 @@ class SessionGateTest {
     }
 
     @Test
-    fun `a lock from inside the app that ends a duress session still moves to setup`() {
-        // The lock buttons open Unlock themselves, but no vault is left after a duress session
+    fun `a lock from inside the app that leaves no vault still moves to setup`() {
+        // The lock buttons open Unlock themselves
         assertEquals(Route.SETUP_PASSWORD, moveAfterSessionEnd(Route.SETUP_PASSWORD, Route.UNLOCK))
     }
 

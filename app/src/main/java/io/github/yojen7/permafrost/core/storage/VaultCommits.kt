@@ -24,14 +24,17 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
         data object Unavailable : Read
     }
 
-    fun selectKey() = synchronized(lock) {
-        store.read()?.let { deviceKey.aliases?.select(VaultFile.keyAlias(it)) }
+    /** Selects the header's key. False for a file that is there but not version 3 (a v1 vault). */
+    fun selectKey(): Boolean = synchronized(lock) {
+        val bytes = store.read() ?: return true
+        deviceKey.select(VaultFile.keyAlias(bytes) ?: return false)
+        true
     }
 
     fun read(): Read = synchronized(lock) {
         storageAttempt {
             val bytes = store.read() ?: return Read.Missing
-            deviceKey.aliases?.select(VaultFile.keyAlias(bytes))
+            deviceKey.select(VaultFile.keyAlias(bytes) ?: return Read.Damaged)
             val file = VaultFile.decode(bytes, deviceKey) ?: return Read.Damaged
             Read.Loaded(file)
         }.getOrElse { if (it is CounterKeyLostException) Read.Damaged else Read.Unavailable }
@@ -46,8 +49,7 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
     }
 
     fun reserve(current: VaultFile, expected: VaultFile, count: Int): VaultFile? {
-        if (current.keyAlias != expected.keyAlias || current.iterations != expected.iterations || !current.salt.contentEquals(expected.salt) ||
-            current.failures != expected.failures) return null
+        if (!current.sameHeader(expected)) return null
         return current.withFailures(count).takeIf { replace(it) != Commit.UNCHANGED }
     }
 

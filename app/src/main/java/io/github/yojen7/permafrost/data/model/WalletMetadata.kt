@@ -17,7 +17,6 @@ data class WalletMetadata(
     val createdAt: Long,
     val accounts: List<Int> = listOf(0),
     val activeAccountNumber: Int = 0,
-    val keyIds: List<String> = emptyList()     // The key record's id in records before body v2; no longer written
 ) {
 
     /** The active account's path: built anew when its account differs from the stored path's. */
@@ -40,9 +39,6 @@ data class WalletMetadata(
             put("createdAt", createdAt)
             put("accounts", org.json.JSONArray(accounts))
             put("activeAccountNumber", activeAccountNumber)
-            if (keyIds.isNotEmpty()) {
-                put("keyIds", org.json.JSONArray(keyIds))
-            }
         }.toString()
     }
 
@@ -76,15 +72,8 @@ data class WalletMetadata(
             val activeAccountNumber = obj.optInt("activeAccountNumber", 0)
 
             // Accounts have numbers only. A record that still holds "accountNames" (names were
-            // stored until the Views port) reads without them, and loses them at its next write.
-
-            // keyIds are written only when not empty
-            val keyIds = if (obj.has("keyIds")) {
-                val arr = obj.getJSONArray("keyIds")
-                (0 until arr.length()).map { arr.getString(it) }
-            } else {
-                emptyList()
-            }
+            // stored until the Views port) or "keyIds" (until body v2) reads without them, and loses
+            // them at its next write.
 
             return WalletMetadata(
                 id = obj.getString("id"),
@@ -95,7 +84,6 @@ data class WalletMetadata(
                 createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                 accounts = accounts,
                 activeAccountNumber = activeAccountNumber,
-                keyIds = keyIds
             )
         }
     }

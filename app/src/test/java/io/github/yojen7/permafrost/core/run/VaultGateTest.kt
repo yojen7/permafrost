@@ -64,7 +64,7 @@ class VaultGateTest {
 
     @Test
     fun `U2 unlock hands the gate to the next waiter, so tryLock can't take it in between`() {
-        // Vault.status() cleans up only with tryLock: it must not slip in ahead of an unlock that waits
+        // Vault.status() reads a wipe as cut short only with tryLock: not ahead of an unlock that waits
         assertTrue(gate.tryLock())
         enter("B")
         loop.runUntilIdle()
@@ -153,7 +153,7 @@ class VaultGateTest {
 
     @Test
     fun `U7 tryLock fails while the gate is held, by the caller's own coroutine too`() {
-        // Vault.startOver holds the gate and calls status(), whose tryLock must then skip the cleanup
+        // Vault.startOver holds the gate and calls status(), whose tryLock must then fail
         var tried: Boolean? = null
         scope.launch { gate.withLock { tried = gate.tryLock() } }
         loop.runUntilIdle()

@@ -31,9 +31,9 @@ class Startup(context: Context, scope: Scope) {
     init {
         val application = context.applicationContext
         scope.launch(Dispatch.background) {
-            // With no vault, the status also clears what a setup or a wipe cut short left on
-            // disk, before the repository below reads its file
-            startEntry = entryFor(AppVault.get(application).status())
+            // What a setup or a wipe cut short left on disk goes first, before the repository below
+            // reads its file
+            startEntry = entryFor(AppVault.get(application).recover())
             _preferences.value = UserPreferencesRepository(application)
         }
     }

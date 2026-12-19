@@ -1,7 +1,5 @@
 package io.github.yojen7.permafrost.data.repository
 
-import android.content.ComponentCallbacks2
-import io.github.yojen7.permafrost.core.crypto.SecureMemoryManager
 import io.github.yojen7.permafrost.core.run.CrashRule
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.TestLoop
@@ -86,18 +84,6 @@ class LateWalletLoadTest {
     }
 
     @Test
-    fun `the hidden UI callback still closes the wallet session`() {
-        val (sessions, wallet, session) = opened()
-        val memory = SecureMemoryManager()
-        memory.setWallet(wallet)
-        memory.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
-        assertTrue(session.isOpen)
-        memory.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
-        assertNull(sessions.current())
-        assertFalse(session.isOpen)
-    }
-
-    @Test
     fun `a wallet whose session ends while it loads is not kept`() {
         val sessions = Sessions()
         val session = Session(sessions, stored)
@@ -149,7 +135,7 @@ class LateWalletLoadTest {
         val (sessions, wallet, _) = opened()
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
         assertTrue(wallet.generateAddresses(1)!!.isNotEmpty())
-        // unloadAllWalletKeys wipes each state before clearing the map.
+        // unload wipes each state before clearing the map.
         val state = wallet.getActiveWalletState()!!
         state.wipe()
         assertNull(state.withMasterPrivateKey { it })
@@ -180,7 +166,7 @@ class LateWalletLoadTest {
         while (loop.readyCount == 0 && System.nanoTime() < deadline) Thread.sleep(5)
         assertTrue("loadWalletFull finished and queued resumption", loop.readyCount > 0)
 
-        // SecureMemoryManager / onPause calls lock before openWallet resumes on main
+        // onPause calls lock before openWallet resumes on main
         wallet.lock()
         loop.runUntilIdle()
 

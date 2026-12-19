@@ -17,19 +17,10 @@ class VaultWipeResilienceTest {
     }
 
     @Test
-    fun `a duress unlock wipes app data exactly once before opening its stand-in`() = runBlocking {
-        val t = ready()
-        t.onStandIn = { assertEquals(1, t.appWipes) }
-        assertTrue(t.vault.unlock(DURESS, t.sessions.generation()) is Vault.UnlockResult.Opened)
-        assertEquals(1, t.appWipes)
-        assertFalse(t.store.wipePending())
-        t.sessions.close()
-    }
-
-    @Test
     fun `each failed wipe still attempts later steps and remains retryable`() = runBlocking {
         for (component in listOf("key", "file", "app")) {
             val t = ready()
+            repeat(Vault.MAX_FAILURES - 1) { t.vault.unlock(WRONG, t.sessions.generation()) }
             val blocker = File(t.dir, "vault.new")
             when (component) {
                 "key" -> t.key.failDelete = true
@@ -42,7 +33,7 @@ class VaultWipeResilienceTest {
                 "app" -> t.failAppWipe = true
             }
             try {
-                assertEquals(component, Vault.UnlockResult.Failed, t.vault.unlock(DURESS, t.sessions.generation()))
+                assertEquals(component, Vault.UnlockResult.Failed, t.vault.unlock(WRONG, t.sessions.generation()))
                 assertTrue(component, t.key.deletes > 0)
                 assertEquals(component, 1, t.appWipes)
                 assertFalse(component, t.file.exists())

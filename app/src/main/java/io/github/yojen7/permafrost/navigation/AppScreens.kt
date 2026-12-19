@@ -76,7 +76,7 @@ class AppScreens(
             stack.resetTo(setupPassword())
         },
         onKeyLost = { stack.resetTo(keyLost()) },
-        // Nothing opened and the vault may be gone (a duress unlock cut short by a lock)
+        // Nothing opened, and the vault may be gone (a wipe meanwhile)
         onReroute = moveForStatus
     )
 

@@ -28,7 +28,6 @@ class StandInWalletTest {
             listOf(m.name, m.derivationPath, m.hasPassphrase, m.accounts, m.activeAccountNumber)
         }
         assertEquals(same(import.metadata), same(standIn.metadata))
-        assertEquals(import.metadata.keyIds, standIn.metadata.keyIds)
         // 12 words' entropy
         assertEquals(16, standIn.entropy.size)
         assertEquals(import.entropy.size, standIn.entropy.size)

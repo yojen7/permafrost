@@ -64,10 +64,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     init {
         // However the session ends (a lock, a wipe), nothing of it stays in memory
-        sessions.onClose {
-            passphraseManager.clearAll()
-            unloadAllWallets()
-        }
+        sessions.onClose { unload(keepList = false) }
     }
 
     companion object {
@@ -185,15 +182,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         if (activeWalletId == walletId) activeWalletId = null
     }
 
-    /** Wipes every wallet's keys and keeps the list: returning Home is "done with the wallet". */
-    fun unloadAllWalletKeys() {
-        walletRepository.unloadAllWalletKeys()
-        activeWalletId = null
-    }
-
-    /** Wipes every wallet's keys and the list, as the session ends. */
-    fun unloadAllWallets() {
-        walletRepository.unloadAllWallets()
+    /** Wipes every wallet's keys and the session seeds; [keepList] when back on Home, "done with the wallet". */
+    fun unload(keepList: Boolean) {
+        walletRepository.unload(keepList)
         activeWalletId = null
     }
 

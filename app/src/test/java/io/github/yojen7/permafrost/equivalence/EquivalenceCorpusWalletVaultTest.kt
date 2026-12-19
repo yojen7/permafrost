@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.AppData
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.CredentialPrompt
-import io.github.yojen7.permafrost.core.storage.DeviceKey
 import io.github.yojen7.permafrost.core.storage.Role
 import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.core.storage.Vault
@@ -32,12 +31,10 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
-import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.FixedDeviceKey
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.escape
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.hex
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katEntropy
-import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.requireGoldenBytes
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.sha256Hex
 import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletViewModel
 import io.github.yojen7.permafrost.feature.wallet.details.PaperBackupCheck
@@ -69,8 +66,8 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Stage 0 (R-001) wallet and vault equivalence corpus:
  * - Wallet: import, published-seed warning, Calculate last word, paper backup check, passphrase;
- * - Vault: frozen v1 golden vault file bytes (F-051/F-028 baseline), unlocks, decoy/duress,
- *   lock races, deletion, wipe, start-over and password changes.
+ * - Vault: golden vault file bytes (F-051/F-028 baseline, v3 since the v1 format was dropped),
+ *   unlocks, decoy/duress, lock races, deletion, wipe, start-over and password changes.
  */
 class EquivalenceCorpusWalletVaultTest {
 
@@ -78,12 +75,12 @@ class EquivalenceCorpusWalletVaultTest {
     val tmp = TemporaryFolder()
 
     companion object {
-        const val GOLDEN_VAULT_FILE = "vault-golden-v1.bin"
         const val GOLDEN_ITERATIONS = 1000
         const val GOLDEN_FAILURES = 2
 
         val GOLDEN_SALT = ByteArray(VaultFile.SALT_SIZE) { (it + 1).toByte() }
         val GOLDEN_DEVICE_KEY = ByteArray(32) { (0xA0 + it).toByte() }
+        val GOLDEN_COUNTER_KEY = ByteArray(32) { (0xE0 + it).toByte() }
         val GOLDEN_MAIN_ENTROPY = ByteArray(16) { (0x10 + it).toByte() }
         val GOLDEN_DECOY_ENTROPY = ByteArray(16) { (0x20 + it).toByte() }
 
@@ -116,13 +113,19 @@ class EquivalenceCorpusWalletVaultTest {
             return iv + cipher.doFinal(payload)
         }
 
-        /** Deterministic v1 vault file builder with fixed salt, IVs, device key and distinct slot entropies. */
+        /** The golden vault's keys: [GOLDEN_DEVICE_KEY] under alias A, selected, and a fixed counter key. */
+        fun goldenKey() = FakeDeviceKey().apply { install(listOf(GOLDEN_DEVICE_KEY), GOLDEN_COUNTER_KEY, 0) }
+
+        /**
+         * Deterministic v3 vault file (alias A) with fixed salt, IVs, keys and distinct slot entropies;
+         * the duress slot holds a stand-in wallet.
+         */
         fun buildGoldenVaultBytes(): ByteArray {
-            val template = VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) })
+            val template = VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, List(VaultFile.SLOTS) { ByteArray(VaultFile.SLOT_SIZE) }, 0)
             val slotSpecs = listOf(
                 Triple(MAIN, Role.MAIN, VaultCrypto.body(StoredWallet(GOLDEN_MAIN_ENTROPY, goldenMainMetadata()))),
                 Triple(DECOY, Role.DECOY, VaultCrypto.body(StoredWallet(GOLDEN_DECOY_ENTROPY, goldenDecoyMetadata()))),
-                Triple(DURESS, Role.DURESS, ByteArray(0)),
+                Triple(DURESS, Role.DURESS, VaultCrypto.body(distinctWallet("stand-in", 0x70))),
             )
             val sealedSlots = slotSpecs.mapIndexed { idx, (pass, role, body) ->
                 val pre = KeyDerivation.pbkdf2(pass.toCharArray(), GOLDEN_SALT, GOLDEN_ITERATIONS)
@@ -132,23 +135,23 @@ class EquivalenceCorpusWalletVaultTest {
                 val iv = ByteArray(KeyDerivation.GCM_IV_SIZE) { ((idx + 1) * 16 + it).toByte() }
                 sealDeterministic(slotKey, template.aad(idx), payload, iv)
             }
-            return VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, sealedSlots).toBytes()
+            return VaultFile(GOLDEN_ITERATIONS, GOLDEN_SALT, GOLDEN_FAILURES, sealedSlots, 0).encode(goldenKey())
         }
-    }
 
-    private fun distinctWallet(name: String, seedByte: Byte): StoredWallet {
-        val entropy = ByteArray(16) { (seedByte.toInt() + it).toByte() }
-        return StoredWallet(
-            entropy,
-            WalletMetadata(
-                id = "id-$name",
-                name = name,
-                derivationPath = "m/84'/0'/0'",
-                masterFingerprint = BitcoinService().fingerprint(entropy, CharArray(0))!!,
-                hasPassphrase = false,
-                createdAt = 1L,
-            ),
-        )
+        private fun distinctWallet(name: String, seedByte: Byte): StoredWallet {
+            val entropy = ByteArray(16) { (seedByte.toInt() + it).toByte() }
+            return StoredWallet(
+                entropy,
+                WalletMetadata(
+                    id = "id-$name",
+                    name = name,
+                    derivationPath = "m/84'/0'/0'",
+                    masterFingerprint = BitcoinService().fingerprint(entropy, CharArray(0))!!,
+                    hasPassphrase = false,
+                    createdAt = 1L,
+                ),
+            )
+        }
     }
 
     // ==================== Wallet corpus ====================
@@ -159,8 +162,7 @@ class EquivalenceCorpusWalletVaultTest {
         val wordlist = MnemonicCode.englishWordlist
 
         // 1. Wallet import via WalletCreationManager + ImportWalletViewModel
-        // The corpus is Stage 0's record of rc1's behaviour: the legacy (pre-v3) vault format
-        val tv = TestVault(File(workDir, "wallet-import").apply { mkdirs() }, paired = false)
+        val tv = TestVault(File(workDir, "wallet-import").apply { mkdirs() })
         assertTrue(runBlocking { tv.vault.setUp(MAIN, null, null, tv.sessions.generation()) } is SetupResult.Done)
         val listStore = WalletListStore()
         val creator = WalletCreationManager(tv.sessions, bitcoinService, listStore)
@@ -335,10 +337,10 @@ class EquivalenceCorpusWalletVaultTest {
     internal fun computeVaultRows(workDir: File, goldenBytes: ByteArray): List<String> {
         val rows = ArrayList<String>()
 
-        // 1. Frozen v1 golden vault file bytes, header, AAD, HKDF, body encoding, and live unlock replay
-        assertEquals(VaultFile.FILE_SIZE, goldenBytes.size)
-        val parsedGolden = checkNotNull(VaultFile.parse(goldenBytes)) { "golden vault must parse" }
-        assertArrayEquals(goldenBytes, parsedGolden.toBytes())
+        // 1. Golden vault file bytes, header, AAD, HKDF, body encoding, and live unlock replay
+        assertEquals(VaultFile.TAGGED_SIZE, goldenBytes.size)
+        val parsedGolden = checkNotNull(VaultFile.decode(goldenBytes, goldenKey())) { "golden vault must decode" }
+        assertArrayEquals(goldenBytes, parsedGolden.encode(goldenKey()))
         val headerHex = hex(goldenBytes.copyOfRange(0, VaultFile.HEADER_SIZE))
         val aadHashes = (0 until VaultFile.SLOTS).joinToString(",") { sha256Hex(parsedGolden.aad(it)) }
         val ikm = ByteArray(32) { it.toByte() }
@@ -357,7 +359,7 @@ class EquivalenceCorpusWalletVaultTest {
         // Live Vault replay against goldenBytes
         val replayDir = File(workDir, "golden-replay").apply { mkdirs() }
         val replayFile = File(replayDir, "vault").apply { writeBytes(goldenBytes) }
-        val fixedKey = FixedDeviceKey(GOLDEN_DEVICE_KEY)
+        val fixedKey = goldenKey()
         val replayPrompt = FakePrompt()
         var replayAppWipes = 0
         val replayVault = Vault(
@@ -369,17 +371,18 @@ class EquivalenceCorpusWalletVaultTest {
             iterations = GOLDEN_ITERATIONS,
         )
         val rWrong = runBlocking { replayVault.unlock(WRONG, replayVault.sessions.generation()) }
-        val failAfterWrong = VaultFile.parse(replayFile.readBytes())!!.failures
+        fun replayFailures() = VaultFile.decode(replayFile.readBytes(), fixedKey)!!.failures
+        val failAfterWrong = replayFailures()
         val rDecoy = runBlocking { replayVault.unlock(DECOY, replayVault.sessions.generation()) } as UnlockResult.Opened
         val decoyName = rDecoy.session.metadata()!!.name
         val decoyEntHex = hex(rDecoy.session.entropy()!!)
         replayVault.sessions.close()
-        val failAfterDecoy = VaultFile.parse(replayFile.readBytes())!!.failures
+        val failAfterDecoy = replayFailures()
         val rMain = runBlocking { replayVault.unlock(MAIN, replayVault.sessions.generation()) } as UnlockResult.Opened
         val mainName = rMain.session.metadata()!!.name
         val mainEntHex = hex(rMain.session.entropy()!!)
         replayVault.sessions.close()
-        val failAfterMain = VaultFile.parse(replayFile.readBytes())!!.failures
+        val failAfterMain = replayFailures()
         val rDuress = runBlocking { replayVault.unlock(DURESS, replayVault.sessions.generation()) } as UnlockResult.Opened
         val duressName = rDuress.session.metadata()!!.name
         val duressFileExists = replayFile.exists()
@@ -398,7 +401,7 @@ class EquivalenceCorpusWalletVaultTest {
 
         // 2. Unlocks, counter to 10th-failure wipe, prompt outcomes, corrupt file
         fun freshVault(label: String): TestVault {
-            val tv = TestVault(File(workDir, label).apply { mkdirs() }, paired = false)
+            val tv = TestVault(File(workDir, label).apply { mkdirs() })
             assertTrue(runBlocking { tv.vault.setUp(MAIN, DECOY, DURESS, tv.sessions.generation()) } is SetupResult.Done)
             assertTrue(tv.sessions.current()!!.saveWallet(distinctWallet("main", 0x10)))
             tv.sessions.close()
@@ -433,7 +436,7 @@ class EquivalenceCorpusWalletVaultTest {
         vPrompts.file.writeBytes(origBytes)
         rows += listOf("VAULT_PROMPTS_CORRUPT", promptRes, "corrupt=$corruptRes").joinToString("\t")
 
-        // 3. Lock races (main, decoy, duress prompt lock, duress stand-in lock, setup lock)
+        // 3. Lock races (main, decoy, duress prompt lock, setup lock)
         val vRace = freshVault("v-lock-races")
         assertEquals(UnlockResult.Wrong, runBlocking { vRace.vault.unlock(WRONG, vRace.sessions.generation()) })
         vRace.prompt.during = { vRace.sessions.close() }
@@ -447,11 +450,7 @@ class EquivalenceCorpusWalletVaultTest {
         val raceAfterDuress = runBlocking { vRace.vault.unlock(WRONG, vRace.sessions.generation()) }
         val raceStatusAfterDuress = vRace.vault.status()
 
-        val vStandInRace = freshVault("v-standin-race")
-        vStandInRace.onStandIn = { vStandInRace.sessions.close() }
-        val standInRaceRes = runBlocking { vStandInRace.vault.unlock(DURESS, vStandInRace.sessions.generation()) }
-
-        val vSetupRace = TestVault(File(workDir, "v-setup-race").apply { mkdirs() }, paired = false)
+        val vSetupRace = TestVault(File(workDir, "v-setup-race").apply { mkdirs() })
         var setupPromptIdx = 0
         vSetupRace.prompt.during = { if (++setupPromptIdx == 2) vSetupRace.sessions.close() }
         val setupRaceRes = runBlocking { vSetupRace.vault.setUp(MAIN, DECOY, null, vSetupRace.sessions.generation()) }
@@ -462,7 +461,6 @@ class EquivalenceCorpusWalletVaultTest {
             "main=$raceMain:f=$raceMainFail",
             "decoy=$raceDecoy:f=$raceDecoyFail",
             "duress=$raceDuress:next=$raceAfterDuress:status=$raceStatusAfterDuress",
-            "standIn=$standInRaceRes:session=${vStandInRace.sessions.current() != null}:file=${vStandInRace.file.exists()}",
             "setup=$setupRaceRes:session=${vSetupRace.sessions.current() != null}:status=$setupRaceStatus",
         ).joinToString("\t")
 
@@ -477,7 +475,8 @@ class EquivalenceCorpusWalletVaultTest {
         vDel.sessions.close()
         val startOverWorking = runBlocking { vDel.vault.startOver() }
         var fileExistedAtKeyDelete: Boolean? = null
-        vDel.key.onDelete = { fileExistedAtKeyDelete = vDel.file.exists() }
+        // The wipe's own delete, the first; a status read after it may delete again
+        vDel.key.onDelete = { if (fileExistedAtKeyDelete == null) fileExistedAtKeyDelete = vDel.file.exists() }
         vDel.vault.wipe()
         val statusAfterWipe = vDel.vault.status()
 
@@ -534,7 +533,7 @@ class EquivalenceCorpusWalletVaultTest {
 
     @Test
     fun vaultGoldenFileUnlocksDecoyDuressLockRacesDeletionAndPasswordChangeMatchStage0Corpus() {
-        val goldenBytes = requireGoldenBytes(GOLDEN_VAULT_FILE)
+        val goldenBytes = buildGoldenVaultBytes()
         assertMatchesGolden("vault-corpus.tsv", computeVaultRows(tmp.newFolder("vault"), goldenBytes))
     }
 }
