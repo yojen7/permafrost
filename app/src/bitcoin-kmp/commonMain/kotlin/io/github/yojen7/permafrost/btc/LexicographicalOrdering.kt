@@ -1,17 +1,14 @@
 // Copyright 2020 ACINQ SAS
 // SPDX-License-Identifier: Apache-2.0
-// Modified for Permafrost: moved to io.github.yojen7.permafrost.btc; see ABSORBED.md
+// Modified for Permafrost: pruned to the key ordering and moved to io.github.yojen7.permafrost.btc; see ABSORBED.md
 
 package io.github.yojen7.permafrost.btc
 
 import kotlin.jvm.JvmStatic
 
-/**
- * Lexicographical Ordering of Transaction Inputs and Outputs.
- * See https://github.com/bitcoin/bips/blob/master/bip-0069.mediawiki
- */
+/** Unsigned byte-wise order of keys. It sets the order of the key entries in a PSBT the app writes. */
 public object LexicographicalOrdering {
-    private fun isLessThanInternal(a: ByteArray, b: ByteArray): Boolean {
+    private fun isLessThan(a: ByteArray, b: ByteArray): Boolean {
         val len = minOf(a.size, b.size)
         for (i in 0 until len) {
             val ai = a[i].toInt() and 0xff
@@ -22,51 +19,8 @@ public object LexicographicalOrdering {
     }
 
     @JvmStatic
-    public fun isLessThan(a: ByteArray, b: ByteArray): Boolean = isLessThanInternal(a, b)
+    public fun compare(a: PublicKey, b: PublicKey): Int = if (a == b) 0 else if (isLessThan(a.value.toByteArray(), b.value.toByteArray())) -1 else 1
 
     @JvmStatic
-    public fun isLessThan(a: ByteVector, b: ByteVector): Boolean = isLessThan(a.toByteArray(), b.toByteArray())
-
-    @JvmStatic
-    public fun isLessThan(a: ByteVector32, b: ByteVector32): Boolean = isLessThan(a.toByteArray(), b.toByteArray())
-
-    @JvmStatic
-    public fun isLessThan(a: OutPoint, b: OutPoint): Boolean {
-        return if (a.txid == b.txid) a.index < b.index else isLessThan(a.txid.value, b.txid.value)
-    }
-
-    @JvmStatic
-    public fun compare(a: OutPoint, b: OutPoint): Int = if (a == b) 0 else if (isLessThan(a, b)) -1 else 1
-
-    @JvmStatic
-    public fun isLessThan(a: TxIn, b: TxIn): Boolean = isLessThan(a.outPoint, b.outPoint)
-
-    @JvmStatic
-    public fun compare(a: TxIn, b: TxIn): Int = if (a == b) 0 else if (isLessThan(a, b)) -1 else 1
-
-    @JvmStatic
-    public fun isLessThan(a: TxOut, b: TxOut): Boolean {
-        return if (a.amount == b.amount) isLessThan(a.publicKeyScript, b.publicKeyScript) else (a.amount < b.amount)
-    }
-
-    @JvmStatic
-    public fun compare(a: TxOut, b: TxOut): Int = if (a == b) 0 else if (isLessThan(a, b)) -1 else 1
-
-    @JvmStatic
-    public fun isLessThan(a: PublicKey, b: PublicKey): Boolean = isLessThan(a.value, b.value)
-
-    @JvmStatic
-    public fun isLessThan(a: XonlyPublicKey, b: XonlyPublicKey): Boolean = isLessThan(a.value, b.value)
-
-    @JvmStatic
-    public fun compare(a: PublicKey, b: PublicKey): Int = if (a == b) 0 else if (isLessThan(a, b)) -1 else 1
-
-    @JvmStatic
-    public fun compare(a: XonlyPublicKey, b: XonlyPublicKey): Int = if (a == b) 0 else if (isLessThan(a, b)) -1 else 1
-
-    @JvmStatic
-    public fun sort(tx: Transaction): Transaction = tx.copy(
-        txIn = tx.txIn.sortedWith { a, b -> compare(a, b) },
-        txOut = tx.txOut.sortedWith { a, b -> compare(a, b) }
-    )
+    public fun compare(a: XonlyPublicKey, b: XonlyPublicKey): Int = if (a == b) 0 else if (isLessThan(a.value.toByteArray(), b.value.toByteArray())) -1 else 1
 }
