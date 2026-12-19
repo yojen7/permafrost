@@ -6,11 +6,17 @@ package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
-import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertFails
 
 class Bech32TestsCommon {
+    /** The encoder of five-bit values, which only this round trip uses: the app encodes addresses only. */
+    private fun encode(hrp: String, int5s: Array<Int5>, encoding: Bech32.Encoding): String {
+        require(hrp.lowercase() == hrp || hrp.uppercase() == hrp) { "mixed case strings are not valid bech32 prefixes" }
+        val checksum = Bech32.checksum(hrp, int5s, encoding)
+        return hrp + "1" + (int5s + checksum).map { i -> Bech32.alphabet[i.toInt()] }.toCharArray().concatToString()
+    }
+
     @Test
     fun `valid checksums`() {
         val inputs = listOf(
@@ -33,12 +39,7 @@ class Bech32TestsCommon {
         )
         inputs.forEach {
             val (hrp1, data1, encoding1) = Bech32.decode(it)
-            val (hrp2, data2, encoding2) = Bech32.decode(it.dropLast(6), noChecksum = true)
-            assertEquals(hrp1, hrp2)
-            assertContentEquals(data1, data2)
-            assertEquals(encoding2, Bech32.Encoding.Beck32WithoutChecksum)
-            assertEquals(it.lowercase(), Bech32.encode(hrp1, data1, encoding1))
-            assertEquals(it.lowercase().dropLast(6), Bech32.encode(hrp2, data2, encoding2))
+            assertEquals(it.lowercase(), encode(hrp1, data1, encoding1))
         }
     }
 
@@ -155,24 +156,5 @@ class Bech32TestsCommon {
             Bech32.decode(encoded)
         }
         assertEquals("invalid character", error.message)
-    }
-
-    @Test
-    fun `encode and decode arbitrary data`() {
-        val bin = listOf(
-            Hex.decode("00"),
-            Hex.decode("ff"),
-            Hex.decode("0102030405"),
-            Hex.decode("01ff02a12abc"),
-            Hex.decode("20000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433"),
-            Hex.decode("28751e76e8199196d454941c45d1b3a323f1433bd6751e76e8199196d454941c45d1b3a323f1433bd6")
-        )
-        bin.forEach {
-            val encoded = Bech32.encodeBytes("hrp", it, Bech32.Encoding.Beck32WithoutChecksum)
-            val (hrp, decoded, encoding) = Bech32.decodeBytes(encoded, noChecksum = true)
-            assertEquals("hrp", hrp)
-            assertEquals(Bech32.Encoding.Beck32WithoutChecksum, encoding)
-            assertContentEquals(it, decoded)
-        }
     }
 }

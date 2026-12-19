@@ -4,21 +4,23 @@
 // Changed for Permafrost: bitcoin-kmp's types; single-sig P2WPKH receive and change branches only;
 // no reason given for a mismatch; the path check is [addressPath], unhardened indices only.
 
-package io.github.yojen7.permafrost.domain.bitcoin.carried
+package io.github.yojen7.permafrost.signer.internal
 
+import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.byteVector
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 
-data class SingleSigAccount(
+internal data class SingleSigAccount(
     val masterFingerprint: Long,
     val accountPath: KeyPath,
     val accountKey: DeterministicWallet.ExtendedPublicKey,
 )
 
-sealed interface OutputOwnership {
+internal sealed interface OutputOwnership {
     data class Ours(val branch: Long, val index: Long) : OutputOwnership {
         val isChange: Boolean get() = branch == 1L
     }
@@ -36,7 +38,7 @@ sealed interface OutputOwnership {
  * ([addressPath]), the account xpub derives its key there, and the output's script is that key's
  * P2WPKH script, byte for byte.
  */
-fun Psbt.verifyOutput(outputIndex: Int, account: SingleSigAccount): OutputOwnership {
+internal fun Psbt.verifyOutput(outputIndex: Int, account: SingleSigAccount): OutputOwnership {
     val output = outputs.getOrNull(outputIndex) ?: return OutputOwnership.Mismatch
     val script = global.tx.txOut[outputIndex].publicKeyScript
     val claims = output.derivationPaths.filterValues { it.masterKeyFingerprint == account.masterFingerprint }
@@ -44,12 +46,15 @@ fun Psbt.verifyOutput(outputIndex: Int, account: SingleSigAccount): OutputOwners
     for ((claimedKey, derivation) in claims) {
         val (branch, index) = addressPath(derivation.keyPath.path, account.accountPath.path) ?: continue
         val derived = runCatching { account.accountKey.derivePublicKey(listOf(branch, index)).publicKey }.getOrNull() ?: continue
-        if (derived == claimedKey && Script.write(Script.pay2wpkh(derived)).byteVector() == script) {
+        if (derived == claimedKey && p2wpkhScript(derived) == script) {
             return OutputOwnership.Ours(branch, index)
         }
     }
     return OutputOwnership.Mismatch
 }
+
+/** The scriptPubKey the wallet makes for [key]: P2WPKH. */
+internal fun p2wpkhScript(key: PublicKey): ByteVector = Script.write(Script.pay2wpkh(key)).byteVector()
 
 /**
  * `(branch, index)` when [path] is `prefix/branch/index` with branch 0 (receive) or 1 (change) and

@@ -7,8 +7,6 @@ package io.github.yojen7.permafrost.btc
 import io.github.yojen7.permafrost.btc.utils.Either
 import kotlin.jvm.JvmStatic
 
-public const val MaxBlockSize: Int = 1000000
-
 public fun <T> List<T>.updated(i: Int, t: T): List<T> = toMutableList().apply { this[i] = t }
 
 public sealed class BitcoinError {

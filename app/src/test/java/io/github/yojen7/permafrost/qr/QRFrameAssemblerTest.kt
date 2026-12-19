@@ -73,7 +73,6 @@ class QRFrameAssemblerTest {
         val ur = (assembler.receive(encoded) as FrameResult.Complete).payload.asUr()
         assertEquals("bytes", ur.ur.type)
         assertArrayEquals(byteArrayOf(1, 2, 3), ur.ur.bytes())
-        assertFalse(ur.isMultipart)
     }
 
     @Test
@@ -92,7 +91,6 @@ class QRFrameAssemblerTest {
 
         assertEquals("crypto-psbt", ur.ur.type)
         assertArrayEquals(payload, ur.ur.bytes())
-        assertTrue(ur.isMultipart)
     }
 
     @Test

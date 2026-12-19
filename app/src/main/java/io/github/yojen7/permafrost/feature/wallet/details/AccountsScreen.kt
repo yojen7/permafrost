@@ -8,6 +8,7 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Toast
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
@@ -16,6 +17,7 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.domain.manager.AccountSwitch
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
@@ -123,7 +125,7 @@ class AccountsScreen(
         return row
     }
 
-    /** Makes [number] the account in use. One switch at a time; the rows wait for it. */
+    /** Makes [number] the account in use, or says it couldn't. One switch at a time; the rows wait for it. */
     private fun switchTo(number: Int) {
         val scope = scope ?: return
         val id = shown?.id ?: return
@@ -131,8 +133,13 @@ class AccountsScreen(
         switching = true
         show(shown)
         scope.launch {
-            wallet.switchActiveAccount(id, number)
+            val failure = when (wallet.switchActiveAccount(id, number)) {
+                AccountSwitch.SWITCHED -> null
+                AccountSwitch.UNCHANGED -> R.string.accounts_switch_failed
+                AccountSwitch.NOTHING_OPEN -> R.string.accounts_switch_closed
+            }
             switching = false
+            if (failure != null) Toast.makeText(rows.context, failure, Toast.LENGTH_LONG).show()
             show(wallet.wallets.value.find { it.id == id })
         }
     }

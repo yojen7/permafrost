@@ -23,6 +23,7 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.signerCheckVectors
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.decodeWithIntPrefix
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
@@ -50,6 +51,7 @@ import io.github.yojen7.permafrost.feature.transaction.components.formatFeeRate
 import io.github.yojen7.permafrost.feature.transaction.components.formatVirtualSize
 import io.github.yojen7.permafrost.feature.transaction.components.isSelfSend
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
+import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.feature.transaction.components.text
 import io.github.yojen7.permafrost.feature.transaction.components.unverifiedFeeNote
@@ -92,7 +94,7 @@ class EquivalenceCorpusParsingReviewTest {
     private fun withMismatchedGlobalXpub(baseBytes: ByteArray, master: DeterministicWallet.ExtendedPrivateKey): ByteArray {
         val acc = master.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
         val (prefix, payload) = Base58Check.decodeWithIntPrefix(acc.encode(DeterministicWallet.tpub))
-        val fpBytes = unhex(BitcoinUtils.computeFingerprintHex(master.publicKey))
+        val fpBytes = unhex(BitcoinUtils.computeFingerprintHex(master))
         val hardened = 0x80000000L
         val path = listOf(48 + hardened, 1 + hardened, hardened, 2 + hardened)
         val key = byteArrayOf(0x01) + ByteBuffer.allocate(4).putInt(prefix).array() + payload
@@ -186,7 +188,7 @@ class EquivalenceCorpusParsingReviewTest {
             val bip322MsgBytes = run {
                 val recvKey = k1Master.derivePrivateKey(KeyPath("m/84'/0'/0'/0/0")).publicKey
                 val toSpend = Bip322Fixture.toSpend(Script.write(Script.pay2wpkh(recvKey)).byteVector(), "Hello World")
-                val fp = BitcoinUtils.computeFingerprintLong(k1Master.publicKey)
+                val fp = k1Master.fingerprint()
                 val inp = Input.WitnessInput.PartiallySignedWitnessInput(
                     toSpend.txOut[0], null, 1, emptyMap(),
                     mapOf(recvKey to KeyPathWithMaster(fp, KeyPath("m/84'/0'/0'/0/0"))),
@@ -242,6 +244,9 @@ class EquivalenceCorpusParsingReviewTest {
         val outRows = details.outputs.zip(ownership) { o, own -> OutputWithType.of(o, own) }
         val sending = sendingTotal(details, outRows)
         val selfSend = isSelfSend(details, sending)
+        val summary = reviewSummary(details, outRows)
+        assertEquals(id, sending, summary.sending)
+        assertEquals(id, selfSend, summary.selfSend)
         val unverified = unverifiedFeeNote(details) ?: "NONE"
         val lockText = lockTimeText(details.lockTime) ?: "NONE"
         val warnings = feeWarnings(details, sending)
@@ -272,6 +277,9 @@ class EquivalenceCorpusParsingReviewTest {
             "note=${escape(unverified)}",
             "warnSats=${escape(warningsSats)}",
             "warnBtc=${escape(warningsBtc)}",
+            "total=${summary.total ?: "NONE"}:${summary.totalLabel}",
+            "feeLabel=${summary.feeLabel}:verified=${summary.feeVerified}",
+            "badges=" + summary.badges.joinToString(";") { it?.run { if (red) "!$text" else text } ?: "-" },
         ).joinToString("\t")
     }
 

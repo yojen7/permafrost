@@ -1,0 +1,9 @@
+package io.github.yojen7.permafrost.signer
+
+/**
+ * How many addresses of each branch, receive and change, the app knows: indices 0 to 1999.
+ * One bound for everything (`AddressIndexBound`): the gap scan that decides whether an output
+ * pays the wallet (`findScripts`) looks at these, the Addresses screen shows no
+ * more, and a transaction paying the wallet at a deeper index is refused.
+ */
+const val SINGLE_SIG_ADDRESS_GAP = 2000

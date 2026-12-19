@@ -6,7 +6,6 @@ import io.github.yojen7.permafrost.core.run.ReadState
 import io.github.yojen7.permafrost.core.run.State
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.data.model.WalletCreationResult
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.data.model.DerivationPaths
@@ -18,7 +17,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
-import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
@@ -28,6 +26,7 @@ import io.github.yojen7.permafrost.data.repository.WalletListStore
 import io.github.yojen7.permafrost.data.repository.WalletRepository
 import io.github.yojen7.permafrost.domain.manager.PassphraseManager
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
+import io.github.yojen7.permafrost.domain.manager.AccountSwitch
 import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import java.util.concurrent.ConcurrentHashMap
 
@@ -82,8 +81,11 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    /** Drop cached seeds before close can wait for a write. The listener clears any late store. */
-    fun emergencyWipe() {
+    /**
+     * Locks the app: the keys in memory go and the session closes. The vault on disk stays. Cached
+     * seeds are dropped before close can wait for a write; the listener clears any late store.
+     */
+    fun lock() {
         passphraseManager.clearAll()
         sessions.close()
     }
@@ -139,7 +141,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
             val loaded = result.second
             if (result.first && loaded != null && walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
                 activeWalletId = walletId
-                // Re-check in case emergencyWipe ran concurrently after loadWalletFull returned
+                // Re-check in case lock ran concurrently after loadWalletFull returned
                 if (walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
                     return true
                 }
@@ -169,7 +171,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     suspend fun removeAccountFromWallet(walletId: String, accountNumber: Int): Boolean =
         accountManager.removeAccount(walletId, accountNumber)
 
-    suspend fun switchActiveAccount(walletId: String, accountNumber: Int): Boolean =
+    suspend fun switchActiveAccount(walletId: String, accountNumber: Int): AccountSwitch =
         accountManager.switchAccount(
             walletId, accountNumber,
             onUnloadWallet = { unloadWallet(it) },
@@ -238,9 +240,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val isTestnet = isActiveWalletTestnet()
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
-        val scriptType = getScriptType(state.derivationPath)
+        DerivationPaths.requireNativeSegwit(state.derivationPath)
         return (0 until count).mapNotNull { i ->
-            bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, scriptType, isTestnet)
+            bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, isTestnet)
         }
     }
 
@@ -265,19 +267,17 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
-            keyEncodingService.getWalletDescriptor(
-                state.fingerprint, state.derivationPath, accountPublicKey,
-                getScriptType(state.derivationPath), isActiveWalletTestnet()
-            )
+            DerivationPaths.requireNativeSegwit(state.derivationPath)
+            keyEncodingService.getWalletDescriptor(state.fingerprint, state.derivationPath, accountPublicKey, isActiveWalletTestnet())
         }.getOrNull()
     }
 
-    /** The same descriptor as the export QR's text: a single-part UR ([ExportFormat.DEFAULT]), lower case. */
+    /** The same descriptor as the export QR's text: a single-part UR, lower case. */
     fun getExportUr(): String? {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
-            AccountExport.ur(ExportFormat.DEFAULT, state.fingerprint.toLong(16), accountPublicKey, isActiveWalletTestnet())
+            AccountExport.ur(state.fingerprint.toLong(16), accountPublicKey, isActiveWalletTestnet())
         }.getOrNull()
     }
 
@@ -340,6 +340,4 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     /** [entropy] and [passphrase] are only read. */
     fun fingerprint(entropy: ByteArray, passphrase: CharArray): String? =
         bitcoinService.fingerprint(entropy, passphrase)
-
-    private fun getScriptType(path: String): ScriptType = DerivationPaths.getScriptType(path)
 }

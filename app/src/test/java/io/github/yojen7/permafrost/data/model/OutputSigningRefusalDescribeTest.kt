@@ -6,8 +6,8 @@ import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
+import io.github.yojen7.permafrost.signer.internal.AddressCheckResult
+import io.github.yojen7.permafrost.signer.internal.OutputOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,14 +48,13 @@ class OutputSigningRefusalDescribeTest {
 
     @Test
     fun anOutputStopsSigningExactlyWhenTheReviewFlagsIt() {
-        val notFound = AddressCheckResult(false, null, null, null)
-        val found = AddressCheckResult(true, "m/84'/1'/0'/1/5", 5, true)
+        val found = AddressCheckResult(5, isChange = true)
         val proofs = listOf(
             null, OutputOwnership.External, OutputOwnership.Mismatch, OutputOwnership.Ours(1, 5), OutputOwnership.Ours(0, 3),
             OutputOwnership.Ours(1, 1_999), OutputOwnership.Ours(1, 2_000), OutputOwnership.Ours(0, 2_000),
         )
         for (proof in proofs) {
-            for (scan in listOf(notFound, found, null)) {
+            for (scan in listOf(found, null)) {
                 val ownership = PsbtOutputClassifier.ownership(proof) { scan }
                 val refusal = PsbtOutputClassifier.refusal(4, ownership)
                 when (ownership) {

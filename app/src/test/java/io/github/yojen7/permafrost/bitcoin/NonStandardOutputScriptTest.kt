@@ -1,12 +1,12 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
+import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.Bitcoin
@@ -25,13 +25,15 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
+import io.github.yojen7.permafrost.signer.internal.SingleSigAccount
+import io.github.yojen7.permafrost.signer.internal.p2wpkhScript
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.pay2sh
+import io.github.yojen7.permafrost.btc.pay2wsh
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -51,8 +53,8 @@ class NonStandardOutputScriptTest {
             ""
         )
     )
-    private val mainnet = BitcoinUtils.getChainHash(false)
-    private val addressService = AddressService()
+    private val mainnet = chainHash(false)
+    private val bitcoinService = BitcoinService()
 
     private fun accountKey(path: String) = master.derivePrivateKey(KeyPath(path)).extendedPublicKey
     private fun key(path: String, branch: Long, index: Long): PublicKey =
@@ -68,7 +70,7 @@ class NonStandardOutputScriptTest {
     private fun walletScript(path: String, template: Template, branch: Long = 1, index: Long = 0): ByteArray {
         val key = key(path, branch, index)
         return when (template) {
-            Template.P2WPKH -> addressService.createScriptPubKey(key, ScriptType.P2WPKH)!!.toByteArray()
+            Template.P2WPKH -> p2wpkhScript(key).toByteArray()
             Template.P2PKH -> Script.write(Script.pay2pkh(key))
             Template.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
         }
@@ -124,7 +126,7 @@ class NonStandardOutputScriptTest {
             val expected = when (template) {
                 Template.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
                 Template.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
-                Template.P2WPKH -> addressService.generateAddress(accountKey(path), 0, true, ScriptType.P2WPKH)!!.address
+                Template.P2WPKH -> bitcoinService.generateAddress(accountKey(path), 0, true)!!.address
             }
             assertEquals(path, expected, shown(walletScript(path, template)))
         }
@@ -140,7 +142,7 @@ class NonStandardOutputScriptTest {
         assertEquals("Non-standard script: 51024e73", shown(anchor))
         assertEquals(
             "Non-standard script: 51024e73",
-            PsbtUtils.extractAddressFromOutput(TxOut(Satoshi(1), anchor), BitcoinUtils.getChainHash(true))
+            PsbtUtils.extractAddressFromOutput(TxOut(Satoshi(1), anchor), chainHash(true))
         )
         // Nor is the same program with a wider push
         assertEquals("Non-standard script: 514c024e73", shown(widenPush(anchor, 1)))
@@ -169,7 +171,7 @@ class NonStandardOutputScriptTest {
     // ========== The review, as ScanPSBTViewModel builds it ==========
 
     private val accountPath = KeyPath("m/84'/0'/0'")
-    private val account = SingleSigAccount(BitcoinUtils.computeFingerprintLong(master.publicKey), accountPath, accountKey("m/84'/0'/0'"))
+    private val account = SingleSigAccount(master.fingerprint(), accountPath, accountKey("m/84'/0'/0'"))
     private val changeKey = key("m/84'/0'/0'", 1, 0)
     private val changeClaim = mapOf(changeKey to KeyPathWithMaster(account.masterFingerprint, accountPath.append(listOf(1L, 0L))))
     private val payment = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
@@ -194,7 +196,7 @@ class NonStandardOutputScriptTest {
     /** The review's rows and "Sending", as `Signer.review` and the view model work them out. */
     private fun review(psbt: Psbt): Pair<List<PsbtOutputOwnership>, Long?> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath, ScriptType.P2WPKH))!!
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
         val rows = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
         return ownership to sendingTotal(details, rows)
     }

@@ -228,7 +228,3 @@ public abstract class BtcSerializer<T> {
         }
     }
 }
-
-public interface BtcSerializable<T> {
-    public fun serializer(): BtcSerializer<T>
-}

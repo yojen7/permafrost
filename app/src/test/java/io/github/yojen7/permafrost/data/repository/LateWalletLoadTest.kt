@@ -56,13 +56,13 @@ class LateWalletLoadTest {
         override fun metadata(): WalletMetadata? = (if (open) stored.metadata else null).also {
             if (lockAfterList) {
                 lockAfterList = false
-                sessions.close() // MainActivity.onPause -> emergencyWipe, as the wallet loads
+                sessions.close() // MainActivity.onPause -> lock, as the wallet loads
             }
         }
         override fun entropy(): ByteArray? = (if (open) stored.entropy.copyOf() else null).also {
             if (lockAfterRead) {
                 lockAfterRead = false
-                sessions.close() // MainActivity.onPause -> emergencyWipe, as the wallet loads
+                sessions.close() // MainActivity.onPause -> lock, as the wallet loads
             }
         }
         override fun hasWallet() = open
@@ -166,7 +166,7 @@ class LateWalletLoadTest {
     }
 
     @Test
-    fun `emergencyWipe after loadWalletFull finishes but before openWallet resumes discards the load`() {
+    fun `a lock after loadWalletFull finishes but before openWallet resumes discards the load`() {
         val (_, wallet, _) = opened()
         val loop = TestLoop()
         var openedResult: Boolean? = null
@@ -180,8 +180,8 @@ class LateWalletLoadTest {
         while (loop.readyCount == 0 && System.nanoTime() < deadline) Thread.sleep(5)
         assertTrue("loadWalletFull finished and queued resumption", loop.readyCount > 0)
 
-        // SecureMemoryManager / onPause calls emergencyWipe before openWallet resumes on main
-        wallet.emergencyWipe()
+        // SecureMemoryManager / onPause calls lock before openWallet resumes on main
+        wallet.lock()
         loop.runUntilIdle()
 
         assertFalse("interrupted load must be discarded, not reported as open", openedResult!!)

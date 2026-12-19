@@ -2,13 +2,12 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.BlockHash
@@ -25,15 +24,13 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
+import io.github.yojen7.permafrost.signer.internal.SingleSigAccount
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,8 +50,8 @@ import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
  */
 class WitnessProgramOutputTest {
 
-    private val mainnet = BitcoinUtils.getChainHash(false)
-    private val testnet = BitcoinUtils.getChainHash(true)
+    private val mainnet = chainHash(false)
+    private val testnet = chainHash(true)
 
     private fun networkOf(address: String) = if (address.lowercase().startsWith("bc1")) mainnet else testnet
     private fun bytes(hex: String) = ByteVector(hex).toByteArray()
@@ -216,9 +213,8 @@ class WitnessProgramOutputTest {
     )
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath)
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private val account = SingleSigAccount(fingerprint, accountPath, accountKey.extendedPublicKey)
-    private val addressService = AddressService()
     private val payee = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
 
     private fun key(branch: Long, index: Long) = master.derivePrivateKey(accountPath.append(listOf(branch, index)))
@@ -257,7 +253,7 @@ class WitnessProgramOutputTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath),
     )
 
     private fun refusals(psbt: Psbt): List<OutputSigningRefusal> {
@@ -271,7 +267,7 @@ class WitnessProgramOutputTest {
     /** The review's rows and "Sending" for [psbt], as `Signer.review` and the view model work them out. */
     private fun review(psbt: Psbt): Pair<List<PsbtOutputOwnership>, Long?> {
         val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath, ScriptType.P2WPKH))!!
+        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
         val rows = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
         return ownership to sendingTotal(details, rows)
     }
@@ -288,7 +284,7 @@ class WitnessProgramOutputTest {
             assertEquals(label, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), ownership)
             assertEquals(label, 11_000L, sending)
             val address = OutputScripts.addressOf(ByteVector(script), mainnet) ?: continue
-            assertNotEquals(label, true, addressService.checkAddressBelongsToWallet(address, account.accountKey, ScriptType.P2WPKH, scanRange = 20)?.belongs)
+            assertNull(label, checkAddressBelongsToWallet(address, account.accountKey, scanRange = 20))
         }
     }
 }

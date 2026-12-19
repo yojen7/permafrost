@@ -1,10 +1,11 @@
 package io.github.yojen7.permafrost.feature.transaction.components
 
+import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.signer.internal.TransactionValidity
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.moneyTotal
+import io.github.yojen7.permafrost.signer.formatSats
 import io.github.yojen7.permafrost.btc.Satoshi
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -19,12 +20,12 @@ private const val SATS_PER_BTC = 100_000_000L
 
 /**
  * An amount as the review shows it, in English (US) whatever the phone's region: in sats with a
- * comma between thousands ("1,234,567 sats", "1 sat": [BitcoinUtils.formatSats]), or in BTC with a
+ * comma between thousands ("1,234,567 sats", "1 sat": [formatSats]), or in BTC with a
  * point before up to eight decimals and no trailing zeros ("0.0012 BTC"). BTC is worked out in
  * whole numbers, so no amount is rounded.
  */
 fun formatAmount(satoshis: Long, showInSats: Boolean): String =
-    if (showInSats) BitcoinUtils.formatSats(satoshis) else "${formatBtc(satoshis)} BTC"
+    if (showInSats) formatSats(satoshis) else "${formatBtc(satoshis)} BTC"
 
 /** [satoshis] in BTC, as [formatAmount] writes it, without the unit. */
 private fun formatBtc(satoshis: Long): String {
@@ -98,7 +99,7 @@ data class OutputWithType(
  * an impossible transaction look normal.
  */
 internal fun sendingTotal(details: PsbtDetails, outputs: List<OutputWithType>): Long? =
-    TransactionValidity.moneyTotal(outputs.filter { !it.isOurAddress }.map { it.output.value })
+    moneyTotal(outputs.filter { !it.isOurAddress }.map { it.output.value })
         ?.takeIf { details.amountsInRange }
 
 /**
@@ -125,6 +126,73 @@ internal fun unverifiedFeeNote(details: PsbtDetails): String? = when {
         "The amounts add up to more than 21 million BTC, so this transaction can never be valid."
     details.fee == null -> "An input does not state its amount, so the fee cannot be worked out."
     else -> "Previous transactions missing; correct only if you sign these inputs once."
+}
+
+/**
+ * What the review's summary card and output badges say, as values: the view only formats them.
+ *
+ * @property sending see [sendingTotal]; null is shown as out of range
+ * @property feeVerified false for a fee that is only what the PSBT declares, or unknown: shown in red
+ * @property feeWarnings a fee over 10% of what is sent, or over 1,000 sats/vB: said in red, Sign still offered
+ * @property total [sending] and the fee when it is known; null is shown as out of range
+ * @property badges one per output, in order; null for an output that gets none
+ */
+internal class ReviewSummary(
+    val sending: Long?,
+    val feeLabel: FeeLabel,
+    val feeVerified: Boolean,
+    val feeWarnings: List<FeeWarning>,
+    val feeNote: String?,
+    val totalLabel: TotalLabel,
+    val total: Long?,
+    val selfSend: Boolean,
+    val badges: List<Badge?>,
+) {
+    enum class FeeLabel(val text: Int) {
+        FEE(R.string.review_fee),
+        UNVERIFIED(R.string.review_fee_unverified),
+    }
+
+    enum class TotalLabel(val text: Int) {
+        TOTAL(R.string.review_total),
+        WITHOUT_FEE(R.string.review_total_without_fee),
+        UNVERIFIED(R.string.review_total_unverified),
+    }
+
+    class Badge(val text: String, val red: Boolean)
+}
+
+internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>): ReviewSummary {
+    val sending = sendingTotal(details, outputs)
+    val fee = details.fee
+    val feeVerified = fee != null && details.feeVerified
+    return ReviewSummary(
+        sending = sending,
+        feeLabel = if (feeVerified || fee == null) ReviewSummary.FeeLabel.FEE else ReviewSummary.FeeLabel.UNVERIFIED,
+        feeVerified = feeVerified,
+        feeWarnings = feeWarnings(details, sending),
+        feeNote = unverifiedFeeNote(details),
+        totalLabel = when {
+            feeVerified -> ReviewSummary.TotalLabel.TOTAL
+            fee == null -> ReviewSummary.TotalLabel.WITHOUT_FEE
+            else -> ReviewSummary.TotalLabel.UNVERIFIED
+        },
+        // Both terms are within 21 million BTC, so the sum cannot overflow
+        total = sending?.let { it + (fee ?: 0) },
+        // Not for an unverified fee, which is what to check, nor a fee of 0 (see isSelfSend)
+        selfSend = isSelfSend(details, sending),
+        badges = outputs.map { output ->
+            val text = when {
+                output.claimMismatch -> "NOT YOURS"
+                output.untrackedIndex -> output.addressLabel ?: "UNTRACKED"
+                // "CHANGE #57", "RECEIVE #3": the address of this wallet it pays
+                output.isChangeAddress == true -> output.addressLabel ?: "CHANGE"
+                output.isOurAddress -> output.addressLabel ?: "RECEIVE"
+                else -> null
+            }
+            text?.let { ReviewSummary.Badge(it, red = output.claimMismatch || output.untrackedIndex) }
+        },
+    )
 }
 
 /** From this value on, a transaction's lock time is a Unix time in seconds; below it, a block height. */
@@ -193,7 +261,7 @@ internal fun feeWarnings(details: PsbtDetails, sending: Long?): List<FeeWarning>
     val maxMoney = Satoshi.MAX_MONEY.sat
     if (fee !in 1..maxMoney || sending == null || sending !in 0..maxMoney) return emptyList()
     val ofOutputs = sending == 0L
-    val base = if (ofOutputs) TransactionValidity.moneyTotal(details.outputs.map { it.value }) else sending
+    val base = if (ofOutputs) moneyTotal(details.outputs.map { it.value }) else sending
     val virtualSize = details.virtualSize
     return buildList {
         if (base != null && fee * 100 > base * FEE_SHARE_LIMIT_PERCENT) add(FeeWarning.Share(fee, base, ofOutputs))

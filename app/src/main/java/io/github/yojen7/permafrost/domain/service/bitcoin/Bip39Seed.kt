@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.domain.service.bitcoin
 
-import io.github.yojen7.permafrost.signer.internal.pbkdf2Hmac
+import io.github.yojen7.permafrost.core.crypto.pbkdf2Hmac
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import java.security.MessageDigest
 

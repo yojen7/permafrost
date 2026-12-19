@@ -1,7 +1,10 @@
 package io.github.yojen7.permafrost.signer
 
-import io.github.yojen7.permafrost.domain.service.util.WalletConstants
+import io.github.yojen7.permafrost.btc.Block
+import io.github.yojen7.permafrost.btc.BlockHash
+import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
+import java.util.Locale
 
 data class PsbtDetails(
     val inputs: List<PsbtInput>,
@@ -11,7 +14,7 @@ data class PsbtDetails(
     // inputs, not all taproot, one without its previous transaction. [fee] is then only declared.
     val feeVerified: Boolean,
     // False when the outputs, or the inputs' declared amounts, add up to more than 21 million BTC
-    // (see TransactionValidity.moneyTotal): the transaction can never be valid, and [fee] is null.
+    // (see [moneyTotal]): the transaction can never be valid, and [fee] is null.
     val amountsInRange: Boolean = true,
     // In vBytes; null when an input isn't native segwit and so can't be sized (PsbtSizeCalculator),
     // in which case signing is refused, not guessed
@@ -87,8 +90,8 @@ private fun numberedLabel(noun: String, indices: List<Int>): String {
 }
 
 private val BEYOND_THE_BOUND =
-    "Permafrost shows and checks only the first ${WalletConstants.SINGLE_SIG_ADDRESS_GAP} addresses of each " +
-        "branch (#0 to #${WalletConstants.SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
+    "Permafrost shows and checks only the first ${SINGLE_SIG_ADDRESS_GAP} addresses of each " +
+        "branch (#0 to #${SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
         "far for these coins, so it refused."
 
 private const val ONLY_FIVE_ADDRESS_TYPES =
@@ -391,4 +394,31 @@ sealed class InputSigningRefusal {
             else -> Other(inputIndex, failure.toString())
         }
     }
+}
+
+/**
+ * [satoshis] as Permafrost writes an amount in sats, in English (US) whatever the phone's
+ * region: with a comma between thousands, "1,234,567 sats", and "1 sat" for one.
+ */
+fun formatSats(satoshis: Long): String =
+    if (satoshis == 1L) "1 sat" else String.format(Locale.US, "%,d sats", satoshis)
+
+/** The genesis block of the chain a wallet is on, which names it: mainnet, or testnet4. */
+fun chainHash(isTestnet: Boolean): BlockHash =
+    if (isTestnet) Block.Testnet4GenesisBlock.hash else Block.LivenetGenesisBlock.hash
+
+/**
+ * Null when the sum, or an amount, is outside 0 to 21 million BTC, the range consensus allows.
+ * Checked term by term so it can't overflow: `sumOf` would wrap, and about 4,400 outputs of 21
+ * million BTC each would add up to a negative total that passes the comparison with the inputs.
+ */
+fun moneyTotal(amounts: List<Long>): Long? {
+    val maxMoney = Satoshi.MAX_MONEY.sat
+    var total = 0L
+    for (amount in amounts) {
+        if (amount !in 0..maxMoney) return null
+        total += amount  // Both terms are at most maxMoney
+        if (total > maxMoney) return null
+    }
+    return total
 }

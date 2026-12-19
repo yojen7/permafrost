@@ -1,13 +1,11 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.domain.service.bitcoin.KeyEncodingService
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.btc.Descriptor
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.MnemonicCode
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,7 +22,7 @@ class KeyEncodingServiceDescriptorTest {
         ""
     )
     private val master = DeterministicWallet.generate(seed)
-    private val fingerprint = Descriptors.formatFingerprint(BitcoinUtils.computeFingerprintLong(master.publicKey))
+    private val fingerprint = Descriptors.formatFingerprint(master.fingerprint())
     private val service = KeyEncodingService()
 
     @Test
@@ -34,7 +32,7 @@ class KeyEncodingServiceDescriptorTest {
         val account = master.derivePrivateKey(KeyPath("m/84'/0'/0'"))
         val xpub = account.extendedPublicKey.encode(DeterministicWallet.xpub)
 
-        val descriptor = service.getWalletDescriptor(fingerprint, "m/84'/0'/0'", account.extendedPublicKey, ScriptType.P2WPKH)
+        val descriptor = service.getWalletDescriptor(fingerprint, "m/84'/0'/0'", account.extendedPublicKey)
 
         val body = "wpkh([$fingerprint/84h/0h/0h]$xpub/<0;1>/*)"
         assertEquals("73c5da0a", fingerprint)
@@ -43,20 +41,16 @@ class KeyEncodingServiceDescriptorTest {
 
     @Test
     fun singleSigDescriptorsCarryTheAccountPublicKey() {
-        val accountPaths = mapOf(
-            ScriptType.P2WPKH to "m/84'/1'/0'",
-        )
-        for ((scriptType, path) in accountPaths) {
-            val account = master.derivePrivateKey(KeyPath(path))
-            val tpub = account.extendedPublicKey.encode(DeterministicWallet.tpub)
+        val path = "m/84'/1'/0'"
+        val account = master.derivePrivateKey(KeyPath(path))
+        val tpub = account.extendedPublicKey.encode(DeterministicWallet.tpub)
 
-            val pubDesc = service.getWalletDescriptor(fingerprint, path, account.extendedPublicKey, scriptType, isTestnet = true)
+        val pubDesc = service.getWalletDescriptor(fingerprint, path, account.extendedPublicKey, isTestnet = true)
 
-            val body = pubDesc.substringBeforeLast('#')
-            assertTrue("$scriptType: descriptor should carry the tpub", body.contains(tpub))
-            assertFalse("$scriptType: descriptor carries no private key", body.contains("prv"))
-            assertEquals("$scriptType: checksum", Descriptor.checksum(body), pubDesc.substringAfterLast('#'))
-        }
+        val body = pubDesc.substringBeforeLast('#')
+        assertTrue("descriptor should carry the tpub", body.contains(tpub))
+        assertFalse("descriptor carries no private key", body.contains("prv"))
+        assertEquals("checksum", Descriptor.checksum(body), pubDesc.substringAfterLast('#'))
     }
 
     @Test

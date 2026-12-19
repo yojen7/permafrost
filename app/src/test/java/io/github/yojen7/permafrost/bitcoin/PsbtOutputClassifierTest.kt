@@ -1,11 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
+import io.github.yojen7.permafrost.signer.internal.AddressCheckResult
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -16,7 +14,7 @@ import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
+import io.github.yojen7.permafrost.signer.internal.OutputOwnership
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
@@ -38,8 +36,8 @@ import org.junit.Test
  */
 class PsbtOutputClassifierTest {
 
-    private val notFound = AddressCheckResult(false, null, null, null)
-    private fun found(isChange: Boolean) = AddressCheckResult(true, "m/84'/0'/0'/${if (isChange) 1 else 0}/3", 3, isChange)
+    private val notFound: AddressCheckResult? = null
+    private fun found(isChange: Boolean) = AddressCheckResult(3, isChange)
 
     /** An output script; the decision table never looks into it. */
     private fun script(n: Int) = ByteVector(byteArrayOf(0x00, 0x14) + ByteArray(20) { n.toByte() })
@@ -136,10 +134,10 @@ class PsbtOutputClassifierTest {
             ""
         )
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
-    private val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+    private val scope = SingleSigSigningScope(accountPath)
     private fun ourKey(branch: Long, index: Long): PublicKey = accountKey.derivePublicKey(listOf(branch, index)).publicKey
     private val attackerKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
 

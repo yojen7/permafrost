@@ -7,7 +7,6 @@ import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.signer.internal.TransactionValidity
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -23,7 +22,6 @@ import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -52,7 +50,7 @@ class PsbtSignerTransactionValidityTest {
     )
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath)
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private val payee = Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey)
 
     private fun key(index: Int) = master.derivePrivateKey(accountPath.append(listOf(0L, index.toLong())))
@@ -78,7 +76,7 @@ class PsbtSignerTransactionValidityTest {
     }
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath),
     )
 
     private fun refusalsWithNothingSigned(result: Either<SigningRefusal, Psbt>): List<InputSigningRefusal> {
@@ -137,7 +135,7 @@ class PsbtSignerTransactionValidityTest {
 
     @Test
     fun theGateWipesEveryKeyItDerivedWhenALaterCheckRefuses() {
-        val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+        val scope = SingleSigSigningScope(accountPath)
         val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
         val refused = mapOf(
             // An output that is no address (check 6)
@@ -158,7 +156,7 @@ class PsbtSignerTransactionValidityTest {
 
     @Test
     fun theGateWipesEveryKeyItDerivedWhenALaterStepThrows() {
-        val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+        val scope = SingleSigSigningScope(accountPath)
         val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
         val signable = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1)), listOf(TxOut(Satoshi(150_000), payee)))
         val open = walletKey(master, false)

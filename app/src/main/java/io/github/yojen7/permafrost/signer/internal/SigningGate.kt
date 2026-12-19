@@ -6,10 +6,6 @@ import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
-import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.PrivateKey
@@ -81,7 +77,7 @@ internal object SigningGate {
                 is Either.Right -> derived.value
             }
 
-            val outputs = outputRefusals(psbt, account, scope)
+            val outputs = outputRefusals(psbt, account)
             if (outputs.isNotEmpty()) return Either.Left(SigningRefusal.ofOutputs(outputs))
 
             // No signature for a transaction that can never be valid; that is the reason to give,
@@ -107,7 +103,7 @@ internal object SigningGate {
         scope: SingleSigSigningScope,
         onKey: (PrivateKey) -> Unit,
     ): Either<SigningRefusal, Pair<List<PrivateKey>, SingleSigAccount>> {
-        val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+        val fingerprint = master.fingerprint()
         networkRefusal(psbt, fingerprint, isTestnet)?.let { return Either.Left(SigningRefusal(it)) }
 
         val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope, onKey) }
@@ -148,13 +144,13 @@ internal object SigningGate {
      * scanned, in one pass: for any other the scan can't change whether it is refused, as it places
      * outputs only below the address index bound.
      */
-    internal fun outputRefusals(psbt: Psbt, account: SingleSigAccount, scope: SingleSigSigningScope): List<OutputSigningRefusal> {
+    internal fun outputRefusals(psbt: Psbt, account: SingleSigAccount): List<OutputSigningRefusal> {
         // The transaction's outputs, the list the review walks, not the PSBT's output maps
         val scripts = psbt.global.tx.txOut.map { it.publicKeyScript }
         val notAddresses = scripts.mapIndexed { index, script -> OutputAddressRule.refusal(index, script) }
         val proofs = scripts.indices.map { psbt.verifyOutput(it, account) }
         val claimed = proofs.indices.filter { proofs[it] is OutputOwnership.Mismatch }.map { scripts[it] }.toSet()
-        val placed = if (claimed.isEmpty()) emptyMap() else scope.place(claimed, account)
+        val placed = if (claimed.isEmpty()) emptyMap() else findScripts(claimed, account.accountKey)
         return proofs.mapIndexedNotNull { index, proof ->
             notAddresses[index]
                 ?: PsbtOutputClassifier.refusal(index, PsbtOutputClassifier.ownership(proof) { placed[scripts[index]] })

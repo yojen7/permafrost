@@ -11,17 +11,6 @@ import kotlin.jvm.JvmStatic
 
 public object Pack {
     @JvmStatic
-    public fun int16BE(bs: ByteArray, off: Int = 0): Short {
-        require(bs.size - off >= Short.SIZE_BYTES)
-        var n: Int = bs[off].toInt() and 0xff shl 8
-        n = n or (bs[off + 1].toInt() and 0xff)
-        return n.toShort()
-    }
-
-    @JvmStatic
-    public fun int16BE(input: Input): Short = int16BE(input.readNBytes(Short.SIZE_BYTES) ?: throw IllegalArgumentException("not enough bytes to read from"))
-
-    @JvmStatic
     public fun int16LE(bs: ByteArray, off: Int = 0): Short {
         require(bs.size - off >= Short.SIZE_BYTES)
         var n: Int = bs[off].toInt() and 0xff
@@ -31,21 +20,6 @@ public object Pack {
 
     @JvmStatic
     public fun int16LE(input: Input): Short = int16LE(input.readNBytes(Short.SIZE_BYTES) ?: throw IllegalArgumentException("not enough bytes to read from"))
-
-    @JvmStatic
-    public fun writeInt16BE(n: Short, bs: ByteArray, off: Int = 0) {
-        require(bs.size - off >= Short.SIZE_BYTES)
-        bs[off] = (n.toInt() ushr 8).toByte()
-        bs[off + 1] = n.toByte()
-    }
-
-    @JvmStatic
-    public fun writeInt16BE(n: Short): ByteArray = ByteArray(Short.SIZE_BYTES).also { writeInt16BE(n, it) }
-
-    @JvmStatic
-    public fun writeInt16BE(n: Short, output: Output) {
-        output.write(writeInt16BE(n))
-    }
 
     @JvmStatic
     public fun writeInt16LE(n: Short, bs: ByteArray, off: Int = 0) {
@@ -123,17 +97,6 @@ public object Pack {
     }
 
     @JvmStatic
-    public fun int64BE(bs: ByteArray, off: Int = 0): Long {
-        require(bs.size - off >= Long.SIZE_BYTES)
-        val hi = int32BE(bs, off)
-        val lo = int32BE(bs, off + 4)
-        return (hi.toLong() and 0xffffffffL) shl 32 or (lo.toLong() and 0xffffffffL)
-    }
-
-    @JvmStatic
-    public fun int64BE(input: Input): Long = int64BE(input.readNBytes(Long.SIZE_BYTES) ?: throw IllegalArgumentException("not enough bytes to read from"))
-
-    @JvmStatic
     public fun int64LE(bs: ByteArray, off: Int = 0): Long {
         require(bs.size - off >= Long.SIZE_BYTES)
         val lo = int32LE(bs, off)
@@ -143,21 +106,6 @@ public object Pack {
 
     @JvmStatic
     public fun int64LE(input: Input): Long = int64LE(input.readNBytes(Long.SIZE_BYTES) ?: throw IllegalArgumentException("not enough bytes to read from"))
-
-    @JvmStatic
-    public fun writeInt64BE(n: Long, bs: ByteArray, off: Int = 0) {
-        require(bs.size - off >= Long.SIZE_BYTES)
-        writeInt32BE((n ushr 32).toInt(), bs, off)
-        writeInt32BE((n and 0xffffffffL).toInt(), bs, off + 4)
-    }
-
-    @JvmStatic
-    public fun writeInt64BE(n: Long): ByteArray = ByteArray(Long.SIZE_BYTES).also { writeInt64BE(n, it) }
-
-    @JvmStatic
-    public fun writeInt64BE(n: Long, output: Output) {
-        output.write(writeInt64BE(n))
-    }
 
     @JvmStatic
     public fun writeInt64LE(n: Long, bs: ByteArray, off: Int = 0) {

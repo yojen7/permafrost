@@ -5,7 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import io.github.yojen7.permafrost.R
-import io.github.yojen7.permafrost.core.qr.QRCodeUtils
+import io.github.yojen7.permafrost.core.qr.QRCodeGenerator
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
@@ -42,7 +42,7 @@ class AddressDetailScreen(
             above = R.dimen.space_1
         )
         scope = Scope(Dispatch.mainImmediate).also {
-            it.launch { qr.show(withContext(Dispatch.background) { QRCodeUtils.generateAddressQRCode(address.address) }) }
+            it.launch { qr.show(withContext(Dispatch.background) { QRCodeGenerator.generateAddressQRCode(address.address) }) }
         }
         return page(context, topBar(context, title, onBack), scrolling(column))
     }

@@ -4,7 +4,6 @@ import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -26,6 +25,9 @@ import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.createMultiSigMofN
+import io.github.yojen7.permafrost.btc.pay2sh
+import io.github.yojen7.permafrost.btc.pay2wsh
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,7 +58,7 @@ class OutputAddressRuleTest {
             ""
         )
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
 
     /** Someone else's key: not of this seed. */
     private val stranger: PublicKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
@@ -117,7 +119,7 @@ class OutputAddressRuleTest {
         fun shown(psbt: Psbt): List<String> =
             PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = isTestnet)!!.outputs.map { it.address }
 
-        val chainHash get() = BitcoinUtils.getChainHash(isTestnet)
+        val chainHash get() = io.github.yojen7.permafrost.signer.chainHash(isTestnet)
     }
 
     private val wallets = listOf(Wallet(isTestnet = false), Wallet(isTestnet = true))

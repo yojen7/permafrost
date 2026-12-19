@@ -1,7 +1,9 @@
 package io.github.yojen7.permafrost.signer
 
+import io.github.yojen7.permafrost.btc.DeterministicWallet.hardened
+import io.github.yojen7.permafrost.btc.DeterministicWallet.hardenedKeyIndex
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.data.model.DerivationPaths
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -24,11 +26,7 @@ object Signer {
      * [WALLET_CHECK_FAILED], never none. A key closed by the end refuses whatever the gate answered.
      */
     fun review(psbt: ByteArray, key: WalletKey): Review {
-        val parsed = try {
-            PsbtUtils.readPsbt(psbt)
-        } catch (_: Exception) {
-            null
-        }
+        val parsed = PsbtUtils.readPsbt(psbt)
         val details = parsed?.let { PsbtAnalyzer.getPsbtDetails(it, key.network == Network.TESTNET) }
             ?: return Review.Unreadable(SigningRefusal(CANNOT_REVIEW))
         // An account with no scope is the wallet's fault, not the PSBT's: nothing is checked
@@ -64,11 +62,29 @@ object Signer {
      */
     fun sign(psbt: ByteArray, key: WalletKey): Signed = PsbtSigner.signPsbt(psbt, key, scopeOf(key))
 
+    /**
+     * [psbt] as the review and the signing read it, for the scan to refuse early what they would
+     * not read; null when they would not.
+     */
+    fun read(psbt: ByteArray): Psbt? = PsbtUtils.readPsbt(psbt)
+
+    /** The version of a PSBT that [read] gives null for because it is not version 0, else null. */
+    fun unreadVersion(psbt: ByteArray): Long? = PsbtUtils.unreadVersion(psbt)
+
     private fun scopeOf(key: WalletKey) = scopeOf(key.accountPath)
 
-    /** Any account but a BIP-84 one throws [IllegalArgumentException]; it is never read as native segwit. */
-    internal fun scopeOf(accountPath: KeyPath) =
-        SingleSigSigningScope(accountPath, DerivationPaths.getScriptType(accountPath.toString()))
+    /**
+     * Any account but a BIP-84 one (`m/84'/0'/n'`, or `m/84'/1'/n'` on testnet) throws
+     * [IllegalArgumentException]; it is never read as native segwit.
+     */
+    internal fun scopeOf(accountPath: KeyPath): SingleSigSigningScope {
+        val path = accountPath.path
+        require(
+            path.size == 3 && path[0] == hardened(84) && (path[1] == hardened(0) || path[1] == hardened(1)) &&
+                path[2] in hardenedKeyIndex until 2 * hardenedKeyIndex
+        ) { "Permafrost has only BIP-84 native segwit accounts (m/84'/0'/n' or m/84'/1'/n')" }
+        return SingleSigSigningScope(accountPath)
+    }
 }
 
 sealed interface Review {

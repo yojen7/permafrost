@@ -8,7 +8,6 @@ import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.signer.internal.SilentPaymentFieldGate
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.Crypto
@@ -38,6 +37,9 @@ import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.XonlyPublicKey
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.createMultiSigMofN
+import io.github.yojen7.permafrost.btc.pay2sh
+import io.github.yojen7.permafrost.btc.pay2wsh
 import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,7 +66,7 @@ class SignWithinAccountTest {
     private val master = DeterministicWallet.generate(
         io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
 
     private fun key(path: String): PublicKey = master.derivePrivateKey(KeyPath(path)).publicKey
     private fun claim(path: String, pub: PublicKey = key(path)) = mapOf(pub to KeyPathWithMaster(fingerprint, KeyPath(path)))
@@ -413,9 +415,12 @@ class SignWithinAccountTest {
     fun noWalletOfAnotherAccountTypeHasASigningScope() {
         // Permafrost has only BIP-84 accounts: BIP-44, BIP-49, BIP-86 and BIP-352 are refused
         // before anything is signed, rather than read as native segwit
-        for (accountPath in listOf("m/44'/0'/0'", "m/49'/0'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "m/84'/2'/0'")) {
+        // nor is a path of another shape: an unhardened element, one too short or too long
+        val otherPurposes = listOf("m/44'/0'/0'", "m/49'/0'/0'", "m/86'/0'/0'", "m/352'/0'/0'", "m/84'/2'/0'")
+        val otherShapes = listOf("m/84/0'/0'", "m/84'/0'/0", "m/84'/0'", "m/84'/0'/0'/0")
+        for (accountPath in otherPurposes + otherShapes) {
             assertThrows(accountPath, IllegalArgumentException::class.java) { singleSigScope(accountPath) }
-            assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.getScriptType(accountPath) }
+            assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.requireNativeSegwit(accountPath) }
         }
     }
 

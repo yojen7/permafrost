@@ -14,18 +14,15 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.domain.service.util.WalletConstants
+import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
-import io.github.yojen7.permafrost.feature.transaction.components.feeWarnings
 import io.github.yojen7.permafrost.feature.transaction.components.formatAmount
 import io.github.yojen7.permafrost.feature.transaction.components.formatFeeRate
 import io.github.yojen7.permafrost.feature.transaction.components.formatVirtualSize
-import io.github.yojen7.permafrost.feature.transaction.components.isSelfSend
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
-import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
+import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.text
-import io.github.yojen7.permafrost.feature.transaction.components.unverifiedFeeNote
 import java.util.Locale
 
 /** The line under a NOT YOURS output saying what the badge means. */
@@ -33,7 +30,7 @@ private const val CLAIM_MISMATCH_NOTE = "The PSBT marks this output as yours, bu
 
 /** The line under an output that pays this wallet at an address index no wallet scans. */
 private const val UNTRACKED_INDEX_NOTE =
-    "Untracked: past the first ${WalletConstants.SINGLE_SIG_ADDRESS_GAP} addresses of its " +
+    "Untracked: past the first ${SINGLE_SIG_ADDRESS_GAP} addresses of its " +
         "branch, which Permafrost shows and checks. Your wallets may never find these coins."
 
 /**
@@ -105,61 +102,38 @@ class ReviewView(
         val outOfRange = string(R.string.review_out_of_range)
         val unknown = string(R.string.review_unknown)
 
-        // Sum of the outputs leaving this wallet (neither change nor a receive address of ours).
-        // Null when the amounts are out of range (see sendingTotal), and then shown as such
-        val sending = sendingTotal(details, outputs)
-        // Otherwise the fee is only what the PSBT declares, or unknown: shown in red
-        val feeVerified = details.fee != null && details.feeVerified
-        // A fee over 10% of what is sent, or over 1,000 sats/vB: said in red, Sign still offered
-        val warnings = feeWarnings(details, sending)
-        // The fee is part of the total only when it is known. Both terms are within 21 million
-        // BTC either way, so the sum cannot overflow
-        val total = sending?.let { it + (details.fee ?: 0) }
+        val summary = reviewSummary(details, outputs)
 
         // The summary first: the answer before the detail. The fee is always shown: one that is
         // only declared, or unknown, says so and why rather than disappearing, since it is what
         // exposes an absurd fee; one that crosses a limit says which, and by how much
         cards.card().apply {
-            row(string(R.string.review_sending), sending?.let(::sats) ?: outOfRange, redValue = sending == null)
+            row(string(R.string.review_sending), summary.sending?.let(::sats) ?: outOfRange, redValue = summary.sending == null)
             row(
-                string(if (feeVerified || details.fee == null) R.string.review_fee else R.string.review_fee_unverified),
+                string(summary.feeLabel.text),
                 details.fee?.let(::sats) ?: if (details.amountsInRange) unknown else outOfRange,
-                redLabel = !feeVerified,
-                redValue = !feeVerified || warnings.isNotEmpty(),
-                notes = warnings.map { it.text(showInSats = true) } + listOfNotNull(unverifiedFeeNote(details)),
+                redLabel = !summary.feeVerified,
+                redValue = !summary.feeVerified || summary.feeWarnings.isNotEmpty(),
+                notes = summary.feeWarnings.map { it.text(showInSats = true) } + listOfNotNull(summary.feeNote),
             )
             row(
-                string(
-                    when {
-                        feeVerified -> R.string.review_total
-                        details.fee == null -> R.string.review_total_without_fee
-                        else -> R.string.review_total_unverified
-                    }
-                ),
-                total?.let(::sats) ?: outOfRange,
-                underValue = total?.let { formatAmount(it, showInSats = false) },
-                // Not for an unverified fee, which is what to check, nor a fee of 0 (see isSelfSend)
-                hint = string(R.string.review_self_send).takeIf { isSelfSend(details, sending) },
+                string(summary.totalLabel.text),
+                summary.total?.let(::sats) ?: outOfRange,
+                underValue = summary.total?.let { formatAmount(it, showInSats = false) },
+                hint = string(R.string.review_self_send).takeIf { summary.selfSend },
             )
         }
 
         cards.heading(string(R.string.review_outputs, details.outputs.size))
         cards.card().apply {
-            outputs.forEach { output ->
+            outputs.zip(summary.badges) { output, badge ->
                 row(
                     output.output.address,
                     sats(output.output.value),
                     address = true,
                     dimmed = output.isOurAddress,
-                    badge = when {
-                        output.claimMismatch -> "NOT YOURS"
-                        output.untrackedIndex -> output.addressLabel ?: "UNTRACKED"
-                        // "CHANGE #57", "RECEIVE #3": the address of this wallet it pays
-                        output.isChangeAddress == true -> output.addressLabel ?: "CHANGE"
-                        output.isOurAddress -> output.addressLabel ?: "RECEIVE"
-                        else -> null
-                    },
-                    redBadge = output.claimMismatch || output.untrackedIndex,
+                    badge = badge?.text,
+                    redBadge = badge?.red == true,
                     notes = listOfNotNull(
                         CLAIM_MISMATCH_NOTE.takeIf { output.claimMismatch },
                         UNTRACKED_INDEX_NOTE.takeIf { output.untrackedIndex },
@@ -198,10 +172,10 @@ class ReviewView(
             )
             if (feeRate != null) {
                 row(
-                    string(if (feeVerified) R.string.review_fee_rate else R.string.review_fee_rate_unverified),
+                    string(if (summary.feeVerified) R.string.review_fee_rate else R.string.review_fee_rate_unverified),
                     feeRate,
-                    redLabel = !feeVerified,
-                    redValue = !feeVerified,
+                    redLabel = !summary.feeVerified,
+                    redValue = !summary.feeVerified,
                 )
             }
             row(

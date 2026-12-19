@@ -25,7 +25,6 @@ import io.github.yojen7.permafrost.core.storage.DeviceKey
 import io.github.yojen7.permafrost.core.storage.KeyLostException
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.storage.FakeDeviceKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -297,7 +296,7 @@ internal object EquivalenceCorpusSupport {
     fun mainnetTwoInputPsbt(): Psbt {
         val master = katMaster(KatKit.wallet("K1"))
         val accountPath = KeyPath("m/84'/0'/0'")
-        val fp = BitcoinUtils.computeFingerprintLong(master.publicKey)
+        val fp = master.fingerprint()
         val stranger = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey
         fun k(branch: Long, index: Long) = master.derivePrivateKey(accountPath.append(listOf(branch, index))).publicKey
         val prevTxs = listOf(0L, 1L).map { idx ->
@@ -342,7 +341,7 @@ internal object EquivalenceCorpusSupport {
     fun lockTimeSequencePsbt(): Psbt {
         val master = katMaster(KatKit.wallet("K1"))
         val accountPath = KeyPath("m/84'/1'/0'")
-        val fp = BitcoinUtils.computeFingerprintLong(master.publicKey)
+        val fp = master.fingerprint()
         val stranger = DeterministicWallet.generate(ByteArray(32) { 11 }).publicKey
         fun k(branch: Long, index: Long) = master.derivePrivateKey(accountPath.append(listOf(branch, index))).publicKey
         val prevTxs = listOf(0L, 1L).map { idx ->

@@ -10,7 +10,10 @@ import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.data.model.WalletState
+import io.github.yojen7.permafrost.data.repository.WalletListStore
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.domain.manager.AccountSwitch
+import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
@@ -208,15 +211,64 @@ class WalletSigningKeyTest {
     }
 
     @Test
+    fun anAccountThatDoesNotLoadIsNotLeftInUse() {
+        val session = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1))))
+        val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
+        val list = WalletListStore().apply { add(session.stored.metadata) }
+        val id = stored.metadata.id
+        // The account the vault names at each open; the first open, of the new account, fails
+        val opened = mutableListOf<Int>()
+
+        val switched = runBlocking {
+            WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) {
+                opened += session.stored.metadata.activeAccountNumber
+                opened.size > 1
+            }
+        }
+
+        assertEquals(AccountSwitch.UNCHANGED, switched)
+        assertEquals(listOf(1, 0), opened)
+        assertEquals(0, session.stored.metadata.activeAccountNumber)
+        assertEquals(0, list.find(id)!!.activeAccountNumber)
+    }
+
+    @Test
+    fun aSwitchThatCannotPutTheOldAccountBackSaysNothingIsOpen() {
+        val id = stored.metadata.id
+        fun switch(session: Session, closedFirst: Boolean = false, onOpenWallet: (Int) -> Boolean): AccountSwitch {
+            val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
+            if (closedFirst) session.close()
+            val list = WalletListStore().apply { add(session.stored.metadata) }
+            var opens = 0
+            return runBlocking {
+                WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) { onOpenWallet(++opens) }
+            }
+        }
+        fun session() = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1))))
+
+        // The vault takes no second write: the session ended while the new account was loading
+        val ended = session()
+        assertEquals(AccountSwitch.NOTHING_OPEN, switch(ended) { ended.close(); false })
+
+        // The old account is written back and then doesn't load either
+        val unloadable = session()
+        assertEquals(AccountSwitch.NOTHING_OPEN, switch(unloadable) { false })
+        assertEquals(0, unloadable.stored.metadata.activeAccountNumber)
+
+        // Nothing was written at all: the account in use is the one it was
+        assertEquals(AccountSwitch.UNCHANGED, switch(session(), closedFirst = true) { error("not opened") })
+    }
+
+    @Test
     fun anAccountSwitchedAwayAndBackClosesTheKey() {
         val wallet = opened(session = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1)))))
         val id = stored.metadata.id
         val reviewed = wallet.signingKey()
         assertNull(review(kat06, reviewed).refusal)
 
-        assertTrue(runBlocking { wallet.switchActiveAccount(id, 1) })
+        assertEquals(AccountSwitch.SWITCHED, runBlocking { wallet.switchActiveAccount(id, 1) })
         assertEquals(KeyPath("m/84'/1'/1'"), wallet.signingKey().accountPath)
-        assertTrue(runBlocking { wallet.switchActiveAccount(id, 0) })
+        assertEquals(AccountSwitch.SWITCHED, runBlocking { wallet.switchActiveAccount(id, 0) })
         assertFalse(reviewed.isOpen)
         assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
 

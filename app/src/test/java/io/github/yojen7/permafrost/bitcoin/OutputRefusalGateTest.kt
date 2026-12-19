@@ -1,8 +1,8 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
+import io.github.yojen7.permafrost.signer.internal.OutputOwnership
+import io.github.yojen7.permafrost.signer.internal.verifyOutput
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.PublicKey
@@ -11,6 +11,7 @@ import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.pay2sh
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

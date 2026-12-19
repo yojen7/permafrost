@@ -11,6 +11,6 @@ object UrTypes {
      */
     const val SIGNED_PSBT = "crypto-psbt"
 
-    /** An output descriptor as tagged keys, BCR-2020-010 (ExportFormat.CRYPTO_OUTPUT). */
+    /** An output descriptor as tagged keys, BCR-2020-010: the account export. */
     const val CRYPTO_OUTPUT = "crypto-output"
 }

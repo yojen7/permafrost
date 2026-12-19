@@ -6,7 +6,6 @@ import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.SigningGate
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
 import io.github.yojen7.permafrost.feature.transaction.components.unverifiedFeeNote
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -58,7 +57,7 @@ class ReviewFeeNoteTest {
     private val master = DeterministicWallet.generate(
         io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private val account = "m/84'/0'/0'"
     private fun key(path: String) = master.derivePrivateKey(KeyPath(path)).publicKey
 

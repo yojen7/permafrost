@@ -75,7 +75,7 @@ class KeyEncodingTestsCommon {
                         }
                         require(encoded.startsWith(prefix, ignoreCase = true))
                         val (_, tag, program) = Bech32.decodeWitnessAddress(encoded)
-                        assertEquals(Script.parse(hex), listOf(Script.fromSimpleValue(tag), OP_PUSHDATA(program)))
+                        assertEquals(Script.parse(hex), listOf(if (tag.toInt() == 0) OP_0 else ScriptEltMapping.code2elt.getValue(tag + 0x50), OP_PUSHDATA(program)))
                     }
                 }
             }

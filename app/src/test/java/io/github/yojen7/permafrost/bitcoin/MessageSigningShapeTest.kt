@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -24,7 +23,6 @@ import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.ScriptElt
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -52,7 +50,7 @@ class MessageSigningShapeTest {
     )
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath)
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private fun ours(branch: Long, index: Long): Pair<PublicKey, KeyPathWithMaster> {
         val path = accountPath.append(listOf(branch, index))
         return master.derivePrivateKey(path).publicKey to KeyPathWithMaster(fingerprint, path)
@@ -98,7 +96,7 @@ class MessageSigningShapeTest {
     private fun toSpend(text: String = message) = Bip322Fixture.toSpend(ByteVector(Script.write(Script.pay2wpkh(receiveKey.first))), text)
 
     private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH),
+        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath),
     )
 
     /** What bitcoin-kmp itself makes of input 0 of [psbt], signed with the wallet's receive key. */

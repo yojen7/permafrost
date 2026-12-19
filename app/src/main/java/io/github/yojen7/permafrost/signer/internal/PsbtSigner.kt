@@ -1,13 +1,11 @@
 package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SignPolicy
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector64
 import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash
-import io.github.yojen7.permafrost.btc.SigVersion
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
@@ -38,18 +36,18 @@ internal object PsbtSigner {
             when (val result = signParsedPsbt(parsed, walletKey, scope, signInput)) {
                 is Either.Left -> Signed.Refused(result.value)
                 is Either.Right -> {
+                    var signedBytes: ByteArray? = null
                     var released = false
                     try {
-                        val signedBytes = Psbt.write(result.value).toByteArray()
-                        try {
-                            closedRefusal(walletKey)?.let { return Signed.Refused(it) }
-                            Signed.Ok(signedBytes).also { released = true }
-                        } finally {
-                            if (!released) signedBytes.fill(0)
-                        }
+                        signedBytes = Psbt.write(result.value).toByteArray()
+                        closedRefusal(walletKey)?.let { return Signed.Refused(it) }
+                        Signed.Ok(signedBytes).also { released = true }
                     } finally {
                         // Signatures that are not released are zeroed, whatever stopped them
-                        if (!released) wipeSignatures(result.value.inputs.flatMap { input -> input.partialSigs.values })
+                        if (!released) {
+                            signedBytes?.fill(0)
+                            wipeSignatures(result.value.inputs.flatMap { input -> input.partialSigs.values })
+                        }
                     }
                 }
             }
@@ -143,7 +141,7 @@ internal object PsbtSigner {
         if (signature.isEmpty() || signature.last() != SigHash.SIGHASH_ALL.toByte()) return false
         val compact = Secp256k1.der2compact(signature.copyOfRange(0, signature.size - 1))
         val hash = unsigned.global.tx.hashForSigning(
-            index, Script.pay2pkh(publicKey), SigHash.SIGHASH_ALL, reviewed.amount, SigVersion.SIGVERSION_WITNESS_V0
+            index, Script.pay2pkh(publicKey), SigHash.SIGHASH_ALL, reviewed.amount
         )
         Crypto.verifySignature(hash, ByteVector64(compact), publicKey)
     }.getOrDefault(false)

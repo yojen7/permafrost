@@ -288,7 +288,7 @@ dependencies {
     // Bitcoin: no library is downloaded. ACINQ's bitcoin-kmp is compiled from src/bitcoin-kmp,
     // the wrapper it calls (io.github.yojen7.permafrost.secp256k1) from src/secp256k1/java, and the native code
     // from src/secp256k1 by CMake. The few vaultovich additions Permafrost uses are carried in
-    // domain/bitcoin/carried.
+    // domain/bitcoin/carried and, for the signing policy and output ownership, signer/internal.
     implementation(kotlin("stdlib"))
 
     // Testing

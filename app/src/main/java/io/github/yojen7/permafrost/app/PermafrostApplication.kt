@@ -24,6 +24,6 @@ class PermafrostApplication : Application() {
     override fun onTerminate() {
         super.onTerminate()
 
-        secureMemoryManager.performEmergencyWipe()
+        secureMemoryManager.lock()
     }
 }

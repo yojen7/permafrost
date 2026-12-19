@@ -5,7 +5,8 @@ import io.github.yojen7.permafrost.signer.PsbtInput
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.btc.psbt.*
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
+import io.github.yojen7.permafrost.signer.chainHash
+import io.github.yojen7.permafrost.signer.moneyTotal
 
 internal object PsbtAnalyzer {
 
@@ -23,14 +24,14 @@ internal object PsbtAnalyzer {
 
     internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
         return try {
-            val chainHash = BitcoinUtils.getChainHash(isTestnet)
+            val chain = chainHash(isTestnet)
             val tx = psbt.global.tx
 
             val inputs = tx.txIn.mapIndexed { index, txIn ->
                 val input = psbt.inputs.getOrNull(index)
                 PsbtInput(
                     address = input?.let { PsbtUtils.getInputScriptPubKey(it) }
-                        ?.let { PsbtUtils.describeScript(it, chainHash) } ?: "Unknown",
+                        ?.let { PsbtUtils.describeScript(it, chain) } ?: "Unknown",
                     prevTxHash = txIn.outPoint.txid.toString(),
                     prevTxIndex = txIn.outPoint.index.toInt(),
                     value = PsbtUtils.getInputValue(input)
@@ -39,15 +40,15 @@ internal object PsbtAnalyzer {
 
             val outputs = tx.txOut.map { txOut ->
                 PsbtOutput(
-                    address = PsbtUtils.extractAddressFromOutput(txOut, chainHash),
+                    address = PsbtUtils.extractAddressFromOutput(txOut, chain),
                     value = txOut.amount.toLong()
                 )
             }
 
             // Summed as the signer sums them, null past 21 million BTC, where `sumOf` would wrap to an
             // ordinary-looking total and fee
-            val totalInput = TransactionValidity.moneyTotal(inputs.map { it.value })
-            val totalOutput = TransactionValidity.moneyTotal(outputs.map { it.value })
+            val totalInput = moneyTotal(inputs.map { it.value })
+            val totalOutput = moneyTotal(outputs.map { it.value })
             // Null when an input declares no amount, which would count as 0; inputs that all declare 0
             // (a BIP-322 message PSBT) give a fee of 0, not an unknown one
             val declaresEveryAmount = psbt.inputs.all { it.witnessUtxo != null || it.nonWitnessUtxo != null }

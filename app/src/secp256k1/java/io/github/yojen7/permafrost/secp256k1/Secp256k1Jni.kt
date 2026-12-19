@@ -7,11 +7,10 @@
 package io.github.yojen7.permafrost.secp256k1
 
 public object Secp256k1Jni : Secp256k1 {
-    private fun unavailable(operation: String): Nothing =
-        throw Secp256k1Exception("Secp256k1.$operation is not available in Permafrost")
-
-    private fun moduleNotBuilt(module: String): Nothing =
-        throw Secp256k1Exception("libsecp256k1's $module module is not built into Permafrost")
+    // The only library loaded. If it can't be, the first use of [Secp256k1] throws UnsatisfiedLinkError.
+    init {
+        System.loadLibrary("secp256k1-jni")
+    }
 
     override fun verify(signature: ByteArray, message: ByteArray, pubkey: ByteArray): Boolean {
         require(signature.size == 64) { "signature must be 64 bytes" }
@@ -30,13 +29,6 @@ public object Secp256k1Jni : Secp256k1 {
         }
     }
 
-    override fun signatureNormalize(sig: ByteArray): Pair<ByteArray, Boolean> {
-        require(sig.size == 64) { "signature must be 64 bytes" }
-        val sigout = ByteArray(64)
-        val result = Secp256k1CFunctions.secp256k1_ecdsa_signature_normalize(Secp256k1Context.getContext(), sig, sigout)
-        return Pair(sigout, result == 1)
-    }
-
     override fun secKeyVerify(privkey: ByteArray): Boolean {
         if (privkey.size != 32) return false
         return Secp256k1CFunctions.secp256k1_ec_seckey_verify(Secp256k1Context.getContext(), privkey) == 1
@@ -52,33 +44,17 @@ public object Secp256k1Jni : Secp256k1 {
         return Secp256k1CFunctions.secp256k1_ec_pubkey_parse(Secp256k1Context.getContext(), pubkey)
     }
 
-    override fun privKeyNegate(privkey: ByteArray): ByteArray = unavailable("privKeyNegate")
-
     override fun privKeyTweakAdd(privkey: ByteArray, tweak: ByteArray): ByteArray {
         require(privkey.size == 32) { "private key must be 32 bytes" }
         require(tweak.size == 32) { "tweak must be 32 bytes" }
         return Secp256k1CFunctions.secp256k1_ec_seckey_tweak_add(Secp256k1Context.getContext(), privkey, tweak)
     }
 
-    override fun privKeyTweakMul(privkey: ByteArray, tweak: ByteArray): ByteArray = unavailable("privKeyTweakMul")
-
-    override fun pubKeyNegate(pubkey: ByteArray): ByteArray = unavailable("pubKeyNegate")
-
-    override fun pubKeyTweakAdd(pubkey: ByteArray, tweak: ByteArray): ByteArray = unavailable("pubKeyTweakAdd")
-
-    override fun pubKeyTweakMul(pubkey: ByteArray, tweak: ByteArray): ByteArray = unavailable("pubKeyTweakMul")
-
     override fun pubKeyCombine(pubkeys: Array<ByteArray>): ByteArray {
         require(pubkeys.isNotEmpty()) { "pubkeys must not be empty" }
         pubkeys.forEach { require(it.size == 33 || it.size == 65) { "public key must be 33 or 65 bytes" } }
         return Secp256k1CFunctions.secp256k1_ec_pubkey_combine(Secp256k1Context.getContext(), pubkeys)
     }
-
-    override fun ecdh(privkey: ByteArray, pubkey: ByteArray): ByteArray = moduleNotBuilt("ECDH")
-
-    override fun ecdhRaw(privkey: ByteArray, pubkey: ByteArray): ByteArray = moduleNotBuilt("ECDH")
-
-    override fun ecdsaRecover(sig: ByteArray, message: ByteArray, recid: Int): ByteArray = moduleNotBuilt("recovery")
 
     override fun compact2der(sig: ByteArray): ByteArray {
         require(sig.size == 64) { "signature must be 64 bytes" }
@@ -89,28 +65,4 @@ public object Secp256k1Jni : Secp256k1 {
         require(sig.size in 8..73) { "invalid DER signature size" }
         return Secp256k1CFunctions.secp256k1_der_to_compact(Secp256k1Context.getContext(), sig)
     }
-
-    override fun verifySchnorr(signature: ByteArray, data: ByteArray, pub: ByteArray): Boolean = moduleNotBuilt("Schnorr signature")
-
-    override fun signSchnorr(data: ByteArray, sec: ByteArray, auxrand32: ByteArray?): ByteArray = moduleNotBuilt("Schnorr signature")
-
-    override fun musigNonceGen(sessionRandom32: ByteArray, privkey: ByteArray?, pubkey: ByteArray, msg32: ByteArray?, keyaggCache: ByteArray?, extraInput32: ByteArray?): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigNonceGenCounter(nonRepeatingCounter: ULong, privkey: ByteArray, msg32: ByteArray?, keyaggCache: ByteArray?, extraInput32: ByteArray?): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigNonceAgg(pubnonces: Array<ByteArray>): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigPubkeyAgg(pubkeys: Array<ByteArray>, keyaggCache: ByteArray?): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigPubkeyTweakAdd(keyaggCache: ByteArray, tweak32: ByteArray): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigPubkeyXonlyTweakAdd(keyaggCache: ByteArray, tweak32: ByteArray): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigNonceProcess(aggnonce: ByteArray, msg32: ByteArray, keyaggCache: ByteArray): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigPartialSign(secnonce: ByteArray, privkey: ByteArray, keyaggCache: ByteArray, session: ByteArray): ByteArray = moduleNotBuilt("MuSig")
-
-    override fun musigPartialSigVerify(psig: ByteArray, pubnonce: ByteArray, pubkey: ByteArray, keyaggCache: ByteArray, session: ByteArray): Int = moduleNotBuilt("MuSig")
-
-    override fun musigPartialSigAgg(session: ByteArray, psigs: Array<ByteArray>): ByteArray = moduleNotBuilt("MuSig")
 }

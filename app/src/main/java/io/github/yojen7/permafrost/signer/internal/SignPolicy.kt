@@ -6,13 +6,11 @@
 // Changed for Permafrost: checked before bitcoin-kmp's `Psbt.sign`, which takes no policy; partially
 // signed P2WPKH inputs with SIGHASH_ALL only, every other input refused; refusals in the app's terms.
 
-package io.github.yojen7.permafrost.domain.bitcoin.carried
+package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.btc.PrivateKey
-import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash
-import io.github.yojen7.permafrost.btc.byteVector
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 
@@ -21,7 +19,7 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
  * an input asks for, signs a segwit input without its previous transaction, and does not check
  * that the key is the one the input's script pays; [refusal] refuses all three before it is called.
  */
-object SignPolicy {
+internal object SignPolicy {
 
     /**
      * Null only for a partially signed P2WPKH input paying [key], with SIGHASH_ALL (or none, which
@@ -40,7 +38,7 @@ object SignPolicy {
             // spends. The reader checks this, but an Input can also be built in memory.
             return InputSigningRefusal.Other(inputIndex, PREVIOUS_TRANSACTION_MISMATCH)
         }
-        if (input.txOut.publicKeyScript != Script.write(Script.pay2wpkh(key.publicKey())).byteVector()) {
+        if (input.txOut.publicKeyScript != p2wpkhScript(key.publicKey())) {
             return InputSigningRefusal.Other(inputIndex, NOT_THIS_KEYS_P2WPKH)
         }
         val sighashType = input.sighashType ?: SigHash.SIGHASH_ALL

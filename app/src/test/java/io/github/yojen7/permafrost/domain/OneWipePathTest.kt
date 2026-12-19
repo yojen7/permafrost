@@ -69,7 +69,7 @@ class OneWipePathTest {
 
     @Test
     fun `after a lock the open wallet's queries answer none, and nothing throws`() {
-        wallet.emergencyWipe()
+        wallet.lock()
         assertTrue(wallet.wallets.value.isEmpty())
         assertNoOpenWallet()
     }

@@ -68,7 +68,7 @@ class DeriveWalletKeysTestsCommon {
         }
 
         fun deriveAddresses(xpub: String, derivationScheme: DerivationScheme): List<String> {
-            val (prefix, master) = DeterministicWallet.ExtendedPublicKey.decode(xpub)
+            val (prefix, master) = decodeExtendedPublicKey(xpub)
             return (0L..4L).map {
                 val pub = master.derivePublicKey(listOf(0L, it))
                 val address = when {

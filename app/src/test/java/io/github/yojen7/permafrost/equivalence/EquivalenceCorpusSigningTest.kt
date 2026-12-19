@@ -10,12 +10,9 @@ import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash
-import io.github.yojen7.permafrost.btc.SigVersion
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
@@ -127,7 +124,7 @@ class EquivalenceCorpusSigningTest {
 
                     val parts = bip143WitnessV0All(unsigned.global.tx, i, scriptCode, amountSat, SigHash.SIGHASH_ALL)
                     val txDigest = unsigned.global.tx.hashForSigning(
-                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount, SigVersion.SIGVERSION_WITNESS_V0,
+                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount,
                     )
                     assertArrayEquals("${case.id}#$i digest vs Transaction.hashForSigning", parts.digest, txDigest)
                     assertArrayEquals("${case.id}#$i digest vs Crypto.hash256(preimage)", parts.digest, Crypto.hash256(parts.preimage))
@@ -141,7 +138,7 @@ class EquivalenceCorpusSigningTest {
 
                     val cryptoCompact = Crypto.sign(parts.digest, privKey).toByteArray()
                     val txCompact = unsigned.global.tx.signInputCompact(
-                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount, SigVersion.SIGVERSION_WITNESS_V0, privKey,
+                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount, privKey,
                     ).toByteArray()
                     assertArrayEquals("${case.id}#$i traced low-R vs Crypto.sign", tracedCompact, cryptoCompact)
                     assertArrayEquals("${case.id}#$i Crypto.sign vs signInputCompact", cryptoCompact, txCompact)
@@ -213,15 +210,14 @@ class EquivalenceCorpusSigningTest {
 
         // 3. Seed and digest equivalence (for R-046 digest consolidation and BIP-32/39 stability)
         val bitcoinService = BitcoinService()
-        val addressService = AddressService()
         for (wallet in KatKit.wallets) {
             val seed = katSeed(wallet)
             val master = MasterKey.of(seed)
             try {
                 val mainAcc = master.key.derivePrivateKey(KeyPath("m/84'/0'/0'")).extendedPublicKey
                 val testAcc = master.key.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
-                val mainAddr = addressService.generateAddress(mainAcc, 0, false, ScriptType.P2WPKH, false)!!.address
-                val testAddr = addressService.generateAddress(testAcc, 0, false, ScriptType.P2WPKH, true)!!.address
+                val mainAddr = bitcoinService.generateAddress(mainAcc, 0, false, false)!!.address
+                val testAddr = bitcoinService.generateAddress(testAcc, 0, false, true)!!.address
                 val fp = bitcoinService.fingerprint(seed)!!
                 val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), seed, 128)
                 rows += listOf(
@@ -251,11 +247,11 @@ class EquivalenceCorpusSigningTest {
             assertArrayEquals("BIP39 vector $idx seed", vec.seed, derivedSeed)
             val master = MasterKey.of(derivedSeed)
             try {
-                val fp = BitcoinUtils.computeFingerprintHex(master.key.publicKey)
+                val fp = BitcoinUtils.computeFingerprintHex(master.key)
                 val mainAcc = master.key.derivePrivateKey(KeyPath("m/84'/0'/0'")).extendedPublicKey
                 val testAcc = master.key.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
-                val mainAddr = addressService.generateAddress(mainAcc, 0, false, ScriptType.P2WPKH, false)!!.address
-                val testAddr = addressService.generateAddress(testAcc, 0, false, ScriptType.P2WPKH, true)!!.address
+                val mainAddr = bitcoinService.generateAddress(mainAcc, 0, false, false)!!.address
+                val testAddr = bitcoinService.generateAddress(testAcc, 0, false, true)!!.address
                 val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), derivedSeed, 128)
                 rows += listOf(
                     "SEED_DIGEST",

@@ -6,55 +6,34 @@ import io.github.yojen7.permafrost.core.qr.ur.UrTypes
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /**
- * How the export QR encodes the account's `wpkh` descriptor as a UR: the wrapping and the registry's
- * tag numbers. The app writes one format.
- */
-enum class ExportFormat(
-    /** The UR type, the word after `ur:`. */
-    val urType: String,
-    internal val hdKeyTag: Long,
-    internal val keyPathTag: Long,
-    internal val coinInfoTag: Long,
-) {
-    /**
-     * `ur:crypto-output` (BCR-2020-010): the script as tags around the key, `404(303({…}))` for
-     * `wpkh`. Read by every Sparrow that reads URs.
-     */
-    CRYPTO_OUTPUT(UrTypes.CRYPTO_OUTPUT, hdKeyTag = 303, keyPathTag = 304, coinInfoTag = 305);
-
-    companion object {
-        /** The format the app exports. */
-        val DEFAULT = CRYPTO_OUTPUT
-    }
-}
-
-/**
  * The account's watch-only descriptor, `wpkh([fingerprint/84h/coinh/accounth]key/<0;1>/…)`, as the
  * CBOR of a UR: what `Descriptors.wpkh` writes as text, for a reader that takes keys as bytes. Like
  * it, this takes an extended public key only.
  */
 object AccountExport {
 
-    /** `wpkh` in BCR-2020-010: witness-public-key-hash. */
+    // The registry's tags of BCR-2020-010, the `ur:crypto-output` every Sparrow that reads URs reads:
+    // `wpkh` (witness-public-key-hash) around the key, `404(303({…}))`
     private const val WPKH_TAG = 404L
+    private const val HD_KEY_TAG = 303L
+    private const val KEY_PATH_TAG = 304L
+    private const val COIN_INFO_TAG = 305L
     private const val UINT32_MAX = 0xFFFF_FFFFL
     private const val HARDENED = 0x8000_0000L
 
-    /** The single-part UR of [format] for the account, lower case. */
+    /** The single-part `ur:crypto-output` for the account, lower case. */
     fun ur(
-        format: ExportFormat,
         masterFingerprint: Long,
         accountKey: DeterministicWallet.ExtendedPublicKey,
         testnet: Boolean,
-    ): String = UrEncoder.single(format.urType, cbor(format, masterFingerprint, accountKey, testnet))
+    ): String = UrEncoder.single(UrTypes.CRYPTO_OUTPUT, cbor(masterFingerprint, accountKey, testnet))
 
-    /** The UR's CBOR: `wpkh` (tag 404) around the key ([hdKey]) under [format]'s tag. */
+    /** The UR's CBOR: `wpkh` (tag 404) around the key ([hdKey]) under its tag. */
     fun cbor(
-        format: ExportFormat,
         masterFingerprint: Long,
         accountKey: DeterministicWallet.ExtendedPublicKey,
         testnet: Boolean,
-    ): ByteArray = Cbor.tagged(WPKH_TAG, Cbor.tagged(format.hdKeyTag, hdKey(format, masterFingerprint, accountKey, testnet)))
+    ): ByteArray = Cbor.tagged(WPKH_TAG, Cbor.tagged(HD_KEY_TAG, hdKey(masterFingerprint, accountKey, testnet)))
 
     /**
      * The account key as the map of an hdkey (BCR-2020-007):
@@ -66,7 +45,6 @@ object AccountExport {
      * - 8, the parent's fingerprint, with which a reader rebuilds the very xpub the text has.
      */
     internal fun hdKey(
-        format: ExportFormat,
         masterFingerprint: Long,
         accountKey: DeterministicWallet.ExtendedPublicKey,
         testnet: Boolean,
@@ -80,16 +58,16 @@ object AccountExport {
         return Cbor.map(
             3L to Cbor.byteString(accountKey.publickeybytes.toByteArray()),
             4L to Cbor.byteString(accountKey.chaincode.toByteArray()),
-            5L to Cbor.tagged(format.coinInfoTag, Cbor.map(1L to Cbor.unsigned(0), 2L to Cbor.unsigned(if (testnet) 1 else 0))),
+            5L to Cbor.tagged(COIN_INFO_TAG, Cbor.map(1L to Cbor.unsigned(0), 2L to Cbor.unsigned(if (testnet) 1 else 0))),
             6L to Cbor.tagged(
-                format.keyPathTag,
+                KEY_PATH_TAG,
                 Cbor.map(
                     1L to Cbor.array(*origin.toTypedArray()),
                     2L to Cbor.unsigned(masterFingerprint),
                     3L to Cbor.unsigned(path.size.toLong()),
                 )
             ),
-            7L to Cbor.tagged(format.keyPathTag, Cbor.map(1L to children)),
+            7L to Cbor.tagged(KEY_PATH_TAG, Cbor.map(1L to children)),
             8L to Cbor.unsigned(accountKey.parent),
         )
     }

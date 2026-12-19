@@ -7,7 +7,6 @@ import io.github.yojen7.permafrost.core.qr.ur.Ur
 import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.Base58Check
 import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.btc.Block
@@ -32,6 +31,8 @@ import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.byteVector
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.zpub
+import io.github.yojen7.permafrost.btc.decodeWithIntPrefix
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,7 +52,7 @@ class ScanPayloadClassifierTest {
     // BIP-39 / BIP-84 test vector seed.
     private val words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" ")
     private val master = DeterministicWallet.generate(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words, ""))
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private val fingerprintHex = "73c5da0a"
     private val mainnet = Block.LivenetGenesisBlock.hash
 
@@ -352,14 +353,14 @@ class ScanPayloadClassifierTest {
                 if (bytes.size > 5) bytes[5 + random.nextInt(bytes.size - 5)] = random.nextInt(256).toByte()
             }
             text(Base64.getEncoder().encodeToString(bytes))
-            ScanPayloadClassifier.classify(AssembledQR.Ur(Ur("crypto-psbt", UrTestFrames.byteString(bytes)), isMultipart = false))
+            ScanPayloadClassifier.classify(AssembledQR.Ur(Ur("crypto-psbt", UrTestFrames.byteString(bytes))))
         }
     }
 
     /** A UR whose CBOR is not one byte string says what every unreadable QR says (Q-D4). */
     @Test
     fun anUnreadableUrGetsTheFixedUnreadableText() {
-        val ur = AssembledQR.Ur(Ur("crypto-psbt", byteArrayOf(0x01)), isMultipart = false)
+        val ur = AssembledQR.Ur(Ur("crypto-psbt", byteArrayOf(0x01)))
         assertEquals(
             ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read."),
             ScanPayloadClassifier.classify(ur),

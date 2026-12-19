@@ -1085,7 +1085,7 @@ class VaultTest {
     @Test
     fun `a lock while the duress unlock builds its stand-in opens no session (review R1)`() {
         threeVaults()
-        // MainActivity.onPause -> emergencyWipe -> Sessions.close, after the match was found
+        // MainActivity.onPause -> lock -> Sessions.close, after the match was found
         t.onStandIn = { lock() }
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))
         assertNull("no session may be open after the lock", t.sessions.current())

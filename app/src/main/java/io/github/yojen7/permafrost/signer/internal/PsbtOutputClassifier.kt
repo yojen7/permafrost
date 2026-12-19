@@ -3,10 +3,6 @@ package io.github.yojen7.permafrost.signer.internal
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.WalletKey
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
-import io.github.yojen7.permafrost.domain.bitcoin.carried.verifyOutput
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 
@@ -17,7 +13,7 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
  *
  * `Psbt.verifyOutput` goes first: it rederives the key an output's derivation entry claims, so its
  * `Ours` is proof. Coordinators leave entries off outputs they don't recognize as the wallet's, so an
- * output it doesn't prove ours falls back to the gap scan ([SingleSigSigningScope.place]), which
+ * output it doesn't prove ours falls back to the gap scan ([findScripts]), which
  * compares the script with the wallet's own and reads nothing else from the PSBT. A `Mismatch` the
  * scan can't place is [PsbtOutputOwnership.ClaimMismatch]; an `Ours` at or past [AddressIndexBound]
  * is [PsbtOutputOwnership.UntrackedIndex]. Both refuse the PSBT ([refusal]).
@@ -35,12 +31,12 @@ internal object PsbtOutputClassifier {
         key: WalletKey,
         scope: SingleSigSigningScope,
     ): List<PsbtOutputOwnership>? {
-        val account = key.withMaster { master -> scope.account(master, BitcoinUtils.computeFingerprintLong(master.publicKey)) }
+        val account = key.withMaster { master -> scope.account(master, master.fingerprint()) }
             ?: return null
         return classifyScripts(
             psbt.global.tx.txOut.map { it.publicKeyScript },
             { index -> psbt.verifyOutput(index, account) },
-            { unproven -> scope.place(unproven, account) },
+            { unproven -> findScripts(unproven, account.accountKey) },
         )
     }
 
@@ -65,10 +61,9 @@ internal object PsbtOutputClassifier {
                 PsbtOutputOwnership.Ours(proof.isChange, proof.index)
             }
         }
-        val scanned = scan()?.takeIf { it.belongs }
-        val scannedIndex = scanned?.index
+        val scanned = scan()
         return when {
-            scannedIndex != null -> PsbtOutputOwnership.Ours(scanned.isChange == true, scannedIndex.toLong())
+            scanned != null -> PsbtOutputOwnership.Ours(scanned.isChange, scanned.index.toLong())
             proof is OutputOwnership.Mismatch -> PsbtOutputOwnership.ClaimMismatch
             else -> PsbtOutputOwnership.External
         }

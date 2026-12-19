@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertFalse
-import io.github.yojen7.permafrost.vendortest.kotlintest.assertNull
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
 /**
@@ -65,10 +64,6 @@ class NonMinimalPushTestsCommon {
         assertTrue(Script.isPay2sh(Script.parse(p2sh)))
         assertTrue(Script.isPay2wpkh(Script.parse(p2wpkh)))
         assertTrue(Script.isPay2wsh(Script.parse(p2wsh)))
-        assertTrue(Script.isPay2tr(Script.parse(p2tr)))
-        assertEquals(0, Script.getWitnessVersion(p2wpkh.byteVector()))
-        assertEquals(1, Script.getWitnessVersion(p2tr.byteVector()))
-        assertEquals(XonlyPublicKey(h32.byteVector32()), Script.pay2trOutputKey(p2tr))
     }
 
     @Test
@@ -77,15 +72,9 @@ class NonMinimalPushTestsCommon {
         (nonMinimalP2sh).forEach { assertFalse(Script.isPay2sh(Script.parse(it)), Hex.encode(it)) }
         (nonMinimalP2wpkh).forEach { assertFalse(Script.isPay2wpkh(Script.parse(it)), Hex.encode(it)) }
         (nonMinimalP2wsh).forEach { assertFalse(Script.isPay2wsh(Script.parse(it)), Hex.encode(it)) }
-        (nonMinimalP2tr).forEach {
-            assertFalse(Script.isPay2tr(Script.parse(it)), Hex.encode(it))
-            assertNull(Script.pay2trOutputKey(it), Hex.encode(it))
-        }
         (nonMinimalP2wpkh + nonMinimalP2wsh + nonMinimalP2tr + nonMinimalFutureWitness).forEach {
             assertFalse(Script.isNativeWitnessScript(it.byteVector()), Hex.encode(it))
             assertFalse(Script.isNativeWitnessScript(Script.parse(it)), Hex.encode(it))
-            assertNull(Script.getWitnessVersion(it.byteVector()), Hex.encode(it))
-            assertNull(Script.getWitnessVersion(Script.parse(it)), Hex.encode(it))
         }
     }
 
@@ -98,7 +87,6 @@ class NonMinimalPushTestsCommon {
             assertEquals(Script.isPay2sh(it), Script.isPay2sh(parsed), hex)
             assertEquals(Script.isPay2wpkh(it), Script.isPay2wpkh(parsed), hex)
             assertEquals(Script.isPay2wsh(it), Script.isPay2wsh(parsed), hex)
-            assertEquals(Script.isPay2tr(it), Script.isPay2tr(parsed), hex)
         }
     }
 
@@ -113,13 +101,12 @@ class NonMinimalPushTestsCommon {
     }
 
     @Test
-    fun `getWitnessVersion does not throw on non-witness 2-element scripts`() {
+    fun `non-witness 2-element scripts are not native witness scripts`() {
         listOf(
             listOf(OP_RETURN, OP_PUSHDATA(h20)),
             listOf(OP_DUP, OP_PUSHDATA(h32)),
             listOf(OP_PUSHDATA(h20), OP_PUSHDATA(h20)),
         ).forEach {
-            assertNull(Script.getWitnessVersion(it))
             assertFalse(Script.isNativeWitnessScript(it))
         }
     }

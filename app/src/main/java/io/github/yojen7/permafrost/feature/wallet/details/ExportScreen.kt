@@ -4,7 +4,7 @@ import android.content.Context
 import android.view.View
 import android.widget.LinearLayout
 import io.github.yojen7.permafrost.R
-import io.github.yojen7.permafrost.core.qr.QRCodeUtils
+import io.github.yojen7.permafrost.core.qr.QRCodeGenerator
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
@@ -17,8 +17,7 @@ import io.github.yojen7.permafrost.navigation.Screen
  * The one export: the open account's public descriptor for Sparrow, `wpkh()` around the
  * origin-qualified account xpub with the `<0;1>` step and a wildcard.
  *
- * The QR code holds it as a UR (`Wallet.getExportUr`, in the format `ExportFormat.DEFAULT`
- * names), in upper case so the code can be drawn in its denser alphanumeric mode. Sparrow's
+ * The QR code holds it as a UR (`Wallet.getExportUr`), in upper case so the code can be drawn in its denser alphanumeric mode. Sparrow's
  * scanner decodes a UR before any of its panes parses text, so the code imports through each of
  * them; the instruction names the Jade pane, whose keystores get the previous transactions a
  * multi-input PSBT must carry. Under the code is the same descriptor as plain text with its
@@ -47,7 +46,7 @@ class ExportScreen(
             column.add(text(context, R.style.TextAppearance_Permafrost_Caption, context.getString(R.string.export_descriptor)), above = R.dimen.space_6)
             column.add(text(context, R.style.TextAppearance_Permafrost_Mono, descriptor), above = R.dimen.space_1)
             scope = Scope(Dispatch.mainImmediate).also {
-                it.launch { qr.show(withContext(Dispatch.background) { QRCodeUtils.generateQRCode(ur.uppercase()) }) }
+                it.launch { qr.show(withContext(Dispatch.background) { QRCodeGenerator.generateQRCode(ur.uppercase()) }) }
             }
         }
         return page(context, topBar(context, context.getString(R.string.wallet_export), onBack), scrolling(column))

@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         SecurityUtils.clearClipboard(this)
         // Lock the app and wipe all sensitive keys from memory when backgrounded
         // User will need to re-authenticate when returning to the app
-        Wallet.getInstance(applicationContext).emergencyWipe()
+        Wallet.getInstance(applicationContext).lock()
         // Session gate: before this returns, every screen that needed the session is off the
         // window and every dialog dismissed, so none of them is drawn when the app comes back;
         // and whatever was typed into a secret field of a screen that stays is gone
@@ -271,7 +271,7 @@ class MainActivity : Activity() {
         super.onDestroy()
         // Only when the activity is being destroyed for good: the user closed it or swiped it from recents; a process the system kills takes its memory with it
         if (isFinishing) {
-            Wallet.getInstance(applicationContext).emergencyWipe()
+            Wallet.getInstance(applicationContext).lock()
         }
     }
 }

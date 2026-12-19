@@ -1,13 +1,13 @@
 package io.github.yojen7.permafrost.core.storage
 
-import io.github.yojen7.permafrost.signer.internal.pbkdf2Hmac
+import io.github.yojen7.permafrost.core.crypto.pbkdf2Hmac
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
  * Pure key-derivation and symmetric-encryption primitives under the vault
- * (core/storage/Vault.kt): PBKDF2 for the app password (the loop is the signing core's
+ * (core/storage/Vault.kt): PBKDF2 for the app password (the loop is
  * [pbkdf2Hmac], which BIP-39's seed also takes), the password rule, HKDF for the slot key and the
  * check tag, AES-256-GCM for the slots. Nothing here derives a wallet's seed or keys.
  *

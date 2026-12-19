@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.core.qr
 
-import android.graphics.Color
 
 enum class QRDensity(val displayName: String) {
     LOW("Low"),      // Easy to scan, more frames (~QR v10-15)
@@ -31,14 +30,13 @@ internal object DensitySettings {
  */
 class AnimatedQRResult internal constructor(
     val frameTexts: List<String>,
-    val totalParts: Int = frameTexts.size,
-    val isAnimated: Boolean = frameTexts.size > 1,
-    val recommendedFrameDelayMs: Long = if (frameTexts.size > 5) 600 else 500,
-    val foregroundColor: Int = Color.BLACK,
-    val backgroundColor: Int = Color.WHITE,
     private val maxCachedFrames: Int = MAX_CACHED_FRAMES,
     private val encodeFrame: (String) -> Array<BooleanArray>? = QRCodeGenerator::encodeModules,
 ) {
+    val totalParts: Int get() = frameTexts.size
+    val isAnimated: Boolean get() = totalParts > 1
+    val recommendedFrameDelayMs: Long get() = if (totalParts > 5) 600 else 500
+
     init {
         require(frameTexts.isNotEmpty()) { "AnimatedQRResult requires at least one frame" }
         require(maxCachedFrames >= 1) { "maxCachedFrames must be positive" }

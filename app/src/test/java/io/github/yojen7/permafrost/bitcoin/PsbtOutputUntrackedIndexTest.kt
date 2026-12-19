@@ -2,11 +2,8 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
-import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -18,7 +15,7 @@ import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
-import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
+import io.github.yojen7.permafrost.signer.internal.OutputOwnership
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
@@ -40,12 +37,10 @@ import org.junit.Test
  */
 class PsbtOutputUntrackedIndexTest {
 
-    private val notFound = AddressCheckResult(false, null, null, null)
-
     /** One output, with [verdict], which the scan doesn't find. */
     private fun classifyOne(verdict: OutputOwnership): PsbtOutputOwnership {
         val script = ByteVector(byteArrayOf(0x00, 0x14) + ByteArray(20))
-        return PsbtOutputClassifier.classifyScripts(listOf(script), { verdict }, { asked -> asked.associateWith { notFound } }).single()
+        return PsbtOutputClassifier.classifyScripts(listOf(script), { verdict }, { emptyMap() }).single()
     }
 
     @Test
@@ -66,7 +61,7 @@ class PsbtOutputUntrackedIndexTest {
                 ""
             )
         )
-        val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+        val fingerprint = master.fingerprint()
         val accountPath = KeyPath("m/84'/0'/0'")
         val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
         val far = DeterministicWallet.hardenedKeyIndex - 1  // the deepest unhardened index, 2^31 - 1
@@ -93,7 +88,7 @@ class PsbtOutputUntrackedIndexTest {
             outputs.map { (_, claims) -> Output.WitnessOutput(null, null, claims, null, emptyMap(), emptyList()) }
         )
 
-        val result = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath, ScriptType.P2WPKH))!!
+        val result = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
 
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = far)), result)
     }

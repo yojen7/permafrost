@@ -93,6 +93,7 @@ class ImportWalletViewModelTest {
 
     private fun toPassphrase() {
         toWords()
+        model.acceptSeedWarning(true)
         model.goToNextStep()
         assertEquals(3, state.currentStep)
     }
@@ -142,6 +143,7 @@ class ImportWalletViewModelTest {
 
         model.addWord("about")
         assertTrue(state.isMnemonicValid)
+        model.acceptSeedWarning(true)
         model.goToNextStep()
         assertEquals(3, state.currentStep)
     }
@@ -176,10 +178,48 @@ class ImportWalletViewModelTest {
     }
 
     @Test
-    fun `a published seed is said to be one, and Next stays offered`() {
+    fun `a published seed is said to be one, and on mainnet Next waits for the owner's word`() {
         toWords()
         assertEquals(KnownSeeds.Warning.KNOWN, state.seedWarning)
         assertTrue(state.isMnemonicValid)
+        assertTrue(state.seedNeedsAcceptance)
+        assertFalse(state.canLeaveWords)
+        model.goToNextStep()
+        assertEquals(2, state.currentStep)
+
+        // Any change of the words takes the owner's word back
+        model.acceptSeedWarning(true)
+        model.seed.remove(11)
+        model.addWord("about")
+        assertFalse(state.seedWarningAccepted)
+        model.goToNextStep()
+        assertEquals(2, state.currentStep)
+
+        model.acceptSeedWarning(true)
+        model.goToNextStep()
+        assertEquals(3, state.currentStep)
+    }
+
+    @Test
+    fun `a published seed the owner has not accepted on mainnet is not imported`() {
+        toWords()
+        val field = Field()
+        model.importWallet(field.read, field.read)
+        assertEquals(emptyList<Import>(), imports)
+        assertFalse(state.isImportingWallet)
+        assertEquals(0, field.copies.size)
+
+        model.acceptSeedWarning(true)
+        model.importWallet(field.read, field.read)
+        assertEquals(1, imports.size)
+    }
+
+    @Test
+    fun `on testnet a published seed is said to be one, and Next stays offered`() {
+        model.setTestnetMode(true)
+        toWords()
+        assertEquals(KnownSeeds.Warning.KNOWN, state.seedWarning)
+        assertFalse(state.seedNeedsAcceptance)
         model.goToNextStep()
         assertEquals(3, state.currentStep)
     }
@@ -458,6 +498,7 @@ class ImportWalletViewModelTest {
         // A BIP-39 vector whose entropy is not zero (7f x 16), so its zeroing shows
         model.goToNextStep()
         "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model::addWord)
+        model.acceptSeedWarning(true)
         model.goToNextStep()
         assertEquals(3, state.currentStep)
         model.setUseBip39Passphrase(true)
@@ -481,9 +522,10 @@ class ImportWalletViewModelTest {
         model.setUseBip39Passphrase(true)
         model.close()
         // A tap that reaches the model after the screen went: close() zeroed the words, so they
-        // are typed again here to get past the check that comes before the fields are read
+        // are typed and accepted again here to get past the checks that come before the fields are read
         repeat(11) { model.addWord("abandon") }
         model.addWord("about")
+        model.acceptSeedWarning(true)
         val copies = listOf(chars("two words"), chars("two words"))
         model.importWallet({ copies[0] }, { copies[1] })
         assertTrue(copies.all { it.zeroed() })
@@ -512,6 +554,7 @@ class ImportWalletViewModelTest {
         m.goToNextStep()
         repeat(11) { m.addWord("abandon") }
         m.addWord("about")
+        m.acceptSeedWarning(true)
         m.goToNextStep()
         m.importWallet({ chars("") }, { chars("") })
         bgLoop.runUntil { importedThread != null }
@@ -523,6 +566,7 @@ class ImportWalletViewModelTest {
         // A BIP-39 vector whose entropy is not zero (7f x 16)
         model.goToNextStep()
         "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(model::addWord)
+        model.acceptSeedWarning(true)
         model.goToNextStep()
         model.setUseBip39Passphrase(true)
 
@@ -554,6 +598,7 @@ class ImportWalletViewModelTest {
         )
         cancelModel.goToNextStep()
         "legal winner thank year wave sausage worth useful legal winner thank yellow".split(" ").forEach(cancelModel::addWord)
+        cancelModel.acceptSeedWarning(true)
         cancelModel.goToNextStep()
         cancelModel.setUseBip39Passphrase(true)
 

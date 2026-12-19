@@ -1,12 +1,11 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
+import io.github.yojen7.permafrost.signer.internal.SingleSigAccount
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -33,7 +32,7 @@ internal object Kat06 {
     val master: DeterministicWallet.ExtendedPrivateKey = DeterministicWallet.generate(
         io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
     )
-    val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    val fingerprint = master.fingerprint()
     private const val ACCOUNT_PATH = "m/84'/1'/0'"
     val accountPath = KeyPath(ACCOUNT_PATH)
     val accountKey: DeterministicWallet.ExtendedPublicKey = master.derivePrivateKey(accountPath).extendedPublicKey

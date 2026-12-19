@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
-import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.ByteVector
 
@@ -39,5 +38,5 @@ internal object OutputAddressRule {
         }
     }
 
-    private const val OP_RETURN: Byte = 0x6a
+    internal const val OP_RETURN: Byte = 0x6a
 }

@@ -1,9 +1,7 @@
 package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.btc.OP_RETURN
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
-import io.github.yojen7.permafrost.btc.Script
 
 /**
  * The shape of a BIP-322 `to_sign` transaction, whose signature proves a message. The message is
@@ -31,10 +29,8 @@ internal object MessageSigningShape {
                 runCatching { PsbtUtils.getInputValue(input) == 0L }.getOrDefault(false)
         }
         val paysNothing = tx.txOut.isNotEmpty() && tx.txOut.all { output ->
-            output.amount == Satoshi(0) && output.publicKeyScript.toByteArray().firstOrNull() == OP_RETURN_BYTE
+            output.amount == Satoshi(0) && output.publicKeyScript.toByteArray().firstOrNull() == OutputAddressRule.OP_RETURN
         }
         return spendsAZeroValueInput && paysNothing
     }
-
-    private val OP_RETURN_BYTE = Script.write(listOf(OP_RETURN))[0]
 }

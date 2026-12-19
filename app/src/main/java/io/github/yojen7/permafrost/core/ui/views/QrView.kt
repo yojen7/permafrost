@@ -31,14 +31,8 @@ class QrView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
     }
 
     /** Draws [modules] directly on the view canvas without allocating a full-size Bitmap. */
-    fun setModules(
-        modules: Array<BooleanArray>?,
-        foregroundColor: Int = Color.BLACK,
-        backgroundColor: Int = context.getColor(R.color.qr_light),
-    ) {
+    fun setModules(modules: Array<BooleanArray>?) {
         this.modules = modules
-        darkPaint.color = foregroundColor
-        setBackgroundColor(backgroundColor)
         setImageDrawable(null)
         invalidate()
     }

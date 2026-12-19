@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.feature.transaction
 
 import android.app.Application
 import io.github.yojen7.permafrost.core.qr.AnimatedQRResult
-import io.github.yojen7.permafrost.core.qr.QRCodeUtils
+import io.github.yojen7.permafrost.core.qr.PSBTQREncoder
 import io.github.yojen7.permafrost.core.qr.QRDensity
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Job
@@ -219,8 +219,7 @@ class ScanPSBTViewModel internal constructor(
         }
     }
 
-    private fun drawQr(content: ByteArray, density: QRDensity) =
-        QRCodeUtils.generateSmartPSBTQR(content, density = density)
+    private fun drawQr(content: ByteArray, density: QRDensity) = PSBTQREncoder.generateSmartPSBTQR(content, density)
 
     /** The screen is gone: stops any parsing, signing or drawing. Nothing is shown after it. */
     fun close() {

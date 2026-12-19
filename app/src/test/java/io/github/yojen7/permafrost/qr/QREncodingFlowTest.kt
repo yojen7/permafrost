@@ -45,28 +45,27 @@ class QREncodingFlowTest {
     private fun urFrames(type: String, data: ByteArray): List<String> =
         UrEncoder.encode(type, data, UR_MAX_FRAG_MEDIUM, UR_MIN_FRAG_MEDIUM)
 
-    private fun assertUr(type: String, data: ByteArray, isMultipart: Boolean) {
+    private fun assertUr(type: String, data: ByteArray, multiFrame: Boolean) {
         val frames = urFrames(type, data)
-        assertEquals("frame count", isMultipart, frames.size > 1)
+        assertEquals("frame count", multiFrame, frames.size > 1)
         assertTrue(frames.all { it.startsWith("ur:$type/") })
 
         val ur = assemble(frames + frames) as AssembledQR.Ur
         assertEquals(type, ur.ur.type)
         assertArrayEquals(data, ur.ur.bytes())
-        assertEquals(isMultipart, ur.isMultipart)
     }
 
     // ==================== PSBT ====================
 
     @Test
-    fun testPsbtBCURv1SinglePartFlow() = assertUr("crypto-psbt", smallPsbtBytes, isMultipart = false)
+    fun testPsbtBCURv1SinglePartFlow() = assertUr("crypto-psbt", smallPsbtBytes, multiFrame = false)
 
     @Test
-    fun testPsbtBCURv1MultiPartFlow() = assertUr("crypto-psbt", largePsbtBytes, isMultipart = true)
+    fun testPsbtBCURv1MultiPartFlow() = assertUr("crypto-psbt", largePsbtBytes, multiFrame = true)
 
     @Test
-    fun testPsbtBCURv2SinglePartFlow() = assertUr("psbt", smallPsbtBytes, isMultipart = false)
+    fun testPsbtBCURv2SinglePartFlow() = assertUr("psbt", smallPsbtBytes, multiFrame = false)
 
     @Test
-    fun testPsbtBCURv2MultiPartFlow() = assertUr("psbt", largePsbtBytes, isMultipart = true)
+    fun testPsbtBCURv2MultiPartFlow() = assertUr("psbt", largePsbtBytes, multiFrame = true)
 }

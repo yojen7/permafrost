@@ -30,7 +30,7 @@ class DeterministicWalletTestsCommon {
         assertEquals(priv.parent, parent.fingerprint())
         val pub = priv.extendedPublicKey
         assertEquals(pub.encode(testnet = false), expectedPublicKey)
-        assertEquals(DeterministicWallet.ExtendedPublicKey.decode(expectedPublicKey, parent.path).second, pub)
+        assertEquals(decodeExtendedPublicKey(expectedPublicKey, parent.path).second, pub)
         assertEquals(pub.parent, parent.fingerprint())
 
         if (!isHardened(childNumber)) {
@@ -209,10 +209,10 @@ class DeterministicWalletTestsCommon {
         )
         testCases.forEach { testCase ->
             when {
-                testCase.startsWith("xpub") -> assertFails { DeterministicWallet.ExtendedPublicKey.decode(testCase) }
+                testCase.startsWith("xpub") -> assertFails { decodeExtendedPublicKey(testCase) }
                 testCase.startsWith("xprv") -> assertFails { DeterministicWallet.ExtendedPrivateKey.decode(testCase) }
                 else -> {
-                    assertFails { DeterministicWallet.ExtendedPublicKey.decode(testCase) }
+                    assertFails { decodeExtendedPublicKey(testCase) }
                     assertFails { DeterministicWallet.ExtendedPrivateKey.decode(testCase) }
                 }
             }
@@ -229,7 +229,7 @@ class DeterministicWalletTestsCommon {
             assertFails { DeterministicWallet.ExtendedPrivateKey.decode(Base58Check.encode(DeterministicWallet.xprv, bin)) }
         }
         listOf(xpub.dropLast(1).toByteArray(), xpub + byteArrayOf(0)).forEach { bin ->
-            assertFails { DeterministicWallet.ExtendedPublicKey.decode(Base58Check.encode(DeterministicWallet.xpub, bin)) }
+            assertFails { decodeExtendedPublicKey(Base58Check.encode(DeterministicWallet.xpub, bin)) }
         }
     }
 
@@ -296,7 +296,7 @@ class DeterministicWalletTestsCommon {
 
                 val pub = priv.extendedPublicKey
                 val encodedPub = pub.encode(DeterministicWallet.tpub)
-                val (prefixPub, decodedPub) = DeterministicWallet.ExtendedPublicKey.decode(encodedPub)
+                val (prefixPub, decodedPub) = decodeExtendedPublicKey(encodedPub)
                 assertEquals(prefixPub, DeterministicWallet.tpub)
                 assertEquals(decodedPub.chaincode, pub.chaincode)
                 assertContentEquals(decodedPub.publicKey.value.toByteArray(), pub.publicKey.value.toByteArray())

@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.btc.OP_RETURN
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.btc.SigVersion
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -70,7 +69,7 @@ internal object Bip322Fixture {
         val spent = toSpend.txOut[0]
         if (tx.txIn[0].outPoint != OutPoint(toSpend.txid, 0L) || spent.publicKeyScript != Script.write(Script.pay2wpkh(publicKey)).byteVector()) return false
         val der = signature.toByteArray()
-        val hash = tx.hashForSigning(0, Script.pay2pkh(publicKey), der.last().toInt() and 0xff, spent.amount, SigVersion.SIGVERSION_WITNESS_V0)
+        val hash = tx.hashForSigning(0, Script.pay2pkh(publicKey), der.last().toInt() and 0xff, spent.amount)
         return runCatching { Crypto.verifySignature(hash, ByteVector64(Secp256k1.der2compact(der.copyOfRange(0, der.size - 1))), publicKey) }
             .getOrDefault(false)
     }

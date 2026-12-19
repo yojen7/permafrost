@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.scan.PsbtV2
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
@@ -14,6 +15,7 @@ import io.github.yojen7.permafrost.signer.WalletKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
 
 /**
  * `Signer.review` when the wallet can't be asked, or only half asked: its keys wiped as the session
@@ -113,6 +115,28 @@ class SignerReviewTest {
         for (psbt in listOf(ByteArray(0), "hello".toByteArray(), kat06.copyOf(kat06.size - 6))) {
             assertEquals("${psbt.size} bytes", expected, Signer.review(psbt, key { true }))
         }
+    }
+
+    @Test
+    fun malformedBytesAreAnsweredAndNeverThrown() {
+        // The review has no guard of its own around the parser. These are the parsing corpus's
+        // malformed scans (version 2, no magic, cut at 40 bytes, a negative compact size), the same
+        // with a global xpub for the second reading to strip, and kat-06 cut at every length.
+        val expected = Review.Unreadable(SigningRefusal(Signer.CANNOT_REVIEW))
+        val xpubEntry = byteArrayOf(11, 0x01) + ByteArray(10) { 0x42 } + byteArrayOf(4, 0xde.toByte(), 0xad.toByte(), 0xbe.toByte(), 0xef.toByte())
+        val withXpub = kat06.copyOfRange(0, 5) + xpubEntry + kat06.copyOfRange(5, kat06.size)
+        val corpus = listOf(
+            PsbtV2.of(Kat06.psbt),
+            "not a psbt".toByteArray(),
+            kat06.copyOf(40),
+            Base64.getDecoder().decode("cHNidP//9/////////8B"),
+        )
+        val cuts = (0 until kat06.size).map { kat06.copyOf(it) } + (0 until withXpub.size).map { withXpub.copyOf(it) }
+        val key = key { true }
+        for (psbt in corpus + cuts) {
+            assertEquals("${psbt.size} bytes", expected, Signer.review(psbt, key))
+        }
+        assertTrue(Signer.review(withXpub, key) is Review.Readable)
     }
 
     @Test

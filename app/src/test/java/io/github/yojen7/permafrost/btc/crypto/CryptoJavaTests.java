@@ -12,13 +12,6 @@ import static org.junit.Assert.assertEquals;
 public class CryptoJavaTests {
 
     @Test
-    public void sha1() {
-        final byte[] bytes = Digest.sha1().hash("This is a test!".getBytes(StandardCharsets.UTF_8));
-        final String hex = Hex.encode(bytes);
-        assertEquals("8b6ccb43dca2040c3cfbcd7bfff0b387d4538c33", hex);
-    }
-
-    @Test
     public void sha256() {
         final byte[] bytes = Digest.sha256().hash("This is a test!".getBytes(StandardCharsets.UTF_8));
         final String hex = Hex.encode(bytes);
