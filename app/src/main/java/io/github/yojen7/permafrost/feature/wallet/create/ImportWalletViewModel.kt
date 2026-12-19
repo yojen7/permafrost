@@ -69,8 +69,6 @@ class ImportWalletViewModel internal constructor(
     /** The seed words; the screen's keyboard types into it. */
     val seed = SeedWords(12, ::seedChanged)
 
-    // ========== UI State ==========
-
     data class UiState(
         // Current step (1-3)
         val currentStep: Int = 1,
@@ -105,8 +103,6 @@ class ImportWalletViewModel internal constructor(
     private val _uiState = State(UiState())
     val uiState: ReadState<UiState> = _uiState
 
-    // ========== Step Navigation ==========
-
     /** To the next step; from the words, only once they form a valid seed. */
     fun goToNextStep() {
         val state = _uiState.value
@@ -136,8 +132,6 @@ class ImportWalletViewModel internal constructor(
         }
     }
 
-    // ========== Step 1: Configuration ==========
-
     fun setWordCount(count: Int) {
         _uiState.update { it.copy(expectedWordCount = count) }
         seed.expected = count
@@ -151,8 +145,6 @@ class ImportWalletViewModel internal constructor(
     fun setTestnetMode(enabled: Boolean) {
         _uiState.update { it.copy(isTestnet = enabled) }
     }
-
-    // ========== Step 2: Mnemonic Input ==========
 
     /** Takes [word], a word of the wordlist, as the next seed word. */
     fun addWord(word: String) = seed.add(word)
@@ -171,8 +163,6 @@ class ImportWalletViewModel internal constructor(
             )
         }
     }
-
-    // ========== Step 3: Passphrase ==========
 
     /** Whatever the import refused, the switch is an answer to it: the error goes. */
     fun setUseBip39Passphrase(use: Boolean) {
