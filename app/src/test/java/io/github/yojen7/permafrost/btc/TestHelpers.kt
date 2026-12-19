@@ -1,25 +1,15 @@
 // Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 package io.github.yojen7.permafrost.btc
 
-import io.github.yojen7.permafrost.vendortest.io.buffered
-import io.github.yojen7.permafrost.vendortest.io.files.Path
-import io.github.yojen7.permafrost.vendortest.io.files.SystemFileSystem
-import io.github.yojen7.permafrost.vendortest.io.readByteArray
-import io.github.yojen7.permafrost.vendortest.io.readString
 import io.github.yojen7.permafrost.vendortest.json.Json
 import io.github.yojen7.permafrost.vendortest.json.JsonElement
+import java.io.File
 
 object TestHelpers {
-    val resourcesPath = Path(readEnvironmentVariable("TEST_RESOURCES_PATH") ?: "src/commonTest/resources")
+    // Set by the Test tasks (app/build.gradle.kts)
+    private val resources = File(System.getenv("TEST_RESOURCES_PATH")!!)
 
-    fun readResourceAsJson(filename: String): JsonElement {
-        val raw = SystemFileSystem.source(Path(resourcesPath, filename)).buffered().readString()
-        val format = Json { ignoreUnknownKeys = true }
-        return format.parseToJsonElement(raw)
-    }
+    fun readResourceAsJson(filename: String): JsonElement = Json().parseToJsonElement(File(resources, filename).readText())
 
-
-    fun readResourceAsByteArray(filename: String): ByteArray {
-        return SystemFileSystem.source(Path(resourcesPath, filename)).buffered().readByteArray()
-    }
+    fun readResourceAsByteArray(filename: String): ByteArray = File(resources, filename).readBytes()
 }

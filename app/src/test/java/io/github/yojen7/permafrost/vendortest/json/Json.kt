@@ -10,8 +10,7 @@ import org.json.JSONTokener
 // it changes.
 //
 // What differs from kotlinx.serialization, none of which the vectors meet:
-//  - a number's `content` is the parsed number written back, not the literal's own characters
-//    (`int`, `long` and `double` read it the same);
+//  - a number's `content` is the parsed number written back, not the literal's own characters;
 //  - org.json reads some text that is not strict JSON, and refuses an object that repeats a key;
 //  - an object's keys are in no particular order.
 
@@ -54,10 +53,6 @@ val JsonElement.jsonObject: JsonObject get() = this as? JsonObject ?: wrong("Jso
 val JsonElement.jsonArray: JsonArray get() = this as? JsonArray ?: wrong("JsonArray")
 val JsonElement.jsonPrimitive: JsonPrimitive get() = this as? JsonPrimitive ?: wrong("JsonPrimitive")
 
-val JsonPrimitive.int: Int get() = content.toInt()
-val JsonPrimitive.long: Long get() = content.toLong()
-val JsonPrimitive.double: Double get() = content.toDouble()
-val JsonPrimitive.contentOrNull: String? get() = if (this is JsonNull) null else content
 val JsonPrimitive.boolean: Boolean
     get() = when {
         isString -> throw IllegalStateException("$this does not represent a Boolean")
@@ -66,12 +61,7 @@ val JsonPrimitive.boolean: Boolean
         else -> throw IllegalStateException("$this does not represent a Boolean")
     }
 
-/** Settings are taken and not used: the tests only ever set `ignoreUnknownKeys`, which matters to classes, not elements. */
-class JsonBuilder {
-    var ignoreUnknownKeys: Boolean = false
-}
-
-class Json internal constructor() {
+class Json {
     fun parseToJsonElement(string: String): JsonElement {
         val tokener = JSONTokener(string)
         val value = tokener.nextValue()
@@ -87,9 +77,4 @@ class Json internal constructor() {
         is Boolean, is Number -> JsonLiteral(false, value.toString())
         else -> throw IllegalArgumentException("Unexpected JSON value of ${value.javaClass.name}")
     }
-}
-
-fun Json(builderAction: JsonBuilder.() -> Unit): Json {
-    JsonBuilder().builderAction()
-    return Json()
 }
