@@ -1,6 +1,6 @@
 package io.github.yojen7.permafrost.crypto
 
-import io.github.yojen7.permafrost.signer.internal.pbkdf2Hmac
+import io.github.yojen7.permafrost.core.crypto.pbkdf2Hmac
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import org.junit.Assert.assertArrayEquals

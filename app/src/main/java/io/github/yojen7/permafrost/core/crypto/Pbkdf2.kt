@@ -1,4 +1,4 @@
-package io.github.yojen7.permafrost.signer.internal
+package io.github.yojen7.permafrost.core.crypto
 
 import java.security.MessageDigest
 
