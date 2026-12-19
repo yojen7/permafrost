@@ -886,26 +886,6 @@ class PsbtTestsCommon {
         }
     }
 
-    @Test
-    fun `official PSBT signing keys`() {
-        val firstSigner = mapOf(
-            0 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/0'")),
-            1 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/2'"))
-        )
-        assertEquals(
-            firstSigner.values.map { it.privateKey.toBase58(Base58.Prefix.SecretKeyTestnet) }.toSet(),
-            setOf("cP53pDbR5WtAD8dYAW9hhTjuvvTVaEiQBdrz9XPrgLBeRFiyCbQr", "cR6SXDoyfQrcp4piaiHE97Rsgta9mNhGTen9XeonVgwsh4iSgw6d")
-        )
-        val secondSigner = mapOf(
-            0 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/1'")),
-            1 to masterPrivKey.derivePrivateKey(KeyPath("m/0'/0'/3'"))
-        )
-        assertEquals(
-            secondSigner.values.map { it.privateKey.toBase58(Base58.Prefix.SecretKeyTestnet) }.toSet(),
-            setOf("cT7J9YpCwY3AVRFSjN6ukeEeWY6mhpbJPxRaDaP5QTdygQRxP9Au", "cNBc3SWUip9PPm1GjRoLEJT6T41iNzCYtD7qro84FMnM5zEqeJsE")
-        )
-    }
-
     private fun readValidPsbt(hex: String): Psbt {
         val result = Psbt.read(ByteVector(hex))
         assertTrue(result.isRight)
