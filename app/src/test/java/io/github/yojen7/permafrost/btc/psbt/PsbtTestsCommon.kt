@@ -748,7 +748,7 @@ class PsbtTestsCommon {
                     emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
                 ),
                 Input.WitnessInput.PartiallySignedWitnessInput(
-                    utxo2.txOut[0].updateAmount(Satoshi(5_001_000L)), utxo2, null, emptyMap(), emptyMap(), null, null,
+                    utxo2.txOut[0].copy(amount = Satoshi(5_001_000L)), utxo2, null, emptyMap(), emptyMap(), null, null,
                     emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
                 )
             )

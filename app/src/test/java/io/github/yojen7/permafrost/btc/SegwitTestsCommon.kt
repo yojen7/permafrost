@@ -57,8 +57,10 @@ class SegwitTestsCommon {
         assertTrue(Crypto.verifySignature(hash, Secp256k1.der2compact(sig).byteVector64(), pub))
 
         val sigScript = Hex.decode("4830450221008b9d1dc26ba6a9cb62127b02742fa9d754cd3bebf337f7a55d114c8e5cdd30be022040529b194ba3f9281a99f2b1c0a19c0489bc22ede944ccf4ecbab4cc618ef3ed01")
-        val tx1 = tx.updateSigScript(0, sigScript)
-        val tx2 = tx1.updateWitness(1, ScriptWitness(listOf(ByteVector(sig + SIGHASH_ALL.toByte()), pub.value)))
+        val tx2 = tx.copy(txIn = listOf(
+            tx.txIn[0].copy(signatureScript = ByteVector(sigScript)),
+            tx.txIn[1].copy(witness = ScriptWitness(listOf(ByteVector(sig + SIGHASH_ALL.toByte()), pub.value))),
+        ))
         val bin = Transaction.write(tx2, Protocol.PROTOCOL_VERSION)
         assertEquals(
             Hex.encode(bin),
@@ -74,7 +76,7 @@ class SegwitTestsCommon {
         )
         assertTrue(tx1.hasWitness)
         assertNull(tx1.txIn.find { it.signatureScript.size() > 0 })
-        val tx2 = tx1.updateWitnesses(listOf(ScriptWitness.empty))
+        val tx2 = tx1.copy(txIn = tx1.txIn.map { it.copy(witness = ScriptWitness.empty) })
         assertTrue(tx2 != tx1)
         assertEquals(tx2.txid, tx1.txid)
     }
