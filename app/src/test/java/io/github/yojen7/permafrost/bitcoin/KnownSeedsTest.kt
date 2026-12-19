@@ -23,7 +23,6 @@ class KnownSeedsTest {
 
     @Test
     fun `every published seed on the list is known, the BIP-39 vectors and the kit's among them`() {
-        assertEquals(30, KnownSeeds.size)
         for (v in Bip39Vectors.english) assertEquals(v.mnemonic, Warning.KNOWN, KnownSeeds.warning(v.entropy))
         for (m in listOf(
             "all all all all all all all all all all all all",

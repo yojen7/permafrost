@@ -5,50 +5,61 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 
 class ReleaseProvenanceTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private fun git(repo: File, vararg args: String): String {
+        val process = ProcessBuilder("git", *args).directory(repo).redirectErrorStream(true).apply {
+            environment()["TZ"] = "UTC"
+        }.start()
+        val text = process.inputStream.bufferedReader().use { it.readText() }
+        assertEquals(text, 0, process.waitFor())
+        return text.trim()
+    }
+
+    /** ReleaseTree refuses any untracked file git reports, so git must ignore the native build outputs. */
+    @Test fun ignoreOnlyNativeOutputDirectories() {
+        val checkout = temp.newFolder("checkout")
+        git(checkout, "init", "--quiet")
+        File("../.gitignore").copyTo(checkout.resolve(".gitignore"))
+        val ignored = listOf("app/.cxx/fixture")
+        assertEquals(ignored.joinToString("\n"), git(checkout, "check-ignore", "--no-index", "--",
+            *ignored.toTypedArray(), "app/.cxx-other/fixture", "app/src/.cxx/fixture"))
+    }
 
     @Test
     fun recheckGitAtVerificationTime() {
-        val repo = kotlin.io.path.createTempDirectory("release fixture").toFile()
-        fun git(vararg args: String): String {
-            val process = ProcessBuilder("git", *args).directory(repo).redirectErrorStream(true).apply {
-                environment()["TZ"] = "UTC"
-            }.start()
-            val text = process.inputStream.bufferedReader().use { it.readText() }
-            assertEquals(text, 0, process.waitFor())
-            return text.trim()
-        }
+        val repo = temp.newFolder("release fixture")
+        fun git(vararg args: String) = this@ReleaseProvenanceTest.git(repo, *args)
         fun commit() = git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
             "commit", "--quiet", "--no-gpg-sign", "--allow-empty", "-m", "fixture")
-        try {
-            git("init", "--quiet")
-            repo.resolve("gradlew").writeText("wrapper")
-            repo.resolve("settings.gradle.kts").writeText("mavenCentral()")
-            git("add", "gradlew", "settings.gradle.kts")
-            commit()
-            val head = git("rev-parse", "HEAD")
-            fun date() = git("log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ")
-            fun checkStamp(stamp: String = head) =
-                ReleaseTree.verify(repo, stamp, date(), "unknown", "unknown", "clean")
-            checkStamp()
-            val extra = repo.resolve("untracked")
-            extra.writeText("extra")
-            assertThrows(IOException::class.java) { checkStamp() }
-            assertTrue(extra.delete())
-            repo.resolve("gradlew").appendText("edited")
-            assertThrows(IOException::class.java) { checkStamp() }
-            git("restore", "gradlew")
-            checkStamp()
-            commit()
-            assertThrows(IOException::class.java) { checkStamp() }
-            checkStamp(git("rev-parse", "HEAD"))
-        } finally {
-            repo.deleteRecursively()
-        }
+        git("init", "--quiet")
+        repo.resolve("gradlew").writeText("wrapper")
+        repo.resolve("settings.gradle.kts").writeText("mavenCentral()")
+        git("add", "gradlew", "settings.gradle.kts")
+        commit()
+        val head = git("rev-parse", "HEAD")
+        fun date() = git("log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ")
+        fun checkStamp(stamp: String = head) =
+            ReleaseTree.verify(repo, stamp, date(), "unknown", "unknown", "clean")
+        checkStamp()
+        val extra = repo.resolve("untracked")
+        extra.writeText("extra")
+        assertThrows(IOException::class.java) { checkStamp() }
+        assertTrue(extra.delete())
+        repo.resolve("gradlew").appendText("edited")
+        assertThrows(IOException::class.java) { checkStamp() }
+        git("restore", "gradlew")
+        checkStamp()
+        commit()
+        assertThrows(IOException::class.java) { checkStamp() }
+        checkStamp(git("rev-parse", "HEAD"))
     }
 
     @Test

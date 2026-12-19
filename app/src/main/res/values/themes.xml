@@ -110,10 +110,6 @@
         <item name="android:background">@drawable/bg_button_secondary</item>
         <item name="android:textColor">@color/button_secondary_text</item>
     </style>
-    <style name="Widget.Permafrost.Button.Danger" parent="Widget.Permafrost.Button.Primary">
-        <item name="android:background">@drawable/bg_button_danger</item>
-        <item name="android:textColor">@color/button_danger_text</item>
-    </style>
     <style name="Widget.Permafrost.Button.Text" parent="@android:style/Widget.Material.Button.Borderless">
         <item name="android:textAppearance">@style/TextAppearance.Permafrost.BodyStrong</item>
         <item name="android:textColor">@color/text_button</item>
@@ -121,9 +117,6 @@
         <item name="android:minHeight">@dimen/touch_min</item>
         <item name="android:paddingStart">@dimen/space_3</item>
         <item name="android:paddingEnd">@dimen/space_3</item>
-    </style>
-    <style name="Widget.Permafrost.Button.Text.Danger" parent="Widget.Permafrost.Button.Text">
-        <item name="android:textColor">@color/text_button_danger</item>
     </style>
 
     <!-- Every text field. Nothing typed is offered to autofill, written to the saved state or

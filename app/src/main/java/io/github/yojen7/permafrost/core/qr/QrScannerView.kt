@@ -345,11 +345,11 @@ internal class CameraScanLifecycle<D, S, R>(
      * failure, and repeating-request errors. Releases all resources idempotently and reports
      * unavailability once unless the scan was closed intentionally.
      */
-    fun onFailure(camera: D? = null) {
+    fun onFailure(camera: D) {
         opening = false
         val firstFailure = !failed
         failed = true
-        if (camera != null && camera !== device) {
+        if (camera !== device) {
             closeDeviceOnce(camera)
         }
         release()

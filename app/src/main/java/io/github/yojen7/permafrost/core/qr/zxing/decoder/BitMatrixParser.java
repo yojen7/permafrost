@@ -18,14 +18,7 @@ final class BitMatrixParser {
   private FormatInformation parsedFormatInfo;
   private boolean mirror;
 
-  /**
-   * @throws ReaderException if dimension is not >= 21 and 1 mod 4
-   */
-  BitMatrixParser(BitMatrix bitMatrix) throws ReaderException {
-    int dimension = bitMatrix.getHeight();
-    if (dimension < 21 || (dimension & 0x03) != 1) {
-      throw ReaderException.INSTANCE;
-    }
+  BitMatrixParser(BitMatrix bitMatrix) {
     this.bitMatrix = bitMatrix;
   }
 

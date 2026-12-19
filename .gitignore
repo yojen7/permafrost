@@ -3,7 +3,6 @@
 /build/
 /app/build/
 /app/.cxx/
-/app/.externalNativeBuild/
 
 # IDE configs
 /.idea/

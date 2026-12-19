@@ -18,8 +18,6 @@ fun PrivateKey.toBase58(prefix: Byte): String {
     }
 }
 
-fun PrivateKey.toHex(): String = value.toHex()
-
 fun DeterministicWallet.ExtendedPrivateKey.encode(testnet: Boolean): String =
     encode(if (testnet) DeterministicWallet.tprv else DeterministicWallet.xprv)
 

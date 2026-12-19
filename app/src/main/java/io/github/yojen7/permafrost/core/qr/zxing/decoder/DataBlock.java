@@ -25,10 +25,6 @@ record DataBlock(int numDataCodewords, byte[] codewords) {
                                    Version version,
                                    ErrorCorrectionLevel ecLevel) {
 
-    if (rawCodewords.length != version.getTotalCodewords()) {
-      throw new IllegalArgumentException();
-    }
-
     Version.ECBlocks ecBlocks = version.getECBlocksForLevel(ecLevel);
 
     int totalBlocks = 0;

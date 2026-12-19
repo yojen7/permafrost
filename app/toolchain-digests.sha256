@@ -1,5 +1,3 @@
-# Release toolchain, measured with OpenJDK 21.0.13.1+2
-# and NDK 30.0.16248370. The executable and module digests below identify the build.
 # apksigner and zipalign are SDK checks. The packaging plugin uses its own signing
 # and ZIP libraries, covered by dependency verification.
 # Pinned tool bytes. VerifyToolchainDigests resolves the tools selected by the build.

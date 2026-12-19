@@ -58,17 +58,6 @@ fun <T> assertContentEquals(expected: Iterable<T>?, actual: Iterable<T>?, messag
     Assert.assertEquals(message, expected?.toList(), actual?.toList())
 }
 
-/** Fails unless [value] is a [T]; returns it as one. */
-@OptIn(ExperimentalContracts::class)
-inline fun <reified T> assertIs(value: Any?, message: String? = null): T {
-    contract { returns() implies (value is T) }
-    if (value !is T) {
-        val prefix = if (message == null) "" else "$message. "
-        throw AssertionError(prefix + "Expected value to be of type <${T::class.java.name}>, actual <${value?.javaClass?.name}>.")
-    }
-    return value
-}
-
 fun fail(message: String? = null): Nothing = throw AssertionError(message)
 
 /** Fails unless [block] throws; returns what it threw. */

@@ -66,8 +66,6 @@ final class DecodedBitStreamParser {
               case BYTE:
                 decodeByteSegment(bits, result, count);
                 break;
-              default:
-                throw ReaderException.INSTANCE;
             }
             break;
         }

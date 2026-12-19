@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<lint>
-    <!--
-        UnusedResources is not reported: values/colors.xml holds the whole palette, and two of
-        its colours (focus, qr_dark) are not used by anything yet.
-    -->
-    <issue id="UnusedResources" severity="ignore" />
-</lint>

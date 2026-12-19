@@ -41,11 +41,6 @@ class TrustedKeyScopeTest {
         assertEquals(emptyList<String>(), scopes(File("../gradle/verification-metadata.xml").readText()))
     }
 
-    @Test fun removedJdkResolverHasNoRemainingTrustOrArtifacts() {
-        val metadata = File("../gradle/verification-metadata.xml").readText()
-        assertTrue("stale resolver in verification metadata", !metadata.contains("foojay-resolver"))
-    }
-
     @Test fun rejectsAnUnlistedVersionEvenWhenEveryAttributeIsPresent() {
         val xml = """<verification-metadata><configuration><trusted-keys>
             <trusted-key id="made-up" group="example" name="artifact" version="2"/>

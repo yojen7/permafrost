@@ -13,8 +13,6 @@ internal object KatKit {
         val accountPath: String,
         /** The account key as the descriptor writes it: xpub on mainnet, tpub on testnet. */
         val accountKey: String,
-        /** The same key with its SLIP-132 prefix: zpub on mainnet, vpub on testnet. */
-        val slip132Key: String,
         val descriptor: String,
         val addresses: Map<String, Address>,
     )
@@ -33,8 +31,6 @@ internal object KatKit {
                 "m/84'/0'/0'",
                 "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVU" +
                     "hLv1VMrjPC7PW6V",
-                "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtK" +
-                    "sAYz2oz2AGutZYs",
                 "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAP" +
                     "shWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*)#qf45pmyh",
                 mapOf(
@@ -48,8 +44,6 @@ internal object KatKit {
                 "m/84'/1'/0'",
                 "tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGi" +
                     "YZqrA9DsP4zbQ1M",
-                "vpub5Y6cjg78GGuNLsaPhmYsiw4gYX3HoQiRBiSwDaBXKUafCt9bNwWQiitDk5VZ5BVxYnQdwoTyXSs2JHRPAgjAvtbBrf8Z" +
-                    "hDYe2jWAqvZVnsc",
                 "wpkh([73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yB" +
                     "A4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#lxek0ef2",
                 mapOf(
@@ -69,8 +63,6 @@ internal object KatKit {
                 "m/84'/0'/0'",
                 "xpub6D3v3xFU7p8kXrTcoD6eKGw1XAd1nqw3RnBqZzSp8KXkH5JyG5SauSFPed31SsKA6EMfcTqzRRB2u5WbvheXMCZujidR" +
                     "F5xWMVSgKpfZ8Zu",
-                "zpub6riSfHbJRBDiESqrTvftjT81s6uug5v3G1EH8nEatLHWPGwRmPmi9ZZfh2xBSgczuWbH7R37Ljt8fejjN6UYwfw7UQ2G" +
-                    "QubUtwZy73PgMyK",
                 "wpkh([e5ddd654/84h/0h/0h]xpub6D3v3xFU7p8kXrTcoD6eKGw1XAd1nqw3RnBqZzSp8KXkH5JyG5SauSFPed31SsKA6EM" +
                     "fcTqzRRB2u5WbvheXMCZujidRF5xWMVSgKpfZ8Zu/<0;1>/*)#kdx5syq2",
                 mapOf(
@@ -84,8 +76,6 @@ internal object KatKit {
                 "m/84'/1'/0'",
                 "tpubDC5PrbEkXToM2ySg3rakTnBrEHdfVjSUSSxkboim8S1oDY9Hp6A5SrQyZt79Wifx2GNtuDUF7zY9jWDwwGNbCTgxyyUx" +
                     "xPKP7Qc55rBMTSx",
-                "vpub5Y3Ej25EWpkw4asavx2QqgfUZEF7d6xR4bL1gTsr2WW9N3r8EYys4HRsHS7BzQQsR5cNngmFfa11GkWD71hKiYsUBhLp" +
-                    "732AyztNYeWxNqK",
                 "wpkh([e5ddd654/84h/1h/0h]tpubDC5PrbEkXToM2ySg3rakTnBrEHdfVjSUSSxkboim8S1oDY9Hp6A5SrQyZt79Wifx2GN" +
                     "tuDUF7zY9jWDwwGNbCTgxyyUxxPKP7Qc55rBMTSx/<0;1>/*)#ps5ykdsr",
                 mapOf(
@@ -105,8 +95,6 @@ internal object KatKit {
                 "m/84'/0'/0'",
                 "xpub6CBZ4xdvCAV7rWUC3mnWWcoezt8XR2sBh9kTcCFFzVfe9jQtxHimC1zH1pUazf4KHGAaddBnWY2LPF5TJNBKFyZik3vm" +
                     "mGQnNwRHt5YvNqd",
-                "zpub6qr5gHykVXa5Z6rRiVMkvnzfLpRRJGrBXNnuAz32kWRQFw3MTc3tS9JZ4EPkzUNA6YQC8aNuRrjS9pJajm1LrSvvUjKc" +
-                    "w63kvPYafEo2csF",
                 "wpkh([a379dfa9/84h/0h/0h]xpub6CBZ4xdvCAV7rWUC3mnWWcoezt8XR2sBh9kTcCFFzVfe9jQtxHimC1zH1pUazf4KHGA" +
                     "addBnWY2LPF5TJNBKFyZik3vmmGQnNwRHt5YvNqd/<0;1>/*)#77f8yu36",
                 mapOf(
@@ -120,8 +108,6 @@ internal object KatKit {
                 "m/84'/1'/0'",
                 "tpubDC5xaXxFb1AQvQdJXjNqm4CGWfpcFSKrNkkwAwv2c6zUhEhN3shD9PiFjKSawZ9REa6UgZUvZXPf9KnqduWCCeVL8n8G" +
                     "DcsneyqmhPeioYb",
-                "vpub5Y3oSxnjaN7zx24DQppW8xftqcS4Noqnzu8CFc57WBUpqkQCULWzkpj9SsSdREtLdPKxa2mw76rWga56oepvijfqLVz7" +
-                    "NGaaXa85AAJ1hgE",
                 "wpkh([a379dfa9/84h/1h/0h]tpubDC5xaXxFb1AQvQdJXjNqm4CGWfpcFSKrNkkwAwv2c6zUhEhN3shD9PiFjKSawZ9REa6" +
                     "UgZUvZXPf9KnqduWCCeVL8n8GDcsneyqmhPeioYb/<0;1>/*)#p6xf7zk6",
                 mapOf(

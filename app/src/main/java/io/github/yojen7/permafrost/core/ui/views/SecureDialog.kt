@@ -49,8 +49,7 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
     }
 
     /** Sets the Cancel button, which dismisses the dialog after [onClick]. */
-    fun setNegative(label: CharSequence = "Cancel", onClick: () -> Unit = {}) =
-        button(negative, label) { onClick(); dismiss() }
+    fun setNegative(onClick: () -> Unit = {}) = button(negative, "Cancel") { onClick(); dismiss() }
 
     private fun button(button: Button, label: CharSequence, onClick: () -> Unit) {
         setOrHide(button, label)

@@ -1,9 +1,4 @@
-
 # R8 rules for Permafrost.
-#
-# Sizing note: every `-keep ... { *; }` below is a hole in R8's shrinker. Widen
-# one and the whole subtree survives. Keep the rules as narrow as the
-# reflection/JNI they exist to protect.
 
 # =====================================
 # libsecp256k1's JNI glue (app/src/secp256k1)
@@ -17,26 +12,10 @@
 #    -keep retains the class and every native method, including one the release call graph
 #    does not reach. A name-only keep would let that method be removed.
 # Everything else in the package is ordinary Kotlin that bitcoin-kmp calls directly, in this same
-# dex, and R8 may shrink and rename it with the rest. Nothing is found by reflection any more:
-# the loader that was (Secp256k1JniAndroidLoader) is gone.
+# dex, and R8 may shrink and rename it with the rest.
 -keep class io.github.yojen7.permafrost.secp256k1.Secp256k1Exception {
     public <init>(java.lang.String);
 }
 -keep class io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions {
     native <methods>;
-}
-
-# =====================================
-# Logging — the app logs nothing. These rules strip any `android.util.Log`
-# calls in libraries that survive minification.
-# =====================================
--assumenosideeffects class android.util.Log {
-    public static *** v(...);
-    public static *** d(...);
-    public static *** i(...);
-    public static *** w(...);
-    public static *** e(...);
-    public static *** wtf(...);
-    public static *** println(...);
-    public static boolean isLoggable(java.lang.String, int);
 }

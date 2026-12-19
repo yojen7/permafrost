@@ -103,8 +103,5 @@ object KnownSeeds {
         return true
     }
 
-    /** How many entries [LIST] has: for the tests. */
-    internal val size: Int get() = LIST.size
-
     private fun bytes(hex: String) = ByteArray(hex.length / 2) { hex.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
 }
