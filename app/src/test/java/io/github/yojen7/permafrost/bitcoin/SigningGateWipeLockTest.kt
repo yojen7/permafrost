@@ -5,6 +5,7 @@ import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -31,7 +32,7 @@ class SigningGateWipeLockTest {
         return WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
     }
 
-    private val unavailable = Either.Left(SigningRefusal("Failed to access wallet keys. Try reloading the wallet."))
+    private val unavailable = Either.Left(SigningRefusal(WALLET_CHECK_FAILED))
 
     @Test
     fun aWipeWaitsForTheGateToDeriveItsKeysAndTheKeysItReturnsAreItsOwn() {

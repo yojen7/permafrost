@@ -47,7 +47,7 @@ REFUSAL	stage8-kat-05-missing-prevtx	S8	IN:MissingPreviousTransaction(0);IN:Miss
 REFUSAL	stage8-two-inputs-missing-only-in1	S8	IN:MissingPreviousTransaction(1)	Input #1: Previous transaction missing, so the fee cannot be verified. Re-export the PSBT with non-witness UTXOs included.
 REFUSAL	post-unreadable-base64	POST	TX_LEVEL	Couldn't read this PSBT, so nothing was signed.
 REFUSAL	post-signature-not-verified	POST	IN:SignatureNotVerified(0)	Input #0: The signature made for this input didn't verify, so nothing was signed. That is a fault in this device or in Permafrost, not in the transaction: don't sign with this device until the cause is known.
-REFUSAL	post-release-refusal-wiped	POST	TX_LEVEL	Failed to access wallet keys. Try reloading the wallet.
+REFUSAL	post-release-refusal-wiped	POST	TX_LEVEL	The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open the wallet again and scan it once more.
 REFUSAL	policy-prevtx-mismatch	POLICY	IN:Other(0,the previous transaction doesn't hold the output this input spends)	Input #0: Could not be signed: the previous transaction doesn't hold the output this input spends
 REFUSAL	order-s1-beats-s2	ORD	TX_LEVEL	This transaction carries silent-payment data (BIP-375 or BIP-376). Permafrost doesn't pay or spend silent payments, so it won't sign it.
 REFUSAL	order-s2-beats-s3	ORD	TX_LEVEL	This PSBT is shaped like a message-signing request (BIP-322), not a transaction. Permafrost doesn't sign messages. Signing refused.

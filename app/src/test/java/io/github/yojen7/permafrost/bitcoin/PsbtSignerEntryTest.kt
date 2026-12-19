@@ -8,6 +8,7 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
@@ -28,7 +29,7 @@ class PsbtSignerEntryTest {
 
     private val testnet = "m/84'/1'/0'"
     private val kat06 = KatKit.case("kat-06")
-    private val gone = SigningRefusal("Failed to access wallet keys. Try reloading the wallet.")
+    private val gone = SigningRefusal(WALLET_CHECK_FAILED)
 
     private fun master(case: KatKit.Case): DeterministicWallet.ExtendedPrivateKey {
         val wallet = KatKit.wallet(case.wallet)

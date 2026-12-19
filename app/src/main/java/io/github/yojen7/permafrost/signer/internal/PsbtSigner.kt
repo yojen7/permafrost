@@ -17,6 +17,7 @@ import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
 
 /**
@@ -67,9 +68,12 @@ internal object PsbtSigner {
         }
     }
 
-    /** Why nothing signed for [walletKey] is released, once its wallet is gone or was replaced. */
+    /**
+     * Why nothing signed for [walletKey] is released, once its wallet is gone or was replaced: a
+     * reload alone doesn't help, as the key that reviewed the PSBT is the one that signs it.
+     */
     private fun closedRefusal(walletKey: WalletKey): SigningRefusal? =
-        if (walletKey.isOpen) null else SigningRefusal(SigningGate.KEYS_UNAVAILABLE)
+        if (walletKey.isOpen) null else SigningRefusal(WALLET_CHECK_FAILED)
 
     /**
      * Signs every input of an already-parsed PSBT.

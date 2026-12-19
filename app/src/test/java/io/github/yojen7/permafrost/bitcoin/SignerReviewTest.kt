@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
@@ -93,6 +94,17 @@ class SignerReviewTest {
         assertEquals(unjudged, review.outputs)
         // The signer's own word for a check that failed inside; its text is kept back
         assertEquals(SigningRefusal("Couldn't read this PSBT, so nothing was signed."), review.refusal)
+    }
+
+    @Test
+    fun anAccountTheCoreHasNoScopeForLeavesTheReviewUnchecked() {
+        // The wallet's fault, not the PSBT's
+        val legacy = object : WalletKey by walletKey(Kat06.master, isTestnet = true) {
+            override val accountPath = KeyPath("m/44'/1'/0'")
+        }
+        val review = review(kat06, legacy)
+        assertEquals(unjudged, review.outputs)
+        assertEquals(unchecked, review.refusal)
     }
 
     @Test

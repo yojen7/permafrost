@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.data.model.WalletState
@@ -249,7 +250,7 @@ class PsbtSignerSignatureCheckTest {
             },
         )
         assertTrue("a signature was released: $result", result is Either.Left)
-        assertEquals("Failed to access wallet keys. Try reloading the wallet.", (result as Either.Left).value.message)
+        assertEquals(WALLET_CHECK_FAILED, (result as Either.Left).value.message)
         assertEquals(1, produced.size)
         assertTrue(produced.single().toByteArray().all { it == 0.toByte() })
     }

@@ -42,14 +42,19 @@ object Signer {
         }
         val details = parsed?.let { PsbtAnalyzer.getPsbtDetails(it, key.network == Network.TESTNET) }
             ?: return Review.Unreadable(SigningRefusal(CANNOT_REVIEW))
-        val scope = scopeOf(key)
+        // A wallet account with no scope is the wallet's fault, not the PSBT's: nothing is checked
+        val scope = try {
+            scopeOf(key)
+        } catch (_: Exception) {
+            null
+        }
         val judged = try {
-            PsbtOutputClassifier.classify(parsed, key, scope)
+            scope?.let { PsbtOutputClassifier.classify(parsed, key, it) }
         } catch (_: Exception) {
             null
         }
         val gate = try {
-            SigningGate.refusal(parsed, key, scope)
+            scope?.let { SigningGate.refusal(parsed, key, it) }
         } catch (_: Exception) {
             // Keep internal exception text out of the UI
             SigningRefusal(PsbtSigner.UNREADABLE)

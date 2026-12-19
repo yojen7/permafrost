@@ -4,6 +4,7 @@ import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.domain.bitcoin.carried.OutputOwnership
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
@@ -52,9 +53,6 @@ internal object SigningGate {
             }
         }
 
-    /** What a wallet whose key is wiped, or which is no longer open, is refused with. */
-    const val KEYS_UNAVAILABLE = "Failed to access wallet keys. Try reloading the wallet."
-
     /**
      * The key that signs each input of [psbt], in input order, or why the PSBT is not signed.
      * [key] is the open wallet's key and [scope] what it signs.
@@ -83,7 +81,7 @@ internal object SigningGate {
         try {
             val derived = key.withMaster { master ->
                 derive(psbt, master, key.network == Network.TESTNET, scope) { derivedKeys += it; onKey(it) }
-            } ?: return Either.Left(SigningRefusal(KEYS_UNAVAILABLE))
+            } ?: return Either.Left(SigningRefusal(WALLET_CHECK_FAILED))
             val (keys, account) = when (derived) {
                 is Either.Left -> return derived
                 is Either.Right -> derived.value

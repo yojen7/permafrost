@@ -126,7 +126,7 @@ class WalletSigningKeyTest {
 
     // ==================== M5: the key that reviewed is the key that signs ====================
 
-    private val keysUnavailable = Signed.Refused(SigningRefusal("Failed to access wallet keys. Try reloading the wallet."))
+    private val keysUnavailable = Signed.Refused(notLoaded)
 
     private fun assertSigned(result: Signed) {
         assertTrue("$result", result is Signed.Ok)
