@@ -22,7 +22,6 @@ public object Bech32 {
     public enum class Encoding(public val constant: Int) {
         Bech32(1),
         Bech32m(0x2bc830a3),
-        Beck32WithoutChecksum(0),
     }
 
     // char -> 5 bits value
@@ -78,19 +77,13 @@ public object Bech32 {
     public fun encode(hrp: String, int5s: Array<Int5>, encoding: Encoding): String {
         require(hrp.lowercase() == hrp || hrp.uppercase() == hrp) { "mixed case strings are not valid bech32 prefixes" }
         val data = int5s.toByteArray().toTypedArray()
-        val checksum = when (encoding) {
-            Encoding.Beck32WithoutChecksum -> arrayOf()
-            else -> checksum(hrp, data, encoding)
-        }
+        val checksum = checksum(hrp, data, encoding)
         return hrp + "1" + (data + checksum).map { i -> alphabet[i.toInt()] }.toCharArray().concatToString()
     }
 
+    /** Returns (hrp, data, encoding). */
     @JvmStatic
-    public fun encodeBytes(hrp: String, data: ByteArray, encoding: Encoding): String = encode(hrp, eight2five(data), encoding)
-
-    /** Returns (hrp, data, encoding); with [noChecksum] the string carries no checksum. */
-    @JvmStatic
-    public fun decode(bech32: String, noChecksum: Boolean = false): Triple<String, Array<Int5>, Encoding> {
+    public fun decode(bech32: String): Triple<String, Array<Int5>, Encoding> {
         require(bech32.lowercase() == bech32 || bech32.uppercase() == bech32) { "mixed case strings are not valid bech32" }
         val input = bech32.lowercase()
         val pos = input.lastIndexOf('1')
@@ -100,23 +93,12 @@ public object Bech32 {
         input.drop(pos + 1).forEach { require(alphabet.contains(it)) { "invalid character" } }
         val data = Array<Int5>(input.length - pos - 1) { 0 }
         for (i in 0..data.lastIndex) data[i] = map[input[pos + 1 + i].code]
-        return if (noChecksum) {
-            Triple(hrp, data, Encoding.Beck32WithoutChecksum)
-        } else {
-            val encoding = when (polymod(expand(hrp), data)) {
-                Encoding.Bech32.constant -> Encoding.Bech32
-                Encoding.Bech32m.constant -> Encoding.Bech32m
-                else -> throw IllegalArgumentException("invalid checksum for $bech32")
-            }
-            Triple(hrp, data.dropLast(6).toTypedArray(), encoding)
+        val encoding = when (polymod(expand(hrp), data)) {
+            Encoding.Bech32.constant -> Encoding.Bech32
+            Encoding.Bech32m.constant -> Encoding.Bech32m
+            else -> throw IllegalArgumentException("invalid checksum for $bech32")
         }
-    }
-
-    /** Returns (hrp, data, encoding); with [noChecksum] the string carries no checksum. */
-    @JvmStatic
-    public fun decodeBytes(bech32: String, noChecksum: Boolean = false): Triple<String, ByteArray, Encoding> {
-        val (hrp, int5s, encoding) = decode(bech32, noChecksum)
-        return Triple(hrp, five2eight(int5s, 0), encoding)
+        return Triple(hrp, data.dropLast(6).toTypedArray(), encoding)
     }
 
     private fun checksum(hrp: String, data: Array<Int5>, encoding: Encoding): Array<Int5> {

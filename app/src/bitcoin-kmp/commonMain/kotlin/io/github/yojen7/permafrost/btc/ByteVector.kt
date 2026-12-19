@@ -138,9 +138,6 @@ public class ByteVector32(bytes: ByteArray, offset: Int) : ByteVector(bytes, off
 
         @JvmField
         public val One: ByteVector32 = ByteVector32("0100000000000000000000000000000000000000000000000000000000000000")
-
-        @JvmStatic
-        public fun fromValidHex(input: String): ByteVector32 = ByteVector32(input)
     }
 }
 
@@ -158,9 +155,6 @@ public class ByteVector64(bytes: ByteArray, offset: Int) : ByteVector(bytes, off
     public companion object {
         @JvmField
         public val Zeroes: ByteVector64 = ByteVector64("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000")
-
-        @JvmStatic
-        public fun fromValidHex(input: String): ByteVector64 = ByteVector64(input)
     }
 }
 

@@ -13,9 +13,6 @@ public object Crypto {
     public class SignatureVerificationException : IllegalStateException("signature verification failed")
 
     @JvmStatic
-    public fun sha1(input: ByteVector): ByteArray = Digest.sha1().hash(input.bytes, input.offset, input.size())
-
-    @JvmStatic
     public fun sha256(input: ByteArray, offset: Int, len: Int): ByteArray =
         Digest.sha256().hash(input, offset, len)
 

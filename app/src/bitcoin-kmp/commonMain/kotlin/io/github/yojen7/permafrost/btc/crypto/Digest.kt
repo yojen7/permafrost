@@ -32,7 +32,6 @@ public interface Digest {
     public fun hash(input: ByteArray): ByteArray = hash(input, 0, input.size)
 
     public companion object {
-        @JvmStatic public fun sha1(): Digest = Sha1()
         @JvmStatic public fun sha256(): Digest = Sha256()
         @JvmStatic public fun sha512(): Digest = Sha512()
         @JvmStatic public fun ripemd160(): Digest = Ripemd160()
@@ -56,6 +55,5 @@ internal class DigestJvm(algorithmName: String) : Digest {
     override fun reset(): Unit = digest.reset()
 }
 
-internal fun Sha1(): Digest = DigestJvm("SHA-1")
 internal fun Sha256(): Digest = DigestJvm("SHA-256")
 internal fun Sha512(): Digest = DigestJvm("SHA-512")
