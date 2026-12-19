@@ -11,6 +11,7 @@ import io.github.yojen7.permafrost.core.storage.DeviceKeyException
 import io.github.yojen7.permafrost.core.storage.KeyLostException
 import io.github.yojen7.permafrost.core.storage.KeyRefusedException
 import io.github.yojen7.permafrost.core.storage.Role
+import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
@@ -320,3 +321,43 @@ fun wallet(name: String, id: String = "id-$name"): StoredWallet = StoredWallet(
         hasPassphrase = false, createdAt = 1L
     )
 )
+
+/**
+ * A session in memory holding [stored], or nothing: it reads while open and saves nothing. A test
+ * that needs more overrides it.
+ */
+open class FakeSession(@Volatile var stored: StoredWallet? = null) : VaultSession {
+    @Volatile var open = true
+    override val isOpen get() = open
+    override fun metadata(): WalletMetadata? = if (open) stored?.metadata else null
+    override fun entropy(): ByteArray? = if (open) stored?.entropy?.copyOf() else null
+    override fun hasWallet() = open && stored != null
+    override fun saveWallet(wallet: StoredWallet) = false
+    override fun updateMetadata(metadata: WalletMetadata) = false
+    override fun deleteWallet() = false
+    override fun checkPassword(password: CharArray) = false
+    override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
+    override fun close() {
+        open = false
+    }
+}
+
+/** A [FakeSession] holding [stored] whose read can be the last thing before a lock (MainActivity.onPause). */
+class LockingSession(private val sessions: Sessions, stored: StoredWallet) : FakeSession(stored) {
+    /** Locks right after the key is read. */
+    var lockAfterRead = false
+    /** Locks right after the wallet list (the metadata) is read. */
+    var lockAfterList = false
+    override fun metadata(): WalletMetadata? = super.metadata().also {
+        if (lockAfterList) {
+            lockAfterList = false
+            sessions.close()
+        }
+    }
+    override fun entropy(): ByteArray? = super.entropy().also {
+        if (lockAfterRead) {
+            lockAfterRead = false
+            sessions.close()
+        }
+    }
+}

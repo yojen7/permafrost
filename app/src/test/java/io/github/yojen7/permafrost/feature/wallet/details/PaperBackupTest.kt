@@ -6,10 +6,8 @@ import android.view.ViewTreeObserver
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.core.run.runBlocking
-import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
-import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
@@ -22,6 +20,7 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.navigation.ScreenStack
+import io.github.yojen7.permafrost.storage.FakeSession
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -548,24 +547,11 @@ class PaperBackupTest {
         return wallet to session
     }
 
-    private class Session(
-        private val entropy: ByteArray,
-        var currentMetadata: WalletMetadata? = null,
-    ) : VaultSession {
-        private var open = true
+    private class Session(private val entropy: ByteArray, var currentMetadata: WalletMetadata? = null) : FakeSession() {
         var readable = true
         var lastCopy: ByteArray? = null
-        override val isOpen get() = open
         override fun metadata(): WalletMetadata? = if (open) currentMetadata else null
         override fun entropy(): ByteArray? = if (open && readable) entropy.copyOf().also { lastCopy = it } else null
         override fun hasWallet() = open
-        override fun saveWallet(wallet: StoredWallet) = false
-        override fun updateMetadata(metadata: WalletMetadata) = false
-        override fun deleteWallet() = false
-        override fun checkPassword(password: CharArray) = false
-        override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
-        override fun close() {
-            open = false
-        }
     }
 }

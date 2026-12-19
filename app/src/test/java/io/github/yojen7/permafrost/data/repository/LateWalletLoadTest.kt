@@ -4,13 +4,11 @@ import io.github.yojen7.permafrost.core.run.CrashRule
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.TestLoop
 import io.github.yojen7.permafrost.core.run.runBlocking
-import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Sessions
+import io.github.yojen7.permafrost.storage.LockingSession
 import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.testdata.TestEntropy
-import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
-import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.PassphraseManager
@@ -42,42 +40,10 @@ class LateWalletLoadTest {
         DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
     )!!
 
-    /** A session holding [stored], whose read can be the last thing before a lock. */
-    private class Session(private val sessions: Sessions, private val stored: StoredWallet) : VaultSession {
-        @Volatile
-        private var open = true
-        /** Locks right after the key is read. */
-        var lockAfterRead = false
-        /** Locks right after the wallet list (the metadata) is read. */
-        var lockAfterList = false
-        override val isOpen get() = open
-        override fun metadata(): WalletMetadata? = (if (open) stored.metadata else null).also {
-            if (lockAfterList) {
-                lockAfterList = false
-                sessions.close() // MainActivity.onPause -> lock, as the wallet loads
-            }
-        }
-        override fun entropy(): ByteArray? = (if (open) stored.entropy.copyOf() else null).also {
-            if (lockAfterRead) {
-                lockAfterRead = false
-                sessions.close() // MainActivity.onPause -> lock, as the wallet loads
-            }
-        }
-        override fun hasWallet() = open
-        override fun saveWallet(wallet: StoredWallet) = false
-        override fun updateMetadata(metadata: WalletMetadata) = false
-        override fun deleteWallet() = false
-        override fun checkPassword(password: CharArray) = false
-        override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
-        override fun close() {
-            open = false
-        }
-    }
-
-    private fun opened(): Triple<Sessions, Wallet, Session> {
+    private fun opened(): Triple<Sessions, Wallet, LockingSession> {
         val sessions = Sessions()
         val wallet = Wallet(sessions)
-        val session = Session(sessions, stored)
+        val session = LockingSession(sessions, stored)
         assertTrue(sessions.open(session, sessions.generation()))
         assertTrue(runBlocking { wallet.loadWalletList() })
         return Triple(sessions, wallet, session)
@@ -86,7 +52,7 @@ class LateWalletLoadTest {
     @Test
     fun `a wallet whose session ends while it loads is not kept`() {
         val sessions = Sessions()
-        val session = Session(sessions, stored)
+        val session = LockingSession(sessions, stored)
         assertTrue(sessions.open(session, sessions.generation()))
         val states = ConcurrentHashMap<String, WalletState>()
         val repo = WalletRepository(sessions, bitcoin, PassphraseManager(sessions, bitcoin), states, WalletListStore())
@@ -100,7 +66,7 @@ class LateWalletLoadTest {
     fun `a wallet list whose session ends while it loads is not kept`() {
         val sessions = Sessions()
         val wallet = Wallet(sessions)
-        val session = Session(sessions, stored)
+        val session = LockingSession(sessions, stored)
         assertTrue(sessions.open(session, sessions.generation()))
         // The close comes after the list is read and before it is put in place: the close
         // listeners have emptied the list by then, and what is put there after them must go too
@@ -121,7 +87,7 @@ class LateWalletLoadTest {
         assertFalse(session.isOpen)
         assertNull(wallet.getActiveWalletState())
         assertFalse(runBlocking { wallet.openWallet(stored.metadata.id) })
-        val replacement = Session(sessions, stored)
+        val replacement = LockingSession(sessions, stored)
         assertTrue(sessions.open(replacement, sessions.generation()))
         sessions.closeAfterWalletUse()
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
@@ -178,7 +144,7 @@ class LateWalletLoadTest {
     @Test
     fun `a displaced WalletState in loadWalletFull has its master key zeroed`() {
         val sessions = Sessions()
-        val session = Session(sessions, stored)
+        val session = LockingSession(sessions, stored)
         assertTrue(sessions.open(session, sessions.generation()))
         val states = ConcurrentHashMap<String, WalletState>()
         val list = WalletListStore()
