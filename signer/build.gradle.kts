@@ -97,6 +97,8 @@ tasks.withType<Test>().configureEach {
     dependsOn(buildSecp256k1Host)
     // The tree tests walk the sources and build files: a changed, new or removed file reruns them
     inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
+    // MnemonicCodeTestsCommon also scans the app's sources
+    inputs.dir(rootProject.layout.projectDirectory.dir("app/src/main")).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files("build.gradle.kts", "consumer-rules.pro").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(rootProject.files(".gitattributes", "LICENSE-APACHE-2.0.txt", "gradle.properties"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
