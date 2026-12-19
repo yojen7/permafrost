@@ -22,14 +22,9 @@ import java.util.Base64
  * What the app derives and signs for the KAT kit's wallets and cases ([KatKit], made by independent
  * software), compared byte for byte: seeds, fingerprints, the descriptor export, the first
  * addresses, and the whole signed PSBT the app writes. Its ECDSA signatures follow RFC 6979 with
- * Core's low-R grinding, so each has one right answer. Also the BIP-39 values the app computes on
- * its own: the last-word candidates and the mnemonic of an entropy (BIP-39's test vectors). The
- * seeds, the master keys
- * and the last words come from the app's own BIP-39 code ([Bip39Seed], [MasterKey]), from the
- * words' indexes as the import keyboard gives them.
- *
- * Written while vaultovich was the Bitcoin library and kept unchanged when bitcoin-kmp replaced
- * it, so the swap is seen not to change a byte.
+ * Core's low-R grinding, so each has one right answer. The seeds and the master keys come from the
+ * app's own BIP-39 code ([Bip39Seed], [MasterKey]), from the words' indexes as the import keyboard
+ * gives them.
  */
 class KatKnownAnswerTest {
 

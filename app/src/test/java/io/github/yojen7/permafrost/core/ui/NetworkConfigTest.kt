@@ -7,7 +7,7 @@ import org.junit.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/** The network security config says what it does, and does it. */
+/** No network: the security config allows no cleartext and trusts no authority, and the manifest asks for no network permission. */
 class NetworkConfigTest {
 
     private val xml = String(Files.readAllBytes(Paths.get("src/main/res/xml/network_security_config.xml")), Charsets.UTF_8)

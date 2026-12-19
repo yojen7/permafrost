@@ -30,9 +30,8 @@ import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
  *
  * A transaction carries no network tag, so a signature made by a testnet wallet for the same
  * seed's `m/84'/0'/…` key is valid on mainnet, while the review screen renders every address as
- * `tb1…`. The signer used to derive whatever path the PSBT declared under the wallet's
- * fingerprint. A PSBT that names a key of this seed on the other network's coin type is now
- * refused whole, with a message that says which network it is for.
+ * `tb1…`. So a PSBT that names a key of this seed on the other network's coin type is refused
+ * whole, with a message that says which network it is for.
  */
 class PsbtCrossNetworkSigningTest {
 

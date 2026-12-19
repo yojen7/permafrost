@@ -18,10 +18,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * The vault body (v2): `0x02 | n | entropy (n) | metadata JSON`. It replaces the JSON record of
- * WalletKeys and WalletMetadata; the tests that pinned the old record's codec keep their names here,
- * for what each still means: nothing is lost on a round trip, and a record that doesn't read is
- * refused rather than read as something else.
+ * The vault body (v2): `0x02 | n | entropy (n) | metadata JSON`. Nothing is lost on a round
+ * trip, and a body that doesn't read is refused rather than read as something else.
  */
 class VaultBodyTest {
 
