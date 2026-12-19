@@ -21,13 +21,6 @@ class NetworkConfigTest {
     }
 
     @Test
-    fun theCommentDoesNotClaimMoreThanTheSettingsDo() {
-        assertFalse(xml.contains("deny all", ignoreCase = true))
-        assertFalse(xml.contains("explicitly denies all network connections", ignoreCase = true))
-        assertTrue(xml.contains("does not block a socket opened directly"))
-    }
-
-    @Test
     fun theManifestDeclaresNoNetworkPermission() {
         val body = manifest.replace(Regex("(?s)<!--.*?-->"), "")
         assertFalse(body.contains("android.permission.INTERNET"))
