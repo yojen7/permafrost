@@ -31,24 +31,26 @@ sit outside it, and hand it a wallet's key and nothing else.
   StrongBox key, then HKDF. The StrongBox key needs the screen lock for every operation, and works
   only while the phone is unlocked. Every unlock guess therefore needs your screen lock and an
   operation inside this phone's secure element: a copy of the file can't be searched offline.
-- **StrongBox holds HMAC keys only:** two that need the screen lock (the one in use and a spare),
-  and a counter key that doesn't. The counter key's tag covers the file's header, and so the
-  wrong-password count. After making a key, the app reads where the system put it; if that isn't StrongBox, it deletes
-  the keys and refuses. The seed is never in StrongBox: signing happens in the app.
+- **StrongBox holds two HMAC keys only:** `permafrost.device.v3.a`, which needs the screen lock,
+  and `permafrost.counter.v2`, which doesn't. The counter key's tag covers the file's header, and
+  so the wrong-password count. After making a key, the app reads where the system put it; if that
+  isn't StrongBox, it deletes the keys and refuses. The seed is never in StrongBox: signing happens
+  in the app.
 - **Decoy and duress vaults** are made at first setup only. When one password would open several
   slots, the duress slot wins, then the decoy, then the main vault. Change password changes the
   password of whichever vault is open, a decoy's too. Keep the three different: a decoy changed to
-  the main password hides the main vault, and one changed to the duress password erases everything
-  at unlock.
-- **Ten wrong passwords erase everything.** The count runs since the last unlock with the main
-  password. A decoy unlock leaves it as it was, and a cancelled screen-lock prompt counts nothing.
-  A guess is counted, durably, before its key operation ends. A wipe deletes the StrongBox keys
-  first, then the files. The app adds no timed lockout and has no switch for the wipe; the system's
-  own screen-lock throttling still applies.
+  the main password hides the main vault, and one changed to the duress password destroys the
+  other vaults at unlock.
+- **Ten wrong passwords erase everything.** The count runs since the last main or duress unlock. A
+  decoy unlock leaves it as it was, and a cancelled screen-lock prompt counts nothing. A guess is
+  counted, durably, before its key operation ends. A wipe deletes the StrongBox keys first, then
+  the files. The app adds no timed lockout and has no switch for the wipe; the system's own
+  screen-lock throttling still applies.
 - **Key loss is permanent.** The system destroys the keys when the screen lock is removed or reset
   without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
-  opened, and offers Start over. A missing vault file means setup; an edited header or a lost counter
-  key shows a damaged vault, which only a confirmed Start over clears.
+  opened, and offers Start over. A missing vault file means setup; an edited header, a lost counter
+  key or a vault set up by an earlier build (only the current format is read) shows a damaged
+  vault, which only a confirmed Start over clears.
 - **Backups:** the app opts out of Android's backup, its data-extraction rules exclude its files from
   cloud backup and device transfer, and the vault file sits in the no-backup directory.
 - **Not covered, by design:** the header's tag detects an edited wrong-password count, not an older
@@ -56,7 +58,25 @@ sit outside it, and hand it a wallet's key and nothing else.
   reset the count that way. An older copy of the file also still opens with the password it had,
   since Change password keeps the salt and the StrongBox key. The app adds no code against either.
 
-{EXTRAS}
+## The duress password
+
+- **At setup,** the app makes a throwaway wallet from new random entropy, with the defaults of an
+  ordinary import, and seals it into the duress slot. If it can't make one, setup fails and writes
+  nothing.
+- **At unlock,** once the duress slot opens, the app rewrites the file: every other slot becomes
+  random bytes and the wrong-password count zero. The duress vault opens only once that write has
+  reached storage. The device key, the counter key, the salt and the app's other files stay. On
+  screen it is an ordinary unlock: one screen-lock prompt, then Home.
+- **Not covered, by design:**
+  - With root, a copy of the vault file from before the duress unlock (or its old blocks still on
+    the flash) and the main password, someone could open the main vault again: the keys and the
+    salt it needs survive.
+  - If the phone loses power, or storage fails, after the duress password's screen-lock prompt and
+    before the write reaches storage, the old file may stay, and the main password then still
+    opens it. Home doesn't show in either case, and after a storage failure the unlock shows an
+    error.
+  - With root, the file shows whether the last unlock zeroed the count (main or duress) or left it
+    (decoy), and copies from before and after a duress unlock show two slots changed.
 
 ## Keys in memory
 
@@ -107,17 +127,16 @@ sit outside it, and hand it a wallet's key and nothing else.
 - **No network permission.** That is what keeps the app offline. As a second layer, the network
   security configuration refuses cleartext and trusts no certificate authority, for the platform's
   HTTP and TLS stacks; it doesn't block a socket opened directly.
-- **StrongBox is a required feature.** One activity in release builds; no service, receiver or
-  provider.
+- **StrongBox is a required feature.** One activity; no service, receiver or provider.
 
 ## Randomness
 
-- Your wallet's seed is never generated: you roll it. The one exception is the throwaway wallet a
-  duress password opens.
+- Your wallet's seed is never generated: you roll it. The one exception is the duress vault's
+  throwaway wallet, made at setup.
 - Signing nonces are RFC 6979, from the key and the message, with Bitcoin Core's low-R grinding.
 - The platform's random generator gives the vault's salt and random slots, libsecp256k1's
-  side-channel blinding (`secp256k1_context_randomize`), and the duress throwaway wallet. AES-GCM
-  makes its own nonces.
+  side-channel blinding (`secp256k1_context_randomize`), and the throwaway wallet. AES-GCM makes
+  its own nonces.
 
 ## Quantum
 

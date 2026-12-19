@@ -56,20 +56,25 @@ one, and the app is needed to finish it. Then choose:
   this password left to guess.
 - **A decoy password,** if you want one: it opens a separate vault, empty until you import a wallet
   into it.
-- **A duress password,** if you want one: typed at unlock, it erases everything, then opens like a
-  normal password.
+- **A duress password,** if you want one: typed at unlock, it destroys the main and decoy vaults
+  and opens its own, which holds a throwaway wallet made at setup that looks like an ordinary
+  import. On screen it is an ordinary unlock: one screen-lock prompt, then Home. The app's
+  settings stay. Your paper backup still restores your wallet.
 
-{EXTRAS}
-
-Decoy and duress vaults can be made at setup only. Setup then asks for the screen lock, once for
-each password.
+Decoy and duress vaults can be made at setup only. Setup then asks for the screen lock once for
+each password: three times with a decoy and a duress password.
 
 To unlock, type the app password, then confirm the screen lock. The tenth wrong password since the
-last unlock with the app password erases everything.
+last unlock with the app password or the duress password erases everything.
 
 **Settings**, **Security**, **Change password** changes the password of the vault that is open, a
 decoy's included. Keep all three passwords different: a decoy changed to the app password hides
-the main wallet, and one changed to the duress password erases everything at unlock.
+the main wallet, and one changed to the duress password destroys the other vaults at unlock.
+
+Only a vault set up by this version or a later one can be read. If you set the app up with an
+earlier build, check your paper backup there before you update: afterwards the app says it can't
+read the stored wallet, and **Start over** erases it so you can set up again and restore from
+paper.
 
 ## 4. The last word
 
