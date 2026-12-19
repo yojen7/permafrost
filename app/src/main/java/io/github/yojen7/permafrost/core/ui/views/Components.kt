@@ -18,7 +18,7 @@ import io.github.yojen7.permafrost.R
 /*
  * The parts every screen is built from. The rest are styles, used on framework widgets:
  * - buttons: a plain Button is the primary one (the theme's default); the others take
- *   style="@style/Widget.Permafrost.Button.Secondary", ".Danger", ".Text" or ".Text.Danger";
+ *   style="@style/Widget.Permafrost.Button.Secondary" or ".Text";
  * - badge: a TextView with style="@style/Widget.Permafrost.Badge";
  * - progress: a plain ProgressBar is the accent ring; the determinate bar takes
  *   style="@style/Widget.Permafrost.Progress.Horizontal";
@@ -87,12 +87,11 @@ class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = nu
     }
 
     /**
-     * Adds a row: [title], an optional [subtitle] under it and [value] at the end. With [onClick]
-     * the row can be pressed and shows a chevron; [danger] colours the title for a destructive row.
+     * Adds a row: [title] and [value] at the end. With [onClick] the row can be pressed and shows a
+     * chevron; [danger] colours the title for a destructive row.
      */
     fun addRow(
         title: CharSequence,
-        subtitle: CharSequence? = null,
         value: CharSequence? = null,
         danger: Boolean = false,
         onClick: (() -> Unit)? = null,
@@ -102,7 +101,6 @@ class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = nu
             text = title
             if (danger) setTextColor(context.getColor(R.color.danger))
         }
-        row.optional(R.id.row_subtitle, subtitle)
         row.optional(R.id.row_value, value)
         if (onClick != null) {
             row.findViewById<View>(R.id.row_chevron).visibility = View.VISIBLE

@@ -13,7 +13,6 @@
     <color name="accent_surface">#FF0F1A2E</color>
     <color name="on_accent">#FF000000</color>
     <color name="danger">#FFFF6B6B</color>
-    <color name="danger_pressed">#FFF25A5A</color>
     <color name="danger_surface">#FF2A1414</color>
     <color name="on_danger">#FF000000</color>
     <color name="divider">#FF262626</color>
