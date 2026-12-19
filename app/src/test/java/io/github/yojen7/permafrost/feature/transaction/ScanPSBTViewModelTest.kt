@@ -1,9 +1,17 @@
 package io.github.yojen7.permafrost.feature.transaction
 
 import io.github.yojen7.permafrost.bitcoin.Kat06
+import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.bitcoin.walletKey
-import android.app.Application
+import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.core.run.CrashRule
+import io.github.yojen7.permafrost.core.run.Scope
+import io.github.yojen7.permafrost.core.run.TestLoop
+import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
+import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
@@ -13,9 +21,11 @@ import io.github.yojen7.permafrost.signer.Review
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -24,7 +34,16 @@ import org.junit.Test
  */
 class ScanPSBTViewModelTest {
 
-    private fun viewModel() = ScanPSBTViewModel(Application())
+    @get:Rule
+    val crashes = CrashRule()
+
+    private val loop = TestLoop(immediate = true)
+    private val scope = lazy { Scope(loop) }
+
+    private fun viewModel(
+        initial: Stage = Stage.Scanning(),
+        sign: (ByteArray, WalletKey) -> Signed = Signer::sign,
+    ) = ScanPSBTViewModel({ key }, sign, scope, ScanPSBTViewModel.UiState(initial))
 
     private val text = ScanPayloadClassifier.classifyText("hello")
 
@@ -60,13 +79,35 @@ class ScanPSBTViewModelTest {
             signBlockedReason = null,
             isSigning = true,
         )
-        val viewModel = ScanPSBTViewModel(Application(), ScanPSBTViewModel.UiState(signing))
+        val viewModel = viewModel(signing, signNot)
 
-        // Starting a signing needs the main thread and the wallet, and a JVM test has neither: a
-        // second one would throw here
         viewModel.sign()
 
+        loop.runUntil { !scope.value.job.hasChildren }
         assertEquals(signing, viewModel.uiState.value.stage)
+    }
+
+    /** A signing that must not start: what it throws fails the test (CrashRule). */
+    private val signNot: (ByteArray, WalletKey) -> Signed = { _, _ -> throw AssertionError("a signing started") }
+
+    private val kat06 = Psbt.write(Kat06.psbt).toByteArray()
+    private val kat06Signed = java.util.Base64.getDecoder().decode(KatKit.case("kat-06").signedPsbt!!)
+
+    @Test
+    fun theBytesReviewedAndSignedAreTheFlowsOwn() {
+        val scanned = kat06.copyOf()
+        val viewModel = viewModel()
+        assertTrue(viewModel.onScan(ScannedPayload.Psbt(scanned)))
+        loop.runUntil { viewModel.uiState.value.stage is Stage.Reviewing }
+
+        // Whoever handed them over writes them after the review
+        scanned.fill(0)
+        viewModel.sign()
+        loop.runUntil { !scope.value.job.hasChildren }
+
+        val signed = viewModel.uiState.value.stage
+        assertTrue("$signed", signed is Stage.Signed)
+        assertArrayEquals(kat06Signed, (signed as Stage.Signed).psbt)
     }
 
     @Test
@@ -113,10 +154,10 @@ class ScanPSBTViewModelTest {
         assertFalse(review.signBlockedReason!!, "invalid" in review.signBlockedReason!!.lowercase())
         assertTrue(review.outputs.none { it.isOurAddress })
 
-        // Sign does nothing on it: starting a signing needs the main thread and the wallet, and a
-        // JVM test has neither, so it would throw here
-        val viewModel = ScanPSBTViewModel(Application(), ScanPSBTViewModel.UiState(review))
+        // Sign does nothing on it
+        val viewModel = viewModel(review, signNot)
         viewModel.sign()
+        loop.runUntil { !scope.value.job.hasChildren }
         assertEquals(review, viewModel.uiState.value.stage)
 
         // Missing previous transactions say how to get them, before Sign too

@@ -64,15 +64,29 @@ private fun withPreviousTransactionsNote(message: String, refusals: List<InputSi
  * holds only what it shows, so moving to another stage can't leave stale state behind.
  *
  * A plain class, owned by the Sign screen, which calls [close] when it leaves the stack.
+ *
+ * @param signingKey the open wallet's key ([Wallet.signingKey])
+ * @param sign [Signer.sign]
+ * @param scope where the flow's work runs, on the main thread; made on first use
  */
-class ScanPSBTViewModel internal constructor(application: Application, initial: UiState) {
+class ScanPSBTViewModel internal constructor(
+    private val signingKey: () -> WalletKey,
+    private val sign: (ByteArray, WalletKey) -> Signed,
+    scope: Lazy<Scope>,
+    initial: UiState,
+) {
 
-    constructor(application: Application) : this(application, UiState())
+    // The wallet is looked up on first use: the camera needs none
+    constructor(application: Application) : this(lazy { Wallet.getInstance(application.applicationContext) })
 
-    private val wallet: Wallet by lazy { Wallet.getInstance(application.applicationContext) }
+    private constructor(wallet: Lazy<Wallet>) : this(
+        signingKey = { wallet.value.signingKey() },
+        sign = Signer::sign,
+        scope = lazy { Scope(Dispatch.mainImmediate) },
+        initial = UiState(),
+    )
 
-    // Made on first use: the flow's decisions that start no work need no main thread
-    private val scope by lazy { Scope(Dispatch.mainImmediate) }
+    private val scope by scope
 
     sealed interface Stage {
         /** The camera is up; [error] says why the last scan wasn't taken. */
@@ -123,7 +137,8 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
     /** Whether [payload] is a PSBT to review; otherwise says why not, and the camera keeps scanning. */
     fun onScan(payload: ScannedPayload): Boolean = when (payload) {
         is ScannedPayload.Psbt -> {
-            open(payload.bytes)
+            // The flow's own copy: what is reviewed and signed is bytes no one else holds
+            open(payload.bytes.copyOf())
             true
         }
         is ScannedPayload.Invalid -> {
@@ -146,7 +161,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
             // Classifying outputs can scan the wallet's addresses, so both run off the main thread
             val review = inBackground {
                 // The wallet that is open now: the review and the signing both ask this key
-                val key = wallet.signingKey()
+                val key = signingKey()
                 when (val review = Signer.review(psbt, key)) {
                     is Review.Readable -> reviewing(psbt, key, review)
                     is Review.Unreadable -> Stage.Scanning(review.refusal.message)
@@ -176,7 +191,7 @@ class ScanPSBTViewModel internal constructor(application: Application, initial: 
         setStage(review.copy(isSigning = true))
         work?.cancel()
         work = scope.launch {
-            val signing = inBackground { Signer.sign(review.psbt, review.key) }
+            val signing = inBackground { sign(review.psbt, review.key) }
             setStage(outcome(review, signing))
         }
     }
