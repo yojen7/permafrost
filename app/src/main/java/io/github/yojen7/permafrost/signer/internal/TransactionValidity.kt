@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.formatSats
 import io.github.yojen7.permafrost.btc.psbt.Psbt
-import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.signer.moneyTotal
 
 /**
  * Transactions that can never be valid, so no signature is released for them. Signing one risks no
@@ -10,8 +10,6 @@ import io.github.yojen7.permafrost.btc.Satoshi
  * SIGHASH_ALL over a transaction that makes no sense.
  */
 internal object TransactionValidity {
-
-    private val MAX_MONEY = Satoshi.MAX_MONEY.sat
 
     /**
      * Worded for the user. No outputs is refused because consensus rejects it and every input would
@@ -30,20 +28,5 @@ internal object TransactionValidity {
         } else {
             null
         }
-    }
-
-    /**
-     * Null when the sum, or an amount, is outside 0 to 21 million BTC, the range consensus allows.
-     * Checked term by term so it can't overflow: `sumOf` would wrap, and about 4,400 outputs of 21
-     * million BTC each would add up to a negative total that passes the comparison with the inputs.
-     */
-    fun moneyTotal(amounts: List<Long>): Long? {
-        var total = 0L
-        for (amount in amounts) {
-            if (amount !in 0..MAX_MONEY) return null
-            total += amount  // Both terms are at most MAX_MONEY
-            if (total > MAX_MONEY) return null
-        }
-        return total
     }
 }

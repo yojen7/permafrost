@@ -4,7 +4,7 @@ import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.signer.internal.TransactionValidity
+import io.github.yojen7.permafrost.signer.moneyTotal
 import io.github.yojen7.permafrost.signer.formatSats
 import io.github.yojen7.permafrost.btc.Satoshi
 import java.math.BigDecimal
@@ -99,7 +99,7 @@ data class OutputWithType(
  * an impossible transaction look normal.
  */
 internal fun sendingTotal(details: PsbtDetails, outputs: List<OutputWithType>): Long? =
-    TransactionValidity.moneyTotal(outputs.filter { !it.isOurAddress }.map { it.output.value })
+    moneyTotal(outputs.filter { !it.isOurAddress }.map { it.output.value })
         ?.takeIf { details.amountsInRange }
 
 /**
@@ -261,7 +261,7 @@ internal fun feeWarnings(details: PsbtDetails, sending: Long?): List<FeeWarning>
     val maxMoney = Satoshi.MAX_MONEY.sat
     if (fee !in 1..maxMoney || sending == null || sending !in 0..maxMoney) return emptyList()
     val ofOutputs = sending == 0L
-    val base = if (ofOutputs) TransactionValidity.moneyTotal(details.outputs.map { it.value }) else sending
+    val base = if (ofOutputs) moneyTotal(details.outputs.map { it.value }) else sending
     val virtualSize = details.virtualSize
     return buildList {
         if (base != null && fee * 100 > base * FEE_SHARE_LIMIT_PERCENT) add(FeeWarning.Share(fee, base, ofOutputs))

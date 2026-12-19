@@ -21,7 +21,7 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
  * an input asks for, signs a segwit input without its previous transaction, and does not check
  * that the key is the one the input's script pays; [refusal] refuses all three before it is called.
  */
-object SignPolicy {
+internal object SignPolicy {
 
     /**
      * Null only for a partially signed P2WPKH input paying [key], with SIGHASH_ALL (or none, which

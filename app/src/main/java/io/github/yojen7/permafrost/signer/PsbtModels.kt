@@ -2,6 +2,7 @@ package io.github.yojen7.permafrost.signer
 
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.BlockHash
+import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import java.util.Locale
 
@@ -13,7 +14,7 @@ data class PsbtDetails(
     // inputs, not all taproot, one without its previous transaction. [fee] is then only declared.
     val feeVerified: Boolean,
     // False when the outputs, or the inputs' declared amounts, add up to more than 21 million BTC
-    // (see TransactionValidity.moneyTotal): the transaction can never be valid, and [fee] is null.
+    // (see [moneyTotal]): the transaction can never be valid, and [fee] is null.
     val amountsInRange: Boolean = true,
     // In vBytes; null when an input isn't native segwit and so can't be sized (PsbtSizeCalculator),
     // in which case signing is refused, not guessed
@@ -405,3 +406,19 @@ fun formatSats(satoshis: Long): String =
 /** The genesis block of the chain a wallet is on, which names it: mainnet, or testnet4. */
 fun chainHash(isTestnet: Boolean): BlockHash =
     if (isTestnet) Block.Testnet4GenesisBlock.hash else Block.LivenetGenesisBlock.hash
+
+/**
+ * Null when the sum, or an amount, is outside 0 to 21 million BTC, the range consensus allows.
+ * Checked term by term so it can't overflow: `sumOf` would wrap, and about 4,400 outputs of 21
+ * million BTC each would add up to a negative total that passes the comparison with the inputs.
+ */
+fun moneyTotal(amounts: List<Long>): Long? {
+    val maxMoney = Satoshi.MAX_MONEY.sat
+    var total = 0L
+    for (amount in amounts) {
+        if (amount !in 0..maxMoney) return null
+        total += amount  // Both terms are at most maxMoney
+        if (total > maxMoney) return null
+    }
+    return total
+}

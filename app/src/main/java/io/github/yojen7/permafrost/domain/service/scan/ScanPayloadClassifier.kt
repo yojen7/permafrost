@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.domain.service.scan
 
 import io.github.yojen7.permafrost.core.qr.AssembledQR
 import io.github.yojen7.permafrost.core.qr.ur.Ur
-import io.github.yojen7.permafrost.signer.internal.PsbtUtils
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import java.util.Base64
 
@@ -51,7 +51,7 @@ object ScanPayloadClassifier {
             InvalidKind.PSBT,
             // A PSBT of another version is named as such, with what to do: Bitcoin Core writes
             // version 2 unless told otherwise
-            PsbtUtils.unreadVersion(bytes)?.let(::versionNotRead)
+            Signer.unreadVersion(bytes)?.let(::versionNotRead)
                 ?: "This PSBT couldn't be read. It may be damaged or of an unsupported version."
         )
 
@@ -65,12 +65,12 @@ object ScanPayloadClassifier {
     }
 
     /**
-     * Reads a PSBT the way the review and signing do (`PsbtUtils.readPsbt`): one whose global xpubs fail
+     * Reads a PSBT the way the review and signing do (`Signer.read`): one whose global xpubs fail
      * bitcoin-kmp's strict check is read again without them, since signing never uses them. Some
      * coordinators write those xpubs with metadata that disagrees with their path, such as a
      * depth-3 key recorded at a 4-level path. The scan keeps the original bytes.
      */
-    private fun readAsSigned(bytes: ByteArray): Psbt? = PsbtUtils.readPsbt(bytes)
+    private fun readAsSigned(bytes: ByteArray): Psbt? = Signer.read(bytes)
 
     private fun notAPsbt() = ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, NOT_A_PSBT)
 

@@ -14,13 +14,13 @@ import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.byteVector
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 
-data class SingleSigAccount(
+internal data class SingleSigAccount(
     val masterFingerprint: Long,
     val accountPath: KeyPath,
     val accountKey: DeterministicWallet.ExtendedPublicKey,
 )
 
-sealed interface OutputOwnership {
+internal sealed interface OutputOwnership {
     data class Ours(val branch: Long, val index: Long) : OutputOwnership {
         val isChange: Boolean get() = branch == 1L
     }
@@ -38,7 +38,7 @@ sealed interface OutputOwnership {
  * ([addressPath]), the account xpub derives its key there, and the output's script is that key's
  * P2WPKH script, byte for byte.
  */
-fun Psbt.verifyOutput(outputIndex: Int, account: SingleSigAccount): OutputOwnership {
+internal fun Psbt.verifyOutput(outputIndex: Int, account: SingleSigAccount): OutputOwnership {
     val output = outputs.getOrNull(outputIndex) ?: return OutputOwnership.Mismatch
     val script = global.tx.txOut[outputIndex].publicKeyScript
     val claims = output.derivationPaths.filterValues { it.masterKeyFingerprint == account.masterFingerprint }

@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.signer
 import io.github.yojen7.permafrost.btc.DeterministicWallet.hardened
 import io.github.yojen7.permafrost.btc.DeterministicWallet.hardenedKeyIndex
 import io.github.yojen7.permafrost.btc.KeyPath
+import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -60,6 +61,15 @@ object Signer {
      * reviewed the PSBT is not there to sign it.
      */
     fun sign(psbt: ByteArray, key: WalletKey): Signed = PsbtSigner.signPsbt(psbt, key, scopeOf(key))
+
+    /**
+     * [psbt] as the review and the signing read it, for the scan to refuse early what they would
+     * not read; null when they would not.
+     */
+    fun read(psbt: ByteArray): Psbt? = PsbtUtils.readPsbt(psbt)
+
+    /** The version of a PSBT that [read] gives null for because it is not version 0, else null. */
+    fun unreadVersion(psbt: ByteArray): Long? = PsbtUtils.unreadVersion(psbt)
 
     private fun scopeOf(key: WalletKey) = scopeOf(key.accountPath)
 

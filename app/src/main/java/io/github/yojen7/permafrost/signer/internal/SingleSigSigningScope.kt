@@ -121,7 +121,7 @@ internal fun findScripts(
     return found
 }
 
-data class AddressCheckResult(
+internal data class AddressCheckResult(
     val belongs: Boolean,
     val derivationPath: String?,
     val index: Int?,
