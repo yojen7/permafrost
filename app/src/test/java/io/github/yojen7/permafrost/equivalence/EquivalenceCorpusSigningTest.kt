@@ -43,7 +43,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Stage 0 (R-001) signing equivalence corpus: BIP-143 preimages, component hashes, final digests,
+ * The signing equivalence corpus: BIP-143 preimages, component hashes, final digests,
  * low-R retry sequences, compact and DER signatures, signed PSBT bytes, serialized PSBT map key
  * ordering, and seed/digest vectors.
  */
@@ -208,7 +208,7 @@ class EquivalenceCorpusSigningTest {
             rows += listOf("LOWR_RETRY", name, retries.toString(), attempts, hex(apiSig), hex(der)).joinToString("\t")
         }
 
-        // 3. Seed and digest equivalence (for R-046 digest consolidation and BIP-32/39 stability)
+        // 3. Seed and digest equivalence (BIP-32 and BIP-39)
         val bitcoinService = BitcoinService()
         for (wallet in KatKit.wallets) {
             val seed = katSeed(wallet)
@@ -279,7 +279,7 @@ class EquivalenceCorpusSigningTest {
     }
 
     @Test
-    fun signingPreimagesDigestsLowRAndSignedPsbtsMatchStage0Corpus() {
+    fun signingPreimagesDigestsLowRAndSignedPsbtsMatchTheCorpus() {
         assertMatchesGolden("signing-corpus.tsv", computeRows())
     }
 }

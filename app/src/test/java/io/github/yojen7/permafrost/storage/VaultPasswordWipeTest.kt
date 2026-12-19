@@ -16,7 +16,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * M4: the vault takes passwords as `CharArray`s, never as `String`s, and zeroes every array it is
+ * The vault takes passwords as `CharArray`s, never as `String`s, and zeroes every array it is
  * given, whatever the outcome; and the array its PBKDF2 read is zeroed too. Each test hands over a
  * fresh array and looks at it after the call.
  */

@@ -1,8 +1,7 @@
 // secp256k1-kmp 0.26.0's Secp256k1Test (tests/src/commonTest, commit 9f6c8564), Apache License 2.0.
 // Changed for Permafrost by yojen7, 2026: it runs under JUnit 4, so `import kotlin.test.*` became
 // the import of org.junit.Test, and kotlin.test's assertions are the ones in KotlinTestAssertions.kt.
-// Signing tests cover low-R grinding, and tests of operations the app does not reach require a
-// clear Secp256k1Exception instead of calling their removed native functions.
+// Only the tests of operations the app calls are kept.
 // Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
 package io.github.yojen7.permafrost.secp256k1
 

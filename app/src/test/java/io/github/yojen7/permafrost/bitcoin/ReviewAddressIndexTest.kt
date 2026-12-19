@@ -71,7 +71,7 @@ class ReviewAddressIndexTest {
     fun aReceiveAddressOfThisWalletIsAPaymentToSelfNotChange() {
         // kat-06 with its payment (output #0) sent to this wallet's receive address 0/5 instead,
         // its change still at 1/0: a self-transfer. Proven by the output's entry, and placed by the
-        // scan when the coordinator wrote none (signer survey B7)
+        // scan when the coordinator wrote none
         val receive5 = Kat06.key(0, 5)
         for (claims in listOf(Kat06.claim(receive5, 0, 5), emptyMap())) {
             val toSelf = Kat06.withOutput(0, Script.pay2wpkh(receive5), claims)

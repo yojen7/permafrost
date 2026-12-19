@@ -17,7 +17,7 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * Where the vault's randomness comes from (signer survey B12). The vault draws the file's salt,
+ * Where the vault's randomness comes from. The vault draws the file's salt,
  * the slots' positions and the bytes of every unused slot from its `random`, which the app never
  * sets (app/AppVault.kt) and which is then the platform's own `SecureRandom()`. The IV of each
  * sealed slot is not the vault's: the cipher draws it (KeyDerivation.encryptAesGcm passes none).

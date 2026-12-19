@@ -64,9 +64,9 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Stage 0 (R-001) wallet and vault equivalence corpus:
+ * The wallet and vault equivalence corpus:
  * - Wallet: import, published-seed warning, Calculate last word, paper backup check, passphrase;
- * - Vault: golden vault file bytes (F-051/F-028 baseline, v3 since the v1 format was dropped),
+ * - Vault: golden vault file bytes (version 3),
  *   unlocks, decoy/duress, lock races, deletion, wipe, start-over and password changes.
  */
 class EquivalenceCorpusWalletVaultTest {
@@ -527,12 +527,12 @@ class EquivalenceCorpusWalletVaultTest {
     }
 
     @Test
-    fun walletImportWarningsLastWordBackupAndPassphraseMatchStage0Corpus() {
+    fun walletImportWarningsLastWordBackupAndPassphraseMatchTheCorpus() {
         assertMatchesGolden("wallet-corpus.tsv", computeWalletRows(tmp.newFolder("wallet")))
     }
 
     @Test
-    fun vaultGoldenFileUnlocksDecoyDuressLockRacesDeletionAndPasswordChangeMatchStage0Corpus() {
+    fun vaultGoldenFileUnlocksDecoyDuressLockRacesDeletionAndPasswordChangeMatchTheCorpus() {
         val goldenBytes = buildGoldenVaultBytes()
         assertMatchesGolden("vault-corpus.tsv", computeVaultRows(tmp.newFolder("vault"), goldenBytes))
     }

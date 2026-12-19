@@ -47,7 +47,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Stage 0 (R-001) refusal equivalence corpus: exact category, message, input/output indices,
+ * The refusal equivalence corpus: exact category, message, input/output indices,
  * multi-item grouping and strict stage ordering across SigningGate, SignPolicy and PsbtSigner.
  */
 class EquivalenceCorpusRefusalTest {
@@ -445,7 +445,7 @@ class EquivalenceCorpusRefusalTest {
     }
 
     @Test
-    fun allRefusalCategoriesMessagesIndicesAndOrderMatchStage0Corpus() {
+    fun allRefusalCategoriesMessagesIndicesAndOrderMatchTheCorpus() {
         assertMatchesGolden("refusals-corpus.tsv", computeRows())
     }
 }

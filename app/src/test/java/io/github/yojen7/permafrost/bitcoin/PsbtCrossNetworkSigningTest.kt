@@ -136,7 +136,7 @@ class PsbtCrossNetworkSigningTest {
     @Test
     fun ourKeyDeclaredUnderTheOtherCoinTypeIsNotSigned() {
         // The coordinator rewrote the coin type of one of our mainnet keys: the declared path does
-        // not derive the declared key, and no sweep looks for it elsewhere (P1). It names the
+        // not derive the declared key, and no sweep looks for it elsewhere. It names the
         // other network, so that is the refusal.
         val psbt = p2wpkhSpend(keyPath = "m/84'/0'/0'/0/3", declaredPath = "m/84'/1'/0'/0/3")
         assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", isTestnet = false))

@@ -34,8 +34,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * The vault of the StrongBox design (STRONGBOX-DESIGN.md section 7.2), on the JVM: the device key
- * is an in-memory HMAC key and the credential prompt answers as told.
+ * The vault on the JVM: the device key is an in-memory HMAC key and the credential prompt answers
+ * as told.
  */
 class VaultTest {
 
@@ -416,7 +416,7 @@ class VaultTest {
         }
     }
 
-    // ---- 4. U02-1: a decoy session's Change Password is no oracle ------------------------------
+    // ---- 4. a decoy session's Change Password is no oracle -------------------------------------
 
     @Test
     fun `a decoy session may take the main password, which then opens the decoy`() {
@@ -516,7 +516,7 @@ class VaultTest {
         assertEquals("main", nameIn(opened("test-new-pass-1")))
     }
 
-    // ---- 6. U02-2: decoy unlocks don't buy guesses -----------------------------------------
+    // ---- 6. decoy unlocks don't buy guesses ------------------------------------------------
 
     @Test
     fun `wrong passwords around decoy unlocks wipe at the tenth wrong one overall`() {
@@ -532,7 +532,7 @@ class VaultTest {
         assertEquals(UnlockResult.Wiped, unlock(WRONG))
     }
 
-    // ---- 7. U13-1: no write after the lock, and only into the session's own slot -------------
+    // ---- 7. no write after the lock, and only into the session's own slot --------------------
 
     @Test
     fun `after close every write fails and the file is unchanged`() {
@@ -880,7 +880,7 @@ class VaultTest {
     }
 
     @Test
-    fun `setup refuses while a vault exists and changes nothing (review R3)`() {
+    fun `setup refuses while a vault exists and changes nothing`() {
         threeVaults()
         assertEquals(Status.Ready, t.vault.status())
         val before = t.bytes()
@@ -1034,7 +1034,7 @@ class VaultTest {
     }
 
     @Test
-    fun `after a duress unlock cut short by a lock, the next unlock is an ordinary one (review R2)`() {
+    fun `after a duress unlock cut short by a lock, the next unlock is an ordinary one`() {
         threeVaults()
         t.prompt.during = { lock() } // the app is paused as the prompt is confirmed
         assertEquals(UnlockResult.Interrupted, unlock(DURESS))

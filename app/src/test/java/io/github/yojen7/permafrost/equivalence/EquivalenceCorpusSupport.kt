@@ -35,7 +35,7 @@ import java.util.Base64
 
 /**
  * Shared loader, independent wire-format inspectors and deterministic throwaway fixtures for the
- * Stage 0 (R-001) equivalence corpus.
+ * equivalence corpus.
  *
  * Every golden file lookup fails explicitly if the resource is missing or empty; no test may
  * silently skip when a golden file is absent.
@@ -144,7 +144,7 @@ internal object EquivalenceCorpusSupport {
         amountSat: Long,
         sighashType: Int = SigHash.SIGHASH_ALL,
     ): Bip143Parts {
-        require(sighashType == SigHash.SIGHASH_ALL) { "Stage 0 BIP-143 corpus is SIGHASH_ALL only" }
+        require(sighashType == SigHash.SIGHASH_ALL) { "The BIP-143 corpus is SIGHASH_ALL only" }
 
         val prevoutsBuf = ByteArrayOutputStream()
         for (txIn in tx.txIn) {
@@ -222,7 +222,7 @@ internal object EquivalenceCorpusSupport {
 
     /**
      * Walks serialized PSBT bytes and returns the exact ordered sequence of map key types for
-     * global, input and output maps: `G:00,01|I0:00,01,02,06|O0:02`. Pins R-036 serialization
+     * global, input and output maps: `G:00,01|I0:00,01,02,06|O0:02`. Pins the serialization's
      * key ordering independently of bitcoin-kmp.
      */
     fun psbtKeyOrderSummary(bytes: ByteArray): String {

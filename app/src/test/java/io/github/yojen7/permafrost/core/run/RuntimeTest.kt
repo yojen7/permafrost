@@ -455,7 +455,7 @@ class RuntimeTest {
         assertTrue(thread!!.startsWith("pf-bg-"))
     }
 
-    // ---- trampoline cleanup and Main dispatcher (task 2 gaps 2 and 3) ------------------------
+    // ---- trampoline cleanup and Main dispatcher -----------------------------------------------
 
     @Test
     fun `a throw inside Trampoline removes the thread queue so the next step still runs`() {

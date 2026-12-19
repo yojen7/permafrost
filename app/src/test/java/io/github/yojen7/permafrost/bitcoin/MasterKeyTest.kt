@@ -26,7 +26,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * M4, D4: the master key owns its arrays and wiping the wallet zeroes them. Constructors copy
+ * The master key owns its arrays and wiping the wallet zeroes them. Constructors copy
  * caller input, and every extended-key private-key view has its own owner.
  */
 class MasterKeyTest {

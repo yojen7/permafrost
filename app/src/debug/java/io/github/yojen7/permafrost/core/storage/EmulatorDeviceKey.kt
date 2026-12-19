@@ -13,7 +13,7 @@ import android.content.Context
  */
 class EmulatorDeviceKey(private val context: Context) : DeviceKey {
 
-    // Set by setup and by every header read, which may run on different threads (L-7)
+    // Set by setup and by every header read, which may run on different threads
     @Volatile
     private var active: Int? = null
 

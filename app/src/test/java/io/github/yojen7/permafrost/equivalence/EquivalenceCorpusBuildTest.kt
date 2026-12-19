@@ -134,7 +134,7 @@ class EquivalenceCorpusBuildTest {
     }
 
     @Test
-    fun nativeInventoryReleaseFactoryAndMinifiedJniRulesMatchStage0Corpus() {
+    fun nativeInventoryReleaseFactoryAndMinifiedJniRulesMatchTheCorpus() {
         assertMatchesGolden("build-corpus.tsv", computeRows())
     }
 }
