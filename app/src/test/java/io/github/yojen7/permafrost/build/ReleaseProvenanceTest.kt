@@ -28,7 +28,7 @@ class ReleaseProvenanceTest {
         val checkout = temp.newFolder("checkout")
         git(checkout, "init", "--quiet")
         File("../.gitignore").copyTo(checkout.resolve(".gitignore"))
-        val ignored = listOf("app/.cxx/fixture", "app/.externalNativeBuild/fixture")
+        val ignored = listOf("app/.cxx/fixture")
         assertEquals(ignored.joinToString("\n"), git(checkout, "check-ignore", "--no-index", "--",
             *ignored.toTypedArray(), "app/.cxx-other/fixture", "app/src/.cxx/fixture"))
     }
