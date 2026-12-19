@@ -1,32 +1,26 @@
 package io.github.yojen7.permafrost.data.model
 
 /**
- * Wallet metadata - non-sensitive data for display.
- * Stored as JSON in the vault, after the wallet's BIP-39 entropy, inside its slot sealed with
- * AES-256-GCM (core/storage/VaultCrypto.body). The metadata is the only text in the vault.
- * 
- * FIELD DEFINITIONS:
- * - hasPassphrase: Controls wallet unlock behavior
- *   - false: Opens directly: the seed is derived from the stored entropy alone
- *   - true: Passphrase entry required on open: the seed is derived from the stored entropy and
- *     the passphrase entered, and must give [masterFingerprint]
+ * Non-sensitive wallet data for display. Stored as JSON in the vault, after the wallet's BIP-39
+ * entropy, inside its slot sealed with AES-256-GCM (core/storage/VaultCrypto.body). The metadata is
+ * the only text in the vault.
+ *
+ * With [hasPassphrase], the seed is derived from the stored entropy and the passphrase entered on
+ * open, and must give [masterFingerprint]; without, from the stored entropy alone.
  */
 data class WalletMetadata(
     val id: String,
     val name: String,
     val derivationPath: String,
     val masterFingerprint: String,
-    val hasPassphrase: Boolean,  // true = passphrase entry required on open
+    val hasPassphrase: Boolean,
     val createdAt: Long,
-    val accounts: List<Int> = listOf(0),      // Account numbers under this wallet
-    val activeAccountNumber: Int = 0,          // Currently active account number
+    val accounts: List<Int> = listOf(0),
+    val activeAccountNumber: Int = 0,
     val keyIds: List<String> = emptyList()     // The key record's id in records before body v2; no longer written
 ) {
 
-    /**
-     * Get the derivation path for the active account.
-     * If activeAccountNumber differs from the stored path's account, builds a new path.
-     */
+    /** The active account's path: built anew when its account differs from the stored path's. */
     fun getActiveDerivationPath(): String {
         val pathAccount = DerivationPaths.getAccountNumber(derivationPath)
         return if (pathAccount == activeAccountNumber) {
@@ -46,7 +40,6 @@ data class WalletMetadata(
             put("createdAt", createdAt)
             put("accounts", org.json.JSONArray(accounts))
             put("activeAccountNumber", activeAccountNumber)
-            // Serialize keyIds
             if (keyIds.isNotEmpty()) {
                 put("keyIds", org.json.JSONArray(keyIds))
             }
@@ -68,11 +61,11 @@ data class WalletMetadata(
             // Permafrost has only BIP-84 accounts: a record with any other path (BIP-44, BIP-49,
             // BIP-86 and the like) is refused the same way, never read as a native segwit wallet
             DerivationPaths.getAccountNumber(obj.getString("derivationPath"))
-            
+
             // An older app could save the passphrase, and read hasPassphrase through this field
             require(!obj.has("savePassphraseLocally")) { "A record of an older app" }
             val hasPassphrase = obj.optBoolean("hasPassphrase", false)
-            
+
             // Absent accounts read as account 0
             val accounts = if (obj.has("accounts")) {
                 val arr = obj.getJSONArray("accounts")
@@ -81,7 +74,7 @@ data class WalletMetadata(
                 listOf(0)
             }
             val activeAccountNumber = obj.optInt("activeAccountNumber", 0)
-            
+
             // Accounts have numbers only. A record that still holds "accountNames" (names were
             // stored until the Views port) reads without them, and loses them at its next write.
 

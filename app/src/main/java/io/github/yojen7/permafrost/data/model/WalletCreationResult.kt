@@ -1,16 +1,10 @@
 package io.github.yojen7.permafrost.data.model
 
-/**
- * Result type for wallet creation operations.
- */
 sealed class WalletCreationResult {
     data class Success(val metadata: WalletMetadata) : WalletCreationResult()
     data class Error(val reason: WalletCreationError) : WalletCreationResult()
 }
 
-/**
- * Enumeration of wallet creation error types with user-friendly messages.
- */
 enum class WalletCreationError(val message: String) {
     NOT_AUTHENTICATED("Session not authenticated. Please unlock the app first."),
     INVALID_MNEMONIC("Invalid mnemonic phrase. Please check and try again."),

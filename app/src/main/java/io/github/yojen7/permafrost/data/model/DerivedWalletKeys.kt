@@ -4,14 +4,10 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /**
- * Result of wallet key derivation operations.
+ * The derived BIP32 keys and fingerprint needed to set up a new wallet.
  *
- * Contains the derived BIP32 keys and fingerprint needed to set up a new wallet.
- * This is the output of deriving keys from a seed.
- *
- * @property master The BIP32 master key derived from the seed; whoever keeps it wipes it
- * @property accountPublicKey The account-level public key for address generation
- * @property fingerprint 8-character hex string identifying the master key (first 4 bytes of hash160)
+ * @property master whoever keeps it wipes it
+ * @property fingerprint 8-character hex string: the first 4 bytes of hash160 of the master key
  */
 class DerivedWalletKeys(
     val master: MasterKey,

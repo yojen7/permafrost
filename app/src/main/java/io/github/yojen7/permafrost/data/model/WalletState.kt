@@ -7,9 +7,9 @@ import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
 
 /**
- * Represents a Bitcoin wallet's in-memory runtime state.
- * Its keys exist ONLY in volatile RAM; the seed words are not kept here, since nothing shows them.
- * Nothing is persisted to disk except through the open vault session.
+ * A wallet's in-memory runtime state. Its keys exist ONLY in volatile RAM; the seed words are not
+ * kept here, since nothing shows them. Nothing is persisted to disk except through the open vault
+ * session.
  *
  * [wipe] zeroes the master key where bitcoin-kmp reads it ([MasterKey]), then drops it.
  */
