@@ -204,6 +204,7 @@ class EquivalenceCorpusWalletVaultTest {
         vm.goToNextStep()
         KatKit.wallet("K1").mnemonic.split(" ").forEach(vm::addWord)
         val warnOnK1 = vm.uiState.value.seedWarning?.name ?: "NONE"
+        vm.acceptSeedWarning(true)
         vm.goToNextStep()
         loop.runUntil { vm.uiState.value.realtimeFingerprint.isNotEmpty() }
         val plainFp = vm.uiState.value.realtimeFingerprint

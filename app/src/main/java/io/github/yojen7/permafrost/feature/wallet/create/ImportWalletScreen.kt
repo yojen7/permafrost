@@ -83,6 +83,8 @@ class ImportWalletScreen(
         // The invalid-seed line, which also says when a valid seed is one nobody should use
         val seedError = page.findViewById<TextView>(R.id.import_seed_error)
         wordsNext.setOnClickListener { model.goToNextStep() }
+        val seedAccept = page.findViewById<Switch>(R.id.import_seed_accept)
+        seedAccept.setOnCheckedChangeListener { _, on -> model.acceptSeedWarning(on) }
 
         // Step 3
         val usePassphrase = page.findViewById<Switch>(R.id.import_use_passphrase)
@@ -145,7 +147,9 @@ class ImportWalletScreen(
             }
             if (seedSays != null) seedError.setText(seedSays)
             seedError.visibility = if (seedSays != null) View.VISIBLE else View.GONE
-            wordsNext.isEnabled = state.isMnemonicValid
+            seedAccept.isChecked = state.seedWarningAccepted
+            seedAccept.visibility = if (state.isMnemonicValid && state.seedNeedsAcceptance) View.VISIBLE else View.GONE
+            wordsNext.isEnabled = state.canLeaveWords
 
             usePassphrase.isChecked = state.useBip39Passphrase
             passphraseFields.visibility = if (state.useBip39Passphrase) View.VISIBLE else View.GONE

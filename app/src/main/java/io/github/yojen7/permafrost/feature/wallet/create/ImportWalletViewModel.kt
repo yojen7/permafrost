@@ -83,8 +83,10 @@ class ImportWalletViewModel internal constructor(
         val typedLength: Int = 0,
         /** All the words are in and they form a valid seed (English wordlist, checksum). */
         val isMnemonicValid: Boolean = false,
-        /** What to say of a valid seed nobody should keep coins on ([KnownSeeds]); it doesn't stop Next. */
+        /** What to say of a valid seed nobody should keep coins on ([KnownSeeds]). */
         val seedWarning: KnownSeeds.Warning? = null,
+        /** The owner said to use the seed all the same. Any change of the words takes it back. */
+        val seedWarningAccepted: Boolean = false,
 
         // Step 3: Passphrase
         val useBip39Passphrase: Boolean = false,
@@ -98,6 +100,10 @@ class ImportWalletViewModel internal constructor(
         val isImportingWallet: Boolean = false
     ) {
         val isMnemonicComplete: Boolean get() = mnemonicWords.size == expectedWordCount
+
+        /** A mainnet wallet on a seed with a warning waits for the owner's word; a testnet one doesn't. */
+        val seedNeedsAcceptance: Boolean get() = seedWarning != null && !isTestnet
+        val canLeaveWords: Boolean get() = isMnemonicValid && (!seedNeedsAcceptance || seedWarningAccepted)
     }
 
     private val _uiState = State(UiState())
@@ -106,7 +112,7 @@ class ImportWalletViewModel internal constructor(
     /** To the next step; from the words, only once they form a valid seed. */
     fun goToNextStep() {
         val state = _uiState.value
-        if (state.currentStep >= 3 || (state.currentStep == 2 && !state.isMnemonicValid)) return
+        if (state.currentStep >= 3 || (state.currentStep == 2 && !state.canLeaveWords)) return
         _uiState.update { it.copy(currentStep = state.currentStep + 1) }
         // The passphrase step opens with the fingerprint of the words alone
         if (state.currentStep == 2) showFingerprint(if (state.useBip39Passphrase) null else NO_PASSPHRASE)
@@ -159,9 +165,14 @@ class ImportWalletViewModel internal constructor(
         _uiState.update {
             it.copy(
                 mnemonicWords = seed.words.toList(), typedLength = seed.typedLength, isMnemonicValid = valid,
-                seedWarning = warning
+                seedWarning = warning, seedWarningAccepted = false
             )
         }
+    }
+
+    /** The owner's answer to the warning on the seed. Nothing is kept of it once the wizard is left. */
+    fun acceptSeedWarning(accepted: Boolean) {
+        _uiState.update { it.copy(seedWarningAccepted = accepted) }
     }
 
     /** Whatever the import refused, the switch is an answer to it: the error goes. */
