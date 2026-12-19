@@ -87,19 +87,4 @@ final class FormatInformation {
     return dataMask;
   }
 
-  @Override
-  public int hashCode() {
-    return (errorCorrectionLevel.ordinal() << 3) | dataMask;
-  }
-
-  @Override
-  public boolean equals(Object o) {
-    if (!(o instanceof FormatInformation)) {
-      return false;
-    }
-    FormatInformation other = (FormatInformation) o;
-    return this.errorCorrectionLevel == other.errorCorrectionLevel &&
-        this.dataMask == other.dataMask;
-  }
-
 }

@@ -30,20 +30,6 @@ class ResultPoint {
     return y;
   }
 
-  @Override
-  public final boolean equals(Object other) {
-    if (other instanceof ResultPoint) {
-      ResultPoint otherPoint = (ResultPoint) other;
-      return x == otherPoint.x && y == otherPoint.y;
-    }
-    return false;
-  }
-
-  @Override
-  public final int hashCode() {
-    return 31 * Float.floatToIntBits(x) + Float.floatToIntBits(y);
-  }
-
   /**
    * Orders three points as [A,B,C] such that AB and BC are each less than AC, and the angle
    * between BC and BA is less than 180 degrees.
