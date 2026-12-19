@@ -132,38 +132,38 @@ class Vault(
     // Setup, unlock and password changes, one at a time
     private val gate = VaultGate()
 
-    /** Where the app stands, at launch and after every session. */
+    /** The status last read, for a read while a wipe holds the gate. */
     @Volatile private var previousStatus: Status = Status.Fresh
 
-    fun status(): Status = computeStatus().also { previousStatus = it }
-
-    private fun computeStatus(): Status {
+    /**
+     * Where the app stands, after every session. It only reads: a wipe cut short reads as cleanup
+     * needed until [recover] finishes it, and one under way as the status read before it.
+     */
+    fun status(): Status {
         if (store.wipePending()) {
             if (!gate.tryLock()) return previousStatus
-            try {
-                if (store.wipePending() && !wipe()) return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
-            } finally {
-                gate.unlock()
+            gate.unlock()
+            return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
+        }
+        val now = if (synchronized(fileLock) { store.exists() }) existingStatus()
+            else deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
+        return now.also { previousStatus = it }
+    }
+
+    /**
+     * At launch, from Retry cleanup and after a failed unlock: finishes a wipe cut short, and with
+     * no vault file and no session deletes a key or app files that a setup or a wipe cut short left.
+     * Then the [status]. Holding the gate, so no setup makes its key in between.
+     */
+    suspend fun recover(): Status {
+        val clean = gate.withLock {
+            when {
+                store.wipePending() -> wipe()
+                synchronized(fileLock) { store.exists() } || sessions.current() != null -> true
+                else -> clearKey() && storageAttempt { appData.wipe() }.isSuccess
             }
         }
-        if (synchronized(fileLock) { store.exists() }) return existingStatus()
-        // No vault. A key, or any other file, is left over from a setup or wipe cut short: it goes
-        // before setup.
-        // Holding the gate meanwhile, so no setup can start and make its key in between; while a
-        // setup, an unlock or a change holds it, nothing goes
-        if (gate.tryLock()) {
-            try {
-                // A setup could have completed and locked since the first file check.
-                if (synchronized(fileLock) { store.exists() }) return existingStatus()
-                if (sessions.current() == null) {
-                    if (!clearKey() || storageAttempt { appData.wipe() }.isFailure)
-                        return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
-                }
-            } finally {
-                gate.unlock()
-            }
-        }
-        return deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
+        return if (clean) status() else Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
     }
 
     private fun existingStatus(): Status {

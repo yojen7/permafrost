@@ -264,7 +264,7 @@ class AuthViewModel internal constructor(
                 }
                 UnlockResult.LockedOut -> "Too many wrong screen lock attempts. Try again later"
                 UnlockResult.Failed -> {
-                    val status = withContext(Dispatch.background) { vault.status() }
+                    val status = withContext(Dispatch.background) { vault.recover() }
                     if (status is Vault.Status.Unsupported) {
                         onEvent(AuthEvent.Reroute)
                         ""

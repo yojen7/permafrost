@@ -64,7 +64,7 @@ class UnsupportedScreen(
                     setOnClickListener {
                         isEnabled = false
                         scope.launch {
-                            val status = withContext(Dispatch.background) { AppVault.get(context).status() }
+                            val status = withContext(Dispatch.background) { AppVault.get(context).recover() }
                             if (status == io.github.yojen7.permafrost.core.storage.Vault.Status.Unsupported(reason)) {
                                 page.findViewById<TextView>(R.id.message_text).text = text
                                 isEnabled = true

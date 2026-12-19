@@ -16,7 +16,6 @@ import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.VaultFile
 import io.github.yojen7.permafrost.core.storage.VaultSession
-import io.github.yojen7.permafrost.core.storage.VaultStore
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertArrayEquals
@@ -664,34 +663,42 @@ class VaultTest {
     }
 
     @Test
-    fun `startup rechecks a stale absence under the gate before deleting any data`() {
+    fun `the status only reads, and recover deletes nothing while there is a vault`() {
         threeVaults()
         val before = t.bytes()
-        val stale = object : File(t.file.path) {
-            var first = true
-            override fun isFile(): Boolean {
-                if (!first) return super.isFile()
-                first = false
-                return false
-            }
-        }
-        var wiped = false
-        val vault = Vault(VaultStore(stale), t.key, t.prompt, { wiped = true }, { null })
-        assertEquals(Status.Ready, vault.status())
-        assertFalse(wiped)
+        assertEquals(Status.Ready, runBlocking { t.vault.recover() })
+        assertEquals(0, t.appWipes)
         assertArrayEquals(before, t.bytes())
-        assertEquals("main", nameIn(opened(MAIN)))
+
+        // A wipe cut short reads as cleanup needed, and only recover finishes it
+        t.key.lose()
+        t.failAppWipe = true
+        assertFalse(runBlocking { t.vault.startOver() })
+        t.failAppWipe = false
+        val wipes = t.appWipes
+        repeat(2) { assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), t.vault.status()) }
+        assertTrue(t.store.wipePending())
+        assertEquals("nothing retried", wipes, t.appWipes)
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
+        assertFalse(t.store.wipePending())
+
+        // A key with no vault file, from a setup cut short: there until recover
+        t.key.create(0)
+        assertEquals(Status.Fresh, t.vault.status())
+        assertEquals(DeviceKey.State.PRESENT, t.key.state())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
+        assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
 
     @Test
-    fun `a setup that starts while the status clears a leftover key keeps its own key`() {
+    fun `a setup that starts while recover clears a leftover key keeps its own key`() {
         t.key.create(0) // left over: no file
         val loop = TestLoop()
         val scope = Scope(loop)
         var result: SetupResult? = null
         var first = true
-        // The status reads the leftover key's state, then deletes it. A setup starting in between
-        // would make its key, and lose it to that delete, unless it has to wait for the status
+        // Recover deletes the leftover key and reads its state. A setup starting in between would make
+        // its key, and lose it, unless it has to wait for recover
         t.key.onState = {
             if (first) {
                 first = false
@@ -702,7 +709,7 @@ class VaultTest {
             }
         }
         try {
-            assertEquals(Status.Fresh, t.vault.status())
+            assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
             loop.runUntil { result != null }
         } finally {
             t.key.onState = null
@@ -719,7 +726,7 @@ class VaultTest {
     @Test
     fun `a key without a file is a setup cut short and goes`() {
         t.key.create(0)
-        assertEquals(Status.Fresh, t.vault.status())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
 
@@ -742,7 +749,7 @@ class VaultTest {
         assertFalse(runBlocking { t.vault.startOver() })
         assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), t.vault.status())
         t.failAppWipe = false
-        assertEquals(Status.Fresh, t.vault.status())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
     }
 
     @Test
@@ -780,7 +787,7 @@ class VaultTest {
         assertEquals(UnlockResult.Failed, unlock(WRONG))
         assertTrue(t.store.wipePending())
         t.failAppWipe = false
-        assertEquals(Status.Fresh, t.vault.status())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertFalse(t.store.wipePending())
     }
 
