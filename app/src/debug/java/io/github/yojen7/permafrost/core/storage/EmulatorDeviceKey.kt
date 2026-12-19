@@ -18,7 +18,7 @@ class EmulatorDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Ali
     private var active: Int? = null
     override val aliases: DeviceKey.Aliases get() = this
 
-    override fun select(active: Int?) { require(active == null || active in 0..1); this.active = active }
+    override fun select(active: Int) { require(active in 0..1); this.active = active }
 
     override fun createPair(active: Int) {
         select(active)
@@ -44,20 +44,9 @@ class EmulatorDeviceKey(private val context: Context) : DeviceKey, DeviceKey.Ali
 
     override fun otherKeyPresent(): Boolean = KeystoreHmacKey.otherKeyPresent(active)
 
-    override fun create() {
-        select(null)
-        KeystoreHmacKey.delete()
-        try {
-            KeystoreHmacKey.generate(strongBox = false)
-        } catch (e: Exception) {
-            runCatching { KeystoreHmacKey.delete() }
-            throw KeyRefusedException("The key could not be made", e)
-        }
-    }
-
     override fun delete() { KeystoreHmacKey.delete(); active = null }
 
-    override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header, active)
+    override fun counterTag(header: ByteArray) = KeystoreHmacKey.counterTag(header)
 
     override fun begin(): DeviceKey.Operation = KeystoreHmacKey.begin(active)
 

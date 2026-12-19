@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.equivalence
 
-import android.hardware.biometrics.BiometricPrompt
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -21,12 +20,9 @@ import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.core.storage.DeviceKey
-import io.github.yojen7.permafrost.core.storage.KeyLostException
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
-import io.github.yojen7.permafrost.storage.FakeDeviceKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.io.ByteArrayOutputStream
@@ -37,7 +33,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.security.MessageDigest
 import java.util.Base64
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Shared loader, independent wire-format inspectors and deterministic throwaway fixtures for the
@@ -59,14 +54,6 @@ internal object EquivalenceCorpusSupport {
             .filter { it.isNotBlank() && !it.startsWith("#") }
         assertTrue("empty equivalence corpus golden file: $path", lines.isNotEmpty())
         return lines
-    }
-
-    fun requireGoldenBytes(name: String): ByteArray {
-        val path = goldenPath(name)
-        assertTrue("missing equivalence corpus binary golden file: $path", Files.isRegularFile(path))
-        val bytes = Files.readAllBytes(path)
-        assertTrue("empty equivalence corpus binary golden file: $path", bytes.isNotEmpty())
-        return bytes
     }
 
     fun assertMatchesGolden(name: String, actualRows: List<String>) {
@@ -394,37 +381,5 @@ internal object EquivalenceCorpusSupport {
             inputs = listOf(inp.copy(unknown = inputUnknown)),
             outputs = listOf(out0.copy(unknown = outputUnknown), base.outputs[1]),
         )
-    }
-
-    /** A deterministic [DeviceKey] seeded with a fixed throwaway 32-byte key for golden vault replay. */
-    class FixedDeviceKey(initialKey: ByteArray) : DeviceKey {
-        var key: ByteArray? = initialKey.copyOf()
-        val begun = AtomicInteger()
-        val finished = AtomicInteger()
-        val aborted = AtomicInteger()
-        var deletes = 0
-
-        override fun unavailable(): DeviceKey.Unavailable? = null
-        override fun state(): DeviceKey.State = if (key == null) DeviceKey.State.ABSENT else DeviceKey.State.PRESENT
-        override fun create() { key = ByteArray(32) { 0x5A } }
-        override fun delete() {
-            deletes++
-            key = null
-        }
-
-        override fun begin(): DeviceKey.Operation {
-            val k = key ?: throw KeyLostException()
-            begun.incrementAndGet()
-            return object : DeviceKey.Operation {
-                override val cryptoObject: BiometricPrompt.CryptoObject? = null
-                override fun finish(input: ByteArray): ByteArray {
-                    finished.incrementAndGet()
-                    return FakeDeviceKey.hmac(k, input)
-                }
-                override fun abort() {
-                    aborted.incrementAndGet()
-                }
-            }
-        }
     }
 }

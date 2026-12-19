@@ -679,7 +679,7 @@ class VaultTest {
 
     @Test
     fun `a setup that starts while the status clears a leftover key keeps its own key`() {
-        t.key.create() // left over: no file
+        t.key.aliases.createPair(0) // left over: no file
         val loop = TestLoop()
         val scope = Scope(loop)
         var result: SetupResult? = null
@@ -712,7 +712,7 @@ class VaultTest {
 
     @Test
     fun `a key without a file is a setup cut short and goes`() {
-        t.key.create()
+        t.key.aliases.createPair(0)
         assertEquals(Status.Fresh, t.vault.status())
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
     }
@@ -1210,6 +1210,26 @@ class VaultTest {
         assertEquals(UnlockResult.Failed, unlock(MAIN))
         t.file.writeBytes(original)
         assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
+    }
+
+    @Test
+    fun `a vault from before the alias pair reads as damaged, and Start over erases it`() {
+        threeVaults()
+        val v3 = t.bytes()
+        // Version 1: untagged on the first single key, tagged once a counter key came
+        for (bytes in listOf(v3.copyOf(VaultFile.FILE_SIZE), v3)) {
+            t.file.writeBytes(bytes.copyOf().also { it[4] = 1 })
+            assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+            t.resetCounts()
+            assertEquals(UnlockResult.Failed, unlock(MAIN))
+            assertEquals("nothing tried", 0, t.prompt.shown)
+            assertFalse("not a lost key", runBlocking { t.vault.startOver() })
+            assertTrue(t.file.exists())
+        }
+        assertTrue(runBlocking { t.vault.startOverDamaged() })
+        assertFalse(t.file.exists())
+        assertEquals(emptySet<String>(), t.key.aliasSet)
+        assertEquals(Status.Fresh, t.vault.status())
     }
 
     @Test

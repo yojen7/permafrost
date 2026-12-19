@@ -172,7 +172,8 @@ class Vault(
     private fun existingStatus(): Status {
         // Only a successful read with a bad format or tag permits destructive recovery.
         return storageAttempt {
-            commits.selectKey()
+            // Only version 3 is read: an older file is damaged, and Start over restores from paper
+            if (!commits.selectKey()) return Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             if (deviceKey.state() != DeviceKey.State.PRESENT)
                 return if (editedAlias()) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT) else Status.KeyLost
             if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
@@ -183,8 +184,8 @@ class Vault(
     /**
      * The key is chosen from a header byte read before the header's tag is checked. With no key
      * under the alias it names while another credential key is there, the tag decides: a header that
-     * doesn't authenticate was edited (the alias bit flipped, the version set back to 1), and the
-     * vault is damaged, not its key lost. A header that does is a key that is gone.
+     * doesn't authenticate was edited (the alias bit flipped), and the vault is damaged, not its key
+     * lost. A header that does is a key that is gone.
      */
     private fun editedAlias(): Boolean =
         deviceKey.otherKeyPresent() && commits.read() == VaultCommits.Read.Damaged
@@ -229,9 +230,9 @@ class Vault(
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
         if (storageAttempt { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
-        val keyAlias = deviceKey.aliases?.let { random.nextInt(2) }
+        val keyAlias = random.nextInt(2)
         try {
-            if (keyAlias == null) deviceKey.create() else deviceKey.aliases!!.createPair(keyAlias)
+            deviceKey.aliases.createPair(keyAlias)
         } catch (e: KeyRefusedException) {
             storageAttempt { deviceKey.delete() }
             return SetupResult.Unsupported(UnsupportedReason.KEY_REFUSED)
@@ -246,7 +247,7 @@ class Vault(
         var mainTag: ByteArray? = null
         var written = false
         var handedOver = false
-        val replacementPassword = if (keyAlias != null) duress?.copyOf() else null
+        val replacementPassword = duress?.copyOf()
         var replacement: DuressMaterial? = null
         try {
             for ((i, entry) in passwords.withIndex()) {
@@ -267,11 +268,11 @@ class Vault(
 
             if (replacementPassword != null) {
                 val secondSalt = randomBytes(VaultFile.SALT_SIZE)
-                deviceKey.aliases!!.select(1 - keyAlias!!)
+                deviceKey.aliases.select(1 - keyAlias)
                 val derived = try {
                     auth.confirm(replacementPassword, secondSalt, iterations, "${passwords.size + 1} of ${passwords.size + 1}")
                 } finally {
-                    deviceKey.aliases!!.select(keyAlias)
+                    deviceKey.aliases.select(keyAlias)
                 }
                 when (derived) {
                     is Confirmation.Ok -> replacement = DuressMaterial(secondSalt, derived.key, checkNotNull(derived.tag))
@@ -343,7 +344,10 @@ class Vault(
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // A file that can't be read or parsed, or a key whose state can't be read, may pass: nothing
         // counted, and the user can try again. KeyLost is for a key that is gone
-        val state = storageAttempt { commits.selectKey(); deviceKey.state() }.getOrElse { return UnlockResult.Failed }
+        val state = storageAttempt {
+            if (!commits.selectKey()) return UnlockResult.Failed
+            deviceKey.state()
+        }.getOrElse { return UnlockResult.Failed }
         // An edited alias byte reads as a damaged vault, which the status then shows
         if (state != DeviceKey.State.PRESENT)
             return if (storageAttempt { editedAlias() }.getOrDefault(true)) UnlockResult.Failed else UnlockResult.KeyLost
@@ -413,10 +417,10 @@ class Vault(
                         secret("prepared check tag", it.tag)
                     }
                     try {
-                        val keep = file.keyAlias?.takeIf { material != null && deviceKey.aliases != null }?.let { 1 - it }
+                        val keep = if (material != null) 1 - file.keyAlias else null
                         if (!wipe(keep)) return UnlockResult.Failed
                         val afterWipe = sessions.generation()
-                        // Legacy vaults have no prepared replacement. Keep their original fallback.
+                        // No prepared replacement: the original fallback
                         if (keep == null && afterWipe != generation + 1) return UnlockResult.Interrupted
                         val stored = storageAttempt { standInWallet() }.getOrNull()
                         val body = try {
@@ -473,7 +477,7 @@ class Vault(
         // fresh key goes under that one, so the keystore lists what it lists after any setup. Making a
         // key needs no prompt. Should the secure element refuse, the replacement still opens: falling
         // back to the session in memory would show more
-        storageAttempt { deviceKey.aliases!!.replaceSpare(1 - alias) }
+        storageAttempt { deviceKey.aliases.replaceSpare(1 - alias) }
         val position = random.nextInt(VaultFile.SLOTS)
         val file = VaultFile(iterations, material.salt, 0,
             List(VaultFile.SLOTS) { randomBytes(VaultFile.SLOT_SIZE) }, alias)
@@ -525,7 +529,7 @@ class Vault(
                 deviceKey.delete()
                 check(deviceKey.state() == DeviceKey.State.ABSENT)
             } else {
-                deviceKey.aliases!!.preserve(keepAlias)
+                deviceKey.aliases.preserve(keepAlias)
                 check(deviceKey.state() == DeviceKey.State.PRESENT)
             }
         }
@@ -538,7 +542,7 @@ class Vault(
     }
 
     private fun clearKey(): Boolean = storageAttempt {
-        if (deviceKey.aliases != null || deviceKey.state() != DeviceKey.State.ABSENT) deviceKey.delete()
+        deviceKey.delete()
         deviceKey.state() == DeviceKey.State.ABSENT
     }.getOrDefault(false)
 

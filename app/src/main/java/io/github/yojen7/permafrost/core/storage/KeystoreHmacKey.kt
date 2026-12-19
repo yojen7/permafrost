@@ -17,23 +17,11 @@ import javax.crypto.SecretKeyFactory
  * caller's [KeyGenParameterSpec.Builder]; [StrongBoxDeviceKey] asks for StrongBox and checks it got it.
  */
 internal object KeystoreHmacKey {
-    private const val LEGACY = "permafrost.device.v1"
-    private const val ALIAS = "permafrost.device.v2"
+    // Names of the keys before the alias pair: never made or used now, only deleted
+    private val OLD = listOf("permafrost.device.v1", "permafrost.device.v2")
     private const val COUNTER = "permafrost.counter.v2"
     private val PAIR = listOf("permafrost.device.v3.a", "permafrost.device.v3.b")
     private const val KEYSTORE = "AndroidKeyStore"
-
-    fun generate(strongBox: Boolean): SecretKey {
-        val device = generate(deviceKeySpec(ALIAS, strongBox))
-        // The counter key never processes a password. The credential-bound key stays single-use.
-        try {
-            generateCounter(strongBox)
-            return device
-        } catch (e: Exception) {
-            runCatching { delete() }
-            throw e
-        }
-    }
 
     fun generatePair(strongBox: Boolean) {
         delete()
@@ -62,7 +50,7 @@ internal object KeystoreHmacKey {
         val keep = PAIR[active]
         val ks = keyStore()
         check(ks.containsAlias(keep))
-        for (alias in listOf(ALIAS, LEGACY, COUNTER) + PAIR.filter { it != keep })
+        for (alias in OLD + COUNTER + PAIR.filter { it != keep })
             if (ks.containsAlias(alias)) ks.deleteEntry(alias)
         generateCounter(strongBox)
     }
@@ -99,37 +87,34 @@ internal object KeystoreHmacKey {
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     /** Present or absent. An invalidated key shows up only when [begin] uses it. */
-    fun state(active: Int? = null): DeviceKey.State {
+    fun state(active: Int?): DeviceKey.State {
         val ks = keyStore()
-        return if (if (active == null) ks.containsAlias(ALIAS) || ks.containsAlias(LEGACY)
-            else ks.containsAlias(PAIR[active])) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
+        // Nothing selected (after a delete): any credential key at all
+        val names = if (active == null) PAIR + OLD else listOf(PAIR[active])
+        return if (names.any(ks::containsAlias)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
     }
 
     fun otherKeyPresent(active: Int?): Boolean {
         val ks = keyStore()
-        val others = if (active == null) PAIR else listOf(ALIAS, LEGACY) + PAIR.filterIndexed { i, _ -> i != active }
+        val others = if (active == null) PAIR else PAIR.filterIndexed { i, _ -> i != active }
         return others.any { ks.containsAlias(it) }
     }
 
-    fun counterTag(header: ByteArray, active: Int? = null): ByteArray? {
-        val ks = keyStore()
-        // The credential key's alias, never a file byte, decides whether a tag is required.
-        if (active == null && !ks.containsAlias(ALIAS) && ks.containsAlias(LEGACY)) return null
-        val key = ks.getKey(COUNTER, null) as? SecretKey ?: throw CounterKeyLostException()
+    fun counterTag(header: ByteArray): ByteArray {
+        val key = keyStore().getKey(COUNTER, null) as? SecretKey ?: throw CounterKeyLostException()
         return Mac.getInstance("HmacSHA256").apply { init(key) }.doFinal(header)
     }
 
     fun delete() {
         val ks = keyStore()
-        for (alias in listOf(ALIAS, LEGACY, COUNTER) + PAIR) {
+        for (alias in OLD + COUNTER + PAIR) {
             if (ks.containsAlias(alias)) ks.deleteEntry(alias)
         }
     }
 
-    fun begin(active: Int? = null): DeviceKey.Operation {
+    fun begin(active: Int?): DeviceKey.Operation {
         val key = try {
-            val ks = keyStore()
-            ks.getKey(active?.let { PAIR[it] } ?: if (ks.containsAlias(ALIAS)) ALIAS else LEGACY, null) as? SecretKey
+            active?.let { keyStore().getKey(PAIR[it], null) as? SecretKey }
         } catch (e: Exception) {
             throw failure(e, "The device key could not be read")
         } ?: throw KeyLostException()

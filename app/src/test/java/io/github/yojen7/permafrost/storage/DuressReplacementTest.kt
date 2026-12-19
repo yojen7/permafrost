@@ -11,7 +11,7 @@ import java.io.File
 class DuressReplacementTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private suspend fun ready(duress: String? = DURESS): TestVault = TestVault(tmp.newFolder(), paired = true).also {
+    private suspend fun ready(duress: String? = DURESS): TestVault = TestVault(tmp.newFolder()).also {
         assertTrue(it.vault.setUp(MAIN, DECOY, duress, it.sessions.generation()) is Vault.SetupResult.Done)
         it.sessions.close()
     }
@@ -22,7 +22,7 @@ class DuressReplacementTest {
         assertEquals(listOf("1 of 4", "2 of 4", "3 of 4", "4 of 4"), t.prompt.subtitles)
         val before = VaultFile.decode(t.bytes(), t.key)!!
         val oldBytes = t.bytes()
-        val oldAlias = before.keyAlias!!
+        val oldAlias = before.keyAlias
         val oldKey = t.key.keyUnder(oldAlias)!!
         assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
         t.resetCounts()
@@ -35,7 +35,7 @@ class DuressReplacementTest {
         assertTrue(session.checkPassword(DURESS))
         assertFalse(session.checkPassword(MAIN))
         val after = VaultFile.decode(t.bytes(), t.key)!!
-        assertEquals(1 - before.keyAlias!!, after.keyAlias)
+        assertEquals(1 - before.keyAlias, after.keyAlias)
         assertFalse(before.salt.contentEquals(after.salt))
         assertEquals(before.iterations, after.iterations)
         assertEquals(0, after.failures)
@@ -49,8 +49,7 @@ class DuressReplacementTest {
         assertNotNull(openedSlot(before, MAIN, oldKey))
         t.sessions.close()
 
-        // A new process starts without a selected alias and learns it from the authenticated header.
-        t.key.aliases!!.select(null)
+        // A new process learns the alias from the authenticated header
         val restarted = Vault(t.store, t.key, t.prompt, AppData {}, { wallet("unused") })
         assertEquals(Vault.Status.Ready, restarted.status())
         t.resetCounts()
@@ -93,11 +92,11 @@ class DuressReplacementTest {
 
     @Test
     fun `a duress unlock leaves the keystore aliases of an ordinary setup`() = runBlocking {
-        val ordinary = TestVault(tmp.newFolder(), paired = true)
+        val ordinary = TestVault(tmp.newFolder())
         assertTrue(ordinary.vault.setUp(MAIN, null, null, ordinary.sessions.generation()) is Vault.SetupResult.Done)
         ordinary.sessions.close()
         for (decoy in listOf(null, DECOY)) {
-            val t = TestVault(tmp.newFolder(), paired = true)
+            val t = TestVault(tmp.newFolder())
             assertTrue(t.vault.setUp(MAIN, decoy, DURESS, t.sessions.generation()) is Vault.SetupResult.Done)
             t.sessions.close()
             assertEquals(ordinary.key.aliasSet, t.key.aliasSet)
@@ -128,13 +127,13 @@ class DuressReplacementTest {
     fun `all setups randomize the alias and create a spare even without duress`() = runBlocking {
         val aliases = mutableSetOf<Int>()
         for (i in 0..3) {
-            val t = TestVault(tmp.newFolder(), paired = true, random = object : java.security.SecureRandom() {
+            val t = TestVault(tmp.newFolder(), random = object : java.security.SecureRandom() {
                 override fun nextInt(bound: Int): Int = if (bound == 2) i % 2 else 0
             })
             assertTrue(t.vault.setUp(MAIN, DECOY, if (i < 2) null else DURESS,
                 t.sessions.generation()) is Vault.SetupResult.Done)
             t.sessions.close()
-            aliases += VaultFile.decode(t.bytes(), t.key)!!.keyAlias!!
+            aliases += VaultFile.decode(t.bytes(), t.key)!!.keyAlias
             assertEquals(FakeDeviceKey.ORDINARY_ALIASES, t.key.aliasSet)
             assertEquals(if (i < 2) 2 else 4, t.prompt.shown)
             assertTrue(t.vault.wipe())
@@ -160,7 +159,7 @@ class DuressReplacementTest {
     /** L-6: the key is chosen from a header byte read before the tag is checked. */
     @Test
     fun `an edited alias byte reads as a damaged vault, never as a lost key`() = runBlocking {
-        // The version byte set back to 1 names the legacy key, which a v3 device doesn't have
+        // The version byte set back to 1, a format no longer read
         val t = ready()
         val bytes = t.bytes()
         bytes[4] = 1
@@ -206,7 +205,7 @@ class DuressReplacementTest {
                 else { blocker.mkdir(); File(blocker, "child").writeText("throwaway") }
             }
             t.resetCounts()
-            val oldAlias = VaultFile.decode(t.bytes(), t.key)!!.keyAlias!!
+            val oldAlias = VaultFile.decode(t.bytes(), t.key)!!.keyAlias
             val oldKey = t.key.keyUnder(oldAlias)!!
             val opened = t.vault.unlock(DURESS, t.sessions.generation()) as Vault.UnlockResult.Opened
             assertEquals(failure, 1, t.prompt.shown)
@@ -244,7 +243,7 @@ class DuressReplacementTest {
 
     @Test
     fun `a cancelled spare-key prompt removes both aliases and every prepared secret`() = runBlocking {
-        val t = TestVault(tmp.newFolder(), paired = true)
+        val t = TestVault(tmp.newFolder())
         repeat(3) { t.prompt.answers += CredentialPrompt.Result.CONFIRMED }
         t.prompt.answers += CredentialPrompt.Result.CANCELLED
         val main = MAIN.toCharArray()
@@ -273,19 +272,5 @@ class DuressReplacementTest {
         t.key.onCounterTag = null
         assertEquals(Vault.Status.Fresh, t.vault.status())
         assertEquals(emptySet<String>(), t.key.aliasSet)
-    }
-
-    @Test
-    fun `legacy duress without prepared material retains the in-memory fallback`() = runBlocking {
-        val t = TestVault(tmp.newFolder(), paired = false)
-        t.vault.setUp(MAIN, null, DURESS, t.sessions.generation())
-        t.sessions.close()
-        t.resetCounts()
-        val opened = t.vault.unlock(DURESS, t.sessions.generation()) as Vault.UnlockResult.Opened
-        assertEquals(1, t.prompt.shown)
-        assertFalse(t.file.exists())
-        assertEquals("stand-in", opened.session.metadata()!!.name)
-        t.sessions.close()
-        assertEquals(Vault.Status.Fresh, t.vault.status())
     }
 }

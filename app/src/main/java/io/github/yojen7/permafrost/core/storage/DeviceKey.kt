@@ -26,14 +26,14 @@ interface DeviceKey {
     /** Null when a key may be created here; otherwise why not. */
     fun unavailable(): Unavailable?
 
-    /** New implementations prepare two aliases. Null retains the original single-key format. */
-    val aliases: Aliases? get() = null
+    /** The two credential aliases a vault file chooses between. */
+    val aliases: Aliases
 
     interface Aliases {
         /** Creates both credential keys and a counter key, selecting [active]. */
         fun createPair(active: Int)
-        /** Selects the header's key without creating, deleting or using it. Null is a legacy file. */
-        fun select(active: Int?)
+        /** Selects the header's key without creating, deleting or using it. */
+        fun select(active: Int)
         /** Deletes every other credential key and replaces the counter key without prompting. */
         fun preserve(active: Int)
         /**
@@ -48,26 +48,16 @@ interface DeviceKey {
     fun state(): State
 
     /**
-     * Whether a credential key other than the selected one is there: the other alias of a pair, or
-     * any pair key when a legacy key is selected, or a legacy key when a pair key is. Lets a header
-     * byte that names a missing key be told from a lost key.
+     * Whether a credential key other than the selected one is there. Lets a header byte that names a
+     * missing key be told from a lost key.
      */
     fun otherKeyPresent(): Boolean = false
-
-    /**
-     * Creates the key, replacing any earlier one. Leaves no key behind when it fails.
-     * @throws KeyRefusedException when the secure element will not hold it
-     */
-    fun create()
 
     /** Deletes the key; nothing when there is none. After this no vault slot can be opened by anyone. */
     fun delete()
 
-    /**
-     * HMAC of the public header using a separate key, usable before the credential prompt.
-     * Null selects the original untagged format for legacy keys only. Errors must throw.
-     */
-    fun counterTag(header: ByteArray): ByteArray? = null
+    /** HMAC of the public header using a separate key, usable before the credential prompt. Errors must throw. */
+    fun counterTag(header: ByteArray): ByteArray
 
     /**
      * Starts one operation. It is usable once the device credential has been confirmed through a

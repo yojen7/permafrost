@@ -33,7 +33,7 @@ import javax.crypto.spec.SecretKeySpec
  * recorder also opens the app-built v1 golden), from fixed inputs only: the salts, the two
  * credential keys and the counter key below, fixed IVs, and the test passwords. [build] makes the
  * same file from the app's own encoders, as `EquivalenceCorpusWalletVaultTest.buildGoldenVaultBytes`
- * does for v1. A change to the header, the version byte, the AAD, the payload, the slot or check
+ * does for the corpus vault. A change to the header, the version byte, the AAD, the payload, the slot or check
  * derivations, the duress material or the header tag fails here.
  */
 class VaultV3GoldenTest {
@@ -69,7 +69,7 @@ class VaultV3GoldenTest {
         ).use { it.readBytes() }
 
         /** A device key holding the golden keys, [alias] selected. */
-        fun goldenKey(alias: Int) = FakeDeviceKey(paired = true).apply { install(KEYS, COUNTER, alias) }
+        fun goldenKey(alias: Int) = FakeDeviceKey().apply { install(KEYS, COUNTER, alias) }
 
         private fun slotKey(device: ByteArray, password: String, salt: ByteArray): ByteArray =
             VaultCrypto.slotKey(FakeDeviceKey.hmac(device, KeyDerivation.pbkdf2(password.toCharArray(), salt, ITERATIONS)))
@@ -128,7 +128,7 @@ class VaultV3GoldenTest {
                 altered[offset] = (altered[offset].toInt() xor if (offset == 4) 0x80 else 1).toByte()
                 assertNull("offset $offset", VaultFile.decode(altered, goldenKey(alias)))
             }
-            val otherCounter = FakeDeviceKey(paired = true).apply { install(KEYS, ByteArray(32) { 7 }, alias) }
+            val otherCounter = FakeDeviceKey().apply { install(KEYS, ByteArray(32) { 7 }, alias) }
             assertNull(VaultFile.decode(golden, otherCounter))
             assertNull(VaultFile.decode(golden.copyOf(VaultFile.FILE_SIZE), goldenKey(alias)))
         }
@@ -166,7 +166,6 @@ class VaultV3GoldenTest {
             val store = VaultStore(File(dir, "vault"))
             File(dir, "vault").writeBytes(golden(alias))
             val key = goldenKey(alias)
-            key.aliases!!.select(null)
             val prompt = FakePrompt()
             val vault = Vault(store, key, prompt, AppData {}, { wallet("stand-in") }, iterations = ITERATIONS)
             assertEquals(Vault.Status.Ready, vault.status())
