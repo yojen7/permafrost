@@ -77,8 +77,6 @@ class AuthViewModel internal constructor(
         onEvent,
     )
 
-    // ========== UI State ==========
-
     data class UnlockUiState(
         val errorMessage: String = "",
         val isAuthenticating: Boolean = false,
@@ -145,8 +143,6 @@ class AuthViewModel internal constructor(
     private val _setupState = State(SetupUiState())
     val setupState: ReadState<SetupUiState> = _setupState
 
-    // ========== Events ==========
-
     sealed class AuthEvent {
         object UnlockSuccess : AuthEvent()
         object SetupComplete : AuthEvent()
@@ -175,8 +171,6 @@ class AuthViewModel internal constructor(
         cameraAsked = true
         return context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
     }
-
-    // ========== Unlock Screen Actions ==========
 
     /**
      * Something was typed into the password field: the error goes. The screens don't call this for
@@ -265,7 +259,7 @@ class AuthViewModel internal constructor(
                 UnlockResult.PromptFailed -> "The screen lock prompt could not be shown. Try again"
                 // Nothing opened: the app was locked meanwhile, or there is no vault any more. A
                 // duress unlock wipes even when it is cut short: Unlock is next when its replacement
-                // was written, setup when it was not (a vault set up before F-139, say)
+                // was written, setup when it was not (a replacement that could not be written, say)
                 UnlockResult.Interrupted, UnlockResult.NoVault -> {
                     onEvent(AuthEvent.Reroute)
                     ""
@@ -282,8 +276,6 @@ class AuthViewModel internal constructor(
             _unlockState.update { it.copy(isAuthenticating = false, errorMessage = error) }
         }
     }
-
-    // ========== Setup Screen Actions ==========
 
     /** The user has read the warning and has their paper seed. */
     fun confirmWarning() {
