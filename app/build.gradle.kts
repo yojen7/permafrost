@@ -257,11 +257,10 @@ tasks.withType<Test>().configureEach {
     // Inventory tests walk the checkout, including files that never enter a source set.
     // Snapshot the directories so new and removed paths invalidate a cached result too.
     inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(rootProject.layout.projectDirectory.dir("buildSrc/src")).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files("build.gradle.kts", "proguard-rules.pro", "toolchain-digests.sha256")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(rootProject.files(
-        ".gitattributes", ".gitignore", "LICENSE-APACHE-2.0.txt", "LICENSE-MIT-libsecp256k1.txt", "settings.gradle.kts",
+        ".gitignore", "LICENSE-APACHE-2.0.txt", "settings.gradle.kts",
         "gradle.properties", "gradle/gradle-daemon-jvm.properties", "gradle/verification-metadata.xml",
     )).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(secp256k1HostDir.map { it.file("libsecp256k1-jni.so") })
