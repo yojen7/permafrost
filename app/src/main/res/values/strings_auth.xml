@@ -4,6 +4,7 @@
 <resources>
     <!-- Setup -->
     <string name="setup_title">Before you start</string>
+    <string name="setup_wiped">%1$d wrong passwords erased everything Permafrost stored. Restore your wallet from your paper seed.</string>
     <string name="setup_warning_1">Your wallet is locked to this phone\'s secure chip and to its screen lock.</string>
     <string name="setup_warning_2">It is lost for good if the screen lock is removed or reset without the old one, if the system is downgraded, or after a factory reset. Changing your screen lock normally or installing a system update is fine.</string>
     <string name="setup_warning_3">After a loss you restore from your paper seed. Don\'t go on without it.</string>

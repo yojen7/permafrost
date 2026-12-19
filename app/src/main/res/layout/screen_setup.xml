@@ -8,6 +8,17 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!-- Only right after the wrong passwords wiped everything: the text has their number, set in code -->
+        <TextView
+            android:id="@+id/setup_wiped"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_4"
+            android:background="@drawable/bg_notice_danger"
+            android:padding="@dimen/space_4"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

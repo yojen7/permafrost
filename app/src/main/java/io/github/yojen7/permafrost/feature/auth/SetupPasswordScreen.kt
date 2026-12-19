@@ -9,6 +9,7 @@ import android.widget.Switch
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
+import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showMessage
@@ -24,6 +25,8 @@ import io.github.yojen7.permafrost.navigation.Screen
  *
  * The passwords live only in the six fields. They are wiped when the screen leaves the stack, when
  * the app leaves the foreground, and on Back, which returns from the passwords to the warning.
+ *
+ * @param wiped the last wrong password allowed has just erased everything: the warning says so
  */
 class SetupPasswordScreen(
     private val activity: Activity,
@@ -31,6 +34,7 @@ class SetupPasswordScreen(
     private val onInterrupted: () -> Unit,
     private val onUnsupported: (UnsupportedReason) -> Unit,
     private val onReroute: () -> Unit,
+    private val wiped: Boolean = false,
 ) : Screen(Route.SETUP_PASSWORD) {
 
     private val scope = screenScope()
@@ -101,6 +105,10 @@ class SetupPasswordScreen(
 
         // The passwords are typed here first: warned of a keyboard that may read them, as on Unlock
         inputWarning = page.findViewById<View>(R.id.setup_input_warning).also { it.showInputWarning() }
+        if (wiped) page.findViewById<TextView>(R.id.setup_wiped).apply {
+            text = context.getString(R.string.setup_wiped, Vault.MAX_FAILURES)
+            visibility = View.VISIBLE
+        }
         val header = page.findViewById<View>(R.id.auth_header)
         val warning = page.findViewById<View>(R.id.setup_warning)
         val passwords = page.findViewById<View>(R.id.setup_passwords)
