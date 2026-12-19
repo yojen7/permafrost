@@ -6,6 +6,7 @@ import android.security.keystore.KeyInfo
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
+import kotlin.coroutines.cancellation.CancellationException
 import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.SecretKey
@@ -74,9 +75,21 @@ internal object KeystoreHmacKey {
 
     fun delete() {
         val ks = keyStore()
-        for (alias in OLD + COUNTER + KEY) {
-            if (ks.containsAlias(alias)) ks.deleteEntry(alias)
+        deleteAliases(ks::containsAlias, ks::deleteEntry)
+    }
+
+    internal fun deleteAliases(contains: (String) -> Boolean, remove: (String) -> Unit) {
+        var failure: Exception? = null
+        for (alias in listOf(KEY, COUNTER) + OLD) {
+            try {
+                if (!contains(alias)) continue
+                remove(alias)
+                check(!contains(alias))
+            } catch (e: Exception) {
+                if (failure == null || e is CancellationException) failure = e
+            }
         }
+        failure?.let { throw it }
     }
 
     fun begin(): DeviceKey.Operation {

@@ -10,6 +10,7 @@ import io.github.yojen7.permafrost.core.storage.DeviceKey
 import io.github.yojen7.permafrost.core.storage.DeviceKeyException
 import io.github.yojen7.permafrost.core.storage.KeyLostException
 import io.github.yojen7.permafrost.core.storage.KeyRefusedException
+import io.github.yojen7.permafrost.core.storage.KeystoreHmacKey
 import io.github.yojen7.permafrost.core.storage.Role
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
@@ -33,28 +34,24 @@ import javax.crypto.spec.SecretKeySpec
  */
 class FakeDeviceKey : DeviceKey {
     /** The credential key. */
-    var key: ByteArray? = null
-        private set
-    private var counter: ByteArray? = null
+    val keys = mutableMapOf<String, ByteArray>()
+    val key get() = keys[KEY]
 
     /** The keystore aliases this fake holds, named as KeystoreHmacKey names them. */
-    val aliasSet: Set<String> get() = buildSet {
-        if (key != null) add("permafrost.device.v3.a")
-        if (counter != null) add("permafrost.counter.v2")
-    }
+    val aliasSet: Set<String> get() = keys.keys.toSet()
 
     /** Fixed keys, for golden vectors: the credential key [key] and [counterKey]. */
     fun install(key: ByteArray, counterKey: ByteArray) {
-        this.key = key.copyOf()
-        counter = counterKey.copyOf()
+        keys[KEY] = key.copyOf()
+        keys[COUNTER] = counterKey.copyOf()
     }
 
     override fun create() {
         delete()
         creates++
         if (refuseCreate) throw KeyRefusedException("refused")
-        key = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        counter = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        keys[KEY] = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        keys[COUNTER] = ByteArray(32).also { SecureRandom().nextBytes(it) }
     }
 
     var unavailable: DeviceKey.Unavailable? = null
@@ -62,7 +59,7 @@ class FakeDeviceKey : DeviceKey {
     var onCounterTag: (() -> Unit)? = null
     override fun counterTag(header: ByteArray): ByteArray {
         onCounterTag?.invoke()
-        val key = counter?.takeUnless { missingCounter } ?: throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException()
+        val key = keys[COUNTER]?.takeUnless { missingCounter } ?: throw io.github.yojen7.permafrost.core.storage.CounterKeyLostException()
         return hmac(key, header)
     }
 
@@ -70,6 +67,7 @@ class FakeDeviceKey : DeviceKey {
     var invalidated = false
     var failFinish = false
     var failDelete = false
+    var deleteEntry: (String) -> Unit = { keys.remove(it)?.fill(0) }
 
     /**
      * Invalidated the way the Keystore key is: its alias stays, so [state] says PRESENT, and only
@@ -113,16 +111,14 @@ class FakeDeviceKey : DeviceKey {
         deletes++
         onDelete?.invoke()
         if (failDelete) throw DeviceKeyException("deletion refused (test)")
-        key?.fill(0)
-        key = null
-        counter = null
+        KeystoreHmacKey.deleteAliases(keys::containsKey, deleteEntry)
         invalidated = false
         invalidatedAtBegin = false
     }
 
     /** Removes the key the way the platform does when the screen lock goes. */
     fun lose() {
-        key = null
+        keys.remove(KEY)
     }
 
     override fun begin(): DeviceKey.Operation {
@@ -145,6 +141,9 @@ class FakeDeviceKey : DeviceKey {
     }
 
     companion object {
+        private const val KEY = "permafrost.device.v3.a"
+        private const val COUNTER = "permafrost.counter.v2"
+
         fun hmac(key: ByteArray, data: ByteArray): ByteArray =
             Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
     }

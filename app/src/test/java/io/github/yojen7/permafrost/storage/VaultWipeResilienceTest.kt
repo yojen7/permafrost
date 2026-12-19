@@ -17,6 +17,32 @@ class VaultWipeResilienceTest {
     }
 
     @Test
+    fun `a retired key failure leaves only that key and keeps the wipe pending`() = runBlocking {
+        val retired = listOf("permafrost.device.v1", "permafrost.device.v2", "permafrost.device.v3.b")
+        for (throws in listOf(true, false)) {
+            val t = ready()
+            for (alias in retired) t.key.keys[alias] = ByteArray(32)
+            val attempts = mutableListOf<String>()
+            val remove = t.key.deleteEntry
+            t.key.deleteEntry = { alias ->
+                attempts += alias
+                if (alias != retired.first()) remove(alias)
+                else if (throws) error("deletion refused")
+            }
+            assertFalse(t.vault.wipe())
+            assertEquals(listOf("permafrost.device.v3.a", "permafrost.counter.v2") + retired, attempts)
+            assertEquals(setOf(retired.first()), t.key.aliasSet)
+            assertTrue(t.store.wipePending())
+            assertFalse(t.file.exists())
+            assertEquals(1, t.appWipes)
+            t.key.deleteEntry = remove
+            assertEquals(Vault.Status.Fresh, t.vault.recover())
+            assertTrue(t.key.aliasSet.isEmpty())
+            assertFalse(t.store.wipePending())
+        }
+    }
+
+    @Test
     fun `each failed wipe still attempts later steps and remains retryable`() = runBlocking {
         for (component in listOf("key", "file", "app")) {
             val t = ready()
