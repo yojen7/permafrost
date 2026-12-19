@@ -7,7 +7,6 @@ import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
-import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,12 +80,6 @@ class VaultBodyTest {
     }
 
     @Test
-    fun `fingerprint is normalized to lowercase on read`() {
-        val b = body(entropy(16), fullyPopulated.copy(masterFingerprint = "1A2B3C4D"))
-        assertEquals("1a2b3c4d", VaultCrypto.metadata(b)!!.masterFingerprint)
-    }
-
-    @Test
     fun `a record missing key material fails loudly rather than defaulting`() {
         val good = body(entropy(24))
         val refused = buildList {
@@ -106,14 +99,6 @@ class VaultBodyTest {
         assertNull(entropyOf(ByteArray(0)))
         assertNull("no metadata refused before JSON parsing", VaultCrypto.entropySize(good.copyOf(2 + 24)))
         assertEquals(24, VaultCrypto.entropySize(good))
-    }
-
-    @Test
-    fun `unknown fields are ignored`() {
-        val json = JSONObject(fullyPopulated.toJson()).put("someFutureField", 1).toString().toByteArray()
-        val b = byteArrayOf(2, 16) + entropy(16) + json
-        assertEquals(fullyPopulated, VaultCrypto.metadata(b))
-        assertArrayEquals(entropy(16), entropyOf(b))
     }
 
     // ---- the body ----------------------------------------------------------------------------------

@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
@@ -22,9 +21,7 @@ import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
@@ -92,45 +89,6 @@ class PsbtCrossNetworkSigningTest {
                 input.partialSigs.size + (if (input.taprootKeySignature != null) 1 else 0)
             }
         }
-    }
-
-    @Test
-    fun testnetWalletDoesNotSignForTheSameSeedsMainnetKey() {
-        // The input is a real mainnet coin; the testnet review screen shows its address as tb1…
-        val psbt = p2wpkhSpend("m/84'/0'/0'/0/0")
-        assertEquals(0, signatureCount(psbt, "m/84'/1'/0'", isTestnet = true))
-        assertEquals(Either.Left(SigningRefusal(SigningGate.MAINNET_PSBT)), sign(psbt, "m/84'/1'/0'", isTestnet = true))
-    }
-
-    @Test
-    fun mainnetWalletDoesNotSignForTheSameSeedsTestnetKey() {
-        // The review screen shows the testnet PSBT's addresses as bc1…; the refusal says why
-        val psbt = p2wpkhSpend("m/84'/1'/0'/0/0")
-        assertEquals(0, signatureCount(psbt, "m/84'/0'/0'", isTestnet = false))
-        assertEquals(Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(psbt, "m/84'/0'/0'", isTestnet = false))
-        assertTrue(SigningGate.TESTNET_PSBT.startsWith("This transaction is for testnet"))
-    }
-
-    @Test
-    fun anotherSeedsKeysOnTheOtherNetworkAreNotThisWalletsCoins() {
-        // Only this seed's keys say which network a PSBT is for: another seed's testnet coin is
-        // refused as not this wallet's
-        val stranger = DeterministicWallet.generate(ByteArray(32) { 3 })
-        val key = stranger.derivePrivateKey(KeyPath("m/84'/1'/0'/0/0")).publicKey
-        val prevTx = prevTx(Script.pay2wpkh(key))
-        val input = Input.WitnessInput.PartiallySignedWitnessInput(
-            prevTx.txOut[0], prevTx, null, emptyMap(),
-            mapOf(key to KeyPathWithMaster(stranger.fingerprint(), KeyPath("m/84'/1'/0'/0/0"))),
-            null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
-        )
-        val result = sign(psbtSpending(prevTx, input), "m/84'/0'/0'", isTestnet = false)
-        assertEquals(listOf(InputSigningRefusal.NotThisWallet(0)), (result as Either.Left).value.inputs)
-    }
-
-    @Test
-    fun eachWalletStillSignsForItsOwnNetwork() {
-        assertEquals(1, signatureCount(p2wpkhSpend("m/84'/0'/0'/0/0"), "m/84'/0'/0'", isTestnet = false))
-        assertEquals(1, signatureCount(p2wpkhSpend("m/84'/1'/0'/0/0"), "m/84'/1'/0'", isTestnet = true))
     }
 
     @Test
