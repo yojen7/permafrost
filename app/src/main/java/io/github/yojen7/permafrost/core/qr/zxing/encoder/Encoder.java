@@ -63,7 +63,7 @@ final class Encoder {
       appendECI(UTF8_ECI, headerBits);
     }
 
-    appendModeInfo(mode, headerBits);
+    headerBits.appendBits(mode.getBits(), 4);
 
     // Collect data within the main segment, separately, to count its size if needed. Don't add it to
     // main payload yet.
@@ -286,11 +286,6 @@ final class Encoder {
     return ecBytes;
   }
 
-  static void appendModeInfo(Mode mode, BitArray bits) {
-    bits.appendBits(mode.getBits(), 4);
-  }
-
-
   static void appendLengthInfo(int numLetters, Version version, Mode mode, BitArray bits) {
     int numBits = mode.getCharacterCountBits(version);
     if (numLetters >= (1 << numBits)) {
@@ -302,15 +297,11 @@ final class Encoder {
   static void appendBytes(String content,
                           Mode mode,
                           BitArray bits) {
-    switch (mode) {
-      case ALPHANUMERIC:
-        appendAlphanumericBytes(content, bits);
-        break;
-      case BYTE:
-        append8BitBytes(content, bits);
-        break;
-      default:
-        throw new IllegalArgumentException("Invalid mode: " + mode);
+    // chooseMode gives one of the two
+    if (mode == Mode.ALPHANUMERIC) {
+      appendAlphanumericBytes(content, bits);
+    } else {
+      append8BitBytes(content, bits);
     }
   }
 
@@ -318,15 +309,10 @@ final class Encoder {
     int length = content.length();
     int i = 0;
     while (i < length) {
+      // chooseMode picked this mode only if every character has a code
       int code1 = getAlphanumericCode(content.charAt(i));
-      if (code1 == -1) {
-        throw new IllegalArgumentException();
-      }
       if (i + 1 < length) {
         int code2 = getAlphanumericCode(content.charAt(i + 1));
-        if (code2 == -1) {
-          throw new IllegalArgumentException();
-        }
         bits.appendBits(code1 * 45 + code2, 11);
         i += 2;
       } else {

@@ -99,16 +99,4 @@ final class BitArray {
     return new int[(size + 31) / 32];
   }
 
-  @Override
-  public String toString() {
-    StringBuilder result = new StringBuilder(size + (size / 8) + 1);
-    for (int i = 0; i < size; i++) {
-      if ((i & 0x07) == 0) {
-        result.append(' ');
-      }
-      result.append(get(i) ? 'X' : '.');
-    }
-    return result.toString();
-  }
-
 }
