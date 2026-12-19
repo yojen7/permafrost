@@ -84,8 +84,7 @@ internal object VaultCrypto {
      * ```
      * The entropy is never part of any text: only the metadata, which is not secret, is JSON.
      */
-    fun body(wallet: StoredWallet?): ByteArray {
-        if (wallet == null) return ByteArray(0)
+    fun body(wallet: StoredWallet): ByteArray {
         val n = wallet.entropy.size
         require(isEntropySize(n)) { "invalid entropy size $n" }
         val meta = wallet.metadata.toJson().toByteArray(Charsets.UTF_8)

@@ -167,7 +167,7 @@ class FakePrompt : CredentialPrompt {
 }
 
 /** A vault over a temporary directory, with counting fakes and a small PBKDF2 iteration count. */
-class TestVault(val dir: File, val iterations: Int = 1000, random: SecureRandom = SecureRandom()) {
+class TestVault(val dir: File, val iterations: Int = 1000) {
     val key = FakeDeviceKey()
     val prompt = FakePrompt()
     val pbkdf2Calls = AtomicInteger()
@@ -220,7 +220,6 @@ class TestVault(val dir: File, val iterations: Int = 1000, random: SecureRandom 
         },
         standInWallet = { standInsMade++; onStandIn?.invoke(); wallet("stand-in") },
         iterations = iterations,
-        random = random,
         deriveSlotKey = { deriveSlotKey(it) },
         deriveCheckTag = { deriveCheckTag(it) },
         pbkdf2 = { password, salt, n ->

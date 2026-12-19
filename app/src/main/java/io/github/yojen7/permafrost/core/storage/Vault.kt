@@ -223,7 +223,7 @@ class Vault(
             return SetupResult.Failed
         }
 
-        val salt = ByteArray(VaultFile.SALT_SIZE).also(random::nextBytes)
+        val salt = randomBytes(VaultFile.SALT_SIZE)
         val slotKeys = ArrayList<ByteArray>()
         var mainTag: ByteArray? = null
         var written = false
