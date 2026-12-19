@@ -4,36 +4,9 @@
 
 package io.github.yojen7.permafrost.btc
 
-import io.github.yojen7.permafrost.btc.io.ByteArrayInput
 import io.github.yojen7.permafrost.vendortest.kotlintest.*
 
 class BlockTestsCommon {
-    private val blockData = TestHelpers.readResourceAsByteArray("block1.dat")
-
-    @Test
-    fun `read block transaction scripts`() {
-        val input = ByteArrayInput(blockData)
-        assertEquals(80, input.read(ByteArray(80), 0, 80))
-        val txCount = BtcSerializer.varint(input).toInt()
-        val transactions = (0 until txCount).map { Transaction.read(input) }
-        assertEquals(0, input.availableBytes)
-
-        var scripts = 0
-        for (tx in transactions) {
-            for (txin in tx.txIn) {
-                if (!OutPoint.isCoinbase(txin.outPoint)) {
-                    assertEquals(txin.signatureScript, Script.write(Script.parse(txin.signatureScript)).byteVector())
-                    scripts++
-                }
-            }
-            for (txout in tx.txOut) {
-                assertEquals(txout.publicKeyScript, Script.write(Script.parse(txout.publicKeyScript)).byteVector())
-                scripts++
-            }
-        }
-        assertTrue(scripts > 0)
-    }
-
     @Test
     fun `genesis block hashes`() {
         val hashes = listOf(

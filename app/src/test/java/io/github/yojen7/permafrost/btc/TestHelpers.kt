@@ -10,6 +10,4 @@ object TestHelpers {
     private val resources = File(System.getenv("TEST_RESOURCES_PATH")!!)
 
     fun readResourceAsJson(filename: String): JsonElement = Json().parseToJsonElement(File(resources, filename).readText())
-
-    fun readResourceAsByteArray(filename: String): ByteArray = File(resources, filename).readBytes()
 }
