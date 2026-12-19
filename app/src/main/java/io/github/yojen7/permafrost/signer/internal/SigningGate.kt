@@ -76,39 +76,41 @@ internal object SigningGate {
         if (MessageSigningShape.matches(psbt)) return Either.Left(SigningRefusal(MessageSigningShape.REFUSAL))
         PsbtAnalyzer.unsupportedInputRefusal(psbt)?.let { return Either.Left(SigningRefusal(it)) }
 
-        val derived = key.withMaster { master -> derive(psbt, master, key.network == Network.TESTNET, scope, onKey) }
-            ?: return Either.Left(SigningRefusal(KEYS_UNAVAILABLE))
-        val (keys, account) = when (derived) {
-            is Either.Left -> return derived
-            is Either.Right -> derived.value
-        }
-        fun wipeKeys() = keys.forEach { it.wipe() }
+        // Every key derived here is wiped on every way out but the one that hands them over, a
+        // check that throws included
+        val derivedKeys = ArrayList<PrivateKey>()
+        var handedOver = false
+        try {
+            val derived = key.withMaster { master ->
+                derive(psbt, master, key.network == Network.TESTNET, scope) { derivedKeys += it; onKey(it) }
+            } ?: return Either.Left(SigningRefusal(KEYS_UNAVAILABLE))
+            val (keys, account) = when (derived) {
+                is Either.Left -> return derived
+                is Either.Right -> derived.value
+            }
 
-        val outputs = outputRefusals(psbt, account, scope)
-        if (outputs.isNotEmpty()) {
-            wipeKeys()
-            return Either.Left(SigningRefusal.ofOutputs(outputs))
-        }
+            val outputs = outputRefusals(psbt, account, scope)
+            if (outputs.isNotEmpty()) return Either.Left(SigningRefusal.ofOutputs(outputs))
 
-        // No signature for a transaction that can never be valid; that is the reason to give,
-        // before any missing previous transaction
-        TransactionValidity.invalidReason(psbt)?.let { reason ->
-            wipeKeys()
-            return Either.Left(SigningRefusal.of(psbt.inputs.indices.map { InputSigningRefusal.Other(it, reason) }))
-        }
-        val missing = FeeVerification.missingPreviousTransactions(psbt)
-        if (missing.isNotEmpty()) {
-            wipeKeys()
-            return Either.Left(SigningRefusal.of(missing))
-        }
+            // No signature for a transaction that can never be valid; that is the reason to give,
+            // before any missing previous transaction
+            TransactionValidity.invalidReason(psbt)?.let { reason ->
+                return Either.Left(SigningRefusal.of(psbt.inputs.indices.map { InputSigningRefusal.Other(it, reason) }))
+            }
+            val missing = FeeVerification.missingPreviousTransactions(psbt)
+            if (missing.isNotEmpty()) return Either.Left(SigningRefusal.of(missing))
 
-        return Either.Right(keys)
+            handedOver = true
+            return Either.Right(keys)
+        } finally {
+            if (!handedOver) derivedKeys.forEach { it.wipe() }
+        }
     }
 
     /**
-     * What [check] takes from [master] while it holds it: the key that signs each input, and the
-     * wallet's account for the output checks; or the refusal of a PSBT for the other network, or
-     * of the inputs that are not this wallet's to sign, with every key derived wiped.
+     * What [check] takes from [master] while it holds it: the key that signs each input, each
+     * given to [onKey] as it is made, and the wallet's account for the output checks; or the
+     * refusal of a PSBT for the other network, or of the inputs that are not this wallet's to sign.
      */
     private fun derive(
         psbt: Psbt,
@@ -122,10 +124,7 @@ internal object SigningGate {
 
         val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope, onKey) }
         val refused = keys.mapNotNull { it.left }
-        if (refused.isNotEmpty()) {
-            keys.forEach { it.right?.wipe() }
-            return Either.Left(SigningRefusal.of(refused))
-        }
+        if (refused.isNotEmpty()) return Either.Left(SigningRefusal.of(refused))
         return Either.Right(keys.map { checkNotNull(it.right) } to scope.account(master, fingerprint))
     }
 
@@ -207,7 +206,6 @@ internal object SigningGate {
         // Permafrost signs a P2WPKH input with SIGHASH_ALL only (the signing policy refuses any other type too)
         val sighashType = input.sighashType
         if (sighashType != null && sighashType != SigHash.SIGHASH_ALL) {
-            key.right?.wipe()
             return Either.Left(InputSigningRefusal.SighashNotAllowed(index, sighashType))
         }
         return key

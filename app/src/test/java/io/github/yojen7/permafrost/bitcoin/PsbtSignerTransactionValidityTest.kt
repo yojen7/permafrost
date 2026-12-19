@@ -2,6 +2,7 @@ package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
+import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.signer.internal.MessageSigningShape
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
@@ -30,6 +31,7 @@ import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
@@ -151,6 +153,32 @@ class PsbtSignerTransactionValidityTest {
             assertTrue("$label: $result", result is Either.Left)
             assertEquals(label, psbt.inputs.size, derived.size)
             assertTrue(label, derived.all { key -> key.value.toByteArray().all { it == 0.toByte() } })
+        }
+    }
+
+    @Test
+    fun theGateWipesEveryKeyItDerivedWhenALaterStepThrows() {
+        val scope = SingleSigSigningScope(accountPath, ScriptType.P2WPKH)
+        val (a, b) = listOf(prevTx(0, 100_000), prevTx(1, 100_000))
+        val signable = psbt(listOf(a, b), listOf(input(a, 0), input(b, 1)), listOf(TxOut(Satoshi(150_000), payee)))
+        val open = walletKey(master, false)
+        val throwsAfter = object : WalletKey by open {
+            override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? {
+                open.withMaster(use)
+                throw IllegalStateException("after the keys")
+            }
+        }
+        // While the second input's key is made, and once every key and the account are
+        for ((label, holder, throwAt) in listOf(Triple("second key", open, 2), Triple("after the keys", throwsAfter, 0))) {
+            val derived = ArrayList<PrivateKey>()
+            assertThrows(label, IllegalStateException::class.java) {
+                SigningGate.check(signable, holder, scope) {
+                    derived += it
+                    if (derived.size == throwAt) throw IllegalStateException(label)
+                }
+            }
+            assertEquals(label, 2, derived.size)
+            assertTrue(label, derived.all { k -> k.value.toByteArray().all { it == 0.toByte() } })
         }
     }
 
