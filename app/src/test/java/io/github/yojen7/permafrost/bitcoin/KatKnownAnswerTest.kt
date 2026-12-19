@@ -1,19 +1,18 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.Review
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
-import io.github.yojen7.permafrost.signer.internal.PsbtSigner
-import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.MnemonicCode
-import io.github.yojen7.permafrost.btc.psbt.Psbt
-import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Base64
@@ -29,6 +28,9 @@ import java.util.Base64
 class KatKnownAnswerTest {
 
     private val mainnet = "m/84'/0'/0'"
+    // The refusal's text, as the user reads it (SigningGate.TESTNET_PSBT; the refusals corpus pins it too)
+    private val testnetRefusal = "This transaction is for testnet, and this wallet is on mainnet. The addresses below are " +
+        "shown as mainnet addresses (bc1…), which they are not. Check that Sparrow and Permafrost use the same network."
     private val testnet = "m/84'/1'/0'"
 
     private fun words(wallet: KatKit.Wallet) = wallet.mnemonic.split(" ")
@@ -39,15 +41,13 @@ class KatKnownAnswerTest {
     private fun seed(wallet: KatKit.Wallet) = Bip39Seed.seed(entropy(wallet), wallet.passphrase.toCharArray())
     private fun master(wallet: KatKit.Wallet): DeterministicWallet.ExtendedPrivateKey = MasterKey.of(seed(wallet)).key
 
-    private fun psbt(base64: String): Psbt = (Psbt.read(Base64.getDecoder().decode(base64)) as Either.Right).value
-    private fun written(psbt: Psbt): String = Base64.getEncoder().encodeToString(Psbt.write(psbt).toByteArray())
+    private fun bytes(base64: String): ByteArray = Base64.getDecoder().decode(base64)
+    private fun written(psbt: ByteArray): String = Base64.getEncoder().encodeToString(psbt)
 
-    private fun sign(case: KatKit.Case, accountPath: String): Either<SigningRefusal, Psbt> {
+    /** [case] signed through the door by its wallet's account [accountPath] (the network's first). */
+    private fun sign(case: KatKit.Case, accountPath: String): Signed {
         val wallet = KatKit.wallet(case.wallet)
-        return PsbtSigner.signParsedPsbt(
-            psbt(case.unsignedPsbt), walletKey(master(wallet), accountPath == testnet),
-            scope = singleSigScope(accountPath),
-        )
+        return Signer.sign(bytes(case.unsignedPsbt), walletKey(master(wallet), accountPath == testnet))
     }
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
@@ -95,8 +95,9 @@ class KatKnownAnswerTest {
     fun theTestnetWalletSignsItsCasesWithTheKitsBytes() {
         for (case in KatKit.cases.filter { it.id in setOf("kat-01", "kat-02", "kat-06", "kat-07") }) {
             val wallet = KatKit.wallet(case.wallet)
-            assertEquals(case.id, null, SigningGate.check(psbt(case.unsignedPsbt), walletKey(master(wallet), true), singleSigScope(testnet)).left)
-            val signed = (sign(case, testnet) as Either.Right).value
+            val review = Signer.review(bytes(case.unsignedPsbt), walletKey(master(wallet), true)) as Review.Readable
+            assertEquals(case.id, null, review.refusal)
+            val signed = (sign(case, testnet) as Signed.Ok).psbt
             assertEquals(case.id, case.signedPsbt, written(signed))
         }
     }
@@ -106,7 +107,7 @@ class KatKnownAnswerTest {
         // kat-03 and kat-04 were Sign Anyway cases, and kat-05 lies about an amount: three inputs,
         // none with its previous transaction
         for (id in listOf("kat-03", "kat-04", "kat-05")) {
-            val refusal = (sign(KatKit.case(id), testnet) as Either.Left).value
+            val refusal = (sign(KatKit.case(id), testnet) as Signed.Refused).refusal
             assertEquals(id, (0..2).map { InputSigningRefusal.MissingPreviousTransaction(it) }, refusal.inputs)
             assertEquals(
                 id,
@@ -120,7 +121,7 @@ class KatKnownAnswerTest {
     @Test
     fun theMainnetWalletRefusesEveryCaseAsATestnetTransaction() {
         for (case in KatKit.cases) {
-            assertEquals(case.id, Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), sign(case, mainnet))
+            assertEquals(case.id, Signed.Refused(SigningRefusal(testnetRefusal)), sign(case, mainnet))
         }
     }
 }

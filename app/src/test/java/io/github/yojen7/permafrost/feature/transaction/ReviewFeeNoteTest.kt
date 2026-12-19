@@ -1,11 +1,10 @@
 package io.github.yojen7.permafrost.feature.transaction
 
-import io.github.yojen7.permafrost.bitcoin.singleSigScope
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
-import io.github.yojen7.permafrost.signer.internal.SigningGate
+import io.github.yojen7.permafrost.signer.Review
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
 import io.github.yojen7.permafrost.feature.transaction.components.unverifiedFeeNote
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -95,14 +94,16 @@ class ReviewFeeNoteTest {
         return Psbt(Global(0, tx, emptyList(), emptyList()), inputs, outputs)
     }
 
-    private fun details(psbt: Psbt): PsbtDetails {
-        val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)
-        assertNotNull("the analyzer returned no details", details)
-        return details!!
+    /** [psbt] reviewed through the door, by the mainnet wallet at [account]. */
+    private fun review(psbt: Psbt): Review {
+        val review = Signer.review(Psbt.write(psbt).toByteArray(), walletKey(master, false))
+        assertTrue("the review read no details: $review", review is Review.Readable)
+        return review
     }
 
-    private fun refusal(psbt: Psbt) =
-        SigningGate.check(psbt, walletKey(master, false), scope = singleSigScope(account)).left
+    private fun details(psbt: Psbt): PsbtDetails = (review(psbt) as Review.Readable).details
+
+    private fun refusal(psbt: Psbt) = (review(psbt) as Review.Readable).refusal
 
     private fun details(fee: Long?, feeVerified: Boolean, amountsInRange: Boolean = true) = PsbtDetails(
         inputs = emptyList(),

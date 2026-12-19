@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.data.model
 
 import io.github.yojen7.permafrost.bitcoin.Kat06
+import io.github.yojen7.permafrost.bitcoin.gate
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership

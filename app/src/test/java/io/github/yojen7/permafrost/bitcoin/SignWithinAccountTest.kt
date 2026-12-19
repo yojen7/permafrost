@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
@@ -149,7 +148,7 @@ class SignWithinAccountTest {
      */
     private fun sign(psbt: Psbt, accountPath: String = "m/84'/0'/0'") =
         PsbtSigner.signParsedPsbt(
-            psbt, walletKey(master, DerivationPaths.isTestnet(accountPath)),
+            psbt, walletKey(master, accountPath.startsWith("m/84'/1'/")),
             scope = singleSigScope(accountPath),
         )
 
@@ -420,7 +419,6 @@ class SignWithinAccountTest {
         val otherShapes = listOf("m/84/0'/0'", "m/84'/0'/0", "m/84'/0'", "m/84'/0'/0'/0")
         for (accountPath in otherPurposes + otherShapes) {
             assertThrows(accountPath, IllegalArgumentException::class.java) { singleSigScope(accountPath) }
-            assertThrows(accountPath, IllegalArgumentException::class.java) { DerivationPaths.requireNativeSegwit(accountPath) }
         }
     }
 

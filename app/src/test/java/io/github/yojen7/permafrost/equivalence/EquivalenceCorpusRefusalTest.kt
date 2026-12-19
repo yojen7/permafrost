@@ -5,6 +5,8 @@ import io.github.yojen7.permafrost.bitcoin.singleSigScope
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Kat06
 import io.github.yojen7.permafrost.bitcoin.KatKit
+import io.github.yojen7.permafrost.bitcoin.LockedTestKey
+import io.github.yojen7.permafrost.bitcoin.scope
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -31,15 +33,12 @@ import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.signer.internal.SignPolicy
-import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.escape
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katMaster
-import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katSeed
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.mainnetTwoInputPsbt
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.readPsbt
 import org.junit.Assert.assertEquals
@@ -351,10 +350,7 @@ class EquivalenceCorpusRefusalTest {
             rows += formatRefusal("post-signature-not-verified", "POST", (faultyVerify as Either.Left).value)
 
             val wipedDuringSign = run {
-                val seed = katSeed(KatKit.wallet("K1"))
-                val keys = BitcoinService().walletFromSeed(seed, "m/84'/1'/0'")!!
-                seed.fill(0)
-                val state = WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+                val state = LockedTestKey(katMaster(KatKit.wallet("K1")), "m/84'/1'/0'")
                 val res = PsbtSigner.signParsedPsbt(
                     kat06Base(), state.key(), Kat06.scope,
                     signInput = { u, k, idx -> u.sign(k, idx).also { state.wipe() } },

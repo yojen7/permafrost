@@ -1,10 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
+import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.LegacyMnemonicCode
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.data.model.WalletState
-import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
@@ -24,11 +23,11 @@ import kotlin.concurrent.thread
  */
 class SigningGateWipeLockTest {
 
-    private fun kat06Wallet(): WalletState {
+    private fun kat06Wallet(): LockedTestKey {
         val seed = LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
-        val keys = BitcoinService().walletFromSeed(seed, "m/84'/1'/0'")!!
+        val master = DeterministicWallet.generate(seed)
         seed.fill(0)
-        return WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+        return LockedTestKey(master, "m/84'/1'/0'")
     }
 
     private val unavailable = Either.Left(SigningRefusal(WALLET_CHECK_FAILED))

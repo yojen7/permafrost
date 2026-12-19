@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.OutputOwnership
 import io.github.yojen7.permafrost.signer.internal.verifyOutput
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -81,6 +82,6 @@ class PathElementFactsTest {
         println("L-1 fact: gate = ${atReview?.message}; signer = ${(signed as? Either.Left)?.value?.message}")
         assertEquals(falseClaim, atReview?.message)
         assertEquals(atReview, (signed as Either.Left).value)
-        assertTrue(Kat06.review(psbt)[1].claimMismatch)
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, Kat06.ownership(psbt)[1])
     }
 }

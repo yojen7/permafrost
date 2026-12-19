@@ -3,13 +3,10 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
-import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.signer.chainHash
-import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
-import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.BlockHash
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -264,25 +261,22 @@ class WitnessProgramOutputTest {
         return refusal.outputs
     }
 
-    /** The review's rows and "Sending" for [psbt], as `Signer.review` and the view model work them out. */
-    private fun review(psbt: Psbt): Pair<List<PsbtOutputOwnership>, Long?> {
-        val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
-        val rows = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
-        return ownership to sendingTotal(details, rows)
-    }
+    /**
+     * Whose each output is, as `Signer.review` works it out. The review counts every output that is
+     * not the wallet's as sent (the app's sendingTotal, ReviewTotalsTest), so this decides "Sending".
+     */
+    private fun review(psbt: Psbt): List<PsbtOutputOwnership> =
+        PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
 
     @Test
     fun noneIsTheWalletsChangeAndEachCountsAsSent() {
         // Control: the wallet's real change is change, and only the payment counts as sent
-        val (ours, oursSending) = review(signingPsbt(payee, change))
+        val ours = review(signingPsbt(payee, change))
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 0)), ours)
-        assertEquals(10_000L, oursSending)
 
         for ((label, script) in notTheWallets) {
-            val (ownership, sending) = review(signingPsbt(payee, script))
+            val ownership = review(signingPsbt(payee, script))
             assertEquals(label, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), ownership)
-            assertEquals(label, 11_000L, sending)
             val address = OutputScripts.addressOf(ByteVector(script), mainnet) ?: continue
             assertNull(label, checkAddressBelongsToWallet(address, account.accountKey, scanRange = 20))
         }

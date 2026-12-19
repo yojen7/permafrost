@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.feature.transaction.components.isSelfSend
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -85,12 +84,12 @@ class ReviewAddressIndexTest {
             assertEquals("CHANGE #0", rows[1].addressLabel)
 
             // Nothing is counted as sent, and the review says only the fee leaves the wallet
-            val details = PsbtAnalyzer.getPsbtDetails(toSelf, isTestnet = true)!!
+            val details = Kat06.readable(toSelf).details
             val sending = sendingTotal(details, rows)
             assertEquals(0L, sending)
             assertTrue(isSelfSend(details, sending))
             assertEquals(141L, details.fee)
-            assertNull("the gate signs it as before", Kat06.gate(toSelf))
+            assertNull("the gate signs it as before", Kat06.readable(toSelf).refusal)
         }
     }
 }

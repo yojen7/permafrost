@@ -20,8 +20,6 @@ import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
-import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.io.ByteArrayOutputStream
@@ -93,30 +91,17 @@ internal object EquivalenceCorpusSupport {
 
     fun writePsbtBase64(psbt: Psbt): String = b64Encode(writePsbtBytes(psbt))
 
-    /** Derives a wallet's master key from [KatKit] using the app's own BIP-39 path. */
-    fun katEntropy(wallet: KatKit.Wallet): ByteArray {
-        val words = wallet.mnemonic.split(" ")
-        val indexes = IntArray(words.size) { Bip39Seed.indexOf(words[it].toCharArray()) }
-        return try {
-            checkNotNull(Bip39Seed.entropy(indexes)) { wallet.id }
-        } finally {
-            indexes.fill(0)
-        }
-    }
-
-    fun katSeed(wallet: KatKit.Wallet): ByteArray {
-        val entropy = katEntropy(wallet)
-        return try {
-            Bip39Seed.seed(entropy, wallet.passphrase.toCharArray())
-        } finally {
-            entropy.fill(0)
-        }
-    }
+    /**
+     * A [KatKit] wallet's seed as the kit gives it. KatKnownAnswerTest checks that the app's own
+     * BIP-39 code makes the same seed from the wallet's words; the app's tests that need the
+     * entropy take it from that code (KatEntropy.kt).
+     */
+    fun katSeed(wallet: KatKit.Wallet): ByteArray = unhex(wallet.seedHex)
 
     fun katMaster(wallet: KatKit.Wallet): DeterministicWallet.ExtendedPrivateKey {
         val seed = katSeed(wallet)
         return try {
-            MasterKey.of(seed).key
+            DeterministicWallet.generate(seed)
         } finally {
             seed.fill(0)
         }

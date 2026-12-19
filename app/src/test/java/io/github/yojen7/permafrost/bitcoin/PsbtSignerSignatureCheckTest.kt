@@ -3,8 +3,6 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.data.model.WalletState
-import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -223,8 +221,7 @@ class PsbtSignerSignatureCheckTest {
     @Test
     fun aWipeDuringSigningReleasesNothingAndZeroesTheProducedSignature() {
         val seed = io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
-        val keys = BitcoinService().walletFromSeed(seed, "m/84'/1'/0'")!!
-        val state = WalletState("w", "m/84'/1'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+        val state = LockedTestKey(DeterministicWallet.generate(seed), "m/84'/1'/0'")
         val produced = ArrayList<ByteVector>()
         val result = PsbtSigner.signParsedPsbt(
             Kat06.psbt,

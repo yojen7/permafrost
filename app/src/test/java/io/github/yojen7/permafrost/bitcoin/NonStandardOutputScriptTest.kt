@@ -1,14 +1,11 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.signer.chainHash
-import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
-import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
@@ -54,7 +51,6 @@ class NonStandardOutputScriptTest {
         )
     )
     private val mainnet = chainHash(false)
-    private val bitcoinService = BitcoinService()
 
     private fun accountKey(path: String) = master.derivePrivateKey(KeyPath(path)).extendedPublicKey
     private fun key(path: String, branch: Long, index: Long): PublicKey =
@@ -126,7 +122,8 @@ class NonStandardOutputScriptTest {
             val expected = when (template) {
                 Template.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
                 Template.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
-                Template.P2WPKH -> bitcoinService.generateAddress(accountKey(path), 0, true)!!.address
+                // The wallet's first change address, as the app shows it (BitcoinService.generateAddress)
+                Template.P2WPKH -> Bitcoin.computeP2WpkhAddress(accountKey(path).derivePublicKey(1L).derivePublicKey(0L).publicKey, mainnet)
             }
             assertEquals(path, expected, shown(walletScript(path, template)))
         }
@@ -193,34 +190,30 @@ class NonStandardOutputScriptTest {
         null, emptyMap(), emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
     )
 
-    /** The review's rows and "Sending", as `Signer.review` and the view model work them out. */
-    private fun review(psbt: Psbt): Pair<List<PsbtOutputOwnership>, Long?> {
-        val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = false)!!
-        val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
-        val rows = details.outputs.zip(ownership) { output, owner -> OutputWithType.of(output, owner) }
-        return ownership to sendingTotal(details, rows)
-    }
+    /**
+     * Whose each output is, as `Signer.review` works it out. The review counts every output that is
+     * not the wallet's as sent (the app's sendingTotal, ReviewTotalsTest), so this decides "Sending".
+     */
+    private fun review(psbt: Psbt): List<PsbtOutputOwnership> =
+        PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
 
     @Test
     fun theWalletsRealChangeIsChange() {
-        val (ownership, sending) = review(psbt(walletScript("m/84'/0'/0'", Template.P2WPKH), claim = false))
+        val ownership = review(psbt(walletScript("m/84'/0'/0'", Template.P2WPKH), claim = false))
         assertEquals(listOf(PsbtOutputOwnership.Ours(isChange = true, index = 0), PsbtOutputOwnership.External), ownership)
-        assertEquals(10_000L, sending)
     }
 
     @Test
     fun aWidenedCopyOfTheChangeScriptIsNotChangeAndCountsAsSent() {
         val widened = widenPush(walletScript("m/84'/0'/0'", Template.P2WPKH), 1)
 
-        val (unclaimed, unclaimedSending) = review(psbt(widened, claim = false))
+        val unclaimed = review(psbt(widened, claim = false))
         assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unclaimed)
-        assertEquals(99_000L, unclaimedSending)
 
         // The change derivation entry does not derive this script: verifyOutput says Mismatch, and
         // the scan must not overrule it with the standard script's address
-        val (claimed, claimedSending) = review(psbt(widened, claim = true))
+        val claimed = review(psbt(widened, claim = true))
         assertEquals(listOf(PsbtOutputOwnership.ClaimMismatch, PsbtOutputOwnership.External), claimed)
-        assertEquals(99_000L, claimedSending)
     }
 
     @Test

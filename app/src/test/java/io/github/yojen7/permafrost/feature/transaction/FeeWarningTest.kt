@@ -1,9 +1,10 @@
 package io.github.yojen7.permafrost.feature.transaction
 
 import io.github.yojen7.permafrost.bitcoin.Kat06
+import io.github.yojen7.permafrost.bitcoin.readable
+import io.github.yojen7.permafrost.bitcoin.review
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
-import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.feature.transaction.components.FeeWarning
 import io.github.yojen7.permafrost.feature.transaction.components.feeWarnings
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
@@ -173,12 +174,13 @@ class FeeWarningTest {
     fun aKat06CopyThatPaysTheMinersReachesTheReview() {
         // kat-06 with its change cut to 0.0001 BTC: 19,859 sats more go to the fee, and it still signs
         val psbt = Kat06.withOutput(1, Script.pay2wpkh(Kat06.key(1, 0)), Kat06.claim(Kat06.key(1, 0), 1, 0), amount = Satoshi(10_000))
-        val details = PsbtAnalyzer.getPsbtDetails(psbt, isTestnet = true)!!
+        val readable = Kat06.readable(psbt)
+        val details = readable.details
         val sending = sendingTotal(details, Kat06.review(psbt))
 
         assertEquals(70_000L, sending)
         assertEquals(20_000L, details.fee)
         assertEquals(listOf(FeeWarning.Share(20_000, 70_000, ofOutputs = false)), feeWarnings(details, sending))
-        assertEquals(null, Kat06.gate(psbt))
+        assertEquals(null, readable.refusal)
     }
 }

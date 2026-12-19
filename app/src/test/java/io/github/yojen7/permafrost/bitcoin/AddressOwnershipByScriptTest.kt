@@ -1,7 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
-import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
+import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
@@ -35,13 +35,14 @@ class AddressOwnershipByScriptTest {
 
     private val abandon = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
     private fun master(words: String) = DeterministicWallet.generate(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words.split(" "), ""))
-    private val bitcoinService = BitcoinService()
     private val range = 20
 
     private fun accountKey(path: String) = master(abandon).derivePrivateKey(KeyPath(path)).extendedPublicKey
 
-    private fun address(path: String, isChange: Boolean, isTestnet: Boolean = false) =
-        bitcoinService.generateAddress(accountKey(path), 0, isChange, isTestnet)!!.address
+    /** The wallet's first receive or change address, as the app shows it (BitcoinService.generateAddress). */
+    private fun address(path: String, isChange: Boolean, isTestnet: Boolean = false) = Bitcoin.computeP2WpkhAddress(
+        accountKey(path).derivePublicKey(if (isChange) 1L else 0L).derivePublicKey(0L).publicKey, chainHash(isTestnet),
+    )
 
     private fun belongs(address: String, path: String) =
         checkAddressBelongsToWallet(address, accountKey(path), scanRange = range) != null

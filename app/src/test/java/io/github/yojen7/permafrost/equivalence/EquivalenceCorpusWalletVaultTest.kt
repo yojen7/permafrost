@@ -34,7 +34,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.escape
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.hex
-import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katEntropy
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.sha256Hex
 import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletViewModel
 import io.github.yojen7.permafrost.feature.wallet.details.PaperBackupCheck

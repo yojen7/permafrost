@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.OutputOwnership
 import io.github.yojen7.permafrost.signer.internal.verifyOutput
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -65,9 +66,9 @@ class OutputRefusalGateTest {
 
     @Test
     fun theReviewFlagsTheOutputTheGateRefuses() {
-        val rows = Kat06.review(Kat06.falseChangeClaim())
-        assertTrue(rows[1].claimMismatch)
-        assertTrue("the payment is not flagged", !rows[0].claimMismatch)
+        val owners = Kat06.ownership(Kat06.falseChangeClaim())
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, owners[1])
+        assertTrue("the payment is not flagged", owners[0] != PsbtOutputOwnership.ClaimMismatch)
     }
 
     @Test
@@ -91,9 +92,7 @@ class OutputRefusalGateTest {
         assertTrue(wrongEntry.verifyOutput(1, Kat06.account) is OutputOwnership.Mismatch)
 
         assertNull(refusal(wrongEntry))
-        val rows = Kat06.review(wrongEntry)
-        assertTrue(!rows[1].claimMismatch)
-        assertTrue(rows[1].isOurAddress)
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 5), Kat06.ownership(wrongEntry)[1])
     }
 
     @Test
@@ -142,11 +141,9 @@ class OutputRefusalGateTest {
 
     @Test
     fun theReviewFlagsTheUntrackedOutputWithItsIndex() {
-        val rows = Kat06.review(Kat06.changeAt(1, 2_000))
-        assertTrue(rows[1].untrackedIndex)
-        assertEquals("CHANGE #2000", rows[1].addressLabel)
-        assertTrue("counted as sent", !rows[1].isOurAddress)
-        assertEquals("CHANGE #1999", Kat06.review(Kat06.changeAt(1, 1_999))[1].addressLabel)
+        // Shown as "CHANGE #2000", counted as sent (the app's ReviewAddressIndexTest)
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000), Kat06.ownership(Kat06.changeAt(1, 2_000))[1])
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 1_999), Kat06.ownership(Kat06.changeAt(1, 1_999))[1])
     }
 
     @Test
@@ -154,13 +151,11 @@ class OutputRefusalGateTest {
         // No entry, so nothing to prove: the gap scan places it below 2000, where it signs and the
         // review shows its index, or not at all, where it is a payment like any other, counted as sent
         assertNull(refusal(Kat06.changeAt(1, 1_999, declared = false)))
-        assertEquals("CHANGE #1999", Kat06.review(Kat06.changeAt(1, 1_999, declared = false))[1].addressLabel)
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 1_999), Kat06.ownership(Kat06.changeAt(1, 1_999, declared = false))[1])
 
         val deep = Kat06.changeAt(1, 2_000, declared = false)
         assertNull(refusal(deep))
-        val row = Kat06.review(deep)[1]
-        assertTrue(!row.isOurAddress && !row.untrackedIndex && !row.claimMismatch)
-        assertNull(row.addressLabel)
+        assertEquals(PsbtOutputOwnership.External, Kat06.ownership(deep)[1])
     }
 
     // ==================== Entries a coordinator can write ====================
@@ -171,11 +166,11 @@ class OutputRefusalGateTest {
      */
     private fun assertReviewAgrees(psbt: Psbt) {
         val refused = Kat06.gate(psbt)?.outputs.orEmpty()
-        Kat06.review(psbt).forEachIndexed { index, row ->
+        Kat06.ownership(psbt).forEachIndexed { index, owner ->
             val claim = refused.any { it is OutputSigningRefusal.ClaimMismatch && it.outputIndex == index }
             val untracked = refused.any { it is OutputSigningRefusal.UntrackedIndex && it.outputIndex == index }
-            assertEquals("output #$index: NOT YOURS", claim, row.claimMismatch)
-            assertEquals("output #$index: untracked", untracked, row.untrackedIndex)
+            assertEquals("output #$index: NOT YOURS", claim, owner == PsbtOutputOwnership.ClaimMismatch)
+            assertEquals("output #$index: untracked", untracked, owner is PsbtOutputOwnership.UntrackedIndex)
         }
     }
 
@@ -193,7 +188,7 @@ class OutputRefusalGateTest {
         for (entries in listOf(mapOf(falseEntry, trueEntry), mapOf(trueEntry, falseEntry))) {
             val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), entries)
             assertNull(refusal(psbt))
-            assertEquals("CHANGE #5", Kat06.review(psbt)[1].addressLabel)
+            assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 5), Kat06.ownership(psbt)[1])
             assertReviewAgrees(psbt)
         }
     }
@@ -208,7 +203,7 @@ class OutputRefusalGateTest {
         for (entries in listOf(mapOf(falseEntry, trueEntry), mapOf(trueEntry, falseEntry))) {
             val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), entries)
             assertEquals(untracked("change address #2500"), refusal(psbt))
-            assertEquals("CHANGE #2500", Kat06.review(psbt)[1].addressLabel)
+            assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_500), Kat06.ownership(psbt)[1])
             assertReviewAgrees(psbt)
         }
     }
@@ -219,7 +214,7 @@ class OutputRefusalGateTest {
             1, Script.pay2wpkh(Kat06.stranger), mapOf(entry(Kat06.key(1, 0), path(1, 0)), entry(Kat06.key(1, 1), path(1, 1)))
         )
         assertEquals(falseClaim, refusal(psbt))
-        assertTrue(Kat06.review(psbt)[1].claimMismatch)
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, Kat06.ownership(psbt)[1])
         assertReviewAgrees(psbt)
     }
 
@@ -230,7 +225,7 @@ class OutputRefusalGateTest {
             val key = Kat06.master.derivePrivateKey(hardened).publicKey
             val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, hardened)))
             assertEquals("$hardened", falseClaim, refusal(psbt))
-            assertTrue("$hardened", Kat06.review(psbt)[1].claimMismatch)
+            assertEquals("$hardened", PsbtOutputOwnership.ClaimMismatch, Kat06.ownership(psbt)[1])
             assertReviewAgrees(psbt)
         }
     }
@@ -251,7 +246,7 @@ class OutputRefusalGateTest {
         val key = Kat06.accountKey.derivePublicKey(1L).publicKey
         val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, path(1))))
         assertEquals(falseClaim, refusal(psbt))
-        assertTrue(Kat06.review(psbt)[1].claimMismatch)
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, Kat06.ownership(psbt)[1])
         assertReviewAgrees(psbt)
     }
 
@@ -268,7 +263,7 @@ class OutputRefusalGateTest {
         val key = Kat06.key(1, 2_500)
         val misplaced = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, path(1, 2_500, 0))))
         assertEquals(falseClaim, refusal(misplaced))
-        assertTrue(Kat06.review(misplaced)[1].claimMismatch)
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, Kat06.ownership(misplaced)[1])
         assertReviewAgrees(misplaced)
     }
 
@@ -291,7 +286,7 @@ class OutputRefusalGateTest {
         for ((first, second) in listOf(trueEntry to falseEntry, falseEntry to trueEntry)) {
             val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), second, base = Kat06.withOutput(0, Script.pay2wpkh(key), first))
             assertNull(refusal(psbt))
-            assertEquals(listOf("CHANGE #5", "CHANGE #5"), Kat06.review(psbt).map { it.addressLabel })
+            assertEquals(List(2) { PsbtOutputOwnership.Ours(isChange = true, index = 5) }, Kat06.ownership(psbt))
             assertReviewAgrees(psbt)
         }
     }
@@ -304,7 +299,7 @@ class OutputRefusalGateTest {
         for (script in listOf(Script.pay2pkh(key), Script.pay2sh(Script.pay2wpkh(key)))) {
             val psbt = Kat06.withOutput(1, script, Kat06.claim(key, 1, 5))
             assertEquals(falseClaim, refusal(psbt))
-            assertTrue(Kat06.review(psbt)[1].claimMismatch)
+            assertEquals(PsbtOutputOwnership.ClaimMismatch, Kat06.ownership(psbt)[1])
             assertReviewAgrees(psbt)
         }
     }
@@ -313,7 +308,7 @@ class OutputRefusalGateTest {
     fun aZeroValueOutputWithAFalseEntryIsAFalseClaim() {
         val psbt = Kat06.withOutput(1, Script.pay2wpkh(Kat06.stranger), Kat06.claim(Kat06.key(1, 0), 1, 0), amount = Satoshi(0))
         assertEquals(falseClaim, refusal(psbt))
-        assertTrue(Kat06.review(psbt)[1].claimMismatch)
+        assertEquals(PsbtOutputOwnership.ClaimMismatch, Kat06.ownership(psbt)[1])
         assertReviewAgrees(psbt)
     }
 }
