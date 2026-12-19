@@ -67,7 +67,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         }
         val pubkeyHash = (pubkeyScript[1] as OP_PUSHDATA).data.toByteArray()
         val signingScript = Script.pay2pkh(pubkeyHash)
-        val sig = ByteVector(global.tx.signInput(inputIndex, signingScript, input.sighashType ?: SigHash.SIGHASH_ALL, input.amount, SigVersion.SIGVERSION_WITNESS_V0, priv))
+        val sig = ByteVector(global.tx.signInput(inputIndex, signingScript, input.sighashType ?: SigHash.SIGHASH_ALL, input.amount, priv))
         return Either.Right(Pair(input.copy(partialSigs = input.partialSigs + (priv.publicKey() to sig)), sig))
     }
 

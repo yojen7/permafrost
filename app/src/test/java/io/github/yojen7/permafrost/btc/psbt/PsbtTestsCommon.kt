@@ -578,10 +578,10 @@ class PsbtTestsCommon {
 
         val psbtSig = signResult.right!!.sig
         val correctSig = ByteVector(
-            spendingTx.signInput(0, correctScriptCode, SIGHASH_ALL, 100000.sat(), SigVersion.SIGVERSION_WITNESS_V0, victimPrivKey)
+            spendingTx.signInput(0, correctScriptCode, SIGHASH_ALL, 100000.sat(), victimPrivKey)
         )
         val attackerSig = ByteVector(
-            spendingTx.signInput(0, attackerScript, SIGHASH_ALL, 100000.sat(), SigVersion.SIGVERSION_WITNESS_V0, victimPrivKey)
+            spendingTx.signInput(0, attackerScript, SIGHASH_ALL, 100000.sat(), victimPrivKey)
         )
 
         assertEquals(correctSig, psbtSig)
@@ -617,7 +617,7 @@ class PsbtTestsCommon {
 
         val extractedSig = signResult.right!!.sig
         val legitimateP2wshSig = ByteVector(
-            stealTx.signInput(0, multisigScript, SIGHASH_ALL, p2wshAmount, SigVersion.SIGVERSION_WITNESS_V0, victimPrivKey)
+            stealTx.signInput(0, multisigScript, SIGHASH_ALL, p2wshAmount, victimPrivKey)
         )
         assertNotEquals(legitimateP2wshSig, extractedSig)
     }
@@ -643,7 +643,7 @@ class PsbtTestsCommon {
         assertTrue(signResult.isRight)
 
         val expectedSig = ByteVector(
-            spendingTx.signInput(0, Script.pay2pkh(pubKey), SIGHASH_ALL, 100000.sat(), SigVersion.SIGVERSION_WITNESS_V0, privKey)
+            spendingTx.signInput(0, Script.pay2pkh(pubKey), SIGHASH_ALL, 100000.sat(), privKey)
         )
         assertEquals(expectedSig, signResult.right!!.sig)
     }
@@ -786,7 +786,7 @@ class PsbtTestsCommon {
         // Each is the BIP-143 P2WPKH signature of its input.
         listOf(signed0 to privateKey0, signed1 to privateKey1).forEachIndexed { i, (signed, priv) ->
             val amount = psbt.inputs[i].witnessUtxo!!.amount
-            val expected = psbt.global.tx.signInput(i, Script.pay2pkh(priv.publicKey()), SIGHASH_ALL, amount, SigVersion.SIGVERSION_WITNESS_V0, priv)
+            val expected = psbt.global.tx.signInput(i, Script.pay2pkh(priv.publicKey()), SIGHASH_ALL, amount, priv)
             assertEquals(ByteVector(expected), signed.sig)
         }
     }

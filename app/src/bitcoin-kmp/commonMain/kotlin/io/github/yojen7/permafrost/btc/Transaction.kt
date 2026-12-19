@@ -260,63 +260,58 @@ public data class Transaction(
 
     public fun isCoinbase(): Boolean = txIn.count() == 1 && txIn.first().outPoint.isCoinbase
 
-    public fun hashForSigning(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, signatureVersion: Int): ByteArray {
-        when (signatureVersion) {
-            SigVersion.SIGVERSION_WITNESS_V0 -> {
-                val hashPrevOut = if (!SigHash.isAnyoneCanPay(sighashType)) {
-                    this.hashPrevOut
-                } else ByteArray(32)
+    /** The BIP-143 digest an input signs: witness version 0, the only kind signed here. */
+    public fun hashForSigning(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi): ByteArray {
+        val hashPrevOut = if (!SigHash.isAnyoneCanPay(sighashType)) {
+            this.hashPrevOut
+        } else ByteArray(32)
 
-                val hashSequence = if (!SigHash.isAnyoneCanPay(sighashType) && !SigHash.isHashSingle(sighashType) && !SigHash.isHashNone(sighashType)) {
-                    this.hashSequence
-                } else ByteArray(32)
+        val hashSequence = if (!SigHash.isAnyoneCanPay(sighashType) && !SigHash.isHashSingle(sighashType) && !SigHash.isHashNone(sighashType)) {
+            this.hashSequence
+        } else ByteArray(32)
 
-                val hashOutputs = if (!SigHash.isHashSingle(sighashType) && !SigHash.isHashNone(sighashType)) {
-                    this.hashOutputs
-                } else if (SigHash.isHashSingle(sighashType) && inputIndex < txOut.count()) {
-                    Crypto.hash256(TxOut.write(txOut[inputIndex], PROTOCOL_VERSION))
-                } else ByteArray(32)
+        val hashOutputs = if (!SigHash.isHashSingle(sighashType) && !SigHash.isHashNone(sighashType)) {
+            this.hashOutputs
+        } else if (SigHash.isHashSingle(sighashType) && inputIndex < txOut.count()) {
+            Crypto.hash256(TxOut.write(txOut[inputIndex], PROTOCOL_VERSION))
+        } else ByteArray(32)
 
-                val out = ByteArrayOutput()
-                writeUInt32(version.toUInt(), out)
-                out.write(hashPrevOut)
-                out.write(hashSequence)
-                out.write(OutPoint.write(txIn.elementAt(inputIndex).outPoint, PROTOCOL_VERSION))
-                writeScript(previousOutputScript, out)
-                writeUInt64(amount.toULong(), out)
-                writeUInt32(txIn[inputIndex].sequence.toUInt(), out)
-                out.write(hashOutputs)
-                writeUInt32(lockTime.toUInt(), out)
-                writeUInt32(sighashType.toUInt(), out)
-                val preimage = out.toByteArray()
-                return Crypto.hash256(preimage)
-            }
-
-            else -> throw IllegalArgumentException("only witness v0 signatures are supported")
-        }
+        val out = ByteArrayOutput()
+        writeUInt32(version.toUInt(), out)
+        out.write(hashPrevOut)
+        out.write(hashSequence)
+        out.write(OutPoint.write(txIn.elementAt(inputIndex).outPoint, PROTOCOL_VERSION))
+        writeScript(previousOutputScript, out)
+        writeUInt64(amount.toULong(), out)
+        writeUInt32(txIn[inputIndex].sequence.toUInt(), out)
+        out.write(hashOutputs)
+        writeUInt32(lockTime.toUInt(), out)
+        writeUInt32(sighashType.toUInt(), out)
+        val preimage = out.toByteArray()
+        return Crypto.hash256(preimage)
     }
 
-    public fun hashForSigning(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, signatureVersion: Int): ByteArray =
-        hashForSigning(inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion)
+    public fun hashForSigning(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi): ByteArray =
+        hashForSigning(inputIndex, Script.write(previousOutputScript), sighashType, amount)
 
-    /** Returns the ECDSA signature in compact 64-byte format. [signatureVersion]: 1 segwit, 0 pre-segwit. */
-    public fun signInputCompact(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteVector64 {
-        val hash = hashForSigning(inputIndex, previousOutputScript, sighashType, amount, signatureVersion)
+    /** Returns the ECDSA signature in compact 64-byte format. */
+    public fun signInputCompact(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 {
+        val hash = hashForSigning(inputIndex, previousOutputScript, sighashType, amount)
         val sig = Crypto.sign(hash, privateKey)
         return sig
     }
 
-    public fun signInputCompact(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteVector64 =
-        signInputCompact(inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion, privateKey)
+    public fun signInputCompact(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 =
+        signInputCompact(inputIndex, Script.write(previousOutputScript), sighashType, amount, privateKey)
 
     /** Returns the DER-encoded ECDSA signature followed by the sighash byte. */
-    public fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteArray {
-        val sig = signInputCompact(inputIndex, previousOutputScript, sighashType, amount, signatureVersion, privateKey)
+    public fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray {
+        val sig = signInputCompact(inputIndex, previousOutputScript, sighashType, amount, privateKey)
         return encodeWitnessEcdsaSig(sig, sighashType)
     }
 
-    public fun signInput(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteArray =
-        signInput(inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion, privateKey)
+    public fun signInput(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =
+        signInput(inputIndex, Script.write(previousOutputScript), sighashType, amount, privateKey)
 
     override fun toString(): String {
         return Hex.encode(write(this))

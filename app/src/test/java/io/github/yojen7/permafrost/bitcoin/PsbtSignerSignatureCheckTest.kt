@@ -143,7 +143,7 @@ class PsbtSignerSignatureCheckTest {
             // A sound signature of the same hash by the wrong key, filed under the right one
             val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
             ByteVector(
-                unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 1, input.amount, 1, otherKey)
+                unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 1, input.amount, otherKey)
             )
         })
         assertNothingReleased("another key", result)
@@ -156,7 +156,7 @@ class PsbtSignerSignatureCheckTest {
             val tx = unsigned.global.tx
             val outputs = tx.txOut.toMutableList().also { it[0] = it[0].copy(amount = Satoshi(it[0].amount.toLong() + 1)) }
             val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
-            ByteVector(tx.copy(txOut = outputs).signInput(index, Script.pay2pkh(key.publicKey()), 1, input.amount, 1, key))
+            ByteVector(tx.copy(txOut = outputs).signInput(index, Script.pay2pkh(key.publicKey()), 1, input.amount, key))
         })
         assertNothingReleased("another transaction", result)
     }
@@ -166,7 +166,7 @@ class PsbtSignerSignatureCheckTest {
         val result = signKat06(faultySigner { _, unsigned, key, index ->
             val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
             val amount = Satoshi(input.amount.toLong() + 1)
-            ByteVector(unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 1, amount, 1, key))
+            ByteVector(unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 1, amount, key))
         })
         assertNothingReleased("another amount", result)
     }
@@ -182,7 +182,7 @@ class PsbtSignerSignatureCheckTest {
         }))
         assertNothingReleased("signed as ANYONECANPAY", signKat06(faultySigner { _, unsigned, key, index ->
             val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
-            ByteVector(unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 0x81, input.amount, 1, key))
+            ByteVector(unsigned.global.tx.signInput(index, Script.pay2pkh(key.publicKey()), 0x81, input.amount, key))
         }))
     }
 
@@ -420,7 +420,7 @@ class PsbtSignerSignatureCheckTest {
         val result = signTwoInputs(faultySigner { _, unsigned, key, index ->
             val other = 1 - index
             val input = unsigned.inputs[other] as Input.WitnessInput.PartiallySignedWitnessInput
-            ByteVector(unsigned.global.tx.signInput(other, Script.pay2pkh(key.publicKey()), 1, input.amount, 1, key))
+            ByteVector(unsigned.global.tx.signInput(other, Script.pay2pkh(key.publicKey()), 1, input.amount, key))
         })
         assertNothingReleased("swapped", result, inputs = listOf(0, 1))
     }

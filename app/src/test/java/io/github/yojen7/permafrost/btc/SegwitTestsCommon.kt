@@ -46,8 +46,7 @@ class SegwitTestsCommon {
             1,
             Hex.decode("76a9141d0f172a0ecb48aee1be1f2687d2963ae33f71a188ac"),
             SIGHASH_ALL,
-            600000000L.toSatoshi(),
-            1
+            600000000L.toSatoshi()
         )
         assertEquals(Hex.encode(hash), "c37af31116d1b27caf68aae9e3ac82f1477929014d5b917657d0eb49478cb670")
 

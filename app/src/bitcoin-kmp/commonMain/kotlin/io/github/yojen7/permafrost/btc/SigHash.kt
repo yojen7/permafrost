@@ -21,7 +21,3 @@ public object SigHash {
     @JvmStatic
     public fun isHashNone(sighashType: Int): Boolean = (sighashType and 0x1f) == SIGHASH_NONE
 }
-
-public object SigVersion {
-    public const val SIGVERSION_WITNESS_V0: Int = 1
-}

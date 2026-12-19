@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash
-import io.github.yojen7.permafrost.btc.SigVersion
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
@@ -126,7 +125,7 @@ class EquivalenceCorpusSigningTest {
 
                     val parts = bip143WitnessV0All(unsigned.global.tx, i, scriptCode, amountSat, SigHash.SIGHASH_ALL)
                     val txDigest = unsigned.global.tx.hashForSigning(
-                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount, SigVersion.SIGVERSION_WITNESS_V0,
+                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount,
                     )
                     assertArrayEquals("${case.id}#$i digest vs Transaction.hashForSigning", parts.digest, txDigest)
                     assertArrayEquals("${case.id}#$i digest vs Crypto.hash256(preimage)", parts.digest, Crypto.hash256(parts.preimage))
@@ -140,7 +139,7 @@ class EquivalenceCorpusSigningTest {
 
                     val cryptoCompact = Crypto.sign(parts.digest, privKey).toByteArray()
                     val txCompact = unsigned.global.tx.signInputCompact(
-                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount, SigVersion.SIGVERSION_WITNESS_V0, privKey,
+                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount, privKey,
                     ).toByteArray()
                     assertArrayEquals("${case.id}#$i traced low-R vs Crypto.sign", tracedCompact, cryptoCompact)
                     assertArrayEquals("${case.id}#$i Crypto.sign vs signInputCompact", cryptoCompact, txCompact)
