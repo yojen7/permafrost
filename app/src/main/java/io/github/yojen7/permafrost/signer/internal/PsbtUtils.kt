@@ -2,9 +2,9 @@ package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.btc.*
+import io.github.yojen7.permafrost.btc.io.ByteArrayOutput
 import io.github.yojen7.permafrost.btc.psbt.*
 import io.github.yojen7.permafrost.btc.utils.Either
-import java.io.ByteArrayOutputStream
 
 internal object PsbtUtils {
 
@@ -77,15 +77,9 @@ internal object PsbtUtils {
             if (psbtBytes.size < 5) return null
 
             // Magic: "psbt\xff"
-            if (psbtBytes[0] != 0x70.toByte() ||
-                psbtBytes[1] != 0x73.toByte() ||
-                psbtBytes[2] != 0x62.toByte() ||
-                psbtBytes[3] != 0x74.toByte() ||
-                psbtBytes[4] != 0xff.toByte()) {
-                return null
-            }
+            if (!psbtBytes.copyOf(5).contentEquals(MAGIC)) return null
 
-            val output = ByteArrayOutputStream()
+            val output = ByteArrayOutput()
             output.write(psbtBytes, 0, 5)
 
             var pos = 5
@@ -117,11 +111,10 @@ internal object PsbtUtils {
 
                 // Key type 0x01 is PSBT_GLOBAL_XPUB
                 if (keyFirstByte != 0x01.toByte()) {
-                    writeVarint(keyLen, output)
+                    BtcSerializer.writeVarint(keyLen.toULong(), output)
                     output.write(psbtBytes, keyStart, keyLen.toInt())
-                    writeVarint(valueLen, output)
+                    BtcSerializer.writeVarint(valueLen.toULong(), output)
                     output.write(psbtBytes, valueStart, valueLen.toInt())
-                } else {
                 }
             }
 
@@ -166,27 +159,5 @@ internal object PsbtUtils {
         }
     }
 
-    fun writeVarint(value: Long, output: ByteArrayOutputStream) {
-        when {
-            value < 0xFD -> output.write(value.toInt())
-            value <= 0xFFFF -> {
-                output.write(0xFD)
-                output.write((value and 0xFF).toInt())
-                output.write(((value shr 8) and 0xFF).toInt())
-            }
-            value <= 0xFFFFFFFFL -> {
-                output.write(0xFE)
-                output.write((value and 0xFF).toInt())
-                output.write(((value shr 8) and 0xFF).toInt())
-                output.write(((value shr 16) and 0xFF).toInt())
-                output.write(((value shr 24) and 0xFF).toInt())
-            }
-            else -> {
-                output.write(0xFF)
-                for (i in 0..7) {
-                    output.write(((value shr (i * 8)) and 0xFF).toInt())
-                }
-            }
-        }
-    }
+    private val MAGIC = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte())
 }
