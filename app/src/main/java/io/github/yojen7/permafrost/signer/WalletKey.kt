@@ -3,10 +3,7 @@ package io.github.yojen7.permafrost.signer
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 
-/**
- * One wallet's key, as the signing core is handed it. The wallet layer holds the key and wipes it;
- * the core never keeps it, and knows nothing else of the wallet, its session or its vault.
- */
+/** One wallet's key. The wallet layer holds and wipes it; the signing core never keeps it. */
 interface WalletKey {
     val network: Network
 

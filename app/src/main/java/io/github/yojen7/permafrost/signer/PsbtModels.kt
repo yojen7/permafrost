@@ -3,9 +3,6 @@ package io.github.yojen7.permafrost.signer
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 
-/**
- * Details extracted from a PSBT for display purposes.
- */
 data class PsbtDetails(
     val inputs: List<PsbtInput>,
     val outputs: List<PsbtOutput>,
@@ -16,17 +13,14 @@ data class PsbtDetails(
     // False when the outputs, or the inputs' declared amounts, add up to more than 21 million BTC
     // (see TransactionValidity.moneyTotal): the transaction can never be valid, and [fee] is null.
     val amountsInRange: Boolean = true,
-    // Transaction size in virtual bytes (vBytes); null when an input isn't native segwit and so
-    // can't be sized (PsbtSizeCalculator), in which case signing is refused, not guessed
+    // In vBytes; null when an input isn't native segwit and so can't be sized (PsbtSizeCalculator),
+    // in which case signing is refused, not guessed
     val virtualSize: Int?,
-    // The transaction's nLockTime: 0 for none, a block height below 500,000,000, else a Unix time.
-    // The review shows it when it isn't 0: the transaction can't be mined before it
+    // nLockTime: 0 for none, a block height below 500,000,000, else a Unix time. The review shows it
+    // when it isn't 0: the transaction can't be mined before it
     val lockTime: Long = 0
 )
 
-/**
- * PSBT input details.
- */
 data class PsbtInput(
     val address: String,
     val prevTxHash: String,
@@ -34,52 +28,35 @@ data class PsbtInput(
     val value: Long
 )
 
-/**
- * PSBT output details.
- *
- * @property address the on-chain address shown to the user
- */
 data class PsbtOutput(
     val address: String,
     val value: Long
 )
 
-/**
- * Whether a PSBT output pays the active wallet, established by deriving its script ourselves
- * rather than by trusting the PSBT's derivation hints.
- */
+/** Whether an output pays the active wallet, by deriving its script ourselves, not by trusting the PSBT. */
 sealed interface PsbtOutputOwnership {
-    /** Pays this wallet's address [index] on its change branch when [isChange], else its receive branch. */
     data class Ours(val isChange: Boolean, val index: Long) : PsbtOutputOwnership
 
-    /** Pays someone else. */
     data object External : PsbtOutputOwnership
 
     /**
-     * The PSBT claims this output pays the wallet, but its script does not derive from the wallet's
-     * keys. This is how an attacker's address passed off as change looks, so the output is shown as
-     * a payment with a warning and never folded into change, and the PSBT is refused
-     * ([OutputSigningRefusal.ClaimMismatch]).
+     * The PSBT claims this output pays the wallet, but its script doesn't derive from the wallet's
+     * keys: an attacker's address passed off as change. Shown as a payment with a warning, never
+     * folded into change, and the PSBT is refused.
      */
     data object ClaimMismatch : PsbtOutputOwnership
 
     /**
-     * Provably pays this wallet's address [index] on its change branch when [isChange], else its
-     * receive branch, but at an index too deep for any wallet to scan (see `AddressIndexBound`), so
-     * the user's wallets would not find the coins. Shown as a payment with a warning that says so,
-     * never folded into change, and the PSBT is refused ([OutputSigningRefusal.UntrackedIndex]).
+     * Provably pays this wallet, but at an index too deep for any wallet to scan (`AddressIndexBound`),
+     * so the coins would not be found. Shown as a payment with a warning, never folded into change,
+     * and the PSBT is refused.
      */
     data class UntrackedIndex(val isChange: Boolean, val index: Long) : PsbtOutputOwnership
 }
 
 /**
- * Why Permafrost won't sign a PSBT. Nothing of it is signed: Permafrost signs a transaction only
- * when every input is a coin of the open wallet, and then signs every input.
- *
- * @property message what the review shows, worded for the user
- * @property inputs the inputs that stop it, when the reason is theirs; empty for a reason that
- *   belongs to the whole transaction, such as silent-payment fields or the other network
- * @property outputs the outputs that stop it, when the reason is theirs
+ * Why Permafrost won't sign a PSBT; nothing of it is signed. [inputs] and [outputs] name the ones that
+ * stop it, and are empty for a reason of the whole transaction (silent payments, the other network).
  */
 data class SigningRefusal(
     val message: String,
@@ -87,25 +64,19 @@ data class SigningRefusal(
     val outputs: List<OutputSigningRefusal> = emptyList(),
 ) {
     companion object {
-        /** The refusal for [inputs], described as [InputSigningRefusal.describe] does. */
         fun of(inputs: List<InputSigningRefusal>): SigningRefusal =
             SigningRefusal(InputSigningRefusal.describe(inputs), inputs)
 
-        /** The refusal for [outputs], described as [OutputSigningRefusal.describe] does. */
         fun ofOutputs(outputs: List<OutputSigningRefusal>): SigningRefusal =
             SigningRefusal(OutputSigningRefusal.describe(outputs), outputs = outputs)
     }
 }
 
-/** Why Sign is off when the wallet's keys couldn't be asked: the PSBT is not at fault. */
 const val WALLET_CHECK_FAILED =
     "The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open " +
         "the wallet again and scan it once more."
 
-/**
- * "Input #2", "Inputs #0 and #3", or "Inputs #0 to #3" for a run of three or more, for the [noun]
- * "Input" or "Output".
- */
+/** "Input #2", "Inputs #0 and #3", or "Inputs #0 to #3" for a run of three or more. */
 private fun numberedLabel(noun: String, indices: List<Int>): String {
     val contiguous = indices.size >= 3 && indices.zipWithNext().all { (a, b) -> b == a + 1 }
     return when {
@@ -115,46 +86,35 @@ private fun numberedLabel(noun: String, indices: List<Int>): String {
     }
 }
 
-/** Why an output at or past the address index bound is refused: the bound, and what it means for the coins. */
 private val BEYOND_THE_BOUND =
     "Permafrost shows and checks only the first ${WalletConstants.SINGLE_SIG_ADDRESS_GAP} addresses of each " +
         "branch (#0 to #${WalletConstants.SINGLE_SIG_ADDRESS_GAP - 1}), and your wallets may never look this " +
         "far for these coins, so it refused."
 
-/** What every refusal of an output that is not an address ends with: what Permafrost does pay. */
 private const val ONLY_FIVE_ADDRESS_TYPES =
     "Permafrost pays only the five standard address types (P2PKH, P2SH, P2WPKH, P2WSH and P2TR), so it refused."
 
 /**
- * Why Permafrost won't sign a transaction because of one of its outputs:
- * - an output that is not one of the five address types (`OutputAddressRule`): its coins could be
- *   taken by anyone, or lost. The review shows no address for such an output;
- * - an output the PSBT passes off as this wallet's, or one that pays this wallet where no wallet
- *   will look, decided as the review decides it (`PsbtOutputClassifier`), so the review's flag on
- *   an output and the refusal always agree.
- *
- * Like [InputSigningRefusal]: an index-free [detail], [message] for one output, and [describe] for
- * a list, one paragraph per distinct reason naming every output it applies to.
+ * Why Permafrost won't sign a transaction because of one of its outputs: one that is not one of the
+ * five address types (`OutputAddressRule`), or one decided as the review decides it
+ * (`PsbtOutputClassifier`), so the review's flag on an output and the refusal always agree.
  */
 sealed class OutputSigningRefusal {
     abstract val outputIndex: Int
 
-    /** Plain-language explanation of the reason alone, with no reference to which output. */
+    /** The reason alone, naming no output. */
     abstract val detail: String
 
-    /** Plain-language explanation for this one output, shown to the user verbatim. */
     val message: String get() = "Output #$outputIndex: $detail"
 
-    /** What [describe] groups by. */
     internal open val groupKey: String get() = detail
 
     /** The paragraph for [count] outputs that share this [groupKey], with this one as the example. */
     internal open fun groupDetail(count: Int): String = detail
 
     /**
-     * A derivation entry of the output names a key of this wallet's seed, but the output doesn't pay
-     * this wallet: not that key on the wallet's own branches, nor any address the gap scan finds.
-     * This is how an attacker's address passed off as change looks.
+     * An entry names a key of this wallet's seed, but the output pays neither that key on the
+     * wallet's branches nor any address the gap scan finds: an attacker's address passed off as change.
      */
     data class ClaimMismatch(override val outputIndex: Int) : OutputSigningRefusal() {
         override val detail: String
@@ -167,8 +127,7 @@ sealed class OutputSigningRefusal {
     }
 
     /**
-     * The output pays this wallet's address [index] on its change branch when [isChange], else its
-     * receive branch, at or past `AddressIndexBound`: further than the app shows or scans, and further
+     * Pays this wallet at or past `AddressIndexBound`: further than the app shows or scans, and further
      * than a wallet may look, so the coins could be lost or held to ransom.
      */
     data class UntrackedIndex(
@@ -188,11 +147,8 @@ sealed class OutputSigningRefusal {
     }
 
     /**
-     * A version 1 witness program that is not 32 bytes long: it has a Taproot output's version, and
-     * its bech32m encoding starts `bc1p` like a Taproot address, but only a 32-byte program is
-     * Taproot (BIP-341). No rule protects any other length, so anyone can spend it; miners have.
-     *
-     * @property programSize the program's length in bytes, 2 to 40 and not 32
+     * A version 1 witness program of 2 to 40 bytes but not 32: it reads `bc1p…` like a Taproot address,
+     * but only a 32-byte program is Taproot (BIP-341). Anyone can spend the rest; miners have.
      */
     data class TaprootWrongLength(
         override val outputIndex: Int,
@@ -211,10 +167,7 @@ sealed class OutputSigningRefusal {
                 ONLY_FIVE_ADDRESS_TYPES
     }
 
-    /**
-     * A witness program of [version] 2 to 16, whatever its length: no soft fork has given these
-     * versions rules, so anyone can spend it.
-     */
+    /** A witness program of [version] 2 to 16, any length: no soft fork gives these rules yet, so anyone can spend it. */
     data class FutureSegwitVersion(
         override val outputIndex: Int,
         val version: Int,
@@ -230,11 +183,7 @@ sealed class OutputSigningRefusal {
                 "version $version. Until it has, anyone can take coins sent to them. $ONLY_FIVE_ADDRESS_TYPES"
     }
 
-    /**
-     * A version 0 witness program that is not 20 or 32 bytes long: BIP-141 makes it unspendable.
-     *
-     * @property programSize the program's length in bytes
-     */
+    /** A version 0 witness program that is not 20 or 32 bytes long: BIP-141 makes it unspendable. */
     data class SegwitWrongLength(
         override val outputIndex: Int,
         val programSize: Int,
@@ -252,10 +201,7 @@ sealed class OutputSigningRefusal {
                 "would be lost. $ONLY_FIVE_ADDRESS_TYPES"
     }
 
-    /**
-     * A script with the shape of an address's script but other bytes: a standard template written
-     * with a longer push than it needs. The address it resembles is not where its coins go.
-     */
+    /** A standard template written with a longer push than it needs: not the address it resembles. */
     data class AddressLookalike(override val outputIndex: Int) : OutputSigningRefusal() {
         override val detail: String
             get() = "This output pays a script that looks like an address but is not one, so its " +
@@ -268,7 +214,6 @@ sealed class OutputSigningRefusal {
                 ONLY_FIVE_ADDRESS_TYPES
     }
 
-    /** A data output: a script that starts with `OP_RETURN`, which nothing can spend, whatever its amount. */
     data class DataOutput(override val outputIndex: Int) : OutputSigningRefusal() {
         override val detail: String
             get() = "This output carries data (OP_RETURN) and pays no address. Any coins sent to it " +
@@ -279,7 +224,6 @@ sealed class OutputSigningRefusal {
                 "lost. $ONLY_FIVE_ADDRESS_TYPES"
     }
 
-    /** Any other script with no address: a bare script, such as bare multisig, a bare public key or `OP_TRUE`. */
     data class NoAddress(override val outputIndex: Int) : OutputSigningRefusal() {
         override val detail: String
             get() = "This output pays a bare script, not an address. Its coins could be taken by " +
@@ -291,7 +235,6 @@ sealed class OutputSigningRefusal {
     }
 
     companion object {
-        /** One paragraph per distinct reason, each naming every output it applies to, in first-seen order. */
         fun describe(refusals: List<OutputSigningRefusal>): String =
             refusals.groupBy { it.groupKey }.values.joinToString("\n\n") { group ->
                 "${numberedLabel("Output", group.map { it.outputIndex })}: ${group.first().groupDetail(group.size)}"
@@ -300,51 +243,36 @@ sealed class OutputSigningRefusal {
 }
 
 /**
- * Why Permafrost won't sign one input, and so the PSBT it is in.
- *
- * Each refusal carries an index-free [detail]; [message] prefixes it with the one input, and
- * [describe] folds a whole list into one paragraph per distinct reason naming every input it
- * applies to, so a four-input transaction refused for one reason reads as one paragraph, not four.
+ * Why Permafrost won't sign one input, and so the PSBT it is in. [describe] gives one paragraph per
+ * distinct reason, naming every input it applies to: four inputs refused for one reason read as one.
  */
 sealed class InputSigningRefusal {
     abstract val inputIndex: Int
 
-    /** Plain-language explanation of the reason alone, with no reference to which input. */
+    /** The reason alone, naming no input. */
     abstract val detail: String
 
-    /** Plain-language explanation for this one input, shown to the user verbatim. */
     val message: String get() = "Input #$inputIndex: $detail"
 
-    /**
-     * What [describe] groups by: the [detail], unless that names this input's own key, so that
-     * inputs refused for the same reason share one paragraph whatever their keys.
-     */
+    /** The [detail], unless that names this input's own key: one paragraph per reason, whatever the keys. */
     internal open val groupKey: String get() = detail
 
     /** The paragraph for [count] inputs that share this [groupKey], with this one as the example. */
     internal open fun groupDetail(count: Int): String = detail
 
-    /** The input names no key of this wallet's seed: it is someone else's coin. */
     data class NotThisWallet(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "This coin isn't this wallet's: the input names no key of this wallet's seed. " +
                 "Permafrost signs a transaction only when every input is a coin of this wallet."
     }
 
-    /**
-     * The input names more than one key of this wallet's seed. A coin of this wallet is paid to
-     * exactly one of its keys, so Permafrost doesn't pick one.
-     */
     data class SeveralKeys(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "This input names more than one key of this wallet's seed. A coin of this " +
                 "wallet is paid to exactly one of its keys, so Permafrost refused."
     }
 
-    /**
-     * The input names a key of this wallet at [keyPath], but its coin isn't paid to that key: the
-     * seed has another key at that path, or the coin's script pays another key.
-     */
+    /** The seed has another key at [keyPath] than the one named, or the coin's script pays another key. */
     data class KeyMismatch(
         override val inputIndex: Int,
         val keyPath: String,
@@ -363,12 +291,8 @@ sealed class InputSigningRefusal {
     }
 
     /**
-     * The input needs a key of this wallet's seed that is not on the open wallet's own receive or
-     * change branches: another account, another address type, another wallet of the same seed, or
-     * the master key itself.
-     *
-     * @property keyPath the key's path below the master key, as the PSBT declares it
-     * @property accountPath the open wallet's account path, whose `/0/…` and `/1/…` keys it signs with
+     * A key of this seed off the open wallet's receive and change branches: another account, address
+     * type or wallet of the same seed, or the master key. [keyPath] is as the PSBT declares it.
      */
     data class OutsideWallet(
         override val inputIndex: Int,
@@ -391,22 +315,13 @@ sealed class InputSigningRefusal {
                 "to the account that holds those keys, and sign there."
     }
 
-    /**
-     * The input is already finalized: it carries a finished scriptSig or witness, made elsewhere.
-     * Permafrost signs every input of a transaction it signs, and it can't sign this one.
-     */
     data class AlreadyFinalized(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "This input is already finalized: it carries a finished signature made elsewhere. " +
                 "Permafrost signs a transaction only when it signs every input itself."
     }
 
-    /**
-     * The input carries a Taproot field (BIP-371: a key-path or script-path signature, a leaf
-     * script, a Taproot key derivation, an internal key or a Merkle root). Permafrost signs native
-     * segwit (P2WPKH) coins only, and a coordinator writes none of these on one, so the PSBT is
-     * malformed or was made to mislead.
-     */
+    /** A Taproot field (BIP-371) on an input: no coordinator writes one on a P2WPKH coin. */
     data class TaprootFields(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "This input carries Taproot data. Permafrost signs only native segwit (P2WPKH) " +
@@ -420,9 +335,8 @@ sealed class InputSigningRefusal {
     }
 
     /**
-     * A transaction of several inputs, where this input lacks its previous transaction. Without
-     * it the input's amount, and so the fee shown on screen, cannot be verified (the BIP-143 fee
-     * attack, CVE-2020-14199; see `FeeVerification`).
+     * Several inputs, and this one lacks its previous transaction: its amount, and so the fee shown,
+     * can't be verified (the BIP-143 fee attack, CVE-2020-14199; `FeeVerification`).
      */
     data class MissingPreviousTransaction(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
@@ -430,10 +344,7 @@ sealed class InputSigningRefusal {
                 "with non-witness UTXOs included."
     }
 
-    /**
-     * The input asks for a sighash type other than SIGHASH_ALL: one that lets the transaction be
-     * changed after it is signed, or one not defined for this input at all.
-     */
+    /** Any type but SIGHASH_ALL lets the transaction change after signing, or is undefined for the input. */
     data class SighashNotAllowed(
         override val inputIndex: Int,
         val sighashType: Int,
@@ -445,11 +356,7 @@ sealed class InputSigningRefusal {
                 "only signs with SIGHASH_ALL, which commits to the whole transaction, so it refused."
     }
 
-    /**
-     * The signature made for this input failed the check every signature gets before any is
-     * released (`PsbtSigner.signatureVerifies`). The fault is in the device or the app, not in the
-     * transaction; nothing was released.
-     */
+    /** The signature failed the check every one gets before any is released (`PsbtSigner.signatureVerifies`). */
     data class SignatureNotVerified(override val inputIndex: Int) : InputSigningRefusal() {
         override val detail: String
             get() = "The signature made for this input didn't verify, so nothing was signed. That " +
@@ -470,21 +377,12 @@ sealed class InputSigningRefusal {
     }
 
     companion object {
-        /**
-         * One paragraph per distinct reason, each naming every input it applies to, in first-seen
-         * order: "Inputs #0 to #3: Previous transaction missing, …". A reason that names a key
-         * gives the first input's key as the example.
-         */
         fun describe(refusals: List<InputSigningRefusal>): String =
             refusals.groupBy { it.groupKey }.values.joinToString("\n\n") { group ->
                 "${numberedLabel("Input", group.map { it.inputIndex })}: ${group.first().groupDetail(group.size)}"
             }
 
-        /**
-         * Maps bitcoin-kmp's [UpdateFailure] onto a user-facing refusal. The signing gate
-         * (`SigningGate`) and the signing policy (`SignPolicy`) refuse every input bitcoin-kmp
-         * would, so this is the fallback for an input they let through and it still declined.
-         */
+        /** A fallback: `SigningGate` and `SignPolicy` refuse every input bitcoin-kmp would decline. */
         fun from(inputIndex: Int, failure: UpdateFailure): InputSigningRefusal = when (failure) {
             is UpdateFailure.CannotSignInput -> Other(inputIndex, failure.reason)
             is UpdateFailure.InvalidWitnessUtxo -> Other(inputIndex, failure.reason)

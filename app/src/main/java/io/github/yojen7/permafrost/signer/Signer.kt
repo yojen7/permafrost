@@ -10,29 +10,18 @@ import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
- * The signing core's one door: a PSBT's bytes and a wallet's key in, a review or a signed PSBT out.
- *
- * The bytes are read once for the review and again, from the same bytes, for signing: nothing
- * parsed is kept between the two, and the signing gate (`SigningGate`) decides both times. The
- * caller gives both the same [WalletKey]; a key that is no longer open signs nothing.
- *
- * It knows no wallet state, session, vault, screen or thread, and does no I/O.
+ * The signing core's one door. The review and the signing each parse the same bytes, keep nothing
+ * between them, and ask the signing gate (`SigningGate`) both times; both take the same [WalletKey],
+ * and a key no longer open signs nothing. No wallet state, session, screen, thread or I/O here.
  */
 object Signer {
 
-    /** What a PSBT that can't be read is not reviewed with. */
     const val CANNOT_REVIEW = "Failed to parse PSBT. Invalid format or unsupported transaction type."
 
     /**
-     * What the review shows for [psbt], for the wallet whose key is [key]: the transaction, which
-     * outputs pay the wallet, and why it won't be signed, if it won't.
-     *
-     * Without the wallet's keys (wiped as the session ended, say), or when the outputs' check
-     * throws, the outputs were not checked. That is no fault of the PSBT, so it is still reviewed,
-     * closed: an output that couldn't be judged is shown as someone else's, and the refusal is the
-     * gate's own when it gave one, else [WALLET_CHECK_FAILED]. A gate that answers "no refusal"
-     * after the outputs couldn't be judged is not taken at its word. A key that is closed by the
-     * end has checked nothing, whatever the gate answered.
+     * When the outputs couldn't be judged (keys wiped, or the check threw), the PSBT is still
+     * reviewed, but closed: every output shows as someone else's, and the refusal is the gate's, else
+     * [WALLET_CHECK_FAILED], never none. A key closed by the end refuses whatever the gate answered.
      */
     fun review(psbt: ByteArray, key: WalletKey): Review {
         val parsed = try {
@@ -42,7 +31,7 @@ object Signer {
         }
         val details = parsed?.let { PsbtAnalyzer.getPsbtDetails(it, key.network == Network.TESTNET) }
             ?: return Review.Unreadable(SigningRefusal(CANNOT_REVIEW))
-        // A wallet account with no scope is the wallet's fault, not the PSBT's: nothing is checked
+        // An account with no scope is the wallet's fault, not the PSBT's: nothing is checked
         val scope = try {
             scopeOf(key)
         } catch (_: Exception) {
@@ -69,38 +58,21 @@ object Signer {
     }
 
     /**
-     * Signs every input of [psbt] with the wallet whose key is [key], the key its review was given,
-     * or none.
-     *
-     * Each input must be a coin of the wallet, and the PSBT must pass every check of `SigningGate`,
-     * asked again here: no silent-payment fields, not shaped like a message-signing request, native
-     * segwit inputs only, keys of this network, no output passed off as this wallet's, and the
-     * previous transaction of every input when there are several. Otherwise nothing is signed and
-     * the reason is returned. There is no override. A key that is no longer open is refused too:
-     * the wallet that reviewed the PSBT is not there to sign it.
+     * Signs every input of [psbt] with [key], the key its review was given, or none: `SigningGate`
+     * is asked again here, with no override, and a key no longer open is refused, as the wallet that
+     * reviewed the PSBT is not there to sign it.
      */
     fun sign(psbt: ByteArray, key: WalletKey): Signed = PsbtSigner.signPsbt(psbt, key, scopeOf(key))
 
     private fun scopeOf(key: WalletKey) = scopeOf(key.accountPath)
 
-    /**
-     * What the wallet at [accountPath] signs: the keys of its own account, in its own address type.
-     * Any account but a BIP-84 one is refused with an [IllegalArgumentException], not read as
-     * native segwit.
-     */
+    /** Any account but a BIP-84 one throws [IllegalArgumentException]; it is never read as native segwit. */
     internal fun scopeOf(accountPath: KeyPath) =
         SingleSigSigningScope(accountPath, DerivationPaths.getScriptType(accountPath.toString()))
 }
 
-/** What [Signer.review] makes of a PSBT. */
 sealed interface Review {
 
-    /**
-     * @property outputs what each output of [details] is to the wallet, in the same order: one for
-     *   every output
-     * @property refusal why the wallet won't sign it, for the review to show with Sign off; null
-     *   when it signs every input
-     */
     data class Readable(
         val details: PsbtDetails,
         val outputs: List<PsbtOutputOwnership>,
@@ -112,19 +84,12 @@ sealed interface Review {
         }
     }
 
-    /** The bytes hold no PSBT Permafrost can read; there is nothing to show. */
     data class Unreadable(val refusal: SigningRefusal) : Review
 }
 
-/** What [Signer.sign] did. */
 sealed interface Signed {
 
-    /**
-     * Every input carries this wallet's signature.
-     *
-     * @property psbt the signed PSBT, as bytes. The caller's own: it zeroes them once the QR is
-     *   no longer shown.
-     */
+    /** Every input signed. [psbt] is the caller's own: it zeroes it once the QR is no longer shown. */
     class Ok(val psbt: ByteArray) : Signed
 
     /** Nothing is signed. */
