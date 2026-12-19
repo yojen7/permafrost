@@ -19,12 +19,12 @@ SHA-256. A mismatch stops the build.
 - Linux, with `git` and a C compiler on the `PATH` as `cc`. The unit tests and the release build
   both compile libsecp256k1 for the build machine with it.
 - OpenJDK 21, a full JDK. Gradle doesn't download one.
-- The Android SDK with platform 37.1, NDK `30.0.16248370`, and CMake `3.31.5` (with Ninja) from
-  the SDK manager.
+- The Android SDK with platform 37.1, build-tools 36.0.0, NDK `30.0.16248370`, and CMake `3.31.5`
+  (with Ninja) from the SDK manager.
 - For a release build, the exact tools `app/toolchain-digests.sha256` pins: the JDK (OpenJDK
   21.0.13.1+2), the NDK's clang and lld, CMake, Ninja, the build machine's C compiler, apksigner,
   zipalign and the platform's `android.jar`. The release build checks their bytes and stops on a
-  mismatch. {TOOLCHAIN_RECIPE}
+  mismatch. [The release toolchain](#the-release-toolchain) says how to get them.
 
 ## Build
 
@@ -54,6 +54,33 @@ SHA-256. A mismatch stops the build.
 5. The APK is `app/build/outputs/apk/release/Permafrost-<version>-release.apk`: shrunk by R8, 64-bit
    ARM only, English only, with no dependency-info block.
 
+## The release toolchain
+
+`build/Containerfile` is a container recipe for the tools `app/toolchain-digests.sha256` pins: the
+JDK and the C compiler from Debian's snapshot archive at a fixed time, and the NDK, CMake,
+build-tools and platform from Google's SDK repository, each by exact version. You build the image
+yourself, on an x86-64 Linux machine (or a VM of one) with Podman or Docker: the Android SDK
+licence doesn't allow sharing an image with the SDK in it.
+
+1. Read the [Android SDK License Agreement](https://developer.android.com/studio/terms). Building
+   the image downloads Google's SDK packages, and `ANDROID_SDK_LICENSE=accept` accepts their
+   licence:
+
+   ```bash
+   podman build --platform linux/amd64 --build-arg ANDROID_SDK_LICENSE=accept -t permafrost-build build/
+   ```
+
+2. Keep your `.jks` inside the checkout (git ignores it), and give `storeFile` as the container sees
+   it, under `/repo`.
+3. Build once with the network on, to fetch Gradle and the artifacts; then build again offline. The
+   offline build is the one to keep:
+
+   ```bash
+   podman run --rm -v permafrost-gradle:/root/.gradle -v "$PWD":/repo permafrost-build ./gradlew assembleRelease
+   podman run --rm --network=none -v permafrost-gradle:/root/.gradle -v "$PWD":/repo permafrost-build \
+     ./gradlew --offline --no-build-cache assembleRelease
+   ```
+
 ## Verify and install
 
 ```bash
@@ -73,10 +100,11 @@ proves.
 
 ## Comparing two builds
 
-Comparing your APK with another builder's tests the build itself. Build at the same directory path:
-the native library's build ID depends on it. The two APKs are signed with different keys, so
-compare them without the signatures: copy one signature onto the other's unsigned APK with
-`apksigcopier`, or compare the two with `diffoscope`.
+Comparing your APK with another builder's tests the build itself. Both of you build in the
+container above: it puts the checkout at `/repo` and the SDK at `/opt/android-sdk`, and the native
+library's build ID depends on those paths. The two APKs are signed with different keys, so compare
+them without the signatures: `apksigcopier compare` (in the image) copies the first APK's signature
+onto the second and checks that it verifies, and `diffoscope` shows where two APKs differ.
 
 ## Debug builds
 

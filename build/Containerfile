@@ -1,0 +1,33 @@
+# Permafrost's release toolchain: the exact tools app/toolchain-digests.sha256 pins.
+# Build this image yourself. The Android SDK licence doesn't allow sharing one with the SDK in it.
+#   podman build --platform linux/amd64 --build-arg ANDROID_SDK_LICENSE=accept -t permafrost-build build/
+# Debian packages come from snapshot.debian.org at a fixed time, and the SDK packages by exact
+# version from Google. A release build checks every pinned tool byte for byte and stops on any difference.
+FROM docker.io/library/debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
+
+# A time when the pinned JDK and gcc were the current packages. sdkmanager is the backports'
+# 0.7.2, the version the pinned NDK and CMake were installed with.
+ARG SNAPSHOT=20261204T011426Z
+RUN rm -f /etc/apt/sources.list.d/debian.sources \
+ && for s in "debian trixie" "debian trixie-updates" "debian trixie-backports" "debian-security trixie-security"; do \
+      set -- $s; echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/$1/$SNAPSHOT $2 main"; \
+    done > /etc/apt/sources.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates git g++ sdkmanager/trixie-backports apksigcopier \
+      openjdk-21-jdk-headless=21.0.13.1+2-1~deb13u1 gcc-14=14.2.0-19 \
+ && rm -rf /var/lib/apt/lists/*
+
+# The Android SDK packages. Read the Android SDK License Agreement before you pass "accept".
+# android.jar is pinned as revision 1 of platforms;android-37.1: a later revision stops here.
+ENV ANDROID_HOME=/opt/android-sdk
+ARG ANDROID_SDK_LICENSE
+RUN test "$ANDROID_SDK_LICENSE" = accept \
+      || { echo "Read https://developer.android.com/studio/terms, then build with --build-arg ANDROID_SDK_LICENSE=accept" >&2; exit 1; } \
+ && yes | sdkmanager "ndk;30.0.16248370" "cmake;3.31.5" "build-tools;36.0.0" "platforms;android-37.1" > /dev/null \
+ && grep -qx 'Pkg.Revision=1' "$ANDROID_HOME/platforms/android-37.1/source.properties" \
+ && rm -rf /root/.cache
+ENV PATH=$ANDROID_HOME/build-tools/36.0.0:$PATH
+
+# Releases are built from a checkout at /repo: the native library's build ID includes the paths.
+RUN git config --system --add safe.directory /repo
+WORKDIR /repo
