@@ -18,7 +18,6 @@ object ScanPayloadClassifier {
     /** The refusal for a QR code that can't be read, whatever the reason: one fixed text. */
     const val UNREADABLE_QR = "This QR code couldn't be read."
 
-    /** Classify a scan from [io.github.yojen7.permafrost.core.qr.QRFrameAssembler]. */
     fun classify(assembled: AssembledQR): ScannedPayload = when (assembled) {
         is AssembledQR.Text -> classifyText(assembled.text)
         is AssembledQR.Ur -> classifyUr(assembled.ur)
@@ -72,8 +71,6 @@ object ScanPayloadClassifier {
      * depth-3 key recorded at a 4-level path. The scan keeps the original bytes.
      */
     private fun readAsSigned(bytes: ByteArray): Psbt? = PsbtUtils.readPsbt(bytes)
-
-    // ==================== Helpers ====================
 
     private fun notAPsbt() = ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, NOT_A_PSBT)
 
