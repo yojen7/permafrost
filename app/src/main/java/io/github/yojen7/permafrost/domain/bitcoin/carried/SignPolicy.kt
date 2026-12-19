@@ -40,7 +40,7 @@ object SignPolicy {
             // spends. The reader checks this, but an Input can also be built in memory.
             return InputSigningRefusal.Other(inputIndex, PREVIOUS_TRANSACTION_MISMATCH)
         }
-        if (input.txOut.publicKeyScript != Script.write(Script.pay2wpkh(key.publicKey())).byteVector()) {
+        if (input.txOut.publicKeyScript != p2wpkhScript(key.publicKey())) {
             return InputSigningRefusal.Other(inputIndex, NOT_THIS_KEYS_P2WPKH)
         }
         val sighashType = input.sighashType ?: SigHash.SIGHASH_ALL

@@ -59,7 +59,7 @@ class OutputAddressRuleTest {
             ""
         )
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
 
     /** Someone else's key: not of this seed. */
     private val stranger: PublicKey = DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey

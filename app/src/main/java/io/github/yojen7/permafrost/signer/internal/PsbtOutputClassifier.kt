@@ -35,7 +35,7 @@ internal object PsbtOutputClassifier {
         key: WalletKey,
         scope: SingleSigSigningScope,
     ): List<PsbtOutputOwnership>? {
-        val account = key.withMaster { master -> scope.account(master, BitcoinUtils.computeFingerprintLong(master.publicKey)) }
+        val account = key.withMaster { master -> scope.account(master, master.fingerprint()) }
             ?: return null
         return classifyScripts(
             psbt.global.tx.txOut.map { it.publicKeyScript },

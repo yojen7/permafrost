@@ -74,7 +74,7 @@ class KatKnownAnswerTest {
             for ((network, isTestnet) in listOf(wallet.mainnet to false, wallet.testnet to true)) {
                 val account = master.derivePrivateKey(KeyPath(network.accountPath)).extendedPublicKey
                 val descriptor = KeyEncodingService().getWalletDescriptor(
-                    BitcoinUtils.computeFingerprintHex(master.publicKey), network.accountPath, account, isTestnet
+                    BitcoinUtils.computeFingerprintHex(master), network.accountPath, account, isTestnet
                 )
                 assertEquals("${wallet.id} ${network.accountPath}", network.descriptor, descriptor)
                 for ((name, expected) in network.addresses) {

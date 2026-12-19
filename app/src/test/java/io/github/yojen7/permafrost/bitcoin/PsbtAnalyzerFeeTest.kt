@@ -54,7 +54,7 @@ class PsbtAnalyzerFeeTest {
             ""
         )
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private fun key(path: String) = master.derivePrivateKey(KeyPath(path)).publicKey
 
     private class Coin(val prevTx: Transaction) {

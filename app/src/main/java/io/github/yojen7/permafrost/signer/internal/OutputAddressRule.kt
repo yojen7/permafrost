@@ -39,5 +39,5 @@ internal object OutputAddressRule {
         }
     }
 
-    private const val OP_RETURN: Byte = 0x6a
+    internal const val OP_RETURN: Byte = 0x6a
 }

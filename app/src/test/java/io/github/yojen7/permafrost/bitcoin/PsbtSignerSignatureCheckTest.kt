@@ -259,7 +259,7 @@ class PsbtSignerSignatureCheckTest {
     )
     private val path = "m/84'/0'/0'"
     private val accountPath = KeyPath(path)
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
 
     private fun key(index: Long) = master.derivePrivateKey(accountPath.append(listOf(0L, index)))
 

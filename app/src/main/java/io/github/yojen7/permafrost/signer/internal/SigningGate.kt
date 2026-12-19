@@ -107,7 +107,7 @@ internal object SigningGate {
         scope: SingleSigSigningScope,
         onKey: (PrivateKey) -> Unit,
     ): Either<SigningRefusal, Pair<List<PrivateKey>, SingleSigAccount>> {
-        val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+        val fingerprint = master.fingerprint()
         networkRefusal(psbt, fingerprint, isTestnet)?.let { return Either.Left(SigningRefusal(it)) }
 
         val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope, onKey) }

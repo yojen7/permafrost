@@ -135,7 +135,7 @@ class PsbtOutputClassifierTest {
             ""
         )
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
     private val scope = SingleSigSigningScope(accountPath)

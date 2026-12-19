@@ -51,7 +51,7 @@ class MessageSigningShapeTest {
     )
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath)
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
     private fun ours(branch: Long, index: Long): Pair<PublicKey, KeyPathWithMaster> {
         val path = accountPath.append(listOf(branch, index))
         return master.derivePrivateKey(path).publicKey to KeyPathWithMaster(fingerprint, path)

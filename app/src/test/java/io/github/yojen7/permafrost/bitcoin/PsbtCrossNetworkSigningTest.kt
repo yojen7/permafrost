@@ -46,7 +46,7 @@ class PsbtCrossNetworkSigningTest {
             ""
         )
     )
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
 
     private fun prevTx(script: List<ScriptElt>) = Transaction(
         2,
@@ -121,7 +121,7 @@ class PsbtCrossNetworkSigningTest {
         val prevTx = prevTx(Script.pay2wpkh(key))
         val input = Input.WitnessInput.PartiallySignedWitnessInput(
             prevTx.txOut[0], prevTx, null, emptyMap(),
-            mapOf(key to KeyPathWithMaster(BitcoinUtils.computeFingerprintLong(stranger.publicKey), KeyPath("m/84'/1'/0'/0/0"))),
+            mapOf(key to KeyPathWithMaster(stranger.fingerprint(), KeyPath("m/84'/1'/0'/0/0"))),
             null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
         )
         val result = sign(psbtSpending(prevTx, input), "m/84'/0'/0'", isTestnet = false)

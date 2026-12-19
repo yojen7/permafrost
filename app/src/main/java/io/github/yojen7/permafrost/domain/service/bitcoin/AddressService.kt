@@ -2,6 +2,7 @@ package io.github.yojen7.permafrost.domain.service.bitcoin
 
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
+import io.github.yojen7.permafrost.domain.bitcoin.carried.p2wpkhScript
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 
@@ -58,7 +59,7 @@ class AddressService {
             for (index in 0 until scanRange) {
                 // Derivation fails for about one index in 2^127; such an index has no script
                 val script = runCatching {
-                    createScriptPubKey(branch.derivePublicKey(index.toLong()).publicKey)
+                    p2wpkhScript(branch.derivePublicKey(index.toLong()).publicKey)
                 }.getOrNull() ?: continue
                 if (script in scripts && script !in found) {
                     found[script] = AddressCheckResult(
@@ -73,10 +74,6 @@ class AddressService {
         }
         return found
     }
-
-    /** The scriptPubKey the wallet makes for [publicKey]: P2WPKH. */
-    fun createScriptPubKey(publicKey: PublicKey): ByteVector? =
-        runCatching { Script.write(Script.pay2wpkh(publicKey)).byteVector() }.getOrNull()
 }
 
 data class AddressCheckResult(

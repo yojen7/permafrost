@@ -2,6 +2,8 @@ package io.github.yojen7.permafrost.signer.internal
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
+import io.github.yojen7.permafrost.domain.bitcoin.carried.addressPath
+import io.github.yojen7.permafrost.domain.bitcoin.carried.p2wpkhScript
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressCheckResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.AddressService
 import io.github.yojen7.permafrost.btc.ByteVector
@@ -59,7 +61,8 @@ class SingleSigSigningScope(private val accountPath: KeyPath) {
             else -> return Either.Left(InputSigningRefusal.SeveralKeys(inputIndex))
         }
         val keyPath = origin.keyPath
-        if (!onWalletBranches(keyPath)) {
+        // On the wallet's branches; the index is unhardened but not bounded: a coin at a deep index is still the wallet's own.
+        if (addressPath(keyPath.path, accountPath.path) == null) {
             return Either.Left(InputSigningRefusal.OutsideWallet(inputIndex, keyPath.toString(), accountPath.toString()))
         }
         var extended: DeterministicWallet.ExtendedPrivateKey? = null
@@ -70,7 +73,7 @@ class SingleSigSigningScope(private val accountPath: KeyPath) {
             privateKey = extended.privateKey
             val scriptPubKey = PsbtUtils.getInputScriptPubKey(input)
             if (publicKeyOf(privateKey!!) != publicKey ||
-                scriptPubKey != addressService.createScriptPubKey(publicKey)
+                scriptPubKey != p2wpkhScript(publicKey)
             ) {
                 return Either.Left(InputSigningRefusal.KeyMismatch(inputIndex, keyPath.toString()))
             }
@@ -84,14 +87,5 @@ class SingleSigSigningScope(private val accountPath: KeyPath) {
             extended?.wipe()
             if (!transferred) privateKey?.wipe()
         }
-    }
-
-    /** The index is unhardened but not bounded: a coin at a deep index is still the wallet's own. */
-    private fun onWalletBranches(keyPath: KeyPath): Boolean {
-        val account = accountPath.path
-        val path = keyPath.path
-        if (path.size != account.size + 2 || path.subList(0, account.size) != account) return false
-        val branch = path[account.size]
-        return (branch == 0L || branch == 1L) && !DeterministicWallet.isHardened(path[account.size + 1])
     }
 }

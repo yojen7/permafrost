@@ -326,9 +326,6 @@ public data class Transaction(
     public companion object : BtcSerializer<Transaction>() {
         public const val SERIALIZE_TRANSACTION_NO_WITNESS: Long = 0x40000000L
 
-        // if lockTime >= LOCKTIME_THRESHOLD it is a unix timestamp otherwise it is a block height
-        public const val LOCKTIME_THRESHOLD: Long = 500000000L
-
         /** [version] is the protocol version, not the transaction version. */
         @JvmStatic
         public fun serializeTxWitness(version: Long): Boolean = (version and SERIALIZE_TRANSACTION_NO_WITNESS) == 0L

@@ -93,7 +93,7 @@ class EquivalenceCorpusParsingReviewTest {
     private fun withMismatchedGlobalXpub(baseBytes: ByteArray, master: DeterministicWallet.ExtendedPrivateKey): ByteArray {
         val acc = master.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
         val (prefix, payload) = Base58Check.decodeWithIntPrefix(acc.encode(DeterministicWallet.tpub))
-        val fpBytes = unhex(BitcoinUtils.computeFingerprintHex(master.publicKey))
+        val fpBytes = unhex(BitcoinUtils.computeFingerprintHex(master))
         val hardened = 0x80000000L
         val path = listOf(48 + hardened, 1 + hardened, hardened, 2 + hardened)
         val key = byteArrayOf(0x01) + ByteBuffer.allocate(4).putInt(prefix).array() + payload
@@ -187,7 +187,7 @@ class EquivalenceCorpusParsingReviewTest {
             val bip322MsgBytes = run {
                 val recvKey = k1Master.derivePrivateKey(KeyPath("m/84'/0'/0'/0/0")).publicKey
                 val toSpend = Bip322Fixture.toSpend(Script.write(Script.pay2wpkh(recvKey)).byteVector(), "Hello World")
-                val fp = BitcoinUtils.computeFingerprintLong(k1Master.publicKey)
+                val fp = k1Master.fingerprint()
                 val inp = Input.WitnessInput.PartiallySignedWitnessInput(
                     toSpend.txOut[0], null, 1, emptyMap(),
                     mapOf(recvKey to KeyPathWithMaster(fp, KeyPath("m/84'/0'/0'/0/0"))),

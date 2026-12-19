@@ -23,7 +23,7 @@ class KeyEncodingServiceDescriptorTest {
         ""
     )
     private val master = DeterministicWallet.generate(seed)
-    private val fingerprint = Descriptors.formatFingerprint(BitcoinUtils.computeFingerprintLong(master.publicKey))
+    private val fingerprint = Descriptors.formatFingerprint(master.fingerprint())
     private val service = KeyEncodingService()
 
     @Test

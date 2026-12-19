@@ -15,8 +15,6 @@ import kotlin.jvm.JvmStatic
 public object Script {
     public const val MAX_SCRIPT_ELEMENT_SIZE: Int = 520
 
-    public const val LOCKTIME_THRESHOLD: Long = 500000000L
-
     public fun scriptIterator(script: ByteArray): Iterator<ScriptElt> = scriptIterator(ByteArrayInput(script))
 
     public fun scriptIterator(input: Input): Iterator<ScriptElt> {

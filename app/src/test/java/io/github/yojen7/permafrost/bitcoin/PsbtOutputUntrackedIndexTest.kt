@@ -65,7 +65,7 @@ class PsbtOutputUntrackedIndexTest {
                 ""
             )
         )
-        val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+        val fingerprint = master.fingerprint()
         val accountPath = KeyPath("m/84'/0'/0'")
         val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey
         val far = DeterministicWallet.hardenedKeyIndex - 1  // the deepest unhardened index, 2^31 - 1

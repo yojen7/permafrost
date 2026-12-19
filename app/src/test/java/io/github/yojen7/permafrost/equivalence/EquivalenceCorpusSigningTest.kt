@@ -250,7 +250,7 @@ class EquivalenceCorpusSigningTest {
             assertArrayEquals("BIP39 vector $idx seed", vec.seed, derivedSeed)
             val master = MasterKey.of(derivedSeed)
             try {
-                val fp = BitcoinUtils.computeFingerprintHex(master.key.publicKey)
+                val fp = BitcoinUtils.computeFingerprintHex(master.key)
                 val mainAcc = master.key.derivePrivateKey(KeyPath("m/84'/0'/0'")).extendedPublicKey
                 val testAcc = master.key.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
                 val mainAddr = addressService.generateAddress(mainAcc, 0, false, false)!!.address

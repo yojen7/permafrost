@@ -33,7 +33,7 @@ class BitcoinService {
     fun fingerprint(seed: ByteArray): String? = try {
         val master = MasterKey.of(seed)
         try {
-            BitcoinUtils.computeFingerprintHex(master.key.publicKey)
+            BitcoinUtils.computeFingerprintHex(master.key)
         } finally {
             master.wipe()
         }
@@ -60,7 +60,7 @@ class BitcoinService {
             } finally {
                 account.wipe()
             }
-            val fingerprint = BitcoinUtils.computeFingerprintHex(master.key.publicKey)
+            val fingerprint = BitcoinUtils.computeFingerprintHex(master.key)
             DerivedWalletKeys(master = master, accountPublicKey = accountPublicKey, fingerprint = fingerprint)
         } catch (e: Exception) {
             master.wipe()

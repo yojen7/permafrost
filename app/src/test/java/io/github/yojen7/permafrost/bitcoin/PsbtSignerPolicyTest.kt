@@ -48,7 +48,7 @@ class PsbtSignerPolicyTest {
     private val master = DeterministicWallet.generate(seed)
     private val accountPath = KeyPath("m/84'/1'/0'")
     private val accountKey = master.derivePrivateKey(accountPath)
-    private val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    private val fingerprint = master.fingerprint()
 
     private fun key(index: Int) = master.derivePrivateKey(KeyPath("m/84'/1'/0'/0/$index"))
 

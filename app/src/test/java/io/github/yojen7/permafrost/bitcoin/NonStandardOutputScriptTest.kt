@@ -26,6 +26,7 @@ import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.domain.bitcoin.carried.SingleSigAccount
+import io.github.yojen7.permafrost.domain.bitcoin.carried.p2wpkhScript
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -69,7 +70,7 @@ class NonStandardOutputScriptTest {
     private fun walletScript(path: String, template: Template, branch: Long = 1, index: Long = 0): ByteArray {
         val key = key(path, branch, index)
         return when (template) {
-            Template.P2WPKH -> addressService.createScriptPubKey(key)!!.toByteArray()
+            Template.P2WPKH -> p2wpkhScript(key).toByteArray()
             Template.P2PKH -> Script.write(Script.pay2pkh(key))
             Template.P2SH_P2WPKH -> Script.write(Script.pay2sh(Script.pay2wpkh(key)))
         }
@@ -170,7 +171,7 @@ class NonStandardOutputScriptTest {
     // ========== The review, as ScanPSBTViewModel builds it ==========
 
     private val accountPath = KeyPath("m/84'/0'/0'")
-    private val account = SingleSigAccount(BitcoinUtils.computeFingerprintLong(master.publicKey), accountPath, accountKey("m/84'/0'/0'"))
+    private val account = SingleSigAccount(master.fingerprint(), accountPath, accountKey("m/84'/0'/0'"))
     private val changeKey = key("m/84'/0'/0'", 1, 0)
     private val changeClaim = mapOf(changeKey to KeyPathWithMaster(account.masterFingerprint, accountPath.append(listOf(1L, 0L))))
     private val payment = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))

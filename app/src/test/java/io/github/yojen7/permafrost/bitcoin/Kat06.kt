@@ -33,7 +33,7 @@ internal object Kat06 {
     val master: DeterministicWallet.ExtendedPrivateKey = DeterministicWallet.generate(
         io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(KatKit.wallet("K1").mnemonic.split(" "), "")
     )
-    val fingerprint = BitcoinUtils.computeFingerprintLong(master.publicKey)
+    val fingerprint = master.fingerprint()
     private const val ACCOUNT_PATH = "m/84'/1'/0'"
     val accountPath = KeyPath(ACCOUNT_PATH)
     val accountKey: DeterministicWallet.ExtendedPublicKey = master.derivePrivateKey(accountPath).extendedPublicKey
