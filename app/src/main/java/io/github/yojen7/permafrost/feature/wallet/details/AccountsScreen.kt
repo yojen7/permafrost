@@ -8,6 +8,7 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Toast
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
@@ -123,7 +124,7 @@ class AccountsScreen(
         return row
     }
 
-    /** Makes [number] the account in use. One switch at a time; the rows wait for it. */
+    /** Makes [number] the account in use, or says it couldn't. One switch at a time; the rows wait for it. */
     private fun switchTo(number: Int) {
         val scope = scope ?: return
         val id = shown?.id ?: return
@@ -131,8 +132,9 @@ class AccountsScreen(
         switching = true
         show(shown)
         scope.launch {
-            wallet.switchActiveAccount(id, number)
+            val switched = wallet.switchActiveAccount(id, number)
             switching = false
+            if (!switched) Toast.makeText(rows.context, R.string.accounts_switch_failed, Toast.LENGTH_LONG).show()
             show(wallet.wallets.value.find { it.id == id })
         }
     }

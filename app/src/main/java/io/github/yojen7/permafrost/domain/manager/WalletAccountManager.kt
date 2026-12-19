@@ -55,7 +55,11 @@ class WalletAccountManager(
         } else false
     }
 
-    /** Switches the active account: unloads the wallet, then reopens it with the new account's path. */
+    /**
+     * Switches the active account: unloads the wallet, then reopens it with the new account's path.
+     * The open reads the account from the vault, so the vault is written first; if the new account
+     * then doesn't load, the vault and the list go back to the old one and that is opened again.
+     */
     suspend fun switchAccount(
         walletId: String,
         accountNumber: Int,
@@ -69,12 +73,16 @@ class WalletAccountManager(
 
         val updated = metadata.copy(activeAccountNumber = accountNumber)
 
-        if (save(updated)) {
-            walletList.replace(updated)
-            onUnloadWallet(walletId)
-            val reloaded = onOpenWallet(walletId)
-            reloaded
-        } else false
+        if (!save(updated)) return@withContext false
+        walletList.replace(updated)
+        onUnloadWallet(walletId)
+        if (onOpenWallet(walletId)) return@withContext true
+
+        if (save(metadata)) {
+            walletList.replace(metadata)
+            onOpenWallet(walletId)
+        }
+        false
     }
 
     /** Writes [updated] through the open session; false when there is none or the write fails. */

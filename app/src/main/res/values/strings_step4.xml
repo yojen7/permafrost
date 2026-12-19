@@ -42,6 +42,7 @@
     <string name="accounts_number_invalid">Use a number from 0 to 99</string>
     <string name="accounts_exists">Account %1$d already exists</string>
     <string name="accounts_add_failed">Couldn\'t add the account.</string>
+    <string name="accounts_switch_failed">Couldn\'t switch to that account. The one in use hasn\'t changed.</string>
     <string name="accounts_remove">Remove</string>
     <string name="accounts_remove_title">Remove Account %1$d?</string>
     <string name="accounts_remove_text">This removes Account %1$d from this wallet. You can add the same account number again later, and any coins on it come back with it.</string>

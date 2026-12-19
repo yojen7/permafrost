@@ -10,7 +10,9 @@ import io.github.yojen7.permafrost.core.storage.VaultSession
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.data.model.WalletState
+import io.github.yojen7.permafrost.data.repository.WalletListStore
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
@@ -205,6 +207,28 @@ class WalletSigningKeyTest {
         assertEquals(keysUnavailable, Signer.sign(kat06, reviewed))
 
         assertSigned(Signer.sign(kat06, wallet.signingKey()))
+    }
+
+    @Test
+    fun anAccountThatDoesNotLoadIsNotLeftInUse() {
+        val session = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1))))
+        val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
+        val list = WalletListStore().apply { add(session.stored.metadata) }
+        val id = stored.metadata.id
+        // The account the vault names at each open; the first open, of the new account, fails
+        val opened = mutableListOf<Int>()
+
+        val switched = runBlocking {
+            WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) {
+                opened += session.stored.metadata.activeAccountNumber
+                opened.size > 1
+            }
+        }
+
+        assertFalse(switched)
+        assertEquals(listOf(1, 0), opened)
+        assertEquals(0, session.stored.metadata.activeAccountNumber)
+        assertEquals(0, list.find(id)!!.activeAccountNumber)
     }
 
     @Test
