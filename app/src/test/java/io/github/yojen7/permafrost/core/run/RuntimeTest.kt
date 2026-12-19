@@ -17,8 +17,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 
 /**
- * The runtime's dispatch, cancellation, exceptions and delay (the coroutines design's tests R1 to R12),
- * each against the kotlinx 1.11.0 behaviour the app relies on.
+ * The runtime's dispatch, cancellation, exceptions and delay, each against the kotlinx 1.11.0
+ * behaviour the app relies on.
  */
 class RuntimeTest {
 
@@ -30,7 +30,7 @@ class RuntimeTest {
     // ---- dispatch and launch -----------------------------------------------------------------
 
     @Test
-    fun `R1 an immediate launch on its own thread runs the body before launch returns, a posted one after`() {
+    fun `an immediate launch on its own thread runs the body before launch returns, a posted one after`() {
         Scope(TestLoop(immediate = true)).launch { log += "body" }
         log += "returned"
         assertEquals(listOf("body", "returned"), log)
@@ -44,7 +44,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R1 a launch that switches to another dispatcher has suspended when launch returns`() {
+    fun `a launch that switches to another dispatcher has suspended when launch returns`() {
         // LastWordScreen: work = scope.launch { withContext(Default) { ... }; work = null }
         val loop = TestLoop(immediate = true)
         val other = TestLoop()
@@ -62,7 +62,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R2 steps resumed inside a running step wait their turn, in order, and outside any step they run in place`() {
+    fun `steps resumed inside a running step wait their turn, in order, and outside any step they run in place`() {
         val scope = Scope(TestLoop(immediate = true))
         val a = OneShot<Unit>()
         scope.launch { a.await(); log += "a resumed" }
@@ -96,7 +96,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R3 a cancelled job is inactive at once, and one that has ended too`() {
+    fun `a cancelled job is inactive at once, and one that has ended too`() {
         val loop = TestLoop()
         val scope = Scope(loop)
         val job = scope.launch { log += "ran" }
@@ -124,7 +124,7 @@ class RuntimeTest {
     // ---- cancellation ------------------------------------------------------------------------
 
     @Test
-    fun `R4 the cancel handler runs once, on the cancelling thread, before cancel returns, and a later resume is ignored`() {
+    fun `the cancel handler runs once, on the cancelling thread, before cancel returns, and a later resume is ignored`() {
         val loop = TestLoop()
         var cont: CancellableContinuation<Int>? = null
         var result: Any? = null
@@ -157,7 +157,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R5 a handler given to a continuation cancelled already runs at once`() {
+    fun `a handler given to a continuation cancelled already runs at once`() {
         val loop = TestLoop()
         var ended: Throwable? = null
         Scope(loop).launch {
@@ -177,7 +177,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R6 a value that arrives for a cancelled caller is not handed over (prompt cancellation)`() {
+    fun `a value that arrives for a cancelled caller is not handed over (prompt cancellation)`() {
         val loop = TestLoop()
         val other = TestLoop()
         var got: Any? = null
@@ -215,7 +215,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R6 a caller cancelled while its block runs waits for the block to end, then gets the cancellation`() {
+    fun `a caller cancelled while its block runs waits for the block to end, then gets the cancellation`() {
         // Vault.changePassword holds the gate across withContext(Default) { checkPassword(old) }:
         // a cancel must not let it go while the check still runs
         val loop = TestLoop()
@@ -272,7 +272,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R7 withContext in a cancelled caller throws before the block runs, on another dispatcher or its own`() {
+    fun `withContext in a cancelled caller throws before the block runs, on another dispatcher or its own`() {
         val loop = TestLoop()
         val other = TestLoop()
         for (target in listOf(other, loop)) {
@@ -293,7 +293,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R8 cancelling a scope cancels every coroutine in it, nested ones too, and starts nothing after`() {
+    fun `cancelling a scope cancels every coroutine in it, nested ones too, and starts nothing after`() {
         for (immediate in listOf(false, true)) {
             log.clear()
             val loop = TestLoop(immediate)
@@ -323,7 +323,7 @@ class RuntimeTest {
     // ---- exceptions --------------------------------------------------------------------------
 
     @Test
-    fun `R9 a failing coroutine reaches the failure handler once, and its siblings and scope go on`() {
+    fun `a failing coroutine reaches the failure handler once, and its siblings and scope go on`() {
         val loop = TestLoop()
         val failures = ArrayList<Throwable>()
         val scope = Scope(loop) { failures += it }
@@ -344,7 +344,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R10 a cancellation from a coroutine is not reported, and withContext rethrows the block's own exception`() {
+    fun `a cancellation from a coroutine is not reported, and withContext rethrows the block's own exception`() {
         val loop = TestLoop()
         val other = TestLoop()
         val failures = ArrayList<Throwable>()
@@ -382,7 +382,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R11 the cancellation is a java util concurrent CancellationException`() {
+    fun `the cancellation is a java util concurrent CancellationException`() {
         val loop = TestLoop()
         var caught: Throwable? = null
         val job = Scope(loop).launch {
@@ -401,7 +401,7 @@ class RuntimeTest {
     // ---- delay -------------------------------------------------------------------------------
 
     @Test
-    fun `R12 delay resumes when its time comes, and a cancel takes its timer back at once`() {
+    fun `delay resumes when its time comes, and a cancel takes its timer back at once`() {
         val loop = TestLoop()
         val scope = Scope(loop)
         scope.launch {
@@ -441,7 +441,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `R13 delay on a dispatcher without a clock of its own goes by the background pool's`() {
+    fun `delay on a dispatcher without a clock of its own goes by the background pool's`() {
         val woke = CountDownLatch(1)
         var thread: String? = null
         val started = System.nanoTime()
@@ -511,7 +511,7 @@ class RuntimeTest {
     // ---- trampoline cleanup and Main dispatcher (task 2 gaps 2 and 3) ------------------------
 
     @Test
-    fun `R2b a throw inside Trampoline removes the thread queue so the next step still runs`() {
+    fun `a throw inside Trampoline removes the thread queue so the next step still runs`() {
         val boom = IllegalStateException("trampoline throw")
         val thrown = runCatching { Trampoline.run { throw boom } }.exceptionOrNull()
         assertSame(boom, thrown)
@@ -546,7 +546,7 @@ class RuntimeTest {
         thread(name = "other") { offThreadImmediate = immediate.isDispatchNeeded() }.join()
         assertEquals(true, offThreadImmediate)
 
-        // R1 and R2 on Main
+        // Immediate and posted launches, and a launch inside a running one, on Main
         Scope(immediate).launch {
             log += "outer"
             Scope(immediate).launch { log += "inner" }
@@ -562,7 +562,7 @@ class RuntimeTest {
         while (posted.isNotEmpty()) posted.removeFirst().run()
         assertEquals(listOf("returned", "posted body"), log)
 
-        // R12: delay caps at MAX_DELAY_MS and cancellation calls removeCallbacks with the same Runnable
+        // Delay caps at MAX_DELAY_MS and cancellation calls removeCallbacks with the same Runnable
         val scope = Scope(immediate)
         val delayed = scope.launch { delay(Long.MAX_VALUE) }
         assertEquals(1, scheduled.size)
@@ -573,7 +573,7 @@ class RuntimeTest {
     }
 
     @Test
-    fun `L1 a throwing cancel handler still cancels its coroutine and siblings and reports the first error`() {
+    fun `a throwing cancel handler still cancels its coroutine and siblings and reports the first error`() {
         val loop = TestLoop()
         val other = TestLoop()
         val scope = Scope(loop)

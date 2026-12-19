@@ -10,7 +10,7 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
-/** [State] against kotlinx's StateFlow, as the app relies on it (the coroutines design's tests S1 to S6). */
+/** [State] against kotlinx's StateFlow, as the app relies on it. */
 class StateTest {
 
     @get:Rule
@@ -19,7 +19,7 @@ class StateTest {
     private data class Ui(val text: String)
 
     @Test
-    fun `S1 a collector gets the value now first, before launch returns`() {
+    fun `a collector gets the value now first, before launch returns`() {
         // UnlockScreen applies its view model's state inline; the session gate runs once at start-up
         val state = State(false)
         val seen = ArrayList<Boolean>()
@@ -28,7 +28,7 @@ class StateTest {
     }
 
     @Test
-    fun `S2 a collector that wakes late gets only the newest value`() {
+    fun `a collector that wakes late gets only the newest value`() {
         val loop = TestLoop()
         val state = State(0)
         val seen = ArrayList<Int>()
@@ -43,7 +43,7 @@ class StateTest {
     }
 
     @Test
-    fun `S3 an equal value wakes no one, and each collector skips a value equal to its own last one`() {
+    fun `an equal value wakes no one, and each collector skips a value equal to its own last one`() {
         val first = TestLoop()
         val second = TestLoop()
         val state = State(Ui("a"))
@@ -71,7 +71,7 @@ class StateTest {
     }
 
     @Test
-    fun `S4 a value written on another thread is collected on the collector's own thread`() {
+    fun `a value written on another thread is collected on the collector's own thread`() {
         val loop = TestLoop(immediate = true)
         val state = State(0)
         val threads = Collections.synchronizedList(ArrayList<Thread>())
@@ -83,7 +83,7 @@ class StateTest {
     }
 
     @Test
-    fun `S5 update from four threads loses no update`() {
+    fun `update from four threads loses no update`() {
         val state = State(0)
         val go = CountDownLatch(1)
         val writers = List(4) {
@@ -98,7 +98,7 @@ class StateTest {
     }
 
     @Test
-    fun `S6 a cancelled collector leaves the state`() {
+    fun `a cancelled collector leaves the state`() {
         val loop = TestLoop()
         val state = State(0)
         val job = Scope(loop).launch { state.collect { } }
@@ -112,7 +112,7 @@ class StateTest {
     }
 
     @Test
-    fun `S7 first and firstNotNull return the first value that matches, the value now included`() {
+    fun `first and firstNotNull return the first value that matches, the value now included`() {
         val loop = TestLoop(immediate = true)
         val state = State<String?>(null)
         var found: String? = null

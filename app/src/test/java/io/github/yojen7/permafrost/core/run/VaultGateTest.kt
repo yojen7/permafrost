@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.random.Random
 
-/** [VaultGate] against kotlinx's Mutex as Vault used it (the coroutines design's tests U1 to U6). */
+/** [VaultGate] against kotlinx's Mutex as Vault used it. */
 class VaultGateTest {
 
     @get:Rule
@@ -47,7 +47,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U1 waiters get the gate in the order they came`() {
+    fun `waiters get the gate in the order they came`() {
         val hold = OneShot<Unit>()
         scope.launch { gate.withLock { order += "A"; hold.await() } }
         enter("B")
@@ -63,7 +63,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U2 unlock hands the gate to the next waiter, so tryLock can't take it in between`() {
+    fun `unlock hands the gate to the next waiter, so tryLock can't take it in between`() {
         // Vault.status() cleans up only with tryLock: it must not slip in ahead of an unlock that waits
         assertTrue(gate.tryLock())
         enter("B")
@@ -76,7 +76,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U3 a waiter cancelled while it waits is skipped`() {
+    fun `a waiter cancelled while it waits is skipped`() {
         assertTrue(gate.tryLock())
         val b = enter("B")
         enter("C")
@@ -90,7 +90,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U4 a waiter handed the gate but cancelled before it ran passes it on`() {
+    fun `a waiter handed the gate but cancelled before it ran passes it on`() {
         assertTrue(gate.tryLock())
         val b = enter("B")
         enter("C")
@@ -105,7 +105,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U5 a cancel racing the hand-off never leaves the gate held`() {
+    fun `a cancel racing the hand-off never leaves the gate held`() {
         val pool = Scope(Dispatch.background) { failures += it }
         val barrier = CyclicBarrier(2)
         repeat(10_000) { round ->
@@ -137,7 +137,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U6 a coroutine that holds the gate, or a child of it, can't take it again`() {
+    fun `a coroutine that holds the gate, or a child of it, can't take it again`() {
         val other = TestLoop()
         scope.launch { gate.withLock { gate.withLock { order += "inner" } } }
         loop.runUntilIdle()
@@ -152,7 +152,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U7 tryLock fails while the gate is held, by the caller's own coroutine too`() {
+    fun `tryLock fails while the gate is held, by the caller's own coroutine too`() {
         // Vault.startOver holds the gate and calls status(), whose tryLock must then skip the cleanup
         var tried: Boolean? = null
         scope.launch { gate.withLock { tried = gate.tryLock() } }
@@ -162,7 +162,7 @@ class VaultGateTest {
     }
 
     @Test
-    fun `U8 a free gate is taken without a cancellation check, and a waiter's cancel never takes it`() {
+    fun `a free gate is taken without a cancellation check, and a waiter's cancel never takes it`() {
         var held: Boolean? = null
         scope.launch {
             kotlin.coroutines.coroutineContext[Job]!!.cancel()

@@ -11,7 +11,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
-/** [OneShot], [LatestSlot] and [Work] (the coroutines design's tests O1 to O3). */
+/** [OneShot], [LatestSlot] and [Work]. */
 class SlotsTest {
 
     @get:Rule
@@ -20,7 +20,7 @@ class SlotsTest {
     private val log = Collections.synchronizedList(ArrayList<String>())
 
     @Test
-    fun `O1 await ends with the cancellation, awaitNonCancellable waits for the answer and returns it`() {
+    fun `await ends with the cancellation, awaitNonCancellable waits for the answer and returns it`() {
         val loop = TestLoop()
         val shot = OneShot<String?>()
         var cancellable: Any? = "unset"
@@ -51,7 +51,7 @@ class SlotsTest {
     }
 
     @Test
-    fun `O2 the slot keeps only the newest value, and close wakes a waiting take with null`() {
+    fun `the slot keeps only the newest value, and close wakes a waiting take with null`() {
         val loop = TestLoop()
         val slot = LatestSlot<String>()
         slot.offer("frame 1")
@@ -75,7 +75,7 @@ class SlotsTest {
     }
 
     @Test
-    fun `O3 join in a cancelled coroutine waits for the work to end, and the coroutine ends cancelled`() {
+    fun `join in a cancelled coroutine waits for the work to end, and the coroutine ends cancelled`() {
         // Vault.confirm: whatever ends the prompt, PBKDF2's output is zeroed only once PBKDF2 has ended
         val loop = TestLoop()
         val release = CountDownLatch(1)
@@ -111,7 +111,7 @@ class SlotsTest {
     }
 
     @Test
-    fun `O3 await gives the work's value, or rethrows what it threw`() {
+    fun `await gives the work's value, or rethrows what it threw`() {
         val ok = Work.start { 7 }
         val bad = Work.start<Int> { throw ArithmeticException("x") }
         val got = runBlocking {
@@ -147,7 +147,7 @@ class SlotsTest {
     }
 
     @Test
-    fun `O4 an error thrown while Work completes reaches crash and join does not hang`() {
+    fun `an error thrown while Work completes reaches crash and join does not hang`() {
         val boom = RuntimeException("dispatch rejected")
         val ready = CountDownLatch(1)
         val firstStep = ArrayDeque<Runnable>()
