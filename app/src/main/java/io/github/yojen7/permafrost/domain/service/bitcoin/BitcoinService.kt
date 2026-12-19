@@ -6,22 +6,12 @@ import io.github.yojen7.permafrost.data.model.DerivedWalletKeys
 import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 
-/**
- * Facade service for all Bitcoin-related operations.
- * Delegates to focused services for specific functionality:
- * - Bip39Seed and MasterKey: the seed and the master key, in arrays that are zeroed
- * - AddressService: Address generation and verification
- * - KeyEncodingService: Extended key encoding and descriptors
- *
- * This class maintains backward compatibility with existing callers.
- */
+/** Delegates to [Bip39Seed] and [MasterKey] (seeds, in arrays that are zeroed), [AddressService] and [KeyEncodingService]. */
 @Suppress("unused")
 class BitcoinService {
 
     // Delegate services
     private val addressService = AddressService()
-
-    // ==================== Seeds ====================
 
     /**
      * The master fingerprint of BIP-39 [entropy] with [passphrase], both only read; null when the
@@ -52,8 +42,6 @@ class BitcoinService {
         null
     }
 
-    // ==================== Wallet Creation ====================
-
     /**
      * The wallet of the BIP-39 [seed], which is only read: its master key ([MasterKey], which the
      * caller wipes), the account key at [derivationPath] and the master fingerprint. Null on error,
@@ -83,8 +71,6 @@ class BitcoinService {
             throw e
         }
     }
-
-    // ==================== Address Operations (delegated to AddressService) ====================
 
     fun generateAddress(
         accountPublicKey: DeterministicWallet.ExtendedPublicKey,

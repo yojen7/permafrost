@@ -11,16 +11,8 @@ import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 class KeyEncodingService {
 
     /**
-     * Gets a unified output descriptor for the wallet with multipath syntax: the `<0;1>` step and a
-     * wildcard.
-     * Compatible with Sparrow, Bitcoin Core, and other modern wallets.
-     *
-     * @param fingerprint Master fingerprint as hex string
-     * @param accountPath Account derivation path (e.g., "m/84'/0'/0'")
-     * @param accountPublicKey Account-level extended public key
-     * @param scriptType Script type for the wallet
-     * @param isTestnet Whether to use testnet key prefixes
-     * @return Unified descriptor string with checksum
+     * The unified output descriptor for the wallet with multipath syntax (the `<0;1>` step and a
+     * wildcard) and its checksum; Sparrow and Bitcoin Core read it. [accountPath] is e.g. "m/84'/0'/0'".
      */
     fun getWalletDescriptor(
         fingerprint: String,

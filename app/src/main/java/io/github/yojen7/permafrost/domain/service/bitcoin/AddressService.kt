@@ -6,15 +6,8 @@ import io.github.yojen7.permafrost.domain.bitcoin.carried.ScriptType
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.domain.service.util.WalletConstants
 
-/**
- * Service responsible for Bitcoin address operations.
- * Handles address generation, address verification, and address key retrieval.
- */
 class AddressService {
 
-    /**
-     * Generates a Bitcoin address from an account public key.
-     */
     fun generateAddress(
         accountPublicKey: DeterministicWallet.ExtendedPublicKey,
         index: Int,
@@ -96,9 +89,6 @@ class AddressService {
     }
 }
 
-/**
- * Result of checking if an address belongs to a wallet.
- */
 data class AddressCheckResult(
     val belongs: Boolean,
     val derivationPath: String?,
