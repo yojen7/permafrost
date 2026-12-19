@@ -49,8 +49,8 @@ sit outside it, and hand it a wallet's key and nothing else.
 - **Key loss is permanent.** The system destroys the keys when the screen lock is removed or reset
   without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
   opened, and offers Start over. A missing vault file means setup; an edited header, a lost counter
-  key or a vault set up by an earlier build (only the current format is read) shows a damaged
-  vault, which only a confirmed Start over clears.
+  key or a file in an earlier format shows a damaged vault, which only a confirmed Start over
+  clears.
 - **Backups:** the app opts out of Android's backup, its data-extraction rules exclude its files from
   cloud backup and device transfer, and the vault file sits in the no-backup directory.
 - **Not covered, by design:** the header's tag detects an edited wrong-password count, not an older

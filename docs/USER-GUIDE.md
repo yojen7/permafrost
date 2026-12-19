@@ -71,10 +71,9 @@ last unlock with the app password or the duress password erases everything.
 decoy's included. Keep all three passwords different: a decoy changed to the app password hides
 the main wallet, and one changed to the duress password destroys the other vaults at unlock.
 
-Only a vault set up by this version or a later one can be read. If you set the app up with an
-earlier build, check your paper backup there before you update: afterwards the app says it can't
-read the stored wallet, and **Start over** erases it so you can set up again and restore from
-paper.
+A vault set up by an earlier build isn't supported. If you set the app up with one, check your
+paper backup there before you update. If the app then says it can't read the stored wallet,
+**Start over** erases it so you can set up again and restore from paper.
 
 ## 4. The last word
 
