@@ -55,13 +55,7 @@ public object Bitcoin {
     public fun computeP2PkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2pkhAddress(chainHash)
 
     @JvmStatic
-    public fun computeBIP44Address(pub: PublicKey, chainHash: BlockHash): String = computeP2PkhAddress(pub, chainHash)
-
-    @JvmStatic
     public fun computeP2ShOfP2WpkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2shOfP2wpkhAddress(chainHash)
-
-    @JvmStatic
-    public fun computeBIP49Address(pub: PublicKey, chainHash: BlockHash): String = computeP2ShOfP2WpkhAddress(pub, chainHash)
 
     @JvmStatic
     public fun computeP2WpkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2wpkhAddress(chainHash)
@@ -189,20 +183,4 @@ public object Bitcoin {
         // Bech32 failed too
         return Either.Left(BitcoinError.InvalidAddress)
     }
-}
-
-public sealed class Chain(public val name: String, private val genesis: Block) {
-    public object Regtest : Chain("Regtest", Block.RegtestGenesisBlock)
-    public object Testnet3 : Chain("Testnet3", Block.Testnet3GenesisBlock)
-    public object Testnet4 : Chain("Testnet4", Block.Testnet4GenesisBlock)
-    public object Signet : Chain("Signet", Block.SignetGenesisBlock)
-    public object Mainnet : Chain("Mainnet", Block.LivenetGenesisBlock)
-
-    public fun isMainnet(): Boolean = this is Mainnet
-    public fun isTestnet3(): Boolean = this is Testnet3
-    public fun isTestnet4(): Boolean = this is Testnet4
-
-    public val chainHash: BlockHash get() = genesis.hash
-
-    override fun toString(): String = name
 }

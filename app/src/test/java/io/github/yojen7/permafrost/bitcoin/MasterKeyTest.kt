@@ -198,7 +198,7 @@ class MasterKeyTest {
             ),
             privateKey to listOf(
                 Expected("PrivateKey", 3, "fromOwned/fromBase58/fromHex returned keys own their arrays; decoded inputs wiped in finally"),
-                Expected("private value copy", 4, "isValid/plus/publicKey finally"),
+                Expected("private value copy", 3, "plus/publicKey finally"),
                 Expected("fromOwned", 1, "plus transfers native sum to the returned key"),
             ),
             extendedPrivateKey to listOf(
