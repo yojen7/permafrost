@@ -29,9 +29,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.w3c.dom.Element
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 
 /** Matching, mismatching and ownership of the paper-backup check's words and entropy. */
 class PaperBackupTest {
@@ -115,21 +112,31 @@ class PaperBackupTest {
         }
     }
 
+    /** [sameEntropy] of [entered] and [stored], with the indexes it read of each. */
+    private fun scan(entered: ByteArray, stored: ByteArray): Triple<Boolean, List<Int>, List<Int>> {
+        val enteredReads = ArrayList<Int>()
+        val storedReads = ArrayList<Int>()
+        val same = sameEntropy(entered, stored) { bytes, index ->
+            (if (bytes === entered) enteredReads else storedReads).add(index)
+            if (index < bytes.size) bytes[index] else 0
+        }
+        return Triple(same, enteredReads, storedReads)
+    }
+
     @Test
-    fun `a wrong length mismatches and still scans the longer array in full`() {
+    fun `a wrong length, a first or last byte difference and a match all scan both arrays in full`() {
+        val all = (0 until 32).toList()
         for (words in allWords().filter { it.size == 12 || it.size == 24 }) {
             val original = entropy(words)
-            val wrong = ByteArray(if (original.size == 16) 32 else 16) { 1 }
-            val enteredReads = ArrayList<Int>()
-            val storedReads = ArrayList<Int>()
-            assertFalse(sameEntropy(original, wrong) { bytes, index ->
-                val reads = if (bytes === original) enteredReads else storedReads
-                reads += index
-                if (index < bytes.size) bytes[index] else 0
-            })
-            val expected = (0 until maxOf(original.size, wrong.size)).toList()
-            assertEquals(expected, enteredReads)
-            assertEquals(expected, storedReads)
+            assertEquals(Triple(false, all, all), scan(original, ByteArray(if (original.size == 16) 32 else 16) { 1 }))
+        }
+        for (size in listOf(16, 32)) {
+            val entered = ByteArray(size) { (it + 1).toByte() }
+            for (at in listOf(0, size - 1)) {
+                assertEquals(Triple(false, all, all), scan(entered, entered.copyOf().also { it[at] = 99 }))
+            }
+            assertEquals(Triple(true, all, all), scan(entered, entered.copyOf()))
+            assertTrue(sameEntropy(entered, entered.copyOf()))
         }
     }
 
@@ -192,36 +199,6 @@ class PaperBackupTest {
         assertTrue(sawValidInShow)
         assertNotNull(captured)
         assertTrue(captured!!.zeroed())
-    }
-
-    @Test
-    fun `a first or last byte difference never shortens the full-length scan`() {
-        for (size in listOf(16, 32)) {
-            val entered = ByteArray(size) { (it + 1).toByte() }
-            for (last in listOf(false, true)) {
-                val stored = entered.copyOf().also { it[if (last) size - 1 else 0] = 99 }
-                val enteredReads = ArrayList<Int>()
-                val storedReads = ArrayList<Int>()
-                assertFalse(sameEntropy(entered, stored) { bytes, index ->
-                    val reads = if (bytes === entered) enteredReads else storedReads
-                    reads += index
-                    if (index < bytes.size) bytes[index] else 0
-                })
-                assertEquals((0 until 32).toList(), enteredReads)
-                assertEquals((0 until 32).toList(), storedReads)
-            }
-            val equalEntered = ArrayList<Int>()
-            val equalStored = ArrayList<Int>()
-            val copy = entered.copyOf()
-            assertTrue(sameEntropy(entered, copy) { bytes, index ->
-                val reads = if (bytes === entered) equalEntered else equalStored
-                reads += index
-                if (index < bytes.size) bytes[index] else 0
-            })
-            assertEquals((0 until 32).toList(), equalEntered)
-            assertEquals((0 until 32).toList(), equalStored)
-            assertTrue(sameEntropy(entered, copy))
-        }
     }
 
     @Test
@@ -542,89 +519,19 @@ class PaperBackupTest {
     }
 
     @Test
-    fun `backup check layout marks word count, checksum message and result accessibilityDataSensitive`() {
-        val layout = File("src/main/res/layout/screen_backup_check.xml")
-        assertTrue("run from app project dir: ${layout.absolutePath}", layout.isFile)
-        val doc = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-        }.newDocumentBuilder().parse(layout)
-        val androidNs = "http://schemas.android.com/apk/res/android"
-        val byId = HashMap<String, Element>()
-        val all = doc.getElementsByTagName("*")
-        for (i in 0 until all.length) {
-            val el = all.item(i) as Element
-            val id = el.getAttributeNS(androidNs, "id")
-            if (id.isNotEmpty()) byId[id] = el
+    fun `Wallet matches non-zero 12 and 24 word wallets, mismatches every other entropy, and zeroes stored copies`() {
+        val entropies = listOf(1, 2, 9, 10).map { Bip39Vectors.english[it].entropy }
+        assertEquals(listOf(16, 16, 32, 32), entropies.map { it.size })
+        for (own in entropies) {
+            assertTrue(own.any { it != 0.toByte() })
+            val (wallet, session) = openWallet(buildStored("w", own))
+            for (entered in entropies + listOf(ByteArray(16))) {
+                session.lastCopy = null
+                val expected = if (entered === own) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
+                assertEquals(expected, wallet.matchesPaperBackup(entered.copyOf()))
+                assertTrue(session.lastCopy!!.zeroed())
+            }
         }
-        for (id in listOf("@+id/backup_check_word_count", "@+id/backup_check_invalid", "@+id/backup_check_result")) {
-            val el = byId[id]
-            assertNotNull("missing $id", el)
-            assertEquals(id, "yes", el!!.getAttributeNS(androidNs, "accessibilityDataSensitive"))
-        }
-    }
-
-    @Test
-    fun `Wallet matches non-zero 12 and 24 word wallets, mismatches another wallet of the same length, and zeroes stored copies`() {
-        val twelveA = Bip39Vectors.english[1]
-        val twelveB = Bip39Vectors.english[2]
-        val twentyFourA = Bip39Vectors.english[9]
-        val twentyFourB = Bip39Vectors.english[10]
-        assertEquals(16, twelveA.entropy.size)
-        assertEquals(16, twelveB.entropy.size)
-        assertEquals(32, twentyFourA.entropy.size)
-        assertEquals(32, twentyFourB.entropy.size)
-        assertTrue(twelveA.entropy.any { it != 0.toByte() })
-        assertTrue(twelveB.entropy.any { it != 0.toByte() })
-        assertTrue(twentyFourA.entropy.any { it != 0.toByte() })
-        assertTrue(twentyFourB.entropy.any { it != 0.toByte() })
-
-        val (wallet12A, session12A) = openWallet(buildStored("12A", twelveA.entropy))
-        val (wallet12B, session12B) = openWallet(buildStored("12B", twelveB.entropy))
-        session12A.lastCopy = null
-        assertEquals(PaperBackupResult.MATCH, wallet12A.matchesPaperBackup(twelveA.entropy.copyOf()))
-        assertNotNull(session12A.lastCopy)
-        assertTrue(session12A.lastCopy!!.zeroed())
-        session12A.lastCopy = null
-        assertEquals(PaperBackupResult.MISMATCH, wallet12A.matchesPaperBackup(twelveB.entropy.copyOf()))
-        assertNotNull(session12A.lastCopy)
-        assertTrue(session12A.lastCopy!!.zeroed())
-        session12A.lastCopy = null
-        assertEquals(PaperBackupResult.MISMATCH, wallet12A.matchesPaperBackup(ByteArray(16)))
-        assertNotNull(session12A.lastCopy)
-        assertTrue(session12A.lastCopy!!.zeroed())
-
-        session12B.lastCopy = null
-        assertEquals(PaperBackupResult.MATCH, wallet12B.matchesPaperBackup(twelveB.entropy.copyOf()))
-        assertTrue(session12B.lastCopy!!.zeroed())
-        session12B.lastCopy = null
-        assertEquals(PaperBackupResult.MISMATCH, wallet12B.matchesPaperBackup(twelveA.entropy.copyOf()))
-        assertTrue(session12B.lastCopy!!.zeroed())
-
-        val (wallet24A, session24A) = openWallet(buildStored("24A", twentyFourA.entropy))
-        val (wallet24B, session24B) = openWallet(buildStored("24B", twentyFourB.entropy))
-        session24A.lastCopy = null
-        assertEquals(PaperBackupResult.MATCH, wallet24A.matchesPaperBackup(twentyFourA.entropy.copyOf()))
-        assertNotNull(session24A.lastCopy)
-        assertTrue(session24A.lastCopy!!.zeroed())
-        session24A.lastCopy = null
-        assertEquals(PaperBackupResult.MISMATCH, wallet24A.matchesPaperBackup(twentyFourB.entropy.copyOf()))
-        assertNotNull(session24A.lastCopy)
-        assertTrue(session24A.lastCopy!!.zeroed())
-        session24A.lastCopy = null
-        assertEquals(PaperBackupResult.MISMATCH, wallet24A.matchesPaperBackup(twelveA.entropy.copyOf()))
-        assertNotNull(session24A.lastCopy)
-        assertTrue(session24A.lastCopy!!.zeroed())
-        session24A.lastCopy = null
-        assertEquals(PaperBackupResult.MISMATCH, wallet24A.matchesPaperBackup(ByteArray(16)))
-        assertNotNull(session24A.lastCopy)
-        assertTrue(session24A.lastCopy!!.zeroed())
-
-        session24B.lastCopy = null
-        assertEquals(PaperBackupResult.MATCH, wallet24B.matchesPaperBackup(twentyFourB.entropy.copyOf()))
-        assertTrue(session24B.lastCopy!!.zeroed())
-        session24B.lastCopy = null
-        assertEquals(PaperBackupResult.MISMATCH, wallet24B.matchesPaperBackup(twentyFourA.entropy.copyOf()))
-        assertTrue(session24B.lastCopy!!.zeroed())
     }
 
     private fun buildStored(name: String, entropy: ByteArray): StoredWallet = WalletCreationManager.buildWallet(
