@@ -6,11 +6,8 @@ import io.github.yojen7.permafrost.core.qr.ur.UrTypes
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 
 /**
- * How the export QR encodes the account's `wpkh` descriptor as a UR. Both carry the same key
- * ([AccountExport.hdKey]); they differ in the wrapping and in the registry's tag numbers.
- *
- * [DEFAULT] is the one place that chooses: changing that line is the whole switch. The plain-text
- * descriptor under the QR is the same whichever is chosen.
+ * How the export QR encodes the account's `wpkh` descriptor as a UR: the wrapping and the registry's
+ * tag numbers. The app writes one format.
  */
 enum class ExportFormat(
     /** The UR type, the word after `ur:`. */
@@ -21,16 +18,9 @@ enum class ExportFormat(
 ) {
     /**
      * `ur:crypto-output` (BCR-2020-010): the script as tags around the key, `404(303({…}))` for
-     * `wpkh`. Deprecated by its authors in favour of the next, and read by every Sparrow that reads
-     * URs.
+     * `wpkh`. Read by every Sparrow that reads URs.
      */
-    CRYPTO_OUTPUT(UrTypes.CRYPTO_OUTPUT, hdKeyTag = 303, keyPathTag = 304, coinInfoTag = 305),
-
-    /**
-     * `ur:output-descriptor` (BCR-2023-010): the descriptor as text with a placeholder, and the keys
-     * beside it under the newer tag numbers, `{1: "wpkh(@0)", 2: [40303({…})]}`.
-     */
-    OUTPUT_DESCRIPTOR(UrTypes.OUTPUT_DESCRIPTOR, hdKeyTag = 40303, keyPathTag = 40304, coinInfoTag = 40305);
+    CRYPTO_OUTPUT(UrTypes.CRYPTO_OUTPUT, hdKeyTag = 303, keyPathTag = 304, coinInfoTag = 305);
 
     companion object {
         /** The format the app exports. */
@@ -58,23 +48,16 @@ object AccountExport {
         testnet: Boolean,
     ): String = UrEncoder.single(format.urType, cbor(format, masterFingerprint, accountKey, testnet))
 
-    /** The UR's CBOR: the key ([hdKey]) under [format]'s tag, in [format]'s wrapping. */
+    /** The UR's CBOR: `wpkh` (tag 404) around the key ([hdKey]) under [format]'s tag. */
     fun cbor(
         format: ExportFormat,
         masterFingerprint: Long,
         accountKey: DeterministicWallet.ExtendedPublicKey,
         testnet: Boolean,
-    ): ByteArray {
-        val key = Cbor.tagged(format.hdKeyTag, hdKey(format, masterFingerprint, accountKey, testnet))
-        return when (format) {
-            ExportFormat.CRYPTO_OUTPUT -> Cbor.tagged(WPKH_TAG, key)
-            ExportFormat.OUTPUT_DESCRIPTOR -> Cbor.map(1L to Cbor.text("wpkh(@0)"), 2L to Cbor.array(key))
-        }
-    }
+    ): ByteArray = Cbor.tagged(WPKH_TAG, Cbor.tagged(format.hdKeyTag, hdKey(format, masterFingerprint, accountKey, testnet)))
 
     /**
-     * The account key as the map of an hdkey (BCR-2020-007), the same in both formats but for the
-     * tag numbers of the two maps inside it:
+     * The account key as the map of an hdkey (BCR-2020-007):
      * - 3, the 33-byte public key, and 4, the chain code;
      * - 5, use-info: `{1: 0, 2: network}`, Bitcoin on mainnet (0) or testnet (1);
      * - 6, origin: the path from the master key as index, hardened pairs, the master fingerprint

@@ -10,6 +10,7 @@ import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen

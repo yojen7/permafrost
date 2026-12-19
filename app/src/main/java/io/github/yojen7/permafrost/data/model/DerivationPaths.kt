@@ -15,13 +15,6 @@ object DerivationPaths {
     private const val COIN_TYPE_MAINNET = 0
     private const val COIN_TYPE_TESTNET = 1
 
-    // BIP84 - Native SegWit (bc1q...), account 0
-    const val NATIVE_SEGWIT = "m/84'/0'/0'"
-
-    // BIP84 - Native SegWit (tb1q...), account 0
-    const val NATIVE_SEGWIT_TESTNET = "m/84'/1'/0'"
-
-    /** Build the Native SegWit path of [account], on testnet or mainnet. */
     fun nativeSegwit(account: Int = 0, testnet: Boolean = false): String {
         require(account >= 0) { "Account number must not be negative" }
         val coinType = if (testnet) COIN_TYPE_TESTNET else COIN_TYPE_MAINNET
@@ -37,13 +30,10 @@ object DerivationPaths {
         return match.groupValues[1].toInt() to account
     }
 
-    /** Extract account number from path, e.g. "m/84'/0'/5'" → 5 */
     fun getAccountNumber(path: String): Int = parse(path).second
 
-    /** Check if a derivation path is for testnet (coin_type = 1') */
     fun isTestnet(path: String): Boolean = parse(path).first == COIN_TYPE_TESTNET
 
-    /** Build path with specific account number, preserving the coin type from base path */
     fun withAccountNumber(basePath: String, account: Int): String = nativeSegwit(account, isTestnet(basePath))
 
     /** The account-0 path on [testnet] or mainnet, for the import wizard's testnet toggle. */
@@ -55,6 +45,5 @@ object DerivationPaths {
         return ScriptType.P2WPKH
     }
 
-    /** `m/84'/<0 or 1>'/<account>'`. */
     private val ACCOUNT_PATH = Regex("""m/$PURPOSE'/([01])'/(\d{1,10})'""")
 }

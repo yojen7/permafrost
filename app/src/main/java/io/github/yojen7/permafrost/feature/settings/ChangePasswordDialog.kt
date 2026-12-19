@@ -1,8 +1,6 @@
 package io.github.yojen7.permafrost.feature.settings
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -18,12 +16,13 @@ import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.feature.auth.MIN_PASSWORD_LENGTH
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.feature.auth.onDone
 
-/** The three fields of Change password. */
 internal enum class PasswordField { CURRENT, NEW, AGAIN }
 
 /**
@@ -83,14 +82,11 @@ internal fun changePasswordError(result: ChangeResult): ChangePasswordError? {
 }
 
 /**
- * Changes the password that opens the vault now open, whichever vault that is: the current
- * password, the new one, and the new one again, each with the reveal control (a new password
- * mistyped twice the same way could never be typed again).
+ * Changes the password that opens the vault now open, whichever vault that is. Each field has the
+ * reveal control: a new password mistyped twice the same way could never be typed again.
  *
- * "Change" first checks the new password here ([newPasswordError]); then [change] checks the
- * current one and asks for the device's screen lock. While it runs the ring shows in place of the
- * fields and the dialog can't be closed. A refusal is said under the fields, which keep what was
- * typed, and goes when a field it is about changes; success closes the dialog and says so.
+ * "Change" checks the new password here, then [change] checks the current one and asks for the
+ * screen lock; meanwhile the dialog can't be closed. A refusal keeps what was typed.
  *
  * The passwords stay in the three fields. "Change" copies them out as CharArrays, compares the
  * two new ones as such, and hands the current and the new one to [change], which zeroes them; the
@@ -117,8 +113,7 @@ class ChangePasswordDialog(
     private var error: ChangePasswordError? = null
         set(value) {
             field = value
-            errorView.text = value?.message
-            errorView.visibility = if (value == null) View.GONE else View.VISIBLE
+            errorView.showMessage(value?.message)
         }
     private var busy = false
 
@@ -135,13 +130,7 @@ class ChangePasswordDialog(
         window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         for ((which, field) in fields) {
             field.revealable = true
-            field.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable) {
-                    if (error?.about?.contains(which) == true) error = null
-                }
-            })
+            field.afterTextChanged { if (error?.about?.contains(which) == true) error = null }
         }
         fields.getValue(PasswordField.AGAIN).onDone(::submit)
         fields.getValue(PasswordField.CURRENT).requestFocus()

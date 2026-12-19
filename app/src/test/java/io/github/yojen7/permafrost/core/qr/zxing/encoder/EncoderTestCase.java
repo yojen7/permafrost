@@ -1,21 +1,7 @@
-/*
- * Copyright 2008 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2008 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests and
-// moved into Permafrost's package with it; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 
@@ -30,11 +16,8 @@ import org.junit.Test;
  * @author satorux@google.com (Satoru Takabayashi) - creator
  * @author mysen@google.com (Chris Mysen) - ported from C++
  *
- * Changed for Permafrost (yojen7, 2026): the encoder has no hints any more (no version, mask,
- * GS1, character set or compact mode) and no Kanji mode; their tests and the minimal-encoder
- * tests are gone, and byte mode is always UTF-8 with its ECI (testSimpleUTF8ECI). It returns
- * the modules only, so the encodings are compared by their matrices; the version and mask
- * they show are part of the matrix.
+ * Changed for Permafrost (yojen7, 2026): no hint, Kanji or minimal-encoder tests; byte mode is
+ * always UTF-8 with its ECI (testSimpleUTF8ECI); encodings are compared by their matrices.
  */
 public final class EncoderTestCase extends Assert {
 
@@ -69,10 +52,9 @@ public final class EncoderTestCase extends Assert {
 
   @Test
   public void testChooseMode() {
-    // Numeric mode.
-    assertSame(Mode.NUMERIC, Encoder.chooseMode("0"));
-    assertSame(Mode.NUMERIC, Encoder.chooseMode("0123456789"));
-    // Alphanumeric mode.
+    // Alphanumeric mode, for digits alone too: the encoder has no numeric mode.
+    assertSame(Mode.ALPHANUMERIC, Encoder.chooseMode("0"));
+    assertSame(Mode.ALPHANUMERIC, Encoder.chooseMode("0123456789"));
     assertSame(Mode.ALPHANUMERIC, Encoder.chooseMode("A"));
     assertSame(Mode.ALPHANUMERIC,
                Encoder.chooseMode("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"));
@@ -169,21 +151,15 @@ public final class EncoderTestCase extends Assert {
 
   @Test
   public void testAppendBytes() {
-    // Should use appendNumericBytes.
-    // 1 = 01 = 0001 in 4 bits.
-    BitArray bits = new BitArray();
-    Encoder.appendBytes("1", Mode.NUMERIC, bits);
-    assertEquals(" ...X" , bits.toString());
     // Should use appendAlphanumericBytes.
     // A = 10 = 0xa = 001010 in 6 bits
-    bits = new BitArray();
+    BitArray bits = new BitArray();
     Encoder.appendBytes("A", Mode.ALPHANUMERIC, bits);
     assertEquals(" ..X.X." , bits.toString());
     // Lower letters such as 'a' cannot be encoded in MODE_ALPHANUMERIC.
     try {
       Encoder.appendBytes("a", Mode.ALPHANUMERIC, bits);
     } catch (IllegalArgumentException we) {
-      // good
     }
     // Should use append8BitBytes.
     // 0x61, 0x62, 0x63
@@ -203,61 +179,24 @@ public final class EncoderTestCase extends Assert {
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
-    v.appendBits(0, 3);  // Append 000
+    v.appendBits(0, 3);
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
-    v.appendBits(0, 5);  // Append 00000
+    v.appendBits(0, 5);
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
-    v.appendBits(0, 8);  // Append 00000000
+    v.appendBits(0, 8);
     Encoder.terminateBits(1, v);
     assertEquals(" ........", v.toString());
     v = new BitArray();
     Encoder.terminateBits(2, v);
     assertEquals(" ........ XXX.XX..", v.toString());
     v = new BitArray();
-    v.appendBits(0, 1);  // Append 0
+    v.appendBits(0, 1);
     Encoder.terminateBits(3, v);
     assertEquals(" ........ XXX.XX.. ...X...X", v.toString());
-  }
-
-  @Test
-  public void testGetNumDataBytesAndNumECBytesForBlockID() {
-    int[] numDataBytes = new int[1];
-    int[] numEcBytes = new int[1];
-    // Version 1-H.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(26, 9, 1, 0, numDataBytes, numEcBytes);
-    assertEquals(9, numDataBytes[0]);
-    assertEquals(17, numEcBytes[0]);
-
-    // Version 3-H.  2 blocks.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(70, 26, 2, 0, numDataBytes, numEcBytes);
-    assertEquals(13, numDataBytes[0]);
-    assertEquals(22, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(70, 26, 2, 1, numDataBytes, numEcBytes);
-    assertEquals(13, numDataBytes[0]);
-    assertEquals(22, numEcBytes[0]);
-
-    // Version 7-H. (4 + 1) blocks.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(196, 66, 5, 0, numDataBytes, numEcBytes);
-    assertEquals(13, numDataBytes[0]);
-    assertEquals(26, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(196, 66, 5, 4, numDataBytes, numEcBytes);
-    assertEquals(14, numDataBytes[0]);
-    assertEquals(26, numEcBytes[0]);
-
-    // Version 40-H. (20 + 61) blocks.
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(3706, 1276, 81, 0, numDataBytes, numEcBytes);
-    assertEquals(15, numDataBytes[0]);
-    assertEquals(30, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(3706, 1276, 81, 20, numDataBytes, numEcBytes);
-    assertEquals(16, numDataBytes[0]);
-    assertEquals(30, numEcBytes[0]);
-    Encoder.getNumDataBytesAndNumECBytesForBlockID(3706, 1276, 81, 80, numDataBytes, numEcBytes);
-    assertEquals(16, numDataBytes[0]);
-    assertEquals(30, numEcBytes[0]);
   }
 
   @Test
@@ -267,7 +206,9 @@ public final class EncoderTestCase extends Assert {
     for (byte dataByte: dataBytes) {
       in.appendBits(dataByte, 8);
     }
-    BitArray out = Encoder.interleaveWithECBytes(in, 26, 9, 1);
+    // Version 1-H: one block of 9 data bytes
+    BitArray out = Encoder.interleaveWithECBytes(in, 26,
+        Version.getVersionForNumber(1).getECBlocksForLevel(ErrorCorrectionLevel.H));
     byte[] expected = bytes(
         // Data bytes.
         32, 65, 205, 69, 41, 220, 46, 128, 236,
@@ -296,7 +237,9 @@ public final class EncoderTestCase extends Assert {
       in.appendBits(dataByte, 8);
     }
 
-    out = Encoder.interleaveWithECBytes(in, 134, 62, 4);
+    // Version 5-Q: two blocks of 15 data bytes, then two of 16
+    out = Encoder.interleaveWithECBytes(in, 134,
+        Version.getVersionForNumber(5).getECBlocksForLevel(ErrorCorrectionLevel.Q));
     expected = bytes(
         // Data bytes.
         67, 230, 54, 55, 70, 247, 70, 71, 22, 7, 86, 87, 38, 23, 102, 103, 54, 39,
@@ -331,30 +274,6 @@ public final class EncoderTestCase extends Assert {
   }
 
   @Test
-  public void testAppendNumericBytes() {
-    // 1 = 01 = 0001 in 4 bits.
-    BitArray bits = new BitArray();
-    Encoder.appendNumericBytes("1", bits);
-    assertEquals(" ...X" , bits.toString());
-    // 12 = 0xc = 0001100 in 7 bits.
-    bits = new BitArray();
-    Encoder.appendNumericBytes("12", bits);
-    assertEquals(" ...XX.." , bits.toString());
-    // 123 = 0x7b = 0001111011 in 10 bits.
-    bits = new BitArray();
-    Encoder.appendNumericBytes("123", bits);
-    assertEquals(" ...XXXX. XX" , bits.toString());
-    // 1234 = "123" + "4" = 0001111011 + 0100
-    bits = new BitArray();
-    Encoder.appendNumericBytes("1234", bits);
-    assertEquals(" ...XXXX. XX.X.." , bits.toString());
-    // Empty.
-    bits = new BitArray();
-    Encoder.appendNumericBytes("", bits);
-    assertEquals("" , bits.toString());
-  }
-
-  @Test
   public void testAppendAlphanumericBytes() {
     // A = 10 = 0xa = 001010 in 6 bits
     BitArray bits = new BitArray();
@@ -376,7 +295,6 @@ public final class EncoderTestCase extends Assert {
     try {
       Encoder.appendAlphanumericBytes("abc", new BitArray());
     } catch (IllegalArgumentException we) {
-      // good
     }
   }
 
@@ -424,43 +342,6 @@ public final class EncoderTestCase extends Assert {
     for (int x = 0; x < expected.length; x++) {
       assertEquals(expected[x], ecBytes[x] & 0xFF);
     }
-  }
-
-  @Test
-  public void testBugInBitVectorNumBytes() {
-    // There was a bug in BitVector.sizeInBytes() that caused it to return a
-    // smaller-by-one value (ex. 1465 instead of 1466) if the number of bits
-    // in the vector is not 8-bit aligned.  In QRCodeEncoder::InitQRCode(),
-    // BitVector::sizeInBytes() is used for finding the smallest QR Code
-    // version that can fit the given data.  Hence there were corner cases
-    // where we chose a wrong QR Code version that cannot fit the given
-    // data.  Note that the issue did not occur with MODE_8BIT_BYTE, as the
-    // bits in the bit vector are always 8-bit aligned.
-    //
-    // Before the bug was fixed, the following test didn't pass, because:
-    //
-    // - MODE_NUMERIC is chosen as all bytes in the data are '0'
-    // - The 3518-byte numeric data needs 1466 bytes
-    //   - 3518 / 3 * 10 + 7 = 11727 bits = 1465.875 bytes
-    //   - 3 numeric bytes are encoded in 10 bits, hence the first
-    //     3516 bytes are encoded in 3516 / 3 * 10 = 11720 bits.
-    //   - 2 numeric bytes can be encoded in 7 bits, hence the last
-    //     2 bytes are encoded in 7 bits.
-    // - The version 27 QR Code with the EC level L has 1468 bytes for data.
-    //   - 1828 - 360 = 1468
-    // - In InitQRCode(), 3 bytes are reserved for a header.  Hence 1465 bytes
-    //   (1468 -3) are left for data.
-    // - Because of the bug in BitVector::sizeInBytes(), InitQRCode() determines
-    //   the given data can fit in 1465 bytes, despite it needs 1466 bytes.
-    // - Hence QRCodeEncoder.encode() failed and returned false.
-    //   - To be precise, it needs 11727 + 4 (getMode info) + 14 (length info) =
-    //     11745 bits = 1468.125 bytes are needed (i.e. cannot fit in 1468
-    //     bytes).
-    StringBuilder builder = new StringBuilder(3518);
-    for (int x = 0; x < 3518; x++) {
-      builder.append('0');
-    }
-    Encoder.encode(builder.toString(), ErrorCorrectionLevel.L);
   }
 
 }

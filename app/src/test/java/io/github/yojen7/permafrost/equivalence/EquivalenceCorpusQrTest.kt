@@ -5,12 +5,12 @@ import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.core.qr.Luminance
 import io.github.yojen7.permafrost.core.qr.PSBTQREncoder
 import io.github.yojen7.permafrost.core.qr.QRDensity
-import io.github.yojen7.permafrost.core.qr.QRCodeGenerator
 import io.github.yojen7.permafrost.core.qr.QrTestImages
 import io.github.yojen7.permafrost.core.qr.ur.FragmentChooser
 import io.github.yojen7.permafrost.core.qr.ur.UrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
+import io.github.yojen7.permafrost.core.qr.zxing.decoder.decodePlain
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.ExportFormat
@@ -34,10 +34,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * Stage 0 (R-001) QR equivalence corpus: exact UR strings for current low-R KAT signed PSBTs and
- * account exports, QR module matrices, 768x768 rendered drawings, round-trip fountain assembly,
- * FragmentChooser index sequences (R-025), scan invalidation (R-023), and ZXing black-box decoded
- * image identities across all 6 image sets.
+ * The QR equivalence corpus: exact UR strings for the low-R KAT signed PSBTs and account exports,
+ * QR module matrices, 768x768 drawings, round-trip fountain assembly, FragmentChooser index
+ * sequences, scan invalidation, and the ZXing black-box images each decodes, across all 6 sets.
  */
 class EquivalenceCorpusQrTest {
 
@@ -62,7 +61,7 @@ class EquivalenceCorpusQrTest {
 
     private fun encodeAndMeasure(content: String): String {
         val modules = QrEncoder.encode(content, ErrorCorrectionLevel.M)
-        val drawn = QRCodeGenerator.draw(content, RENDER_SIZE)
+        val drawn = QrTestImages.draw(content, RENDER_SIZE)
         val drawnImage = Luminance(ByteArray(drawn.size) { if (drawn[it]) 0 else 0xFF.toByte() }, RENDER_SIZE, RENDER_SIZE)
         val cleanStatus = decodeStatus(QrTestImages.picture(modules), content)
         val drawnStatus = decodeStatus(drawnImage, content)
@@ -153,7 +152,7 @@ class EquivalenceCorpusQrTest {
             }
         }
 
-        // 5. Fountain FragmentChooser exact fragment index sequences (locks R-025 Fenwick rewrite)
+        // 5. Fountain FragmentChooser exact fragment index sequences
         val seqLens = listOf(2, 3, 5, 7, 13, 31, 64, 128)
         val checksums = listOf(0L, 0x1234_5678L, 0xDEAD_BEEFL, 0xFFFF_FFFFL)
         for (seqLen in seqLens) {
@@ -185,7 +184,7 @@ class EquivalenceCorpusQrTest {
                 for ((path, expected) in asciiImages) {
                     val name = QrTestImages.baseName(path)
                     val lum = QrTestImages.luminance(QrTestImages.rotate(QrTestImages.read(path), rotation))
-                    val p = QrDecoder.decodePlain(lum.bytes, lum.width, lum.height)
+                    val p = decodePlain(lum.bytes, lum.width, lum.height)
                     if (p == expected) plainOk += name else if (p != null) misreads += "plain:$name"
                     val s = QrDecoder.decode(lum.bytes, lum.width, lum.height)
                     if (s == expected) scannerOk += name else if (s != null) misreads += "scanner:$name"
@@ -201,7 +200,7 @@ class EquivalenceCorpusQrTest {
             }
         }
 
-        // 7. ScanSession progress, stray-frame ignore, invalidation & clearStale behaviour (locks R-023)
+        // 7. ScanSession progress, stray-frame ignore, invalidation & clearStale behaviour
         val kat06LowFrames = PSBTQREncoder.urFrames(b64Decode(KatKit.case("kat-06").signedPsbt!!), QRDensity.LOW)
         val s1 = ScanSession()
         val u0 = s1.receive(kat06LowFrames[0]) as ScanSession.Update.Progress

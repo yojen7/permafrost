@@ -1,12 +1,15 @@
 package io.github.yojen7.permafrost.core.ui.views
 
 import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -168,4 +171,17 @@ class SegmentedControl @JvmOverloads constructor(context: Context, attrs: Attrib
         }
         selectedIndex = selectedIndex.coerceIn(0, maxOf(labels.size - 1, 0))
     }
+}
+
+/** Calls [changed] after every change to the text, with the text as it now is. */
+internal fun EditText.afterTextChanged(changed: (Editable) -> Unit) = addTextChangedListener(object : TextWatcher {
+    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+    override fun afterTextChanged(s: Editable) = changed(s)
+})
+
+/** Shows [message] in this view, or hides the view when there is none. */
+internal fun TextView.showMessage(message: CharSequence?) {
+    text = message
+    visibility = if (message.isNullOrEmpty()) View.GONE else View.VISIBLE
 }

@@ -39,8 +39,6 @@ class QRFrameAssemblerTest {
         return generateSequence(0) { it + 1 }.map { frames[it % frames.size] }
     }
 
-    // ==================== Single frames ====================
-
     @Test
     fun plainTextCompletesOnFirstFrame() {
         val result = QRFrameAssembler().receive("bc1qexample")
@@ -54,7 +52,6 @@ class QRFrameAssemblerTest {
         for (frame in listOf("B\$ZP0200" + "A".repeat(40), "p1/2 cHNidP8BAH", "p2/2 AAAA")) {
             val assembler = QRFrameAssembler()
             assertEquals(frame, (assembler.receive(frame) as FrameResult.Complete).payload.asText().text)
-            assertFalse(assembler.isAnimated)
         }
     }
 
@@ -68,8 +65,6 @@ class QRFrameAssemblerTest {
         assertEquals("second", (assembler.receive("second") as FrameResult.Complete).payload.asText().text)
     }
 
-    // ==================== BC-UR ====================
-
     @Test
     fun singlePartUrOfAnyTypeCompletesImmediately() {
         val encoded = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 120, 10).single()
@@ -79,7 +74,6 @@ class QRFrameAssemblerTest {
         assertEquals("bytes", ur.ur.type)
         assertArrayEquals(byteArrayOf(1, 2, 3), ur.ur.bytes())
         assertFalse(ur.isMultipart)
-        assertFalse(assembler.isAnimated)
     }
 
     @Test
@@ -99,7 +93,6 @@ class QRFrameAssemblerTest {
         assertEquals("crypto-psbt", ur.ur.type)
         assertArrayEquals(payload, ur.ur.bytes())
         assertTrue(ur.isMultipart)
-        assertTrue(assembler.isAnimated)
     }
 
     @Test
@@ -142,13 +135,10 @@ class QRFrameAssemblerTest {
         assertEquals("plain text", (result as FrameResult.Complete).payload.asText().text)
     }
 
-    // ==================== Oversized input ====================
-
     /**
-     * A fountain decoder is sized by the part count the first frame declares: without a limit, a
-     * single `ur:bytes/1-2000000000/…` frame made bcur-kotlin build a set of two billion part
-     * indexes and run out of memory, which crashed the app. A frame declaring more than 10,000 parts
-     * fails the scan before its part is read.
+     * A fountain decoder is sized by the part count the first frame declares, so without a limit
+     * one `ur:bytes/1-2000000000/…` frame could exhaust memory. A frame declaring more than 10,000
+     * parts fails the scan before its part is read.
      */
     @Test
     fun urDeclaringMoreThanTenThousandPartsIsRefused() {

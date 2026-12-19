@@ -1,21 +1,7 @@
-/*
- * Copyright 2007 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2007 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -57,9 +43,7 @@ final class ReedSolomonDecoder {
    * codewords. Really, this means it uses Reed-Solomon to detect and correct errors, in-place,
    * in the input.</p>
    *
-   * @param received data and error-correction codewords
    * @param twoS number of error-correction codewords available
-   * @throws ReaderException if decoding fails for any reason
    */
   public void decode(int[] received, int twoS) throws ReaderException {
     decodeWithECCount(received, twoS);
@@ -70,17 +54,14 @@ final class ReedSolomonDecoder {
    * codewords. Really, this means it uses Reed-Solomon to detect and correct errors, in-place,
    * in the input.</p>
    *
-   * @param received data and error-correction codewords
    * @param twoS number of error-correction codewords available
-   * @return the number of errors corrected
-   * @throws ReaderException if decoding fails for any reason
    */
   public int decodeWithECCount(int[] received, int twoS) throws ReaderException {
     GenericGFPoly poly = new GenericGFPoly(field, received);
     int[] syndromeCoefficients = new int[twoS];
     boolean noError = true;
     for (int i = 0; i < twoS; i++) {
-      int eval = poly.evaluateAt(field.exp(i + field.getGeneratorBase()));
+      int eval = poly.evaluateAt(field.exp(i));
       syndromeCoefficients[syndromeCoefficients.length - 1 - i] = eval;
       if (eval != 0) {
         noError = false;
@@ -108,7 +89,6 @@ final class ReedSolomonDecoder {
 
   private GenericGFPoly[] runEuclideanAlgorithm(GenericGFPoly a, GenericGFPoly b, int R)
       throws ReaderException {
-    // Assume a's degree is >= b's
     if (a.getDegree() < b.getDegree()) {
       GenericGFPoly temp = a;
       a = b;
@@ -120,16 +100,13 @@ final class ReedSolomonDecoder {
     GenericGFPoly tLast = field.getZero();
     GenericGFPoly t = field.getOne();
 
-    // Run Euclidean algorithm until r's degree is less than R/2
     while (2 * r.getDegree() >= R) {
       GenericGFPoly rLastLast = rLast;
       GenericGFPoly tLastLast = tLast;
       rLast = r;
       tLast = t;
 
-      // Divide rLastLast by rLast, with quotient in q and remainder in r
       if (rLast.isZero()) {
-        // Oops, Euclidean algorithm already terminated?
         throw ReaderException.INSTANCE;
       }
       r = rLastLast;
@@ -165,7 +142,7 @@ final class ReedSolomonDecoder {
   private int[] findErrorLocations(GenericGFPoly errorLocator) throws ReaderException {
     // This is a direct application of Chien's search
     int numErrors = errorLocator.getDegree();
-    if (numErrors == 1) { // shortcut
+    if (numErrors == 1) {
       return new int[] { errorLocator.getCoefficient(1) };
     }
     int[] result = new int[numErrors];
@@ -191,10 +168,8 @@ final class ReedSolomonDecoder {
       int denominator = 1;
       for (int j = 0; j < s; j++) {
         if (i != j) {
-          //denominator = field.multiply(denominator,
-          //    GenericGF.addOrSubtract(1, field.multiply(errorLocations[j], xiInverse)));
-          // Above should work but fails on some Apple and Linux JDKs due to a Hotspot bug.
-          // Below is a funny-looking workaround from Steven Parkes
+          // The shorter multiply(denominator, 1 + ...) form fails on some JDKs due to a Hotspot bug;
+          // this workaround is from Steven Parkes.
           int term = field.multiply(errorLocations[j], xiInverse);
           int termPlus1 = (term & 0x1) == 0 ? term | 1 : term & ~1;
           denominator = field.multiply(denominator, termPlus1);
@@ -202,9 +177,6 @@ final class ReedSolomonDecoder {
       }
       result[i] = field.multiply(errorEvaluator.evaluateAt(xiInverse),
           field.inverse(denominator));
-      if (field.getGeneratorBase() != 0) {
-        result[i] = field.multiply(result[i], xiInverse);
-      }
     }
     return result;
   }

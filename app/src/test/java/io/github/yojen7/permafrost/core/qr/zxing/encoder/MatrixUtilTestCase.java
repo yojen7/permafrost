@@ -1,24 +1,11 @@
-/*
- * Copyright 2008 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2008 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, moved into Permafrost's package with
-// the code it tests; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 
+import io.github.yojen7.permafrost.core.qr.zxing.common.BchCode;
 import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel;
 import io.github.yojen7.permafrost.core.qr.zxing.common.Version;
 import org.junit.Assert;
@@ -262,32 +249,24 @@ public final class MatrixUtilTestCase extends Assert {
   }
 
   @Test
-  public void testFindMSBSet() {
-    assertEquals(0, MatrixUtil.findMSBSet(0));
-    assertEquals(1, MatrixUtil.findMSBSet(1));
-    assertEquals(8, MatrixUtil.findMSBSet(0x80));
-    assertEquals(32, MatrixUtil.findMSBSet(0x80000000));
-  }
-
-  @Test
   public void testCalculateBCHCode() {
     // Encoding of type information.
     // From Appendix C in JISX0510:2004 (p 65)
-    assertEquals(0xdc, MatrixUtil.calculateBCHCode(5, 0x537));
+    assertEquals(0xdc, BchCode.calculateBCHCode(5, 0x537));
     // From http://www.swetake.com/qr/qr6.html
-    assertEquals(0x1c2, MatrixUtil.calculateBCHCode(0x13, 0x537));
+    assertEquals(0x1c2, BchCode.calculateBCHCode(0x13, 0x537));
     // From http://www.swetake.com/qr/qr11.html
-    assertEquals(0x214, MatrixUtil.calculateBCHCode(0x1b, 0x537));
+    assertEquals(0x214, BchCode.calculateBCHCode(0x1b, 0x537));
 
     // Encoding of version information.
     // From Appendix D in JISX0510:2004 (p 68)
-    assertEquals(0xc94, MatrixUtil.calculateBCHCode(7, 0x1f25));
-    assertEquals(0x5bc, MatrixUtil.calculateBCHCode(8, 0x1f25));
-    assertEquals(0xa99, MatrixUtil.calculateBCHCode(9, 0x1f25));
-    assertEquals(0x4d3, MatrixUtil.calculateBCHCode(10, 0x1f25));
-    assertEquals(0x9a6, MatrixUtil.calculateBCHCode(20, 0x1f25));
-    assertEquals(0xd75, MatrixUtil.calculateBCHCode(30, 0x1f25));
-    assertEquals(0xc69, MatrixUtil.calculateBCHCode(40, 0x1f25));
+    assertEquals(0xc94, BchCode.calculateBCHCode(7, 0x1f25));
+    assertEquals(0x5bc, BchCode.calculateBCHCode(8, 0x1f25));
+    assertEquals(0xa99, BchCode.calculateBCHCode(9, 0x1f25));
+    assertEquals(0x4d3, BchCode.calculateBCHCode(10, 0x1f25));
+    assertEquals(0x9a6, BchCode.calculateBCHCode(20, 0x1f25));
+    assertEquals(0xd75, BchCode.calculateBCHCode(30, 0x1f25));
+    assertEquals(0xc69, BchCode.calculateBCHCode(40, 0x1f25));
   }
 
   // We don't test a lot of cases in this function since we've already

@@ -1,21 +1,7 @@
-/*
- * Copyright 2013 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2013 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed with the code it tests and
-// moved into Permafrost's package with it; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -94,11 +80,9 @@ public final class ReedSolomonTestCase extends Assert {
     Random random = getPseudoRandom();
     int iterations = field.getSize() > 256 ? 1 : DECODER_RANDOM_TEST_ITERATIONS;
     for (int i = 0; i < iterations; i++) {
-      // generate random data
       for (int k = 0; k < dataSize; k++) {
         dataWords[k] = random.nextInt(field.getSize());
       }
-      // generate ECC words
       System.arraycopy(dataWords, 0, message, 0, dataWords.length);
       encoder.encode(message, ecWords.length);
       System.arraycopy(message, dataSize, ecWords, 0, ecSize);
@@ -146,7 +130,6 @@ public final class ReedSolomonTestCase extends Assert {
           assertTrue("Decode in " + field + " (" + dataWords.length + ',' + ecWords.length + ") failed at " +
                          i + " errors: " + e,
                      i > maxErrors);
-          // else stop
           break;
         }
         if (i < maxErrors) {

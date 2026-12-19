@@ -3,9 +3,9 @@ package io.github.yojen7.permafrost.core.qr.zxing.encoder
 import io.github.yojen7.permafrost.core.qr.zxing.common.ErrorCorrectionLevel
 
 /**
- * Encodes text as a QR code with ZXing's encoder (see NOTICE): one segment in the smallest of
- * the numeric, alphanumeric and byte modes that holds the text, byte mode as UTF-8 announced by
- * an ECI, the smallest version that fits, and the mask with the lowest penalty.
+ * Encodes text as a QR code with ZXing's encoder (see NOTICE): one segment, in alphanumeric
+ * mode if that holds the text and else in byte mode, as UTF-8 announced by an ECI; the smallest
+ * version that fits, and the mask with the lowest penalty.
  */
 object QrEncoder {
 

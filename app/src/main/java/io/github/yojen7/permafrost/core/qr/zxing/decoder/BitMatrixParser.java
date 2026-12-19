@@ -1,21 +1,7 @@
-/*
- * Copyright 2007 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2007 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -33,7 +19,6 @@ final class BitMatrixParser {
   private boolean mirror;
 
   /**
-   * @param bitMatrix {@link BitMatrix} to parse
    * @throws ReaderException if dimension is not >= 21 and 1 mod 4
    */
   BitMatrixParser(BitMatrix bitMatrix) throws ReaderException {
@@ -47,7 +32,6 @@ final class BitMatrixParser {
   /**
    * <p>Reads format information from one of its two locations within the QR Code.</p>
    *
-   * @return {@link FormatInformation} encapsulating the QR Code's format info
    * @throws ReaderException if both format information locations cannot be parsed as
    * the valid encoding of format information
    */
@@ -57,7 +41,6 @@ final class BitMatrixParser {
       return parsedFormatInfo;
     }
 
-    // Read top-left format info bits
     int formatInfoBits1 = 0;
     for (int i = 0; i < 6; i++) {
       formatInfoBits1 = copyBit(i, 8, formatInfoBits1);
@@ -71,7 +54,6 @@ final class BitMatrixParser {
       formatInfoBits1 = copyBit(8, j, formatInfoBits1);
     }
 
-    // Read the top-right/bottom-left pattern too
     int dimension = bitMatrix.getHeight();
     int formatInfoBits2 = 0;
     int jMin = dimension - 7;
@@ -92,7 +74,6 @@ final class BitMatrixParser {
   /**
    * <p>Reads version information from one of its two locations within the QR Code.</p>
    *
-   * @return {@link Version} encapsulating the QR Code's version
    * @throws ReaderException if both version information locations cannot be parsed as
    * the valid encoding of version information
    */
@@ -150,7 +131,6 @@ final class BitMatrixParser {
    * correct order in order to reconstruct the codewords bytes contained within the
    * QR Code.</p>
    *
-   * @return bytes encoded within the QR Code
    * @throws ReaderException if the exact number of bytes expected is not read
    */
   byte[] readCodewords() throws ReaderException {
@@ -182,15 +162,12 @@ final class BitMatrixParser {
       for (int count = 0; count < dimension; count++) {
         int i = readingUp ? dimension - 1 - count : count;
         for (int col = 0; col < 2; col++) {
-          // Ignore bits covered by the function pattern
           if (!functionPattern.get(j - col, i)) {
-            // Read a bit
             bitsRead++;
             currentByte <<= 1;
             if (bitMatrix.get(j - col, i)) {
               currentByte |= 1;
             }
-            // If we've made a whole byte, save it off
             if (bitsRead == 8) {
               result[resultOffset++] = (byte) currentByte;
               bitsRead = 0;
@@ -199,7 +176,7 @@ final class BitMatrixParser {
           }
         }
       }
-      readingUp ^= true; // readingUp = !readingUp; // switch directions
+      readingUp ^= true;
     }
     if (resultOffset != version.getTotalCodewords()) {
       throw ReaderException.INSTANCE;
@@ -224,8 +201,6 @@ final class BitMatrixParser {
    * This flag has effect only on the {@link #readFormatInformation()} and the
    * {@link #readVersion()}. Before proceeding with {@link #readCodewords()} the
    * {@link #mirror()} method should be called.
-   *
-   * @param mirror Whether to read version and format information mirrored.
    */
   void setMirror(boolean mirror) {
     parsedVersion = null;

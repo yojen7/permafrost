@@ -1,21 +1,7 @@
-/*
- * Copyright 2008 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2008 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 
@@ -61,7 +47,6 @@ final class Encoder {
 
   /**
    * @param content text to encode; in byte mode, as UTF-8
-   * @param ecLevel error correction level to use
    * @return the QR code's modules: 1 is dark, 0 light
    * @throws IllegalArgumentException if encoding can't succeed, because of for example invalid content
    *   or configuration
@@ -72,16 +57,12 @@ final class Encoder {
     // multiple modes / segments even if that were more efficient.
     Mode mode = chooseMode(content);
 
-    // This will store the header information, like mode and
-    // length, as well as "header" segments like an ECI segment.
     BitArray headerBits = new BitArray();
 
-    // Append ECI segment if applicable
     if (mode == Mode.BYTE) {
       appendECI(UTF8_ECI, headerBits);
     }
 
-    // (With ECI in place,) Write the mode marker
     appendModeInfo(mode, headerBits);
 
     // Collect data within the main segment, separately, to count its size if needed. Don't add it to
@@ -93,30 +74,21 @@ final class Encoder {
 
     BitArray headerAndDataBits = new BitArray();
     headerAndDataBits.appendBitArray(headerBits);
-    // Find "length" of main segment and write it
     int numLetters = mode == Mode.BYTE ? dataBits.getSizeInBytes() : content.length();
     appendLengthInfo(numLetters, version, mode, headerAndDataBits);
-    // Put data together into the overall payload
     headerAndDataBits.appendBitArray(dataBits);
 
     Version.ECBlocks ecBlocks = version.getECBlocksForLevel(ecLevel);
     int numDataBytes = version.getTotalCodewords() - ecBlocks.getTotalECCodewords();
 
-    // Terminate the bits properly.
     terminateBits(numDataBytes, headerAndDataBits);
 
-    // Interleave data bits with error correction code.
-    BitArray finalBits = interleaveWithECBytes(headerAndDataBits,
-                                               version.getTotalCodewords(),
-                                               numDataBytes,
-                                               ecBlocks.getNumBlocks());
+    BitArray finalBits = interleaveWithECBytes(headerAndDataBits, version.getTotalCodewords(), ecBlocks);
 
-    //  Choose the mask pattern.
     int dimension = version.getDimensionForVersion();
     ByteMatrix matrix = new ByteMatrix(dimension, dimension);
     int maskPattern = chooseMaskPattern(finalBits, ecLevel, version, matrix);
 
-    // Build the matrix.
     MatrixUtil.buildMatrix(finalBits, ecLevel, version, maskPattern, matrix);
 
     return matrix;
@@ -161,28 +133,17 @@ final class Encoder {
   }
 
   /**
-   * Choose the best mode by examining the content.
+   * Choose the mode by examining the content: alphanumeric if every character has a code in that
+   * mode's table, else byte. Nothing Permafrost writes is digits alone (a UR, a bitcoin: URI), so
+   * there is no numeric mode here; the decoder still reads it.
    */
   static Mode chooseMode(String content) {
-    boolean hasNumeric = false;
-    boolean hasAlphanumeric = false;
     for (int i = 0; i < content.length(); ++i) {
-      char c = content.charAt(i);
-      if (c >= '0' && c <= '9') {
-        hasNumeric = true;
-      } else if (getAlphanumericCode(c) != -1) {
-        hasAlphanumeric = true;
-      } else {
+      if (getAlphanumericCode(content.charAt(i)) == -1) {
         return Mode.BYTE;
       }
     }
-    if (hasAlphanumeric) {
-      return Mode.ALPHANUMERIC;
-    }
-    if (hasNumeric) {
-      return Mode.NUMERIC;
-    }
-    return Mode.BYTE;
+    return content.isEmpty() ? Mode.BYTE : Mode.ALPHANUMERIC;
   }
 
   private static int chooseMaskPattern(BitArray bits,
@@ -190,9 +151,8 @@ final class Encoder {
                                        Version version,
                                        ByteMatrix matrix) {
 
-    int minPenalty = Integer.MAX_VALUE;  // Lower penalty is better.
+    int minPenalty = Integer.MAX_VALUE;
     int bestMaskPattern = -1;
-    // We try all mask patterns to choose the best one.
     for (int maskPattern = 0; maskPattern < MatrixUtil.NUM_MASK_PATTERNS; maskPattern++) {
       MatrixUtil.buildMatrix(bits, ecLevel, version, maskPattern, matrix);
       int penalty = calculateMaskPenalty(matrix);
@@ -214,10 +174,6 @@ final class Encoder {
     throw new IllegalArgumentException("Data too big");
   }
 
-  /**
-   * @return true if the number of input bits will fit in a code with the specified version and
-   * error correction level.
-   */
   static boolean willFit(int numInputBits, Version version, ErrorCorrectionLevel ecLevel) {
     // In the following comments, we use numbers of Version 7-H.
     // numBytes = 196
@@ -240,7 +196,6 @@ final class Encoder {
       throw new IllegalArgumentException("data bits cannot fit in the QR Code" + bits.getSize() + " > " +
           capacity);
     }
-    // Append Mode.TERMINATE if there is enough space (value is 0000)
     for (int i = 0; i < 4 && bits.getSize() < capacity; ++i) {
       bits.appendBit(false);
     }
@@ -263,73 +218,13 @@ final class Encoder {
   }
 
   /**
-   * Get number of data bytes and number of error correction bytes for block id "blockID". Store
-   * the result in "numDataBytesInBlock", and "numECBytesInBlock". See table 12 in 8.5.1 of
-   * JISX0510:2004 (p.30)
-   */
-  static void getNumDataBytesAndNumECBytesForBlockID(int numTotalBytes,
-                                                     int numDataBytes,
-                                                     int numRSBlocks,
-                                                     int blockID,
-                                                     int[] numDataBytesInBlock,
-                                                     int[] numECBytesInBlock) {
-    if (blockID >= numRSBlocks) {
-      throw new IllegalArgumentException("Block ID too large");
-    }
-    // numRsBlocksInGroup2 = 196 % 5 = 1
-    int numRsBlocksInGroup2 = numTotalBytes % numRSBlocks;
-    // numRsBlocksInGroup1 = 5 - 1 = 4
-    int numRsBlocksInGroup1 = numRSBlocks - numRsBlocksInGroup2;
-    // numTotalBytesInGroup1 = 196 / 5 = 39
-    int numTotalBytesInGroup1 = numTotalBytes / numRSBlocks;
-    // numTotalBytesInGroup2 = 39 + 1 = 40
-    int numTotalBytesInGroup2 = numTotalBytesInGroup1 + 1;
-    // numDataBytesInGroup1 = 66 / 5 = 13
-    int numDataBytesInGroup1 = numDataBytes / numRSBlocks;
-    // numDataBytesInGroup2 = 13 + 1 = 14
-    int numDataBytesInGroup2 = numDataBytesInGroup1 + 1;
-    // numEcBytesInGroup1 = 39 - 13 = 26
-    int numEcBytesInGroup1 = numTotalBytesInGroup1 - numDataBytesInGroup1;
-    // numEcBytesInGroup2 = 40 - 14 = 26
-    int numEcBytesInGroup2 = numTotalBytesInGroup2 - numDataBytesInGroup2;
-    // Sanity checks.
-    // 26 = 26
-    if (numEcBytesInGroup1 != numEcBytesInGroup2) {
-      throw new IllegalArgumentException("EC bytes mismatch");
-    }
-    // 5 = 4 + 1.
-    if (numRSBlocks != numRsBlocksInGroup1 + numRsBlocksInGroup2) {
-      throw new IllegalArgumentException("RS blocks mismatch");
-    }
-    // 196 = (13 + 26) * 4 + (14 + 26) * 1
-    if (numTotalBytes !=
-        ((numDataBytesInGroup1 + numEcBytesInGroup1) *
-            numRsBlocksInGroup1) +
-            ((numDataBytesInGroup2 + numEcBytesInGroup2) *
-                numRsBlocksInGroup2)) {
-      throw new IllegalArgumentException("Total bytes mismatch");
-    }
-
-    if (blockID < numRsBlocksInGroup1) {
-      numDataBytesInBlock[0] = numDataBytesInGroup1;
-      numECBytesInBlock[0] = numEcBytesInGroup1;
-    } else {
-      numDataBytesInBlock[0] = numDataBytesInGroup2;
-      numECBytesInBlock[0] = numEcBytesInGroup2;
-    }
-  }
-
-  /**
    * Interleave "bits" with corresponding error correction bytes. On success, store the result in
    * "result". The interleave rule is complicated. See 8.6 of JISX0510:2004 (p.37) for details.
+   * The blocks and their sizes are the version's own for the level (table 12 in 8.5.1, p.30).
    */
-  static BitArray interleaveWithECBytes(BitArray bits,
-                                        int numTotalBytes,
-                                        int numDataBytes,
-                                        int numRSBlocks) {
+  static BitArray interleaveWithECBytes(BitArray bits, int numTotalBytes, Version.ECBlocks ecBlocks) {
 
-    // "bits" must have "getNumDataBytes" bytes of data.
-    if (bits.getSizeInBytes() != numDataBytes) {
+    if (bits.getSizeInBytes() != numTotalBytes - ecBlocks.getTotalECCodewords()) {
       throw new IllegalArgumentException("Number of bits and data bytes does not match");
     }
 
@@ -337,35 +232,24 @@ final class Encoder {
     // store the divided data bytes blocks and error correction bytes blocks into "blocks".
     int dataBytesOffset = 0;
     int maxNumDataBytes = 0;
-    int maxNumEcBytes = 0;
+    int numEcBytes = ecBlocks.ecCodewordsPerBlock();
 
-    // Since, we know the number of reedsolmon blocks, we can initialize the vector with the number.
-    Collection<BlockPair> blocks = new ArrayList<>(numRSBlocks);
+    Collection<BlockPair> blocks = new ArrayList<>(ecBlocks.getNumBlocks());
 
-    for (int i = 0; i < numRSBlocks; ++i) {
-      int[] numDataBytesInBlock = new int[1];
-      int[] numEcBytesInBlock = new int[1];
-      getNumDataBytesAndNumECBytesForBlockID(
-          numTotalBytes, numDataBytes, numRSBlocks, i,
-          numDataBytesInBlock, numEcBytesInBlock);
+    for (Version.ECB ecBlock : ecBlocks.ecBlocks()) {
+      for (int i = 0; i < ecBlock.count(); ++i) {
+        int size = ecBlock.dataCodewords();
+        byte[] dataBytes = new byte[size];
+        bits.toBytes(8 * dataBytesOffset, dataBytes, 0, size);
+        blocks.add(new BlockPair(dataBytes, generateECBytes(dataBytes, numEcBytes)));
 
-      int size = numDataBytesInBlock[0];
-      byte[] dataBytes = new byte[size];
-      bits.toBytes(8 * dataBytesOffset, dataBytes, 0, size);
-      byte[] ecBytes = generateECBytes(dataBytes, numEcBytesInBlock[0]);
-      blocks.add(new BlockPair(dataBytes, ecBytes));
-
-      maxNumDataBytes = Math.max(maxNumDataBytes, size);
-      maxNumEcBytes = Math.max(maxNumEcBytes, ecBytes.length);
-      dataBytesOffset += numDataBytesInBlock[0];
-    }
-    if (numDataBytes != dataBytesOffset) {
-      throw new IllegalArgumentException("Data bytes does not match offset");
+        maxNumDataBytes = Math.max(maxNumDataBytes, size);
+        dataBytesOffset += size;
+      }
     }
 
     BitArray result = new BitArray();
 
-    // First, place data blocks.
     for (int i = 0; i < maxNumDataBytes; ++i) {
       for (BlockPair block : blocks) {
         byte[] dataBytes = block.dataBytes();
@@ -374,16 +258,12 @@ final class Encoder {
         }
       }
     }
-    // Then, place error correction blocks.
-    for (int i = 0; i < maxNumEcBytes; ++i) {
+    for (int i = 0; i < numEcBytes; ++i) {
       for (BlockPair block : blocks) {
-        byte[] ecBytes = block.errorCorrectionBytes();
-        if (i < ecBytes.length) {
-          result.appendBits(ecBytes[i], 8);
-        }
+        result.appendBits(block.errorCorrectionBytes()[i], 8);
       }
     }
-    if (numTotalBytes != result.getSizeInBytes()) {  // Should be same.
+    if (numTotalBytes != result.getSizeInBytes()) {
       throw new IllegalArgumentException("Interleaving error: " + numTotalBytes + " and " +
           result.getSizeInBytes() + " differ.");
     }
@@ -406,17 +286,11 @@ final class Encoder {
     return ecBytes;
   }
 
-  /**
-   * Append mode info. On success, store the result in "bits".
-   */
   static void appendModeInfo(Mode mode, BitArray bits) {
     bits.appendBits(mode.getBits(), 4);
   }
 
 
-  /**
-   * Append length info. On success, store the result in "bits".
-   */
   static void appendLengthInfo(int numLetters, Version version, Mode mode, BitArray bits) {
     int numBits = mode.getCharacterCountBits(version);
     if (numLetters >= (1 << numBits)) {
@@ -425,16 +299,10 @@ final class Encoder {
     bits.appendBits(numLetters, numBits);
   }
 
-  /**
-   * Append "bytes" in "mode" mode (encoding) into "bits". On success, store the result in "bits".
-   */
   static void appendBytes(String content,
                           Mode mode,
                           BitArray bits) {
     switch (mode) {
-      case NUMERIC:
-        appendNumericBytes(content, bits);
-        break;
       case ALPHANUMERIC:
         appendAlphanumericBytes(content, bits);
         break;
@@ -443,30 +311,6 @@ final class Encoder {
         break;
       default:
         throw new IllegalArgumentException("Invalid mode: " + mode);
-    }
-  }
-
-  static void appendNumericBytes(CharSequence content, BitArray bits) {
-    int length = content.length();
-    int i = 0;
-    while (i < length) {
-      int num1 = content.charAt(i) - '0';
-      if (i + 2 < length) {
-        // Encode three numeric letters in ten bits.
-        int num2 = content.charAt(i + 1) - '0';
-        int num3 = content.charAt(i + 2) - '0';
-        bits.appendBits(num1 * 100 + num2 * 10 + num3, 10);
-        i += 3;
-      } else if (i + 1 < length) {
-        // Encode two numeric letters in seven bits.
-        int num2 = content.charAt(i + 1) - '0';
-        bits.appendBits(num1 * 10 + num2, 7);
-        i += 2;
-      } else {
-        // Encode one numeric letter in four bits.
-        bits.appendBits(num1, 4);
-        i++;
-      }
     }
   }
 
@@ -483,11 +327,9 @@ final class Encoder {
         if (code2 == -1) {
           throw new IllegalArgumentException();
         }
-        // Encode two alphanumeric letters in 11 bits.
         bits.appendBits(code1 * 45 + code2, 11);
         i += 2;
       } else {
-        // Encode one alphanumeric letter in six bits.
         bits.appendBits(code1, 6);
         i++;
       }

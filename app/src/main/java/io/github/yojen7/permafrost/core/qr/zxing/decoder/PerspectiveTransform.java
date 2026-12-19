@@ -1,21 +1,7 @@
-/*
- * Copyright 2007 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2007 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -93,7 +79,6 @@ final class PerspectiveTransform {
     float dx3 = x0 - x1 + x2 - x3;
     float dy3 = y0 - y1 + y2 - y3;
     if (dx3 == 0.0f && dy3 == 0.0f) {
-      // Affine
       return new PerspectiveTransform(x1 - x0, x2 - x1, x0,
                                       y1 - y0, y2 - y1, y0,
                                       0.0f,    0.0f,    1.0f);

@@ -1,24 +1,11 @@
-/*
- * Copyright 2007 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2007 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
+import io.github.yojen7.permafrost.core.qr.zxing.common.BchCode;
 import io.github.yojen7.permafrost.core.qr.zxing.common.Version;
 
 /**
@@ -29,20 +16,6 @@ import io.github.yojen7.permafrost.core.qr.zxing.common.Version;
  */
 final class VersionInformation {
 
-  /**
-   * See ISO 18004:2006 Annex D.
-   * Element i represents the raw version bits that specify version i + 7
-   */
-  private static final int[] VERSION_DECODE_INFO = {
-      0x07C94, 0x085BC, 0x09A99, 0x0A4D3, 0x0BBF6,
-      0x0C762, 0x0D847, 0x0E60D, 0x0F928, 0x10B78,
-      0x1145D, 0x12A17, 0x13532, 0x149A6, 0x15683,
-      0x168C9, 0x177EC, 0x18EC4, 0x191E1, 0x1AFAB,
-      0x1B08E, 0x1CC1A, 0x1D33F, 0x1ED75, 0x1F250,
-      0x209D5, 0x216F0, 0x228BA, 0x2379F, 0x24B0B,
-      0x2542E, 0x26A64, 0x27541, 0x28C69
-  };
-
   private VersionInformation() {
   }
 
@@ -50,7 +23,6 @@ final class VersionInformation {
    * <p>Deduces version information purely from QR Code dimensions.</p>
    *
    * @param dimension dimension in modules
-   * @return Version for a QR Code of that dimension
    * @throws ReaderException if dimension is not 1 mod 4
    */
   static Version getProvisionalVersionForDimension(int dimension) throws ReaderException {
@@ -67,17 +39,17 @@ final class VersionInformation {
   static Version decodeVersionInformation(int versionBits) {
     int bestDifference = Integer.MAX_VALUE;
     int bestVersion = 0;
-    for (int i = 0; i < VERSION_DECODE_INFO.length; i++) {
-      int targetVersion = VERSION_DECODE_INFO[i];
-      // Do the version info bits match exactly? done.
+    // The version information of versions 7 to 40, as an encoder writes it (ISO 18004:2006 Annex D)
+    for (int version = 7; version <= 40; version++) {
+      int targetVersion = BchCode.versionInfo(version);
       if (targetVersion == versionBits) {
-        return Version.getVersionForNumber(i + 7);
+        return Version.getVersionForNumber(version);
       }
       // Otherwise see if this is the closest to a real version info bit string
       // we have seen so far
       int bitsDifference = FormatInformation.numBitsDiffering(versionBits, targetVersion);
       if (bitsDifference < bestDifference) {
-        bestVersion = i + 7;
+        bestVersion = version;
         bestDifference = bitsDifference;
       }
     }

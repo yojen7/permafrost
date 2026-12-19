@@ -18,10 +18,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * The vault holds one seed and has one way to empty it, Delete All Wallets. Deleting from Wallet
- * Details crashed the app: the screen was composed once more after the wallet had gone, and read
- * the network from an empty derivation path (IllegalArgumentException in DerivationPaths.parse).
- * Whatever takes the wallet away (the delete, a lock), the open wallet's queries answer "none".
+ * The vault holds one seed and has one way to empty it, Delete All Wallets. Whatever takes the
+ * wallet away (the delete, a lock), the open wallet's queries answer "none": a screen composed
+ * once more after the wallet has gone must not parse an empty derivation path.
  */
 class OneWipePathTest {
 
@@ -64,7 +63,7 @@ class OneWipePathTest {
         assertNoOpenWallet()
         // The vault and its password stay, and it takes a wallet again
         assertTrue(t.sessions.current()!!.checkPassword(MAIN))
-        val again = runBlocking { wallet.createWallet("Imported Wallet", entropy, DerivationPaths.NATIVE_SEGWIT, CharArray(0)) }
+        val again = runBlocking { wallet.createWallet("Imported Wallet", entropy, "m/84'/0'/0'", CharArray(0)) }
         assertTrue(again is WalletCreationResult.Success)
     }
 
@@ -77,7 +76,7 @@ class OneWipePathTest {
 
     @Test
     fun `a vault with a wallet refuses a second one`() {
-        val second = runBlocking { wallet.createWallet("Imported Wallet", entropy, DerivationPaths.NATIVE_SEGWIT, CharArray(0)) }
+        val second = runBlocking { wallet.createWallet("Imported Wallet", entropy, "m/84'/0'/0'", CharArray(0)) }
         assertTrue(second is WalletCreationResult.Error)
     }
 }

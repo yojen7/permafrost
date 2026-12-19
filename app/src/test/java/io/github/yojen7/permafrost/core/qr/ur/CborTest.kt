@@ -1,8 +1,6 @@
 // bcur-kotlin 1.1.0's test, from src/commonTest/kotlin/com/gorunjinian/bcur/CborTest.kt at commit
 // 126cbd192034c55907a1f84f9ef911ae6673bd8e (MIT License; see NOTICE). Changed for Permafrost:
-// JUnit 4's assertions in place of kotlin.test's, which the app's tests do not have. Trimmed and
-// rewritten with the code it tests: FountainPart and Cbor.byteString in place of
-// FountainEncoder.Part and Cbor.wrapInByteString, and the single-part UR from UrEncoder.
+// JUnit 4, and trimmed and rewritten with the code it tests.
 
 package io.github.yojen7.permafrost.core.qr.ur
 
@@ -40,7 +38,6 @@ class CborTest {
         fun hex(cbor: ByteArray) = TestUtils.bytesToHex(cbor)
         assertEquals("f4f5", hex(Cbor.bool(false) + Cbor.bool(true)))
         assertEquals("17181818ff1901001a00010000", hex(Cbor.unsigned(23) + Cbor.unsigned(24) + Cbor.unsigned(255) + Cbor.unsigned(256) + Cbor.unsigned(65536)))
-        assertEquals("6877706b6828403029", hex(Cbor.text("wpkh(@0)")))
         assertEquals("80", hex(Cbor.array()))
         assertEquals("820180", hex(Cbor.array(Cbor.unsigned(1), Cbor.array())))
         assertEquals("a201f40341ff", hex(Cbor.map(1L to Cbor.bool(false), 3L to Cbor.byteString(byteArrayOf(-1)))))

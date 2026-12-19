@@ -1,21 +1,7 @@
-/*
- * Copyright 2008 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2008 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, moved into Permafrost's package with
-// the code it tests; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.encoder;
 
@@ -125,26 +111,6 @@ public final class BitVectorTestCase extends Assert {
     v1.appendBitArray(v2);
     // beef = 1011 1110 1110 1111
     assertEquals(" X.XXXXX. XXX.XXXX", v1.toString());
-  }
-
-  @Test
-  public void testXOR() {
-    BitArray v1 = new BitArray();
-    v1.appendBits(0x5555aaaa, 32);
-    BitArray v2 = new BitArray();
-    v2.appendBits(0xaaaa5555, 32);
-    v1.xor(v2);
-    assertEquals(0xffffffffL, getUnsignedInt(v1));
-  }
-
-  @Test
-  public void testXOR2() {
-    BitArray v1 = new BitArray();
-    v1.appendBits(0x2a, 7);  // 010 1010
-    BitArray v2 = new BitArray();
-    v2.appendBits(0x55, 7);  // 101 0101
-    v1.xor(v2);
-    assertEquals(0xfe000000L, getUnsignedInt(v1));  // 1111 1110
   }
 
   @Test

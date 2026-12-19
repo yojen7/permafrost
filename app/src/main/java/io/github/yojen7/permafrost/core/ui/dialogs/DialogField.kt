@@ -1,8 +1,6 @@
 package io.github.yojen7.permafrost.core.ui.dialogs
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -11,11 +9,13 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 
 /**
- * The body of a dialog that asks for one thing: [label] over [input], and under it what is wrong
- * with the answer ([error]). While the answer is worked on ([busy]) the ring shows in place of the
- * input.
+ * The body of a dialog that asks for one thing: [label], [input], and the [error] under it. While
+ * [busy], the ring shows in place of the input.
  */
 internal class DialogField(context: Context, label: CharSequence, val input: EditText) : LinearLayout(context) {
 
@@ -29,8 +29,7 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
     var error: CharSequence?
         get() = errorView.text
         set(value) {
-            errorView.text = value
-            errorView.visibility = if (value.isNullOrEmpty()) GONE else VISIBLE
+            errorView.showMessage(value)
         }
 
     var busy: Boolean = false
@@ -42,6 +41,8 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
 
     init {
         orientation = VERTICAL
+        // As in the XML layouts around a secret field: the label and the error are sensitive too
+        if (input is SecureEditText) setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)
         input.id = View.generateViewId()
         addView(TextView(context).apply {
             text = label
@@ -62,12 +63,7 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
         input.post { input.windowInsetsController?.show(WindowInsets.Type.ime()) }
     }
 
-    /** Calls [changed] after every change to the text. */
-    fun onChange(changed: () -> Unit) = input.addTextChangedListener(object : TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        override fun afterTextChanged(s: Editable) = changed()
-    })
+    fun onChange(changed: () -> Unit) = input.afterTextChanged { changed() }
 
     /** Calls [done] for the keyboard's action, and for Enter on a hardware keyboard (once, going down). */
     fun onDone(done: () -> Unit) = input.setOnEditorActionListener { _, _, event ->

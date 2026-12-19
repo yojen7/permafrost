@@ -1,21 +1,7 @@
-/*
- * Copyright 2007 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2007 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -48,11 +34,6 @@ final class FinderPatternFinder {
   private boolean hasSkipped;
   private final int[] crossCheckStateCount;
 
-  /**
-   * <p>Creates a finder that will search the image for three finder patterns.</p>
-   *
-   * @param image image to search
-   */
   public FinderPatternFinder(BitMatrix image) {
     this.image = image;
     this.possibleCenters = new ArrayList<>();
@@ -76,20 +57,18 @@ final class FinderPatternFinder {
     boolean done = false;
     int[] stateCount = new int[5];
     for (int i = iSkip - 1; i < maxI && !done; i += iSkip) {
-      // Get a row of black/white values
       doClearCounts(stateCount);
       int currentState = 0;
       for (int j = 0; j < maxJ; j++) {
         if (image.get(j, i)) {
-          // Black pixel
-          if ((currentState & 1) == 1) { // Counting white pixels
+          if ((currentState & 1) == 1) {
             currentState++;
           }
           stateCount[currentState]++;
-        } else { // White pixel
-          if ((currentState & 1) == 0) { // Counting black pixels
-            if (currentState == 4) { // A winner?
-              if (foundPatternCross(stateCount)) { // Yes
+        } else {
+          if ((currentState & 1) == 0) {
+            if (currentState == 4) {
+              if (foundPatternCross(stateCount)) {
                 boolean confirmed = handlePossibleCenter(stateCount, i, j);
                 if (confirmed) {
                   // Start examining every other line. Checking each line turned out to be too
@@ -100,10 +79,6 @@ final class FinderPatternFinder {
                   } else {
                     int rowSkip = findRowSkip();
                     if (rowSkip > stateCount[2]) {
-                      // Skip rows between row of lower confirmed center
-                      // and top of presumed third confirmed center
-                      // but back up a bit to get a full chance of detecting
-                      // it, entire width of center of finder pattern
 
                       // Skip by rowSkip, but back off by stateCount[2] (size of last center
                       // of pattern we saw) to be conservative, and also back off by iSkip which
@@ -117,17 +92,16 @@ final class FinderPatternFinder {
                   currentState = 3;
                   continue;
                 }
-                // Clear state to start looking again
                 currentState = 0;
                 doClearCounts(stateCount);
-              } else { // No, shift counts back by two
+              } else {
                 doShiftCounts2(stateCount);
                 currentState = 3;
               }
             } else {
               stateCount[++currentState]++;
             }
-          } else { // Counting white pixels
+          } else {
             stateCount[currentState]++;
           }
         }
@@ -137,7 +111,6 @@ final class FinderPatternFinder {
         if (confirmed) {
           iSkip = stateCount[0];
           if (hasSkipped) {
-            // Found a third one
             done = haveMultiplyConfirmedCenters();
           }
         }
@@ -159,7 +132,6 @@ final class FinderPatternFinder {
   }
 
   /**
-   * @param stateCount count of black/white/black/white/black pixels just read
    * @return true iff the proportions of the counts is close enough to the 1/1/3/1/1 ratios
    *         used by finder patterns to be considered a match
    */
@@ -187,7 +159,6 @@ final class FinderPatternFinder {
   }
 
   /**
-   * @param stateCount count of black/white/black/white/black pixels just read
    * @return true iff the proportions of the counts is close enough to the 1/1/3/1/1 ratios
    *         used by finder patterns to be considered a match
    */
@@ -236,14 +207,11 @@ final class FinderPatternFinder {
    * "cross-cross-cross-checks" by scanning down diagonally through the center of the possible
    * finder pattern to see if the same proportion is detected.
    *
-   * @param centerI row where a finder pattern was detected
-   * @param centerJ center of the section that appears to cross a finder pattern
    * @return true if proportions are withing expected limits
    */
   private boolean crossCheckDiagonal(int centerI, int centerJ) {
     int[] stateCount = getCrossCheckStateCount();
 
-    // Start counting up, left from center finding black center mass
     int i = 0;
     while (centerI >= i && centerJ >= i && image.get(centerJ - i, centerI - i)) {
       stateCount[2]++;
@@ -253,7 +221,6 @@ final class FinderPatternFinder {
       return false;
     }
 
-    // Continue up, left finding white space
     while (centerI >= i && centerJ >= i && !image.get(centerJ - i, centerI - i)) {
       stateCount[1]++;
       i++;
@@ -262,7 +229,6 @@ final class FinderPatternFinder {
       return false;
     }
 
-    // Continue up, left finding black border
     while (centerI >= i && centerJ >= i && image.get(centerJ - i, centerI - i)) {
       stateCount[0]++;
       i++;
@@ -274,7 +240,6 @@ final class FinderPatternFinder {
     int maxI = image.getHeight();
     int maxJ = image.getWidth();
 
-    // Now also count down, right from center
     i = 1;
     while (centerI + i < maxI && centerJ + i < maxJ && image.get(centerJ + i, centerI + i)) {
       stateCount[2]++;
@@ -305,10 +270,6 @@ final class FinderPatternFinder {
    * "cross-checks" by scanning down vertically through the center of the possible
    * finder pattern to see if the same proportion is detected.</p>
    *
-   * @param startI row where a finder pattern was detected
-   * @param centerJ center of the section that appears to cross a finder pattern
-   * @param maxCount maximum reasonable number of modules that should be
-   * observed in any reading state, based on the results of the horizontal scan
    * @return vertical center of finder pattern, or {@link Float#NaN} if not found
    */
   private float crossCheckVertical(int startI, int centerJ, int maxCount,
@@ -318,7 +279,6 @@ final class FinderPatternFinder {
     int maxI = image.getHeight();
     int[] stateCount = getCrossCheckStateCount();
 
-    // Start counting up from center
     int i = startI;
     while (i >= 0 && image.get(centerJ, i)) {
       stateCount[2]++;
@@ -343,7 +303,6 @@ final class FinderPatternFinder {
       return Float.NaN;
     }
 
-    // Now also count down from center
     i = startI + 1;
     while (i < maxI && image.get(centerJ, i)) {
       stateCount[2]++;
@@ -459,9 +418,6 @@ final class FinderPatternFinder {
    * Each additional find is more evidence that the location is in fact a finder
    * pattern center
    *
-   * @param stateCount reading state module counts from horizontal scan
-   * @param i row where finder pattern may be found
-   * @param j end of possible finder pattern in row
    * @return true if a finder pattern candidate was found this time
    */
   boolean handlePossibleCenter(int[] stateCount, int i, int j) {
@@ -470,14 +426,12 @@ final class FinderPatternFinder {
     float centerJ = centerFromEnd(stateCount, j);
     float centerI = crossCheckVertical(i, (int) centerJ, stateCount[2], stateCountTotal);
     if (!Float.isNaN(centerI)) {
-      // Re-cross check
       centerJ = crossCheckHorizontal((int) centerJ, (int) centerI, stateCount[2], stateCountTotal);
       if (!Float.isNaN(centerJ) && crossCheckDiagonal((int) centerI, (int) centerJ)) {
         float estimatedModuleSize = stateCountTotal / 7.0f;
         boolean found = false;
         for (int index = 0; index < possibleCenters.size(); index++) {
           FinderPattern center = possibleCenters.get(index);
-          // Look for about the same center and module size:
           if (center.aboutEquals(estimatedModuleSize, centerI, centerJ)) {
             possibleCenters.set(index, center.combineEstimate(centerI, centerJ, estimatedModuleSize));
             found = true;
@@ -555,9 +509,6 @@ final class FinderPatternFinder {
     return totalDeviation <= 0.05f * totalModuleSize;
   }
 
-  /**
-   * Get square of distance between a and b.
-   */
   private static double squaredDistance(FinderPattern a, FinderPattern b) {
     double x = a.getX() - b.getX();
     double y = a.getY() - b.getY();
@@ -567,13 +518,11 @@ final class FinderPatternFinder {
   /**
    * @return the 3 best {@link FinderPattern}s from our list of candidates. The "best" are
    *         those have similar module size and form a shape closer to a isosceles right triangle.
-   * @throws ReaderException if 3 such finder patterns do not exist
    */
   private FinderPattern[] selectBestPatterns() throws ReaderException {
 
     int startSize = possibleCenters.size();
     if (startSize < 3) {
-      // Couldn't find enough finder patterns
       throw ReaderException.INSTANCE;
     }
 
@@ -603,7 +552,6 @@ final class FinderPatternFinder {
           FinderPattern fpk = possibleCenters.get(k);
           float maxModuleSize = fpk.getEstimatedModuleSize();
           if (maxModuleSize > minModuleSize * 1.4f) {
-            // module size is not similar
             continue;
           }
 
@@ -611,7 +559,6 @@ final class FinderPatternFinder {
           double b = squaredDistance(fpj, fpk);
           double c = squaredDistance(fpi, fpk);
 
-          // sorts ascending - inlined
           if (a < b) {
             if (b > c) {
               if (a < c) {

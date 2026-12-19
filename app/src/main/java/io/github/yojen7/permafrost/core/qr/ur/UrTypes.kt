@@ -13,7 +13,4 @@ object UrTypes {
 
     /** An output descriptor as tagged keys, BCR-2020-010 (ExportFormat.CRYPTO_OUTPUT). */
     const val CRYPTO_OUTPUT = "crypto-output"
-
-    /** An output descriptor as text with its keys beside it, BCR-2023-010 (ExportFormat.OUTPUT_DESCRIPTOR). */
-    const val OUTPUT_DESCRIPTOR = "output-descriptor"
 }

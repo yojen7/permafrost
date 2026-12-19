@@ -1,8 +1,6 @@
 package io.github.yojen7.permafrost.core.ui.dialogs
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -16,19 +14,19 @@ import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
+import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
 
 /**
- * Asks for a wallet's BIP-39 passphrase as the wallet is opened: Permafrost never saves one. One
- * dialog for one [prompt] of [state], which is given the answer; the screen dismisses the dialog
- * when the state moves on ([PassphrasePromptState.onChange]).
+ * Asks for a wallet's BIP-39 passphrase as the wallet is opened: Permafrost never saves one. The
+ * screen dismisses the dialog when [state] moves on.
  *
- * The field is masked, with the reveal control. Once the typing pauses, the dialog says what is
- * wrong with the passphrase ([SeedTextRules]), or shows the master fingerprint it gives, in upper
- * case; "Open" works only then. The state refuses a passphrase that gives another fingerprint
- * than the wallet's, and its next prompt says so ([PassphrasePromptState.Prompt.error]).
+ * Once the typing pauses, the dialog says what is wrong with the passphrase, or shows the master
+ * fingerprint it gives; "Open" works only then. The state refuses a passphrase that gives another
+ * fingerprint than the wallet's, and its next prompt says so.
  *
  * The passphrase is copied out of the field once per pause in the typing, as a `CharArray`, and
  * checked against the rules on that copy; no String is made of it. The copy whose fingerprint is
@@ -57,7 +55,7 @@ class PassphraseDialog(
     init {
         setTitle(R.string.enter_passphrase)
         setMessage(context.getString(R.string.for_wallet, prompt.label))
-        body.findViewById<TextView>(R.id.passphrase_refusal).show(prompt.error)
+        body.findViewById<TextView>(R.id.passphrase_refusal).showMessage(prompt.error)
         body.findViewById<View>(R.id.passphrase_input_warning).showInputWarning()
         field.kind = SecureInputKind.PASSPHRASE
         field.revealable = true
@@ -71,13 +69,7 @@ class PassphraseDialog(
         // The keyboard comes up only for a field that has the focus when the window gets it
         field.requestFocus()
 
-        field.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable) {
-                if (!field.wiping) recheck()
-            }
-        })
+        field.afterTextChanged { if (!field.wiping) recheck() }
         // The keyboard's action, and Enter on a hardware keyboard (once going down, once coming up)
         field.setOnEditorActionListener { _, _, event ->
             if (event == null || event.action == KeyEvent.ACTION_DOWN) open()
@@ -87,9 +79,8 @@ class PassphraseDialog(
     }
 
     /**
-     * Checks what is typed once the typing has paused; until then nothing can be sent. As before
-     * the port, no passphrase at all can be sent too: the state refuses it like any other that
-     * gives another fingerprint.
+     * Checks what is typed once the typing has paused; until then nothing can be sent. An empty
+     * passphrase can be sent too: the state refuses it like any other that gives another fingerprint.
      */
     private fun recheck() {
         pending?.cancel()
@@ -97,14 +88,14 @@ class PassphraseDialog(
         positive.isEnabled = false
         fingerprintRow.visibility = View.INVISIBLE
         fingerprint.text = null
-        problem.show(null)
+        problem.showMessage(null)
         pending = scope.launch {
             delay(150)
             val chars = field.chars()
             var kept = false
             try {
                 val refused = SeedTextRules.passphraseProblem(chars)
-                problem.show(refused)
+                problem.showMessage(refused)
                 val gives = if (refused == null) withContext(Dispatch.background) { state.fingerprint(prompt, chars) } else null
                 fingerprint.text = gives?.uppercase()
                 fingerprintRow.visibility = if (gives != null && chars.isNotEmpty()) View.VISIBLE else View.INVISIBLE
@@ -137,10 +128,5 @@ class PassphraseDialog(
         scope.cancel()
         forget()
         super.onStop()
-    }
-
-    private fun TextView.show(message: String?) {
-        text = message
-        visibility = if (message == null) View.GONE else View.VISIBLE
     }
 }

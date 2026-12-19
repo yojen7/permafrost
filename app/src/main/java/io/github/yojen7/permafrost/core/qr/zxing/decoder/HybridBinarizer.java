@@ -1,21 +1,7 @@
-/*
- * Copyright 2009 ZXing authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright 2009 ZXing authors
+// SPDX-License-Identifier: Apache-2.0
 
-// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed to the QR code Permafrost
-// reads and writes and moved into its package; see NOTICE.
+// Changed for Permafrost (yojen7, 2026): from ZXing 3.5.4, trimmed and moved; see NOTICE.
 
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
@@ -110,9 +96,6 @@ final class HybridBinarizer {
     return value < 2 ? 2 : Math.min(value, max);
   }
 
-  /**
-   * Applies a single threshold to a block of pixels.
-   */
   private static void thresholdBlock(byte[] luminances,
                                      int xoffset,
                                      int yoffset,
@@ -159,7 +142,6 @@ final class HybridBinarizer {
           for (int xx = 0; xx < BLOCK_SIZE; xx++) {
             int pixel = luminances[offset + xx] & 0xFF;
             sum += pixel;
-            // still looking for good contrast
             if (pixel < min) {
               min = pixel;
             }
@@ -167,9 +149,7 @@ final class HybridBinarizer {
               max = pixel;
             }
           }
-          // short-circuit min/max tests once dynamic range is met
           if (max - min > MIN_DYNAMIC_RANGE) {
-            // finish the rest of the rows quickly
             for (yy++, offset += width; yy < BLOCK_SIZE; yy++, offset += width) {
               for (int xx = 0; xx < BLOCK_SIZE; xx++) {
                 sum += luminances[offset + xx] & 0xFF;
@@ -178,7 +158,6 @@ final class HybridBinarizer {
           }
         }
 
-        // The default estimate is the average of the values in the block.
         int average = sum >> (BLOCK_SIZE_POWER * 2);
         if (max - min <= MIN_DYNAMIC_RANGE) {
           // If variation within the block is low, assume this is a block with only light or only

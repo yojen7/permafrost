@@ -5,7 +5,7 @@ package io.github.yojen7.permafrost.core.qr.ur
 
 /**
  * The CBOR (RFC 8949) a BC-UR needs. Read: unsigned integers, byte strings and arrays. Written:
- * those, and what the account export adds (text strings, maps with unsigned keys, tags and the two
+ * those, and what the account export adds (maps with unsigned keys, tags and the two
  * booleans), which nothing here reads. Heads are written in their shortest form, and a map's keys
  * in ascending order, so one value has one encoding (RFC 8949 section 4.2.1).
  * [Reader] takes an item only as the major type asked for, with a definite
@@ -15,7 +15,6 @@ package io.github.yojen7.permafrost.core.qr.ur
 internal object Cbor {
     const val UNSIGNED = 0
     const val BYTES = 2
-    const val TEXT = 3
     const val ARRAY = 4
     const val MAP = 5
     const val TAG = 6
@@ -38,8 +37,6 @@ internal object Cbor {
     fun byteString(bytes: ByteArray): ByteArray = head(BYTES, bytes.size.toLong()) + bytes
 
     fun unsigned(value: Long): ByteArray = head(UNSIGNED, value)
-
-    fun text(text: String): ByteArray = text.toByteArray(Charsets.UTF_8).let { head(TEXT, it.size.toLong()) + it }
 
     fun bool(value: Boolean): ByteArray = byteArrayOf((if (value) 0xF5 else 0xF4).toByte())
 
