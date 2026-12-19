@@ -1,6 +1,6 @@
 # Permafrost's release toolchain: the exact tools app/toolchain-digests.sha256 pins.
 # Build this image yourself. The Android SDK licence doesn't allow sharing one with the SDK in it.
-#   podman build --platform linux/amd64 --build-arg ANDROID_SDK_LICENSE=accept -t permafrost-build build/
+#   podman build --platform linux/amd64 --build-arg ANDROID_SDK_LICENSE=accept -t permafrost-build toolchain/
 # Debian packages come from snapshot.debian.org at a fixed time, and the SDK packages by exact
 # version from Google. A release build checks every pinned tool byte for byte and stops on any difference.
 FROM docker.io/library/debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747

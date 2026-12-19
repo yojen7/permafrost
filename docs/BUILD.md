@@ -56,7 +56,7 @@ SHA-256. A mismatch stops the build.
 
 ## The release toolchain
 
-`build/Containerfile` is a container recipe for the tools `app/toolchain-digests.sha256` pins: the
+`toolchain/Containerfile` is a container recipe for the tools `app/toolchain-digests.sha256` pins: the
 JDK and the C compiler from Debian's snapshot archive at a fixed time, and the NDK, CMake,
 build-tools and platform from Google's SDK repository, each by exact version. You build the image
 yourself, on an x86-64 Linux machine (or a VM of one) with Podman or Docker: the Android SDK
@@ -67,7 +67,7 @@ licence doesn't allow sharing an image with the SDK in it.
    licence:
 
    ```bash
-   podman build --platform linux/amd64 --build-arg ANDROID_SDK_LICENSE=accept -t permafrost-build build/
+   podman build --platform linux/amd64 --build-arg ANDROID_SDK_LICENSE=accept -t permafrost-build toolchain/
    ```
 
 2. Keep your `.jks` inside the checkout (git ignores it), and give `storeFile` as the container sees
