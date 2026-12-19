@@ -9,7 +9,7 @@ import java.security.MessageDigest
 
 /**
  * libsecp256k1 is Bitcoin Core's library, kept unmodified: every file in
- * `app/src/secp256k1/libsecp256k1` is, byte for byte, that file of the one commit named here.
+ * `signer/src/secp256k1/libsecp256k1` is, byte for byte, that file of the one commit named here.
  * Files the build doesn't read are left out; none is changed or added.
  *
  * The proof has two halves, and one constant anchors both, the commit's git tree id:

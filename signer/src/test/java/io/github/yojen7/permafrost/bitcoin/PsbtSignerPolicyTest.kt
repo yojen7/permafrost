@@ -122,10 +122,11 @@ class PsbtSignerPolicyTest {
     fun noSigningCallTakesAnOverride() {
         // "Sign Anyway" is gone, and the network comes with the wallet's key: the signing entry
         // points take no flag at all
-        // signParsedPsbt is internal, so its JVM name carries the module; lambdas are left out
-        val entryPoint = Regex("(signPsbt|signParsedPsbt)(\\\$app_\\w+)?")
-        val entryPoints = PsbtSigner::class.java.declaredMethods.filter { entryPoint.matches(it.name) }
-        assertTrue("signing entry points found", entryPoints.isNotEmpty())
+        // signParsedPsbt is internal, so its JVM name carries the module's; generated methods (default
+        // arguments, lambdas) are left out
+        val names = setOf("signPsbt", "signParsedPsbt")
+        val entryPoints = PsbtSigner::class.java.declaredMethods.filter { !it.isSynthetic && it.name.substringBefore('$') in names }
+        assertEquals("both signing entry points found: $entryPoints", names, entryPoints.map { it.name.substringBefore('$') }.toSet())
         for (method in entryPoints) {
             assertEquals(method.toString(), 0, method.parameterTypes.count { it == java.lang.Boolean.TYPE })
         }

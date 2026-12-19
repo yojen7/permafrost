@@ -7,7 +7,7 @@ import io.github.yojen7.permafrost.btc.TestHelpers
 
 /**
  * The 24 English test vectors of BIP-39 (passphrase "TREZOR"), from bitcoin-kmp's test resources
- * (`app/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json`, its English vectors only):
+ * (`signer/src/bitcoin-kmp/commonTest/resources/bip39/vectors.json`, its English vectors only):
  * entropy, mnemonic, seed and master xprv.
  */
 object Bip39Vectors {

@@ -24,7 +24,7 @@ class BitcoinKmpTreeTest {
     // Apache 2.0 section 4(b): every changed file says so.
     @Test
     fun `every absorbed source carries one modification notice`() {
-        val sources = listOf(tree, File("src/test/java/io/github/yojen7/permafrost/btc"))
+        val sources = listOf(tree, File("src/test/java/io/github/yojen7/permafrost/btc"), File("src/sharedTest/java/io/github/yojen7/permafrost/btc"))
             .flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java") }.toList() }
         assertTrue(sources.size > 50)
         for (source in sources) {

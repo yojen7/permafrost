@@ -20,16 +20,17 @@ line, if it had one, and says what Permafrost changed.
 Under the Apache License, Version 2.0, whose text is in LICENSE-APACHE-2.0.txt:
 
 - bitcoin-kmp 0.34.1, by ACINQ (https://github.com/ACINQ/bitcoin-kmp, commit
-  ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f): app/src/bitcoin-kmp/, and tests
-  under app/src/test/.
+  ccbe6d3a6aa8909641c8a5dad3ddf0d93c7a112f): signer/src/bitcoin-kmp/, and tests
+  under signer/src/test/ and signer/src/sharedTest/.
 - secp256k1-kmp 0.26.0, by ACINQ (https://github.com/ACINQ/secp256k1-kmp,
-  commit 9f6c8564828e9e6df560bf874ed70fe0bd2c6dc2): app/src/secp256k1/java/
-  and app/src/secp256k1/jni/, and a test under app/src/test/.
+  commit 9f6c8564828e9e6df560bf874ed70fe0bd2c6dc2): signer/src/secp256k1/java/
+  and signer/src/secp256k1/jni/, and a test under signer/src/test/.
 - vaultovich 0.3.1, by gorunjinian (https://github.com/gorunjinian/vaultovich,
   commit bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1): the files in
   app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/,
-  OutputOwnership.kt and SignPolicy.kt in {SIGNER_PATH}/internal/, and a test
-  fixture under app/src/test/. From vaultovich's NOTICE:
+  OutputOwnership.kt and SignPolicy.kt in
+  signer/src/main/java/io/github/yojen7/permafrost/signer/internal/, and a test
+  fixture under signer/src/sharedTest/. From vaultovich's NOTICE:
 
     Vaultovich
     Copyright 2026 gorunjinian
@@ -53,7 +54,7 @@ Under the MIT License:
 
 - libsecp256k1, by Pieter Wuille and its contributors
   (https://github.com/bitcoin-core/secp256k1, commit
-  a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544): app/src/secp256k1/libsecp256k1/,
+  a0e2e23a71bf2aaae910f81cb2bd8aa0ae49d544): signer/src/secp256k1/libsecp256k1/,
   files of that commit, unmodified. Its COPYING there holds the license and
   the copyright notice.
 - bcur-kotlin 1.1.0, by gorunjinian (https://github.com/gorunjinian/bcur-kotlin,

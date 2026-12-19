@@ -1,4 +1,3 @@
-import io.github.yojen7.permafrost.build.BuildHostSecp256k1
 import io.github.yojen7.permafrost.build.VerifyNativeLibrary
 import io.github.yojen7.permafrost.build.CheckSignedPayload
 import io.github.yojen7.permafrost.build.ReleaseSigningAction
@@ -82,42 +81,18 @@ android {
         // tree are set on each build type: debug keeps the caller's flags, release uses git.
         buildConfigField("String", "BITCOIN_KMP_VERSION", "\"${libs.versions.bitcoin.kmp.get()}\"")
         buildConfigField("String", "SECP256K1_KMP_VERSION", "\"${libs.versions.secp256k1.get()}\"")
-
-        // Whatever the build type or the app's minSdk, the library is built one way: optimized
-        // with debug information (which packaging strips), for API level 21.
-        // src/secp256k1/CMakeLists.txt refuses anything else. The glue and the modules are not
-        // secp256k1-kmp 0.26.0's release, so the file is not that Maven Central library.
-        externalNativeBuild {
-            cmake {
-                arguments += listOf(
-                    "-DANDROID_PLATFORM=android-21",
-                    "-DCMAKE_SYSTEM_VERSION=21",
-                    "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
-                )
-            }
-        }
     }
 
-    // libsecp256k1 and its JNI glue (src/secp256k1), built here from source with the NDK and
-    // CMake versions secp256k1-kmp 0.26.0 names (its gradle/libs.versions.toml).
-    ndkVersion = "30.0.16248370"
-    externalNativeBuild {
-        cmake {
-            path = file("src/secp256k1/CMakeLists.txt")
-            version = "3.31.5"
-        }
-    }
+    // The NDK whose llvm-strip strips the native library packaged from :signer: the one that
+    // builds it (gradle/libs.versions.toml)
+    ndkVersion = libs.versions.ndk.get()
 
-    // bitcoin-kmp's Kotlin is absorbed and compiled with the app (ABSORBED.md).
     sourceSets {
         // Exercise the same pure Java checks as buildSrc without adding Gradle to the test classpath.
-        getByName("test").java.srcDir(
-            rootProject.file("buildSrc/src/main/java/io/github/yojen7/permafrost/build/checks"),
-        )
-        getByName("main") {
-            java.srcDir("src/secp256k1/java")
-            kotlin.srcDir("src/secp256k1/java")
-            kotlin.srcDir("src/bitcoin-kmp/commonMain/kotlin")
+        getByName("test") {
+            java.srcDir(rootProject.file("buildSrc/src/main/java/io/github/yojen7/permafrost/build/checks"))
+            // The signing core's test helpers on its public API (signer/build.gradle.kts)
+            kotlin.srcDir(rootProject.file("signer/src/sharedTest/java"))
         }
     }
 
@@ -155,29 +130,21 @@ android {
     }
 
     buildTypes {
-        // Native code (libsecp256k1 and its JNI glue, src/secp256k1) is built for arm64-v8a
-        // phones only in release; debug builds add x86_64 for the emulator.
+        // The native library comes from :signer, for arm64-v8a only in release and with x86_64 for
+        // the emulator in debug (signer/build.gradle.kts).
         debug {
             // A debug build can never update, or read the data of, a release install. Its device
             // key may be the emulator's (src/debug), and setup and unlock say so in a banner.
             applicationIdSuffix = ".debug"
-            ndk {
-                abiFilters += listOf("arm64-v8a", "x86_64")
-            }
             buildConfigField("String", "SOURCE_COMMIT", "\"$suppliedCommit\"")
             buildConfigField("String", "SOURCE_COMMIT_DATE", "\"$suppliedDate\"")
             buildConfigField("String", "SOURCE_TREE", "\"$suppliedTree\"")
         }
         release {
-            ndk {
-                abiFilters += "arm64-v8a"
-            }
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            // The JNI keep rules are the core's own (signer/consumer-rules.pro)
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -216,36 +183,27 @@ android {
 
 base.archivesName.set("Permafrost-${android.defaultConfig.versionName}")
 
-// JVM unit tests run the same native code as the app: libsecp256k1 and the JNI glue
-// (src/secp256k1), built for the build machine by the same CMakeLists.txt, with the SDK's CMake
-// and Ninja and the machine's C compiler. Linux only, as the build is. System.loadLibrary finds
-// the library through java.library.path.
-val secp256k1HostDir = layout.buildDirectory.dir("secp256k1-host")
-val buildSecp256k1Host = tasks.register<BuildHostSecp256k1>("buildSecp256k1Host") {
-    source.set(layout.projectDirectory.dir("src/secp256k1"))
-    destination.set(secp256k1HostDir)
-    jniInclude.set(File(System.getProperty("java.home"), "include"))
-    val tools = androidComponents.sdkComponents.sdkDirectory.map { it.dir("cmake/3.31.5/bin") }
-    cmake.set(tools.map { it.file("cmake") })
-    ninja.set(tools.map { it.file("ninja") })
-}
+// JVM unit tests run the same native code as the app: the library :signer builds for the build
+// machine (its buildSecp256k1Host), found by System.loadLibrary through java.library.path.
+val signerDir = rootProject.layout.projectDirectory.dir("signer")
+val secp256k1HostDir = signerDir.dir("build/secp256k1-host")
 tasks.withType<Test>().configureEach {
-    dependsOn(buildSecp256k1Host)
+    dependsOn(":signer:buildSecp256k1Host")
     // Inventory tests walk the checkout, including files that never enter a source set.
     // Snapshot the directories so new and removed paths invalidate a cached result too.
     inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.files("build.gradle.kts", "proguard-rules.pro", "toolchain-digests.sha256")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(signerDir.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(
+        "build.gradle.kts", "toolchain-digests.sha256", signerDir.file("build.gradle.kts"), signerDir.file("consumer-rules.pro"),
+    ).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(rootProject.files(
         ".gitignore", "LICENSE-APACHE-2.0.txt", "settings.gradle.kts",
         "gradle.properties", "gradle/gradle-daemon-jvm.properties", "gradle/verification-metadata.xml",
     )).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file(secp256k1HostDir.map { it.file("libsecp256k1-jni.so") })
-        .withPathSensitivity(PathSensitivity.NAME_ONLY)
-    systemProperty("java.library.path", secp256k1HostDir.get().asFile.absolutePath)
-    // bitcoin-kmp's own tests (src/test/java/io/github/yojen7/permafrost/btc) read their vectors from here, as
-    // in bitcoin-kmp's build.gradle.kts.
-    environment("TEST_RESOURCES_PATH", layout.projectDirectory.dir("src/bitcoin-kmp/commonTest/resources").asFile.absolutePath)
+    inputs.file(secp256k1HostDir.file("libsecp256k1-jni.so")).withPathSensitivity(PathSensitivity.NAME_ONLY)
+    systemProperty("java.library.path", secp256k1HostDir.asFile.absolutePath)
+    // The shared test helpers read bitcoin-kmp's vectors from here (TestHelpers)
+    environment("TEST_RESOURCES_PATH", signerDir.dir("src/bitcoin-kmp/commonTest/resources").asFile.absolutePath)
 }
 
 // org.jetbrains:annotations (@NotNull and the like) is asked for by kotlin-stdlib's POM.
@@ -262,17 +220,17 @@ dependencies {
     // The app is written against the platform alone, and kotlin-stdlib, which the Kotlin plugin
     // adds: no AndroidX, Compose or Material library.
 
-    // Bitcoin: no library is downloaded. ACINQ's bitcoin-kmp is compiled from src/bitcoin-kmp,
-    // the wrapper it calls (io.github.yojen7.permafrost.secp256k1) from src/secp256k1/java, and the native code
-    // from src/secp256k1 by CMake. The few vaultovich additions Permafrost uses are carried in
-    // domain/bitcoin/carried and, for the signing policy and output ownership, signer/internal.
+    // Bitcoin: no library is downloaded. The signing core, with bitcoin-kmp and libsecp256k1
+    // absorbed, is the project's own module :signer (signer/build.gradle.kts). The few vaultovich
+    // additions the app itself uses are carried in domain/bitcoin/carried.
+    implementation(project(":signer"))
 
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }
 
-val nativePin = layout.projectDirectory.file("src/secp256k1/libsecp256k1-jni.sha256")
+val nativePin = signerDir.file("src/secp256k1/libsecp256k1-jni.sha256")
 
 // Use AGP producer outputs, before any signed artifact can be written. Only the stripped
 // libraries and the shrunk dex belong here. Duplicate entries fail instead of shadowing.
@@ -313,7 +271,7 @@ verifyDebugNativeLibrary.configure { dependsOn("packageDebug") }
 
 val toolchainDigests = layout.projectDirectory.file("toolchain-digests.sha256")
 val verifyToolchainDigests = tasks.register<VerifyToolchainDigests>("verifyToolchainDigests") {
-    dependsOn(stageReleasePayload, buildSecp256k1Host)
+    dependsOn(stageReleasePayload, ":signer:buildSecp256k1Host")
     pin.set(toolchainDigests)
     jdk.set(File(System.getProperty("java.home")))
     sdk.set(androidComponents.sdkComponents.sdkDirectory)
@@ -321,10 +279,10 @@ val verifyToolchainDigests = tasks.register<VerifyToolchainDigests>("verifyToolc
     androidJar.set(androidComponents.sdkComponents.bootClasspath.map { classpath ->
         classpath.single { it.asFile.name == "android.jar" }
     })
-    nativeCompilerMetadata.from(fileTree(layout.projectDirectory.dir(".cxx")) {
+    nativeCompilerMetadata.from(fileTree(signerDir.dir(".cxx")) {
         include("**/arm64-v8a/CMakeFiles/*/CMakeCCompiler.cmake")
     })
-    nativeCaches.from(fileTree(layout.projectDirectory.dir(".cxx")) {
+    nativeCaches.from(fileTree(signerDir.dir(".cxx")) {
         include("**/arm64-v8a/CMakeCache.txt")
     })
     hostCompilerMetadata.from(fileTree(secp256k1HostDir) {
@@ -333,7 +291,7 @@ val verifyToolchainDigests = tasks.register<VerifyToolchainDigests>("verifyToolc
 }
 val verifyReleaseJniMethods = tasks.register<VerifyReleaseJniMethods>("verifyReleaseJniMethods") {
     apk.set(checkedPayload)
-    jniSource.set(layout.projectDirectory.file("src/secp256k1/java/io/github/yojen7/permafrost/secp256k1/Secp256k1CFunctions.java"))
+    jniSource.set(signerDir.file("src/secp256k1/java/io/github/yojen7/permafrost/secp256k1/Secp256k1CFunctions.java"))
 }
 val autoDownload = "org.gradle.java.installations.auto-download"
 ToolchainPins.requireOfflineJdk(

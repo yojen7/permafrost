@@ -12,7 +12,7 @@
 # libsecp256k1-jni.sha256 pins the stripped library this tree must make.
 #
 # Without the Android toolchain file the same two sources make the library for the build machine,
-# which JVM unit tests load (the buildSecp256k1Host task in app/build.gradle.kts, standing in for
+# which JVM unit tests load (the buildSecp256k1Host task in signer/build.gradle.kts, standing in for
 # secp256k1-kmp's native/build.sh and jni/jvm/build.sh). PF_JNI_INCLUDE is then the include
 # directory of a JDK, for jni.h.
 

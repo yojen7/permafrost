@@ -3,7 +3,7 @@ package io.github.yojen7.permafrost.secp256k1
 import org.junit.Test
 
 /**
- * Permafrost builds libsecp256k1 with only the modules its signer uses (app/src/secp256k1/CMakeLists.txt).
+ * Permafrost builds libsecp256k1 with only the modules its signer uses (signer/src/secp256k1/CMakeLists.txt).
  * Nothing of a module that is not built is declared: not in the wrapper, and not as a native method.
  */
 class ModulesNotBuiltTest {

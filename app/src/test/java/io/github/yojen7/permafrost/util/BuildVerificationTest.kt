@@ -55,6 +55,6 @@ class BuildVerificationTest {
         // The commit the native build reads, as its CMakeLists.txt names it
         val commit = facts.getValue("libsecp256k1")
         assertTrue(commit, Regex("[0-9a-f]{40}").matches(commit))
-        assertTrue(java.io.File("src/secp256k1/CMakeLists.txt").readText().contains("# $commit that this build reads"))
+        assertTrue(java.io.File("../signer/src/secp256k1/CMakeLists.txt").readText().contains("# $commit that this build reads"))
     }
 }

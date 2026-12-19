@@ -2,7 +2,8 @@
 /.gradle/
 /build/
 /app/build/
-/app/.cxx/
+/signer/build/
+/signer/.cxx/
 
 # IDE configs
 /.idea/

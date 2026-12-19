@@ -13,7 +13,7 @@ class MnemonicCodeTestsCommon {
     fun `legacy seed and mnemonic methods are absent from production`() {
         val mnemonic = File("src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/MnemonicCode.kt").readText()
         assertFalse(Regex("""\bfun\s+(?:validate|toMnemonics|toSeed)\b""").containsMatchIn(mnemonic))
-        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"))
+        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"), File("../app/src/main"))
         val hits = roots.flatMap { root ->
             root.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
                 file.readLines().mapIndexedNotNull { index, line ->

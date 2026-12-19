@@ -1,7 +1,7 @@
-# R8 rules for Permafrost.
+# R8 rules the signing core gives the app that ships it.
 
 # =====================================
-# libsecp256k1's JNI glue (app/src/secp256k1)
+# libsecp256k1's JNI glue (signer/src/secp256k1)
 # =====================================
 # The native library reaches into the dex by name in two places only, and each has its rule:
 #  - it throws io.github.yojen7.permafrost.secp256k1.Secp256k1Exception: FindClass by that name, then ThrowNew, which

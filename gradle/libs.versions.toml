@@ -1,10 +1,12 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
-# The secp256k1-kmp release the wrapper in app/src/secp256k1 was taken from (the About screen shows it)
+# The secp256k1-kmp release the wrapper in signer/src/secp256k1 was taken from (the About screen shows it)
 secp256k1 = "0.26.0"
-# The bitcoin-kmp release vendored in app/src/bitcoin-kmp (the About screen shows it)
+# The bitcoin-kmp release vendored in signer/src/bitcoin-kmp (the About screen shows it)
 bitcoin-kmp = "0.34.1"
+# The NDK that builds libsecp256k1 (signer) and strips it in the APK (app): secp256k1-kmp 0.26.0's
+ndk = "30.0.16248370"
 junit = "4.13.2"
 json = "20260814"
 

@@ -186,14 +186,14 @@ class MasterKeyTest {
 
     @Test
     fun `production secret construction is limited to the ownership inventory`() {
-        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"), File("src/secp256k1/java"))
-        roots.forEach { assertTrue("run from app project dir: ${it.absolutePath}", it.isDirectory) }
+        val roots = listOf(File("src/main"), File("../signer/src/main"), File("../signer/src/bitcoin-kmp/commonMain"), File("../signer/src/secp256k1/java"))
+        roots.forEach { assertTrue("run from the app project dir, beside signer/: ${it.absolutePath}", it.isDirectory) }
         data class Expected(val symbol: String, val count: Int, val wipe: String)
 
-        val privateKey = "src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/PrivateKey.kt"
-        val extendedPrivateKey = "src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/DeterministicWallet.kt"
+        val privateKey = "../signer/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/PrivateKey.kt"
+        val extendedPrivateKey = "../signer/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/DeterministicWallet.kt"
         val inventory = mapOf(
-            "src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/Crypto.kt" to listOf(
+            "../signer/src/bitcoin-kmp/commonMain/kotlin/io/github/yojen7/permafrost/btc/Crypto.kt" to listOf(
                 Expected("private value copy", 1, "Crypto.sign keyBytes.fill(0) in finally"),
             ),
             privateKey to listOf(
@@ -259,7 +259,7 @@ class MasterKeyTest {
                 Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
                 Expected("Bip39Seed.seed", 1, "fingerprint wipes derived seed in finally"),
             ),
-            "src/main/java/io/github/yojen7/permafrost/signer/internal/SingleSigSigningScope.kt" to listOf(
+            "../signer/src/main/java/io/github/yojen7/permafrost/signer/internal/SingleSigSigningScope.kt" to listOf(
                 Expected("derivePrivateKey", 2, "account and extended signing temporaries wiped in finally"),
                 Expected("privateKey property", 1, "gate owns success; signingKey wipes every other path"),
             ),
@@ -327,7 +327,7 @@ class MasterKeyTest {
 
     @Test
     fun `production source never formats private keys or their secret vector views`() {
-        val roots = listOf(File("src/main"), File("src/bitcoin-kmp/commonMain"), File("src/secp256k1/java"))
+        val roots = listOf(File("src/main"), File("../signer/src/main"), File("../signer/src/bitcoin-kmp/commonMain"), File("../signer/src/secp256k1/java"))
         val patterns = listOf(
             Regex("""\$\{?\s*(?:masterPrivateKey|master\.key|master|privateKey|owned|secret|keyBytes|chain|secretkeybytes|chaincode)\b"""),
             Regex("""\$(?:(?:entered|stored|entropy|typed)\b|\{\s*(?:[\w.]+\.)?(?:entered|stored|entropy|typed)\s*\})"""),
