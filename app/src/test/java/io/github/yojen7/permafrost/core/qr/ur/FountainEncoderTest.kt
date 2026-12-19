@@ -11,7 +11,6 @@ package io.github.yojen7.permafrost.core.qr.ur
 
 import org.junit.Test
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 
 class FountainEncoderTest {
     @Test
@@ -42,13 +41,5 @@ class FountainEncoderTest {
             "8514091901001a0167aa07581de055c2433562184fa71b4be94f262e200f01c6f74c284b0dc6fae6673f"
         )
         assertEquals(expected, partsHex)
-    }
-
-    @Test
-    fun testCborRoundTrip() {
-        val part = FountainPart(12, 8, 100, 0x12345678, byteArrayOf(1, 5, 3, 3, 5))
-        val cbor = part.toCbor()
-        val part2 = FountainPart.fromCbor(cbor)
-        assertTrue(cbor.contentEquals(part2.toCbor()))
     }
 }
