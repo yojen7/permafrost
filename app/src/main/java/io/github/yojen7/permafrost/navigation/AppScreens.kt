@@ -31,8 +31,6 @@ import io.github.yojen7.permafrost.feature.wallet.details.WalletRow
  * Every screen of the app and where each one leads: the one place that makes screens and moves
  * between them on the [stack]. A screen gets its moves as callbacks and never sees the stack.
  *
- * Each function below makes one screen.
- *
  * @param scope the activity's own, for what runs between two screens; it ends with the activity
  * @param moveForStatus moves to the screen for the vault's status when no session is open
  */

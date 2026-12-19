@@ -97,7 +97,7 @@ abstract class Screen(val route: Route) {
 /**
  * The screens of the one activity, the top one on display, with the session gate built in.
  *
- * Session gate (U10-1): while no session is open, only screens that open one stay
+ * Session gate: while no session is open, only screens that open one stay
  * ([Route.opensSession]). [endSession] and [pause] remove every other screen and dismiss every
  * open dialog before returning; `MainActivity.onPause` calls [pause], so nothing that needed the
  * session is drawn when the window comes back. The same rule is applied after every push and
