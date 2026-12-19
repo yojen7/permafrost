@@ -39,14 +39,6 @@ class KnownSeedsTest {
     }
 
     @Test
-    fun `every entropy of one byte repeated warns, at 16 and 32 bytes`() {
-        for (size in listOf(16, 32)) for (b in 0..255) {
-            val w = KnownSeeds.warning(ByteArray(size) { b.toByte() })
-            assertEquals("$b x $size", true, w != null)
-        }
-    }
-
-    @Test
     fun `every 16-byte and 32-byte entropy of two bytes repeated warns`() {
         for (size in listOf(16, 32)) for (a in 0..255) for (b in 0..255) {
             val e = ByteArray(size) { (if (it % 2 == 0) a else b).toByte() }
