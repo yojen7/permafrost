@@ -155,7 +155,7 @@ The wrapper for elliptic-curve operations comes from ACINQ's
 [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) 0.26.0 (Apache License 2.0). It is absorbed
 into `app/src/secp256k1` and changed for Permafrost (`app/src/secp256k1/ABSORBED.md`). It is built
 with the app, together with Bitcoin Core's [libsecp256k1](https://github.com/bitcoin-core/secp256k1)
-(MIT License, [LICENSE-MIT-libsecp256k1.txt](./LICENSE-MIT-libsecp256k1.txt)), whose source is
+(MIT License, [COPYING](app/src/secp256k1/libsecp256k1/COPYING)), whose source is
 there unmodified. The few pieces of vaultovich the app still uses are carried in
 `domain/bitcoin/carried` under vaultovich's Apache License 2.0
 ([LICENSE-APACHE-2.0.txt](./LICENSE-APACHE-2.0.txt), [NOTICE](./NOTICE)).

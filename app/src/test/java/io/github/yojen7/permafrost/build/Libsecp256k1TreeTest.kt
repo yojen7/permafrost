@@ -55,10 +55,10 @@ class Libsecp256k1TreeTest {
         }
     }
 
+    /** Its licence: NOTICE points here, and the test above checks its bytes. */
     @Test
-    fun `the license file is the commit's COPYING`() {
-        val copying = entries.single { it.path == "COPYING" }
-        assertEquals(copying.id, objectId("blob", File("../LICENSE-MIT-libsecp256k1.txt").readBytes()))
+    fun `the commit's COPYING is kept`() {
+        assertTrue(File(dir, "COPYING").isFile)
     }
 
     /** Git's id of the tree that holds [entries], whose paths are relative to it. */
