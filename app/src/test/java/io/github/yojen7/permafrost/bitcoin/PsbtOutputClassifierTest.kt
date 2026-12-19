@@ -94,6 +94,7 @@ class PsbtOutputClassifierTest {
         // found by the coordinator again
         assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000), classifyOne(OutputOwnership.Ours(branch = 1, index = 2_000), notFound))
         assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 1_999), classifyOne(OutputOwnership.Ours(branch = 1, index = 1_999), notFound))
+        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = false, index = 2_000), classifyOne(OutputOwnership.Ours(branch = 0, index = 2_000), notFound))
     }
 
     @Test
