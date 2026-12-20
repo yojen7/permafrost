@@ -166,5 +166,6 @@ class CryptoTestsCommon {
         assertFailsWith<Crypto.SignatureVerificationException> {
             Crypto.sign(data, privateKey) { _, _ -> corrupted }
         }
+        assertContentEquals(ByteArray(64), corrupted)
     }
 }

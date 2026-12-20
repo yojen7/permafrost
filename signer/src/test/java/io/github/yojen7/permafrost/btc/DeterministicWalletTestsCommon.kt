@@ -9,12 +9,14 @@ import io.github.yojen7.permafrost.btc.DeterministicWallet.hardened
 import io.github.yojen7.permafrost.btc.DeterministicWallet.isHardened
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
+import io.github.yojen7.permafrost.secp256k1.Secp256k1Exception
 import java.math.BigInteger
 import kotlin.random.Random
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertFails
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFailsWith
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertFalse
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 
@@ -393,17 +395,25 @@ class DeterministicWalletTestsCommon {
             onFinally = { },
         )
 
+        fun publicChild(il: ByteArray) = parent.extendedPublicKey.derivePublicKey(0, hmac(il))
+
+        val valid = ByteArray(32).also { it[31] = 1 }
+        assertContentEquals(ByteArray(32).also { it[31] = 2 }, privateChild(valid).secretkeybytes.toByteArray())
+        publicChild(valid)
+
         val oversized = ByteArray(32) { 0xff.toByte() }
+        val atOrder = order.toByteArray().let { it.copyOfRange(it.size - 32, it.size) }
         val negativeParent = order.subtract(BigInteger.ONE).toByteArray().let { it.copyOfRange(it.size - 32, it.size) }
-        assertTrue(runCatching { Secp256k1.privKeyTweakAdd(negativeParent, one.toByteArray()) }.isFailure, "native zero sum")
-        val outcomes = listOf(
-            "private oversized tweak" to runCatching { privateChild(oversized) },
-            "public oversized tweak" to runCatching { parent.extendedPublicKey.derivePublicKey(0, hmac(oversized)) },
-            "private zero child" to runCatching { privateChild(negativeParent) },
-            "public zero child" to runCatching { parent.extendedPublicKey.derivePublicKey(0, hmac(negativeParent)) },
+        assertFailsWith<Secp256k1Exception>("native zero sum") { Secp256k1.privKeyTweakAdd(negativeParent, one.toByteArray()) }
+        val failures = listOf<Pair<String, () -> Any>>(
+            "private oversized tweak" to { privateChild(oversized) },
+            "public oversized tweak" to { publicChild(oversized) },
+            "private tweak at the group order" to { privateChild(atOrder) },
+            "public tweak at the group order" to { publicChild(atOrder) },
+            "private zero child" to { privateChild(negativeParent) },
+            "public zero child" to { publicChild(negativeParent) },
         )
-        val returned = outcomes.filterNot { it.second.isFailure }.map { it.first }
-        assertTrue(returned.isEmpty(), "returned a child: $returned")
+        for ((label, call) in failures) assertFailsWith<Secp256k1Exception>(label) { call() }
     }
 
     @Test

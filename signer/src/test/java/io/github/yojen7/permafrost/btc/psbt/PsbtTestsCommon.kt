@@ -1082,22 +1082,28 @@ class PsbtTestsCommon {
     }
 
     @Test
-    fun `singleton key types reject a second entry with a different full key`() {
+    fun `every singleton key type rejects a second entry with a different full key`() {
         val base = oneInputPsbt()
         val input = base.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput
-        val output = Output.NonWitnessOutput(emptyList(), emptyMap(), emptyList())
-        val cases = listOf(
-            base.copy(global = base.global.copy(unknown = listOf(DataEntry(ByteVector("0000"), ByteVector.empty)))),
-            base.copy(inputs = listOf(input.copy(unknown = listOf(DataEntry(ByteVector("0100"), ByteVector.empty))))),
-            base.copy(outputs = listOf(output.copy(unknown = listOf(DataEntry(ByteVector("0000"), ByteVector.empty))))),
-        )
-        for (psbt in cases) {
+        fun repeated(type: Int, alreadyPresent: Boolean) = (if (alreadyPresent) listOf(1) else listOf(1, 2)).map { keyData ->
+            DataEntry(ByteVector(byteArrayOf(type.toByte(), keyData.toByte())), ByteVector.empty)
+        }
+        for (type in listOf(0x00, 0x02, 0x03, 0x04, 0x05, 0x06, 0xfb)) {
+            val psbt = base.copy(global = base.global.copy(unknown = repeated(type, alreadyPresent = type == 0x00)))
             assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(Psbt.write(psbt)))
+        }
+        for (type in listOf(0x00, 0x01, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x17, 0x18)) {
+            val psbt = base.copy(inputs = listOf(input.copy(unknown = repeated(type, alreadyPresent = type == 0x00 || type == 0x01))))
+            assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(Psbt.write(psbt)))
+        }
+        for (type in listOf(0x00, 0x01, 0x03, 0x04, 0x05, 0x06)) {
+            val output = Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), repeated(type, alreadyPresent = false))
+            assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(Psbt.write(base.copy(outputs = listOf(output)))))
         }
     }
 
     @Test
-    fun `keyed aggregate entries repeat but newer singleton input types do not`() {
+    fun `keyed aggregate entries repeat`() {
         val base = oneInputPsbt()
         val input = base.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput
         val aggregates = listOf(
@@ -1106,15 +1112,6 @@ class PsbtTestsCommon {
         )
         val withAggregates = base.copy(inputs = listOf(input.copy(unknown = aggregates)))
         assertEquals(aggregates, Psbt.read(Psbt.write(withAggregates)).right!!.inputs.single().unknown)
-
-        for (type in listOf(0x10, 0x11, 0x12)) {
-            val repeated = listOf(
-                DataEntry(ByteVector(byteArrayOf(type.toByte(), 1)), ByteVector("01")),
-                DataEntry(ByteVector(byteArrayOf(type.toByte(), 2)), ByteVector("02")),
-            )
-            val psbt = base.copy(inputs = listOf(input.copy(unknown = repeated)))
-            assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(Psbt.write(psbt)))
-        }
     }
 
     @Test
