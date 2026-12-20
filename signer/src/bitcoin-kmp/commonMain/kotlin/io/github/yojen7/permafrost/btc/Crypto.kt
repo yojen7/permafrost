@@ -99,17 +99,17 @@ public object Crypto {
 
     internal fun sign(data: ByteArray, privateKey: PrivateKey, signer: (ByteArray, ByteArray) -> ByteArray): ByteVector64 {
         val keyBytes = privateKey.value.toByteArray()
+        var compact: ByteArray? = null
+        var returned = false
         return try {
-            val compact = signer(data, keyBytes)
-            val signature = ByteVector64(compact)
-            if (!verifySignature(data, signature, privateKey.publicKey())) {
-                // A signature that fails its check is zeroed, not left behind
-                compact.fill(0)
-                throw SignatureVerificationException()
-            }
+            compact = signer(data, keyBytes)
+            val signature = ByteVector64(compact!!)
+            if (!verifySignature(data, signature, privateKey.publicKey())) throw SignatureVerificationException()
+            returned = true
             signature
         } finally {
             keyBytes.fill(0)
+            if (!returned) compact?.fill(0)
         }
     }
 

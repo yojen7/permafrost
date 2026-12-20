@@ -129,6 +129,17 @@ class CryptoTestsCommon {
     }
 
     @Test
+    fun `sign wipes a compact signature whose wrapper cannot be built`() {
+        val privateKey = PrivateKey.fromHex("BCF69F7AFF3273B864F9DD76896FACE8E3D3CF69A133585C8177816F14FC9B55")
+        val data = Crypto.sha256("this is a test".encodeToByteArray())
+        val malformed = ByteArray(63) { 7 }
+        assertFailsWith<IllegalArgumentException> {
+            Crypto.sign(data, privateKey) { _, _ -> malformed }
+        }
+        assertContentEquals(ByteArray(63), malformed)
+    }
+
+    @Test
     fun `sign refuses a corrupted compact signature before returning it`() {
         val privateKey = PrivateKey.fromBase58(
             "cRp4uUnreGMZN8vB7nQFX6XWMHU5Lc73HMAhmcDEwHfbgRS66Cqp",
