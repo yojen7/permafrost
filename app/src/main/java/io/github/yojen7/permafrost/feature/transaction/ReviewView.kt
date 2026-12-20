@@ -82,7 +82,7 @@ class ReviewView(
         // is dropped too
         sign.setOnTouchListener { _, event -> isObscuredTouch(event.flags) }
         findViewById<Button>(R.id.review_cancel).setOnClickListener { onCancel() }
-        fill(findViewById(R.id.review_cards), review.details, review.outputs)
+        fill(findViewById(R.id.review_cards), review.details, review.outputs, refused = review.signBlockedReason != null)
         update(review)
     }
 
@@ -98,7 +98,7 @@ class ReviewView(
         sign.setText(if (review.isSigning) R.string.review_signing else R.string.review_sign)
     }
 
-    private fun fill(cards: LinearLayout, details: PsbtDetails, outputs: List<OutputWithType>) {
+    private fun fill(cards: LinearLayout, details: PsbtDetails, outputs: List<OutputWithType>, refused: Boolean) {
         // Numbers as English (US) writes them, whatever the phone's region
         fun string(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
         fun sats(amount: Long) = formatAmount(amount, showInSats = true)
@@ -118,7 +118,7 @@ class ReviewView(
                 redLabel = !summary.feeVerified,
                 redValue = !summary.feeVerified || summary.feeWarnings.isNotEmpty(),
                 notes = summary.feeWarnings.map { it.text(showInSats = true) } + listOfNotNull(summary.feeNote),
-                hint = feeHint(details),
+                hint = feeHint(details, refused),
             )
             row(
                 string(summary.totalLabel.text),

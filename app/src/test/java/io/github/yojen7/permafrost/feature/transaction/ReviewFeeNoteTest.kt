@@ -148,12 +148,13 @@ class ReviewFeeNoteTest {
             assertNull(refusal(psbt))
         }
         assertNull(feeNote(details(multiple)))
-        assertNull(feeHint(details(multiple)))
+        assertNull(feeHint(details(multiple), refused = false))
         assertNull(feeNote(details(single)))
         assertEquals(
             "One input: the signature covers its amount. If the PSBT misstates it, the signed transaction won't be valid.",
-            feeHint(details(single)),
+            feeHint(details(single), refused = false),
         )
+        assertNull(feeHint(details(single), refused = true))
         assertEquals(ReviewSummary.FeeLabel.FEE, reviewSummary(details(single), emptyList()).feeLabel)
     }
 
@@ -175,7 +176,7 @@ class ReviewFeeNoteTest {
         val details = details(Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), base.outputs))
         assertTrue(details.feeVerified)
         assertNull(details.virtualSize)
-        assertNull(feeHint(details))
+        assertNull(feeHint(details, refused = false))
     }
 
     @Test
