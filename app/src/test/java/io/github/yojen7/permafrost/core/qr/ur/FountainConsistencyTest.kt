@@ -105,7 +105,7 @@ class FountainConsistencyTest {
      * equation per fragment at most.
      */
     @Test
-    fun whatIsKeptNeverOutgrowsTheMessage() {
+    fun heldRowCountNeverOutgrowsTheMessage() {
         val message = ByteArray(100).also { Random(5).nextBytes(it) }
         val encoder = TestUtils.MixingEncoder(message, 1, 1)
         assertEquals(100, encoder.seqLen)

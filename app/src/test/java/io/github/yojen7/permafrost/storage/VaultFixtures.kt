@@ -274,9 +274,9 @@ const val DECOY = "test-decoy-pass-1"
 const val DURESS = "test-duress-pass-1"
 const val WRONG = "test-wrong-pass-1"
 
-/** A made-up wallet record: the test mnemonic's entropy (all zero), in a new array each time. */
+/** A made-up wallet record with distinct, deterministic entropy for each fixture name. */
 fun wallet(name: String, id: String = "id-$name"): StoredWallet = StoredWallet(
-    ByteArray(16),
+    name.toByteArray().copyOf(16),
     WalletMetadata(
         id = id, name = name, derivationPath = "m/84'/0'/0'", masterFingerprint = "73c5da0a",
         hasPassphrase = false, createdAt = 1L

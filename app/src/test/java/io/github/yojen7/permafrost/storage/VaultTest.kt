@@ -521,6 +521,12 @@ class VaultTest {
     }
 
     @Test
+    fun `wallet fixtures have distinct role entropy`() {
+        val entropy = listOf("main", "decoy", "duress").map { wallet(it).entropy.toList() }
+        assertEquals(3, entropy.toSet().size)
+    }
+
+    @Test
     fun `a write racing the lock lands whole or not at all`() {
         threeVaults()
         repeat(20) { round ->
@@ -528,11 +534,20 @@ class VaultTest {
             val name = "round-$round"
             val go = CountDownLatch(1)
             var wrote = false
-            val writer = thread { go.await(); wrote = session.updateMetadata(wallet("main").metadata.copy(name = name)) }
+            var failure: Throwable? = null
+            val writer = thread {
+                try {
+                    go.await()
+                    wrote = session.updateMetadata(wallet("main").metadata.copy(name = name))
+                } catch (t: Throwable) {
+                    failure = t
+                }
+            }
             val locker = thread { go.await(); lock() }
             go.countDown()
             writer.join()
             locker.join()
+            failure?.let { throw it }
             lock()
             val now = nameIn(opened(MAIN))
             // The result matches the file: a write that reports false changed nothing
