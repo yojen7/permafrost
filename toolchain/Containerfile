@@ -5,9 +5,10 @@
 # version from Google. A release build checks every pinned tool byte for byte and stops on any difference.
 FROM docker.io/library/debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 
-# A time when the pinned JDK and gcc were the current packages. sdkmanager is the backports'
-# 0.7.2, the version the pinned NDK and CMake were installed with.
-ARG SNAPSHOT=20261204T011426Z
+# A time when the pinned JDK and gcc were the current packages, and no older than the base
+# image's own packages (Debian 13.8). sdkmanager is the backports' 0.7.2, the version the pinned
+# NDK and CMake were installed with.
+ARG SNAPSHOT=20261215T000000Z
 RUN rm -f /etc/apt/sources.list.d/debian.sources \
  && for s in "debian trixie" "debian trixie-updates" "debian trixie-backports" "debian-security trixie-security"; do \
       set -- $s; echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/$1/$SNAPSHOT $2 main"; \
