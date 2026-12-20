@@ -94,7 +94,7 @@ class PsbtAnalyzerFeeTest {
     }
 
     /**
-     * What proves an amount (F-157): the previous transaction the outpoint spends, holding the output
+     * What proves an amount: the previous transaction the outpoint spends, holding the output
      * the input shows. The decoder refuses each of these, but an input can be built in memory, as
      * here: a previous transaction that isn't the one spent, an outpoint past its outputs, and a
      * witness UTXO that isn't its output.

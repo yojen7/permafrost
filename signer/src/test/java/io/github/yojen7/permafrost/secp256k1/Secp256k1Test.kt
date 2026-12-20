@@ -2,7 +2,6 @@
 // Changed for Permafrost by yojen7, 2026: it runs under JUnit 4, so `import kotlin.test.*` became
 // the import of org.junit.Test, and kotlin.test's assertions are the ones in KotlinTestAssertions.kt.
 // Only the tests of operations the app calls are kept.
-// Modified for Permafrost: moved to io.github.yojen7.permafrost.secp256k1; see ABSORBED.md
 package io.github.yojen7.permafrost.secp256k1
 
 import org.junit.Test

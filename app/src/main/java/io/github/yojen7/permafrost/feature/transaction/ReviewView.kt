@@ -86,7 +86,7 @@ class ReviewView(
 
     /** Shows the notice and the state of Sign that [review] has now. */
     fun update(review: Stage.Reviewing) {
-        // A PSBT this wallet won't sign (Wallet.signPsbt checks again), else the last attempt's failure
+        // A PSBT this wallet won't sign (Signer.sign checks again), else the last attempt's failure
         val blocked = review.signBlockedReason
         val text = blocked ?: review.error.takeIf { it.isNotEmpty() }
         notice.visibility = if (text == null) GONE else VISIBLE

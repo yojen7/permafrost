@@ -358,7 +358,7 @@ class SignWithinAccountTest {
 
     @Test
     fun theGateItselfRefusesAnySighashTypeButAllAndWipesTheKeyItDerived() {
-        // F-149: through the signer, SignPolicy gives the same refusal for such an input, so a gate
+        // Through the signer, SignPolicy gives the same refusal for such an input, so a gate
         // without its own check, or one that left the key behind, went unseen. The gate is asked alone.
         val own = "m/84'/0'/0'/0/0"
         val prevTx = prevTx(Script.pay2wpkh(key(own)))
