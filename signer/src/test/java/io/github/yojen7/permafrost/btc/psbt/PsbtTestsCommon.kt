@@ -1010,6 +1010,17 @@ class PsbtTestsCommon {
             val hybrid = base.copy(inputs = listOf(signing.copy(unknown = listOf(field))))
             assertTrue(Psbt.read(Psbt.write(hybrid)) is Either.Left)
         }
+        val taprootHybrids = listOf(
+            input.copy(taprootKeySignature = ByteVector(ByteArray(64) { 1 })),
+            input.copy(taprootDerivationPaths = mapOf(
+                XonlyPublicKey(PublicKey.Generator) to TaprootBip32DerivationPath(emptyList(), 0, KeyPath("m/0"))
+            )),
+            input.copy(taprootInternalKey = XonlyPublicKey(PublicKey.Generator)),
+        )
+        for (taprootInput in taprootHybrids) {
+            val hybrid = base.copy(inputs = listOf(taprootInput.copy(unknown = listOf(finalFields[1]))))
+            assertTrue(Psbt.read(Psbt.write(hybrid)) is Either.Left)
+        }
 
         val finalized = Input.WitnessInput.FinalizedWitnessInput(
             input.txOut, input.nonWitnessUtxo, ScriptWitness(listOf(ByteVector("01"))), null,
@@ -1040,6 +1051,27 @@ class PsbtTestsCommon {
             base.copy(outputs = listOf(output.copy(unknown = listOf(DataEntry(ByteVector("0000"), ByteVector.empty))))),
         )
         for (psbt in cases) {
+            assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(Psbt.write(psbt)))
+        }
+    }
+
+    @Test
+    fun `keyed aggregate entries repeat but newer singleton input types do not`() {
+        val base = oneInputPsbt()
+        val input = base.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput
+        val aggregates = listOf(
+            DataEntry(ByteVector("1a01"), ByteVector("01")),
+            DataEntry(ByteVector("1a02"), ByteVector("02")),
+        )
+        val withAggregates = base.copy(inputs = listOf(input.copy(unknown = aggregates)))
+        assertEquals(aggregates, Psbt.read(Psbt.write(withAggregates)).right!!.inputs.single().unknown)
+
+        for (type in listOf(0x10, 0x11, 0x12)) {
+            val repeated = listOf(
+                DataEntry(ByteVector(byteArrayOf(type.toByte(), 1)), ByteVector("01")),
+                DataEntry(ByteVector(byteArrayOf(type.toByte(), 2)), ByteVector("02")),
+            )
+            val psbt = base.copy(inputs = listOf(input.copy(unknown = repeated)))
             assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(Psbt.write(psbt)))
         }
     }

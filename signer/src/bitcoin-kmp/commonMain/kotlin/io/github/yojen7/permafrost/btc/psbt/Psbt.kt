@@ -268,7 +268,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
                 val keyTypes = setOf<Byte>(0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x13, 0x16, 0x17, 0x0a, 0x0b, 0x0c, 0x0d)
                 val entries = readDataMap(
                     input,
-                    setOf(0x00, 0x01, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0e, 0x0f, 0x13, 0x17, 0x18, 0x1a),
+                    setOf(0x00, 0x01, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x17, 0x18),
                 ).getOrElse {
                     return when (it) {
                         is ReadEntryFailure.DuplicateKeys -> Either.Left(ParseFailure.DuplicateKeys)
@@ -523,7 +523,8 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
             unknown: List<DataEntry>
         ): Input {
             val outputIndex = txIn.outPoint.index.toInt()
-            val emptied = redeemScript == null && witnessScript == null && partialSigs.isEmpty() && derivationPaths.isEmpty() && sighashType == null
+            val emptied = redeemScript == null && witnessScript == null && partialSigs.isEmpty() && derivationPaths.isEmpty() && sighashType == null &&
+                taprootKeySignature == null && taprootDerivationPaths.isEmpty() && taprootInternalKey == null
             require(emptied || (scriptSig == null && scriptWitness == null)) { "final scripts require empty signing fields" }
             return when {
                 // @formatter:off

@@ -187,8 +187,6 @@ internal object SigningGate {
         return key
     }
 
-    private val ALLOWED_INPUT_TYPES = setOf(0x00L, 0x01L, 0x02L, 0x03L, 0x06L, 0x07L, 0x08L)
-
     private fun unsupportedInputField(input: Input): String? = when {
         input.redeemScript != null -> "04"
         input.witnessScript != null -> "05"
@@ -200,8 +198,7 @@ internal object SigningGate {
         input.taprootDerivationPaths.isNotEmpty() -> "16"
         input.taprootInternalKey != null -> "17"
         else -> input.unknown.firstNotNullOfOrNull { entry ->
-            val type = SilentPaymentFieldGate.keyType(entry.key)
-            if (type != null && type in ALLOWED_INPUT_TYPES) null else type?.toULong()?.toString(16) ?: entry.key.toHex()
+            SilentPaymentFieldGate.keyType(entry.key)?.toULong()?.toString(16) ?: entry.key.toHex()
         }
     }
 

@@ -109,8 +109,23 @@ class TaprootInputFieldsTest {
     }
 
     @Test
+    fun nonMinimalAndProprietaryInputEntriesAreRefusedByTheirDecodedTypes() {
+        val foreignKey = io.github.yojen7.permafrost.btc.DeterministicWallet.generate(ByteArray(32) { 9 }).publicKey.value.toByteArray()
+        val cases = listOf(
+            "2" to entry(byteArrayOf(0xfd.toByte(), 0x02, 0x00) + foreignKey, 71),
+            "3" to entry(byteArrayOf(0xfd.toByte(), 0x03, 0x00), 4),
+            "fc" to entry(byteArrayOf(0xfc.toByte()), 0),
+        )
+        for ((type, entry) in cases) {
+            val expected = "Input #0: Permafrost won't sign this input: it carries PSBT input field " +
+                "0x$type, which Permafrost doesn't support."
+            assertEquals(type, expected, refusal(kat06WithEntry(entry)))
+        }
+    }
+
+    @Test
     fun anEntryOfAnotherTypeIsRefusedByItsKeyType() {
-        for (type in listOf(0x12, 0x19, 0xfc)) {
+        for (type in listOf(0x12, 0x19)) {
             val hex = "0x%02x".format(type)
             val expected = "Input #0: Permafrost won't sign this input: it carries PSBT input field " +
                 "$hex, which Permafrost doesn't support."
