@@ -29,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -534,20 +535,21 @@ class VaultTest {
             val name = "round-$round"
             val go = CountDownLatch(1)
             var wrote = false
-            var failure: Throwable? = null
-            val writer = thread {
+            val failures = ConcurrentLinkedQueue<Throwable>()
+            fun racer(block: () -> Unit) = thread {
                 try {
                     go.await()
-                    wrote = session.updateMetadata(wallet("main").metadata.copy(name = name))
-                } catch (t: Throwable) {
-                    failure = t
+                    block()
+                } catch (e: Throwable) {
+                    failures.add(e)
                 }
             }
-            val locker = thread { go.await(); lock() }
+            val writer = racer { wrote = session.updateMetadata(wallet("main").metadata.copy(name = name)) }
+            val locker = racer { lock() }
             go.countDown()
             writer.join()
             locker.join()
-            failure?.let { throw it }
+            failures.peek()?.let { throw it }
             lock()
             val now = nameIn(opened(MAIN))
             // The result matches the file: a write that reports false changed nothing
