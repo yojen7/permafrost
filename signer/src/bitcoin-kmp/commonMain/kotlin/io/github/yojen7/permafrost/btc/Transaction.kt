@@ -305,9 +305,30 @@ public data class Transaction(
         signInputCompact(inputIndex, Script.write(previousOutputScript), sighashType, amount, privateKey)
 
     /** Returns the DER-encoded ECDSA signature followed by the sighash byte. */
-    public fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray {
-        val sig = signInputCompact(inputIndex, previousOutputScript, sighashType, amount, privateKey)
-        return encodeWitnessEcdsaSig(sig, sighashType)
+    public fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =
+        signInput(inputIndex, previousOutputScript, sighashType, amount, privateKey, { hash, key -> Crypto.sign(hash, key) })
+
+    internal fun signInput(
+        inputIndex: Int,
+        previousOutputScript: ByteArray,
+        sighashType: Int,
+        amount: Satoshi,
+        privateKey: PrivateKey,
+        signer: (ByteArray, PrivateKey) -> ByteVector64,
+        compact2der: (ByteArray) -> ByteArray = Secp256k1::compact2der,
+    ): ByteArray {
+        val sig = signer(hashForSigning(inputIndex, previousOutputScript, sighashType, amount), privateKey)
+        var compact: ByteArray? = null
+        var der: ByteArray? = null
+        return try {
+            compact = sig.toByteArray()
+            der = compact2der(compact!!)
+            der!! + sighashType.toByte()
+        } finally {
+            sig.map { bytes, offset, size -> bytes.fill(0, offset, offset + size) }
+            compact?.fill(0)
+            der?.fill(0)
+        }
     }
 
     public fun signInput(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =
@@ -398,12 +419,6 @@ public data class Transaction(
             } else {
                 require(input.txIn.all { !OutPoint.isCoinbase(it.outPoint) }) { "prevout is null" }
             }
-        }
-
-        /** [sig] is in compact format; returns it DER-encoded followed by the sighash byte. */
-        @JvmStatic
-        public fun encodeWitnessEcdsaSig(sig: ByteVector64, sighashType: Int): ByteArray {
-            return Secp256k1.compact2der(sig.toByteArray()) + sighashType.toByte()
         }
 
     }

@@ -31,6 +31,7 @@ internal object PsbtSigner {
         walletKey: WalletKey,
         scope: SingleSigSigningScope,
         signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
+        write: (Psbt) -> ByteVector = { Psbt.write(it) },
     ): Signed {
         closedRefusal(walletKey)?.let { return Signed.Refused(it) }
         return try {
@@ -38,15 +39,18 @@ internal object PsbtSigner {
             when (val result = signParsedPsbt(parsed, walletKey, scope, signInput)) {
                 is Either.Left -> Signed.Refused(result.value)
                 is Either.Right -> {
+                    var written: ByteVector? = null
                     var signedBytes: ByteArray? = null
                     var released = false
                     try {
-                        signedBytes = Psbt.write(result.value).toByteArray()
+                        written = write(result.value)
+                        signedBytes = written!!.toByteArray()
                         closedRefusal(walletKey)?.let { return Signed.Refused(it) }
                         Signed.Ok(signedBytes).also { released = true }
                     } finally {
                         // Signatures that are not released are zeroed, whatever stopped them
                         if (!released) {
+                            written?.map { bytes, offset, size -> bytes.fill(0, offset, offset + size) }
                             signedBytes?.fill(0)
                             wipeSignatures(result.value.inputs.flatMap { input -> input.partialSigs.values })
                         }

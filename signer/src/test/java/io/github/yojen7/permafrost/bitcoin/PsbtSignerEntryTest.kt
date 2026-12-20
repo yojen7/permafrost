@@ -49,7 +49,8 @@ class PsbtSignerEntryTest {
         psbt: ByteArray = bytes(kat06.unsignedPsbt),
         key: WalletKey = key(),
         signInput: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, k, index -> unsigned.sign(k, index) },
-    ) = PsbtSigner.signPsbt(psbt, key, scope = singleSigScope(testnet), signInput = signInput)
+        write: (Psbt) -> ByteVector = { Psbt.write(it) },
+    ) = PsbtSigner.signPsbt(psbt, key, scope = singleSigScope(testnet), signInput = signInput, write = write)
 
     private fun assertSigned(label: String, expectedBase64: String, result: Signed) {
         assertTrue("$label: $result", result is Signed.Ok)
@@ -73,11 +74,17 @@ class PsbtSignerEntryTest {
         // once the PSBT is written
         val made = ArrayList<ByteVector>()
         var asked = 0
-        val result = sign(key = key { ++asked < 3 }, signInput = recording(made))
+        var written: ByteVector? = null
+        val result = sign(
+            key = key { ++asked < 3 },
+            signInput = recording(made),
+            write = { Psbt.write(it).also { vector -> written = vector } },
+        )
         assertEquals(Signed.Refused(gone), result)
         assertEquals(3, asked)
         assertEquals(1, made.size)
         assertTrue(made.single().isZeroed())
+        written!!.map { bytes, _, _ -> assertArrayEquals(ByteArray(bytes.size), bytes) }
     }
 
     @Test

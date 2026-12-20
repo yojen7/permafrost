@@ -7,6 +7,7 @@ import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.ByteVector64
 import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -410,6 +411,33 @@ class PsbtSignerSignatureCheckTest {
         assertTrue("$thrown", thrown is IllegalStateException)
         assertEquals(1, made.size)
         assertTrue(made.single().isZeroed())
+    }
+
+    @Test
+    fun aLaterInputFailureZeroesTheFirstSignaturesTemporaryArrays() {
+        lateinit var compact: ByteVector64
+        var compactCopy: ByteArray? = null
+        var der: ByteArray? = null
+        val result = signTwoInputs { unsigned, key, index ->
+            if (index == 1) throw Crypto.SignatureVerificationException()
+            val input = unsigned.inputs[index] as Input.WitnessInput.PartiallySignedWitnessInput
+            val signature = unsigned.global.tx.signInput(
+                index, Script.write(Script.pay2pkh(key.publicKey())), 1, input.amount, key,
+                signer = { hash, privateKey -> Crypto.sign(hash, privateKey).also { compact = it } },
+                compact2der = { bytes ->
+                    compactCopy = bytes
+                    Secp256k1.compact2der(bytes).also { der = it }
+                },
+            )
+            val vector = ByteVector(signature)
+            val signedInput = input.copy(partialSigs = input.partialSigs + (key.publicKey() to vector))
+            val inputs = unsigned.inputs.toMutableList().also { it[index] = signedInput }
+            Either.Right(SignPsbtResult(unsigned.copy(inputs = inputs), vector))
+        }
+        assertNothingReleased("second input", result, inputs = listOf(1))
+        compact.map { bytes, _, _ -> assertArrayEquals(ByteArray(64), bytes) }
+        assertArrayEquals(ByteArray(64), compactCopy)
+        assertArrayEquals(ByteArray(der!!.size), der)
     }
 
     @Test
