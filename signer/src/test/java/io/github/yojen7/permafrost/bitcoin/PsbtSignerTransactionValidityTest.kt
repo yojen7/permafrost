@@ -192,6 +192,30 @@ class PsbtSignerTransactionValidityTest {
     }
 
     @Test
+    fun transactionWithoutInputsIsNotSigned() {
+        val psbt = psbt(emptyList(), emptyList(), listOf(TxOut(Satoshi(1_000), payee)))
+        assertEquals(neverValid("it has no inputs"), transactionRefusal(sign(psbt)))
+    }
+
+    @Test
+    fun transactionSpendingOneOutpointTwiceIsNotSigned() {
+        val a = prevTx(0, 100_000)
+        val psbt = psbt(listOf(a, a), listOf(input(a, 0), input(a, 0)), listOf(TxOut(Satoshi(150_000), payee)))
+        assertEquals(neverValid("it spends the same coin more than once"), transactionRefusal(sign(psbt)))
+    }
+
+    @Test
+    fun transactionSpendingACoinbaseOutpointIsNotSigned() {
+        val a = prevTx(0, 100_000)
+        val base = psbt(listOf(a), listOf(input(a, 0, withPrevTx = false)), listOf(TxOut(Satoshi(90_000), payee)))
+        val tx = base.global.tx.copy(
+            txIn = listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0xffffffffL), ByteVector.empty, 0xffffffffL))
+        )
+        val psbt = base.copy(global = base.global.copy(tx = tx))
+        assertEquals(neverValid("it spends a coinbase outpoint"), transactionRefusal(sign(psbt)))
+    }
+
+    @Test
     fun zeroAmountsAreNotInvalidButAMessageSigningPsbtIsRefusedAsOne() {
         // The shape of a BIP-322 to_sign transaction: a 0-sat input and a 0-sat OP_RETURN output.
         // Nothing here rules it out; the signing gate refuses it as a message-signing request.

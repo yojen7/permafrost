@@ -21,7 +21,10 @@ internal object TransactionValidity {
 
     private fun problem(psbt: Psbt): String? {
         val tx = psbt.global.tx
+        if (tx.txIn.isEmpty()) return "it has no inputs"
         if (tx.txOut.isEmpty()) return "it has no outputs"
+        if (tx.txIn.map { it.outPoint }.toSet().size != tx.txIn.size) return "it spends the same coin more than once"
+        if (tx.txIn.any { it.outPoint.isCoinbase }) return "it spends a coinbase outpoint"
         val totalOut = moneyTotal(tx.txOut.map { it.amount.toLong() }) ?: return INVALID_AMOUNTS
         if (psbt.inputs.any { it.witnessUtxo == null && it.nonWitnessUtxo == null }) return null
         val amountsIn = runCatching { psbt.inputs.map { PsbtUtils.getInputValue(it) } }.getOrNull() ?: return null
