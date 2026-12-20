@@ -522,7 +522,7 @@ class VaultTest {
 
     @Test
     fun `wallet fixtures have distinct role entropy`() {
-        val entropy = listOf("main", "decoy", "duress").map { wallet(it).entropy.toList() }
+        val entropy = listOf("main", "decoy", "stand-in").map { wallet(it).entropy.toList() }
         assertEquals(3, entropy.toSet().size)
     }
 
@@ -564,9 +564,20 @@ class VaultTest {
         val others = (0 until VaultFile.SLOTS).filter { it != decoySlot }
         val before = others.map { t.slotBytes(it) }
         val decoy = opened(DECOY)
-        decoy.updateMetadata(wallet("decoy").metadata.copy(name = "renamed"))
-        runBlocking { decoy.changePassword(DECOY, "test-decoy-pass-2") }
-        decoy.deleteWallet()
+        val initialDecoy = t.slotBytes(decoySlot)
+        assertTrue(decoy.updateMetadata(wallet("decoy").metadata.copy(name = "renamed")))
+        assertEquals("renamed", nameIn(decoy))
+        assertFalse(initialDecoy.contentEquals(t.slotBytes(decoySlot)))
+
+        val renamedDecoy = t.slotBytes(decoySlot)
+        assertEquals(ChangeResult.Changed, runBlocking { decoy.changePassword(DECOY, "test-decoy-pass-2") })
+        assertTrue(decoy.checkPassword("test-decoy-pass-2"))
+        assertFalse(renamedDecoy.contentEquals(t.slotBytes(decoySlot)))
+
+        val rekeyedDecoy = t.slotBytes(decoySlot)
+        assertTrue(decoy.deleteWallet())
+        assertFalse(decoy.hasWallet())
+        assertFalse(rekeyedDecoy.contentEquals(t.slotBytes(decoySlot)))
         others.forEachIndexed { k, i -> assertArrayEquals("slot $i", before[k], t.slotBytes(i)) }
     }
 

@@ -8,6 +8,8 @@ import io.github.yojen7.permafrost.btc.DeterministicWallet.generate
 import io.github.yojen7.permafrost.btc.DeterministicWallet.hardened
 import io.github.yojen7.permafrost.btc.DeterministicWallet.isHardened
 import io.github.yojen7.permafrost.secp256k1.Hex
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
+import java.math.BigInteger
 import kotlin.random.Random
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
@@ -376,6 +378,32 @@ class DeterministicWalletTestsCommon {
         assertEquals(master.publicKey, publicChild.publicKey)
         assertContentEquals(chain, publicChild.chaincode.toByteArray())
         assertEquals(KeyPath("m/0"), publicChild.path)
+    }
+
+    @Test
+    fun `native derivation rejects an oversized tweak and a zero child`() {
+        val one = ByteVector32(ByteArray(32).also { it[31] = 1 })
+        val parent = DeterministicWallet.ExtendedPrivateKey(one, ByteVector32.One, 0, KeyPath.empty, 0)
+        val order = BigInteger("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141", 16)
+        fun hmac(il: ByteArray): (ByteArray, ByteArray) -> ByteArray = { _, _ -> il + ByteArray(32) { 7 } }
+        fun privateChild(il: ByteArray) = parent.derivePrivateKey(
+            0,
+            tweakAdd = { tweak, key -> Secp256k1.privKeyTweakAdd(tweak, key) },
+            hmac512 = hmac(il),
+            onFinally = { },
+        )
+
+        val oversized = ByteArray(32) { 0xff.toByte() }
+        val negativeParent = order.subtract(BigInteger.ONE).toByteArray().let { it.copyOfRange(it.size - 32, it.size) }
+        assertTrue(runCatching { Secp256k1.privKeyTweakAdd(negativeParent, one.toByteArray()) }.isFailure, "native zero sum")
+        val outcomes = listOf(
+            "private oversized tweak" to runCatching { privateChild(oversized) },
+            "public oversized tweak" to runCatching { parent.extendedPublicKey.derivePublicKey(0, hmac(oversized)) },
+            "private zero child" to runCatching { privateChild(negativeParent) },
+            "public zero child" to runCatching { parent.extendedPublicKey.derivePublicKey(0, hmac(negativeParent)) },
+        )
+        val returned = outcomes.filterNot { it.second.isFailure }.map { it.first }
+        assertTrue(returned.isEmpty(), "returned a child: $returned")
     }
 
     @Test

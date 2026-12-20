@@ -91,10 +91,20 @@ class PsbtXpubStrippingTest {
         val duplicateXpub = original.copyOfRange(0, 5) + badXpub + badXpub + original.copyOfRange(5, original.size)
         assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(duplicateXpub))
         assertNull("a duplicate-key failure must not trigger stripping", PsbtUtils.readPsbt(duplicateXpub))
+    }
 
-        val nonCanonicalXpub = original.copyOfRange(0, 5) + byteArrayOf(0xfd.toByte(), 11, 0) +
-            badXpub.copyOfRange(1, badXpub.size) + original.copyOfRange(5, original.size)
-        assertEquals(Either.Left(ParseFailure.InvalidContent), Psbt.read(nonCanonicalXpub))
-        assertNull("the fallback must not read a non-canonical key length", PsbtUtils.readPsbt(nonCanonicalXpub))
+    @Test
+    fun fallbackRejectsNonMinimalKeyAndValueLengthsAtEveryWidth() {
+        val widths = listOf(
+            byteArrayOf(0xfd.toByte(), 1, 0),
+            byteArrayOf(0xfe.toByte(), 1, 0, 0, 0),
+            byteArrayOf(0xff.toByte(), 1, 0, 0, 0, 0, 0, 0, 0),
+        )
+        for (length in widths) {
+            val nonMinimalKey = magic + length + byteArrayOf(0x01, 0, 0)
+            val nonMinimalValue = magic + byteArrayOf(0x01, 0x01) + length + byteArrayOf(0)
+            assertNull(PsbtUtils.stripGlobalXpubs(nonMinimalKey))
+            assertNull(PsbtUtils.stripGlobalXpubs(nonMinimalValue))
+        }
     }
 }
