@@ -10,9 +10,10 @@ transactions and broadcasts them. The two exchange transactions only as QR codes
 - A screen lock: a PIN, pattern or password. Permafrost always asks for the screen lock itself,
   never for a fingerprint or a face.
 
-Without StrongBox or a screen lock, the app says "This device can't run Permafrost." and goes no
-further. To check a phone first: with USB debugging on, `adb shell pm list features` lists
-`android.hardware.strongbox_keystore` on a phone that reports StrongBox.
+Without StrongBox, the app says "This device can't run Permafrost". Without a screen lock, it says
+"Set a screen lock first" and explains how to set one. To check a phone first: with USB debugging on,
+`adb shell pm list features` lists `android.hardware.strongbox_keystore` on a phone that reports
+StrongBox.
 
 Use the phone for nothing else: no accounts signed in, no SIM, and Wi-Fi, Bluetooth, NFC and mobile
 data off. Choose a screen lock that is hard to guess.
@@ -162,21 +163,23 @@ Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
 ## 10. When it refuses
 
 Some codes are refused as they are scanned, before any review:
-- a QR code that holds no PSBT: "This QR code doesn't hold a transaction to sign.";
+- a QR code that holds no PSBT: "This QR code doesn't hold a transaction to sign. In Sparrow, open
+  the transaction and show it as a QR code.";
 - a PSBT of any version but 0: export it as version 0;
 - a message-signing request (BIP-322).
 
-Otherwise the review says "Permafrost won't sign this", gives the reason, names the inputs or
-outputs it concerns, and **Sign** stays off. Nothing is signed. The usual reasons:
+Otherwise the review says "Permafrost won't sign this", gives the reason, and names the inputs or
+outputs when the reason concerns particular ones. **Sign** stays off. No signed transaction is
+released. The usual reasons:
 - **Several inputs without their previous transactions:** the fee can't be checked. Pair through
   the Jade pane (section 8) and export the PSBT again.
-- **A coin that isn't this wallet's,** or one of another account of this seed (switch to that
-  account).
+- **A coin that isn't this wallet's,** or one of another account of this seed: switch to that
+  account and export the PSBT again.
 - **An output that isn't one of the five standard address types,** such as `OP_RETURN` or a bare
   script.
-- **An output that pays one of your own addresses at index 2,000 or more.**
-- **An input that names this seed's key with the other network's coin type.** A PSBT carries no
-  network of its own, so testnet, testnet4, signet and regtest all count as testnet.
+- **An output that pays one of your own addresses at #2,000 or higher.**
+- **An input that lists this seed's fingerprint with the other network's coin type.** A PSBT carries
+  no network of its own, so testnet, testnet4, signet and regtest all count as testnet.
 
 [SIGNING-CHECKS.md](SIGNING-CHECKS.md) lists every check.
 

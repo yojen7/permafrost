@@ -7,8 +7,8 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
 ## Reading the QR codes
 
 - **PSBTs only:** base64 or hex text, or a `ur:crypto-psbt`, `ur:psbt` or `ur:bytes` that holds
-  one. Anything else gets "This QR code doesn't hold a transaction to sign.", which never says what
-  the code held.
+  one. Anything else gets "This QR code doesn't hold a transaction to sign. In Sparrow, open the
+  transaction and show it as a QR code." The message never says what the code held.
 - **Version 0 only.** A PSBT of another version is refused at the scan, with how to export version 0.
 - **No message signing.** A PSBT that carries a BIP-322 message is refused at the scan.
 - **Strict parsing:** a PSBT, or any value in it, with bytes left over is refused.
@@ -17,13 +17,12 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
 
 ## The checks, in order
 
-1. Silent-payment fields (BIP-375, BIP-376) on any input or output.
+1. Silent-payment fields (BIP-375, BIP-376) in the global map or on any input or output.
 2. The shape of a message-signing request (BIP-322), with its message field or without.
 3. An input that isn't native SegWit (P2WPKH), or whose witness UTXO doesn't say what it spends.
    This refuses Taproot, multisig and legacy inputs.
-4. Keys of this seed for the other network. A transaction carries no network tag, so the coin type
-   in the key paths decides: an input that names this seed's key under the other coin type (1' on
-   mainnet, 0' on testnet) is refused.
+4. An input that lists this seed's fingerprint with the other network's coin type (1' for a mainnet
+   wallet, 0' for a testnet wallet). A transaction carries no network tag.
 5. Each input:
    - not finalized;
    - no Taproot field (BIP-371 key types `0x13` to `0x18`);
@@ -34,9 +33,9 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
    - one of P2PKH, P2SH, P2WPKH, P2WSH, or P2TR with exactly a 32-byte program;
    - an output the PSBT claims as this wallet's must derive from this wallet's keys: change is
      derived again from the seed, not taken from the PSBT;
-   - an output that pays this wallet at an address index of 2,000 or more is refused.
-7. A transaction that can never be valid: no outputs, amounts over 21 million BTC, or outputs worth
-   more than the inputs.
+   - an output that pays this wallet at address #2,000 or higher on either branch is refused.
+7. A transaction that can never be valid: no outputs, a negative amount, an amount or total over
+   21 million BTC, or outputs worth more than the inputs.
 8. Several inputs without every previous transaction. A signature commits only to its own input's
    amount, so without the others' previous transactions the fee can't be checked (the BIP-143 fee
    attack, CVE-2020-14199). With one input, its amount is the only one, and the witness UTXO is
@@ -51,22 +50,24 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
 - `OP_RETURN`, with any amount;
 - bare multisig, bare public keys and every other bare script.
 
-The review shows such an output as a script, never as an address.
+The review never presents these as addresses: lookalikes are shown as script hex; `OP_RETURN` and
+other bare scripts are shown as "Unknown".
 
 ### The 2,000-address bound
 
-The app knows address indexes 0 to 1,999 on each branch, receive and change. An output that pays this
+The app knows addresses #0 to #1,999 on each branch, receive and change. An output that pays this
 wallet further out is refused, because your other wallets may never look that far. An input further
 out is still this wallet's coin, and is signed.
 
 ## The review
 
 - What is sent, the network fee and the total.
-- Every output, with its address; the wallet's own carry CHANGE #n or RECEIVE #n.
+- Every output, with its address when available; the wallet's own carry CHANGE #n or RECEIVE #n.
 - Every input, the size, the fee rate, and a locktime that isn't 0.
 - A fee over 10% of what is sent (or of the outputs' total, when nothing leaves the wallet), or over
   1,000 sat/vB, is shown in red. Sign stays allowed.
-- When the fee can't be verified, its labels say "(unverified)".
+- A known but unverified fee is labelled "(unverified)". An unknown fee shows red "Unknown", with
+  the reason.
 - A refusal is titled "Permafrost won't sign this". It gives the reason, names the inputs or outputs
   when the reason is theirs, and leaves Sign off.
 

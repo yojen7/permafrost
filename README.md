@@ -1,8 +1,8 @@
 # Permafrost
 
-Permafrost is an offline Bitcoin signing app for Android. It holds one seed, reads unsigned
-transactions (PSBTs) from QR codes, checks them, signs them, and shows the signed PSBT as QR codes.
-It has no network permission.
+Permafrost is an offline Bitcoin signing app for Android. It opens one password-protected space at
+a time, with at most one seed in that space. It reads unsigned transactions (PSBTs) from QR codes,
+checks them, signs them, and shows the signed PSBT as QR codes. It has no network permission.
 
 **Pre-release: don't use it with real funds.** Report security problems privately, as
 [SECURITY.md](SECURITY.md) says.
