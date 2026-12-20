@@ -1031,10 +1031,25 @@ class PsbtTestsCommon {
             val hybrid = base.copy(inputs = listOf(taprootInput.copy(unknown = listOf(finalFields[1]))))
             assertTrue(Psbt.read(Psbt.write(hybrid)) is Either.Left)
         }
+        // Taproot script-path and MuSig2 signing fields, which the parser keeps as unknown entries
+        val untypedSigningFields = listOf(
+            DataEntry(ByteVector("14" + "02".repeat(64)), ByteVector(ByteArray(64) { 1 })),
+            DataEntry(ByteVector("15c0" + "02".repeat(32)), ByteVector("51c0")),
+            DataEntry(ByteVector("18"), ByteVector(ByteArray(32) { 3 })),
+            DataEntry(ByteVector("1a" + "02".repeat(33)), ByteVector("02".repeat(66))),
+            DataEntry(ByteVector("1b" + "02".repeat(66)), ByteVector("02".repeat(66))),
+            DataEntry(ByteVector("1c" + "02".repeat(66)), ByteVector(ByteArray(32) { 4 })),
+        )
+        for (field in untypedSigningFields) {
+            val hybrid = base.copy(inputs = listOf(input.copy(unknown = listOf(field, finalFields[1]))))
+            assertTrue(Psbt.read(Psbt.write(hybrid)) is Either.Left, field.key.toHex())
+        }
 
+        // Other unknown fields may stay on an emptied, finalized input
         val finalized = Input.WitnessInput.FinalizedWitnessInput(
             input.txOut, input.nonWitnessUtxo, ScriptWitness(listOf(ByteVector("01"))), null,
-            emptySet(), emptySet(), emptySet(), emptySet(), listOf(DataEntry(ByteVector("14"), ByteVector("00"))),
+            emptySet(), emptySet(), emptySet(), emptySet(),
+            listOf(DataEntry(ByteVector("09"), ByteVector("00")), DataEntry(ByteVector("19"), ByteVector("00")), DataEntry(ByteVector("fc"), ByteVector("00"))),
         )
         val decoded = Psbt.read(Psbt.write(base.copy(inputs = listOf(finalized))))
         assertTrue(decoded.right!!.inputs.single() is Input.WitnessInput.FinalizedWitnessInput)

@@ -525,7 +525,9 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
             val outputIndex = txIn.outPoint.index.toInt()
             val emptied = redeemScript == null && witnessScript == null && partialSigs.isEmpty() && derivationPaths.isEmpty() && sighashType == null &&
                 ripemd160.isEmpty() && sha256.isEmpty() && hash160.isEmpty() && hash256.isEmpty() &&
-                taprootKeySignature == null && taprootDerivationPaths.isEmpty() && taprootInternalKey == null
+                taprootKeySignature == null && taprootDerivationPaths.isEmpty() && taprootInternalKey == null &&
+                // Taproot script-path and MuSig2 signing fields, which this parser leaves untyped
+                unknown.none { it.type in setOf(0x14L, 0x15L, 0x18L, 0x1aL, 0x1bL, 0x1cL) }
             require(emptied || (scriptSig == null && scriptWitness == null)) { "final scripts require empty signing fields" }
             return when {
                 // @formatter:off
