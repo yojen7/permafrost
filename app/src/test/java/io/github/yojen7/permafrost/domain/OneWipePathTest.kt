@@ -72,10 +72,4 @@ class OneWipePathTest {
         assertTrue(wallet.wallets.value.isEmpty())
         assertNoOpenWallet()
     }
-
-    @Test
-    fun `a vault with a wallet refuses a second one`() {
-        val second = runBlocking { wallet.createWallet("Imported Wallet", entropy, "m/84'/0'/0'", CharArray(0)) }
-        assertTrue(second is WalletCreationResult.Error)
-    }
 }

@@ -3,7 +3,7 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.core.run.runBlocking
-import io.github.yojen7.permafrost.core.storage.ChangeResult
+import io.github.yojen7.permafrost.storage.FakeSession
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.core.storage.VaultSession
@@ -73,21 +73,15 @@ class WalletSigningKeyTest {
     )!!
 
     /** A session holding [stored]; [closing] runs as it closes, before the wallet's keys are wiped. */
-    private class Session(@Volatile var stored: StoredWallet, private val closing: () -> Unit = {}) : VaultSession {
-        @Volatile
-        private var open = true
-        override val isOpen get() = open
-        override fun metadata(): WalletMetadata? = if (open) stored.metadata else null
-        override fun entropy(): ByteArray? = if (open) stored.entropy.copyOf() else null
-        override fun hasWallet() = open
-        override fun saveWallet(wallet: StoredWallet) = false
-        override fun updateMetadata(metadata: WalletMetadata) = open.also { if (it) stored = StoredWallet(stored.entropy, metadata) }
-        override fun deleteWallet() = false
-        override fun checkPassword(password: CharArray) = false
-        override suspend fun changePassword(old: CharArray, new: CharArray) = ChangeResult.Failed
+    private class Session(initial: StoredWallet, private val closing: () -> Unit = {}) : FakeSession(initial) {
+        val record get() = checkNotNull(stored)
+        override fun updateMetadata(metadata: WalletMetadata) = open.also {
+            if (it) stored = StoredWallet(record.entropy, metadata)
+        }
+
         override fun close() {
             closing()
-            open = false
+            super.close()
         }
     }
 
@@ -216,21 +210,21 @@ class WalletSigningKeyTest {
     fun anAccountThatDoesNotLoadIsNotLeftInUse() {
         val session = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1))))
         val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
-        val list = WalletListStore().apply { add(session.stored.metadata) }
+        val list = WalletListStore().apply { add(session.record.metadata) }
         val id = stored.metadata.id
         // The account the vault names at each open; the first open, of the new account, fails
         val opened = mutableListOf<Int>()
 
         val switched = runBlocking {
             WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) {
-                opened += session.stored.metadata.activeAccountNumber
+                opened += session.record.metadata.activeAccountNumber
                 opened.size > 1
             }
         }
 
         assertEquals(AccountSwitch.UNCHANGED, switched)
         assertEquals(listOf(1, 0), opened)
-        assertEquals(0, session.stored.metadata.activeAccountNumber)
+        assertEquals(0, session.record.metadata.activeAccountNumber)
         assertEquals(0, list.find(id)!!.activeAccountNumber)
     }
 
@@ -240,7 +234,7 @@ class WalletSigningKeyTest {
         fun switch(session: Session, closedFirst: Boolean = false, onOpenWallet: (Int) -> Boolean): AccountSwitch {
             val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
             if (closedFirst) session.close()
-            val list = WalletListStore().apply { add(session.stored.metadata) }
+            val list = WalletListStore().apply { add(session.record.metadata) }
             var opens = 0
             return runBlocking {
                 WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) { onOpenWallet(++opens) }
@@ -255,7 +249,7 @@ class WalletSigningKeyTest {
         // The old account is written back and then doesn't load either
         val unloadable = session()
         assertEquals(AccountSwitch.NOTHING_OPEN, switch(unloadable) { false })
-        assertEquals(0, unloadable.stored.metadata.activeAccountNumber)
+        assertEquals(0, unloadable.record.metadata.activeAccountNumber)
 
         // Nothing was written at all: the account in use is the one it was
         assertEquals(AccountSwitch.UNCHANGED, switch(session(), closedFirst = true) { error("not opened") })

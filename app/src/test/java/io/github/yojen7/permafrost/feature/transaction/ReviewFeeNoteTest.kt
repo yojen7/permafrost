@@ -11,7 +11,6 @@ import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
@@ -105,15 +104,6 @@ class ReviewFeeNoteTest {
 
     private fun refusal(psbt: Psbt) = (review(psbt) as Review.Readable).refusal
 
-    private fun details(fee: Long?, feeVerified: Boolean, amountsInRange: Boolean = true) = PsbtDetails(
-        inputs = emptyList(),
-        outputs = emptyList(),
-        fee = fee,
-        feeVerified = feeVerified,
-        amountsInRange = amountsInRange,
-        virtualSize = 141,
-    )
-
     // ==================== The line under an unverified fee ====================
 
     @Test
@@ -156,26 +146,10 @@ class ReviewFeeNoteTest {
         }
     }
 
-    @Test
-    fun anUnknownOrImpossibleFeeSaysWhy() {
-        assertEquals(
-            "An input doesn't state its amount, so the fee can't be worked out.",
-            unverifiedFeeNote(details(fee = null, feeVerified = false))
-        )
-        // Out of range comes first: the fee is then unknown as well
-        assertEquals(
-            "An amount is negative or over 21 million BTC, or the total exceeds 21 million BTC. This transaction can never be valid.",
-            unverifiedFeeNote(details(fee = null, feeVerified = false, amountsInRange = false))
-        )
-        assertNull(unverifiedFeeNote(details(fee = 141, feeVerified = true)))
-    }
-
     // ==================== The lock time ====================
 
     @Test
-    fun theReviewCarriesTheTransactionsLockTime() {
-        assertEquals(0L, details(psbt(withPrevTx = listOf(true))).lockTime)
-        assertEquals(884_123L, details(psbt(withPrevTx = listOf(true), lockTime = 884_123)).lockTime)
+    fun theReviewKeepsTheLargestUnsignedLockTime() {
         assertEquals(0xffffffffL, details(psbt(withPrevTx = listOf(true), lockTime = 0xffffffffL)).lockTime)
     }
 

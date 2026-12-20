@@ -13,7 +13,6 @@ import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
-import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.SigningRefusal
@@ -76,7 +75,7 @@ class ScanPSBTViewModelTest {
         val signing = Stage.Reviewing(
             psbt = psbt,
             key = key,
-            details = PsbtDetails(emptyList(), emptyList(), fee = null, feeVerified = false, virtualSize = null),
+            details = reviewDetails(null, feeVerified = false, virtualSize = null),
             outputs = emptyList(),
             signBlockedReason = null,
             isSigning = true,
@@ -160,10 +159,9 @@ class ScanPSBTViewModelTest {
         }
     }
 
-    private val twoOutputs = PsbtDetails(
-        inputs = emptyList(),
+    private val twoOutputs = reviewDetails(
         outputs = listOf(PsbtOutput("tb1qexample0", 1_000), PsbtOutput("tb1qexample1", 2_000)),
-        fee = 100, feeVerified = true, virtualSize = 141
+        fee = 100
     )
 
     @Test

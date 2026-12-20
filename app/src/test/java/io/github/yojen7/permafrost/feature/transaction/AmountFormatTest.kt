@@ -46,33 +46,15 @@ class AmountFormatTest {
         Triple(-150_000_000L, "-150,000,000 sats", "-1.5 BTC"),
     )
 
-    private fun assertEnglishUsAmounts(locale: Locale) {
-        Locale.setDefault(locale)
-        for ((sats, inSats, inBtc) in englishUs) {
-            assertEquals("$locale", inSats, formatAmount(sats, showInSats = true))
-            assertEquals("$locale", inBtc, formatAmount(sats, showInSats = false))
+    @Test
+    fun amountsAlwaysUseEnglishUsFormatting() {
+        for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
+            Locale.setDefault(locale)
+            for ((sats, inSats, inBtc) in englishUs) {
+                assertEquals("$locale", inSats, formatAmount(sats, showInSats = true))
+                assertEquals("$locale", inBtc, formatAmount(sats, showInSats = false))
+            }
         }
-    }
-
-    @Test
-    fun amountsReadAsTheyDoInEnglishUs() = assertEnglishUsAmounts(Locale.US)
-
-    @Test
-    fun aGermanPhoneShowsTheSameAmounts() {
-        // German groups with a point and writes decimals after a comma: "1.234 sats", "1,5 BTC"
-        assertEnglishUsAmounts(Locale.GERMANY)
-    }
-
-    @Test
-    fun aFrenchPhoneShowsTheSameAmounts() {
-        // French groups with a narrow no-break space and writes decimals after a comma
-        assertEnglishUsAmounts(Locale.FRANCE)
-    }
-
-    @Test
-    fun aPhoneWithOtherDigitsShowsTheSameAmounts() {
-        // Egyptian Arabic writes Arabic-Indic digits
-        assertEnglishUsAmounts(Locale.forLanguageTag("ar-EG"))
     }
 
     @Test
