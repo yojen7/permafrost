@@ -25,21 +25,25 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
    wallet, 0' for a testnet wallet). A transaction carries no network tag.
 5. Each input:
    - not finalized;
-   - no Taproot field (BIP-371 key types `0x13` to `0x18`);
+   - only non-witness UTXO, witness UTXO, partial signature, sighash type, BIP-32 derivation and
+     final-script fields; the final scripts are accepted only on an emptied, finalized input;
    - its key derivation names exactly one key of this seed, on the receive or change branch of the
      account in use, and the coin pays that key;
-   - `SIGHASH_ALL` only.
+   - `SIGHASH_ALL` only;
+   - any existing partial signature is for that input's own key.
 6. Each output:
    - one of P2PKH, P2SH, P2WPKH, P2WSH, or P2TR with exactly a 32-byte program;
    - an output the PSBT claims as this wallet's must derive from this wallet's keys: change is
      derived again from the seed, not taken from the PSBT;
-   - an output that pays this wallet at address #2,000 or higher on either branch is refused.
-7. A transaction that can never be valid: no outputs, a negative amount, an amount or total over
-   21 million BTC, or outputs worth more than the inputs.
+   - an output claimed or proven as this wallet's at address #2,000 or higher on either branch is
+     refused.
+7. A transaction that can never be valid: no inputs or outputs, a repeated or coinbase outpoint, a
+   negative amount, an amount or total over 21 million BTC, or outputs worth more than the inputs.
 8. Several inputs without every previous transaction. A signature commits only to its own input's
    amount, so without the others' previous transactions the fee can't be checked (the BIP-143 fee
-   attack, CVE-2020-14199). With one input, its amount is the only one, and the witness UTXO is
-   enough. There is no override.
+   attack, CVE-2020-14199). With one input, the witness UTXO is accepted without the previous
+   transaction: the signature commits to its amount and the fee, but does not independently verify
+   that the declared UTXO is the native one. There is no override.
 
 ### What the output rule refuses
 
@@ -55,15 +59,21 @@ other bare scripts are shown as "Unknown".
 
 ### The 2,000-address bound
 
-The app knows addresses #0 to #1,999 on each branch, receive and change. An output that pays this
-wallet further out is refused, because your other wallets may never look that far. An input further
-out is still this wallet's coin, and is signed.
+The app knows addresses #0 to #1,999 on each branch, receive and change. The bound applies to an
+output the PSBT claims as this wallet's, or that the scan finds below #2,000. A claimed or proven
+output at #2,000 or higher is refused, because your other wallets may never look that far. An output
+with no claim that the scan does not find is shown as a payment and is not refused by this rule. An
+input further out is still this wallet's coin, and is signed.
 
 ## The review
 
 - What is sent, the network fee and the total.
 - Every output, with its address when available; the wallet's own carry CHANGE #n or RECEIVE #n.
-- Every input, the size, the fee rate, and a locktime that isn't 0.
+- Every input, with non-default sequences and any BIP-68 relative lock; the version when it isn't 2;
+  the size, the fee rate, and a locktime that isn't 0. The locktime is marked "not in force" when
+  every sequence is final.
+- With one input, "Network fee (signature-committed)" and its note say that the signature commits to
+  the input amount and fee, without independently verifying them.
 - A fee over 10% of what is sent (or of the outputs' total, when nothing leaves the wallet), or over
   1,000 sat/vB, is shown in red. Sign stays allowed.
 - A known but unverified fee is labelled "(unverified)". An unknown fee shows red "Unknown", with
@@ -81,4 +91,5 @@ out is still this wallet's coin, and is signed.
 3. Every signature is verified twice: inside the Bitcoin layer, and by the app against the BIP-143
    hash it works out again from the PSBT as reviewed. If any signature fails, none is released.
 4. If the wallet's key closes before the signatures are released, none is released.
-5. The signed PSBT is shown as `ur:crypto-psbt` QR codes, with a density control.
+5. The signed PSBT is shown as `ur:crypto-psbt` QR codes, with a density control. A single-frame
+   signed QR has no playback controls.

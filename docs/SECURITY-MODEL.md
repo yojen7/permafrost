@@ -77,6 +77,7 @@ duress passwords and the screens sit outside it, and hand it a wallet's key and 
     error.
   - With root, the file shows whether the last unlock zeroed the count (main or duress) or left it
     (decoy), and copies from before and after a duress unlock show two slots changed.
+  - The stand-in still has a fresh master fingerprint and a 12-word throwaway wallet.
 
 ## Keys in memory
 

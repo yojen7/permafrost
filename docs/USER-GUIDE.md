@@ -61,7 +61,8 @@ one, and the app is needed to finish it. Then choose:
 - **A duress password,** if you want one: typed at unlock, it destroys the main and decoy vaults
   and opens its own, which holds a throwaway wallet made at setup that looks like an ordinary
   import. On screen it is an ordinary unlock: one screen-lock prompt, then Home. The app's
-  settings stay. Your paper backup still restores your wallet.
+  settings stay. Two residual tells are its fresh master fingerprint and the 12-word throwaway
+  wallet. Your paper backup still restores your wallet.
 
 Decoy and duress vaults can be made at setup only. Setup then asks for the screen lock once for
 each password: three times with a decoy and a duress password.
@@ -157,7 +158,7 @@ Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
    fee. Your own outputs carry CHANGE or RECEIVE with their index. A fee over 10% of what you send,
    or over 1,000 sat/vB, shows in red, and you can still sign.
 4. Tap **Sign**. The app checks everything again, signs every input, verifies every signature, and
-   shows the signed PSBT as QR codes.
+   shows the signed PSBT as QR codes. A signed PSBT that fits in one frame has no playback controls.
 5. In Sparrow, click **Scan QR** and scan the phone. Then click **Broadcast Transaction**.
 
 ## 10. When it refuses
@@ -177,7 +178,9 @@ released. The usual reasons:
   account and export the PSBT again.
 - **An output that isn't one of the five standard address types,** such as `OP_RETURN` or a bare
   script.
-- **An output that pays one of your own addresses at #2,000 or higher.**
+- **An output claimed or proven as yours at address #2,000 or higher.** The bound applies when the
+  PSBT claims the output as this wallet's, or the scan finds it below #2,000. An output with no claim
+  that the scan doesn't find is shown as a payment and isn't refused by this rule.
 - **An input that lists this seed's fingerprint with the other network's coin type.** A PSBT carries
   no network of its own, so testnet, testnet4, signet and regtest all count as testnet.
 
