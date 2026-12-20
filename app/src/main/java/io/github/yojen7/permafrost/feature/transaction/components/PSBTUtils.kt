@@ -40,8 +40,8 @@ private fun formatBtc(satoshis: Long): String {
 /**
  * The estimated rate of [fee] sats over [virtualSize] vbytes as the review shows it, in English
  * (US) whatever the phone's region: "≈1.00 sats/vB", grouped as amounts are from 1,000 on.
- * Worked out in decimal, not through a Double, and rounded up at the second decimal, so a rate is
- * never shown lower than it is: one just over 1,000 sats/vB reads "≈1,000.01", never "≈1,000.00".
+ * Worked out in decimal, not through a Double, and rounded up at the second decimal from the
+ * estimated size: one just over 1,000 sats/vB reads "≈1,000.01", never "≈1,000.00".
  */
 fun formatFeeRate(fee: Long, virtualSize: Int): String = "≈${feeRate(fee, virtualSize)}"
 
