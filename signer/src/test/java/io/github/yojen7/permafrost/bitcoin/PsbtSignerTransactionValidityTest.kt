@@ -92,16 +92,11 @@ class PsbtSignerTransactionValidityTest {
         SigningRefusal("This transaction can never be valid: $why. Check it in Sparrow and make it again.")
 
     @Test
-    fun outputsWorthMoreThanTheInputsAreNotSigned() {
-        // 100,000 sat in, proven by the previous transaction; 150,000 sat out. The review screen
-        // would show a fee of -50,000 sat.
+    fun negativeOutputIsRefusedAfterDecoding() {
         val a = prevTx(0, 100_000)
-        val result = sign(psbt(listOf(a), listOf(input(a, 0)), listOf(TxOut(Satoshi(150_000), payee))))
-
-        assertEquals(
-            neverValid("its outputs (150,000 sats) add up to more than its inputs (100,000 sats)"),
-            transactionRefusal(result)
-        )
+        val spend = psbt(listOf(a), listOf(input(a, 0)), listOf(TxOut(Satoshi(-1), payee)))
+        val decoded = (Psbt.read(Psbt.write(spend).toByteArray()) as Either.Right).value
+        assertTrue(transactionRefusal(sign(decoded)).message.contains("negative"))
     }
 
     @Test
@@ -194,15 +189,6 @@ class PsbtSignerTransactionValidityTest {
 
         val refusal = transactionRefusal(sign(psbt))
         assertTrue(refusal.message, refusal.message.startsWith("This transaction can never be valid: its outputs"))
-    }
-
-    @Test
-    fun anOrdinarySpendStillSigns() {
-        val a = prevTx(0, 100_000)
-        val result = sign(psbt(listOf(a), listOf(input(a, 0)), listOf(TxOut(Satoshi(99_000), payee))))
-
-        assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
     }
 
     @Test

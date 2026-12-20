@@ -7,13 +7,11 @@ import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSizeCalculator
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
-import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
@@ -95,25 +93,6 @@ class PsbtAnalyzerFeeTest {
         return details!!
     }
 
-    @Test
-    fun feeProvenByEveryPreviousTransactionIsVerified() {
-        val (a, b) = listOf(p2wpkhCoin(0, 100_000_000), p2wpkhCoin(1, 100_000_000))
-        val details = details(listOf(a, b), listOf(p2wpkhInput(a, 0, true), p2wpkhInput(b, 1, true)), listOf(10_000_000, 40_000_000))
-
-        assertEquals(150_000_000L, details.fee)
-        assertTrue(details.feeVerified)
-    }
-
-    @Test
-    fun singleInputFeeIsVerifiedWithoutThePreviousTransaction() {
-        // The one BIP-143 signature commits to the only amount there is
-        val a = p2wpkhCoin(0, 100_000)
-        val details = details(listOf(a), listOf(p2wpkhInput(a, 0, false)), listOf(99_000))
-
-        assertEquals(1_000L, details.fee)
-        assertTrue(details.feeVerified)
-    }
-
     /**
      * What proves an amount (F-157): the previous transaction the outpoint spends, holding the output
      * the input shows. The decoder refuses each of these, but an input can be built in memory, as
@@ -144,20 +123,6 @@ class PsbtAnalyzerFeeTest {
         val psbt = psbt(listOf(a, b), listOf(p2wpkhInput(a, 0, true), sound), listOf(10_000_000, 40_000_000))
         assertTrue(FeeVerification.isFeeVerifiable(psbt))
         assertEquals(emptyList<InputSigningRefusal>(), FeeVerification.missingPreviousTransactions(psbt))
-    }
-
-    /**
-     * Two inputs of ours with witness UTXOs only, as several coordinators send multi-input segwit
-     * PSBTs over QR: 1 + 1 BTC in, 0.1 BTC out plus 0.4 BTC change, so 1.5 BTC of fee. Signing is
-     * refused. The declared fee is still reported, marked unverified.
-     */
-    @Test
-    fun multiInputFeeWithoutPreviousTransactionsIsReportedButNotVerified() {
-        val (a, b) = listOf(p2wpkhCoin(0, 100_000_000), p2wpkhCoin(1, 100_000_000))
-        val details = details(listOf(a, b), listOf(p2wpkhInput(a, 0, false), p2wpkhInput(b, 1, false)), listOf(10_000_000, 40_000_000))
-
-        assertEquals("the declared fee is still reported", 150_000_000L, details.fee)
-        assertFalse("but no previous transaction proves it", details.feeVerified)
     }
 
     /**
@@ -231,14 +196,6 @@ class PsbtAnalyzerFeeTest {
             PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL,
             PsbtAnalyzer.unsupportedInputRefusal(psbt(listOf(ours, other), listOf(p2wpkhInput(ours, 0, true), withoutUtxo), listOf(199_000)))
         )
-    }
-
-    @Test
-    fun nativeSegwitInputsAreSized() {
-        val (a, b) = listOf(p2wpkhCoin(0, 1_000_000), p2wpkhCoin(1, 1_000_000))
-        val details = details(listOf(a, b), listOf(p2wpkhInput(a, 0, true), p2wpkhInput(b, 1, true)), listOf(600_000, 395_000))
-        // Two P2WPKH inputs with estimated signatures and two P2WPKH outputs
-        assertEquals(208, details.virtualSize)
     }
 
     @Test

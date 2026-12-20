@@ -73,6 +73,12 @@ class Secp256k1Test {
     }
 
     @Test
+    fun emptyKeyCombinationsAreRejected() {
+        assertFailsWith<IllegalArgumentException> { Secp256k1.pubKeyCombine(emptyArray()) }
+        assertFailsWith<IllegalArgumentException> { Secp256k1.pubKeyCombine(arrayOf(ByteArray(0))) }
+    }
+
+    @Test
     fun combinePublicKeys() {
         // Mixture of compressed and uncompressed public keys.
         val pub1 = Hex.decode("041b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f70beaf8f588b541507fed6a642c5ab42dfdf8120a7f639de5122d47a69a8e8d1")
@@ -89,6 +95,9 @@ class Secp256k1Test {
     fun createEcdsaSignature() {
         val message = Hex.decode("CF80CD8AED482D5D1527D7DC72FCEFF84E6326592848447D2DC0B0E87DFC9A90".lowercase()) //sha256hash of "testing"
         val priv = Hex.decode("67E56582298859DDAE725F972992A07C6C4FB9F62A8FFF58CE3CA926A1063530".lowercase())
+        for (size in listOf(0, 31, 33)) {
+            assertFailsWith<IllegalArgumentException> { Secp256k1.sign(message, priv, ByteArray(size)) }
+        }
         val sig = Secp256k1.sign(message, priv)
         assertEquals(
             "182A108E1448DC8F1FB467D06A0F3BB8EA0533584CB954EF8DA112F1D60E39A21C66F36DA211C087F3AF88B50EDF4F9BDAA6CF5FD6817E74DCA34DB12390C6E9",

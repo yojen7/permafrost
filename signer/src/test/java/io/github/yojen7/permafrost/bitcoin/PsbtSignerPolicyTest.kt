@@ -13,7 +13,6 @@ import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
@@ -46,7 +45,6 @@ class PsbtSignerPolicyTest {
     )
     private val master = DeterministicWallet.generate(seed)
     private val accountPath = KeyPath("m/84'/1'/0'")
-    private val accountKey = master.derivePrivateKey(accountPath)
     private val fingerprint = master.fingerprint()
 
     private fun key(index: Int) = master.derivePrivateKey(KeyPath("m/84'/1'/0'/0/$index"))

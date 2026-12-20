@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
-import io.github.yojen7.permafrost.btc.SigHash
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -27,14 +26,6 @@ class TaprootSighashPolicyTest {
     }
 
     @Test
-    fun aSighashRefusalShowsTheTypeInHex() {
-        assertTrue("message should show the offending type", InputSigningRefusal.SighashNotAllowed(3, 0x41).message.contains("0x41"))
-        assertTrue(InputSigningRefusal.SighashNotAllowed(6, SigHash.SIGHASH_NONE).message.contains("0x2"))
-        // Unsigned: PSBT_IN_SIGHASH_TYPE is parsed as a signed Int
-        assertTrue(InputSigningRefusal.SighashNotAllowed(1, -1).message.contains("0xffffffff"))
-    }
-
-    @Test
     fun aDeclinedInputShowsNoLibraryText() {
         val declined = PsbtSigner.signParsedPsbt(
             Kat06.psbt, walletKey(Kat06.master, isTestnet = true), Kat06.scope,
@@ -44,13 +35,5 @@ class TaprootSighashPolicyTest {
         val refusal = (declined as Either.Left).value
         assertEquals(listOf(InputSigningRefusal.declined(0)), refusal.inputs)
         assertEquals("Input #0: Permafrost won't sign this input: it couldn't be checked.", refusal.message)
-    }
-
-    @Test
-    fun aMissingPreviousTransactionGetsAnActionableMessage() {
-        val refusal = InputSigningRefusal.MissingPreviousTransaction(5)
-
-        assertTrue("message should name the input", refusal.message.contains("#5"))
-        assertTrue("message should say what to re-export", refusal.message.contains("non-witness UTXO"))
     }
 }

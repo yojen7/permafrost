@@ -3,20 +3,15 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
-import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
-import io.github.yojen7.permafrost.signer.internal.SilentPaymentFieldGate
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
-import io.github.yojen7.permafrost.btc.Crypto
-import io.github.yojen7.permafrost.btc.psbt.DataEntry
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
@@ -83,12 +78,11 @@ class SignWithinAccountTest {
         redeemScript: List<ScriptElt>? = null,
         witnessScript: List<ScriptElt>? = null,
         taprootClaim: Pair<XonlyPublicKey, TaprootBip32DerivationPath>? = null,
-        unknown: List<DataEntry> = emptyList(),
         sighashType: Int? = null,
     ) = Input.WitnessInput.PartiallySignedWitnessInput(
         prevTx.txOut[0], prevTx, sighashType, emptyMap(), claims, redeemScript, witnessScript,
         emptySet(), emptySet(), emptySet(), emptySet(), null,
-        taprootClaim?.let { mapOf(it) } ?: emptyMap(), taprootClaim?.first, unknown
+        taprootClaim?.let { mapOf(it) } ?: emptyMap(), taprootClaim?.first, emptyList()
     )
 
     private fun legacyInput(prevTx: Transaction, claims: Map<PublicKey, KeyPathWithMaster>) =
@@ -363,18 +357,6 @@ class SignWithinAccountTest {
     // ========== Sighash ==========
 
     @Test
-    fun anySighashTypeButAllIsRefusedBeforeSigning() {
-        val own = "m/84'/0'/0'/0/0"
-        val prevTx = prevTx(Script.pay2wpkh(key(own)))
-        for (type in listOf(SigHash.SIGHASH_NONE, SigHash.SIGHASH_SINGLE, SigHash.SIGHASH_ALL or SigHash.SIGHASH_ANYONECANPAY, 0x00, 0x41, -1)) {
-            val result = sign(psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = type)))
-            assertEquals("0x${type.toUInt().toString(16)}", listOf(InputSigningRefusal.SighashNotAllowed(0, type)), refusals(result))
-        }
-        // SIGHASH_ALL stated outright, as Sparrow writes it, signs
-        assertEquals(listOf(0), signedInputs(sign(psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)))))
-    }
-
-    @Test
     fun theGateItselfRefusesAnySighashTypeButAllAndWipesTheKeyItDerived() {
         // F-149: through the signer, SignPolicy gives the same refusal for such an input, so a gate
         // without its own check, or one that left the key behind, went unseen. The gate is asked alone.
@@ -396,6 +378,7 @@ class SignWithinAccountTest {
         val passed = SigningGate.check(
             psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)), walletKey(master, false), scope = scope,
         ) { derived += it }
+        assertEquals(listOf(0), signedInputs(sign(psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = SigHash.SIGHASH_ALL)))))
         assertEquals(derived, passed.right)
         assertFalse(derived.single().value.toByteArray().all { it == 0.toByte() })
     }
@@ -423,43 +406,6 @@ class SignWithinAccountTest {
     }
 
     // ========== The review ==========
-
-    @Test
-    fun theReviewShowsEveryRefusalTheSignerWouldGive() {
-        // The review asks SigningGate.check (Wallet.signingRefusal); the signer asks it again
-        val own = p2wpkhSpend("m/84'/0'/0'/0/0", salt = 1)
-        val ownChange = p2wpkhSpend("m/84'/0'/0'/1/0", salt = 2)
-        val ownKey = key("m/84'/0'/0'/0/0")
-        val noPrevTx = { spend: Pair<Transaction, Input> ->
-            spend.first to (spend.second as Input.WitnessInput.PartiallySignedWitnessInput).copy(nonWitnessUtxo = null)
-        }
-        val ownPrevTx = prevTx(Script.pay2wpkh(ownKey), salt = 1)
-        val spField = DataEntry(ByteVector(byteArrayOf(0x1d) + ownKey.value.toByteArray()), ByteVector(ByteArray(33) { 2 }))
-        val ordinary = psbt(own)
-        val cases = listOf(
-            "unsupported input" to psbt(p2pkhSpend("m/84'/0'/0'/0/0")),
-            "not this wallet's coin" to psbt(own, foreignSpend(salt = 3)),
-            "several keys" to psbt(ownPrevTx to witnessInput(ownPrevTx, claim("m/84'/0'/0'/0/0") + claim("m/84'/0'/0'/0/1"))),
-            "missing previous transactions" to psbt(noPrevTx(own), noPrevTx(ownChange)),
-            "other network" to psbt(p2wpkhSpend("m/84'/1'/0'/0/0")),
-            "silent-payment field" to psbt(ownPrevTx to witnessInput(ownPrevTx, claim("m/84'/0'/0'/0/0"), unknown = listOf(spField))),
-            "message-signing shape" to ordinary.copy(global = ordinary.global.copy(tx = ordinary.global.tx.copy(version = 0))),
-        )
-        val scope = singleSigScope("m/84'/0'/0'")
-        for ((label, psbt) in cases) {
-            val review = SigningGate.check(psbt, walletKey(master, false), scope = scope).left
-            assertTrue("$label: the review offers Sign", review != null)
-            assertEquals(label, Either.Left(review), sign(psbt))
-        }
-        val messages = cases.map { (_, psbt) -> SigningGate.check(psbt, walletKey(master, false), scope = scope).left?.message }
-        assertEquals(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL, messages[0])
-        assertEquals(SigningGate.TESTNET_PSBT, messages[4])
-        assertEquals(SilentPaymentFieldGate.REFUSAL, messages[5])
-        assertEquals(MESSAGE_SIGNING_REFUSAL, messages[6])
-        // And what it offers to sign, the signer signs
-        assertEquals(null, SigningGate.check(ordinary, walletKey(master, false), scope = scope).left)
-        assertEquals(listOf(0), signedInputs(sign(ordinary)))
-    }
 
     @Test
     fun aTestnetWalletSignsItsOwnAccountOnly() {

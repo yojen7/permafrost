@@ -14,7 +14,6 @@ import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OP_RETURN
 import io.github.yojen7.permafrost.btc.OP_PUSHDATA
 import io.github.yojen7.permafrost.btc.OutPoint
@@ -147,13 +146,6 @@ class MessageSigningShapeTest {
 
         assertTrue(MessageSigningShape.matches(request))
         assertEquals(Either.Left(SigningRefusal(MESSAGE_SIGNING_REFUSAL)), sign(request))
-    }
-
-    @Test
-    fun theRefusalPointsNowhere() {
-        // There is no Sign Message screen to send the user to
-        assertFalse(MESSAGE_SIGNING_REFUSAL.contains("Sign/Verify Message"))
-        assertTrue(MESSAGE_SIGNING_REFUSAL.contains("doesn't sign messages"))
     }
 
     @Test

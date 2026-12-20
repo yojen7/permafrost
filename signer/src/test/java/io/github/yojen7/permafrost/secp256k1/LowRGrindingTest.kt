@@ -65,7 +65,11 @@ class LowRGrindingTest {
             assertTrue(signature[0].toInt() and 0x80 == 0, "high R at round $round")
             assertContentEquals(signature, Secp256k1.sign(message, key), "not deterministic at round $round")
             assertContentEquals(referenceGrind(vector), signature, "wrong grind at round $round")
-            assertTrue(Secp256k1.verify(signature, message, Secp256k1.pubkeyCreate(key)), "invalid signature at round $round")
+            val pub = Secp256k1.pubkeyCreate(key)
+            assertTrue(Secp256k1.verify(signature, message, pub), "invalid signature at round $round")
+            val decoded = Secp256k1.der2compact(Secp256k1.compact2der(signature))
+            assertContentEquals(signature, decoded, "DER round trip at round $round")
+            assertTrue(Secp256k1.verify(decoded, message, pub), "invalid DER round trip at round $round")
         }
     }
 

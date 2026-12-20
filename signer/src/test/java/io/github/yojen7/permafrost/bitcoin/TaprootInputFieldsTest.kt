@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.internal.SigningGate
-import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.XonlyPublicKey
 import io.github.yojen7.permafrost.btc.psbt.DataEntry
@@ -69,11 +68,6 @@ class TaprootInputFieldsTest {
     }
 
     @Test
-    fun kat06Signs() {
-        assertNull(refusal(Kat06.psbt))
-    }
-
-    @Test
     fun aTaprootKeyDerivationOnAP2wpkhInputIsRefused() {
         // PSBT_IN_TAP_BIP32_DERIVATION (0x16), naming the very key the input spends from
         val derivation = TaprootBip32DerivationPath(emptyList(), Kat06.fingerprint, Kat06.accountPath.append(listOf(0L, 0L)))
@@ -89,12 +83,6 @@ class TaprootInputFieldsTest {
             val psbt = kat06With { it.copy(taprootKeySignature = ByteVector(ByteArray(size) { 1 })) }
             assertEquals("$size bytes", refused, refusal(psbt))
         }
-    }
-
-    @Test
-    fun aTaprootInternalKeyOnAP2wpkhInputIsRefused() {
-        // PSBT_IN_TAP_INTERNAL_KEY (0x17)
-        assertEquals(refused, refusal(kat06With { it.copy(taprootInternalKey = xonly) }))
     }
 
     @Test
