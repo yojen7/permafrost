@@ -107,7 +107,7 @@ class TaprootInputFieldsTest {
 
     @Test
     fun anEntryOfAnotherTypeIsRefusedByItsKeyType() {
-        for (type in listOf(0x12, 0x19)) {
+        for (type in listOf(0x09, 0x12, 0x19)) {
             val hex = "0x%02x".format(type)
             val expected = "Input #0: Permafrost won't sign this input: it carries PSBT input field " +
                 "$hex, which Permafrost doesn't support."

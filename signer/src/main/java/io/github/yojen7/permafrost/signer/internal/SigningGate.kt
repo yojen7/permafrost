@@ -194,10 +194,7 @@ internal object SigningGate {
         input.sha256.isNotEmpty() -> "0b"
         input.hash160.isNotEmpty() -> "0c"
         input.hash256.isNotEmpty() -> "0d"
-        input.taprootKeySignature != null -> "13"
-        input.taprootDerivationPaths.isNotEmpty() -> "16"
-        input.taprootInternalKey != null -> "17"
-        else -> input.unknown.firstOrNull()?.type?.toULong()?.toString(16)
+        else -> input.unknown.firstOrNull()?.type?.toULong()?.toString(16)?.padStart(2, '0')
     }
 
     /** The per-input key types BIP-371 defines, PSBT_IN_TAP_KEY_SIG (0x13) to PSBT_IN_TAP_MERKLE_ROOT (0x18). */
