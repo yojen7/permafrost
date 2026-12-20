@@ -148,7 +148,7 @@ machines.
 
 ## How it is tested
 
-The unit tests in this repository (`./gradlew test`, on Linux) include:
+The unit tests in this repository (`./gradlew testDebugUnitTest`, on Linux) include:
 - bitcoin-kmp's own tests, with Bitcoin Core's transaction, script, Base58 and key vectors and
   BIP-143's sighash example;
 - BIP-39's English vectors, and BIP-174's four signer-check vectors, which the app's checks refuse
@@ -166,9 +166,9 @@ declarations. The build corpus inventories the compiled declarations separately.
 tests do not independently compare those compiled declarations with the shrunk payload.
 
 The maintainer also ran the app on an emulator, with the debug key rather than StrongBox, against
-Bitcoin Core 32.1 on regtest, and scanned the locked app's memory for secrets. Those records are
-kept privately by the maintainer. The reviews and audits were done by AI models, not by human
-auditors.
+Bitcoin Core 32.1 on regtest. A release build has also unlocked and signed on a phone with
+StrongBox. Those records are kept privately by the maintainer. The reviews and audits were done by
+AI models, not by human auditors.
 
 ## Known limits
 

@@ -28,6 +28,9 @@ SHA-256. A mismatch stops the build.
 
 ## Build
 
+The unit tests need only the first three items above: `./gradlew testDebugUnitTest`, which is what
+CI runs.
+
 1. Clone the repository and check out the release tag.
 2. Make your signing key, once. Keep it offline, with a backup.
 

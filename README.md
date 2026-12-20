@@ -57,7 +57,12 @@ To judge it:
 
 ## Screenshots
 
-{SCREENSHOTS}
+| | | |
+|---|---|---|
+| ![The review](docs/images/review.png)<br>The review | ![A refusal](docs/images/refusal.png)<br>A refusal | ![The signed PSBT](docs/images/signed-psbt.png)<br>The signed PSBT, frame 1 of 2 |
+
+Taken on an emulator from a debug build at the tag, with the BIP-39 test mnemonic on testnet.
+Never send coins to it.
 
 ## Origin
 
