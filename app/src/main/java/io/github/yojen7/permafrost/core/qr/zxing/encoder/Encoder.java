@@ -68,7 +68,11 @@ final class Encoder {
     // Collect data within the main segment, separately, to count its size if needed. Don't add it to
     // main payload yet.
     BitArray dataBits = new BitArray();
-    appendBytes(content, mode, dataBits);
+    if (mode == Mode.ALPHANUMERIC) {
+      appendAlphanumericBytes(content, dataBits);
+    } else {
+      append8BitBytes(content, dataBits);
+    }
 
     Version version = recommendVersion(ecLevel, mode, headerBits, dataBits);
 
@@ -292,17 +296,6 @@ final class Encoder {
       throw new IllegalArgumentException(numLetters + " is bigger than " + ((1 << numBits) - 1));
     }
     bits.appendBits(numLetters, numBits);
-  }
-
-  static void appendBytes(String content,
-                          Mode mode,
-                          BitArray bits) {
-    // chooseMode gives one of the two
-    if (mode == Mode.ALPHANUMERIC) {
-      appendAlphanumericBytes(content, bits);
-    } else {
-      append8BitBytes(content, bits);
-    }
   }
 
   static void appendAlphanumericBytes(CharSequence content, BitArray bits) {
