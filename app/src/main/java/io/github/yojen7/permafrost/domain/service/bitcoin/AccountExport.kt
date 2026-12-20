@@ -50,7 +50,7 @@ object AccountExport {
         testnet: Boolean,
     ): ByteArray {
         val path = accountKey.path.path
-        require(masterFingerprint in 0..UINT32_MAX && accountKey.parent in 1..UINT32_MAX) { "Not a fingerprint" }
+        require(masterFingerprint in 0..UINT32_MAX && accountKey.parent in 0..UINT32_MAX) { "Not a fingerprint" }
         require(path.isNotEmpty() && path.size == accountKey.depth && path.all { it in 0..UINT32_MAX }) { "Not an account path" }
         val origin = path.flatMap { listOf(Cbor.unsigned(it and (HARDENED - 1)), Cbor.bool(it >= HARDENED)) }
         val no = Cbor.bool(false)

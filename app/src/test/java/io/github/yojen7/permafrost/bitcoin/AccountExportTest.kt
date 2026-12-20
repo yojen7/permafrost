@@ -98,6 +98,12 @@ class AccountExportTest {
     }
 
     @Test
+    fun aZeroParentFingerprintIsExportedAsZero() {
+        val key = account("m/84'/0'/0'").copy(parent = 0)
+        assertTrue(hex(AccountExport.cbor(fingerprint, key, testnet = false)).endsWith("0800"))
+    }
+
+    @Test
     fun aKeyThatIsNoAccountKeyIsRefused() {
         // The master key: no parent, no path
         assertThrows(IllegalArgumentException::class.java) {
