@@ -44,5 +44,4 @@
     <string name="last_word_calculate">Calculate</string>
     <string name="last_word_results">Possible last words (%1$d)</string>
     <string name="last_word_candidate">Last word %1$d of %2$d</string>
-    <string name="last_word_none">No valid last word. Check the words.</string>
 </resources>

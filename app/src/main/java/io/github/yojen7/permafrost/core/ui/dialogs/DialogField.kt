@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.core.ui.dialogs
 
 import android.content.Context
-import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.widget.EditText
@@ -9,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.showMessage
@@ -65,9 +65,5 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
 
     fun onChange(changed: () -> Unit) = input.afterTextChanged { changed() }
 
-    /** Calls [done] for the keyboard's action, and for Enter on a hardware keyboard (once, going down). */
-    fun onDone(done: () -> Unit) = input.setOnEditorActionListener { _, _, event ->
-        if (event == null || event.action == KeyEvent.ACTION_DOWN) done()
-        true
-    }
+    fun onDone(done: () -> Unit) = input.onDone(done)
 }

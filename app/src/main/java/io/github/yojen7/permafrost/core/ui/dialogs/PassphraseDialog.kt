@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.core.ui.dialogs
 
 import android.content.Context
-import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
@@ -13,6 +12,7 @@ import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
+import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
@@ -70,11 +70,7 @@ class PassphraseDialog(
         field.requestFocus()
 
         field.afterTextChanged { if (!field.wiping) recheck() }
-        // The keyboard's action, and Enter on a hardware keyboard (once going down, once coming up)
-        field.setOnEditorActionListener { _, _, event ->
-            if (event == null || event.action == KeyEvent.ACTION_DOWN) open()
-            true
-        }
+        field.onDone(::open)
         recheck()
     }
 

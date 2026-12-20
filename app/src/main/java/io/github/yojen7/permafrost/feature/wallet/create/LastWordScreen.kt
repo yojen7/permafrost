@@ -37,8 +37,6 @@ class LastWordScreen(
     private val scope = screenScope()
     private val seed = SeedWords(11, ::wordsChanged)
     private var candidates = emptyList<String>()
-    // Calculated, and nothing ends these words (no words typed here can do that)
-    private var none = false
     private var work: Job? = null
     private var show: () -> Unit = {}
 
@@ -46,7 +44,6 @@ class LastWordScreen(
         work?.cancel()
         work = null
         candidates = emptyList()
-        none = false
         show()
     }
 
@@ -62,7 +59,6 @@ class LastWordScreen(
             }
             work = null
             candidates = found
-            none = found.isEmpty()
             show()
         }
         // The button shows the ring until the candidates are in
@@ -84,7 +80,6 @@ class LastWordScreen(
         }
         val button = page.findViewById<Button>(R.id.last_word_calculate)
         val entry = SeedEntry(page, seed, dialogs, button)
-        val error = page.findViewById<View>(R.id.last_word_error)
         val progress = page.findViewById<View>(R.id.last_word_progress)
         val heading = page.findViewById<TextView>(R.id.last_word_results)
         val chips = page.findViewById<ChipGrid>(R.id.last_word_candidates)
@@ -97,7 +92,6 @@ class LastWordScreen(
             button.isEnabled = seed.isComplete && !busy
             button.text = if (busy) "" else text(R.string.last_word_calculate)
             progress.visibility = if (busy) View.VISIBLE else View.GONE
-            error.visibility = if (none) View.VISIBLE else View.GONE
             if (shown !== candidates) {
                 shown = candidates
                 heading.text = text(R.string.last_word_results, shown.size)

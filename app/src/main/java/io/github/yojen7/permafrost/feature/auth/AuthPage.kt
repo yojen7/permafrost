@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.feature.auth
 
 import android.app.Activity
 import android.content.Context
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowInsets
@@ -49,15 +48,6 @@ internal fun screenScope() = Scope(Dispatch.mainImmediate)
  */
 internal fun EditText.onTyped(typed: () -> Unit) = afterTextChanged {
     if (it.isNotEmpty() && (this as? SecureEditText)?.wiping != true) typed()
-}
-
-/**
- * Calls [done] for the field's keyboard action, and for Enter on a hardware keyboard (which comes
- * here with its key event, once going down and once coming up).
- */
-internal fun EditText.onDone(done: () -> Unit) = setOnEditorActionListener { _, _, event ->
-    if (event == null || event.action == KeyEvent.ACTION_DOWN) done()
-    true
 }
 
 internal fun View.hideKeyboard() {

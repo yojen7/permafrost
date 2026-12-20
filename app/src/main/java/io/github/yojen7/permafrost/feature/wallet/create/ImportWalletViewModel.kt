@@ -302,3 +302,14 @@ class ImportWalletViewModel internal constructor(
         val NO_PASSPHRASE: () -> CharArray = { CharArray(0) }
     }
 }
+
+fun validateBip39Passphrase(
+    usePassphrase: Boolean,
+    passphrase: CharArray,
+    confirmPassphrase: CharArray
+): String? = when {
+    !usePassphrase -> null
+    passphrase.isEmpty() -> "Type the passphrase, or turn off \"This seed has a passphrase\"."
+    !passphrase.contentEquals(confirmPassphrase) -> "The two passphrases don't match."
+    else -> SeedTextRules.passphraseProblem(passphrase)
+}

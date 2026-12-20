@@ -6,6 +6,7 @@ import android.text.TextWatcher
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -168,6 +169,15 @@ class SegmentedControl @JvmOverloads constructor(context: Context, attrs: Attrib
         }
         selectedIndex = selectedIndex.coerceIn(0, maxOf(labels.size - 1, 0))
     }
+}
+
+/**
+ * Calls [done] for the field's keyboard action, and for Enter on a hardware keyboard (which comes
+ * here with its key event, once going down and once coming up).
+ */
+internal fun EditText.onDone(done: () -> Unit) = setOnEditorActionListener { _, _, event ->
+    if (event == null || event.action == KeyEvent.ACTION_DOWN) done()
+    true
 }
 
 /** Calls [changed] after every change to the text, with the text as it now is. */

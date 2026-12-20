@@ -19,7 +19,7 @@ import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
-import io.github.yojen7.permafrost.feature.auth.onDone
+import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.feature.auth.screenScope
 import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletViewModel.UiState
 import io.github.yojen7.permafrost.navigation.Route

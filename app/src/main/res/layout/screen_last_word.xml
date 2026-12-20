@@ -37,16 +37,6 @@
 
             <include layout="@layout/seed_area" />
 
-            <TextView
-                android:id="@+id/last_word_error"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_3"
-                android:accessibilityLiveRegion="polite"
-                android:text="@string/last_word_none"
-                android:textAppearance="@style/TextAppearance.Permafrost.Error"
-                android:visibility="gone" />
-
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
