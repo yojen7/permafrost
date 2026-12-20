@@ -38,21 +38,23 @@ private fun formatBtc(satoshis: Long): String {
 }
 
 /**
- * The rate of [fee] sats over [virtualSize] vbytes as the review shows it, in English (US) whatever
- * the phone's region: "1.00 sats/vB", and from 1,000 on grouped as amounts are, "1,520.50 sats/vB".
+ * The estimated rate of [fee] sats over [virtualSize] vbytes as the review shows it, in English
+ * (US) whatever the phone's region: "≈1.00 sats/vB", grouped as amounts are from 1,000 on.
  * Worked out in decimal, not through a Double, and rounded up at the second decimal, so a rate is
- * never shown lower than it is: one just over 1,000 sats/vB reads "1,000.01", never "1,000.00".
+ * never shown lower than it is: one just over 1,000 sats/vB reads "≈1,000.01", never "≈1,000.00".
  */
-fun formatFeeRate(fee: Long, virtualSize: Int): String {
+fun formatFeeRate(fee: Long, virtualSize: Int): String = "≈${feeRate(fee, virtualSize)}"
+
+private fun feeRate(fee: Long, virtualSize: Int): String {
     val rate = BigDecimal.valueOf(fee).divide(BigDecimal.valueOf(virtualSize.toLong()), 2, RoundingMode.CEILING)
     return String.format(Locale.US, "%,.2f sats/vB", rate)
 }
 
 /**
- * A transaction's size as the review shows it, in English (US) whatever the phone's region, with a
- * comma between thousands as amounts have, and the unit of the fee rate: "141 vB", "1,234 vB".
+ * A transaction's estimated size as the review shows it, in English (US) whatever the phone's
+ * region, with a comma between thousands as amounts have: "≈141 vB", "≈1,234 vB".
  */
-fun formatVirtualSize(virtualSize: Int): String = String.format(Locale.US, "%,d vB", virtualSize)
+fun formatVirtualSize(virtualSize: Int): String = "≈${String.format(Locale.US, "%,d vB", virtualSize)}"
 
 /**
  * @property claimMismatch the PSBT claims this output for the wallet but its script does not
@@ -114,19 +116,21 @@ internal fun isSelfSend(details: PsbtDetails, sending: Long?): Boolean {
 }
 
 /**
- * The fee's qualification: an unknown or unproven amount, or the one-input rule's limit. A
- * transaction of several inputs without every previous transaction opens the review with its
- * declared fee, but the signing gate disables Sign.
+ * The fee's red qualification: an unknown or unproven amount. A transaction of several inputs
+ * without every previous transaction opens the review with its declared fee, but the signing gate
+ * disables Sign.
  */
 internal fun feeNote(details: PsbtDetails): String? = when {
     !details.amountsInRange ->
         "An amount is negative or over 21 million BTC, or the total exceeds 21 million BTC. This transaction can never be valid."
     details.fee == null -> "An input doesn't state its amount, so the fee can't be worked out."
     !details.feeVerified -> "Previous transactions are missing, so this fee is only what the PSBT claims."
-    details.inputs.size == 1 ->
-        "With one input, the signature commits to the input amount and this fee; they are not independently verified."
     else -> null
 }
+
+internal fun feeHint(details: PsbtDetails): String? =
+    "One input: the signature covers its amount. If the PSBT misstates it, the signed transaction won't be valid."
+        .takeIf { details.fee != null && details.feeVerified && details.inputs.size == 1 }
 
 /**
  * What the review's summary card and output badges say, as values: the view only formats them.
@@ -150,7 +154,6 @@ internal class ReviewSummary(
 ) {
     enum class FeeLabel(val text: Int) {
         FEE(R.string.review_fee),
-        COMMITTED(R.string.review_fee_committed),
         UNVERIFIED(R.string.review_fee_unverified),
     }
 
@@ -169,11 +172,7 @@ internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>):
     val feeVerified = fee != null && details.feeVerified
     return ReviewSummary(
         sending = sending,
-        feeLabel = when {
-            feeVerified && details.inputs.size == 1 -> ReviewSummary.FeeLabel.COMMITTED
-            feeVerified || fee == null -> ReviewSummary.FeeLabel.FEE
-            else -> ReviewSummary.FeeLabel.UNVERIFIED
-        },
+        feeLabel = if (feeVerified || fee == null) ReviewSummary.FeeLabel.FEE else ReviewSummary.FeeLabel.UNVERIFIED,
         feeVerified = feeVerified,
         feeWarnings = feeWarnings(details, sending),
         feeNote = feeNote(details),
@@ -211,7 +210,7 @@ internal fun lockTimeText(lockTime: Long, sequences: List<Long> = listOf(0)): St
     val text = when {
         lockTime == 0L -> return null
         lockTime < LOCK_TIME_THRESHOLD -> String.format(Locale.US, "Block %,d", lockTime)
-        else -> SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US)
+        else -> SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US)
             .apply { timeZone = TimeZone.getTimeZone("UTC") }
             .format(Date(lockTime * 1000))
     }
@@ -313,7 +312,7 @@ fun FeeWarning.text(showInSats: Boolean): String = when (this) {
     }
     is FeeWarning.Rate -> {
         val over = formatAmount(fee - FEE_RATE_LIMIT * virtualSize, showInSats)
-        "The fee rate is ${formatFeeRate(fee, virtualSize)}, over the " +
+        "The fee rate is ${feeRate(fee, virtualSize)}, over the " +
             "${String.format(Locale.US, "%,d", FEE_RATE_LIMIT)} sats/vB limit by $over."
     }
 }

@@ -155,8 +155,9 @@ Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
    **Show QR**.
 2. On the phone, open the wallet, choose **Sign a transaction**, and scan.
 3. Read the review on the phone, not on the computer: every output address, every amount and the
-   fee. Your own outputs carry CHANGE or RECEIVE with their index. A fee over 10% of what you send,
-   or over 1,000 sat/vB, shows in red, and you can still sign.
+   fee. Your own outputs carry CHANGE or RECEIVE with their index. The size and fee rate shown
+   before signing are estimates. A fee over 10% of what you send, or over 1,000 sat/vB, shows in
+   red, and you can still sign.
 4. Tap **Sign**. The app checks everything again, signs every input, verifies every signature, and
    shows the signed PSBT as QR codes. A signed PSBT that fits in one frame has no playback controls.
 5. In Sparrow, click **Scan QR** and scan the phone. Then click **Broadcast Transaction**.
@@ -178,9 +179,10 @@ released. The usual reasons:
   account and export the PSBT again.
 - **An output that isn't one of the five standard address types,** such as `OP_RETURN` or a bare
   script.
-- **An output claimed or proven as yours at address #2,000 or higher.** The bound applies when the
-  PSBT claims the output as this wallet's, or the scan finds it below #2,000. An output with no claim
-  that the scan doesn't find is shown as a payment and isn't refused by this rule.
+- **An output the PSBT marks as yours at address #2,000 or higher.** Only an output the PSBT marks
+  as this wallet's can be recognised past #1,999. An output marked so at #2,000 or higher is refused.
+  An output there that the PSBT doesn't mark looks like a payment to someone else, and this rule
+  doesn't refuse it.
 - **An input that lists this seed's fingerprint with the other network's coin type.** A PSBT carries
   no network of its own, so testnet, testnet4, signet and regtest all count as testnet.
 

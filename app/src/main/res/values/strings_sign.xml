@@ -20,7 +20,6 @@
     <string name="review_sending">Sending</string>
     <string name="review_fee">Network fee</string>
     <string name="review_fee_unverified">Network fee (unverified)</string>
-    <string name="review_fee_committed">Network fee (signature-committed)</string>
     <string name="review_total">Total</string>
     <string name="review_total_unverified">Total (unverified)</string>
     <string name="review_total_without_fee">Total, without fee</string>

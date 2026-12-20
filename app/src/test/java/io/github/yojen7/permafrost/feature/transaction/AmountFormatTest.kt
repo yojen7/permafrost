@@ -82,40 +82,39 @@ class AmountFormatTest {
     fun feeRatesReadAsInEnglishUsEverywhere() {
         for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
             Locale.setDefault(locale)
-            assertEquals("$locale", "1.00 sats/vB", formatFeeRate(141, 141))
-            assertEquals("$locale", "2.50 sats/vB", formatFeeRate(705, 282))
-            assertEquals("$locale", "12.35 sats/vB", formatFeeRate(123_456, 10_000))
-            assertEquals("$locale", "999.99 sats/vB", formatFeeRate(99_999, 100))
+            assertEquals("$locale", "≈1.00 sats/vB", formatFeeRate(141, 141))
+            assertEquals("$locale", "≈2.50 sats/vB", formatFeeRate(705, 282))
+            assertEquals("$locale", "≈12.35 sats/vB", formatFeeRate(123_456, 10_000))
+            assertEquals("$locale", "≈999.99 sats/vB", formatFeeRate(99_999, 100))
             // Grouped from 1,000 on, as amounts are: only a fee the review warns about is that high
-            assertEquals("$locale", "1,520.50 sats/vB", formatFeeRate(152_050, 100))
+            assertEquals("$locale", "≈1,520.50 sats/vB", formatFeeRate(152_050, 100))
         }
     }
 
     @Test
     fun aFeeRateIsRoundedUpNeverDown() {
         // A rate is never shown lower than it is: 1/3 reads 0.34 (it read 0.33, rounded half up)
-        assertEquals("0.34 sats/vB", formatFeeRate(1, 3))
-        assertEquals("0.01 sats/vB", formatFeeRate(1, 1_000))
-        // Just over the 1,000 sats/vB the review warns at: never "1,000.00"
-        assertEquals("1,000.01 sats/vB", formatFeeRate(141_001, 141))
-        assertEquals("1,000.01 sats/vB", formatFeeRate(1_000_000_001, 1_000_000))
-        assertEquals("1,000.00 sats/vB", formatFeeRate(141_000, 141))
+        assertEquals("≈0.34 sats/vB", formatFeeRate(1, 3))
+        assertEquals("≈0.01 sats/vB", formatFeeRate(1, 1_000))
+        // Just over the 1,000 sats/vB the review warns at: never "≈1,000.00"
+        assertEquals("≈1,000.01 sats/vB", formatFeeRate(141_001, 141))
+        assertEquals("≈1,000.01 sats/vB", formatFeeRate(1_000_000_001, 1_000_000))
+        assertEquals("≈1,000.00 sats/vB", formatFeeRate(141_000, 141))
         // Exact in decimal: 110 / 100 is 1.10, where a Double rounded up would give 1.11
-        assertEquals("1.10 sats/vB", formatFeeRate(110, 100))
+        assertEquals("≈1.10 sats/vB", formatFeeRate(110, 100))
         // The largest fee over one vbyte, and a fee below 0 (never signed): rounded towards +infinity
-        assertEquals("2,100,000,000,000,000.00 sats/vB", formatFeeRate(2_100_000_000_000_000, 1))
-        assertEquals("-0.33 sats/vB", formatFeeRate(-1, 3))
+        assertEquals("≈2,100,000,000,000,000.00 sats/vB", formatFeeRate(2_100_000_000_000_000, 1))
+        assertEquals("≈-0.33 sats/vB", formatFeeRate(-1, 3))
     }
 
     @Test
     fun sizesAreGroupedAsAmountsAreEverywhere() {
         for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
             Locale.setDefault(locale)
-            assertEquals("$locale", "141 vB", formatVirtualSize(141))
-            assertEquals("$locale", "999 vB", formatVirtualSize(999))
-            // It read "1234 vBytes"
-            assertEquals("$locale", "1,234 vB", formatVirtualSize(1_234))
-            assertEquals("$locale", "100,000 vB", formatVirtualSize(100_000))
+            assertEquals("$locale", "≈141 vB", formatVirtualSize(141))
+            assertEquals("$locale", "≈999 vB", formatVirtualSize(999))
+            assertEquals("$locale", "≈1,234 vB", formatVirtualSize(1_234))
+            assertEquals("$locale", "≈100,000 vB", formatVirtualSize(100_000))
         }
     }
 }

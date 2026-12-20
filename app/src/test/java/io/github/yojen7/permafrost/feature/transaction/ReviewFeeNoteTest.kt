@@ -8,6 +8,9 @@ import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
 import io.github.yojen7.permafrost.feature.transaction.components.sequenceText
 import io.github.yojen7.permafrost.feature.transaction.components.feeNote
+import io.github.yojen7.permafrost.feature.transaction.components.feeHint
+import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
+import io.github.yojen7.permafrost.feature.transaction.components.ReviewSummary
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -145,9 +148,21 @@ class ReviewFeeNoteTest {
             assertNull(refusal(psbt))
         }
         assertNull(feeNote(details(multiple)))
+        assertNull(feeHint(details(multiple)))
+        assertNull(feeNote(details(single)))
         assertEquals(
-            "With one input, the signature commits to the input amount and this fee; they are not independently verified.",
-            feeNote(details(single)),
+            "One input: the signature covers its amount. If the PSBT misstates it, the signed transaction won't be valid.",
+            feeHint(details(single)),
+        )
+        assertEquals(ReviewSummary.FeeLabel.FEE, reviewSummary(details(single), emptyList()).feeLabel)
+    }
+
+    @Test
+    fun theAddressBoundNoteNamesTheClaimAndTheScanLimit() {
+        assertEquals(
+            "The PSBT marks this as this wallet's, past the first 2,000 addresses of its branch: " +
+                "your wallets may never look this far for these coins.",
+            untrackedIndexNote(),
         )
     }
 
@@ -192,9 +207,10 @@ class ReviewFeeNoteTest {
             assertEquals("$locale", "Block 884,123", lockTimeText(884_123))
             assertEquals("$locale", "Block 499,999,999", lockTimeText(499_999_999))
             // From 500,000,000 on it is a time, shown in UTC
-            assertEquals("$locale", "1985-11-05 00:53 UTC", lockTimeText(500_000_000))
-            assertEquals("$locale", "2027-01-15 08:00 UTC", lockTimeText(1_800_000_000))
-            assertEquals("$locale", "2106-02-07 06:28 UTC", lockTimeText(0xffffffffL))
+            assertEquals("$locale", "1985-11-05 00:53:20 UTC", lockTimeText(500_000_000))
+            assertEquals("$locale", "2027-01-15 08:00:00 UTC", lockTimeText(1_800_000_000))
+            assertEquals("$locale", "2027-01-15 08:00:59 UTC", lockTimeText(1_800_000_059))
+            assertEquals("$locale", "2106-02-07 06:28:15 UTC", lockTimeText(0xffffffffL))
         }
         assertEquals("Block 100 (not in force)", lockTimeText(100, listOf(0xffffffffL, 0xffffffffL)))
         assertEquals("Block 100", lockTimeText(100, listOf(0xffffffffL, 0)))

@@ -20,6 +20,7 @@ import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.formatAmount
 import io.github.yojen7.permafrost.feature.transaction.components.formatFeeRate
 import io.github.yojen7.permafrost.feature.transaction.components.formatVirtualSize
+import io.github.yojen7.permafrost.feature.transaction.components.feeHint
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
 import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.sequenceText
@@ -30,8 +31,8 @@ import java.util.Locale
 private const val CLAIM_MISMATCH_NOTE = "The PSBT marks this output as this wallet's, but it doesn't pay this wallet."
 
 /** The line under an output that pays this wallet at an address index no wallet scans. */
-private val UNTRACKED_INDEX_NOTE = String.format(
-    Locale.US, "Claimed or proven as this wallet's past the first %,d addresses of its branch: your wallets may never look this far for these coins.",
+internal fun untrackedIndexNote(): String = String.format(
+    Locale.US, "The PSBT marks this as this wallet's, past the first %,d addresses of its branch: your wallets may never look this far for these coins.",
     SINGLE_SIG_ADDRESS_GAP,
 )
 
@@ -117,6 +118,7 @@ class ReviewView(
                 redLabel = !summary.feeVerified,
                 redValue = !summary.feeVerified || summary.feeWarnings.isNotEmpty(),
                 notes = summary.feeWarnings.map { it.text(showInSats = true) } + listOfNotNull(summary.feeNote),
+                hint = feeHint(details),
             )
             row(
                 string(summary.totalLabel.text),
@@ -138,7 +140,7 @@ class ReviewView(
                     redBadge = badge?.red == true,
                     notes = listOfNotNull(
                         CLAIM_MISMATCH_NOTE.takeIf { output.claimMismatch },
-                        UNTRACKED_INDEX_NOTE.takeIf { output.untrackedIndex },
+                        untrackedIndexNote().takeIf { output.untrackedIndex },
                     ),
                 )
             }
