@@ -3,8 +3,6 @@ package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.btc.Bitcoin.addressFromPublicKeyScript
 import io.github.yojen7.permafrost.btc.Bitcoin.addressToPublicKeyScript
-import io.github.yojen7.permafrost.btc.Bitcoin.computeP2PkhAddress
-import io.github.yojen7.permafrost.btc.Bitcoin.computeP2ShOfP2WpkhAddress
 import io.github.yojen7.permafrost.btc.Bitcoin.computeP2WpkhAddress
 import io.github.yojen7.permafrost.secp256k1.Hex
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
@@ -35,9 +33,9 @@ class BitcoinTestsCommon {
         fun address(script: List<ScriptElt>, chainHash: BlockHash) = addressFromPublicKeyScript(chainHash, script)
 
         listOf(Block.LivenetGenesisBlock.hash, Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash, Block.SignetGenesisBlock.hash).forEach {
-            assertEquals(address(Script.pay2pkh(pub), it).right, computeP2PkhAddress(pub, it))
+            assertEquals(address(Script.pay2pkh(pub), it).right, pub.p2pkhAddress(it))
             assertEquals(address(Script.pay2wpkh(pub), it).right, computeP2WpkhAddress(pub, it))
-            assertEquals(address(Script.pay2sh(Script.pay2wpkh(pub)), it).right, computeP2ShOfP2WpkhAddress(pub, it))
+            assertEquals(address(Script.pay2sh(Script.pay2wpkh(pub)), it).right, pub.p2shOfP2wpkhAddress(it))
             // all these chain hashes are invalid
             assertTrue(address(Script.pay2pkh(pub), BlockHash(it.value.reversed())).isLeft)
             assertTrue(address(Script.pay2wpkh(pub), BlockHash(it.value.reversed())).isLeft)

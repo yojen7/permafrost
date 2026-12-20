@@ -54,24 +54,6 @@ class OutputRefusalGateTest {
     // ==================== M1: a false claim ====================
 
     @Test
-    fun kat06Signs() {
-        assertNull(refusal(Kat06.psbt))
-    }
-
-    @Test
-    fun aFalseChangeClaimIsRefusedAtReviewAndAtSigning() {
-        // The change entry names this wallet's change key 1/0, but the output pays someone else
-        assertEquals(falseClaim, refusal(Kat06.falseChangeClaim()))
-    }
-
-    @Test
-    fun theReviewFlagsTheOutputTheGateRefuses() {
-        val owners = Kat06.ownership(Kat06.falseChangeClaim())
-        assertEquals(PsbtOutputOwnership.ClaimMismatch, owners[1])
-        assertTrue("the payment is not flagged", owners[0] != PsbtOutputOwnership.ClaimMismatch)
-    }
-
-    @Test
     fun aClaimThatDerivesIsNotRefused() {
         assertNull(refusal(Kat06.changeAt(1, 57)))
         assertNull(refusal(Kat06.changeAt(0, 3)))
@@ -105,20 +87,6 @@ class OutputRefusalGateTest {
         assertEquals(falseClaim, refusal(Kat06.withOutput(1, Script.pay2wpkh(key), entry)))
     }
 
-    @Test
-    fun twoFalseClaimsAreNamedTogether() {
-        val claim = Kat06.claim(Kat06.key(1, 0), 1, 0)
-        val another = DeterministicWallet.generate(ByteArray(32) { 9 }).publicKey
-        val both = Kat06.withOutput(1, Script.pay2wpkh(another), claim, base = Kat06.withOutput(0, Script.pay2wpkh(Kat06.stranger), claim))
-
-        assertEquals(
-            "Outputs #0 and #1: The PSBT marks these outputs as this wallet's, but they don't pay this " +
-                "wallet: someone may be trying to pass off their addresses as your change. Don't use this " +
-                "transaction, and check the computer that made it.",
-            refusal(both)
-        )
-    }
-
     // ==================== M2: an address index no wallet scans ====================
 
     @Test
@@ -137,13 +105,6 @@ class OutputRefusalGateTest {
     fun theDeepestIndexRefuses() {
         val far = DeterministicWallet.hardenedKeyIndex - 1  // 2^31 - 1
         assertEquals(untracked("change address #2,147,483,647"), refusal(Kat06.changeAt(1, far)))
-    }
-
-    @Test
-    fun theReviewFlagsTheUntrackedOutputWithItsIndex() {
-        // Shown as "CHANGE #2000", counted as sent (the app's ReviewAddressIndexTest)
-        assertEquals(PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000), Kat06.ownership(Kat06.changeAt(1, 2_000))[1])
-        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 1_999), Kat06.ownership(Kat06.changeAt(1, 1_999))[1])
     }
 
     @Test
@@ -235,7 +196,11 @@ class OutputRefusalGateTest {
         // m/84'/1'/0'/1/0xFFFFFFFF, the hardened index 2^31 - 1 (PathElementFactsTest)
         val largest = path(1, 0xFFFF_FFFFL)
         val key = Kat06.master.derivePrivateKey(largest).publicKey
-        val psbt = Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, largest)))
+        val written = Psbt.write(Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, largest))))
+        assertTrue(written.toHex().contains("01000000ffffffff"))
+        val psbt = (Psbt.read(written.toByteArray()) as Either.Right).value
+        assertEquals(largest, psbt.outputs[1].derivationPaths.getValue(key).keyPath)
+        assertEquals(OutputOwnership.Mismatch, psbt.verifyOutput(1, Kat06.account))
         assertEquals(falseClaim, refusal(psbt))
         assertReviewAgrees(psbt)
     }

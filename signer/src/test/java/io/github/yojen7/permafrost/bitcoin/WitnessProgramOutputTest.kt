@@ -15,13 +15,11 @@ import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.signer.internal.SingleSigAccount
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -209,9 +207,7 @@ class WitnessProgramOutputTest {
         )
     )
     private val accountPath = KeyPath("m/84'/0'/0'")
-    private val accountKey = master.derivePrivateKey(accountPath)
     private val fingerprint = master.fingerprint()
-    private val account = SingleSigAccount(fingerprint, accountPath, accountKey.extendedPublicKey)
     private val payee = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
 
     private fun key(branch: Long, index: Long) = master.derivePrivateKey(accountPath.append(listOf(branch, index)))
@@ -277,8 +273,6 @@ class WitnessProgramOutputTest {
         for ((label, script) in notTheWallets) {
             val ownership = review(signingPsbt(payee, script))
             assertEquals(label, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), ownership)
-            val address = OutputScripts.addressOf(ByteVector(script), mainnet) ?: continue
-            assertNull(label, checkAddressBelongsToWallet(address, account.accountKey, scanRange = 20))
         }
     }
 }

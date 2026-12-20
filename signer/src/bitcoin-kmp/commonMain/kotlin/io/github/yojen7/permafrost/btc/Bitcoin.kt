@@ -52,12 +52,6 @@ public sealed class BitcoinError {
 
 public object Bitcoin {
     @JvmStatic
-    public fun computeP2PkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2pkhAddress(chainHash)
-
-    @JvmStatic
-    public fun computeP2ShOfP2WpkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2shOfP2wpkhAddress(chainHash)
-
-    @JvmStatic
     public fun computeP2WpkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2wpkhAddress(chainHash)
 
     @JvmStatic

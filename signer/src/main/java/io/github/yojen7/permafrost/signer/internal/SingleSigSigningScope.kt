@@ -90,13 +90,12 @@ internal class SingleSigSigningScope(private val accountPath: KeyPath) {
 internal fun findScripts(
     scripts: Set<ByteVector>,
     accountPublicKey: DeterministicWallet.ExtendedPublicKey,
-    scanRange: Int = SINGLE_SIG_ADDRESS_GAP
 ): Map<ByteVector, AddressCheckResult> {
     val found = HashMap<ByteVector, AddressCheckResult>()
     if (scripts.isEmpty()) return found
     for (changeIndex in 0L..1L) {
         val branch = runCatching { accountPublicKey.derivePublicKey(changeIndex) }.getOrNull() ?: continue
-        for (index in 0 until scanRange) {
+        for (index in 0 until SINGLE_SIG_ADDRESS_GAP) {
             // Derivation fails for about one index in 2^127; such an index has no script
             val script = runCatching {
                 p2wpkhScript(branch.derivePublicKey(index.toLong()).publicKey)

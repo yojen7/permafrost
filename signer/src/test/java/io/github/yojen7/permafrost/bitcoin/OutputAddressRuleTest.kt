@@ -266,16 +266,6 @@ class OutputAddressRuleTest {
     // ==================== Versions 2 to 16: anyone can spend ====================
 
     @Test
-    fun aVersion2ProgramOf32BytesIsRefused() {
-        assertRefused("v2, 32 bytes", program(0x52, 32), futureVersion(2))
-    }
-
-    @Test
-    fun aVersion16ProgramOf2BytesIsRefused() {
-        assertRefused("v16, 2 bytes", program(0x60, 2), futureVersion(16))
-    }
-
-    @Test
     fun everyVersionFrom2To16IsRefusedAtEveryLength() {
         for (version in 2..16) {
             for (size in listOf(2, 20, 32, 40)) {

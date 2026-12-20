@@ -120,8 +120,8 @@ class NonStandardOutputScriptTest {
         )) {
             val key = key(path, 1, 0)
             val expected = when (template) {
-                Template.P2PKH -> Bitcoin.computeP2PkhAddress(key, mainnet)
-                Template.P2SH_P2WPKH -> Bitcoin.computeP2ShOfP2WpkhAddress(key, mainnet)
+                Template.P2PKH -> key.p2pkhAddress(mainnet)
+                Template.P2SH_P2WPKH -> key.p2shOfP2wpkhAddress(mainnet)
                 // The wallet's first change address, as the app shows it (BitcoinService.generateAddress)
                 Template.P2WPKH -> Bitcoin.computeP2WpkhAddress(accountKey(path).derivePublicKey(1L).derivePublicKey(0L).publicKey, mainnet)
             }

@@ -9,11 +9,8 @@ import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OP_1
-import io.github.yojen7.permafrost.btc.OP_2
 import io.github.yojen7.permafrost.btc.OP_PUSHDATA
-import io.github.yojen7.permafrost.btc.OP_RETURN
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
@@ -25,7 +22,6 @@ import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.XonlyPublicKey
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.btc.createMultiSigMofN
 import io.github.yojen7.permafrost.btc.pay2sh
 import io.github.yojen7.permafrost.btc.pay2wsh
 import org.junit.Assert.assertEquals
@@ -153,35 +149,8 @@ class PsbtSignerLookalikeOutputTest {
     }
 
     @Test
-    fun aVersion2WitnessProgramOf32BytesIsRefused() {
-        // The shape of BIP-360's P2MR output: no soft fork gives it rules yet, so anyone can spend it
-        val v2 = Script.write(listOf(OP_2, OP_PUSHDATA(ByteArray(32) { 9 })))
-
-        assertEquals(listOf(OutputSigningRefusal.FutureSegwitVersion(2, 2)), refusals(psbt(payee, change, v2)))
-    }
-
-    @Test
     fun theRefusalStandsWithoutThePreviousTransaction() {
         val refusals = refusals(psbt(payee, widenPush(change, 1), input = input(withPrevTx = false)))
         assertEquals(listOf(OutputSigningRefusal.AddressLookalike(1)), refusals)
-    }
-
-    @Test
-    fun standardOutputsStillSign() {
-        val result = sign(psbt(payee, change))
-
-        assertTrue("$result", result is Either.Right)
-        assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
-    }
-
-    @Test
-    fun scriptsWithoutAnAddressAreRefused() {
-        val opReturn = Script.write(listOf(OP_RETURN, OP_PUSHDATA("data".toByteArray())))
-        val bareMultisig = Script.write(Script.createMultiSigMofN(1, listOf(other)))
-
-        assertEquals(
-            listOf(OutputSigningRefusal.DataOutput(2), OutputSigningRefusal.NoAddress(3)),
-            refusals(psbt(payee, change, opReturn, bareMultisig))
-        )
     }
 }

@@ -54,7 +54,7 @@ class NonMinimalPushTestsCommon {
     @Test
     fun `minimal templates are still recognized`() {
         chains.forEach { chain ->
-            assertEquals(Bitcoin.computeP2PkhAddress(pub, chain), Bitcoin.addressFromPublicKeyScript(chain, p2pkh).right)
+            assertEquals(pub.p2pkhAddress(chain), Bitcoin.addressFromPublicKeyScript(chain, p2pkh).right)
             assertEquals(Bitcoin.computeP2WpkhAddress(pub, chain), Bitcoin.addressFromPublicKeyScript(chain, p2wpkh).right)
             assertTrue(Bitcoin.addressFromPublicKeyScript(chain, p2sh).isRight)
             assertTrue(Bitcoin.addressFromPublicKeyScript(chain, p2wsh).isRight)
