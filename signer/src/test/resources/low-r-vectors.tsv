@@ -1,3 +1,10 @@
+# Each row is an ECDSA signature by libsecp256k1 (compact r || s, low S) of `message` with `key`.
+# Its nonce is RFC 6979 (HMAC-SHA256) seeded with key || message, plus 32 bytes of extra data when
+# `counter` is set: the counter as a little-endian uint32, zero-padded (`zero` is counter 0 given
+# explicitly; `none` is no extra data). A `-ground` row is the low-R grind: `none`, then counters
+# 1, 2, ... until r's top byte is below 0x80; `ground-N` names the counter it ends on.
+# All 18 rows were reproduced on 2026-12-19 by an independent pure-Python RFC 6979 and secp256k1
+# implementation that shares no code with libsecp256k1 or this repository.
 # name	key	message	counter	signature
 already-low	67e56582298859ddae725f972992a07c6c4fb9f62a8fff58ce3ca926a1063530	cf80cd8aed482d5d1527d7dc72fceff84e6326592848447d2dc0b0e87dfc9a90	none	182a108e1448dc8f1fb467d06a0f3bb8ea0533584cb954ef8da112f1d60e39a21c66f36da211c087f3af88b50edf4f9bdaa6cf5fd6817e74dca34db12390c6e9
 already-low	67e56582298859ddae725f972992a07c6c4fb9f62a8fff58ce3ca926a1063530	cf80cd8aed482d5d1527d7dc72fceff84e6326592848447d2dc0b0e87dfc9a90	zero	5d03117cbe92a57d3f3bd499d4d747e8525341a8b7ddbf283994e7a2ea2eb8395ebcb1648748d20225579ffd182bbdbba67f5946d5aef6ad7bd627e378848608
