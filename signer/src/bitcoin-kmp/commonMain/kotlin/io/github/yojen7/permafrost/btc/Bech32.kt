@@ -138,6 +138,8 @@ public object Bech32 {
     /** Encodes a witness address; [hrp] is "bc" or "tb", [data] the witness program (version 0: 20 bytes P2WPKH or 32 bytes P2WSH). */
     @JvmStatic
     public fun encodeWitnessAddress(hrp: String, witnessVersion: Byte, data: ByteArray): String {
+        require(hrp == hrp.lowercase()) { "HRP must be lowercase" }
+        require(hrp.length in 1..83 && hrp.all { it.code in 33..126 }) { "invalid HRP" }
         require(witnessVersion in 0..16) { "invalid segwit version" }
         val encoding = when (witnessVersion) {
             0.toByte() -> Encoding.Bech32
@@ -148,7 +150,7 @@ public object Bech32 {
         val chars = (data1 + checksum).map { i -> alphabet[i.toInt()] }
         val sb = StringBuilder()
         for (c in chars) sb.append(c)
-        return hrp + "1" + sb.toString()
+        return (hrp + "1" + sb.toString()).also { require(it.length <= 90) { "address is too long" } }
     }
 
     /** Returns (hrp, version, program); a version 0 program is 20 bytes (P2WPKH) or 32 bytes (P2WSH). */

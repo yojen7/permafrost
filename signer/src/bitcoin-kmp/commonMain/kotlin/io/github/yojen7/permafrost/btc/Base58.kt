@@ -154,7 +154,7 @@ public object Base58Check {
         val raw = Base58.decode(encoded)
         val versionAndHash = raw.dropLast(4).toByteArray()
         val checksum = raw.takeLast(4).toByteArray()
-        require(checksum.contentEquals(checksum(versionAndHash))) { "invalid Base58Check data $encoded" }
+        require(checksum.contentEquals(checksum(versionAndHash))) { "invalid Base58Check checksum" }
         return Pair(versionAndHash[0], versionAndHash.drop(1).toByteArray())
     }
 }

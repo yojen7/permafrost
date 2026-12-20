@@ -110,6 +110,15 @@ class Bech32TestsCommon {
     }
 
     @Test
+    fun `encoder rejects invalid HRPs and excessive address length`() {
+        val program = Hex.decode("751e76e8199196d454941c45d1b3a323f1433bd6")
+        for (hrp in listOf("", "BC", "bC", "b".repeat(84), "b\u007f")) {
+            assertFails { Bech32.encodeWitnessAddress(hrp, 0, program) }
+        }
+        assertFails { Bech32.encodeWitnessAddress("b".repeat(83), 0, program) }
+    }
+
+    @Test
     fun `reject invalid addresses`() {
         val addresses = listOf(
             // Bech32
