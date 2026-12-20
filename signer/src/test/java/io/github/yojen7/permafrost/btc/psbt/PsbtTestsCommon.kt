@@ -1020,6 +1020,16 @@ class PsbtTestsCommon {
     }
 
     @Test
+    fun `writing sliced entries emits only their visible bytes`() {
+        val base = oneInputPsbt()
+        val sliced = DataEntry(ByteVector("fffc00").slice(1, 2), ByteVector("00112203").slice(1, 3))
+        val whole = DataEntry(ByteVector("fc"), ByteVector("1122"))
+        val withSliced = base.copy(global = base.global.copy(unknown = listOf(sliced)))
+        val withWhole = base.copy(global = base.global.copy(unknown = listOf(whole)))
+        assertEquals(Psbt.write(withWhole), Psbt.write(withSliced))
+    }
+
+    @Test
     fun `singleton key types reject a second entry with a different full key`() {
         val base = oneInputPsbt()
         val input = base.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput

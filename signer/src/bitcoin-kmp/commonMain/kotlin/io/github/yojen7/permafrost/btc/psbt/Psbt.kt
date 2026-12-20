@@ -168,9 +168,9 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
 
         private fun writeDataEntry(entry: DataEntry, output: io.github.yojen7.permafrost.btc.io.Output) {
             BtcSerializer.writeVarint(entry.key.size(), output)
-            output.write(entry.key.bytes)
+            output.write(entry.key)
             BtcSerializer.writeVarint(entry.value.size(), output)
-            output.write(entry.value.bytes)
+            output.write(entry.value)
         }
 
         @JvmStatic
