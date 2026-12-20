@@ -193,8 +193,11 @@ class PsbtSignerTransactionValidityTest {
 
     @Test
     fun transactionWithoutInputsIsNotSigned() {
-        val psbt = psbt(emptyList(), emptyList(), listOf(TxOut(Satoshi(1_000), payee)))
-        assertEquals(neverValid("it has no inputs"), transactionRefusal(sign(psbt)))
+        // With a 0-sat output nothing else refuses it: it came back signed, with no signature
+        for (amount in listOf(0L, 1_000L)) {
+            val psbt = psbt(emptyList(), emptyList(), listOf(TxOut(Satoshi(amount), payee)))
+            assertEquals("$amount sats", neverValid("it has no inputs"), transactionRefusal(sign(psbt)))
+        }
     }
 
     @Test
