@@ -51,7 +51,7 @@ import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
 import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.feature.transaction.components.text
-import io.github.yojen7.permafrost.feature.transaction.components.unverifiedFeeNote
+import io.github.yojen7.permafrost.feature.transaction.components.feeNote
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -246,8 +246,8 @@ class EquivalenceCorpusParsingReviewTest {
         val summary = reviewSummary(details, outRows)
         assertEquals(id, sending, summary.sending)
         assertEquals(id, selfSend, summary.selfSend)
-        val unverified = unverifiedFeeNote(details) ?: "NONE"
-        val lockText = lockTimeText(details.lockTime) ?: "NONE"
+        val unverified = feeNote(details) ?: "NONE"
+        val lockText = lockTimeText(details.lockTime, details.inputs.map { it.sequence }) ?: "NONE"
         val warnings = feeWarnings(details, sending)
         val warningsSats = if (warnings.isEmpty()) "NONE" else warnings.joinToString(" | ") { it.text(true) }
         val warningsBtc = if (warnings.isEmpty()) "NONE" else warnings.joinToString(" | ") { it.text(false) }
@@ -368,7 +368,7 @@ class EquivalenceCorpusParsingReviewTest {
                 "fee=${missingDetails.fee}",
                 "verified=${missingDetails.feeVerified}",
                 "vsize=${missingDetails.virtualSize}",
-                "note=${escape(unverifiedFeeNote(missingDetails) ?: "NONE")}",
+                "note=${escape(feeNote(missingDetails) ?: "NONE")}",
             ).joinToString("\t")
 
             // 10. All 5 address types + lookalikes + OP_RETURN + bare script on mainnet & testnet

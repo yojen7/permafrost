@@ -6,7 +6,8 @@ import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.Review
 import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
-import io.github.yojen7.permafrost.feature.transaction.components.unverifiedFeeNote
+import io.github.yojen7.permafrost.feature.transaction.components.sequenceText
+import io.github.yojen7.permafrost.feature.transaction.components.feeNote
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -115,7 +116,7 @@ class ReviewFeeNoteTest {
         assertEquals(150_000_000L, details.fee)
         assertFalse(details.feeVerified)
         assertTrue(details.amountsInRange)
-        assertEquals("Previous transactions are missing, so this fee is only what the PSBT claims.", unverifiedFeeNote(details))
+        assertEquals("Previous transactions are missing, so this fee is only what the PSBT claims.", feeNote(details))
 
         // And Sign is disabled on it: the gate refuses the PSBT for exactly that
         val refusal = refusal(psbt)
@@ -131,22 +132,50 @@ class ReviewFeeNoteTest {
     fun oneInputWithoutItsPreviousTransactionIsEnoughForTheLine() {
         val psbt = psbt(withPrevTx = listOf(true, false))
 
-        assertEquals("Previous transactions are missing, so this fee is only what the PSBT claims.", unverifiedFeeNote(details(psbt)))
+        assertEquals("Previous transactions are missing, so this fee is only what the PSBT claims.", feeNote(details(psbt)))
         assertEquals(listOf(InputSigningRefusal.MissingPreviousTransaction(1)), refusal(psbt)!!.inputs)
     }
 
     @Test
-    fun aVerifiedFeeHasNoLine() {
-        // Every previous transaction is there, or there is one input only: signed, and no line
-        for (psbt in listOf(psbt(withPrevTx = listOf(true, true)), psbt(withPrevTx = listOf(false)))) {
-            val details = details(psbt)
-            assertTrue(details.feeVerified)
-            assertNull(unverifiedFeeNote(details))
+    fun verifiedFeesDistinguishMultipleAndSingleInputs() {
+        val multiple = psbt(withPrevTx = listOf(true, true))
+        val single = psbt(withPrevTx = listOf(false))
+        for (psbt in listOf(multiple, single)) {
+            assertTrue(details(psbt).feeVerified)
             assertNull(refusal(psbt))
         }
+        assertNull(feeNote(details(multiple)))
+        assertEquals(
+            "With one input, the signature commits to the input amount and this fee; they are not independently verified.",
+            feeNote(details(single)),
+        )
     }
 
-    // ==================== The lock time ====================
+    // ==================== Version, sequences and lock time ====================
+
+    @Test
+    fun theReviewCarriesVersionAndEverySequence() {
+        val base = psbt(withPrevTx = listOf(true, true))
+        val tx = base.global.tx.copy(
+            version = 1,
+            txIn = base.global.tx.txIn.mapIndexed { index, input ->
+                input.copy(sequence = if (index == 0) 1L else 0x80000001L)
+            },
+        )
+        val details = details(base.copy(global = base.global.copy(tx = tx)))
+        assertEquals(1L, details.version)
+        assertEquals(listOf(1L, 0x80000001L), details.inputs.map { it.sequence })
+    }
+
+    @Test
+    fun onlyNonDefaultSequencesGetTextAndRelativeLocksFollowBip68() {
+        assertNull(sequenceText(2, 0xfffffffdL))
+        assertEquals("sequence 0x1; relative lock: 1 block", sequenceText(2, 1))
+        assertEquals("sequence 0x400002; relative lock: 1,024 seconds", sequenceText(2, 0x00400002L))
+        assertEquals("sequence 0x1", sequenceText(1, 1))
+        assertEquals("sequence 0x80000001", sequenceText(2, 0x80000001L))
+        assertEquals("sequence 0x0", sequenceText(2, 0))
+    }
 
     @Test
     fun theReviewKeepsTheLargestUnsignedLockTime() {
@@ -167,5 +196,8 @@ class ReviewFeeNoteTest {
             assertEquals("$locale", "2027-01-15 08:00 UTC", lockTimeText(1_800_000_000))
             assertEquals("$locale", "2106-02-07 06:28 UTC", lockTimeText(0xffffffffL))
         }
+        assertEquals("Block 100 (not in force)", lockTimeText(100, listOf(0xffffffffL, 0xffffffffL)))
+        assertEquals("Block 100", lockTimeText(100, listOf(0xffffffffL, 0)))
+        assertNull(lockTimeText(0, listOf(0xffffffffL)))
     }
 }

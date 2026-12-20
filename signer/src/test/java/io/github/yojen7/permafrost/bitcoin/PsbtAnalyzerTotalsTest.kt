@@ -40,10 +40,10 @@ class PsbtAnalyzerTotalsTest {
     private val ours = Script.pay2wpkh(master.derivePrivateKey(KeyPath("m/84'/0'/0'/0/0")).publicKey)
 
     /** A single input spending [inputAmount] sat of [ours], declared by its witness UTXO. */
-    private fun details(inputAmount: Long, outputs: List<TxOut>): PsbtDetails {
+    private fun details(inputAmount: Long, outputs: List<TxOut>, outpointIndex: Long = 0L): PsbtDetails {
         val tx = Transaction(
             2,
-            listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0L), ByteVector.empty, 0xfffffffdL)),
+            listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), outpointIndex), ByteVector.empty, 0xfffffffdL)),
             outputs,
             0
         )
@@ -63,6 +63,12 @@ class PsbtAnalyzerTotalsTest {
      * A BIP-322 message PSBT moves nothing: its input and its OP_RETURN output are both 0 sat. Every
      * amount is declared, so the fee is 0, not "Unknown".
      */
+    @Test
+    fun theReviewKeepsTheVoutUnsigned() {
+        val details = details(100_000, listOf(payment(90_000)), outpointIndex = 0xffffffffL)
+        assertEquals(0xffffffffL, details.inputs.single().prevTxIndex)
+    }
+
     @Test
     fun zeroAmountsThatAreAllDeclaredGiveAFeeOfZero() {
         val details = details(0, listOf(payment(0, listOf(OP_RETURN))))

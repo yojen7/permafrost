@@ -33,7 +33,9 @@ internal object SignPolicy {
         val previous = input.nonWitnessUtxo
         if (previous == null) {
             if (!trustWitnessUtxo) return InputSigningRefusal.MissingPreviousTransaction(inputIndex)
-        } else if (previous.txid != outPoint.txid || previous.txOut.getOrNull(outPoint.index.toInt()) != input.txOut) {
+        } else if (previous.txid != outPoint.txid || outPoint.index !in 0L until previous.txOut.size ||
+            previous.txOut[outPoint.index.toInt()] != input.txOut
+        ) {
             // BIP-174: the witness UTXO must be the output of the previous transaction the input
             // spends. The reader checks this, but an Input can also be built in memory.
             return InputSigningRefusal.Other(inputIndex, PREVIOUS_TRANSACTION_MISMATCH)

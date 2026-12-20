@@ -22,6 +22,7 @@ import io.github.yojen7.permafrost.feature.transaction.components.formatFeeRate
 import io.github.yojen7.permafrost.feature.transaction.components.formatVirtualSize
 import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
 import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
+import io.github.yojen7.permafrost.feature.transaction.components.sequenceText
 import io.github.yojen7.permafrost.feature.transaction.components.text
 import java.util.Locale
 
@@ -30,7 +31,7 @@ private const val CLAIM_MISMATCH_NOTE = "The PSBT marks this output as this wall
 
 /** The line under an output that pays this wallet at an address index no wallet scans. */
 private val UNTRACKED_INDEX_NOTE = String.format(
-    Locale.US, "Past the first %,d addresses of its branch: your wallets may never look this far for these coins.",
+    Locale.US, "Claimed or proven as this wallet's past the first %,d addresses of its branch: your wallets may never look this far for these coins.",
     SINGLE_SIG_ADDRESS_GAP,
 )
 
@@ -151,7 +152,10 @@ class ReviewView(
                     // An input that declares no amount is refused; its amount is not 0, but unknown
                     input.value?.let(::sats) ?: unknown,
                     address = true,
-                    detail = "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}",
+                    detail = listOfNotNull(
+                        "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}",
+                        sequenceText(details.version, input.sequence),
+                    ).joinToString("; "),
                 )
             }
         }
@@ -185,8 +189,10 @@ class ReviewView(
                 string(R.string.review_structure),
                 "$inputs input${if (inputs != 1) "s" else ""} → $outputCount output${if (outputCount != 1) "s" else ""}",
             )
-            // The transaction can't be mined before it
-            lockTimeText(details.lockTime)?.let { row(string(R.string.review_lock_time), it) }
+            if (details.version != 2L) row(string(R.string.review_version), details.version.toString())
+            lockTimeText(details.lockTime, details.inputs.map { it.sequence })?.let {
+                row(string(R.string.review_lock_time), it)
+            }
         }
     }
 

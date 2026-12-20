@@ -6,6 +6,7 @@ import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
+import io.github.yojen7.permafrost.signer.internal.SignPolicy
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -92,6 +93,22 @@ class PsbtSignerPolicyTest {
 
         assertTrue("a single-input spend needs no previous transaction: $result", result is Either.Right)
         assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
+    }
+
+    @Test
+    fun aPreviousOutputIndexIsRangeCheckedBeforeNarrowing() {
+        val a = coin(0)
+        val base = psbtOf(listOf(a), listOf(input(a, 0, true)))
+        val tx = base.global.tx
+        val changed = base.copy(
+            global = base.global.copy(
+                tx = tx.copy(txIn = listOf(tx.txIn.single().copy(outPoint = tx.txIn.single().outPoint.copy(index = 0x100000000L))))
+            )
+        )
+        assertEquals(
+            InputSigningRefusal.Other(0, SignPolicy.PREVIOUS_TRANSACTION_MISMATCH),
+            SignPolicy.refusal(changed, key(0).privateKey, 0, trustWitnessUtxo = true),
+        )
     }
 
     @Test

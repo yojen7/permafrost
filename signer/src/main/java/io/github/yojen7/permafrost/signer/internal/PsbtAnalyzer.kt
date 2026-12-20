@@ -33,9 +33,10 @@ internal object PsbtAnalyzer {
                     address = input?.let { PsbtUtils.getInputScriptPubKey(it) }
                         ?.let { PsbtUtils.describeScript(it, chain) } ?: "Unknown",
                     prevTxHash = txIn.outPoint.txid.toString(),
-                    prevTxIndex = txIn.outPoint.index.toInt(),
+                    prevTxIndex = txIn.outPoint.index,
                     value = input?.takeIf { it.witnessUtxo != null || it.nonWitnessUtxo != null }
-                        ?.let(PsbtUtils::getInputValue)
+                        ?.let(PsbtUtils::getInputValue),
+                    sequence = txIn.sequence,
                 )
             }
 
@@ -67,7 +68,8 @@ internal object PsbtAnalyzer {
                 feeVerified = feeVerified,
                 amountsInRange = totalInput != null && totalOutput != null,
                 virtualSize = PsbtSizeCalculator.calculateVirtualSize(psbt, tx),
-                lockTime = tx.lockTime
+                lockTime = tx.lockTime,
+                version = tx.version,
             )
         } catch (_: Exception) {
             null

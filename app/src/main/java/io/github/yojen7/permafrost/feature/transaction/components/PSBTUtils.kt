@@ -114,18 +114,18 @@ internal fun isSelfSend(details: PsbtDetails, sending: Long?): Boolean {
 }
 
 /**
- * Why the fee of [details] is not shown as fact, for the line under it; null when it is verified.
- *
- * The last line is still reached: a transaction of several inputs, one without its previous
- * transaction, opens the review with its declared fee. The signing gate refuses it there, with
- * Sign disabled, so that fee is never signed for; the line says why it is marked unverified.
+ * The fee's qualification: an unknown or unproven amount, or the one-input rule's limit. A
+ * transaction of several inputs without every previous transaction opens the review with its
+ * declared fee, but the signing gate disables Sign.
  */
-internal fun unverifiedFeeNote(details: PsbtDetails): String? = when {
-    details.fee != null && details.feeVerified -> null
+internal fun feeNote(details: PsbtDetails): String? = when {
     !details.amountsInRange ->
         "An amount is negative or over 21 million BTC, or the total exceeds 21 million BTC. This transaction can never be valid."
     details.fee == null -> "An input doesn't state its amount, so the fee can't be worked out."
-    else -> "Previous transactions are missing, so this fee is only what the PSBT claims."
+    !details.feeVerified -> "Previous transactions are missing, so this fee is only what the PSBT claims."
+    details.inputs.size == 1 ->
+        "With one input, the signature commits to the input amount and this fee; they are not independently verified."
+    else -> null
 }
 
 /**
@@ -150,6 +150,7 @@ internal class ReviewSummary(
 ) {
     enum class FeeLabel(val text: Int) {
         FEE(R.string.review_fee),
+        COMMITTED(R.string.review_fee_committed),
         UNVERIFIED(R.string.review_fee_unverified),
     }
 
@@ -168,10 +169,14 @@ internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>):
     val feeVerified = fee != null && details.feeVerified
     return ReviewSummary(
         sending = sending,
-        feeLabel = if (feeVerified || fee == null) ReviewSummary.FeeLabel.FEE else ReviewSummary.FeeLabel.UNVERIFIED,
+        feeLabel = when {
+            feeVerified && details.inputs.size == 1 -> ReviewSummary.FeeLabel.COMMITTED
+            feeVerified || fee == null -> ReviewSummary.FeeLabel.FEE
+            else -> ReviewSummary.FeeLabel.UNVERIFIED
+        },
         feeVerified = feeVerified,
         feeWarnings = feeWarnings(details, sending),
-        feeNote = unverifiedFeeNote(details),
+        feeNote = feeNote(details),
         totalLabel = when {
             feeVerified -> ReviewSummary.TotalLabel.TOTAL
             fee == null -> ReviewSummary.TotalLabel.WITHOUT_FEE
@@ -200,14 +205,32 @@ private const val LOCK_TIME_THRESHOLD = 500_000_000L
 
 /**
  * A transaction's lock time as the review shows it, in English (US) and UTC whatever the phone's
- * settings: "Block 884,123", or "2027-01-31 18:05 UTC" for a time. Null for 0, which locks nothing.
+ * settings. Null for 0, which locks nothing. Every final sequence makes a nonzero value inactive.
  */
-internal fun lockTimeText(lockTime: Long): String? = when {
-    lockTime == 0L -> null
-    lockTime < LOCK_TIME_THRESHOLD -> String.format(Locale.US, "Block %,d", lockTime)
-    else -> SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US)
-        .apply { timeZone = TimeZone.getTimeZone("UTC") }
-        .format(Date(lockTime * 1000))
+internal fun lockTimeText(lockTime: Long, sequences: List<Long> = listOf(0)): String? {
+    val text = when {
+        lockTime == 0L -> return null
+        lockTime < LOCK_TIME_THRESHOLD -> String.format(Locale.US, "Block %,d", lockTime)
+        else -> SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date(lockTime * 1000))
+    }
+    return if (sequences.all { it == 0xffffffffL }) "$text (not in force)" else text
+}
+
+/** A non-default sequence, with its BIP-68 delay only when version 2 or later enables it. */
+internal fun sequenceText(version: Long, sequence: Long): String? {
+    if (sequence == 0xfffffffdL) return null
+    val text = "sequence 0x${sequence.toULong().toString(16)}"
+    if (version < 2 || sequence and 0x80000000L != 0L) return text
+    val value = sequence and 0xffffL
+    if (value == 0L) return text
+    val delay = if (sequence and 0x00400000L != 0L) {
+        "${String.format(Locale.US, "%,d", value * 512)} seconds"
+    } else {
+        "${String.format(Locale.US, "%,d", value)} block${if (value == 1L) "" else "s"}"
+    }
+    return "$text; relative lock: $delay"
 }
 
 /** The review warns when the fee is more than this percentage of what is sent. */

@@ -19,15 +19,17 @@ data class PsbtDetails(
     // in which case signing is refused, not guessed
     val virtualSize: Int?,
     // nLockTime: 0 for none, a block height below 500,000,000, else a Unix time. The review shows it
-    // when it isn't 0: the transaction can't be mined before it
-    val lockTime: Long = 0
+    // when it isn't 0: binding only when at least one input's sequence is not final
+    val lockTime: Long = 0,
+    val version: Long = 2,
 )
 
 data class PsbtInput(
     val address: String,
     val prevTxHash: String,
-    val prevTxIndex: Int,
-    val value: Long?  // In sats; null when the input declares no amount
+    val prevTxIndex: Long,
+    val value: Long?,  // In sats; null when the input declares no amount
+    val sequence: Long = 0xfffffffdL,
 )
 
 data class PsbtOutput(
