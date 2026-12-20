@@ -225,7 +225,7 @@ class AuthViewModelTest {
         assertFalse(t.file.exists())
     }
 
-    // ---- task 5 H1 (queued launch inside a running step) and task 2 L6 (cancelled unlock/setup) ----
+    // ---- a launch queued inside a running step, and a cancelled unlock or setup ----
 
     @Test
     fun `unlock launched from inside a running step passes the real password when active and zeroes when cancelled`() {
