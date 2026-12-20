@@ -99,28 +99,10 @@ class TaprootInputFieldsTest {
     }
 
     @Test
-    fun aTaprootFieldWhoseTypeIsWrittenInMoreBytesThanItNeedsIsRefused() {
-        // The key type is a compact size: 0xfd 0x13 0x00 is 0x13 too, and bitcoin-kmp, which reads
-        // a key's first byte, doesn't take it for a Taproot key signature
-        for (type in 0x13..0x18) {
-            assertEquals("0x%02x as three bytes".format(type), refused, refusal(kat06WithEntry(entry(byteArrayOf(0xfd.toByte(), type.toByte(), 0x00), 32))))
-            assertEquals("0x%02x as five bytes".format(type), refused, refusal(kat06WithEntry(entry(byteArrayOf(0xfe.toByte(), type.toByte(), 0, 0, 0), 32))))
-        }
-    }
-
-    @Test
-    fun nonMinimalAndProprietaryInputEntriesAreRefusedByTheirDecodedTypes() {
-        val foreignKey = io.github.yojen7.permafrost.btc.DeterministicWallet.generate(ByteArray(32) { 9 }).publicKey.value.toByteArray()
-        val cases = listOf(
-            "2" to entry(byteArrayOf(0xfd.toByte(), 0x02, 0x00) + foreignKey, 71),
-            "3" to entry(byteArrayOf(0xfd.toByte(), 0x03, 0x00), 4),
-            "fc" to entry(byteArrayOf(0xfc.toByte()), 0),
-        )
-        for ((type, entry) in cases) {
-            val expected = "Input #0: Permafrost won't sign this input: it carries PSBT input field " +
-                "0x$type, which Permafrost doesn't support."
-            assertEquals(type, expected, refusal(kat06WithEntry(entry)))
-        }
+    fun aProprietaryInputEntryIsRefusedByItsDecodedType() {
+        val expected = "Input #0: Permafrost won't sign this input: it carries PSBT input field " +
+            "0xfc, which Permafrost doesn't support."
+        assertEquals(expected, refusal(kat06WithEntry(entry(byteArrayOf(0xfc.toByte()), 0))))
     }
 
     @Test

@@ -142,7 +142,7 @@ class EquivalenceCorpusRefusalTest {
             recordGateAndSigner(rows, "stage1-sp-output-info", "S1", spOutput)
 
             val spNonMinimal = kat06Base().let { b ->
-                b.copy(global = b.global.copy(unknown = listOf(DataEntry(ByteVector("fd0700"), ByteVector("01")))))
+                b.copy(global = b.global.copy(unknown = listOf(DataEntry(ByteVector("fd0700"), ByteVector("01"), type = 0x07))))
             }
             recordGateAndSigner(rows, "stage1-sp-nonminimal-type", "S1", spNonMinimal)
 

@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.signer.internal
 
-import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.psbt.DataEntry
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 
@@ -44,24 +43,5 @@ internal object SilentPaymentFieldGate {
             psbt.inputs.any { input -> input.unknown.any { it.hasType(INPUT_TYPES) } } ||
             psbt.outputs.any { output -> output.unknown.any { it.hasType(OUTPUT_TYPES) } }
 
-    private fun DataEntry.hasType(types: Set<Long>): Boolean = keyType(key)?.let { it in types } ?: false
-
-    /**
-     * The compact size that starts a PSBT key (BIP-174), in any of its encodings, so a type written in
-     * more bytes than it needs is still recognized. Null for an empty key or one too short for its prefix.
-     */
-    internal fun keyType(key: ByteVector): Long? {
-        if (key.size() == 0) return null
-        val first = key[0].toInt() and 0xff
-        val width = when (first) {
-            0xfd -> 2
-            0xfe -> 4
-            0xff -> 8
-            else -> return first.toLong()
-        }
-        if (key.size() < 1 + width) return null
-        var value = 0L
-        for (i in width downTo 1) value = (value shl 8) or (key[i].toLong() and 0xff)
-        return value
-    }
+    private fun DataEntry.hasType(types: Set<Long>): Boolean = type in types
 }

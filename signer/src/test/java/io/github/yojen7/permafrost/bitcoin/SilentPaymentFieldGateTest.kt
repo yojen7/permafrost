@@ -94,17 +94,6 @@ class SilentPaymentFieldGateTest {
     }
 
     @Test
-    fun aTypeWrittenInMoreBytesThanItNeedsIsStillRecognized() {
-        val tweakAsThreeBytes = DataEntry(ByteVector(byteArrayOf(0xfd.toByte(), 0x20, 0x00)), ByteVector(ByteArray(32) { 1 }))
-        assertEquals(SilentPaymentFieldGate.REFUSAL, SilentPaymentFieldGate.refusal(psbt(input = listOf(tweakAsThreeBytes))))
-
-        assertEquals(0x20L, SilentPaymentFieldGate.keyType(ByteVector(byteArrayOf(0xfe.toByte(), 0x20, 0, 0, 0))))
-        assertEquals(0x09L, SilentPaymentFieldGate.keyType(ByteVector(byteArrayOf(0x09, 0x01))))
-        assertNull(SilentPaymentFieldGate.keyType(ByteVector.empty))
-        assertNull(SilentPaymentFieldGate.keyType(ByteVector(byteArrayOf(0xfd.toByte(), 0x20))))
-    }
-
-    @Test
     fun aTweakReadFromTheWireIsRefused() {
         // As a coordinator would send it: PSBT_IN_SP_TWEAK in a PSBT, written and read back.
         // bitcoin-kmp reads PSBT version 0 only, so a version 2 one is unreadable and refused as

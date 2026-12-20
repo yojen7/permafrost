@@ -1041,6 +1041,36 @@ class PsbtTestsCommon {
     }
 
     @Test
+    fun `non-minimal key types are rejected in every map`() {
+        val encoded = Psbt.write(oneInputPsbt()).toByteArray()
+        fun insert(map: Int, entry: ByteArray): ByteArray {
+            var pos = 5
+            for (current in 0..map) {
+                while (encoded[pos].toInt() != 0) {
+                    val keyLength = encoded[pos].toInt()
+                    require(keyLength in 1 until 0xfd)
+                    pos += 1 + keyLength
+                    val valueLength = encoded[pos].toInt()
+                    require(valueLength in 0 until 0xfd)
+                    pos += 1 + valueLength
+                }
+                if (current == map) return encoded.copyOfRange(0, pos) + entry + encoded.copyOfRange(pos, encoded.size)
+                pos++
+            }
+            error("missing map")
+        }
+        val publicKey = PublicKey.Generator.value.toByteArray()
+        val cases = listOf(
+            0 to (byteArrayOf(3, 0xfd.toByte(), 0xfb.toByte(), 0, 4) + byteArrayOf(2, 0, 0, 0)),
+            1 to (byteArrayOf(36, 0xfd.toByte(), 2, 0) + publicKey + byteArrayOf(4, 0, 0, 0, 0)),
+            2 to (byteArrayOf(36, 0xfd.toByte(), 2, 0) + publicKey + byteArrayOf(4, 0, 0, 0, 0)),
+        )
+        for ((map, entry) in cases) {
+            assertEquals(Either.Left(ParseFailure.InvalidContent), Psbt.read(insert(map, entry)))
+        }
+    }
+
+    @Test
     fun `singleton key types reject a second entry with a different full key`() {
         val base = oneInputPsbt()
         val input = base.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput

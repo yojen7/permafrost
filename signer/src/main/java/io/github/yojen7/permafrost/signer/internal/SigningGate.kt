@@ -197,9 +197,7 @@ internal object SigningGate {
         input.taprootKeySignature != null -> "13"
         input.taprootDerivationPaths.isNotEmpty() -> "16"
         input.taprootInternalKey != null -> "17"
-        else -> input.unknown.firstNotNullOfOrNull { entry ->
-            SilentPaymentFieldGate.keyType(entry.key)?.toULong()?.toString(16) ?: entry.key.toHex()
-        }
+        else -> input.unknown.firstOrNull()?.type?.toULong()?.toString(16)
     }
 
     /** The per-input key types BIP-371 defines, PSBT_IN_TAP_KEY_SIG (0x13) to PSBT_IN_TAP_MERKLE_ROOT (0x18). */
@@ -208,15 +206,13 @@ internal object SigningGate {
     /**
      * bitcoin-kmp reads 0x13, 0x16 and 0x17 (key signature, derivation, internal key) into properties
      * of [Input], kept on an unfinalized input with a witness UTXO, the only kind that gets this far.
-     * It leaves 0x14, 0x15 and 0x18 among the unknown entries, as it does any type written in more
-     * bytes than it needs (it reads a key's first byte only), so those are found by key type
-     * ([SilentPaymentFieldGate.keyType] reads every encoding).
+     * It leaves 0x14, 0x15 and 0x18 among the unknown entries, so those are found by key type.
      */
     internal fun carriesTaprootField(input: Input): Boolean =
         input.taprootKeySignature != null ||
             input.taprootDerivationPaths.isNotEmpty() ||
             input.taprootInternalKey != null ||
-            input.unknown.any { entry -> SilentPaymentFieldGate.keyType(entry.key)?.let { it in TAPROOT_INPUT_TYPES } ?: false }
+            input.unknown.any { entry -> entry.type in TAPROOT_INPUT_TYPES }
 
     private val Input.isFinalized: Boolean
         get() = this is Input.FinalizedInputWithoutUtxo ||
