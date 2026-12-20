@@ -17,29 +17,25 @@ class CryptoTestsCommon {
         val address = "mhW1BQDyhbTsnHEuB1n7yuj9V81TbeRfTY"
         val privateKey = "cRp4uUnreGMZN8vB7nQFX6XWMHU5Lc73HMAhmcDEwHfbgRS66Cqp"
 
-        val (version, _) = Base58Check.decode(privateKey)
-        assertEquals(Base58.Prefix.SecretKeyTestnet, version)
-        val (priv, compressed) = PrivateKey.fromBase58(privateKey, Base58.Prefix.SecretKeyTestnet)
-        assertTrue(compressed)
-        assertEquals(priv.value, ByteVector32("7e39cf5faec688ce096d40726ec9322fb1f29ea7254f547dad788f9160753587"))
-        assertContentEquals(priv.compress(), Hex.decode("7e39cf5faec688ce096d40726ec9322fb1f29ea7254f547dad788f916075358701"))
-        val publicKey = priv.publicKey()
-        val computedAddress = Base58Check.encode(Base58.Prefix.PubkeyAddressTestnet, publicKey.hash160())
-        assertEquals(address, computedAddress)
+        val (version, data) = Base58Check.decode(privateKey)
+        try {
+            assertEquals(Base58.Prefix.SecretKeyTestnet, version)
+            assertTrue(data.size == 33 && data.last() == 1.toByte())
+            val priv = PrivateKey(data)
+            assertEquals(priv.value, ByteVector32("7e39cf5faec688ce096d40726ec9322fb1f29ea7254f547dad788f9160753587"))
+            assertContentEquals(priv.compress(), Hex.decode("7e39cf5faec688ce096d40726ec9322fb1f29ea7254f547dad788f916075358701"))
+            val publicKey = priv.publicKey()
+            val computedAddress = Base58Check.encode(Base58.Prefix.PubkeyAddressTestnet, publicKey.hash160())
+            assertEquals(address, computedAddress)
+        } finally {
+            data.fill(0)
+        }
     }
 
     @Test
     fun `toString does not leak private key`() {
         val priv = PrivateKey.fromHex("BCF69F7AFF3273B864F9DD76896FACE8E3D3CF69A133585C8177816F14FC9B55")
         assertEquals("<private_key>", priv.toString())
-    }
-
-    @Test
-    fun `private key compression errors never contain key bytes`() {
-        val data = ByteArray(31) { (it + 1).toByte() }
-        val error = assertFailsWith<IllegalArgumentException> { PrivateKey.isCompressed(data) }
-        assertEquals("invalid private key", error.message)
-        assertFalse(error.message!!.contains(Hex.encode(data)))
     }
 
     @Test
@@ -159,10 +155,12 @@ class CryptoTestsCommon {
 
     @Test
     fun `sign refuses a corrupted compact signature before returning it`() {
-        val privateKey = PrivateKey.fromBase58(
-            "cRp4uUnreGMZN8vB7nQFX6XWMHU5Lc73HMAhmcDEwHfbgRS66Cqp",
-            Base58.Prefix.SecretKeyTestnet
-        ).first
+        val (_, wif) = Base58Check.decode("cRp4uUnreGMZN8vB7nQFX6XWMHU5Lc73HMAhmcDEwHfbgRS66Cqp")
+        val privateKey = try {
+            PrivateKey(wif)
+        } finally {
+            wif.fill(0)
+        }
         val data = Crypto.sha256("this is a test".encodeToByteArray())
         val corrupted = Crypto.sign(data, privateKey).toByteArray().also { it[0] = (it[0].toInt() xor 1).toByte() }
         assertFailsWith<Crypto.SignatureVerificationException> {

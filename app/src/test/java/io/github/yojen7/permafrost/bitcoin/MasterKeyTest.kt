@@ -197,7 +197,7 @@ class MasterKeyTest {
                 Expected("private value copy", 1, "Crypto.sign keyBytes.fill(0) in finally"),
             ),
             privateKey to listOf(
-                Expected("PrivateKey", 3, "fromOwned/fromBase58/fromHex returned keys own their arrays; decoded inputs wiped in finally"),
+                Expected("PrivateKey", 2, "fromOwned/fromHex returned keys own their arrays; decoded inputs wiped in finally"),
                 Expected("private value copy", 3, "plus/publicKey finally"),
                 Expected("fromOwned", 1, "plus transfers native sum to the returned key"),
             ),
@@ -275,7 +275,6 @@ class MasterKeyTest {
             "chaincode copy" to Regex("""(?:\b(?:masterPrivateKey|master\.key|extended|account|current|child)(?:!!)?\s*\.\s*chaincode|(?<![\w.])chaincode)\s*\.\s*toByteArray\s*\("""),
             "secret array copy" to Regex("""\b(?:owned|secret|keyBytes|chain|secretkeybytes|chaincode|value|entered|stored|entropy|typed)(?:!!)?\s*\??\.\s*(?:copyOf|copyInto|copyOfRange)\s*\("""),
             "fromHex" to Regex("""\bfromHex\s*\("""),
-            "fromBase58" to Regex("""\bfromBase58\s*\("""),
             "fromOwned" to Regex("""\bfromOwned\s*\("""),
             "entropy copy" to Regex("""\??\.\s*entropy\s*\(\s*\)"""),
             "word index copy" to Regex("""\??\.\s*indexes\s*\(\s*\)"""),
@@ -302,7 +301,7 @@ class MasterKeyTest {
                             val receiver = source.substring(0, match.range.first).takeLast(50)
                             if (!Regex("""DeterministicWallet\s*\.\s*$""").containsMatchIn(receiver)) continue
                         }
-                        if (symbol == "fromHex" || symbol == "fromBase58") {
+                        if (symbol == "fromHex") {
                             val receiver = source.substring(0, match.range.first).takeLast(50)
                             if (rel != privateKey && !Regex("""PrivateKey\s*\.\s*$""").containsMatchIn(receiver)) continue
                         }

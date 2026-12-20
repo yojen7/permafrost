@@ -75,27 +75,6 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
         internal fun fromOwned(data: ByteArray): PrivateKey = PrivateKey(data, Unit)
 
         @JvmStatic
-        public fun isCompressed(data: ByteArray): Boolean {
-            return when {
-                data.size == 32 -> false
-                data.size == 33 && data.last() == 1.toByte() -> true
-                else -> throw IllegalArgumentException("invalid private key")
-            }
-        }
-
-        @JvmStatic
-        public fun fromBase58(value: String, prefix: Byte): Pair<PrivateKey, Boolean> {
-            require(setOf(Base58.Prefix.SecretKey, Base58.Prefix.SecretKeyTestnet).contains(prefix)) { "invalid base 58 prefix for a private key" }
-            val (prefix1, data) = Base58Check.decode(value)
-            return try {
-                require(prefix1 == prefix) { "prefix $prefix1 does not match expected prefix $prefix" }
-                Pair(PrivateKey(data), isCompressed(data))
-            } finally {
-                data.fill(0)
-            }
-        }
-
-        @JvmStatic
         public fun fromHex(hex: String): PrivateKey {
             val data = Hex.decode(hex)
             return try {

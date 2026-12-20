@@ -4,7 +4,7 @@
 
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.btc.Base58
+import io.github.yojen7.permafrost.btc.Base58Check
 import io.github.yojen7.permafrost.btc.ByteVector64
 import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.PrivateKey
@@ -18,10 +18,12 @@ class BitcoinKmpLowRTest {
 
     @Test
     fun `sign and verify signatures with low R`() {
-        val privateKey = PrivateKey.fromBase58(
-            "cRp4uUnreGMZN8vB7nQFX6XWMHU5Lc73HMAhmcDEwHfbgRS66Cqp",
-            Base58.Prefix.SecretKeyTestnet,
-        ).first
+        val (_, wif) = Base58Check.decode("cRp4uUnreGMZN8vB7nQFX6XWMHU5Lc73HMAhmcDEwHfbgRS66Cqp")
+        val privateKey = try {
+            PrivateKey(wif)
+        } finally {
+            wif.fill(0)
+        }
         val data = Crypto.sha256("this is a test".encodeToByteArray())
         val encoded = Crypto.sign(data, privateKey)
         assertEquals(ByteVector64("36b83f0e6128545c0eb365c9c302e7dc1acda90c8459adec35312220a1eece8e13a5cabe69d2fd780c354987a435a1a46b9b7050665e4faa58e8e0ea863cee05"), encoded)
