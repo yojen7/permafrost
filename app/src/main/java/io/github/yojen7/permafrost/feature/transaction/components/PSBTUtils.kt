@@ -130,7 +130,7 @@ internal fun feeNote(details: PsbtDetails): String? = when {
 
 internal fun feeHint(details: PsbtDetails): String? =
     "One input: the signature covers its amount. If the PSBT misstates it, the signed transaction won't be valid."
-        .takeIf { details.fee != null && details.feeVerified && details.inputs.size == 1 }
+        .takeIf { details.fee != null && details.feeVerified && details.inputs.size == 1 && details.virtualSize != null }
 
 /**
  * What the review's summary card and output badges say, as values: the view only formats them.

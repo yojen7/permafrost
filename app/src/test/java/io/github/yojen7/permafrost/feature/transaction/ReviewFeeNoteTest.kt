@@ -158,6 +158,27 @@ class ReviewFeeNoteTest {
     }
 
     @Test
+    fun oneLegacyInputHasNoSignatureAmountHint() {
+        val coin = Transaction(
+            2,
+            listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0xffffffffL), ByteVector.empty, 0xffffffffL)),
+            listOf(TxOut(Satoshi(100_000_000), Script.pay2pkh(key("$account/0/0")))),
+            0,
+        )
+        val base = psbt(withPrevTx = listOf(false))
+        val tx = base.global.tx.copy(txIn = listOf(TxIn(OutPoint(coin, 0L), ByteVector.empty, 0xfffffffdL)))
+        val input = Input.NonWitnessInput.PartiallySignedNonWitnessInput(
+            coin, 0, null, emptyMap(),
+            mapOf(key("$account/0/0") to KeyPathWithMaster(fingerprint, KeyPath("$account/0/0"))),
+            null, emptySet(), emptySet(), emptySet(), emptySet(), emptyList(),
+        )
+        val details = details(Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), base.outputs))
+        assertTrue(details.feeVerified)
+        assertNull(details.virtualSize)
+        assertNull(feeHint(details))
+    }
+
+    @Test
     fun theAddressBoundNoteNamesTheClaimAndTheScanLimit() {
         assertEquals(
             "The PSBT marks this as this wallet's, past the first 2,000 addresses of its branch: " +
