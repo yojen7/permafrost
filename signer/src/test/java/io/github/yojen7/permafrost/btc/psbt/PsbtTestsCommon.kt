@@ -1010,6 +1010,16 @@ class PsbtTestsCommon {
             val hybrid = base.copy(inputs = listOf(signing.copy(unknown = listOf(field))))
             assertTrue(Psbt.read(Psbt.write(hybrid)) is Either.Left)
         }
+        val preimageHybrids = listOf(
+            input.copy(ripemd160 = setOf(ByteVector("01"))),
+            input.copy(sha256 = setOf(ByteVector("02"))),
+            input.copy(hash160 = setOf(ByteVector("03"))),
+            input.copy(hash256 = setOf(ByteVector("04"))),
+        )
+        for (preimageInput in preimageHybrids) {
+            val hybrid = base.copy(inputs = listOf(preimageInput.copy(unknown = listOf(finalFields[1]))))
+            assertTrue(Psbt.read(Psbt.write(hybrid)) is Either.Left)
+        }
         val taprootHybrids = listOf(
             input.copy(taprootKeySignature = ByteVector(ByteArray(64) { 1 })),
             input.copy(taprootDerivationPaths = mapOf(
@@ -1024,10 +1034,11 @@ class PsbtTestsCommon {
 
         val finalized = Input.WitnessInput.FinalizedWitnessInput(
             input.txOut, input.nonWitnessUtxo, ScriptWitness(listOf(ByteVector("01"))), null,
-            emptySet(), emptySet(), emptySet(), emptySet(), emptyList(),
+            emptySet(), emptySet(), emptySet(), emptySet(), listOf(DataEntry(ByteVector("14"), ByteVector("00"))),
         )
         val decoded = Psbt.read(Psbt.write(base.copy(inputs = listOf(finalized))))
         assertTrue(decoded.right!!.inputs.single() is Input.WitnessInput.FinalizedWitnessInput)
+        assertEquals(finalized.unknown, decoded.right!!.inputs.single().unknown)
     }
 
     @Test

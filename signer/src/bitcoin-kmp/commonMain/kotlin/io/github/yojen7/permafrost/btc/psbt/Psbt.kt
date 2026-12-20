@@ -524,6 +524,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         ): Input {
             val outputIndex = txIn.outPoint.index.toInt()
             val emptied = redeemScript == null && witnessScript == null && partialSigs.isEmpty() && derivationPaths.isEmpty() && sighashType == null &&
+                ripemd160.isEmpty() && sha256.isEmpty() && hash160.isEmpty() && hash256.isEmpty() &&
                 taprootKeySignature == null && taprootDerivationPaths.isEmpty() && taprootInternalKey == null
             require(emptied || (scriptSig == null && scriptWitness == null)) { "final scripts require empty signing fields" }
             return when {
