@@ -28,6 +28,7 @@ import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.secp256k1.Secp256k1
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -108,6 +109,33 @@ class PsbtSignerSignatureCheckTest {
         val otherKey = Kat06.master.derivePrivateKey(Kat06.accountPath.append(listOf(0L, 1L))).privateKey
         assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, signed, 0, otherKey))
         assertFalse(PsbtSigner.signatureVerifies(Kat06.psbt, Kat06.psbt, 0, key))
+    }
+
+    @Test
+    fun failedVerificationWipesTheSignatureDerAndCompactCopies() {
+        val signed = (signKat06(faultySigner { signature, _, _, _ -> signature }) as Either.Right).value
+        val key = Kat06.master.derivePrivateKey(Kat06.accountPath.append(listOf(0L, 0L))).privateKey
+        var signature: ByteArray? = null
+        var der: ByteArray? = null
+        var compact: ByteArray? = null
+        val verified = PsbtSigner.signatureVerifies(
+            Kat06.psbt,
+            signed,
+            0,
+            key,
+            readSignature = { signature = it.toByteArray(); signature!! },
+            der2compact = {
+                der = it
+                compact = Secp256k1.der2compact(it)
+                compact!!
+            },
+            verify = { _, _, _ -> false },
+        )
+        assertFalse(verified)
+        assertArrayEquals(ByteArray(kat06Signature.size()), signature)
+        assertArrayEquals(ByteArray(kat06Signature.size() - 1), der)
+        assertArrayEquals(ByteArray(64), compact)
+        assertEquals(kat06Signature, signed.inputs[0].partialSigs.values.single())
     }
 
     @Test

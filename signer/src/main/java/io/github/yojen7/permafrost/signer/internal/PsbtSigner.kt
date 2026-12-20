@@ -4,6 +4,7 @@ import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector64
 import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.PrivateKey
+import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash
 import io.github.yojen7.permafrost.btc.psbt.Input
@@ -135,15 +136,37 @@ internal object PsbtSigner {
      * gate passed, so a signature over any other transaction, amount or sighash type fails. Anything
      * that can't be checked is a failure.
      */
-    internal fun signatureVerifies(unsigned: Psbt, signed: Psbt, index: Int, key: PrivateKey): Boolean = runCatching {
-        val reviewed = unsigned.inputs[index] as? Input.WitnessInput.PartiallySignedWitnessInput ?: return false
-        val publicKey = key.publicKey()
-        val signature = signed.inputs[index].partialSigs[publicKey]?.toByteArray() ?: return false
-        if (signature.isEmpty() || signature.last() != SigHash.SIGHASH_ALL.toByte()) return false
-        val compact = Secp256k1.der2compact(signature.copyOfRange(0, signature.size - 1))
-        val hash = unsigned.global.tx.hashForSigning(
-            index, Script.pay2pkh(publicKey), SigHash.SIGHASH_ALL, reviewed.amount
-        )
-        Crypto.verifySignature(hash, ByteVector64(compact), publicKey)
-    }.getOrDefault(false)
+    internal fun signatureVerifies(
+        unsigned: Psbt,
+        signed: Psbt,
+        index: Int,
+        key: PrivateKey,
+        readSignature: (ByteVector) -> ByteArray = { it.toByteArray() },
+        der2compact: (ByteArray) -> ByteArray = { Secp256k1.der2compact(it) },
+        verify: (ByteArray, ByteVector64, PublicKey) -> Boolean = { hash, signature, publicKey ->
+            Crypto.verifySignature(hash, signature, publicKey)
+        },
+    ): Boolean {
+        var signature: ByteArray? = null
+        var der: ByteArray? = null
+        var compact: ByteArray? = null
+        return try {
+            val reviewed = unsigned.inputs[index] as? Input.WitnessInput.PartiallySignedWitnessInput ?: return false
+            val publicKey = key.publicKey()
+            signature = signed.inputs[index].partialSigs[publicKey]?.let(readSignature) ?: return false
+            if (signature!!.isEmpty() || signature!!.last() != SigHash.SIGHASH_ALL.toByte()) return false
+            der = signature!!.copyOfRange(0, signature!!.size - 1)
+            compact = der2compact(der!!)
+            val hash = unsigned.global.tx.hashForSigning(
+                index, Script.pay2pkh(publicKey), SigHash.SIGHASH_ALL, reviewed.amount
+            )
+            verify(hash, ByteVector64(compact!!), publicKey)
+        } catch (_: Exception) {
+            false
+        } finally {
+            signature?.fill(0)
+            der?.fill(0)
+            compact?.fill(0)
+        }
+    }
 }

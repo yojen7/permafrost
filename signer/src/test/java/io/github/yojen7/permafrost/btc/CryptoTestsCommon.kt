@@ -140,6 +140,24 @@ class CryptoTestsCommon {
     }
 
     @Test
+    fun `verification wipes its compact copy when checking fails`() {
+        val privateKey = PrivateKey.fromHex("BCF69F7AFF3273B864F9DD76896FACE8E3D3CF69A133585C8177816F14FC9B55")
+        val data = Crypto.sha256("this is a test".encodeToByteArray())
+        val signature = Crypto.sign(data, privateKey)
+        val original = signature.toByteArray()
+        for (throws in listOf(false, true)) {
+            var compact: ByteArray? = null
+            val verified = Crypto.verifySignature(data, signature, privateKey.publicKey()) { bytes, _, _ ->
+                compact = bytes
+                if (throws) throw IllegalStateException("verification failed") else false
+            }
+            assertFalse(verified)
+            assertContentEquals(ByteArray(64), compact)
+            assertContentEquals(original, signature.toByteArray())
+        }
+    }
+
+    @Test
     fun `sign refuses a corrupted compact signature before returning it`() {
         val privateKey = PrivateKey.fromBase58(
             "cRp4uUnreGMZN8vB7nQFX6XWMHU5Lc73HMAhmcDEwHfbgRS66Cqp",

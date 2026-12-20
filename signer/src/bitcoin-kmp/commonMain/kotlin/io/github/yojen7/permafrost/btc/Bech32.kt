@@ -141,6 +141,8 @@ public object Bech32 {
         require(hrp == hrp.lowercase()) { "HRP must be lowercase" }
         require(hrp.length in 1..83 && hrp.all { it.code in 33..126 }) { "invalid HRP" }
         require(witnessVersion in 0..16) { "invalid segwit version" }
+        require(data.size in 2..40) { "invalid witness program length ${data.size}" }
+        if (witnessVersion == 0.toByte()) require(data.size == 20 || data.size == 32) { "invalid witness program length ${data.size}" }
         val encoding = when (witnessVersion) {
             0.toByte() -> Encoding.Bech32
             else -> Encoding.Bech32m

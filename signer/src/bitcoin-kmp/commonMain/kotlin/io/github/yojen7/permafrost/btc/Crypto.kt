@@ -118,14 +118,25 @@ public object Crypto {
         sign(data.toByteArray(), privateKey)
 
     @JvmStatic
-    public fun verifySignature(data: ByteArray, signature: ByteVector64, publicKey: PublicKey): Boolean = try {
-        Secp256k1.verify(
-            signature.toByteArray(),
-            data,
-            publicKey.value.toByteArray()
-        )
-    } catch (_: Exception) {
-        false
+    public fun verifySignature(data: ByteArray, signature: ByteVector64, publicKey: PublicKey): Boolean =
+        verifySignature(data, signature, publicKey) { compact, hash, key -> Secp256k1.verify(compact, hash, key) }
+
+    internal fun verifySignature(
+        data: ByteArray,
+        signature: ByteVector64,
+        publicKey: PublicKey,
+        verifier: (ByteArray, ByteArray, ByteArray) -> Boolean,
+    ): Boolean {
+        val compact = signature.toByteArray()
+        val key = publicKey.value.toByteArray()
+        return try {
+            verifier(compact, data, key)
+        } catch (_: Exception) {
+            false
+        } finally {
+            compact.fill(0)
+            key.fill(0)
+        }
     }
 
 }

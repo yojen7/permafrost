@@ -119,6 +119,20 @@ class Bech32TestsCommon {
     }
 
     @Test
+    fun `encoder enforces witness program lengths`() {
+        for (size in listOf(0, 1, 41)) {
+            assertFails { Bech32.encodeWitnessAddress("bc", 1, ByteArray(size)) }
+        }
+        for (size in listOf(2, 19, 21, 31, 33, 40)) {
+            assertFails { Bech32.encodeWitnessAddress("bc", 0, ByteArray(size)) }
+        }
+        for (size in listOf(2, 40)) {
+            val encoded = Bech32.encodeWitnessAddress("bc", 1, ByteArray(size))
+            assertEquals(size, Bech32.decodeWitnessAddress(encoded).third.size)
+        }
+    }
+
+    @Test
     fun `reject invalid addresses`() {
         val addresses = listOf(
             // Bech32
