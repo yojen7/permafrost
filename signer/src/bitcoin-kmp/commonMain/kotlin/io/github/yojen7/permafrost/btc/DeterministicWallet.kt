@@ -108,11 +108,12 @@ public object DeterministicWallet {
         public fun derivePrivateKey(index: Long): ExtendedPrivateKey = derivePrivateKey(index) { }
 
         internal fun derivePrivateKey(index: Long, onFinally: (PrivateDerivationBuffers) -> Unit): ExtendedPrivateKey =
-            derivePrivateKey(index, { a, b -> io.github.yojen7.permafrost.secp256k1.Secp256k1.privKeyTweakAdd(a, b) }, onFinally)
+            derivePrivateKey(index, { a, b -> io.github.yojen7.permafrost.secp256k1.Secp256k1.privKeyTweakAdd(a, b) }, onFinally = onFinally)
 
         internal fun derivePrivateKey(
             index: Long,
             tweakAdd: (ByteArray, ByteArray) -> ByteArray,
+            hmac512: (ByteArray, ByteArray) -> ByteArray = { key, data -> Crypto.hmac512(key, data) },
             onFinally: (PrivateDerivationBuffers) -> Unit,
         ): ExtendedPrivateKey {
             require(depth < 255) { "cannot derive a key beyond depth 255" }
@@ -132,11 +133,10 @@ public object DeterministicWallet {
                 }
                 Pack.writeInt32BE(index.toInt(), data, 33)
                 hmacKey = chaincode.toByteArray()
-                i = Crypto.hmac512(hmacKey!!, data)
+                i = hmac512(hmacKey!!, data)
                 il = i!!.copyOfRange(0, 32)
-                require(Crypto.isPrivKeyValid(il!!)) { "cannot generate child private key: IL is invalid" }
                 parentSecret = secret.copyOf()
-                childSecret = tweakAdd(il!!, parentSecret!!)
+                childSecret = if (il!!.all { it == 0.toByte() }) parentSecret!!.copyOf() else tweakAdd(il!!, parentSecret!!)
                 childChain = i!!.copyOfRange(32, 64)
                 require(Crypto.isPrivKeyValid(childSecret!!)) { "cannot generate child private key: resulting private key is invalid" }
                 fromOwned(childSecret!!, childChain!!, depth + 1, path.derive(index), fingerprint()).also {
@@ -158,6 +158,7 @@ public object DeterministicWallet {
         public fun derivePrivateKey(chain: List<Long>): ExtendedPrivateKey = derivePrivateKey(chain) { }
 
         internal fun derivePrivateKey(chain: List<Long>, onIntermediate: (ExtendedPrivateKey) -> Unit): ExtendedPrivateKey {
+            require(chain.isNotEmpty()) { "cannot derive an empty private key path" }
             var current = this
             var owned = false
             var completed = false
@@ -227,7 +228,10 @@ public object DeterministicWallet {
 
         val publicKey: PublicKey get() = PublicKey(publickeybytes)
 
-        public fun derivePublicKey(index: Long): ExtendedPublicKey {
+        public fun derivePublicKey(index: Long): ExtendedPublicKey =
+            derivePublicKey(index) { key, data -> Crypto.hmac512(key, data) }
+
+        internal fun derivePublicKey(index: Long, hmac512: (ByteArray, ByteArray) -> ByteArray): ExtendedPublicKey {
             require(depth < 255) { "cannot derive a key beyond depth 255" }
             require(isValidChildNumber(index)) { "child number must be between 0 and 2^32 - 1" }
             require(!isHardened(index)) { "Cannot derive public keys from public hardened keys" }
@@ -241,11 +245,14 @@ public object DeterministicWallet {
                 publickeybytes.toByteArray().copyInto(data)
                 Pack.writeInt32BE(index.toInt(), data, 33)
                 hmacKey = chaincode.toByteArray()
-                i = Crypto.hmac512(hmacKey!!, data)
+                i = hmac512(hmacKey!!, data)
                 il = i!!.copyOfRange(0, 32)
-                require(Crypto.isPrivKeyValid(il!!)) { "cannot generate child public key: IL is invalid" }
-                temporary = PrivateKey.fromOwned(il!!).also { il = null }
-                val ki = temporary!!.publicKey() + publicKey
+                val ki = if (il!!.all { it == 0.toByte() }) {
+                    publicKey
+                } else {
+                    temporary = PrivateKey.fromOwned(il!!).also { il = null }
+                    temporary!!.publicKey() + publicKey
+                }
                 require(Crypto.isPubKeyValid(ki.value.toByteArray())) { "cannot generate child public key: resulting public key is invalid" }
                 childChain = i!!.copyOfRange(32, 64)
                 ExtendedPublicKey(ki.value, ByteVector32(childChain!!), depth + 1, path.derive(index), fingerprint()).also {

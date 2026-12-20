@@ -358,6 +358,36 @@ class DeterministicWalletTestsCommon {
     }
 
     @Test
+    fun `zero IL keeps the parent key and installs the new chain code`() {
+        val master = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
+        val chain = ByteArray(32) { (it + 1).toByte() }
+        val hmac: (ByteArray, ByteArray) -> ByteArray = { _, _ -> ByteArray(32) + chain }
+        val child = master.derivePrivateKey(
+            hardened(0),
+            tweakAdd = { _, _ -> error("a zero tweak needs no native addition") },
+            onFinally = { },
+            hmac512 = hmac,
+        )
+        assertContentEquals(master.secretkeybytes.toByteArray(), child.secretkeybytes.toByteArray())
+        assertContentEquals(chain, child.chaincode.toByteArray())
+        assertEquals(KeyPath("m/0'"), child.path)
+
+        val publicChild = master.extendedPublicKey.derivePublicKey(0, hmac)
+        assertEquals(master.publicKey, publicChild.publicKey)
+        assertContentEquals(chain, publicChild.chaincode.toByteArray())
+        assertEquals(KeyPath("m/0"), publicChild.path)
+    }
+
+    @Test
+    fun `empty private derivation paths are refused without wiping the master`() {
+        val master = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
+        assertFails { master.derivePrivateKey(emptyList()) }
+        assertFails { master.derivePrivateKey(KeyPath.empty) }
+        assertFails { master.derivePrivateKey("m") }
+        assertFalse(master.secretkeybytes.toByteArray().all { it == 0.toByte() })
+    }
+
+    @Test
     fun `multi-step derivation wipes intermediates and derivation buffers`() {
         val master = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
         val intermediates = ArrayList<DeterministicWallet.ExtendedPrivateKey>()
