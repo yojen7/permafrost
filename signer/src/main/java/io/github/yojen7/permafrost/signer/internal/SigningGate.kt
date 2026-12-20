@@ -24,8 +24,8 @@ import io.github.yojen7.permafrost.btc.utils.Either
  * 2. the shape of a message-signing request ([MessageSigningShape]);
  * 3. an input that isn't native segwit (P2WPKH) ([PsbtAnalyzer.unsupportedInputRefusal]);
  * 4. keys of this seed for the other network ([networkRefusal]);
- * 5. each input: already finalized, carrying Taproot fields ([carriesTaprootField]), not a coin of
- *    this wallet, or a sighash type other than SIGHASH_ALL;
+ * 5. each input: already finalized, carrying Taproot or other unsupported fields, not a coin of
+ *    this wallet, a sighash type other than SIGHASH_ALL, or a signature for another key;
  * 6. each output ([outputRefusals]): one that is not one of the five address types
  *    ([OutputAddressRule]), one the PSBT passes off as this wallet's, or one that pays this wallet
  *    past the address index bound;
@@ -169,6 +169,9 @@ internal object SigningGate {
         if (input.isFinalized) return Either.Left(InputSigningRefusal.AlreadyFinalized(index))
         // A P2WPKH coin has no Taproot data: whatever else the input says, a PSBT with some is malformed or hostile
         if (carriesTaprootField(input)) return Either.Left(InputSigningRefusal.TaprootFields(index))
+        unsupportedInputField(input)?.let { type ->
+            return Either.Left(InputSigningRefusal.Other(index, "it carries PSBT input field 0x$type, which Permafrost doesn't support"))
+        }
         val key = scope.signingKey(index, input, master, fingerprint)
         if (key is Either.Left) return key
         key.right?.let(onKey)
@@ -177,7 +180,29 @@ internal object SigningGate {
         if (sighashType != null && sighashType != SigHash.SIGHASH_ALL) {
             return Either.Left(InputSigningRefusal.SighashNotAllowed(index, sighashType))
         }
+        val ownPublicKey = key.right?.publicKey()
+        if (input.partialSigs.keys.any { it != ownPublicKey }) {
+            return Either.Left(InputSigningRefusal.Other(index, "it carries a partial signature for another key"))
+        }
         return key
+    }
+
+    private val ALLOWED_INPUT_TYPES = setOf(0x00L, 0x01L, 0x02L, 0x03L, 0x06L, 0x07L, 0x08L)
+
+    private fun unsupportedInputField(input: Input): String? = when {
+        input.redeemScript != null -> "04"
+        input.witnessScript != null -> "05"
+        input.ripemd160.isNotEmpty() -> "0a"
+        input.sha256.isNotEmpty() -> "0b"
+        input.hash160.isNotEmpty() -> "0c"
+        input.hash256.isNotEmpty() -> "0d"
+        input.taprootKeySignature != null -> "13"
+        input.taprootDerivationPaths.isNotEmpty() -> "16"
+        input.taprootInternalKey != null -> "17"
+        else -> input.unknown.firstNotNullOfOrNull { entry ->
+            val type = SilentPaymentFieldGate.keyType(entry.key)
+            if (type != null && type in ALLOWED_INPUT_TYPES) null else type?.toULong()?.toString(16) ?: entry.key.toHex()
+        }
     }
 
     /** The per-input key types BIP-371 defines, PSBT_IN_TAP_KEY_SIG (0x13) to PSBT_IN_TAP_MERKLE_ROOT (0x18). */

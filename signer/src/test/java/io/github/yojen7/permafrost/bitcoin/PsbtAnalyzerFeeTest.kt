@@ -207,14 +207,14 @@ class PsbtAnalyzerFeeTest {
     }
 
     @Test
-    fun suppliedSignaturesAreCountedAtTheirActualLength() {
+    fun inputsToBeSignedAlwaysUseTheConstantSignatureEstimate() {
         val coin = p2wpkhCoin(0, 100_000)
-        for ((signatureSize, expected) in listOf(70 to 140, 71 to 141, 72 to 141)) {
+        for (signatureSize in listOf(0, 1, 70, 71, 72, 200)) {
             val input = p2wpkhInput(coin, 0, true).copy(
                 partialSigs = mapOf(key("m/84'/0'/0'/0/0") to ByteVector(ByteArray(signatureSize)))
             )
             val psbt = psbt(listOf(coin), listOf(input), listOf(50_000, 40_000))
-            assertEquals("signature size $signatureSize", expected, PsbtSizeCalculator.calculateVirtualSize(psbt, psbt.global.tx))
+            assertEquals("signature size $signatureSize", 141, PsbtSizeCalculator.calculateVirtualSize(psbt, psbt.global.tx))
         }
     }
 }

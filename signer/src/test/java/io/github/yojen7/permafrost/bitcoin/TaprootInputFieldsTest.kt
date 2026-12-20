@@ -9,7 +9,6 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.TaprootBip32DerivationPath
 import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -110,10 +109,12 @@ class TaprootInputFieldsTest {
     }
 
     @Test
-    fun anEntryOfAnotherTypeIsNotTaprootData() {
-        // The types on either side of the Taproot range, and a proprietary one (0xfc)
+    fun anEntryOfAnotherTypeIsRefusedByItsKeyType() {
         for (type in listOf(0x12, 0x19, 0xfc)) {
-            assertNull("0x%02x".format(type), refusal(kat06WithEntry(entry(byteArrayOf(type.toByte(), 0x01), 4))))
+            val hex = "0x%02x".format(type)
+            val expected = "Input #0: Permafrost won't sign this input: it carries PSBT input field " +
+                "$hex, which Permafrost doesn't support."
+            assertEquals(hex, expected, refusal(kat06WithEntry(entry(byteArrayOf(type.toByte(), 0x01), 4))))
         }
     }
 }

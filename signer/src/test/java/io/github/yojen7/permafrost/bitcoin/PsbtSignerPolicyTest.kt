@@ -9,6 +9,7 @@ import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.psbt.DataEntry
 import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -91,6 +92,52 @@ class PsbtSignerPolicyTest {
 
         assertTrue("a single-input spend needs no previous transaction: $result", result is Either.Right)
         assertTrue((result as Either.Right).value.inputs[0].partialSigs.isNotEmpty())
+    }
+
+    @Test
+    fun aPartialSignatureForAnotherKeyIsRefused() {
+        val a = coin(0)
+        val foreignKey = DeterministicWallet.generate(ByteArray(32) { 9 }).publicKey
+        val withSignature = input(a, 0, true).copy(partialSigs = mapOf(foreignKey to ByteVector(ByteArray(71))))
+        val result = sign(psbtOf(listOf(a), listOf(withSignature)))
+        assertEquals(
+            listOf(InputSigningRefusal.Other(0, "it carries a partial signature for another key")),
+            (result as Either.Left).value.inputs,
+        )
+    }
+
+    @Test
+    fun anOwnKeyPartialSignatureDoesNotChangeTheSignedBytes() {
+        val a = coin(0)
+        val plain = psbtOf(listOf(a), listOf(input(a, 0, true)))
+        val withSignature = psbtOf(
+            listOf(a),
+            listOf(input(a, 0, true).copy(partialSigs = mapOf(key(0).publicKey to ByteVector(ByteArray(70))))),
+        )
+        val first = (sign(plain) as Either.Right).value
+        val second = (sign(withSignature) as Either.Right).value
+        assertEquals(Psbt.write(first), Psbt.write(second))
+    }
+
+    @Test
+    fun inputFieldsOutsideTheP2wpkhSetAreRefusedByType() {
+        val a = coin(0)
+        val base = input(a, 0, true)
+        val cases = listOf(
+            "04" to base.copy(redeemScript = emptyList()),
+            "05" to base.copy(witnessScript = emptyList()),
+            "0a" to base.copy(ripemd160 = setOf(ByteVector("01"))),
+            "0b" to base.copy(sha256 = setOf(ByteVector("01"))),
+            "0c" to base.copy(hash160 = setOf(ByteVector("01"))),
+            "0d" to base.copy(hash256 = setOf(ByteVector("01"))),
+            "fc" to base.copy(unknown = listOf(DataEntry(ByteVector("fc"), ByteVector.empty))),
+            "fd" to base.copy(unknown = listOf(DataEntry(ByteVector("fd"), ByteVector.empty))),
+        )
+        for ((type, changed) in cases) {
+            val result = sign(psbtOf(listOf(a), listOf(changed)))
+            val message = (result as Either.Left).value.message
+            assertTrue(type, message.contains("PSBT input field 0x$type"))
+        }
     }
 
     @Test

@@ -20,8 +20,8 @@ internal object PsbtSizeCalculator {
     private const val INPUT_BASE_SIZE = 41
 
     /**
-     * In vBytes, of the signed transaction. A finalized input counts its actual witness; an unsigned
-     * one its signature when present, an estimate otherwise.
+     * In vBytes, of the signed transaction. A finalized input counts its actual witness; an input to
+     * be signed always uses the constant signature estimate.
      */
     fun calculateVirtualSize(psbt: Psbt, tx: Transaction): Int? {
         var weight = 0L
@@ -52,8 +52,7 @@ internal object PsbtSizeCalculator {
                 ScriptWitness.write(input.scriptWitness).size
             }
             is Input.WitnessInput.PartiallySignedWitnessInput -> {
-                val sigSize = input.partialSigs.values.firstOrNull()?.size() ?: ESTIMATED_ECDSA_SIG_SIZE
-                // items count, then the signature and the public key, each with its length
+                val sigSize = ESTIMATED_ECDSA_SIG_SIZE
                 1 + varIntSize(sigSize.toLong()) + sigSize + 1 + PUBLIC_KEY_SIZE
             }
             else -> return null
