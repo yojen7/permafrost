@@ -195,7 +195,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
             }
 
             val global = run {
-                val globalMap = readDataMap(input).getOrElse {
+                val globalMap = readDataMap(input, setOf(0x00, 0x02, 0x03, 0x04, 0x05, 0x06, 0xfb.toByte())).getOrElse {
                     return when (it) {
                         is ReadEntryFailure.DuplicateKeys -> Either.Left(ParseFailure.DuplicateKeys)
                         else -> Either.Left(ParseFailure.InvalidContent)
@@ -266,7 +266,10 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
 
             val inputs = global.tx.txIn.map { txIn ->
                 val keyTypes = setOf<Byte>(0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x13, 0x16, 0x17, 0x0a, 0x0b, 0x0c, 0x0d)
-                val entries = readDataMap(input).getOrElse {
+                val entries = readDataMap(
+                    input,
+                    setOf(0x00, 0x01, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0e, 0x0f, 0x13, 0x17, 0x18, 0x1a),
+                ).getOrElse {
                     return when (it) {
                         is ReadEntryFailure.DuplicateKeys -> Either.Left(ParseFailure.DuplicateKeys)
                         else -> Either.Left(ParseFailure.InvalidContent)
@@ -433,7 +436,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
 
             val outputs = global.tx.txOut.map {
                 val keyTypes = setOf<Byte>(0x00, 0x01, 0x02, 0x05, 0x07)
-                val entries = readDataMap(input).getOrElse {
+                val entries = readDataMap(input, setOf(0x00, 0x01, 0x03, 0x04, 0x05, 0x06)).getOrElse {
                     return when (it) {
                         is ReadEntryFailure.DuplicateKeys -> Either.Left(ParseFailure.DuplicateKeys)
                         else -> Either.Left(ParseFailure.InvalidContent)
@@ -521,6 +524,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
         ): Input {
             val outputIndex = txIn.outPoint.index.toInt()
             val emptied = redeemScript == null && witnessScript == null && partialSigs.isEmpty() && derivationPaths.isEmpty() && sighashType == null
+            require(emptied || (scriptSig == null && scriptWitness == null)) { "final scripts require empty signing fields" }
             return when {
                 // @formatter:off
                 // If the input is P2A, it doesn't need any signature to be finalized, anyone can spend it.
@@ -556,21 +560,24 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
             object EndOfDataMap : ReadEntryFailure()
         }
 
-        private fun readDataMap(input: io.github.yojen7.permafrost.btc.io.Input): Either<ReadEntryFailure, List<DataEntry>> {
-            // NB: entries are accumulated in a mutable list, copying an immutable list for each entry makes parsing quadratic in the number of entries.
+        private fun readDataMap(
+            input: io.github.yojen7.permafrost.btc.io.Input,
+            singletonTypes: Set<Byte>,
+        ): Either<ReadEntryFailure, List<DataEntry>> {
             val entries = ArrayList<DataEntry>()
+            val keys = HashSet<ByteVector>()
+            val seenSingletons = HashSet<Byte>()
             while (true) {
                 when (val result = readDataEntry(input)) {
-                    is Either.Right -> entries.add(result.value)
-                    is Either.Left -> return when (result.value) {
-                        is ReadEntryFailure.EndOfDataMap -> {
-                            if (entries.map { it.key }.toSet().size != entries.size) {
-                                Either.Left(ReadEntryFailure.DuplicateKeys)
-                            } else {
-                                Either.Right(entries)
-                            }
+                    is Either.Right -> {
+                        val entry = result.value
+                        if (!keys.add(entry.key) || entry.key[0] in singletonTypes && !seenSingletons.add(entry.key[0])) {
+                            return Either.Left(ReadEntryFailure.DuplicateKeys)
                         }
-
+                        entries.add(entry)
+                    }
+                    is Either.Left -> return when (result.value) {
+                        is ReadEntryFailure.EndOfDataMap -> Either.Right(entries)
                         is ReadEntryFailure.InvalidData -> Either.Left(ReadEntryFailure.InvalidData)
                         else -> Either.Left(result.value)
                     }

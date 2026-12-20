@@ -978,6 +978,62 @@ class PsbtTestsCommon {
         }
     }
 
+    private fun oneInputPsbt(): Psbt {
+        val privateKey = PrivateKey(ByteVector32.One)
+        val previous = Transaction(
+            2,
+            listOf(TxIn(OutPoint(TxHash(ByteVector32.Zeroes), 0), TxIn.SEQUENCE_FINAL)),
+            listOf(TxOut(50_000.sat(), Script.pay2wpkh(privateKey.publicKey()))),
+            0,
+        )
+        val tx = Transaction(
+            2,
+            listOf(TxIn(OutPoint(previous, 0), TxIn.SEQUENCE_FINAL)),
+            listOf(TxOut(40_000.sat(), Script.pay2wpkh(privateKey.publicKey()))),
+            0,
+        )
+        return Psbt(tx).updateWitnessInputTx(previous, 0).right!!
+    }
+
+    @Test
+    fun `final scripts beside signing fields are rejected`() {
+        val base = oneInputPsbt()
+        val input = base.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput
+        val signing = input.copy(
+            derivationPaths = mapOf(PublicKey.Generator to KeyPathWithMaster(0, KeyPath("m/0")))
+        )
+        val finalFields = listOf(
+            DataEntry(ByteVector("07"), ByteVector(Script.write(listOf(OP_1)))),
+            DataEntry(ByteVector("08"), ByteVector(ScriptWitness.write(ScriptWitness(listOf(ByteVector("01")))))),
+        )
+        for (field in finalFields) {
+            val hybrid = base.copy(inputs = listOf(signing.copy(unknown = listOf(field))))
+            assertTrue(Psbt.read(Psbt.write(hybrid)) is Either.Left)
+        }
+
+        val finalized = Input.WitnessInput.FinalizedWitnessInput(
+            input.txOut, input.nonWitnessUtxo, ScriptWitness(listOf(ByteVector("01"))), null,
+            emptySet(), emptySet(), emptySet(), emptySet(), emptyList(),
+        )
+        val decoded = Psbt.read(Psbt.write(base.copy(inputs = listOf(finalized))))
+        assertTrue(decoded.right!!.inputs.single() is Input.WitnessInput.FinalizedWitnessInput)
+    }
+
+    @Test
+    fun `singleton key types reject a second entry with a different full key`() {
+        val base = oneInputPsbt()
+        val input = base.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput
+        val output = Output.NonWitnessOutput(emptyList(), emptyMap(), emptyList())
+        val cases = listOf(
+            base.copy(global = base.global.copy(unknown = listOf(DataEntry(ByteVector("0000"), ByteVector.empty)))),
+            base.copy(inputs = listOf(input.copy(unknown = listOf(DataEntry(ByteVector("0100"), ByteVector.empty))))),
+            base.copy(outputs = listOf(output.copy(unknown = listOf(DataEntry(ByteVector("0000"), ByteVector.empty))))),
+        )
+        for (psbt in cases) {
+            assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(Psbt.write(psbt)))
+        }
+    }
+
     @Test
     fun `sign refuses witness programs other than p2wpkh`() {
         val privateKey = PrivateKey(ByteVector32.One)

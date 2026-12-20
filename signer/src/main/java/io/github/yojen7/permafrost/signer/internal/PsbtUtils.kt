@@ -13,7 +13,10 @@ internal object PsbtUtils {
      * only and turns malformed-input exceptions into a parse failure.
      */
     fun readPsbt(psbtBytes: ByteArray): Psbt? {
-        read(psbtBytes)?.let { return it }
+        when (val result = Psbt.read(psbtBytes)) {
+            is Either.Right -> return result.value
+            is Either.Left -> if (result.value !is ParseFailure.InvalidExtendedPublicKey) return null
+        }
         val strippedBytes = stripGlobalXpubs(psbtBytes) ?: return null
         return read(strippedBytes)
     }
@@ -135,6 +138,7 @@ internal object PsbtUtils {
                 if (pos + 2 >= bytes.size) return Pair(0, 0)
                 val v = ((bytes[pos + 1].toInt() and 0xFF) or
                         ((bytes[pos + 2].toInt() and 0xFF) shl 8)).toLong()
+                require(v >= 0xfd) { "non-canonical compact size" }
                 Pair(v, 3)
             }
             first == 0xFE -> {
@@ -143,6 +147,7 @@ internal object PsbtUtils {
                         ((bytes[pos + 2].toInt() and 0xFF) shl 8) or
                         ((bytes[pos + 3].toInt() and 0xFF) shl 16) or
                         ((bytes[pos + 4].toInt() and 0xFF) shl 24)).toLong() and 0xFFFFFFFFL
+                require(v >= 0x10000) { "non-canonical compact size" }
                 Pair(v, 5)
             }
             else -> {
@@ -151,6 +156,7 @@ internal object PsbtUtils {
                 for (i in 0..7) {
                     v = v or ((bytes[pos + 1 + i].toLong() and 0xFF) shl (i * 8))
                 }
+                require(v >= 0x100000000L) { "non-canonical compact size" }
                 Pair(v, 9)
             }
         }

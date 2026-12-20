@@ -16,7 +16,9 @@ import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.btc.psbt.ParseFailure
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,5 +86,15 @@ class PsbtXpubStrippingTest {
         assertTrue("bitcoin-kmp must reject it, or this tests nothing", Psbt.read(withBadXpub) is Either.Left)
 
         assertArrayEquals(original, PsbtUtils.stripGlobalXpubs(withBadXpub))
+        assertArrayEquals(original, Psbt.write(PsbtUtils.readPsbt(withBadXpub)!!).toByteArray())
+
+        val duplicateXpub = original.copyOfRange(0, 5) + badXpub + badXpub + original.copyOfRange(5, original.size)
+        assertEquals(Either.Left(ParseFailure.DuplicateKeys), Psbt.read(duplicateXpub))
+        assertNull("a duplicate-key failure must not trigger stripping", PsbtUtils.readPsbt(duplicateXpub))
+
+        val nonCanonicalXpub = original.copyOfRange(0, 5) + byteArrayOf(0xfd.toByte(), 11, 0) +
+            badXpub.copyOfRange(1, badXpub.size) + original.copyOfRange(5, original.size)
+        assertEquals(Either.Left(ParseFailure.InvalidContent), Psbt.read(nonCanonicalXpub))
+        assertNull("the fallback must not read a non-canonical key length", PsbtUtils.readPsbt(nonCanonicalXpub))
     }
 }
