@@ -12,7 +12,6 @@ import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.decodePlain
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
-import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
@@ -208,7 +207,7 @@ class EquivalenceCorpusQrTest {
         s1.invalidate()
         s1.clearStale()
         val afterReset = s1.receive("hello-not-ur", s1.currentGeneration()) as ScanSession.Update.Complete
-        assertEquals(ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT), afterReset.payload)
+        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.NOT_A_PSBT), afterReset.payload)
 
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -226,7 +225,7 @@ class EquivalenceCorpusQrTest {
         assertEquals(ScanSession.Update.Ignored, staleUpdate)
         assertEquals(ScanSession.Update.Ignored, slow.receive(kat06LowFrames[1], g1))
         val activeAfter = slow.receive("hello", g2) as ScanSession.Update.Complete
-        assertEquals(ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT), activeAfter.payload)
+        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.NOT_A_PSBT), activeAfter.payload)
 
         // clearStale must not disturb newer active generation
         val s2 = ScanSession()
@@ -251,7 +250,7 @@ class EquivalenceCorpusQrTest {
     }
 
     @Test
-    fun qrFramesModulesDrawingsBlackBoxAndFountainMatchStage0Corpus() {
+    fun qrFramesModulesDrawingsBlackBoxAndFountainMatchTheCorpus() {
         assertMatchesGolden("qr-corpus.tsv", computeRows())
     }
 }

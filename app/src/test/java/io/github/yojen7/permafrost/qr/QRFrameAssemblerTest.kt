@@ -70,18 +70,9 @@ class QRFrameAssemblerTest {
         val encoded = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 120, 10).single()
         val assembler = QRFrameAssembler()
 
-        val ur = (assembler.receive(encoded) as FrameResult.Complete).payload.asUr()
+        val ur = (assembler.receive(encoded.uppercase()) as FrameResult.Complete).payload.asUr()
         assertEquals("bytes", ur.ur.type)
         assertArrayEquals(byteArrayOf(1, 2, 3), ur.ur.bytes())
-    }
-
-    @Test
-    fun upperCaseUrIsAccepted() {
-        // QR alphanumeric mode upper-cases UR strings.
-        val encoded = UrEncoder.encode("bytes", byteArrayOf(9, 8, 7), 120, 10).single().uppercase()
-        val result = QRFrameAssembler().receive(encoded)
-
-        assertArrayEquals(byteArrayOf(9, 8, 7), (result as FrameResult.Complete).payload.asUr().ur.bytes())
     }
 
     @Test

@@ -211,7 +211,7 @@ class EquivalenceCorpusParsingReviewTest {
                 val res = ScanPayloadClassifier.classifyText(text)
                 val summary = when (res) {
                     is ScannedPayload.Psbt -> "PSBT:${sha256Hex(res.bytes)}"
-                    is ScannedPayload.Invalid -> "INVALID:${res.kind.name}:${escape(res.reason)}"
+                    is ScannedPayload.Invalid -> "INVALID:${escape(res.reason)}"
                 }
                 rows += listOf("SCAN_CLASSIFY", name, summary).joinToString("\t")
             }

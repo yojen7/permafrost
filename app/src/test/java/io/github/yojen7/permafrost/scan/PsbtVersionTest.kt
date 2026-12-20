@@ -6,7 +6,6 @@ import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.Kat06
-import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.btc.psbt.ParseFailure
@@ -42,7 +41,7 @@ class PsbtVersionTest {
         val expected = "This is a version 2 PSBT. Permafrost reads version 0 only: export it as version 0 " +
             "(in Bitcoin Core, psbt_version=0)."
         for (text in listOf(Base64.getEncoder().encodeToString(v2), v2.joinToString("") { "%02x".format(it) })) {
-            assertEquals(ScannedPayload.Invalid(InvalidKind.PSBT, expected), ScanPayloadClassifier.classifyText(text))
+            assertEquals(ScannedPayload.Invalid(expected), ScanPayloadClassifier.classifyText(text))
         }
     }
 
@@ -70,7 +69,7 @@ class PsbtVersionTest {
         for (bytes in listOf(badField, truncated)) {
             assertNull(Signer.unreadVersion(bytes))
             assertEquals(
-                ScannedPayload.Invalid(InvalidKind.PSBT, damaged),
+                ScannedPayload.Invalid(damaged),
                 ScanPayloadClassifier.classifyText(Base64.getEncoder().encodeToString(bytes))
             )
         }

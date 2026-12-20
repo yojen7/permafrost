@@ -133,7 +133,7 @@ class ScanSession internal constructor(
 
     private fun unreadable(reason: String): Update {
         resetAssembler()
-        return Update.Complete(ScannedPayload.Invalid(InvalidKind.UNREADABLE, reason))
+        return Update.Complete(ScannedPayload.Invalid(reason))
     }
 
     companion object {

@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.core.qr.UrTestFrames.partCbor
 import io.github.yojen7.permafrost.core.qr.UrTestFrames.single
 import io.github.yojen7.permafrost.core.qr.UrTestFrames.uint
 import io.github.yojen7.permafrost.core.qr.ur.FragmentChooser
-import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import org.junit.Assert.assertEquals
@@ -35,7 +34,7 @@ class UrMalformedTest {
         for (frame in frames) {
             when (val result = assembler.receive(frame)) {
                 is FrameResult.Complete -> return ScanPayloadClassifier.classify(result.payload)
-                is FrameResult.Failed -> return ScannedPayload.Invalid(InvalidKind.UNREADABLE, result.reason)
+                is FrameResult.Failed -> return ScannedPayload.Invalid(result.reason)
                 else -> {}
             }
         }

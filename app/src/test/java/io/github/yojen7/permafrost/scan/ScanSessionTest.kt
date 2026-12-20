@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.scan
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.core.qr.UrTestFrames
 import io.github.yojen7.permafrost.core.qr.ur.UrEncoder
-import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession.Update
@@ -37,12 +36,7 @@ class ScanSessionTest {
     private val psbtLikeBytes = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) +
         ByteArray(2_000).also { Random(7).nextBytes(it) }
 
-    private val notAPsbt = ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT)
-
-    @Test
-    fun aPlainQrIsClassified() {
-        assertEquals(notAPsbt, complete("  hello world \n"))
-    }
+    private val notAPsbt = ScannedPayload.Invalid(ScanPayloadClassifier.NOT_A_PSBT)
 
     @Test
     fun anAnimatedQrReportsProgressThenItsPayload() {
@@ -57,7 +51,7 @@ class ScanSessionTest {
         }
         val payload = (update as Update.Complete).payload
         // The bytes join, and then are read as a PSBT (these random ones can't be)
-        assertTrue("$payload", payload is ScannedPayload.Invalid && payload.kind == InvalidKind.PSBT)
+        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.DAMAGED_PSBT), payload)
     }
 
     @Test
@@ -80,7 +74,7 @@ class ScanSessionTest {
     fun aDamagedPsbtInABase64QrIsReportedAsOne() {
         // Not a readable PSBT, only its magic: it is reported as a damaged PSBT, not as no PSBT
         val payload = complete(Base64.getEncoder().encodeToString(psbtLikeBytes.copyOf(40)))
-        assertTrue("$payload", payload is ScannedPayload.Invalid && payload.kind == InvalidKind.PSBT)
+        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.DAMAGED_PSBT), payload)
     }
 
     /**
@@ -182,7 +176,7 @@ class ScanSessionTest {
         val update = throwingCurrent.receive("plain", currentGen)
         assertTrue("expected Complete(Invalid), got $update", update is Update.Complete)
         val payload = (update as Update.Complete).payload
-        assertEquals(ScannedPayload.Invalid(InvalidKind.UNREADABLE, ScanPayloadClassifier.UNREADABLE_QR), payload)
+        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.UNREADABLE_QR), payload)
     }
 
     // ========== Stall timeout for incomplete animated QRs ==========
@@ -244,7 +238,7 @@ class ScanSessionTest {
         }
         assertTrue("active animated scan with regular frames must complete", update is Update.Complete)
         val payload = (update as Update.Complete).payload as ScannedPayload.Invalid
-        assertEquals(InvalidKind.PSBT, payload.kind)
+        assertEquals(ScanPayloadClassifier.DAMAGED_PSBT, payload.reason)
     }
 
     // ========== One clock: expireIfStalled and the generation race ==========

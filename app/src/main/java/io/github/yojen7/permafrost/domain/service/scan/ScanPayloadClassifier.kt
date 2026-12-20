@@ -19,6 +19,10 @@ object ScanPayloadClassifier {
     /** The refusal for a QR code that can't be read, whatever the reason: one fixed text. */
     const val UNREADABLE_QR = "This QR code couldn't be read. Hold the camera steady on it and scan it again."
 
+    internal const val DAMAGED_PSBT =
+        "This PSBT couldn't be read: it's damaged, or in a form Permafrost doesn't read. Export it " +
+            "from Sparrow again and scan it once more."
+
     fun classify(assembled: AssembledQR): ScannedPayload = when (assembled) {
         is AssembledQR.Text -> classifyText(assembled.text)
         is AssembledQR.Ur -> classifyUr(assembled.ur)
@@ -35,7 +39,7 @@ object ScanPayloadClassifier {
             trimmed.startsWith(PSBT_HEX_PREFIX, ignoreCase = true) -> hexToBytes(trimmed)
             else -> return notAPsbt()
         } ?: return ScannedPayload.Invalid(
-            InvalidKind.PSBT, "This transaction's QR code is damaged. Show it again in Sparrow and scan it once more."
+            "This transaction's QR code is damaged. Show it again in Sparrow and scan it once more."
         )
         return classifyPsbtBytes(bytes)
     }
@@ -44,19 +48,17 @@ object ScanPayloadClassifier {
         if (ur.type !in PSBT_UR_TYPES) return notAPsbt()
         // Each of these types is one CBOR byte string, and nothing else
         val bytes = ur.bytes()
-            ?: return ScannedPayload.Invalid(InvalidKind.UNREADABLE, UNREADABLE_QR)
+            ?: return ScannedPayload.Invalid("This transaction's UR is malformed. Show the transaction again in Sparrow and scan the new QR code.")
         return classifyPsbtBytes(bytes)
     }
 
     private fun classifyPsbtBytes(bytes: ByteArray): ScannedPayload {
         if (!bytes.hasPsbtMagic()) return notAPsbt()
         val psbt = readAsSigned(bytes) ?: return ScannedPayload.Invalid(
-            InvalidKind.PSBT,
             // A PSBT of another version is named as such, with what to do: Bitcoin Core writes
             // version 2 unless told otherwise
             Signer.unreadVersion(bytes)?.let(::versionNotRead)
-                ?: ("This PSBT couldn't be read: it's damaged, or in a form Permafrost doesn't read. Export it " +
-                    "from Sparrow again and scan it once more.")
+                ?: DAMAGED_PSBT
         )
 
         // Permafrost signs no messages: a BIP-322 message-signing PSBT is refused here, and one
@@ -64,7 +66,7 @@ object ScanPayloadClassifier {
         val isMessageRequest = psbt.global.unknown.any {
             it.key.size() == 1 && it.key[0] == PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE
         }
-        if (isMessageRequest) return ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_REFUSAL)
+        if (isMessageRequest) return ScannedPayload.Invalid(MESSAGE_SIGNING_REFUSAL)
         return ScannedPayload.Psbt(bytes)
     }
 
@@ -76,7 +78,7 @@ object ScanPayloadClassifier {
      */
     private fun readAsSigned(bytes: ByteArray): Psbt? = Signer.read(bytes)
 
-    private fun notAPsbt() = ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, NOT_A_PSBT)
+    private fun notAPsbt() = ScannedPayload.Invalid(NOT_A_PSBT)
 
     private fun ByteArray.hasPsbtMagic(): Boolean =
         size >= PSBT_MAGIC.size && PSBT_MAGIC.indices.all { this[it] == PSBT_MAGIC[it] }

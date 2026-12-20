@@ -21,16 +21,5 @@ sealed interface ScannedPayload {
      * Anything else, or a PSBT that can't be used, with a reason fit to show the user. The reason
      * never quotes the scanned content.
      */
-    data class Invalid(val kind: InvalidKind, val reason: String) : ScannedPayload
-}
-
-enum class InvalidKind {
-    /** A PSBT that is damaged, unreadable or a message-signing request. */
-    PSBT,
-
-    /** Content that isn't a PSBT at all, in a transport Permafrost reads. */
-    NOT_A_PSBT,
-
-    /** Frames that can't be joined into anything. */
-    UNREADABLE
+    data class Invalid(val reason: String) : ScannedPayload
 }

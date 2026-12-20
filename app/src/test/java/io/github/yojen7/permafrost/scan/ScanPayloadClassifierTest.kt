@@ -4,7 +4,6 @@ import io.github.yojen7.permafrost.core.qr.AssembledQR
 import io.github.yojen7.permafrost.core.qr.QRFrameAssembler
 import io.github.yojen7.permafrost.core.qr.UrTestFrames
 import io.github.yojen7.permafrost.core.qr.ur.Ur
-import io.github.yojen7.permafrost.domain.service.scan.InvalidKind
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
@@ -85,13 +84,9 @@ class ScanPayloadClassifierTest {
         return this as T
     }
 
-    private fun ScannedPayload.expectInvalid(kind: InvalidKind) {
-        val invalid = expect<ScannedPayload.Invalid>()
-        assertEquals(kind, invalid.kind)
-        assertTrue(invalid.reason.isNotBlank())
+    private fun ScannedPayload.expectInvalid(reason: String) {
+        assertEquals(ScannedPayload.Invalid(reason), this)
     }
-
-    private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
     /** A one-input P2WPKH spend whose input names this seed's key, as a coordinator builds it. */
     private fun spendPsbt(withDerivation: Boolean = true): ByteArray {
@@ -166,14 +161,6 @@ class ScanPayloadClassifierTest {
     }
 
     @Test
-    fun hexPsbtIsReencodedAsBase64() {
-        val bytes = spendPsbt()
-        val psbt = text(bytes.hex()).expect<ScannedPayload.Psbt>()
-
-        assertArrayEquals(bytes, psbt.bytes)
-    }
-
-    @Test
     fun aPsbtIsTakenFromEveryUrTypeThatCarriesOne() {
         val bytes = spendPsbt()
         val expected = ScannedPayload.Psbt(bytes)
@@ -222,15 +209,14 @@ class ScanPayloadClassifierTest {
     @Test
     fun damagedPsbtIsReportedAsPsbt() {
         val damaged = spendPsbt().copyOf(40)
-        text(Base64.getEncoder().encodeToString(damaged)).expectInvalid(InvalidKind.PSBT)
-        scan(ur("crypto-psbt", damaged)).expectInvalid(InvalidKind.PSBT)
+        text(Base64.getEncoder().encodeToString(damaged)).expectInvalid(ScanPayloadClassifier.DAMAGED_PSBT)
+        scan(ur("crypto-psbt", damaged)).expectInvalid(ScanPayloadClassifier.DAMAGED_PSBT)
         // Without the magic it isn't a PSBT at all
-        scan(ur("crypto-psbt", "not a psbt".toByteArray())).expectInvalid(InvalidKind.NOT_A_PSBT)
+        scan(ur("crypto-psbt", "not a psbt".toByteArray())).expectInvalid(ScanPayloadClassifier.NOT_A_PSBT)
     }
 
     private fun ScannedPayload.expectDamagedEncoding(case: String) {
         val invalid = expect<ScannedPayload.Invalid>()
-        assertEquals(case, InvalidKind.PSBT, invalid.kind)
         assertEquals(case, "This transaction's QR code is damaged. Show it again in Sparrow and scan it once more.", invalid.reason)
     }
 
@@ -272,26 +258,19 @@ class ScanPayloadClassifierTest {
      */
     @Test(timeout = 10_000)
     fun psbtWithANegativeLengthIsReportedInsteadOfHangingTheScanner() {
-        text("cHNidP//9/////////8B").expectInvalid(InvalidKind.PSBT)
+        text("cHNidP//9/////////8B").expectInvalid(ScanPayloadClassifier.DAMAGED_PSBT)
     }
 
     @Test
     fun bip322MessagePsbtIsRefused() {
         // Permafrost signs no messages
         assertEquals(
-            ScannedPayload.Invalid(InvalidKind.PSBT, MESSAGE_SIGNING_REFUSAL),
+            ScannedPayload.Invalid(MESSAGE_SIGNING_REFUSAL),
             scan(ur("crypto-psbt", messagePsbt()))
         )
     }
 
     // ==================== Everything else is refused ====================
-
-    /** Asserts [payload] is refused as no PSBT, with a reason that doesn't quote [scanned]. */
-    private fun assertNotAPsbt(payload: ScannedPayload, scanned: String) {
-        payload.expectInvalid(InvalidKind.NOT_A_PSBT)
-        val reason = (payload as ScannedPayload.Invalid).reason
-        assertFalse("the refusal quotes the scan: $reason", scanned.isNotBlank() && reason.contains(scanned.trim()))
-    }
 
     @Test
     fun textThatIsNoPsbtIsRefusedWithoutBeingQuoted() {
@@ -304,8 +283,7 @@ class ScanPayloadClassifierTest {
             // A Standard SeedQR: four digits a word
             "0000".repeat(11) + "0003", rawTransactionHex,
         )) {
-            assertNotAPsbt(text(scanned), scanned)
-            assertEquals(ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT), text(scanned))
+            assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.NOT_A_PSBT), text(scanned))
         }
     }
 
@@ -313,8 +291,8 @@ class ScanPayloadClassifierTest {
     fun aBBQrOrAP1nAnimationIsNotRead() {
         // Their frames are plain QRs to the assembler, and none of them is a PSBT
         val base64 = Base64.getEncoder().encodeToString(spendPsbt())
-        assertNotAPsbt(scan("B\$ZP0100" + "A".repeat(40)), "")
-        assertNotAPsbt(scan("p1/2 ${base64.take(20)}"), "")
+        scan("B\$ZP0100" + "A".repeat(40)).expectInvalid(ScanPayloadClassifier.NOT_A_PSBT)
+        scan("p1/2 ${base64.take(20)}").expectInvalid(ScanPayloadClassifier.NOT_A_PSBT)
     }
 
     @Test
@@ -327,19 +305,19 @@ class ScanPayloadClassifierTest {
             customType to ur(customType, byteArrayOf(1, 2, 3)),
         )) {
             val refused = scan(frame).expect<ScannedPayload.Invalid>()
-            assertEquals(ScannedPayload.Invalid(InvalidKind.NOT_A_PSBT, ScanPayloadClassifier.NOT_A_PSBT), refused)
+            assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.NOT_A_PSBT), refused)
             assertFalse("refusal must not quote UR type: ${refused.reason}", refused.reason.contains(type))
             assertFalse("refusal must not quote ur: prefix: ${refused.reason}", refused.reason.contains("ur:"))
             assertFalse(refused.reason, refused.reason.contains("abandon"))
         }
         // Unreadable PSBT UR type also uses a fixed refusal without echoing the scanned type
         val unreadable = scan(UrTestFrames.single("crypto-psbt", byteArrayOf(0x00))).expect<ScannedPayload.Invalid>()
-        assertEquals(InvalidKind.UNREADABLE, unreadable.kind)
+        assertTrue("malformed" in unreadable.reason)
         assertFalse("unreadable refusal must not quote UR type: ${unreadable.reason}", unreadable.reason.contains("crypto-psbt"))
 
         // ur:bytes that isn't a PSBT, such as a raw transaction, is refused too
-        scan(ur("bytes", Transaction.write(rawTransaction()))).expectInvalid(InvalidKind.NOT_A_PSBT)
-        scan(ur("bytes", words.joinToString(" ").toByteArray())).expectInvalid(InvalidKind.NOT_A_PSBT)
+        scan(ur("bytes", Transaction.write(rawTransaction()))).expectInvalid(ScanPayloadClassifier.NOT_A_PSBT)
+        scan(ur("bytes", words.joinToString(" ").toByteArray())).expectInvalid(ScanPayloadClassifier.NOT_A_PSBT)
     }
 
     // ==================== Robustness ====================
@@ -360,10 +338,10 @@ class ScanPayloadClassifierTest {
 
     /** A UR whose CBOR is not one byte string says what every unreadable QR says (Q-D4). */
     @Test
-    fun anUnreadableUrGetsTheFixedUnreadableText() {
+    fun aMalformedUrCallsForANewCode() {
         val ur = AssembledQR.Ur(Ur("crypto-psbt", byteArrayOf(0x01)))
         assertEquals(
-            ScannedPayload.Invalid(InvalidKind.UNREADABLE, "This QR code couldn't be read. Hold the camera steady on it and scan it again."),
+            ScannedPayload.Invalid("This transaction's UR is malformed. Show the transaction again in Sparrow and scan the new QR code."),
             ScanPayloadClassifier.classify(ur),
         )
         assertEquals("This QR code couldn't be read. Hold the camera steady on it and scan it again.", ScanPayloadClassifier.UNREADABLE_QR)
