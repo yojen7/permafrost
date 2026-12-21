@@ -263,6 +263,51 @@ class OutputAddressRuleTest {
         }
     }
 
+    // ==================== P2TR whose 32 bytes are no key: no one can spend ====================
+
+    private val taprootInvalidKey =
+        "This output pays a Taproot address whose key isn't valid. Coins sent to it could never be spent. " +
+            "Check the address in Sparrow and make the transaction again."
+
+    private fun p2tr(x: ByteArray) = byteArrayOf(0x51, 0x20) + x
+
+    @Test
+    fun aTaprootOutputWhose32BytesAreNoKeyIsRefused() {
+        val noKeys = listOf(
+            // The invalid key of the secp256k1 tests (parseInvalidPublicKey): past the field's size
+            "ff x 32" to ByteArray(32) { 0xff.toByte() },
+            // Below the field's size, but no point has it: 5^3 + 7 is no square modulo p
+            "x = 5" to ByteArray(32).also { it[31] = 5 },
+        )
+        for ((label, x) in noKeys) for (wallet in wallets) {
+            val refusal = wallet.refusal(wallet.paying(p2tr(x)))
+            assertEquals("$label, ${wallet.name}", "Output #0: $taprootInvalidKey", refusal?.message)
+            assertEquals(listOf(0), refusal!!.outputs.map { it.outputIndex })
+            assertTrue(refusal.inputs.isEmpty())
+        }
+        // Two such outputs read as one paragraph
+        for (wallet in wallets) {
+            val refusal = wallet.refusal(wallet.paying(*noKeys.map { p2tr(it.second) }.toTypedArray()))
+            assertEquals(
+                wallet.name,
+                "Outputs #0 and #1: These outputs pay Taproot addresses whose keys aren't valid. Coins sent to " +
+                    "them could never be spent. Check the address in Sparrow and make the transaction again.",
+                refusal?.message
+            )
+        }
+    }
+
+    @Test
+    fun aTaprootOutputWhose32BytesAreAKeyIsSigned() {
+        for (x in listOf(
+            // The generator's x (BIP-350's bc1p0xlx… vector), and BIP-86's key of the test mnemonic at m/86'/0'/0'/1/0
+            "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+            "882d74e5d0572d5a816cef0041a96b6c1de832f6f9676d9605c44d5e9a97d3dc",
+        )) for (wallet in wallets) {
+            assertNull("$x, ${wallet.name}", wallet.refusal(wallet.paying(p2tr(ByteVector(x).toByteArray()))))
+        }
+    }
+
     // ==================== Versions 2 to 16: anyone can spend ====================
 
     @Test

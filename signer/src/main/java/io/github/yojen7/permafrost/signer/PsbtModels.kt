@@ -103,9 +103,10 @@ private val BEYOND_THE_BOUND = String.format(
     SINGLE_SIG_ADDRESS_GAP, SINGLE_SIG_ADDRESS_GAP - 1, SINGLE_SIG_ADDRESS_GAP,
 )
 
+private const val CHECK_THE_ADDRESS = "Check the address in Sparrow and make the transaction again."
+
 private const val ONLY_FIVE_ADDRESS_TYPES =
-    "Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check the " +
-        "address in Sparrow and make the transaction again."
+    "Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). $CHECK_THE_ADDRESS"
 
 private const val SIGHASH_ALL_ONLY =
     "Permafrost signs only with SIGHASH_ALL, which covers the whole transaction. Make the transaction " +
@@ -187,6 +188,20 @@ sealed class OutputSigningRefusal {
             "These outputs are not Taproot addresses, though they start like one: they don't hold " +
                 "exactly 32 bytes, as a Taproot address does. Anyone can take coins sent to them. " +
                 ONLY_FIVE_ADDRESS_TYPES
+    }
+
+    /**
+     * A P2TR output whose 32 bytes are no x-only public key (BIP-341): about half of all 32-byte values.
+     * Its `bc1p…` address is valid, but no key or script can ever spend it.
+     */
+    data class TaprootInvalidKey(override val outputIndex: Int) : OutputSigningRefusal() {
+        override val detail: String
+            get() = "This output pays a Taproot address whose key isn't valid. Coins sent to it could never " +
+                "be spent. $CHECK_THE_ADDRESS"
+
+        override fun groupDetail(count: Int): String = if (count == 1) detail else
+            "These outputs pay Taproot addresses whose keys aren't valid. Coins sent to them could never " +
+                "be spent. $CHECK_THE_ADDRESS"
     }
 
     /** A witness program of [version] 2 to 16, any length: no soft fork gives these rules yet, so anyone can spend it. */

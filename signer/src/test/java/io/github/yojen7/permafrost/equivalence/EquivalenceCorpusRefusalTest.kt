@@ -67,6 +67,7 @@ class EquivalenceCorpusRefusalTest {
     private fun describeOutputRefusal(r: OutputSigningRefusal): String = when (r) {
         is OutputSigningRefusal.ClaimMismatch -> "OUT:ClaimMismatch(${r.outputIndex})"
         is OutputSigningRefusal.UntrackedIndex -> "OUT:UntrackedIndex(${r.outputIndex},${r.isChange},${r.index})"
+        is OutputSigningRefusal.TaprootInvalidKey -> "OUT:TaprootInvalidKey(${r.outputIndex})"
         is OutputSigningRefusal.TaprootWrongLength -> "OUT:TaprootWrongLength(${r.outputIndex},${r.programSize})"
         is OutputSigningRefusal.FutureSegwitVersion -> "OUT:FutureSegwitVersion(${r.outputIndex},${r.version})"
         is OutputSigningRefusal.SegwitWrongLength -> "OUT:SegwitWrongLength(${r.outputIndex},${r.programSize})"

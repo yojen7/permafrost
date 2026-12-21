@@ -32,7 +32,8 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
    - `SIGHASH_ALL` only;
    - any existing partial signature is for that input's own key.
 6. Each output:
-   - one of P2PKH, P2SH, P2WPKH, P2WSH, or P2TR with exactly a 32-byte program;
+   - one of P2PKH, P2SH, P2WPKH, P2WSH, or P2TR with exactly a 32-byte program that is a public
+     key;
    - an output the PSBT marks as this wallet's must derive from this wallet's keys: change is
      derived again from the seed, not taken from the PSBT;
    - an output the PSBT marks as this wallet's at address #2,000 or higher on either branch is
@@ -47,6 +48,7 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
 
 ### What the output rule refuses
 
+- a P2TR output whose 32 bytes aren't a public key (an x-only key, BIP-341), which no one can spend;
 - a segwit version 1 output that isn't 32 bytes long;
 - segwit versions 2 to 16, which no consensus rule protects yet;
 - a version 0 program that isn't 20 or 32 bytes long, which no one can spend;
@@ -54,8 +56,9 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
 - `OP_RETURN`, with any amount;
 - bare multisig, bare public keys and every other bare script.
 
-The review never presents these as addresses: lookalikes are shown as script hex; `OP_RETURN` and
-other bare scripts are shown as "Unknown".
+The review never presents these as addresses, but for the P2TR output with no key, whose address
+is valid: lookalikes are shown as script hex; `OP_RETURN` and other bare scripts are shown as
+"Unknown".
 
 ### The 2,000-address bound
 
