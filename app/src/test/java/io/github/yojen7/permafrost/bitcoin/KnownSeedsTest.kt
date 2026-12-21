@@ -32,9 +32,10 @@ class KnownSeedsTest {
             "girl mad pet galaxy egg matter matrix prison refuse sense ordinary nose",
             "army van defense carry jealous true garbage claim echo media make crunch",
         )) assertEquals(m, Warning.KNOWN, KnownSeeds.warning(entropyOf(m.split(" "))))
-        // The KAT kit's K1 and K2
-        for (id in listOf("K1", "K2")) {
-            assertEquals(id, Warning.KNOWN, KnownSeeds.warning(TestEntropy.of(KatKit.wallet(id).mnemonic)))
+        // Every wallet of the KAT kit, K3 too: its words and passphrase are in the repository
+        assertEquals(listOf("K1", "K2", "K3"), KatKit.wallets.map { it.id })
+        for (wallet in KatKit.wallets) {
+            assertEquals(wallet.id, Warning.KNOWN, KnownSeeds.warning(TestEntropy.of(wallet.mnemonic)))
         }
     }
 

@@ -73,6 +73,9 @@ object KnownSeeds {
         // "army van defense carry jealous true garbage claim echo media make crunch": the example
         // seed of the book Mastering Bitcoin
         "0c1e24e5917779d297e14d45f14e1a1a",
+        // "eyebrow future member melody vast firm slot milk frame grain visit proud": K3 of
+        // Permafrost's own known-answer kit, published with its passphrase in this repository's tests
+        "514bd22b454f1aaeb304645c8cb3d356",
     ).map(::bytes)
 
     /** What to say of [entropy] (16 to 32 bytes, only read), or null for nothing. */

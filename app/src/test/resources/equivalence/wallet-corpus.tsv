@@ -23,7 +23,7 @@ WALLET_IMPORT_VM	k1-wizard	KNOWN	73C5DA0A	B4E3F5ED	The two passphrases don't mat
 WALLET_IMPORT_ERR	not-authenticated	NOT_AUTHENTICATED	Permafrost locked before the wallet was saved. Unlock it and import again.
 KNOWN_SEED	k1	KNOWN
 KNOWN_SEED	k2	KNOWN
-KNOWN_SEED	k3	NONE
+KNOWN_SEED	k3	KNOWN
 KNOWN_SEED	bip39-ff-32	KNOWN
 KNOWN_SEED	pattern-4byte	PATTERN
 KNOWN_SEED	pattern-counting-16	PATTERN
