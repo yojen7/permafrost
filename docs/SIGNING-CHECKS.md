@@ -87,13 +87,11 @@ still this wallet's coin, and is signed.
 
 ## Signing
 
-1. The per-input policy runs again: a P2WPKH input paying the key, `SIGHASH_ALL`, and its previous
-   transaction when there are several inputs.
-2. libsecp256k1 signs each input with ECDSA, an RFC 6979 nonce and a low S. When R is high, the app
+1. libsecp256k1 signs each input with ECDSA, an RFC 6979 nonce and a low S. When R is high, the app
    grinds as Bitcoin Core's `CKey::Sign` does: first with no extra data, then with a 32-byte
    little-endian counter of 1, 2, …, until the compact R's first byte is below `0x80`.
-3. Every signature is verified twice: inside the Bitcoin layer, and by the app against the BIP-143
+2. Every signature is verified twice: inside the Bitcoin layer, and by the app against the BIP-143
    hash it works out again from the PSBT as reviewed. If any signature fails, none is released.
-4. If the wallet's key closes before the signatures are released, none is released.
-5. The signed PSBT is shown as `ur:crypto-psbt` QR codes, with a density control. A single-frame
+3. If the wallet's key closes before the signatures are released, none is released.
+4. The signed PSBT is shown as `ur:crypto-psbt` QR codes, with a density control. A single-frame
    signed QR has no playback controls.

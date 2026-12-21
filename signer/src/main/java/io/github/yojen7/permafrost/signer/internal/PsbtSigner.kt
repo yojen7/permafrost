@@ -84,18 +84,11 @@ internal object PsbtSigner {
             is Either.Left -> return Either.Left(gate.value)
             is Either.Right -> gate.value
         }
-        // bitcoin-kmp's Psbt.sign takes no policy, so SignPolicy is checked first. Its previous-
-        // transaction check (the BIP-143 fee attack, CVE-2020-14199) needs two or more inputs and two
-        // signing rounds, so a single input is trusted on its witness UTXO: Sparrow omits previous
-        // transactions for segwit wallets over QR, and demanding them would refuse every ordinary
-        // spend for no gain. A multi-input spend must carry them (the gate has checked).
         val producedSignatures = ArrayList<ByteVector>()
         var released = false
         return try {
-            val trustWitnessUtxo = psbt.inputs.size == 1
             var signed = psbt
             keys.forEachIndexed { index, key ->
-                SignPolicy.refusal(signed, key, index, trustWitnessUtxo)?.let { return Either.Left(SigningRefusal.of(listOf(it))) }
                 val result = try {
                     signInput(signed, key, index)
                 } catch (_: Crypto.SignatureVerificationException) {

@@ -11,7 +11,7 @@ import org.junit.Test
 /**
  * The messages a cold-storage user reads for a refused input, and the mapping from bitcoin-kmp's
  * failures to them. Permafrost signs no Taproot input, so BIP-341's sighash list is not pinned
- * here; the ECDSA one, SIGHASH_ALL only, is the signing policy's (`SignPolicyTest`).
+ * here; the ECDSA one, SIGHASH_ALL only, is the signing gate's (`SignWithinAccountTest`).
  */
 class TaprootSighashPolicyTest {
 

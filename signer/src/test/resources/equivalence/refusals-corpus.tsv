@@ -3,7 +3,7 @@
 # unsupported input, network, inputs, outputs, transaction validity, fee verification) and ORD
 # which of two failing checks wins, each refused alike by the gate and the signer, POST the
 # signer's own refusals (bytes that hold no PSBT, a signature that fails its check, a key wiped
-# while signing), POLICY the signing policy's; what is refused (; between): IN:kind(input index)
+# while signing); what is refused (; between): IN:kind(input index)
 # or OUT:kind(output index), any details after the index, or TX_LEVEL when no input or output is
 # named; the message as shown.
 REFUSAL	stage1-sp-global-ecdh	S1	TX_LEVEL	This transaction carries silent-payment data (BIP-375 or BIP-376), which Permafrost doesn't support. Make the transaction again in Sparrow using only ordinary addresses and this wallet's native SegWit coins.
@@ -55,7 +55,6 @@ REFUSAL	stage8-two-inputs-missing-only-in1	S8	IN:MissingPreviousTransaction(1)	I
 REFUSAL	post-unreadable-base64	POST	TX_LEVEL	This transaction couldn't be checked, so no signed transaction was released. Export it from Sparrow again and scan it once more.
 REFUSAL	post-signature-not-verified	POST	IN:SignatureNotVerified(0)	Input #0: The signature made for this input didn't verify, so no signed transaction was released. That is a fault in this device or in Permafrost, not in the transaction: don't sign with this device until the cause is known.
 REFUSAL	post-release-refusal-wiped	POST	TX_LEVEL	The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open the wallet again and scan it once more.
-REFUSAL	policy-prevtx-mismatch	POLICY	IN:Other(0,the previous transaction doesn't hold the output this input spends)	Input #0: Permafrost won't sign this input: the previous transaction doesn't hold the output this input spends.
 REFUSAL	order-s1-beats-s2	ORD	TX_LEVEL	This transaction carries silent-payment data (BIP-375 or BIP-376), which Permafrost doesn't support. Make the transaction again in Sparrow using only ordinary addresses and this wallet's native SegWit coins.
 REFUSAL	order-s2-beats-s3	ORD	TX_LEVEL	This is a message-signing request (BIP-322), not a transaction. Permafrost doesn't sign messages.
 REFUSAL	order-s3-beats-s4	ORD	TX_LEVEL	An input of this transaction isn't a native SegWit (P2WPKH) coin, or doesn't say which coin it spends, so Permafrost can't check it. In Sparrow, spend only coins of the wallet you exported from Permafrost, and export the PSBT again.

@@ -10,7 +10,8 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
  * in one signing round and about the other's in a second gets two signatures that combine into a
  * valid transaction paying whatever the lies hid. So a transaction of several inputs is signed only
  * when *every* input carries the previous transaction its outpoint spends. A single input needs no
- * such rule: its signature commits to the only amount there is.
+ * such rule: its signature commits to the only amount there is. Sparrow omits previous transactions
+ * for segwit wallets over QR, so demanding one there would refuse every ordinary spend for no gain.
  */
 internal object FeeVerification {
 

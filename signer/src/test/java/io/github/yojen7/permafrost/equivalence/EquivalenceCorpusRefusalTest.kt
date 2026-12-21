@@ -33,7 +33,6 @@ import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
-import io.github.yojen7.permafrost.signer.internal.SignPolicy
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
@@ -47,7 +46,7 @@ import org.junit.Test
 
 /**
  * The refusal equivalence corpus: exact category, message, input/output indices,
- * multi-item grouping and strict stage ordering across SigningGate, SignPolicy and PsbtSigner.
+ * multi-item grouping and strict stage ordering across SigningGate and PsbtSigner.
  */
 class EquivalenceCorpusRefusalTest {
 
@@ -330,7 +329,7 @@ class EquivalenceCorpusRefusalTest {
             }
             recordGateAndSigner(rows, "stage8-two-inputs-missing-only-in1", "S8", missingOnePrevTx, k1Master, isTestnet = false, accountPath = "m/84'/0'/0'")
 
-            // ---- Post-gate: PsbtSigner & SignPolicy ----
+            // ---- Post-gate: PsbtSigner ----
             // The row's name is from when the signer took base64 text: bytes that hold no PSBT
             val unreadable = PsbtSigner.signPsbt("not-valid-base64!!!".toByteArray(), walletKey(k1Master, true), Kat06.scope)
             rows += formatRefusal("post-unreadable-base64", "POST", (unreadable as Signed.Refused).refusal)
@@ -359,19 +358,6 @@ class EquivalenceCorpusRefusalTest {
                 (res as Either.Left).value
             }
             rows += formatRefusal("post-release-refusal-wiped", "POST", wipedDuringSign)
-
-            val policyPrevMismatch = run {
-                val base = kat06Base()
-                val inp = base.inputs[0] as Input.WitnessInput.PartiallySignedWitnessInput
-                val lied = base.copy(inputs = listOf(inp.copy(txOut = inp.txOut.copy(amount = Satoshi(999_999)))))
-                val k = k1Master.derivePrivateKey(KeyPath("m/84'/1'/0'/0/0")).privateKey
-                try {
-                    SigningRefusal.of(listOf(SignPolicy.refusal(lied, k, 0, trustWitnessUtxo = false)!!))
-                } finally {
-                    k.wipe()
-                }
-            }
-            rows += formatRefusal("policy-prevtx-mismatch", "POLICY", policyPrevMismatch)
 
             // ---- Strict Stage Precedence / Ordering Matrix ----
             // S1 (SP field) beats S2 (version 0)

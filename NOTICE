@@ -28,7 +28,7 @@ Under the Apache License, Version 2.0, whose text is in LICENSE-APACHE-2.0.txt:
 - vaultovich 0.3.1, by gorunjinian (https://github.com/gorunjinian/vaultovich,
   commit bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1): the files in
   app/src/main/java/io/github/yojen7/permafrost/domain/bitcoin/carried/,
-  OutputOwnership.kt and SignPolicy.kt in
+  OutputOwnership.kt in
   signer/src/main/java/io/github/yojen7/permafrost/signer/internal/, and a test
   fixture under signer/src/sharedTest/. From vaultovich's NOTICE:
 

@@ -175,7 +175,7 @@ internal object SigningGate {
         val key = scope.signingKey(index, input, master, fingerprint)
         if (key is Either.Left) return key
         key.right?.let(onKey)
-        // SIGHASH_ALL only; SignPolicy refuses any other type too
+        // SIGHASH_ALL only: Psbt.sign signs with whatever type the input asks for
         val sighashType = input.sighashType
         if (sighashType != null && sighashType != SigHash.SIGHASH_ALL) {
             return Either.Left(InputSigningRefusal.SighashNotAllowed(index, sighashType))

@@ -48,7 +48,7 @@ endif()
 #  - recovery (a public key from an ECDSA signature): off. Nothing in the app recovers a key.
 #  - MuSig: off. Permafrost signs for single-signature wallets only.
 #  - Schnorr signatures, and extrakeys (x-only keys and keypairs) which only they and MuSig used:
-#    off. Permafrost refuses Taproot inputs before anything is signed (SignPolicy), so no BIP-340
+#    off. Permafrost refuses Taproot inputs before anything is signed (SigningGate), so no BIP-340
 #    signature is ever made or checked.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SECP256K1_ENABLE_MODULE_ECDH OFF CACHE BOOL "" FORCE)

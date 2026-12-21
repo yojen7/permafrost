@@ -423,8 +423,8 @@ sealed class InputSigningRefusal {
             }
 
         /**
-         * An input bitcoin-kmp declined to sign, a fallback: `SigningGate` and `SignPolicy` refuse
-         * every input it would decline. Its reason is the library's text, which is not shown.
+         * An input bitcoin-kmp declined to sign, a fallback: `SigningGate` refuses every input it
+         * would decline. Its reason is the library's text, which is not shown.
          */
         fun declined(inputIndex: Int): InputSigningRefusal = Other(inputIndex, "it couldn't be checked")
     }
