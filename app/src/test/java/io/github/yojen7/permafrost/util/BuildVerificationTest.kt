@@ -47,7 +47,7 @@ class BuildVerificationTest {
 
     @Test
     fun itNamesTheVersionTheBuildTypeAndTheBitcoinCode() {
-        assertEquals("0.1.0 (version code 1)", facts.getValue("Version"))
+        assertEquals("1.0.0-rc3 (version code 3)", facts.getValue("Version"))
         // The unit tests run against the debug build and, in the release check, the release build
         assertEquals(if (BuildConfig.DEBUG) "debug" else "release", facts.getValue("Build type"))
         assertEquals("from bitcoin-kmp 0.34.1", facts.getValue("Bitcoin code"))
