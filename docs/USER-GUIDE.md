@@ -18,11 +18,11 @@ StrongBox.
 Use the phone for nothing else: no accounts signed in, no SIM, and Wi-Fi, Bluetooth, NFC and mobile
 data off. Choose a screen lock that is hard to guess.
 
-The stored wallet is locked to this phone's secure element and its screen lock. It is lost for good
-if the screen lock is removed or reset without the old one, if the system is downgraded, or after a
-factory reset. Changing your PIN normally or installing a system update is fine. After a loss,
-Permafrost says "The stored wallet can't be opened any more." and offers **Start over**; your paper
-backup is then the only copy.
+The stored wallet is locked to this phone's secure element and its screen lock. It can be lost for
+good if the screen lock is removed or reset without the old one, if the system is downgraded, after
+a factory reset, or in other ways. Changing your PIN normally or installing a system update should
+keep it. After a loss, Permafrost says "The stored wallet can't be opened any more." and offers
+**Start over**; your paper backup is then the only copy.
 
 Install Permafrost as [BUILD.md](BUILD.md) says.
 
@@ -200,8 +200,9 @@ Your paper backup (the words, and the passphrase if you use one) is the only cop
 phone. The app never shows the seed.
 
 To check the paper: open the wallet, choose **Check paper backup**, pick the number of words (12,
-15, 18, 21 or 24), type them and tap **Check**. The app compares them with the stored seed, says
-only whether they match, then wipes them. It doesn't check the passphrase.
+15, 18, 21 or 24), type them and tap **Check**. The app compares them with the stored entropy (the
+bits the words encode), says only whether they match, then wipes them. It doesn't check the
+passphrase.
 
 Once the wallet holds coins, never check a backup by deleting the wallet and importing it again. If
 the paper is wrong, that deletes the only correct copy.

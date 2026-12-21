@@ -26,6 +26,7 @@ and screen lock.
 - Android 15 (API level 35) or later, on 64-bit ARM.
 - A StrongBox secure element.
 - A screen lock: a PIN, pattern or password.
+- A back camera, to scan QR codes.
 
 Without StrongBox or a screen lock, the app refuses to run. There is no fallback.
 

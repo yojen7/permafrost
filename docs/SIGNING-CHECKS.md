@@ -25,8 +25,9 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
    wallet, 0' for a testnet wallet). A transaction carries no network tag.
 5. Each input:
    - not finalized;
-   - only non-witness UTXO, witness UTXO, partial signature, sighash type, BIP-32 derivation and
-     final-script fields; the final scripts are accepted only on an emptied, finalized input;
+   - only non-witness UTXO, witness UTXO, partial signature, sighash type and BIP-32 derivation
+     fields. Final scripts are refused: on an emptied input they make it a finalized one, and beside
+     a signing field the PSBT can't be read;
    - its key derivation names exactly one key of this seed, on the receive or change branch of the
      account in use, and the coin pays that key;
    - `SIGHASH_ALL` only;
