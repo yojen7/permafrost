@@ -145,7 +145,7 @@ class ScanPayloadClassifierTest {
     /**
      * This seed as a `ur:crypto-bip39`, and its BIP-84 account key as a `ur:crypto-hdkey` with
      * origin m/84'/0'/0' and the receive and change branches as children, as bcur-kotlin 1.1.0's
-     * registry wrote them (checked against it in commit 7d6c630e, while it was on the classpath).
+     * registry wrote them (checked against it in commit 9da305a8, while it was on the classpath).
      */
     private val seedUr = "ur:crypto-bip39/oeadlkiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtiohsidhsjtiejljtihhsidjlkpjyaoidihjtioonferd"
     private val accountKeyUr = "ur:crypto-hdkey/olaowkaxhdclaojoknidzcpssajtptrpfrcecfkkamykjtvtcsbtbdtkcfiyvyoetneeykwfnbnyndaahdcxgegunbpyclrhuomdlnnsglmooyhscfglaxrtwsfhykadgeswmowkeosskoghmhztahtaadehoeadaeaoaeamtaaddyoeadlncsghykaeykaeykaocyjksktnbkattaaddyoyadlslraewkadwklawkclrybwld"

@@ -1,4 +1,4 @@
-# QrEncoderIdentityTest, run by the commit that adds this file on ZXing 3.5.4 imported unmodified (02a79f90):
+# QrEncoderIdentityTest, run by the commit that adds this file on ZXing 3.5.4 imported unmodified (a31cf04e):
 # payload, size in modules, SHA-256 of the modules, SHA-256 of the 768 x 768 drawing, read back from a clean picture, read back from the drawing.
 # ZXing 3.5.4 left three unread (ur-kat06-medium-2, ur-large-medium-12, ur-large-high-2); they read
 # back since QrDecoder retries a frame turned a quarter.

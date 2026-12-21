@@ -1,4 +1,4 @@
-# QrDecoderBlackBoxTest, run by the commit that adds this file on ZXing 3.5.4 imported unmodified (02a79f90):
+# QrDecoderBlackBoxTest, run by the commit that adds this file on ZXing 3.5.4 imported unmodified (a31cf04e):
 # set, rotation, way, images decoded / images: their names. No image misread.
 qrcode-1 0 plain 17/20: 1 2 3 4 5 6 7 8 9 10 11 12 15 16 17 19 20
 qrcode-1 0 tryHarder 17/20: 1 2 3 4 5 6 7 8 9 10 11 12 15 16 17 19 20
