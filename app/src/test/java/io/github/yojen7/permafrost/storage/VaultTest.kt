@@ -754,6 +754,24 @@ class VaultTest {
     }
 
     @Test
+    fun `a leftover key that can't be cleared keeps the cleanup screen until a later recover clears it`() {
+        val cleanup = Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
+        for (part in listOf("key", "app data")) {
+            t.key.create() // left over: no file
+            t.key.failDelete = part == "key"
+            t.failAppWipe = part == "app data"
+            assertEquals(part, cleanup, runBlocking { t.vault.recover() })
+            repeat(2) { assertEquals("$part: no setup over it", cleanup, t.vault.status()) }
+
+            t.key.failDelete = false
+            t.failAppWipe = false
+            assertEquals(part, Status.Fresh, runBlocking { t.vault.recover() })
+            assertEquals(part, Status.Fresh, t.vault.status())
+            assertEquals(part, DeviceKey.State.ABSENT, t.key.state())
+        }
+    }
+
+    @Test
     fun `a setup that starts while recover clears a leftover key keeps its own key`() {
         t.key.create() // left over: no file
         val loop = TestLoop()
@@ -778,8 +796,8 @@ class VaultTest {
             scope.cancel()
             loop.runUntil { !scope.job.hasChildren }
         }
-        assertTrue("$result", result is SetupResult.Done)
-        lock()
+        // The cleanup ended with a lock, so the vault is written and no session opens
+        assertEquals(SetupResult.Interrupted, result)
         assertEquals(Status.Ready, t.vault.status())
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
         assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)

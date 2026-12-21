@@ -147,7 +147,7 @@ class Vault(
                 sessions.current() != null || synchronized(fileLock) { store.exists() } -> true
                 // A deleted key can't come back: a file lookup that fails keeps it, and says so
                 !synchronized(fileLock) { store.absent() } -> return Status.Unsupported(UnsupportedReason.VAULT_UNCHECKED)
-                else -> clearKey() && storageAttempt { appData.wipe() }.isSuccess
+                else -> wipe()
             }
         }
         return if (clean) status() else Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
@@ -397,11 +397,6 @@ class Vault(
         storageAttempt { store.finishWipe() }
         return !store.wipePending()
     }
-
-    private fun clearKey(): Boolean = storageAttempt {
-        deviceKey.delete()
-        deviceKey.state() == DeviceKey.State.ABSENT
-    }.getOrDefault(false)
 
     // Recheck before erasing. An invalidated key can retain its alias, so probe it without a prompt.
     // A working key or a transient failure must leave the vault intact.
