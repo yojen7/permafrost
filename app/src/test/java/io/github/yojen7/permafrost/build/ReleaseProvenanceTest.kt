@@ -57,26 +57,27 @@ class ReleaseProvenanceTest {
         assertThrows(IOException::class.java) { checkStamp() }
         git("restore", "gradlew")
         checkStamp()
+        // Neither an offline build's mavenLocal() nor a gradlew made executable passes
+        repo.resolve("settings.gradle.kts").writeText("mavenLocal(); mavenCentral()")
+        assertThrows(IOException::class.java) { checkStamp() }
+        git("restore", "settings.gradle.kts")
+        assertTrue(repo.resolve("gradlew").setExecutable(true))
+        assertThrows(IOException::class.java) { checkStamp() }
+        assertTrue(repo.resolve("gradlew").setExecutable(false))
+        checkStamp()
         commit()
         assertThrows(IOException::class.java) { checkStamp() }
         checkStamp(git("rev-parse", "HEAD"))
     }
 
     @Test
-    fun aCleanTreeAndTheOfflineAdapterAreReleaseClean() {
-        val head = "pluginManagement {\n        mavenCentral()\n}\nmavenCentral()\n"
-        val adapted = head.replace("mavenCentral()", "mavenLocal(); mavenCentral()")
-        val mode = setOf("gradlew")
-        assertTrue(ReleaseTree.treeIsClean("", head, head, emptySet()))
-        assertTrue(ReleaseTree.treeIsClean(" M settings.gradle.kts\n", head, adapted, emptySet()))
-        assertTrue(ReleaseTree.treeIsClean(" M gradlew\n M settings.gradle.kts\n", head, adapted, mode))
-        assertTrue(ReleaseTree.treeIsClean(" M gradlew\n", head, head, mode))
-        assertFalse(ReleaseTree.treeIsClean(" M gradlew\n?? signer/.cxx/RelWithDebInfo/arm64-v8a/build.ninja\n", head, head, mode))
-        assertFalse(ReleaseTree.treeIsClean(" M gradlew\n", head, head, emptySet()))
-        assertFalse(ReleaseTree.treeIsClean(" M settings.gradle.kts\n?? extra.txt\n", head, adapted, mode))
-        assertFalse(ReleaseTree.treeIsClean(" M settings.gradle.kts\n", head, adapted.replace("pluginManagement", "plugins"), mode))
-        assertFalse(ReleaseTree.treeIsClean(" M app/build.gradle.kts\n", head, head, mode))
-        assertFalse(ReleaseTree.treeIsClean("?? settings.gradle.kts\n", head, adapted, mode))
+    fun onlyATreeGitReportsNothingInIsReleaseClean() {
+        assertTrue(ReleaseTree.treeIsClean(""))
+        // An edited settings file (a mavenLocal() added, say) and a gradlew whose mode alone changed count too
+        for (status in listOf(" M settings.gradle.kts\n", " M gradlew\n", " M app/build.gradle.kts\n",
+                "?? signer/.cxx/RelWithDebInfo/arm64-v8a/build.ninja\n", " D gradle/verification-metadata.xml\n")) {
+            assertFalse(status, ReleaseTree.treeIsClean(status))
+        }
     }
 
     @Test
