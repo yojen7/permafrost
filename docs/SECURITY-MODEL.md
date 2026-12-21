@@ -57,8 +57,9 @@ duress passwords and the screens sit outside it, and hand it a wallet's key and 
   - The header's tag detects an edited wrong-password count, not an older header put back with its
     tag. Someone who can write the app's private files (with root, say) could reset the count that
     way.
-  - An older copy of the file still opens with the password it had, since Change password keeps the
-    salt and the StrongBox key.
+  - An older copy of the file still opens with the password it had, since Change password and
+    Delete wallet keep the salt and the StrongBox key. So a copy from before Delete wallet still
+    holds the wallet, though the confirmation says it removes the wallet with its keys.
   - A write of the file counts once the new file has replaced the old one, even when storage didn't
     confirm the replacement (the directory sync after it failed). A power cut before a later sync
     can bring the old file back: that takes back a counted guess, or undoes a setup, an import or a
