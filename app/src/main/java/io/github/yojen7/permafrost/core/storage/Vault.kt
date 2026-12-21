@@ -378,17 +378,19 @@ class Vault(
             cancelled = e
             false
         }
-        val marked = step { store.beginWipe() }
+        step { store.beginWipe() }
         val keyGone = step {
             deviceKey.delete()
             check(deviceKey.state() == DeviceKey.State.ABSENT)
         }
         val closed = step { sessions.close() }
-        val deleted = step { synchronized(fileLock) { store.delete() } }
+        step { synchronized(fileLock) { store.delete() } }
         val cleared = step { appData.wipe() }
         cancelled?.let { throw it }
-        if (!marked || !keyGone || !closed || !deleted || !cleared) return false
-        return storageAttempt { store.finishWipe() }.isSuccess
+        // Done once the files are gone, though a directory sync after a step failed
+        if (!keyGone || !closed || !cleared || !synchronized(fileLock) { store.gone() }) return false
+        storageAttempt { store.finishWipe() }
+        return !store.wipePending()
     }
 
     private fun clearKey(): Boolean = storageAttempt {

@@ -43,6 +43,18 @@ class VaultWipeResilienceTest {
     }
 
     @Test
+    fun `a wipe whose directory syncs fail is done once the key and the files are gone`() = runBlocking {
+        val t = ready()
+        t.failSync = true
+        repeat(Vault.MAX_FAILURES - 1) { assertEquals(Vault.UnlockResult.Wrong, t.vault.unlock(WRONG, t.sessions.generation())) }
+        assertEquals(Vault.UnlockResult.Wiped, t.vault.unlock(WRONG, t.sessions.generation()))
+        assertTrue(t.key.aliasSet.isEmpty())
+        assertFalse(t.file.exists())
+        assertFalse(t.store.wipePending())
+        assertEquals(Vault.Status.Fresh, t.vault.status())
+    }
+
+    @Test
     fun `each failed wipe still attempts later steps and remains retryable`() = runBlocking {
         for (component in listOf("key", "file", "app")) {
             val t = ready()

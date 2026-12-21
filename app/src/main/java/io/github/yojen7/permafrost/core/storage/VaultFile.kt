@@ -158,6 +158,9 @@ class VaultStore(
     /** Whether the file is known to be absent: a lookup that fails says neither. */
     fun absent(): Boolean = Files.notExists(file.toPath())
 
+    /** Whether the file and a temporary one are both known to be absent. */
+    internal fun gone(): Boolean = absent() && Files.notExists(pending.toPath())
+
     /** The file's bytes, or null when there is none. A temporary file left by a cut-short write goes. */
     fun read(): ByteArray? {
         if (pending.exists()) pending.delete()
