@@ -75,7 +75,8 @@ decoy's included. Keep all three passwords different: a decoy changed to the app
 the main wallet, and one changed to the duress password destroys the other vaults at unlock.
 
 A vault set up by an earlier build isn't supported. If you set the app up with one, check your
-paper backup there before you update. If the app then says it can't read the stored wallet,
+paper backup there before you update, and open the wallet once typing the passphrase from your
+paper. If the app then says it can't read the stored wallet,
 **Start over** erases it so you can set up again and restore from paper.
 
 ## 4. The last word
@@ -121,6 +122,9 @@ type it each time you open the wallet.
   the first receive address after a restore.
 - **A lost passphrase loses the coins.** Keep it on paper. Stored with the words, one find gives
   both; stored apart, a thief needs both, and so does your heir.
+- **Test what you wrote.** Before you fund the wallet, and before you update the app, lock
+  Permafrost and open the wallet once, typing the passphrase from your paper, not from memory.
+  **Check paper backup** checks only the words.
 
 ## 7. Accounts and addresses
 
