@@ -13,7 +13,7 @@ fun interface AppData {
     fun wipe()
 }
 
-/** [VAULT_UNCHECKED]: at startup, a lookup of the vault file failed; nothing was erased. */
+/** [VAULT_UNCHECKED]: a lookup of the vault file failed, so it is neither seen nor known absent; nothing was erased. */
 enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGED_VAULT, CLEANUP_FAILED, VAULT_UNCHECKED }
 
 /**
@@ -132,8 +132,10 @@ class Vault(
     /** A wipe in progress and an interrupted wipe both require cleanup until the marker clears. */
     fun status(): Status {
         if (store.wipePending()) return Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)
-        return if (synchronized(fileLock) { store.exists() }) existingStatus()
-            else deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
+        if (synchronized(fileLock) { store.exists() }) return existingStatus()
+        // Setup replaces the file: only one known to be absent leads there
+        if (!synchronized(fileLock) { store.absent() }) return Status.Unsupported(UnsupportedReason.VAULT_UNCHECKED)
+        return deviceKey.unavailable()?.let { Status.Unsupported(it.reason()) } ?: Status.Fresh
     }
 
     // A missing file alone cannot prove the key is orphaned while a session is open.
@@ -189,6 +191,7 @@ class Vault(
         // The setup screen with a vault behind it (a lost SetupInterrupted, a restored back stack)
         if (store.wipePending()) return SetupResult.Failed
         if (synchronized(fileLock) { store.exists() }) return SetupResult.Exists
+        if (!synchronized(fileLock) { store.absent() }) return SetupResult.Unsupported(UnsupportedReason.VAULT_UNCHECKED)
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
         if (storageAttempt { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed

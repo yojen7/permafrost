@@ -4,6 +4,7 @@ import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.ResStrings
+import io.github.yojen7.permafrost.navigation.Entry
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.entryFor
 import io.github.yojen7.permafrost.storage.MAIN
@@ -69,5 +70,15 @@ class RetryScreensTest {
             ),
             page(runBlocking { cut.vault.recover() }),
         )
+    }
+
+    @Test
+    fun `coming back to the app keeps the screen while the lookup still fails, and goes to setup once the file is known absent`() {
+        val t = TestVault(tmp.newFolder())
+        Files.createSymbolicLink(t.file.toPath(), t.file.toPath())
+        // A resume after a pause, a lock, or an unlock that found no file goes where the status says
+        assertEquals(page(runBlocking { t.vault.recover() }), page(t.vault.status()))
+        Files.delete(t.file.toPath())
+        assertEquals(Entry(Route.SETUP_PASSWORD), entryFor(t.vault.status()))
     }
 }

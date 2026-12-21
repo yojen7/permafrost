@@ -5,6 +5,7 @@ import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.TestLoop
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.CredentialPrompt
+import io.github.yojen7.permafrost.core.storage.UnsupportedReason
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.SetupStep
@@ -23,6 +24,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.nio.file.Files
 
 /**
  * What setup and unlock do with the passwords they are handed. The screens give copies of their
@@ -96,6 +98,21 @@ class AuthViewModelTest {
         val slots = listOf(MAIN, DECOY, DURESS).map { t.slotOf(it) }
         assertTrue("$slots", slots.all { it != null })
         assertEquals("each password has its own slot", 3, slots.distinct().size)
+    }
+
+    @Test
+    fun `setup keeps a vault file it can't look up, asks nothing, and goes to the screen that says so`() {
+        // A link to itself: every lookup of the file fails, so it is neither seen nor known absent
+        Files.createSymbolicLink(t.file.toPath(), t.file.toPath())
+        val typed = listOf(MAIN, MAIN).map { it.toCharArray() }
+
+        model { it.setupPassword(typed[0], typed[1], none, none, none, none) }
+
+        assertTrue(typed.all { it.zeroed() })
+        assertEquals(listOf<AuthEvent>(AuthEvent.Unsupported(UnsupportedReason.VAULT_UNCHECKED)), events)
+        assertTrue("the file is left as it was", Files.isSymbolicLink(t.file.toPath()))
+        assertEquals("no screen lock prompt", 0, t.prompt.shown)
+        assertEquals("no key made", 0, t.key.creates)
     }
 
     @Test
