@@ -50,8 +50,8 @@ The app works out the last word once it is set up (section 4).
 
 ## 3. Set up the app
 
-The first screen asks you to confirm **I have my paper seed**: you have its words up to the last
-one, and the app is needed to finish it. Then choose:
+The first screen asks you to confirm **I have my paper seed, or all its words but the last**. Then
+choose:
 
 - **The app password:** like every new password, it needs at least 8 printable ASCII characters
   (letters A to Z and a to z, digits, punctuation and spaces). Someone with the phone and its

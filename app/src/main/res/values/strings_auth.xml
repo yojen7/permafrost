@@ -8,17 +8,17 @@
     <string name="setup_warning_1">Your wallet is locked to this phone\'s secure chip and to its screen lock.</string>
     <string name="setup_warning_2">It is lost for good if the screen lock is removed or reset without the old one, if the system is downgraded, or after a factory reset. Changing your screen lock normally or installing a system update is fine.</string>
     <string name="setup_warning_3">After a loss you restore from your paper seed. Don\'t go on without it.</string>
-    <string name="setup_have_seed">I have my paper seed</string>
+    <string name="setup_have_seed">I have my paper seed, or all its words but the last</string>
     <string name="setup_password_title">App password</string>
     <string name="setup_password_hint">Use several random words. Someone with this phone and its screen lock has only this password left to guess.</string>
     <string name="password">Password</string>
     <string name="confirm_password">Confirm password</string>
     <string name="decoy_password">Decoy password</string>
     <string name="confirm_decoy_password">Confirm decoy password</string>
-    <string name="decoy_hint">Opens a separate space with no wallet in it, where you can import another seed. You can set it only now.</string>
+    <string name="decoy_hint">Opens a separate space with no wallet in it, where you can import another seed. You can add one only now.</string>
     <string name="duress_password">Duress password</string>
     <string name="confirm_duress_password">Confirm duress password</string>
-    <string name="duress_hint">Typed at unlock, it erases your wallets, then opens like a normal password. You can set it only now.</string>
+    <string name="duress_hint">Typed at unlock, it erases your wallets, then opens like a normal password. You can add one only now.</string>
     <string name="setup_lock_note">Next, your screen lock is asked for once for each password.</string>
     <string name="setup_button">Set up</string>
     <!-- Unlock -->
