@@ -4,6 +4,9 @@ import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.LegacyMnemonicCode
 import io.github.yojen7.permafrost.btc.PrivateKey
+import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.btc.psbt.Input
+import io.github.yojen7.permafrost.btc.psbt.ParseFailure
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
@@ -120,6 +123,42 @@ class PsbtSignerEntryTest {
         for (psbt in listOf(ByteArray(0), "hello".toByteArray(), kat06.unsignedPsbt.toByteArray(), unsigned.copyOf(unsigned.size - 6))) {
             assertEquals("${psbt.size} bytes", Signed.Refused(SigningRefusal(PsbtSigner.UNREADABLE)), sign(psbt))
         }
+    }
+
+    /** The reader's check, and the only one a single input's previous transaction gets. */
+    @Test
+    fun aSingleInputWhosePreviousTransactionDoesNotMatchIsRefusedAsUnreadable() {
+        val sound = Psbt.read(bytes(kat06.unsignedPsbt)).right!!
+        val input = sound.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput
+        val previous = input.nonWitnessUtxo!!
+        val outPoint = sound.global.tx.txIn.single().outPoint
+        val spent = outPoint.index.toInt()
+
+        fun spending(index: Long): Psbt {
+            val tx = sound.global.tx
+            val txIn = tx.txIn.single().copy(outPoint = outPoint.copy(index = index))
+            return sound.copy(global = sound.global.copy(tx = tx.copy(txIn = listOf(txIn))))
+        }
+        fun with(changed: Input) = sound.copy(inputs = listOf(changed))
+        val anotherScript = previous.txOut[spent].publicKeyScript.toByteArray().also { it[it.size - 1] = (it.last() + 1).toByte() }
+
+        val otherOutPoint = ParseFailure.InvalidTxInput("non-witness utxo does not match psbt outpoint")
+        val otherOutput = ParseFailure.InvalidTxInput("witness utxo does not match non-witness utxo output")
+        val cases = listOf(
+            // The same outputs, so only the transaction id tells them apart
+            Triple("another transaction", with(input.copy(nonWitnessUtxo = previous.copy(lockTime = previous.lockTime + 1))), otherOutPoint),
+            Triple("one past the outputs", spending(previous.txOut.size.toLong()), otherOutPoint),
+            Triple("the last index there is", spending(0xffffffffL), otherOutPoint),
+            Triple("another amount", with(input.copy(txOut = input.txOut.copy(amount = input.txOut.amount + Satoshi(1)))), otherOutput),
+            Triple("another script", with(input.copy(txOut = input.txOut.copy(publicKeyScript = ByteVector(anotherScript)))), otherOutput),
+        )
+        for ((label, psbt, failure) in cases) {
+            val written = Psbt.write(psbt).toByteArray()
+            assertEquals(label, Either.Left(failure), Psbt.read(written))
+            assertEquals(label, Signed.Refused(SigningRefusal(PsbtSigner.UNREADABLE)), Signer.sign(written, walletKey(master(kat06), true)))
+        }
+        // The same PSBT, written the same way with nothing changed, signs
+        assertSigned("kat-06", kat06.signedPsbt!!, Signer.sign(Psbt.write(sound).toByteArray(), walletKey(master(kat06), true)))
     }
 
     @Test

@@ -1,6 +1,8 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.Signed
+import io.github.yojen7.permafrost.signer.Signer
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -20,6 +22,7 @@ import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.OP_1
+import io.github.yojen7.permafrost.btc.OP_2
 import io.github.yojen7.permafrost.btc.OP_PUSHDATA
 import io.github.yojen7.permafrost.btc.ScriptElt
 import io.github.yojen7.permafrost.btc.ScriptWitness
@@ -146,6 +149,9 @@ class SignWithinAccountTest {
             scope = singleSigScope(accountPath),
         )
 
+    /** The same from the PSBT's bytes, through the door the app uses, for the wallet at m/84'/0'/0'. */
+    private fun signBytes(psbt: Psbt) = Signer.sign(Psbt.write(psbt).toByteArray(), walletKey(master))
+
     private fun signedInputs(result: Either<SigningRefusal, Psbt>): List<Int> =
         (result as? Either.Right)?.value?.inputs?.withIndex()
             ?.filter { (_, input) -> input.partialSigs.isNotEmpty() || input.taprootKeySignature != null }
@@ -167,8 +173,10 @@ class SignWithinAccountTest {
     }
 
     /** Nothing is signed, and the whole PSBT is refused for an input that isn't native segwit. */
-    private fun assertUnsupported(label: String, result: Either<SigningRefusal, Psbt>) {
-        assertEquals(label, SigningRefusal(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL), refusal(label, result))
+    private fun assertUnsupported(label: String, psbt: Psbt) {
+        val expected = SigningRefusal(PsbtAnalyzer.UNSUPPORTED_INPUT_REFUSAL)
+        assertEquals(label, expected, refusal(label, sign(psbt)))
+        assertEquals("$label, from bytes", Signed.Refused(expected), signBytes(psbt))
     }
 
     // ========== Own coins only ==========
@@ -183,7 +191,7 @@ class SignWithinAccountTest {
         // A BIP-44 key, here in a P2WPKH coin: not on the wallet's branches
         assertRefused("BIP-44 key", sign(psbt(p2wpkhSpend("m/44'/0'/0'/0/0"))), "m/44'/0'/0'/0/0")
         // In its own script, the P2PKH coin is refused before keys are looked at
-        assertUnsupported("BIP-44 coin", sign(psbt(p2pkhSpend("m/44'/0'/0'/0/0"))))
+        assertUnsupported("BIP-44 coin", psbt(p2pkhSpend("m/44'/0'/0'/0/0")))
     }
 
     @Test
@@ -240,8 +248,10 @@ class SignWithinAccountTest {
     fun ourKeyDeclaredOnSomeoneElsesScriptIsAKeyMismatch() {
         // The coin pays someone else's key; the PSBT names one of ours for it
         val prevTx = prevTx(Script.pay2wpkh(payee))
-        val result = sign(psbt(prevTx to witnessInput(prevTx, claim("m/84'/0'/0'/0/0"))))
-        assertEquals(listOf(InputSigningRefusal.KeyMismatch(0, "m/84'/0'/0'/0/0")), refusals(result))
+        val psbt = psbt(prevTx to witnessInput(prevTx, claim("m/84'/0'/0'/0/0")))
+        val expected = listOf(InputSigningRefusal.KeyMismatch(0, "m/84'/0'/0'/0/0"))
+        assertEquals(expected, refusals(sign(psbt)))
+        assertEquals(Signed.Refused(SigningRefusal.of(expected)), signBytes(psbt))
     }
 
     @Test
@@ -254,28 +264,32 @@ class SignWithinAccountTest {
         val path = "m/48'/0'/0'/2'/0/0"
         val witnessScript = Script.createMultiSigMofN(2, (others + key(path)).sortedBy { it.value.toHex() })
         val prevTx = prevTx(Script.pay2wsh(witnessScript))
-        assertUnsupported("multisig", sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript))))
+        assertUnsupported("multisig", psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript)))
     }
 
     @Test
     fun theWalletsOwnKeyInAScriptItDoesNotMakeIsRefused() {
         val path = "m/84'/0'/0'/0/0"
-        assertUnsupported("P2PKH", sign(psbt(p2pkhSpend(path))))
+        assertUnsupported("P2PKH", psbt(p2pkhSpend(path)))
 
         val witnessScript = Script.createMultiSigMofN(1, listOf(key(path)))
         val prevTx = prevTx(Script.pay2wsh(witnessScript))
-        assertUnsupported("P2WSH", sign(psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript))))
+        assertUnsupported("P2WSH", psbt(prevTx to witnessInput(prevTx, claim(path), witnessScript = witnessScript)))
 
         // The script a BIP-49 wallet would make for the same key
         val redeemScript = Script.pay2wpkh(key(path))
         val nestedPrevTx = prevTx(Script.pay2sh(redeemScript))
-        assertUnsupported("P2SH-P2WPKH", sign(psbt(nestedPrevTx to witnessInput(nestedPrevTx, claim(path), redeemScript = redeemScript))))
+        assertUnsupported("P2SH-P2WPKH", psbt(nestedPrevTx to witnessInput(nestedPrevTx, claim(path), redeemScript = redeemScript)))
+
+        // The key's hash in a witness program of version 2, not 0
+        val futurePrevTx = prevTx(listOf(OP_2, OP_PUSHDATA(key(path).hash160())))
+        assertUnsupported("witness version 2", psbt(futurePrevTx to witnessInput(futurePrevTx, claim(path))))
     }
 
     @Test
     fun aTaprootInputIsNeverSigned() {
-        assertUnsupported("Taproot derivation", sign(psbt(p2trSpend("m/86'/0'/0'/0/0"))))
-        assertUnsupported("ordinary derivation", sign(psbt(p2trSpend("m/84'/0'/0'/0/0", asBip32 = true))))
+        assertUnsupported("Taproot derivation", psbt(p2trSpend("m/86'/0'/0'/0/0")))
+        assertUnsupported("ordinary derivation", psbt(p2trSpend("m/84'/0'/0'/0/0", asBip32 = true)))
     }
 
     @Test
@@ -363,13 +377,19 @@ class SignWithinAccountTest {
         val own = "m/84'/0'/0'/0/0"
         val prevTx = prevTx(Script.pay2wpkh(key(own)))
         val scope = singleSigScope("m/84'/0'/0'")
-        for (type in listOf(SigHash.SIGHASH_NONE, SigHash.SIGHASH_SINGLE, SigHash.SIGHASH_ALL or SigHash.SIGHASH_ANYONECANPAY, 0x00, 0x41, -1)) {
+        // Defined for ECDSA but not SIGHASH_ALL, and not defined at all: SIGHASH_DEFAULT is Taproot's,
+        // 0x101 has SIGHASH_ALL's low byte but the digest commits to all 32 bits, and the signed-parse
+        // artefacts of PSBT_IN_SIGHASH_TYPE
+        val types = listOf(0x02, 0x03, 0x81, 0x82, 0x83) +
+            listOf(0x00, 0x80, 0x41, 0x84, 0x101, 0xFF, -1, Int.MIN_VALUE, Int.MAX_VALUE)
+        for (type in types) {
             val label = "0x${type.toUInt().toString(16)}"
             val derived = ArrayList<PrivateKey>()
-            val result = SigningGate.check(
-                psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = type)), walletKey(master, false), scope = scope,
-            ) { derived += it }
-            assertEquals(label, Either.Left(SigningRefusal.of(listOf(InputSigningRefusal.SighashNotAllowed(0, type)))), result)
+            val psbt = psbt(prevTx to witnessInput(prevTx, claim(own), sighashType = type))
+            val expected = SigningRefusal.of(listOf(InputSigningRefusal.SighashNotAllowed(0, type)))
+            val result = SigningGate.check(psbt, walletKey(master, false), scope = scope) { derived += it }
+            assertEquals(label, Either.Left(expected), result)
+            assertEquals("$label, from bytes", Signed.Refused(expected), signBytes(psbt))
             assertEquals(label, 1, derived.size)
             assertTrue(label, derived.single().value.toByteArray().all { it == 0.toByte() })
         }
