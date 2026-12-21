@@ -34,7 +34,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_3"
-            android:background="@color/qr_light">
+            android:background="@color/qr_light"
+            android:padding="@dimen/space_2">
 
             <io.github.yojen7.permafrost.core.ui.views.QrView
                 android:id="@+id/signed_qr"
