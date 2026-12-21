@@ -239,7 +239,8 @@ class VaultTest {
         val edited = opened(MAIN)
         assertEquals("at prompt", nameIn(edited))
         t.key.onFinish = { assertTrue(edited.updateMetadata(edited.metadata()!!.copy(name = "at finish"))) }
-        opened(DECOY)
+        // Counted and put back as ever, though no session opens over the one open
+        assertEquals(UnlockResult.Interrupted, unlock(DECOY))
         t.key.onFinish = null
         lock()
         assertEquals("at finish", nameIn(opened(MAIN)))
@@ -801,6 +802,17 @@ class VaultTest {
         assertEquals(Status.Ready, t.vault.status())
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
         assertNotNull((unlock(MAIN) as? UnlockResult.Opened)?.session)
+    }
+
+    @Test
+    fun `an unlock while a session is open opens nothing and leaves that session usable`() {
+        threeVaults()
+        val first = opened(MAIN)
+        for (password in listOf(MAIN, DECOY)) assertEquals(UnlockResult.Interrupted, unlock(password))
+        assertTrue(first.isOpen && t.sessions.current() === first)
+        assertEquals("main", nameIn(first))
+        assertTrue(first.checkPassword(MAIN))
+        assertTrue(first.deleteWallet())
     }
 
     @Test

@@ -118,7 +118,7 @@ class WalletCreationSessionTest {
             sessions.onClose(list::clear)
             val other = wallet("replacement").metadata
             val saving = object : VaultSession by original.session {
-                // Model the interval after replacing current and before closing the old session.
+                // Model a session opened between the end of this one and its close.
                 override fun close() {
                     if (!replace) original.session.close()
                 }
@@ -126,7 +126,8 @@ class WalletCreationSessionTest {
                 override fun saveWallet(wallet: StoredWallet): Boolean {
                     assertTrue(original.session.saveWallet(wallet))
                     if (replace) {
-                        sessions.open(original.session, sessions.generation())
+                        sessions.close()
+                        assertTrue(sessions.open(original.session, sessions.generation()))
                         list.add(other)
                     } else {
                         sessions.close()

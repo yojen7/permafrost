@@ -67,13 +67,8 @@ class SessionEndsTest {
         main.runUntilIdle()
         assertEquals(1, gateRuns)
 
-        // A session replaced by another ends too
-        sessions.open(FakeSession(), sessions.generation())
-        main.runUntilIdle()
-        assertEquals(2, gateRuns)
-
         sessions.close()
         main.runUntilIdle()
-        assertEquals(3, gateRuns)
+        assertEquals(2, gateRuns)
     }
 }

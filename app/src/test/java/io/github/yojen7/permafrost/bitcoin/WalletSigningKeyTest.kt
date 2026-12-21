@@ -164,25 +164,23 @@ class WalletSigningKeyTest {
     @Test
     fun aSessionThatEndsSignsNothingEvenBeforeItsWalletIsWiped() {
         // Its close can wait for a write in progress, and the wallet's keys are wiped only after it
-        for (end in listOf<(Sessions) -> Unit>({ it.close() }, { it.open(Session(stored), it.generation()) })) {
-            val sessions = Sessions()
-            lateinit var wallet: Wallet
-            lateinit var key: WalletKey
-            var during: Pair<Review.Readable, Signed>? = null
-            wallet = opened(sessions, Session(stored) {
-                assertTrue(wallet.getActiveWalletState()!!.key().isOpen)
-                during = review(kat06, key) to Signer.sign(kat06, key)
-            })
-            key = wallet.signingKey()
-            assertNull(review(kat06, key).refusal)
+        val sessions = Sessions()
+        lateinit var wallet: Wallet
+        lateinit var key: WalletKey
+        var during: Pair<Review.Readable, Signed>? = null
+        wallet = opened(sessions, Session(stored) {
+            assertTrue(wallet.getActiveWalletState()!!.key().isOpen)
+            during = review(kat06, key) to Signer.sign(kat06, key)
+        })
+        key = wallet.signingKey()
+        assertNull(review(kat06, key).refusal)
 
-            end(sessions)
-            val (unchecked, signed) = during!!
-            assertEquals(notLoaded, unchecked.refusal)
-            assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unchecked.outputs)
-            assertEquals(keysUnavailable, signed)
-            assertFalse(key.isOpen)
-        }
+        sessions.close()
+        val (unchecked, signed) = during!!
+        assertEquals(notLoaded, unchecked.refusal)
+        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), unchecked.outputs)
+        assertEquals(keysUnavailable, signed)
+        assertFalse(key.isOpen)
     }
 
     @Test

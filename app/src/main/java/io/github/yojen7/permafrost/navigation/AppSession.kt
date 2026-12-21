@@ -25,7 +25,7 @@ class AppSession internal constructor(private val vault: io.github.yojen7.permaf
      */
     val isSessionActive: ReadState<Boolean> = vault.sessions.isActive
 
-    /** Count ends separately so a replacement is visible even if the session stays active. */
+    /** Follows the count of ends, so one is seen even if another session opens right after it. */
     internal fun followEnds(scope: Scope, main: Dispatcher, onEnd: () -> Unit) =
         followSessionEnds(scope, main, vault.sessions, onEnd)
 

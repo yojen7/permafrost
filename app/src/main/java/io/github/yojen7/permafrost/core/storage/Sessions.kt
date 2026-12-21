@@ -31,9 +31,9 @@ class Sessions internal constructor(
     val isActive: ReadState<Boolean> = project(published) { it.active }
 
     /**
-     * How many sessions have ended: one more at every [close] of an open session, and for every
-     * open session that [open] replaces. The session gate follows this, not [isActive]: a session
-     * that ends and another that opens before the gate looks leave [isActive] true throughout.
+     * How many sessions have ended: one more at every [close] of an open session. The session gate
+     * follows this, not [isActive]: a session that ends and another that opens before the gate looks
+     * leave [isActive] true throughout.
      */
     val ended: ReadState<Long> = project(published) { it.ended }
 
@@ -57,39 +57,27 @@ class Sessions internal constructor(
     }
 
     /**
-     * Makes [session] the open one, unless the app was locked since [generation] was read: then
-     * [session] is closed and false returned. A session it replaces ends as at a [close]: closed,
-     * and the listeners told, so nothing of it stays in memory.
+     * Makes [session] the open one, unless the app was locked since [generation] was read or another
+     * session is open: then [session] is closed and false returned.
      */
     fun open(session: VaultSession, generation: Long): Boolean {
-        var replaced: VaultSession? = null
         val snapshot = synchronized(lock) {
-            if (generation != this.generation) {
+            if (generation != this.generation || current != null) {
                 null
             } else {
-                replaced = current
-                if (current !== session) walletUsed = false
                 current = session
-                if (replaced != null && replaced !== session) endedCount++
-                version++
-                Snapshot(version, active = true, ended = endedCount)
+                Snapshot(++version, active = true, ended = endedCount)
             }
         }
-        val opened = snapshot != null
-        if (snapshot != null) publish(snapshot)
         // Closed outside the lock: a session's close waits for a write in progress
-        if (!opened) session.close()
-        replaced?.takeIf { it !== session }?.let { old ->
-            old.close()
-            listeners.forEach { it() }
-        }
-        return opened
+        if (snapshot == null) session.close() else publish(snapshot)
+        return snapshot != null
     }
 
     /** Locks: closes the open session (zeroing its keys) and moves the generation on. */
     fun close() = closeExpected(null)
 
-    /** A stale session still needs cleanup, but must leave its replacement untouched. */
+    /** A stale session still needs cleanup, but must leave a newer one untouched. */
     fun close(session: VaultSession) = closeExpected(session)
 
     private fun closeExpected(expected: VaultSession?) {

@@ -91,20 +91,19 @@ class SessionsTest {
     }
 
     @Test
-    fun `a session replaced by another is closed and the listeners are told`() {
+    fun `no session opens while another is open`() {
         val first = FakeSession()
         assertTrue(sessions.open(first, sessions.generation()))
         var told = 0
         sessions.onClose { told++ }
         val second = FakeSession()
-        assertTrue(sessions.open(second, sessions.generation()))
-        assertFalse(first.open)
-        assertTrue(second.open)
-        assertSame(second, sessions.current())
-        assertEquals("what the first left in memory goes", 1, told)
-        // The same session opened again replaces nothing
-        assertTrue(sessions.open(second, sessions.generation()))
-        assertEquals(1, told)
+        assertFalse(sessions.open(second, sessions.generation()))
+        assertFalse(second.open)
+        assertTrue(first.open)
+        assertSame(first, sessions.current())
+        assertTrue(sessions.isActive.value)
+        assertEquals(0L, sessions.ended.value)
+        assertEquals(0, told)
     }
 
     @Test
@@ -159,12 +158,11 @@ class SessionsTest {
         initialized = true
 
         assertTrue(sessions.open(FakeSession(), sessions.generation()))
-        assertTrue(sessions.open(FakeSession(), sessions.generation()))
         sessions.close()
         scope.cancel()
 
-        assertEquals(2, activeChecks) // true on first open, false on close
-        assertEquals(2, endedChecks)  // 1 on replace, 2 on close
+        assertEquals(2, activeChecks) // true on open, false on close
+        assertEquals(1, endedChecks)
     }
 
     @Test
