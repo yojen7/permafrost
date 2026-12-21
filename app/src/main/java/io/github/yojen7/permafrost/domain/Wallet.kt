@@ -123,7 +123,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         name, entropy, derivationPath, passphrase, accountNumber
     )
 
-    suspend fun openWallet(walletId: String): Boolean {
+    /** [accountNumber] opens that account in place of the saved one: an account switch, which unloads first. */
+    suspend fun openWallet(walletId: String, accountNumber: Int? = null): Boolean {
         if (walletStates.containsKey(walletId) && activeWalletId == walletId) {
             return true
         }
@@ -133,7 +134,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         _isLoading.value = true
 
         return try {
-            val result = walletRepository.loadWalletFull(walletId)
+            val result = walletRepository.loadWalletFull(walletId, accountNumber)
             val loaded = result.second
             if (result.first && loaded != null && walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
                 activeWalletId = walletId
@@ -171,7 +172,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         accountManager.switchAccount(
             walletId, accountNumber,
             onUnloadWallet = { unloadWallet(it) },
-            onOpenWallet = { openWallet(it) }
+            onOpenWallet = { openWallet(walletId, it) }
         )
 
     fun getActiveAccountNumber(): Int = accountManager.getActiveAccountNumber(activeWalletId)

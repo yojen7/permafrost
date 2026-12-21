@@ -30,8 +30,10 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The signing core's door ([Signer]) as the view model uses it, on a wallet opened as the app
@@ -207,52 +209,91 @@ class WalletSigningKeyTest {
     }
 
     @Test
-    fun anAccountThatDoesNotLoadIsNotLeftInUse() {
+    fun aSwitchSavesTheNewAccountOnlyOnceItHasLoaded() {
         val session = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1))))
         val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
         val list = WalletListStore().apply { add(session.record.metadata) }
         val id = stored.metadata.id
-        // The account the vault names at each open; the first open, of the new account, fails
-        val opened = mutableListOf<Int>()
+        val manager = WalletAccountManager(sessions, list)
+        // Each open's account, and the account the vault names meanwhile
+        val opened = mutableListOf<Pair<Int, Int>>()
 
-        val switched = runBlocking {
-            WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) {
-                opened += session.record.metadata.activeAccountNumber
-                opened.size > 1
+        // Cut short while the new account loads (Back, say): nothing was saved
+        assertThrows(CancellationException::class.java) {
+            runBlocking {
+                manager.switchAccount(id, 1, onUnloadWallet = {}) { account ->
+                    opened += account to session.record.metadata.activeAccountNumber
+                    throw CancellationException("left the screen")
+                }
             }
         }
-
-        assertEquals(AccountSwitch.UNCHANGED, switched)
-        assertEquals(listOf(1, 0), opened)
+        assertEquals(listOf(1 to 0), opened)
         assertEquals(0, session.record.metadata.activeAccountNumber)
         assertEquals(0, list.find(id)!!.activeAccountNumber)
+
+        // Loaded, then saved, with an account added during the load kept
+        opened.clear()
+        val switched = runBlocking {
+            manager.switchAccount(id, 1, onUnloadWallet = {}) { account ->
+                opened += account to session.record.metadata.activeAccountNumber
+                assertTrue(manager.addAccount(id, 2))
+                true
+            }
+        }
+        assertEquals(AccountSwitch.SWITCHED, switched)
+        assertEquals(listOf(1 to 0), opened)
+        assertEquals(1, session.record.metadata.activeAccountNumber)
+        assertEquals(listOf(0, 1, 2), session.record.metadata.accounts)
+        assertEquals(session.record.metadata, list.find(id))
+    }
+
+    @Test
+    fun anAccountThatDoesNotLoadOrIsNotSavedIsNotLeftInUse() {
+        for (loads in listOf(false, true)) {
+            val session = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1))))
+            val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
+            // A session that has ended takes no write: the new account loads but isn't saved
+            if (loads) session.close()
+            val list = WalletListStore().apply { add(session.record.metadata) }
+            val id = stored.metadata.id
+            val events = mutableListOf<String>()
+            var opens = 0
+
+            val switched = runBlocking {
+                WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = { events += "unload" }) { account ->
+                    events += "open $account, vault ${session.record.metadata.activeAccountNumber}"
+                    loads || ++opens > 1
+                }
+            }
+
+            assertEquals("$loads", AccountSwitch.UNCHANGED, switched)
+            // Unloaded again before the old account opens: a loaded wallet would open as it is
+            assertEquals("$loads", listOf("unload", "open 1, vault 0", "unload", "open 0, vault 0"), events)
+            assertEquals(0, session.record.metadata.activeAccountNumber)
+            assertEquals(0, list.find(id)!!.activeAccountNumber)
+        }
     }
 
     @Test
     fun aSwitchThatCannotPutTheOldAccountBackSaysNothingIsOpen() {
         val id = stored.metadata.id
-        fun switch(session: Session, closedFirst: Boolean = false, onOpenWallet: (Int) -> Boolean): AccountSwitch {
+        fun switch(session: Session, onOpenWallet: () -> Boolean): AccountSwitch {
             val sessions = Sessions().also { assertTrue(it.open(session, it.generation())) }
-            if (closedFirst) session.close()
             val list = WalletListStore().apply { add(session.record.metadata) }
-            var opens = 0
             return runBlocking {
-                WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) { onOpenWallet(++opens) }
+                WalletAccountManager(sessions, list).switchAccount(id, 1, onUnloadWallet = {}) { onOpenWallet() }
             }
         }
         fun session() = Session(StoredWallet(stored.entropy, stored.metadata.copy(accounts = listOf(0, 1))))
 
-        // The vault takes no second write: the session ended while the new account was loading
+        // The session ended while the new account was loading
         val ended = session()
         assertEquals(AccountSwitch.NOTHING_OPEN, switch(ended) { ended.close(); false })
 
-        // The old account is written back and then doesn't load either
+        // Neither account loads, and the vault still names the old one
         val unloadable = session()
         assertEquals(AccountSwitch.NOTHING_OPEN, switch(unloadable) { false })
         assertEquals(0, unloadable.record.metadata.activeAccountNumber)
-
-        // Nothing was written at all: the account in use is the one it was
-        assertEquals(AccountSwitch.UNCHANGED, switch(session(), closedFirst = true) { error("not opened") })
     }
 
     @Test

@@ -42,14 +42,16 @@ class WalletRepository(
 
     /**
      * Loads a wallet fully into memory: the seed to use (the stored one, or the session seed of a
-     * wallet with a passphrase), the wallet derived from it, kept as a [WalletState].
+     * wallet with a passphrase), the wallet derived from it, kept as a [WalletState]. The account is
+     * the saved one, or [accountNumber] when given.
      */
-    suspend fun loadWalletFull(walletId: String): Pair<Boolean, WalletState?> =
+    suspend fun loadWalletFull(walletId: String, accountNumber: Int? = null): Pair<Boolean, WalletState?> =
         withContext(Dispatch.background) {
             try {
                 val session = sessions.current() ?: return@withContext Pair(false, null)
                 if (!sessions.markWalletUse(session)) return@withContext Pair(false, null)
                 val metadata = session.metadata()?.takeIf { it.id == walletId }
+                    ?.let { if (accountNumber == null) it else it.copy(activeAccountNumber = accountNumber) }
                     ?: return@withContext Pair(false, null)
 
                 val derivationPath = metadata.getActiveDerivationPath()

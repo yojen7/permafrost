@@ -67,32 +67,33 @@ class WalletAccountManager(
     }
 
     /**
-     * Switches the active account: unloads the wallet, then reopens it with the new account's path.
-     * The open reads the account from the vault, so the vault is written first; if the new account
-     * then doesn't load, the vault and the list go back to the old one and that is opened again.
-     * When that fails too, nothing is open and the caller is told so.
+     * Switches the active account: unloads the wallet, opens it with the new account, and only once
+     * that has loaded saves the account in the vault and the list. A switch cut short (Back, say)
+     * therefore leaves the old account saved. If the new account doesn't load or isn't saved, the
+     * old one is opened again; when that fails too, nothing is open and the caller is told so.
      */
     suspend fun switchAccount(
         walletId: String,
         accountNumber: Int,
         onUnloadWallet: (String) -> Unit,
-        onOpenWallet: suspend (String) -> Boolean
+        onOpenWallet: suspend (account: Int) -> Boolean
     ): AccountSwitch = withContext(Dispatch.background) {
         val metadata = walletList.find(walletId) ?: return@withContext AccountSwitch.UNCHANGED
 
         if (!metadata.accounts.contains(accountNumber)) return@withContext AccountSwitch.UNCHANGED
         if (metadata.activeAccountNumber == accountNumber) return@withContext AccountSwitch.SWITCHED
 
-        val updated = metadata.copy(activeAccountNumber = accountNumber)
-
-        if (!save(updated)) return@withContext AccountSwitch.UNCHANGED
-        walletList.replace(updated)
         onUnloadWallet(walletId)
-        if (onOpenWallet(walletId)) return@withContext AccountSwitch.SWITCHED
-
-        if (!save(metadata)) return@withContext AccountSwitch.NOTHING_OPEN
-        walletList.replace(metadata)
-        if (onOpenWallet(walletId)) AccountSwitch.UNCHANGED else AccountSwitch.NOTHING_OPEN
+        if (onOpenWallet(accountNumber)) {
+            // Read again: an account added while this one loaded stays
+            val updated = (walletList.find(walletId) ?: metadata).copy(activeAccountNumber = accountNumber)
+            if (save(updated)) {
+                walletList.replace(updated)
+                return@withContext AccountSwitch.SWITCHED
+            }
+        }
+        onUnloadWallet(walletId)
+        if (onOpenWallet(metadata.activeAccountNumber)) AccountSwitch.UNCHANGED else AccountSwitch.NOTHING_OPEN
     }
 
     /** Writes [updated] through the open session; false when there is none or the write fails. */
