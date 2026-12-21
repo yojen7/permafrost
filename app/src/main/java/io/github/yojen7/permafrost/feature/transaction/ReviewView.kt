@@ -105,7 +105,7 @@ class ReviewView(
         val outOfRange = string(R.string.review_out_of_range)
         val unknown = string(R.string.review_unknown)
 
-        val summary = reviewSummary(details, outputs)
+        val summary = reviewSummary(details, outputs, refused)
 
         // The summary first: the answer before the detail. The fee is always shown: one that is
         // only declared, or unknown, says so and why rather than disappearing, since it is what

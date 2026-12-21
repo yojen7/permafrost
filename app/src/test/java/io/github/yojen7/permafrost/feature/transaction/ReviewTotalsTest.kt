@@ -5,6 +5,7 @@ import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.isSelfSend
+import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.sendingTotal
 import io.github.yojen7.permafrost.btc.Satoshi
 import org.junit.Assert.assertEquals
@@ -72,6 +73,16 @@ class ReviewTotalsTest {
         assertFalse("an unknown fee", isSelfSend(selfSend.copy(fee = null, feeVerified = false), 0))
         assertFalse("something is sent", isSelfSend(selfSend, 30_000))
         assertFalse("out of range", isSelfSend(selfSend, null))
+    }
+
+    @Test
+    fun aRefusedReviewNeverSaysOnlyTheFeeLeaves() {
+        // Every output pays this wallet, but the review is refused: an input may not be this wallet's
+        val outputs = listOf(output(49_800, PsbtOutputOwnership.Ours(isChange = false, index = 0)))
+        val selfSend = reviewDetails(200, outputs.map { it.output })
+
+        assertTrue(reviewSummary(selfSend, outputs, refused = false).selfSend)
+        assertFalse(reviewSummary(selfSend, outputs, refused = true).selfSend)
     }
 
     @Test

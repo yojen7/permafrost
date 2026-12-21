@@ -140,6 +140,8 @@ internal fun feeHint(details: PsbtDetails, refused: Boolean): String? =
  * @property feeVerified false for a fee that is only what the PSBT declares, or unknown: shown in red
  * @property feeWarnings a fee over 10% of what is sent, or over 1,000 sats/vB: said in red, Sign still offered
  * @property total [sending] and the fee when it is known; null is shown as out of range
+ * @property selfSend "Only the fee leaves this wallet": see [isSelfSend]; never on a refusal, where an
+ *   input may not be this wallet's
  * @property badges one per output, in order; null for an output that gets none
  */
 internal class ReviewSummary(
@@ -167,7 +169,7 @@ internal class ReviewSummary(
     class Badge(val text: String, val red: Boolean)
 }
 
-internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>): ReviewSummary {
+internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>, refused: Boolean): ReviewSummary {
     val sending = sendingTotal(details, outputs)
     val fee = details.fee
     val feeVerified = fee != null && details.feeVerified
@@ -185,7 +187,7 @@ internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>):
         // Both terms are within 21 million BTC, so the sum cannot overflow
         total = sending?.let { it + (fee ?: 0) },
         // Not for an unverified fee, which is what to check, nor a fee of 0 (see isSelfSend)
-        selfSend = isSelfSend(details, sending),
+        selfSend = !refused && isSelfSend(details, sending),
         badges = outputs.map { output ->
             val text = when {
                 output.claimMismatch -> "NOT YOURS"

@@ -155,7 +155,7 @@ class ReviewFeeNoteTest {
             feeHint(details(single), refused = false),
         )
         assertNull(feeHint(details(single), refused = true))
-        assertEquals(ReviewSummary.FeeLabel.FEE, reviewSummary(details(single), emptyList()).feeLabel)
+        assertEquals(ReviewSummary.FeeLabel.FEE, reviewSummary(details(single), emptyList(), refused = false).feeLabel)
     }
 
     @Test
