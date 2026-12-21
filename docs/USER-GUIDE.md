@@ -133,7 +133,9 @@ wallet's screen). Export and signing use only the account in use: to spend anoth
 coins, switch to it.
 
 **Addresses** shows each account's receive and change addresses, 20 at a time, up to #1,999.
-Permafrost doesn't track which addresses have been used: use a new one for each payment.
+Permafrost doesn't track which addresses have been used: use a new one for each payment. Before you
+give out a receive address from Sparrow, find it under **Addresses** on the phone and compare every
+character: the computer could show someone else's.
 
 ## 8. Pair with Sparrow
 
