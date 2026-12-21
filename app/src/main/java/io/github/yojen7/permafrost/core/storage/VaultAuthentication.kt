@@ -42,7 +42,7 @@ internal class VaultAuthentication(
         }
     }
 
-    /** Only an unlock has a reservation. It must be durable before the operation can finish. */
+    /** Only an unlock has a reservation. It must be in the file before the operation can finish. */
     suspend fun confirm(
         password: CharArray,
         salt: ByteArray,

@@ -43,7 +43,7 @@ duress passwords and the screens sit outside it, and hand it a wallet's key and 
   other vaults at unlock.
 - **Ten wrong passwords erase everything.** The count runs since the last main or duress unlock. A
   decoy unlock leaves it as it was, and a cancelled screen-lock prompt counts nothing. A guess is
-  counted, durably, before its key operation ends. A wipe deletes the StrongBox keys first, then
+  counted in the file before its key operation ends. A wipe deletes the StrongBox keys first, then
   the files. The app adds no timed lockout and has no switch for the wipe; the system's own
   screen-lock throttling still applies.
 - **Key loss is permanent.** The system destroys the keys when the screen lock is removed or reset
@@ -53,10 +53,18 @@ duress passwords and the screens sit outside it, and hand it a wallet's key and 
   clears.
 - **Backups:** the app opts out of Android's backup, its data-extraction rules exclude its files from
   cloud backup and device transfer, and the vault file sits in the no-backup directory.
-- **Not covered, by design:** the header's tag detects an edited wrong-password count, not an older
-  header put back with its tag. Someone who can write the app's private files (with root, say) could
-  reset the count that way. An older copy of the file also still opens with the password it had,
-  since Change password keeps the salt and the StrongBox key. The app adds no code against either.
+- **Not covered, by design:**
+  - The header's tag detects an edited wrong-password count, not an older header put back with its
+    tag. Someone who can write the app's private files (with root, say) could reset the count that
+    way.
+  - An older copy of the file still opens with the password it had, since Change password keeps the
+    salt and the StrongBox key.
+  - A write of the file counts once the new file has replaced the old one, even when storage didn't
+    confirm the replacement (the directory sync after it failed). A power cut before a later sync
+    can bring the old file back: that takes back a counted guess, or undoes a setup, an import or a
+    password change that reported success. Requiring the sync would fail every unlock on storage
+    where it always fails.
+  - The app adds no code against these.
 
 ## The duress password
 
