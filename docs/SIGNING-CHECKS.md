@@ -11,7 +11,8 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
   transaction and show it as a QR code." The message never says what the code held.
 - **Version 0 only.** A PSBT of another version is refused at the scan, with how to export version 0.
 - **No message signing.** A PSBT that carries a BIP-322 message is refused at the scan.
-- **Strict parsing:** a PSBT, or any value in it, with bytes left over is refused.
+- **Strict parsing:** a PSBT, or any value in it, with bytes left over is refused. Global xpubs that
+  don't parse are dropped and the PSBT is read without them, because signing never uses them.
 - **Bounded:** an animated code of more than 10,000 parts, a part over 4,096 bytes or a message over
   2 MiB is refused.
 
