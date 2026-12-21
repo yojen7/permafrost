@@ -142,7 +142,8 @@ class Vault(
             when {
                 store.wipePending() -> wipe()
                 sessions.current() != null || synchronized(fileLock) { store.exists() } -> true
-                else -> clearKey() && storageAttempt { appData.wipe() }.isSuccess
+                // A deleted key can't come back: a file lookup that fails keeps it, as cleanup not done
+                else -> synchronized(fileLock) { store.absent() } && clearKey() && storageAttempt { appData.wipe() }.isSuccess
             }
         }
         return if (clean) status() else Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)

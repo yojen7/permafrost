@@ -29,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -733,6 +734,23 @@ class VaultTest {
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
         assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
+    }
+
+    @Test
+    fun `recover keeps the key when a lookup of the vault file fails, and says cleanup isn't done`() {
+        t.key.create()
+        // A link to itself: every lookup of the file fails, so it is neither seen nor known absent
+        Files.createSymbolicLink(t.file.toPath(), t.file.toPath())
+        assertFalse(t.store.exists())
+        repeat(2) { assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), runBlocking { t.vault.recover() }) }
+        assertEquals(DeviceKey.State.PRESENT, t.key.state())
+        assertEquals(0, t.appWipes)
+
+        // Once the file is known to be absent, the key left over goes
+        Files.delete(t.file.toPath())
+        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
+        assertEquals(DeviceKey.State.ABSENT, t.key.state())
+        assertEquals(1, t.appWipes)
     }
 
     @Test
