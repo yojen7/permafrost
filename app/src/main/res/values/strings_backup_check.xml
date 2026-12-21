@@ -6,4 +6,5 @@
     <string name="backup_check_action">Check</string>
     <string name="backup_check_match">This matches the wallet\'s seed.</string>
     <string name="backup_check_mismatch">This doesn\'t match the wallet\'s seed. Check each word and its order.</string>
+    <string name="backup_check_unavailable">This couldn\'t be checked against the wallet\'s seed. Type the words again to try once more.</string>
 </resources>

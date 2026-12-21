@@ -470,7 +470,7 @@ class PaperBackupTest {
     }
 
     @Test
-    fun `unavailable shows no result, wipes entered words, and lets session end remove the screen`() {
+    fun `unavailable says the check couldn't be made, wipes entered words, and lets session end remove the screen`() {
         val vector = Bip39Vectors.english[1]
         val stored = WalletCreationManager.buildWallet(
             BitcoinService(), "Wallet A", vector.entropy.copyOf(),
@@ -489,10 +489,10 @@ class PaperBackupTest {
         vector.words.forEach(screen.model.seed::add)
         val taken = screen.model.seed.words.toList()
 
-        // Session ends before stack.endSession() runs; Check sees unavailable, wipes, shows no result
+        // Session ends before stack.endSession() runs; Check sees unavailable, wipes, and says so
         sessions.close()
         screen.model.check()
-        assertNull(screen.model.result)
+        assertEquals(PaperBackupResult.UNAVAILABLE, screen.model.result)
         assertTrue(taken.all { it.zeroed() })
         assertTrue(screen.model.seed.words.isEmpty())
         assertTrue(screen.model.seed.typed.zeroed())
@@ -510,7 +510,7 @@ class PaperBackupTest {
         vector.words.forEach(check.seed::add)
         val enteredTaken = check.seed.words.toList()
         check.check()
-        assertNull(check.result)
+        assertEquals(PaperBackupResult.UNAVAILABLE, check.result)
         assertNotNull(entered)
         assertTrue(entered!!.zeroed())
         assertTrue(enteredTaken.all { it.zeroed() })

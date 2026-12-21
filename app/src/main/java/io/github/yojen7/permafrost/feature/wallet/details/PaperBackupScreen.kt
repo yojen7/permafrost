@@ -51,16 +51,11 @@ internal class PaperBackupCheck(
     fun check() {
         if (!valid) return
         val entered = seed.entropy() ?: return
-        val outcome = try {
+        result = try {
             matchesStored(entered)
         } finally {
             entered.fill(0)
             seed.wipe()
-        }
-        result = when (outcome) {
-            PaperBackupResult.MATCH -> PaperBackupResult.MATCH
-            PaperBackupResult.MISMATCH -> PaperBackupResult.MISMATCH
-            PaperBackupResult.UNAVAILABLE -> null
         }
         show()
     }
@@ -87,8 +82,7 @@ class PaperBackupScreen(
         var shownResult: PaperBackupResult? = null
         model.attach {
             onRender()
-            val visible = model.result == PaperBackupResult.MATCH || model.result == PaperBackupResult.MISMATCH
-            if (!visible) {
+            if (model.result == null) {
                 reveal.cancel()
             } else if (shownResult != model.result) {
                 reveal.schedule()
@@ -135,10 +129,10 @@ class PaperBackupScreen(
             when (model.result) {
                 PaperBackupResult.MATCH -> result.setText(R.string.backup_check_match)
                 PaperBackupResult.MISMATCH -> result.setText(R.string.backup_check_mismatch)
-                PaperBackupResult.UNAVAILABLE, null -> result.text = ""
+                PaperBackupResult.UNAVAILABLE -> result.setText(R.string.backup_check_unavailable)
+                null -> result.text = ""
             }
-            val visible = model.result == PaperBackupResult.MATCH || model.result == PaperBackupResult.MISMATCH
-            result.visibility = if (visible) View.VISIBLE else View.GONE
+            result.visibility = if (model.result != null) View.VISIBLE else View.GONE
         }
         return page
     }
