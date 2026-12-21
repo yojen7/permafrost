@@ -21,10 +21,9 @@
         android:name="android.hardware.strongbox_keystore"
         android:required="true" />
 
-    <!-- SECURITY: This app is designed to be completely offline.
-         DO NOT add INTERNET or ACCESS_NETWORK_STATE permissions.
-         The networkSecurityConfig below provides additional protection by
-         refusing to trust any network connections even if permissions were added. -->
+    <!-- SECURITY: offline by design. Add no INTERNET or ACCESS_NETWORK_STATE permission: their
+         absence is what keeps the app off the network. The networkSecurityConfig below only stops
+         the platform's HTTP and TLS stacks, not a socket opened directly. -->
 
     <!-- intentMatchingFlags: an intent that names the activity must still match its filter, and
          one with no action matches nothing: only the launcher's intent starts the app. -->
