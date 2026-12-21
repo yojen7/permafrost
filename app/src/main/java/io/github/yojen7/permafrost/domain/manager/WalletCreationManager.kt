@@ -60,12 +60,12 @@ class WalletCreationManager(
                     return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
                 }
                 fun stillCurrent() = session.isOpen && sessions.current() === session
-                if (!stillCurrent()) return@withContext WalletCreationResult.Error(WalletCreationError.NOT_AUTHENTICATED)
+                if (!stillCurrent()) return@withContext WalletCreationResult.Error(WalletCreationError.LOCKED_AFTER_SAVE)
                 walletList.add(stored.metadata)
                 // Close listeners can run between the save and this publication.
                 if (!stillCurrent()) {
                     walletList.remove(stored.metadata.id)
-                    return@withContext WalletCreationResult.Error(WalletCreationError.NOT_AUTHENTICATED)
+                    return@withContext WalletCreationResult.Error(WalletCreationError.LOCKED_AFTER_SAVE)
                 }
                 WalletCreationResult.Success(stored.metadata)
             }

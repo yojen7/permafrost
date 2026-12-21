@@ -13,6 +13,7 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.storage.MAIN
 import io.github.yojen7.permafrost.storage.TestVault
 import io.github.yojen7.permafrost.storage.setUp
+import io.github.yojen7.permafrost.storage.unlock
 import io.github.yojen7.permafrost.storage.wallet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -97,8 +98,12 @@ class WalletCreationSessionTest {
                 "test", ByteArray(16), DerivationPaths.forNetwork(false), CharArray(0), 0
             )
         }
-        assertEquals(WalletCreationResult.Error(WalletCreationError.NOT_AUTHENTICATED), result)
+        assertEquals(WalletCreationResult.Error(WalletCreationError.LOCKED_AFTER_SAVE), result)
         assertTrue(list.current.isEmpty())
+        // Saved all the same, as the error says: the next unlock finds it
+        vault.sessions.close()
+        val reopened = runBlocking { vault.vault.unlock(MAIN, vault.sessions.generation()) } as Vault.UnlockResult.Opened
+        assertTrue(reopened.session.hasWallet())
     }
 
     @Test
@@ -134,7 +139,7 @@ class WalletCreationSessionTest {
             val result = runBlocking {
                 creator.createWallet("test", ByteArray(16), DerivationPaths.forNetwork(false), CharArray(0), 0)
             }
-            assertEquals(WalletCreationResult.Error(WalletCreationError.NOT_AUTHENTICATED), result)
+            assertEquals(WalletCreationResult.Error(WalletCreationError.LOCKED_AFTER_SAVE), result)
             assertEquals(if (replace) listOf(other) else emptyList(), list.current)
             vault.sessions.close()
         }

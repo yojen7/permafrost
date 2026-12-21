@@ -7,6 +7,8 @@ sealed class WalletCreationResult {
 
 enum class WalletCreationError(val message: String) {
     NOT_AUTHENTICATED("Permafrost locked before the wallet was saved. Unlock it and import again."),
+    /** Saved in the vault, then the lock came before it was listed: a second import is refused. */
+    LOCKED_AFTER_SAVE("Permafrost locked just after the wallet was saved. Unlock it to use the wallet."),
     INVALID_MNEMONIC("These words don't form a valid seed. Check each word."),
     WALLET_CREATION_FAILED("The wallet couldn't be made from these words. Check them and import again."),
     STORAGE_FAILED("The wallet couldn't be saved. Nothing was stored: import again."),
