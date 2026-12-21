@@ -217,8 +217,8 @@ exists and where, without the secrets.
   with the same passphrase, network and every account number you used. Check one address of each
   funded account.
 - **The paper is lost.** Treat the seed as exposed. While this phone can still sign: make a new
-  seed, set it up on a second signer, and send everything to the new wallet from this phone. Then
-  delete the old wallet.
+  seed, set it up on a second signer, and send everything to the new wallet from this phone. Delete
+  the old wallet only once those transactions have confirmed and every account you used is empty.
 - **The phone is taken.** A thief needs your app password, and your screen lock for every guess,
   and the tenth wrong password erases everything. If both may be known, move the coins to a new
   seed.
