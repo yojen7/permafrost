@@ -9,18 +9,20 @@ import org.junit.Test
 
 /**
  * "Start over" on the lost-key screen erases the vault, so it asks first, in plain words: it
- * erases, and only the paper seed brings the wallet back. The lost-key screen is the same whatever
- * vaults existed, and so is the question. (The dialog itself is checked on the emulator.)
+ * erases all wallet data, and only the paper seed, with its passphrase, brings the wallet back. The
+ * lost-key screen is the same whatever vaults existed, and so is the question. (The dialog itself
+ * is checked on the emulator.)
  */
 class StartOverConfirmTest {
 
     private val text = (ResStrings["start_over_title"] + " " + ResStrings["start_over_text"]).lowercase()
 
     @Test
-    fun `the question says it erases, and that only the paper seed restores`() {
+    fun `the question says it erases all wallet data, and that only the paper seed and any passphrase restore`() {
         assertTrue(text, "erase" in text)
+        assertTrue(text, "all wallet data" in text)
         assertTrue(text, "for good" in text)
-        assertTrue(text, "only from your paper seed" in text)
+        assertTrue(text, "only from your paper seed, and its passphrase if you used one" in text)
     }
 
     @Test

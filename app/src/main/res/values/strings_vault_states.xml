@@ -17,5 +17,5 @@
     <string name="cannot_read_vault_title">The stored wallet can\'t be read</string>
     <string name="erase_vault_failed">Couldn\'t erase the stored wallet. Try again.</string>
     <string name="start_over_title">Erase the stored wallet?</string>
-    <string name="start_over_text">Start over erases the stored wallet from this device for good. It can then be restored only from your paper seed.</string>
+    <string name="start_over_text">Start over erases all wallet data on this device for good. Your wallet can then be restored only from your paper seed, and its passphrase if you used one.</string>
 </resources>
