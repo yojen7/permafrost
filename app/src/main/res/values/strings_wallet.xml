@@ -8,7 +8,6 @@
     <string name="wallet_type_testnet">Native SegWit (tb1q…)</string>
     <string name="wallet_path">Path</string>
     <string name="wallet_fingerprint">Fingerprint</string>
-    <string name="wallet_fingerprint_mismatch">This doesn\'t match the fingerprint saved at import. Lock Permafrost and open the wallet again.</string>
     <string name="wallet_sign">Sign a transaction</string>
     <string name="wallet_addresses">Addresses</string>
     <string name="wallet_export">Export to Sparrow</string>

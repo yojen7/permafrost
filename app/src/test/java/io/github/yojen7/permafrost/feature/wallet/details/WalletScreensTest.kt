@@ -1,22 +1,30 @@
 package io.github.yojen7.permafrost.feature.wallet.details
 
+import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.Sessions
+import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
+import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
+import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
+import io.github.yojen7.permafrost.storage.FakeSession
+import io.github.yojen7.permafrost.testdata.TestEntropy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * The wallet screens on the stack (Wallet details and the five it opens), and what they decide
- * themselves: where the address list ends, which account can be removed, which account number can
- * be added. What they draw is checked on the emulator.
+ * themselves: the fingerprint shown, where the address list ends, which account can be removed,
+ * which account number can be added. What they draw is checked on the emulator.
  */
 class WalletScreensTest {
 
@@ -43,6 +51,26 @@ class WalletScreensTest {
             screens().keys
         )
         for (route in screens().keys) assertFalse("$route", route.opensSession)
+    }
+
+    // ==================== Wallet details: the fingerprint ====================
+
+    @Test
+    fun `the fingerprint shown is the stored one, as a record whose seed gives another never opens`() {
+        val stored = WalletCreationManager.buildWallet(
+            BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
+            DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
+        )!!
+        for (fingerprint in listOf(stored.metadata.masterFingerprint, "00000000")) {
+            val sessions = Sessions()
+            val wallet = Wallet(sessions)
+            val record = StoredWallet(stored.entropy.copyOf(), stored.metadata.copy(masterFingerprint = fingerprint))
+            assertTrue(sessions.open(FakeSession(record), sessions.generation()))
+            val opened = runBlocking { wallet.openWallet(record.metadata.id) }
+            assertEquals(fingerprint, fingerprint == stored.metadata.masterFingerprint, opened)
+            if (opened) assertEquals(fingerprint, wallet.getMasterFingerprint())
+            else assertNull(wallet.getActiveWalletState())
+        }
     }
 
     // ==================== Addresses: where the list ends ====================

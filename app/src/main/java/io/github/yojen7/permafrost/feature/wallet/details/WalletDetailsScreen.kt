@@ -39,7 +39,6 @@ class WalletDetailsScreen(
     private lateinit var type: TextView
     private lateinit var path: TextView
     private lateinit var fingerprint: TextView
-    private lateinit var mismatch: TextView
     private lateinit var account: TextView
 
     override fun createView(context: Context): View {
@@ -55,12 +54,7 @@ class WalletDetailsScreen(
         val facts = Card(context)
         type = facts.fact(R.string.wallet_address_type, R.style.TextAppearance_Permafrost_Small).findViewById(R.id.row_value)
         path = facts.fact(R.string.wallet_path, R.style.TextAppearance_Permafrost_Mono).findViewById(R.id.row_value)
-        val fingerprintRow = facts.fact(R.string.wallet_fingerprint, R.style.TextAppearance_Permafrost_MonoStrong)
-        fingerprint = fingerprintRow.findViewById(R.id.row_value)
-        mismatch = fingerprintRow.findViewById<TextView>(R.id.row_subtitle).apply {
-            setText(R.string.wallet_fingerprint_mismatch)
-            setTextColor(context.getColor(R.color.danger))
-        }
+        fingerprint = facts.fact(R.string.wallet_fingerprint, R.style.TextAppearance_Permafrost_MonoStrong).findViewById(R.id.row_value)
 
         val rows = Card(context)
         rows.addRow(context.getString(R.string.wallet_addresses)) { onOpen(WalletRow.ADDRESSES) }
@@ -91,13 +85,8 @@ class WalletDetailsScreen(
         path.text = wallet.getActiveDerivationPath().orEmpty()
         account.text = context.getString(R.string.accounts_account, wallet.getActiveAccountNumber())
 
-        // The fingerprint of the keys in memory, red when the stored wallet's is another
-        val shown = wallet.getMasterFingerprint()
-        val stored = wallet.wallets.value.find { it.id == wallet.getActiveWalletId() }?.masterFingerprint
-        val differs = shown != null && stored != null && shown != stored
-        fingerprint.text = shown?.uppercase()
-        fingerprint.setTextColor(context.getColor(if (differs) R.color.danger else R.color.text_primary))
-        mismatch.visibility = if (differs) View.VISIBLE else View.GONE
+        // A wallet whose seed gives another fingerprint than the stored one never loads
+        fingerprint.text = wallet.getMasterFingerprint()?.uppercase()
     }
 
     private fun rename(context: Context) {
