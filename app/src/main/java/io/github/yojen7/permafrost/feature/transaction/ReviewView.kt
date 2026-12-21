@@ -212,8 +212,8 @@ class ReviewView(
     }
 
     /**
-     * Adds a row: [label] and at the end [value], with [underValue] under it. An [address] row is
-     * in monospace, and [dimmed] for an address of this wallet. Under the label come [detail] (an
+     * Adds a row: [label], then [value] on its own line, with [underValue] under it. An [address]
+     * row is in monospace, and [dimmed] for an address of this wallet. Under them come [detail] (an
      * outpoint), [badge], the [notes] in red and [hint].
      */
     private fun Card.row(
