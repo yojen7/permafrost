@@ -144,6 +144,36 @@ class ScanPSBTViewModelTest {
     }
 
     @Test
+    fun aSignatureThatDidntVerifyKeepsSignOffForThatReview() {
+        val unverified = SigningRefusal.of(listOf(InputSigningRefusal.SignatureNotVerified(0)))
+        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), signBlockedReason = null)
+        val viewModel = viewModel(review) { _, _ -> Signed.Refused(unverified) }
+
+        viewModel.sign()
+        loop.runUntil { !scope.value.job.hasChildren }
+
+        val shown = viewModel.uiState.value.stage as Stage.Reviewing
+        assertEquals(unverified.reviewMessage, shown.signBlockedReason)
+        assertFalse(shown.isSigning)
+        // Sign does nothing from here on
+        val again = viewModel(shown, signNot)
+        again.sign()
+        loop.runUntil { !scope.value.job.hasChildren }
+        assertEquals(shown, again.uiState.value.stage)
+    }
+
+    @Test
+    fun anotherRefusalAtSigningLeavesSignOn() {
+        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), signBlockedReason = null)
+        val viewModel = viewModel(review) { _, _ -> Signed.Refused(SigningRefusal(WALLET_CHECK_FAILED)) }
+
+        viewModel.sign()
+        loop.runUntil { !scope.value.job.hasChildren }
+
+        assertEquals(review.copy(error = WALLET_CHECK_FAILED), viewModel.uiState.value.stage)
+    }
+
+    @Test
     fun missingPreviousTransactionsPointToSparrowsJadeImport() {
         // The signing gate's refusal, as the review shows it: with Sign disabled, and after Sign
         val missing = SigningRefusal.of(listOf(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.MissingPreviousTransaction(1)))

@@ -191,7 +191,12 @@ class ScanPSBTViewModel internal constructor(
         val state = _uiState.value
         return when (signing) {
             null -> review.copy(error = "Signing stopped before it finished, and no signed transaction was released. Tap Sign to try again.")
-            is Signed.Refused -> review.copy(error = signing.refusal.reviewMessage)
+            // A signature that didn't verify is a fault of this device: no second try on this review
+            is Signed.Refused -> if (signing.refusal.inputs.any { it is InputSigningRefusal.SignatureNotVerified }) {
+                review.copy(signBlockedReason = signing.refusal.reviewMessage)
+            } else {
+                review.copy(error = signing.refusal.reviewMessage)
+            }
             is Signed.Ok -> {
                 val shown = inBackground {
                     drawQr(signing.psbt, state.density)
