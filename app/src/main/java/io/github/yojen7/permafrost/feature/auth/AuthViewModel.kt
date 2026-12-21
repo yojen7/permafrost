@@ -263,6 +263,10 @@ class AuthViewModel internal constructor(
                     ""
                 }
                 UnlockResult.LockedOut -> "Too many wrong screen lock attempts. Wait until the screen lock lets you try again."
+                // No "try again": the next unlock wipes before any password is checked
+                UnlockResult.NextUnlockWipes -> "The password is right, but Permafrost couldn't reset the count of wrong " +
+                    "passwords, so the next unlock erases everything Permafrost stores. Restore your wallet from your " +
+                    "paper seed, and its passphrase if you used one."
                 UnlockResult.Failed -> {
                     val status = withContext(Dispatch.background) { vault.recover() }
                     if (status is Vault.Status.Unsupported) {

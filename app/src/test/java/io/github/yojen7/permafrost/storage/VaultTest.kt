@@ -296,6 +296,44 @@ class VaultTest {
     }
 
     @Test
+    fun `a right password at the last allowed guess whose count can't be written says the next unlock wipes`() {
+        for (password in listOf(MAIN, DECOY)) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+            var blocker: File? = null
+            t.key.onFinish = { blocker = blockWrites() }
+            assertEquals(password, UnlockResult.NextUnlockWipes, unlock(password))
+            assertNull(t.sessions.current())
+            assertEquals(password, Vault.MAX_FAILURES, t.failures())
+            t.key.onFinish = null
+            blocker!!.deleteRecursively()
+            assertEquals(password, UnlockResult.Wiped, unlock(password))
+        }
+    }
+
+    @Test
+    fun `a count write that fails once is tried again while the password is known right`() {
+        for (password in listOf(MAIN, DECOY)) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+            // The first read of the file after the key operation fails, so its write is never made
+            var failNext = false
+            t.key.onFinish = { failNext = true }
+            t.key.onCounterTag = {
+                if (failNext) {
+                    failNext = false
+                    throw java.io.IOException("not answering (test)")
+                }
+            }
+            assertTrue(password, unlock(password) is UnlockResult.Opened)
+            lock()
+            assertEquals(password, if (password == MAIN) 0 else Vault.MAX_FAILURES - 1, t.failures())
+        }
+    }
+
+    @Test
     fun `a finish that fails, and whose put-back fails too, leaves the guess counted`() {
         threeVaults()
         var blocker: File? = null

@@ -225,6 +225,23 @@ class AuthViewModelTest {
         assertFalse(t.file.exists())
     }
 
+    @Test
+    fun `a right password whose count can't be reset at the last allowed guess says the next unlock erases`() {
+        vault()
+        repeat(9) { i -> model { it.unlockWithPassword("$WRONG-$i".toCharArray()) } }
+        // After the guess is counted, every write of the file fails
+        t.key.onFinish = { java.io.File(t.dir, "vault.new").also { it.mkdir(); java.io.File(it, "block").writeText("") } }
+
+        val m = model { it.unlockWithPassword(MAIN.toCharArray()) }
+
+        val error = m.unlockState.value.errorMessage
+        assertTrue(error, "the next unlock erases everything" in error)
+        assertFalse(error, "try again" in error.lowercase())
+        assertFalse(m.unlockState.value.isAuthenticating)
+        assertEquals(emptyList<AuthEvent>(), events)
+        assertEquals(null, t.sessions.current())
+    }
+
     // ---- a launch queued inside a running step, and a cancelled unlock or setup ----
 
     @Test

@@ -60,6 +60,9 @@ class Vault(
         /** Wrong app passwords since the last main or duress unlock at which everything is wiped. */
         const val MAX_FAILURES = 10
 
+        /** How often the count is written after a password that opened a slot, before giving up. */
+        private const val COUNT_WRITES = 3
+
         const val PASSWORD_CHARACTERS = "Use only printable ASCII for the password (letters A to Z and a to z, digits, punctuation and spaces)."
         const val PASSWORD_UNAVAILABLE = "This password can't be used. Choose another."
 
@@ -107,6 +110,11 @@ class Vault(
         data object KeyLost : UnlockResult
         /** The device key or the file could not be used, for now: nothing counted; try again. */
         data object Failed : UnlockResult
+        /**
+         * The password opened a slot, but its count couldn't be written and stays at the last
+         * allowed guess: nothing opened, and the next unlock wipes.
+         */
+        data object NextUnlockWipes : UnlockResult
     }
 
     val sessions = Sessions()
@@ -333,13 +341,17 @@ class Vault(
                 ?: return if (file.failures >= MAX_FAILURES) wipeResult() else UnlockResult.Wrong
             val role = roles[slot]!!
             // Duress requires durable sibling destruction. A visible rename suffices for main and decoy counts.
-            // A concurrent lock blocks opening but leaves the write in place.
-            val written = when (role) {
-                Role.DURESS -> destroySiblings(file, slot)
-                Role.DECOY -> updateFailures(file, before) != null
-                Role.MAIN -> updateFailures(file, 0) != null
+            // A concurrent lock blocks opening but leaves the write in place. A failed write is tried
+            // again while the password is known to be right: a count left at the last allowed guess
+            // wipes at the next unlock, before any password is checked.
+            val written = (1..COUNT_WRITES).any {
+                when (role) {
+                    Role.DURESS -> destroySiblings(file, slot)
+                    Role.DECOY -> updateFailures(file, before) != null
+                    Role.MAIN -> updateFailures(file, 0) != null
+                }
             }
-            if (!written) return UnlockResult.Failed
+            if (!written) return if (file.failures >= MAX_FAILURES) UnlockResult.NextUnlockWipes else UnlockResult.Failed
             return openSession(slot, role, slotKey, checkTag, bodies[slot]!!, file, generation).also { handedOver = true }
         } finally {
             bodies.forEach { it?.fill(0) }
