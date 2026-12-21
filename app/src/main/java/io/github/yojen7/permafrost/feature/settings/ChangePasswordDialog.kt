@@ -64,8 +64,8 @@ internal fun newPasswordError(new: CharArray, again: CharArray): ChangePasswordE
 
 /** What is wrong with any of the three typed passwords, checked before anything is asked of the vault. */
 internal fun changePasswordInputError(old: CharArray, new: CharArray, again: CharArray): ChangePasswordError? =
-    if (!KeyDerivation.isEncodable(old)) {
-        ChangePasswordError(Vault.PASSWORD_UNENCODABLE, setOf(PasswordField.CURRENT))
+    if (!KeyDerivation.printable(old)) {
+        ChangePasswordError(Vault.PASSWORD_CHARACTERS, setOf(PasswordField.CURRENT))
     } else {
         newPasswordError(new, again)
     }

@@ -65,9 +65,6 @@ class Vault(
 
         const val PASSWORD_CHARACTERS = "Use only printable ASCII for the password (letters A to Z and a to z, digits, punctuation and spaces)."
         const val PASSWORD_UNAVAILABLE = "This password can't be used. Choose another."
-
-        /** Shown for an unpaired surrogate or NUL before touching the vault. */
-        const val PASSWORD_UNENCODABLE = "This password has a character Permafrost can't use. Remove it and type the password again."
     }
 
     sealed interface Status {
@@ -274,7 +271,8 @@ class Vault(
     }
 
     private suspend fun unlockLocked(password: CharArray, generation: Long): UnlockResult = gate.withLock {
-        if (!KeyDerivation.isEncodable(password)) return UnlockResult.Failed
+        // No vault has another password: such a guess would be counted, and could never open one
+        if (!KeyDerivation.printable(password)) return UnlockResult.Failed
         if (store.wipePending()) return wipeResult()
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
         // Transient read errors must neither count a guess nor route to key loss.
@@ -508,7 +506,7 @@ class Vault(
 
         override fun checkPassword(password: CharArray): Boolean {
             try {
-                if (!KeyDerivation.isEncodable(password)) return false
+                if (!KeyDerivation.printable(password)) return false
                 val tag = synchronized(fileLock) { if (!open) return false else secret("password tag copy", checkTag.copyOf()) }
                 val pre = try {
                     secret("password pre", pbkdf2(password, salt, iterations))

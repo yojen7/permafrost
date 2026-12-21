@@ -353,20 +353,22 @@ class AuthViewModelTest {
         assertFalse(t.sessions.isActive.value)
     }
 
-    // ---- review G-L1 (pre-check unpaired surrogates before touching the vault) ----------------
+    // ---- a password no vault can have is refused before the vault ----------------------------
 
     @Test
-    fun `unlock refuses an unpaired surrogate with a clear sentence, counts no failure, and zeroes the copy`() {
+    fun `unlock refuses a password that isn't printable ASCII with the password rule, counts no failure, and zeroes the copy`() {
         vault()
         t.resetCounts()
         val promptsBefore = t.prompt.shown
-        val bad = "bad-\uD83D-pass".toCharArray()
+        for (text in listOf("bad-\uD83D-pass", "p\u00e4ssw\u00f6rd-1", "it\u2019s-my-pass")) {
+            val bad = text.toCharArray()
 
-        val m = model { it.unlockWithPassword(bad) }
+            val m = model { it.unlockWithPassword(bad) }
 
-        assertTrue(bad.zeroed())
-        assertEquals(Vault.PASSWORD_UNENCODABLE, m.unlockState.value.errorMessage)
-        assertFalse(m.unlockState.value.isAuthenticating)
+            assertTrue(text, bad.zeroed())
+            assertEquals(text, Vault.PASSWORD_CHARACTERS, m.unlockState.value.errorMessage)
+            assertFalse(m.unlockState.value.isAuthenticating)
+        }
         assertEquals("no failure counted", 0, t.failures())
         assertEquals("no screen lock prompt shown", promptsBefore, t.prompt.shown)
         assertEquals("PBKDF2 never started", 0, t.pbkdf2Calls.get())

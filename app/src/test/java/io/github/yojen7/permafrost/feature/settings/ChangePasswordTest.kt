@@ -94,7 +94,7 @@ class ChangePasswordTest {
         val dialog = java.io.File("src/main/java/io/github/yojen7/permafrost/feature/settings/ChangePasswordDialog.kt")
         assertTrue(dialog.readText().contains("setMessage(context.getString(R.string.password_reuse_warning))"))
         val texts = results.mapNotNull(::changePasswordMessage) +
-            warning + Vault.PASSWORD_CHARACTERS + Vault.PASSWORD_UNENCODABLE +
+            warning + Vault.PASSWORD_CHARACTERS +
             newPasswordError(chars("short"), chars("short"))!!.message +
             newPasswordError(chars("test-pass-2"), chars("test-pass-3"))!!.message
         for (text in texts) for (word in listOf("decoy", "duress", "main", "wipe")) {
@@ -103,12 +103,12 @@ class ChangePasswordTest {
     }
 
     @Test
-    fun `only new passwords must be printable ASCII, naming the offending fields`() {
+    fun `every password must be printable ASCII, naming the offending fields`() {
         val ok = "test-pass-2"
         val bad = "bad-\uD83D-pass"
 
         val badOld = changePasswordInputError(chars(bad), chars(ok), chars(ok))!!
-        assertEquals(Vault.PASSWORD_UNENCODABLE, badOld.message)
+        assertEquals(Vault.PASSWORD_CHARACTERS, badOld.message)
         assertEquals(setOf(PasswordField.CURRENT), badOld.about)
 
         val badNew = changePasswordInputError(chars(ok), chars(bad), chars(ok))!!
@@ -124,7 +124,7 @@ class ChangePasswordTest {
         assertEquals(setOf(PasswordField.NEW, PasswordField.AGAIN), badBoth.about)
 
         val emoji = "valid-\uD83D\uDD11-pass"
-        assertNull(changePasswordInputError(chars(emoji), chars(ok), chars(ok)))
+        assertEquals(setOf(PasswordField.CURRENT), changePasswordInputError(chars(emoji), chars(ok), chars(ok))!!.about)
         assertEquals(Vault.PASSWORD_CHARACTERS, newPasswordError(chars(emoji), chars(emoji))!!.message)
         val printable = (' '..'~').joinToString("")
         assertNull(newPasswordError(chars(printable), chars(printable)))

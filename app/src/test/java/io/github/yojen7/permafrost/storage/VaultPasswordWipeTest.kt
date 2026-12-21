@@ -224,23 +224,30 @@ class VaultPasswordWipeTest {
     }
 
     @Test
-    fun `a password with an unpaired UTF-16 surrogate is refused and zeroed on every vault path`() {
+    fun `a password that isn't printable ASCII is refused and zeroed on every vault path, and unlock counts nothing`() {
         val badSetup = pw("bad-\uD83D-pass")
         assertEquals(SetupResult.Failed, runBlocking { t.vault.setUp(badSetup, null, null, t.sessions.generation()) })
         assertTrue(badSetup.zeroed())
         assertFalse(t.file.exists())
 
         ready()
-        val badUnlock = pw("bad-\uD83D-pass")
-        assertEquals(UnlockResult.Failed, unlockWith(badUnlock))
-        assertTrue(badUnlock.zeroed())
-        assertEquals("refused malformed password does not count as a wrong guess", 0, t.failures())
+        val prompts = t.prompt.shown
+        // An unpaired surrogate, an accented letter, a typographic apostrophe: no vault has one
+        for (bad in listOf("bad-\uD83D-pass", "p\u00e4ssw\u00f6rd-1", "it\u2019s-my-pass")) {
+            val badUnlock = pw(bad)
+            assertEquals(bad, UnlockResult.Failed, unlockWith(badUnlock))
+            assertTrue(badUnlock.zeroed())
+        }
+        assertEquals("no screen lock prompt", prompts, t.prompt.shown)
+        assertEquals("a password no vault can have is no counted guess", 0, t.failures())
 
         assertTrue(unlockWith(pw(MAIN)) is UnlockResult.Opened)
         val session = t.sessions.current()!!
-        val badCheck = pw("bad-\uDD11-pass")
-        assertFalse(session.checkPassword(badCheck))
-        assertTrue(badCheck.zeroed())
+        for (bad in listOf("bad-\uDD11-pass", "p\u00e4ssw\u00f6rd-1")) {
+            val badCheck = pw(bad)
+            assertFalse(bad, session.checkPassword(badCheck))
+            assertTrue(badCheck.zeroed())
+        }
 
         val okOld = pw(MAIN)
         val badNew = pw("new-\uD83D-pass")

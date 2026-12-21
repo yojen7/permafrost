@@ -65,9 +65,9 @@ class PasswordConfirmDialog(
         if (body.busy || password.length() == 0) return
         val typed = password.chars()
         password.wipe()
-        if (!KeyDerivation.isEncodable(typed)) {
+        if (!KeyDerivation.printable(typed)) {
             typed.fill('\u0000')
-            body.error = Vault.PASSWORD_UNENCODABLE
+            body.error = Vault.PASSWORD_CHARACTERS
             body.focus()
             return
         }

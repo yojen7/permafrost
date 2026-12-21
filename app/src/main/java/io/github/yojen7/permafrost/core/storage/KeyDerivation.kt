@@ -39,27 +39,12 @@ object KeyDerivation {
     internal fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-256", key, data, 64)
 
     /**
-     * Valid UTF-16 without NUL. A trailing zero byte can be indistinguishable from HMAC padding.
+     * The one password rule, at setup, unlock and every check: printable ASCII. It has no NUL, which
+     * as a trailing byte can be indistinguishable from HMAC padding.
      */
     fun printable(chars: CharSequence) = chars.all { it in ' '..'~' }
 
     fun printable(chars: CharArray) = printable(java.nio.CharBuffer.wrap(chars))
-
-    fun isEncodable(chars: CharArray): Boolean = isEncodable(java.nio.CharBuffer.wrap(chars))
-
-    fun isEncodable(chars: CharSequence): Boolean {
-        var i = 0
-        while (i < chars.length) {
-            val c = chars[i]
-            if (c == '\u0000') return false
-            if (c.isSurrogate()) {
-                if (!c.isHighSurrogate() || i + 1 >= chars.length || !chars[i + 1].isLowSurrogate()) return false
-                i++
-            }
-            i++
-        }
-        return true
-    }
 
     /**
      * [chars] as UTF-8, in a new array the caller zeroes; no String is made. Refuses malformed

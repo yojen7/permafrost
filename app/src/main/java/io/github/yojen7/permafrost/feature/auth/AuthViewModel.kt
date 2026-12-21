@@ -194,9 +194,10 @@ class AuthViewModel internal constructor(
             _unlockState.update { it.copy(errorMessage = "Type your password first.") }
             return
         }
-        if (!KeyDerivation.isEncodable(typed)) {
+        // Before the prompt and the count: no vault has such a password
+        if (!KeyDerivation.printable(typed)) {
             typed.fill('\u0000')
-            _unlockState.update { it.copy(errorMessage = Vault.PASSWORD_UNENCODABLE) }
+            _unlockState.update { it.copy(errorMessage = Vault.PASSWORD_CHARACTERS) }
             return
         }
         unlock(typed)
