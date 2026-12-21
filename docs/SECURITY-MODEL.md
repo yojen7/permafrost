@@ -121,14 +121,13 @@ duress passwords and the screens sit outside it, and hand it a wallet's key and 
 
 - **Leaving the app locks it:** anything that pauses it, such as Home, the app switcher, the screen
   turning off or a permission dialog. The screen-lock prompt doesn't pause it. The session ends, the
-  keys are wiped, and every screen that needed the session closes. On a pause the app also tries to
-  clear the whole clipboard, another app's content included. The Lock button locks too, without
-  clearing the clipboard.
+  keys are wiped, and every screen that needed the session closes. The Lock button locks too.
 - **Keep screen on:** while unlocked, the screen stays on until 1 to 60 minutes pass without a touch
   (10 by default), so a signing isn't cut off.
 - **No screenshots:** `FLAG_SECURE` on the window and every dialog, so no screenshot, screen
   recording or app-switcher picture. Other apps' overlay windows are hidden.
-- **The clipboard:** the app never copies anything to it.
+- **The clipboard:** the app never copies anything to it, and never clears it. A secret copied in
+  another app stays on the clipboard.
 
 ## The manifest
 

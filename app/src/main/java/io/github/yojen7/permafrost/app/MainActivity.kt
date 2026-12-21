@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.app
 
 import android.app.Activity
-import android.content.ClipboardManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -253,12 +252,6 @@ class MainActivity : Activity() {
         super.onPause()
         // A credential prompt still showing is cancelled: leaving the app ends an unlock
         SystemCredentialPrompt.detach(this)
-        // Every pause attempts to clear the entire clipboard, including content from another app.
-        // This drops pasted secrets. A session lock by itself does not trigger this cleanup.
-        try {
-            (getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager)?.clearPrimaryClip()
-        } catch (e: Exception) {
-        }
         // Lock the app and wipe all sensitive keys from memory when backgrounded
         // User will need to re-authenticate when returning to the app
         Wallet.getInstance(applicationContext).lock()
