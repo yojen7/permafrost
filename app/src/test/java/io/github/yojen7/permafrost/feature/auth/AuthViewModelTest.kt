@@ -226,6 +226,22 @@ class AuthViewModelTest {
     }
 
     @Test
+    fun `a wipe that unlock couldn't finish and recovery did goes where the status says, blaming no chip`() {
+        vault()
+        repeat(9) { i -> model { it.unlockWithPassword("$WRONG-$i".toCharArray()) } }
+        // The tenth wrong password's wipe fails at the app's data; the recovery after it finishes
+        t.failAppWipe = true
+        var deletes = 0
+        t.key.onDelete = { if (++deletes == 2) t.failAppWipe = false }
+
+        val m = model { it.unlockWithPassword("$WRONG-9".toCharArray()) }
+
+        assertEquals(listOf<AuthEvent>(AuthEvent.Reroute), events)
+        assertEquals("", m.unlockState.value.errorMessage)
+        assertEquals(Vault.Status.Fresh, t.vault.status())
+    }
+
+    @Test
     fun `a right password whose count can't be reset at the last allowed guess says the next unlock erases`() {
         vault()
         repeat(9) { i -> model { it.unlockWithPassword("$WRONG-$i".toCharArray()) } }
