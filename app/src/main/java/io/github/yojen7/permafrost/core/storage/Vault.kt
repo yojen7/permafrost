@@ -13,7 +13,8 @@ fun interface AppData {
     fun wipe()
 }
 
-enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGED_VAULT, CLEANUP_FAILED }
+/** [VAULT_UNCHECKED]: at startup, a lookup of the vault file failed; nothing was erased. */
+enum class UnsupportedReason { NO_STRONGBOX, NO_SCREEN_LOCK, KEY_REFUSED, DAMAGED_VAULT, CLEANUP_FAILED, VAULT_UNCHECKED }
 
 /**
  * The app's one vault file and the one device key behind it, process-wide (it owns the file lock).
@@ -142,8 +143,9 @@ class Vault(
             when {
                 store.wipePending() -> wipe()
                 sessions.current() != null || synchronized(fileLock) { store.exists() } -> true
-                // A deleted key can't come back: a file lookup that fails keeps it, as cleanup not done
-                else -> synchronized(fileLock) { store.absent() } && clearKey() && storageAttempt { appData.wipe() }.isSuccess
+                // A deleted key can't come back: a file lookup that fails keeps it, and says so
+                !synchronized(fileLock) { store.absent() } -> return Status.Unsupported(UnsupportedReason.VAULT_UNCHECKED)
+                else -> clearKey() && storageAttempt { appData.wipe() }.isSuccess
             }
         }
         return if (clean) status() else Status.Unsupported(UnsupportedReason.CLEANUP_FAILED)

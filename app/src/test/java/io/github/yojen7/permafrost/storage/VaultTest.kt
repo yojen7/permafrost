@@ -737,12 +737,12 @@ class VaultTest {
     }
 
     @Test
-    fun `recover keeps the key when a lookup of the vault file fails, and says cleanup isn't done`() {
+    fun `recover keeps the key when a lookup of the vault file fails, and says it couldn't check`() {
         t.key.create()
         // A link to itself: every lookup of the file fails, so it is neither seen nor known absent
         Files.createSymbolicLink(t.file.toPath(), t.file.toPath())
         assertFalse(t.store.exists())
-        repeat(2) { assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), runBlocking { t.vault.recover() }) }
+        repeat(2) { assertEquals(Status.Unsupported(UnsupportedReason.VAULT_UNCHECKED), runBlocking { t.vault.recover() }) }
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
         assertEquals(0, t.appWipes)
 

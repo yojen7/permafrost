@@ -14,16 +14,22 @@ import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
-/** What the unsupported screen says for each [UnsupportedReason]. */
-fun unsupportedReasonText(context: Context, reason: UnsupportedReason): String = context.getString(
-    when (reason) {
-        UnsupportedReason.NO_STRONGBOX -> R.string.unsupported_no_strongbox
-        UnsupportedReason.NO_SCREEN_LOCK -> R.string.unsupported_no_screen_lock
-        UnsupportedReason.KEY_REFUSED -> R.string.unsupported_key_refused
-        UnsupportedReason.DAMAGED_VAULT -> R.string.unsupported_damaged_vault
-        UnsupportedReason.CLEANUP_FAILED -> R.string.unsupported_cleanup_failed
-    }
-)
+/** What the unsupported screen says for each [UnsupportedReason], as a string resource. */
+internal fun unsupportedReasonText(reason: UnsupportedReason): Int = when (reason) {
+    UnsupportedReason.NO_STRONGBOX -> R.string.unsupported_no_strongbox
+    UnsupportedReason.NO_SCREEN_LOCK -> R.string.unsupported_no_screen_lock
+    UnsupportedReason.KEY_REFUSED -> R.string.unsupported_key_refused
+    UnsupportedReason.DAMAGED_VAULT -> R.string.unsupported_damaged_vault
+    UnsupportedReason.CLEANUP_FAILED -> R.string.unsupported_cleanup_failed
+    UnsupportedReason.VAULT_UNCHECKED -> R.string.unsupported_vault_unchecked
+}
+
+/** The title and the action of a state its screen tries again, as string resources; null for the others. */
+internal fun retryLabels(reason: UnsupportedReason): Pair<Int, Int>? = when (reason) {
+    UnsupportedReason.CLEANUP_FAILED -> R.string.cleanup_incomplete_title to R.string.retry_cleanup
+    UnsupportedReason.VAULT_UNCHECKED -> R.string.vault_unchecked_title to R.string.retry
+    else -> null
+}
 
 /**
  * Tells a resume that follows a pause from the resume that comes as a screen is first shown (a
@@ -55,11 +61,11 @@ class UnsupportedScreen(
     private var cancelConfirmation: (() -> Unit)? = null
 
     override fun createView(context: Context): View {
-        val text = unsupportedReasonText(context, reason)
-        if (reason == UnsupportedReason.CLEANUP_FAILED) {
-            return messagePage(context, context.getString(R.string.cleanup_incomplete_title), text).also { page ->
+        val text = context.getString(unsupportedReasonText(reason))
+        retryLabels(reason)?.let { (title, action) ->
+            return messagePage(context, context.getString(title), text).also { page ->
                 page.findViewById<Button>(R.id.message_action).apply {
-                    setText(R.string.retry_cleanup)
+                    setText(action)
                     visibility = View.VISIBLE
                     setOnClickListener {
                         isEnabled = false

@@ -14,6 +14,9 @@
     <string name="unsupported_cleanup_failed">Permafrost couldn\'t finish erasing its stored data. Tap Retry cleanup.</string>
     <string name="cleanup_incomplete_title">Cleanup incomplete</string>
     <string name="retry_cleanup">Retry cleanup</string>
+    <string name="unsupported_vault_unchecked">Permafrost couldn\'t check its stored wallet. Nothing was erased. Tap Retry to check again.</string>
+    <string name="vault_unchecked_title">Couldn\'t check the stored wallet</string>
+    <string name="retry">Retry</string>
     <string name="cannot_read_vault_title">The stored wallet can\'t be read</string>
     <string name="erase_vault_failed">Couldn\'t erase the stored wallet. Try again.</string>
     <string name="start_over_title">Erase the stored wallet?</string>
