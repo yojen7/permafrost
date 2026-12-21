@@ -7,9 +7,12 @@ import io.github.yojen7.permafrost.btc.MnemonicCode
  * The seed words being typed on the in-app keyboard: the words taken so far, and the letters typed
  * of the next one. The import wizard and Calculate last word each hold one.
  *
+ * Words are taken back only from the end ([backspace]): a word removed from the middle and typed
+ * again would land at the end, and a reordered seed can still pass the checksum.
+ *
  * The words are secrets, so they are kept as `CharArray`s that are zeroed as they go: a word when
- * it is removed, everything on [wipe]. The letters being typed sit in one fixed buffer, so typing
- * makes no copies. Nothing here makes a `String` of what was typed: the words go on as their
+ * backspace takes it back, everything on [wipe]. The letters being typed sit in one fixed buffer,
+ * so typing makes no copies. Nothing here makes a `String` of what was typed: the words go on as their
  * indexes in the wordlist ([indexes]) or as the entropy they encode ([entropy]), arrays the caller
  * zeroes.
  *
@@ -80,13 +83,6 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
         if (isComplete) return
         taken += word.toCharArray()
         clearTyped()
-        onChange()
-    }
-
-    /** Removes the word at [index]; the words after it move up. */
-    fun remove(index: Int) {
-        if (index !in taken.indices) return
-        taken.removeAt(index).fill(NUL)
         onChange()
     }
 

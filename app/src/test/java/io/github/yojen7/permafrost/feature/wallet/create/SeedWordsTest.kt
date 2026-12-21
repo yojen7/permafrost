@@ -101,16 +101,13 @@ class SeedWordsTest {
     }
 
     @Test
-    fun `a removed word is zeroed and the words after it move up`() {
-        listOf("abandon", "ability", "able").forEach(seed::add)
-        val ability = seed.words[1]
-
-        seed.remove(1)
-
-        assertEquals(listOf("abandon", "able"), words())
-        assertTrue(ability.zeroed())
-        seed.remove(7)
-        assertEquals(2, seed.words.size)
+    fun `a word is corrected from the end, so the words keep their order`() {
+        // The paper's third word typed wrong: the words after it come back off, then all go in again
+        listOf("abandon", "ability", "zoo", "able", "about").forEach(seed::add)
+        repeat(3) { while (seed.typedLength > 0) seed.backspace(); seed.backspace() }
+        assertEquals(listOf("abandon", "ability"), words())
+        listOf("absent", "able", "about").forEach(seed::add)
+        assertEquals(listOf("abandon", "ability", "absent", "able", "about"), words())
     }
 
     @Test
@@ -211,9 +208,8 @@ class SeedWordsTest {
         seed.add("about")
         seed.add("abandon")
         seed.backspace()
-        seed.remove(0)
         seed.wipe()
         seed.expected = 24
-        assertEquals(8, changes)
+        assertEquals(7, changes)
     }
 }

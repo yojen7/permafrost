@@ -1,11 +1,8 @@
 package io.github.yojen7.permafrost.feature.wallet.create
 
 import android.graphics.Rect
-import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.ConfirmDialog
@@ -41,8 +38,8 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
     private var wasComplete = false
 
     init {
-        // Columns of the widest chip there can be: "24", 8 letters and the cross
-        chips.cell = { word(0, chip = true).widest(2) + context.resources.getDimensionPixelSize(R.dimen.touch_min) }
+        // Columns of the widest chip there can be: "24" and 8 letters
+        chips.cell = { word(0).widest(2) }
         keyboard.onLetter = seed::type
         keyboard.onBackspace = seed::backspace
         keyboard.onWord = seed::add
@@ -71,7 +68,7 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
         placeholder.visibility = if (empty) View.VISIBLE else View.GONE
         chips.removeAllViews()
         if (!empty) {
-            words.forEachIndexed { index, word -> chips.addView(chip(index, word)) }
+            words.forEachIndexed { index, letters -> chips.addView(word(index).apply { show(index + 1, letters) }) }
             // The word being typed, or the place of the next one
             if (!seed.isComplete) {
                 chips.addView(word(words.size).apply { show(words.size + 1, seed.typed, seed.typedLength, cursor = true) })
@@ -91,32 +88,9 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
 
     private fun text(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
 
-    // A little tighter than the keyboard's words, for two columns on a phone; in a chip the cross has its own room at the right
-    private fun word(index: Int, chip: Boolean = false) = WordView(context).apply {
+    // A little tighter at the left than the keyboard's words, for two columns on a phone
+    private fun word(index: Int) = WordView(context).apply {
         contentDescription = text(R.string.seed_word, index + 1)
-        setPadding(paddingTop, paddingTop, if (chip) 0 else paddingRight, paddingBottom)
-    }
-
-    /**
-     * A word taken, with its number and the cross that removes it. The cross is a touch target of
-     * the minimum size, 48 dp, so the chip is that tall; the cross itself is drawn 16 dp across,
-     * as it was in its 32 dp box before.
-     */
-    private fun chip(index: Int, letters: CharArray): View = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        setBackgroundResource(R.drawable.bg_key)
-        addView(word(index, chip = true).apply {
-            background = null
-            show(index + 1, letters)
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val side = resources.getDimensionPixelSize(R.dimen.touch_min)
-        addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_close)
-            imageTintList = context.getColorStateList(R.color.text_secondary)
-            val inset = resources.getDimensionPixelSize(R.dimen.space_4)
-            setPadding(inset, inset, inset, inset)
-            contentDescription = text(R.string.seed_remove_word, index + 1)
-            setOnClickListener { seed.remove(index) }
-        }, LinearLayout.LayoutParams(side, side))
+        setPadding(paddingTop, paddingTop, paddingRight, paddingBottom)
     }
 }

@@ -138,7 +138,7 @@ class ImportWalletViewModelTest {
         toWords(last = "abandon")
         assertTrue(state.isMnemonicComplete && !state.isMnemonicValid)
 
-        model.seed.remove(11)
+        model.seed.backspace()
         assertFalse("nothing is wrong with eleven words", state.isMnemonicComplete)
 
         model.seed.add("about")
@@ -189,7 +189,7 @@ class ImportWalletViewModelTest {
 
         // Any change of the words takes the owner's word back
         model.acceptSeedWarning(true)
-        model.seed.remove(11)
+        model.seed.backspace()
         model.seed.add("about")
         assertFalse(state.seedWarningAccepted)
         model.goToNextStep()
@@ -239,7 +239,7 @@ class ImportWalletViewModelTest {
         assertTrue(state.isMnemonicValid)
         assertNull(state.seedWarning)
 
-        model.seed.remove(11)
+        model.seed.backspace()
         assertNull("nothing said before the words are in", state.seedWarning)
         val valid = Bip39Seed.lastWords(model.seed.indexes()).toSet()
         model.seed.add(MnemonicCode.englishWordlist.first { it !in valid })

@@ -7,22 +7,22 @@ import org.junit.Test
 /** The arithmetic of the seed chips' columns ([ChipGrid]), with the sizes of real screens in px. */
 class ChipGridTest {
 
-    // The widest chip is 160 dp: 8 dp of padding at the left, "24" and 8 letters (10 characters of
-    // 9.6 dp at 16 sp), 8 dp between number and word, and the 48 dp cross. The page leaves a width
-    // of the screen's less 2 x 20 dp margin and 2 x 8 dp of the word area's padding.
+    // The widest chip is 124 dp: 8 dp of padding at the left, "24" and 8 letters (10 characters of
+    // 9.6 dp at 16 sp), 8 dp between number and word, and 12 dp of padding at the right. The page
+    // leaves a width of the screen's less 2 x 20 dp margin and 2 x 8 dp of the word area's padding.
     private fun px(dp: Double, dpi: Int) = Math.round(dp * dpi / 160).toInt()
-    private fun cell(dpi: Int) = px(160.0, dpi)
+    private fun cell(dpi: Int) = px(124.0, dpi)
     private fun room(widthPx: Int, dpi: Int) = widthPx - px(56.0, dpi)
     private val gap = 21
     private val cell = cell(420)
 
     @Test
-    fun `phones of 390 to 448 dp get two columns, two need 384 dp, landscape more, a larger font fewer`() {
+    fun `phones of 390 to 443 dp get two columns, three need 444 dp, landscape more, a larger font fewer`() {
         // (screen width in px, dpi, the cell's width in tenths of the usual: 13 for a larger font) to columns
         for ((screen, columns) in listOf(
-            Triple(1344, 480, 10) to 2, Triple(1080, 420, 10) to 2, Triple(1170, 480, 10) to 2,
-            Triple(384 * 3, 480, 10) to 2, Triple(383 * 3, 480, 10) to 1,
-            Triple(2424, 420, 10) to 5, Triple(1344, 480, 13) to 1,
+            Triple(1080, 420, 10) to 2, Triple(1170, 480, 10) to 2,
+            Triple(444 * 3, 480, 10) to 3, Triple(443 * 3, 480, 10) to 2, Triple(1344, 480, 10) to 3,
+            Triple(2424, 420, 10) to 6, Triple(1344, 480, 13) to 2,
         )) {
             val (width, dpi, tenths) = screen
             assertEquals("$screen", columns, gridColumns(room(width, dpi), cell(dpi) * tenths / 10, px(8.0, dpi)))

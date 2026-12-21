@@ -25,7 +25,6 @@
     <string name="seed_no_match">No matching words</string>
     <string name="seed_backspace">Backspace</string>
     <string name="seed_word">Word %1$d</string>
-    <string name="seed_remove_word">Remove word %1$d</string>
     <string name="seed_suggestion">Suggestion %1$d of %2$d</string>
     <string name="import_seed_invalid">These words don\'t form a valid seed. Check each word.</string>
     <!-- Import, the passphrase -->
