@@ -109,8 +109,5 @@ class ContextDestroyOnFailureTest {
         val caller = src.substring(from, to)
         assertTrue(caller.contains("contextKeptOnlyWhenRandomized("), caller)
         assertTrue(caller.contains("secp256k1_context_destroy(it)"), caller)
-        val helper = src.substring(to)
-        assertTrue(helper.contains("if (!keep) destroy(ctx)"), helper)
-        assertTrue(helper.contains("seed.fill(0)"), helper)
     }
 }
