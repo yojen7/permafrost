@@ -3,6 +3,9 @@
 What Permafrost protects, how, and what it doesn't. [SIGNING-CHECKS.md](SIGNING-CHECKS.md) covers
 what is checked before a signature leaves the phone.
 
+The signing core (`signer/`) takes a PSBT and one wallet's key, and keeps no state. The vault, the
+session, the decoy and duress passwords and the screens sit outside it.
+
 ## What you trust
 
 - **The phone and its OS:** the keystore and StrongBox, the screen-lock prompt, the camera, the
@@ -12,14 +15,6 @@ what is checked before a signature leaves the phone.
   and R8, the Kotlin compiler, the SDK and the NDK. They are pinned by hash, not built from source
   ([BUILD.md](BUILD.md)).
 - **Sparrow,** to build the transactions. Permafrost checks them rather than trusting them.
-
-## The layers
-
-The signing core takes a PSBT and the key of one wallet, runs the checks, signs, verifies, and
-returns the signed PSBT. It keeps no wallet state, session or screen. It is
-`signer/src/main/java/io/github/yojen7/permafrost/signer`, over the absorbed bitcoin-kmp code and
-Bitcoin Core's libsecp256k1 with secp256k1-kmp's JNI glue. The vault, the session, the decoy and
-duress passwords and the screens sit outside it, and hand it a wallet's key and nothing else.
 
 ## Keys at rest
 
@@ -106,9 +101,6 @@ duress passwords and the screens sit outside it, and hand it a wallet's key and 
   the passwords, BIP-32's intermediates and the wallet wipe; the rest is by reading. Copies the
   platform's providers keep (the AES key spec, the keystore's input) are not wiped.
 - The app exports no private key: no WIF, xprv or spending descriptor.
-- `MasterKeyTest` counts, per source file, the places that copy a secret array, by a fixed list of
-  spellings, and fails when a count changes. It can't see aliases, reflection or wrappers, nor the
-  C glue.
 
 **Limits:**
 - A copy the Java runtime makes lives until garbage collection, which the app can't time.
@@ -156,27 +148,16 @@ machines.
 
 ## How it is tested
 
-The unit tests in this repository (`./gradlew testDebugUnitTest`, on Linux) include:
-- bitcoin-kmp's own tests, with Bitcoin Core's transaction, script, Base58 and key vectors and
-  BIP-143's sighash example;
-- BIP-39's English vectors, and BIP-174's four signer-check vectors, which the app's checks refuse
-  (none of their inputs is native SegWit);
-- a known-answer kit whose seeds, addresses and whole signed PSBTs were made by independent
-  software, compared byte for byte;
-- an equivalence corpus that pins parsing, the review, refusals, QR frames and signing;
-- the native surface: the wrapper declares exactly 13 native functions, and a test calls each with
-  valid input;
-- the provenance of the absorbed code: libsecp256k1 file by file against its commit's tree, and
-  bitcoin-kmp's vectors by hash.
-
-Release packaging compares the native methods in the shrunk payload with the Java source
-declarations. The build corpus inventories the compiled declarations separately. The release unit
-tests do not independently compare those compiled declarations with the shrunk payload.
+The unit tests (`./gradlew testDebugUnitTest`, on Linux) run published Bitcoin test vectors, among
+them Bitcoin Core's, BIP-39's and BIP-174's; compare whole signed PSBTs byte for byte with a
+known-answer kit made by independent software; and check the absorbed code against its upstream. A
+release build checks the native methods in the shrunk code against the Java declarations; the
+release unit tests don't check the shrunk code.
 
 The maintainer also ran the app on an emulator, with the debug key rather than StrongBox, against
-Bitcoin Core 32.1 on regtest. A release build has also unlocked and signed on a phone with
-StrongBox. Those records are kept privately by the maintainer. The reviews and audits were done by
-AI models, not by human auditors.
+Bitcoin Core 32.1 on regtest, and a release build has unlocked and signed on a phone with
+StrongBox. Those records are kept privately. The reviews and audits were done by AI models, not by
+human auditors.
 
 ## Known limits
 
