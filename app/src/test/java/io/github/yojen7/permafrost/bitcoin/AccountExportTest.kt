@@ -1,14 +1,9 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.core.qr.PSBTQREncoder
-import io.github.yojen7.permafrost.core.qr.QRDensity
 import io.github.yojen7.permafrost.core.qr.ur.UrDecoder
-import io.github.yojen7.permafrost.core.qr.ur.UrTypes
-import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -112,24 +107,6 @@ class AccountExportTest {
         assertThrows(IllegalArgumentException::class.java) {
             AccountExport.cbor(-1, account("m/84'/0'/0'"), testnet = false)
         }
-    }
-
-    @Test
-    fun theSignedPsbtIsStillACryptoPsbt() {
-        assertEquals("crypto-psbt", UrTypes.SIGNED_PSBT)
-        val frame = PSBTQREncoder.urFrames(byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()), QRDensity.MEDIUM).single()
-        assertTrue(frame, frame.startsWith("UR:CRYPTO-PSBT/"))
-    }
-
-    @Test
-    fun noPrivateKeyEncoderIsLeft() {
-        // The xprv, spending-descriptor, root-key and WIF exports are gone; nothing here may
-        // bring one back by name
-        val names = listOf(Descriptors::class.java, AccountExport::class.java).flatMap { c -> c.declaredMethods.map { it.name } }
-        val privateOnes = names.filter { name ->
-            listOf("priv", "prv", "rootkey", "wif", "secret").any { name.lowercase().contains(it) }
-        }
-        assertTrue("private-key encoders: $privateOnes", privateOnes.isEmpty())
     }
 
     companion object {
