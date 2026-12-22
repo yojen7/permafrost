@@ -17,11 +17,9 @@ import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.firstNotNull
 import io.github.yojen7.permafrost.core.storage.SystemCredentialPrompt
 import io.github.yojen7.permafrost.core.util.KeepAwake
-import io.github.yojen7.permafrost.data.repository.UserPreferencesRepository
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.navigation.AppScreens
 import io.github.yojen7.permafrost.navigation.AppSession
-import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.navigation.ScreenStack
 import io.github.yojen7.permafrost.navigation.moveAfterSessionEnd
@@ -54,7 +52,6 @@ class MainActivity : Activity() {
 
     // Set once the preferences are loaded; no screen exists before
     private var screens: AppScreens? = null
-    private var preferences: UserPreferencesRepository? = null
 
     // What the keep-awake timer goes by (keepScreenOnWhileUnlocked), on the elapsed-realtime clock;
     // main thread only. When the screen was last touched; when the open session was seen to open,
@@ -100,7 +97,6 @@ class MainActivity : Activity() {
 
         scope.launch {
             val prefs = startup.preferences.firstNotNull()
-            preferences = prefs
             val all = AppScreens(this@MainActivity, scope, stack, prefs, session, ::moveForStatus)
             screens = all
             // The first screen, from the vault's status (Startup read it off the main
@@ -149,8 +145,6 @@ class MainActivity : Activity() {
             // A session opened meanwhile: its own move stands. Check the authoritative open session
             // rather than the published State so a stale flag can't strand an empty stack.
             if (session.hasOpenSession()) return@launch
-            // Setup follows a wipe; this instance feeds every settings screen, so its cached values go too
-            if (target.route == Route.SETUP_PASSWORD) preferences?.reload()
             if (moveAfterSessionEnd(target.route, stack.top?.route) != null) stack.resetTo(all.entry(target))
         }
     }

@@ -65,7 +65,8 @@ class AppScreens(
         // A vault is there already, which setup refused to replace
         onReroute = moveForStatus,
         wiped = wiped,
-    )
+        // Setup follows a wipe, which cleared the settings on disk: the values in memory go too
+    ).also { preferences.reload() }
 
     private fun unlock(): Screen = UnlockScreen(
         activity,
@@ -73,7 +74,6 @@ class AppScreens(
         onUnlockSuccess = { stack.resetTo(home()) },
         onDataWiped = {
             // The last allowed wrong password wiped everything: setup, which says so
-            preferences.reload()
             stack.resetTo(setupPassword(wiped = true))
         },
         onKeyLost = { stack.resetTo(keyLost()) },
@@ -85,9 +85,7 @@ class AppScreens(
         stack.dialogs,
         onStartOver = {
             scope.launch {
-                val next = session.startOver()
-                preferences.reload()
-                stack.resetTo(entry(next))
+                stack.resetTo(entry(session.startOver()))
             }
         }
     )
