@@ -53,7 +53,7 @@ class ImportWalletViewModel internal constructor(
         fingerprintOf = { entropy, passphrase -> wallet.value.fingerprint(entropy, passphrase) },
         create = { entropy, path, passphrase, account ->
             wallet.value.createWallet(WalletCreationManager.IMPORTED_WALLET_NAME, entropy, path, passphrase, account)
-                .also { if (it is WalletCreationResult.Success) wallet.value.refreshWallets() }
+                .also { if (it is WalletCreationResult.Success) wallet.value.loadWalletList() }
         },
         scope = lazy { Scope(Dispatch.mainImmediate) },
     )

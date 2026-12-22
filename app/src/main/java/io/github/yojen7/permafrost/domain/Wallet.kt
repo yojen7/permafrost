@@ -107,8 +107,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
 
     suspend fun loadWalletList(): Boolean = walletRepository.loadWalletList()
 
-    suspend fun refreshWallets(): Boolean = loadWalletList()
-
     /**
      * The current vault's one wallet. The passphrase is never saved ([WalletCreationManager.createWallet]);
      * [entropy] and [passphrase] are only read, and the caller zeroes them.
