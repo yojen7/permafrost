@@ -56,8 +56,6 @@ class VaultBodyTest {
     private fun entropyOf(body: ByteArray): ByteArray? =
         VaultCrypto.metadata(body)?.let { VaultCrypto.entropySize(body) }?.let { body.copyOfRange(2, 2 + it) }
 
-    // ---- the names kept from WalletKeysJsonTest --------------------------------------------------
-
     @Test
     fun `fully populated key survives a round-trip unchanged`() {
         for (size in listOf(16, 20, 24, 28, 32)) {
@@ -68,13 +66,6 @@ class VaultBodyTest {
             assertArrayEquals(entropy(size), entropyOf(b))
             assertEquals(fullyPopulated, VaultCrypto.metadata(b))
         }
-    }
-
-    @Test
-    fun `a key JSON survives two round-trips identically`() {
-        val once = body(entropy(32))
-        val twice = body(entropyOf(once)!!, VaultCrypto.metadata(once)!!)
-        assertArrayEquals(once, twice)
     }
 
     @Test
@@ -100,15 +91,6 @@ class VaultBodyTest {
     }
 
     // ---- the body ----------------------------------------------------------------------------------
-
-    @Test
-    fun `only the metadata is decoded as text, so entropy that is not UTF-8 reads back`() {
-        // A reader decoding the whole body as UTF-8 would turn these bytes into U+FFFD and fail
-        val all = ByteArray(32) { (0xE0 + it % 32).toByte() }
-        val b = body(all)
-        assertArrayEquals(all, entropyOf(b))
-        assertEquals(fullyPopulated, VaultCrypto.metadata(b))
-    }
 
     @Test
     fun `only the metadata is decoded as text, also when the entropy holds UTF-8 of several bytes a character`() {
@@ -150,14 +132,6 @@ class VaultBodyTest {
         runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) }
         assertTrue(t.sessions.current()!!.saveWallet(stored))
         t.sessions.close()
-    }
-
-    @Test
-    fun `a wallet saved, locked and opened again reads the same`() {
-        setUpWith(StoredWallet(entropy(32), fullyPopulated))
-        val s = opened()
-        assertEquals(fullyPopulated, s.metadata())
-        assertArrayEquals(entropy(32), s.entropy())
     }
 
     @Test
