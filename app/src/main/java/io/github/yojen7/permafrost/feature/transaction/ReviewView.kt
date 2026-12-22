@@ -19,6 +19,7 @@ import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
+import io.github.yojen7.permafrost.feature.transaction.components.FeeWarning
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.ReviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.formatAmount
@@ -212,7 +213,9 @@ class ReviewView(
             // Unknown when an input isn't native segwit, and signing is then refused
             detail(R.string.review_size, virtualSize?.let(::formatVirtualSize) ?: unknown, red = virtualSize == null)
             if (feeRate != null) {
-                detail(if (summary.feeVerified) R.string.review_fee_rate else R.string.review_fee_rate_unverified, feeRate, red = !summary.feeVerified)
+                // Red with the rate's warning, which has scrolled away by the time Sign is in sight
+                val red = !summary.feeVerified || summary.feeWarnings.any { it is FeeWarning.Rate }
+                detail(if (summary.feeVerified) R.string.review_fee_rate else R.string.review_fee_rate_unverified, feeRate, red)
             }
             detail(
                 R.string.review_structure,
