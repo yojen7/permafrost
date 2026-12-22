@@ -39,7 +39,7 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
    - an output the PSBT marks as this wallet's must derive from this wallet's keys: change is
      derived again from the seed, not taken from the PSBT;
    - an output the PSBT marks as this wallet's at address #2,000 or higher on either branch is
-     refused.
+     refused ([the 2,000-address bound](#the-2000-address-bound)).
 7. A transaction that can never be valid: no inputs or outputs, a repeated or coinbase outpoint, a
    negative amount, an amount or total over 21 million BTC, or outputs worth more than the inputs.
 8. Several inputs without every previous transaction. A signature commits only to its own input's
@@ -65,10 +65,10 @@ is valid: lookalikes are shown as script hex; `OP_RETURN` and other bare scripts
 ### The 2,000-address bound
 
 The app knows addresses #0 to #1,999 on each branch, receive and change. Only an output the PSBT
-marks as this wallet's can be recognised past #1,999. An output marked so at #2,000 or higher is
-refused, because your other wallets may never look that far. An output there that the PSBT doesn't
-mark looks like a payment to someone else, and this rule doesn't refuse it. An input further out is
-still this wallet's coin, and is signed.
+marks as this wallet's can be recognised further out, and it is refused because your other wallets
+may never look that far. An output there that the PSBT doesn't mark looks like a payment to someone
+else, and this rule doesn't refuse it. An input further out is still this wallet's coin, and is
+signed.
 
 ## The review
 

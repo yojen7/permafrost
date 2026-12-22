@@ -185,10 +185,8 @@ released. The usual reasons:
   account and export the PSBT again.
 - **An output that isn't one of the five standard address types,** such as `OP_RETURN` or a bare
   script.
-- **An output the PSBT marks as yours at address #2,000 or higher.** Only an output the PSBT marks
-  as this wallet's can be recognised past #1,999. An output marked so at #2,000 or higher is refused.
-  An output there that the PSBT doesn't mark looks like a payment to someone else, and this rule
-  doesn't refuse it.
+- **An output the PSBT marks as yours at address #2,000 or higher.** One there that the PSBT
+  doesn't mark is not refused: it looks like a payment to someone else.
 - **An input that lists this seed's fingerprint with the other network's coin type.** A PSBT carries
   no network of its own, so testnet, testnet4, signet and regtest all count as testnet.
 
