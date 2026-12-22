@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.bitcoin
 
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
@@ -9,7 +10,6 @@ import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.PublicKey
 import io.github.yojen7.permafrost.btc.Satoshi
@@ -29,7 +29,6 @@ import io.github.yojen7.permafrost.btc.createMultiSigMofN
 import io.github.yojen7.permafrost.btc.pay2sh
 import io.github.yojen7.permafrost.btc.pay2wsh
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,9 +45,7 @@ import org.junit.Test
  *
  * Each PSBT spends one coin of the test mnemonic's wallet (100,000 sat at receive address 0, with
  * its previous transaction), on mainnet (m/84'/0'/0') or testnet (m/84'/1'/0'), so nothing but its
- * outputs can refuse it. Public test data only: never use these keys for real funds. The
- * look-alikes (a template written with a longer push) have their own tests,
- * `PsbtSignerLookalikeOutputTest`.
+ * outputs can refuse it. Public test data only: never use these keys for real funds.
  */
 class OutputAddressRuleTest {
 
@@ -130,6 +127,8 @@ class OutputAddressRuleTest {
     private fun program(versionOp: Int, size: Int, fill: Int = 0x11): ByteArray =
         byteArrayOf(versionOp.toByte(), size.toByte()) + ByteArray(size) { fill.toByte() }
 
+    /** `OP_1 <0x4e73>` */
+    private val anchor = byteArrayOf(0x51, 0x02, 0x4e, 0x73)
     private val opTrue = byteArrayOf(0x51)
     private val opReturn = byteArrayOf(0x6a)
     private val opReturnWithData = byteArrayOf(0x6a, 0x04) + "data".toByteArray()
@@ -149,6 +148,14 @@ class OutputAddressRuleTest {
     private fun futureVersion(version: Int) =
         "This output pays a segwit version $version address, a kind Bitcoin has no rules for yet. Until it " +
             "has, anyone can take coins sent to it. $onlyFive"
+
+    private fun segwitLength(size: Int) =
+        "This output looks like a native segwit address but is not one: it holds $size bytes where such an " +
+            "address holds 20 or 32. No one can ever spend coins sent to it, so they would be lost. $onlyFive"
+
+    private val lookalike =
+        "This output pays a script that looks like an address but is not one, so its coins would not go to " +
+            "that address: anyone could take them, or they could be lost. $onlyFive"
 
     private val dataOutput =
         "This output carries data (OP_RETURN) and pays no address. Any coins sent to it are lost. $onlyFive"
@@ -243,24 +250,9 @@ class OutputAddressRuleTest {
     @Test
     fun aVersion1ProgramOfTheShortestAndLongestLengthsIsRefused() {
         assertRefused("v1, 2 bytes", program(0x51, 2), taprootLength(2))
+        // Pay to anchor, which coordinators add for fee bumping: anyone can spend it, by design
+        assertRefused("pay to anchor", anchor, taprootLength(2))
         assertRefused("v1, 40 bytes", program(0x51, 40), taprootLength(40))
-    }
-
-    @Test
-    fun aRefusedVersion1ProgramOf20BytesIsNeverShownAsABc1pAddress() {
-        // BIP-350's encoder gives this script bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kj9wkru
-        val script = ByteVector("5114751e76e8199196d454941c45d1b3a323f1433bd6").toByteArray()
-        for (wallet in wallets) {
-            val shown = wallet.shown(wallet.paying(script))[0]
-            assertEquals(wallet.name, "Non-standard script: 5114751e76e8199196d454941c45d1b3a323f1433bd6", shown)
-            assertFalse(wallet.name, shown.startsWith("bc1p") || shown.startsWith("tb1p"))
-        }
-        // Nor is any of the incident's five
-        val incident = (1..5).map { program(0x51, 20, fill = it) }
-        for (wallet in wallets) {
-            val shown = wallet.shown(wallet.paying(*incident.toTypedArray()))
-            assertEquals(wallet.name, incident.map { "Non-standard script: ${it.hex()}" }, shown.take(5))
-        }
     }
 
     // ==================== P2TR whose 32 bytes are no key: no one can spend ====================
@@ -315,6 +307,55 @@ class OutputAddressRuleTest {
         for (version in 2..16) {
             for (size in listOf(2, 20, 32, 40)) {
                 assertRefused("v$version, $size bytes", program(0x50 + version, size), futureVersion(version))
+            }
+        }
+    }
+
+    // ==================== Version 0, not 20 or 32 bytes: no one can spend ====================
+
+    @Test
+    fun aVersion0ProgramThatIsNot20Or32BytesIsRefused() {
+        for (size in listOf(2, 16, 25, 40)) {
+            val script = program(0x00, size)
+            assertRefused("v0, $size bytes", script, segwitLength(size))
+            for (wallet in wallets) {
+                assertEquals("v0, $size bytes", "Non-standard script: ${script.hex()}", wallet.shown(wallet.paying(script))[0])
+            }
+        }
+    }
+
+    // ==================== The shape of an address, with a longer push ====================
+
+    @Test
+    fun everyAddressTemplateWithAWiderPushIsRefused() {
+        // `OP_0 OP_PUSHDATA1 0x14 <hash160>` is no witness program, so anyone can spend it, and the
+        // address it resembles isn't where its coins go
+        val p2wpkh = Script.write(Script.pay2wpkh(stranger))
+        for ((label, script) in listOf(
+            "P2WPKH, OP_PUSHDATA1" to widenPush(p2wpkh, 1),
+            "P2WPKH, OP_PUSHDATA2" to widenPush(p2wpkh, 1, 0x4d),
+            "P2WPKH, OP_PUSHDATA4" to widenPush(p2wpkh, 1, 0x4e),
+            "P2WSH" to widenPush(Script.write(Script.pay2wsh(ByteArray(10) { 7 })), 1),
+            "P2TR" to widenPush(p2tr(XonlyPublicKey(stranger).value.toByteArray()), 1),
+            "P2PKH" to widenPush(Script.write(Script.pay2pkh(stranger)), 2),
+            "P2SH" to widenPush(Script.write(Script.pay2sh(Script.pay2wpkh(stranger))), 1),
+            "pay to anchor" to widenPush(anchor, 1),
+            "v1, 40 bytes" to widenPush(program(0x51, 40), 1),
+            "v16, 2 bytes" to widenPush(program(0x60, 2), 1),
+        )) {
+            assertRefused(label, script, lookalike)
+        }
+    }
+
+    @Test
+    fun aWidenedCopyOfTheWalletsChangeIsRefusedWithOrWithoutThePreviousTransaction() {
+        for (wallet in wallets) {
+            val psbt = wallet.psbt(
+                listOf(TxOut(Satoshi(1_000), Script.write(Script.pay2wpkh(stranger))), TxOut(Satoshi(90_000), widenPush(wallet.change, 1)))
+            )
+            val input = psbt.inputs.single() as Input.WitnessInput.PartiallySignedWitnessInput
+            for (spend in listOf(psbt, psbt.copy(inputs = listOf(input.copy(nonWitnessUtxo = null))))) {
+                assertEquals(wallet.name, SigningRefusal.ofOutputs(listOf(OutputSigningRefusal.AddressLookalike(1))), wallet.refusal(spend))
             }
         }
     }
@@ -424,4 +465,19 @@ class OutputAddressRuleTest {
             )
         }
     }
+}
+
+/**
+ * [script] with its direct push at [at] (a length byte below 0x4c) rewritten with [opcode]:
+ * OP_PUSHDATA1 (`4c n`), OP_PUSHDATA2 (`4d n 00`) or OP_PUSHDATA4 (`4e n 00 00 00`).
+ */
+internal fun widenPush(script: ByteArray, at: Int, opcode: Int = 0x4c): ByteArray {
+    val length = script[at]
+    val prefix = when (opcode) {
+        0x4c -> byteArrayOf(0x4c, length)
+        0x4d -> byteArrayOf(0x4d, length, 0)
+        0x4e -> byteArrayOf(0x4e, length, 0, 0, 0)
+        else -> error("not a pushdata opcode")
+    }
+    return script.copyOfRange(0, at) + prefix + script.copyOfRange(at + 1, script.size)
 }

@@ -1,35 +1,16 @@
 package io.github.yojen7.permafrost.bitcoin
 
-import io.github.yojen7.permafrost.signer.OutputSigningRefusal
-import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.OutputScripts
-import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
-import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.PsbtUtils
 import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.btc.BlockHash
 import io.github.yojen7.permafrost.btc.ByteVector
-import io.github.yojen7.permafrost.btc.ByteVector32
-import io.github.yojen7.permafrost.btc.DeterministicWallet
-import io.github.yojen7.permafrost.btc.psbt.Global
-import io.github.yojen7.permafrost.btc.psbt.Input
-import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.OutPoint
-import io.github.yojen7.permafrost.btc.psbt.Output
-import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
-import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.btc.Transaction
-import io.github.yojen7.permafrost.btc.TxId
-import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
-import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * A witness program is decided by its bytes, as BIP-141 defines it: `OP_0` or `OP_1`..`OP_16`,
@@ -38,10 +19,10 @@ import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
  * bytes). Every other one has a BIP-173/BIP-350 encoding too, which reads like an address, but no
  * rule protects its coins: anyone can spend a version 1 program of another length or a program of
  * version 2 to 16, and no one can ever spend a version 0 program that is not 20 or 32 bytes long
- * (BIP-141). Those are shown as non-standard scripts, never as an address, and refused. Addresses
- * are still read back for every version and length (`OutputScripts.scriptOf`). A script that is
- * not exactly a witness program never gets one's address. Addresses are BIP-350's test vectors
- * where it has one.
+ * (BIP-141). Those are shown as non-standard scripts, never as an address, and refused
+ * (`OutputAddressRuleTest`). Addresses are still read back for every version and length
+ * (`OutputScripts.scriptOf`). A script that is not exactly a witness program never gets one's
+ * address. Addresses are BIP-350's test vectors where it has one.
  */
 class WitnessProgramOutputTest {
 
@@ -99,9 +80,6 @@ class WitnessProgramOutputTest {
     private val v1Of40 = bytes(undefined[0].second)
     private val v16Of2 = bytes(undefined[1].second)
 
-    /** [script] with the direct push of its program written with OP_PUSHDATA1. */
-    private fun widened(script: ByteArray) = byteArrayOf(script[0], 0x4c) + script.copyOfRange(1, script.size)
-
     @Test
     fun aBip350AddressIsShownForItsScriptOnlyWhenItIsOneOfTheAddressTypes() {
         var addresses = 0
@@ -138,51 +116,11 @@ class WitnessProgramOutputTest {
     }
 
     @Test
-    fun undefinedWitnessProgramsAreRefused() {
-        val expected = listOf(
-            OutputSigningRefusal.TaprootWrongLength(2, 40),
-            OutputSigningRefusal.FutureSegwitVersion(2, 16),
-            OutputSigningRefusal.TaprootWrongLength(2, 20),
-            OutputSigningRefusal.FutureSegwitVersion(2, 2),
-        )
-        for ((index, case) in undefined.withIndex()) {
-            val (address, script) = case
-            assertEquals(address, listOf(expected[index]), refusals(signingPsbt(payee, change, bytes(script))))
-        }
-    }
-
-    @Test
-    fun aVersion0ProgramThatIsNot20Or32BytesIsRefused() {
-        for (length in listOf(2, 16, 25, 40)) {
-            val script = byteArrayOf(0x00, length.toByte()) + ByteArray(length) { 5 }
-            assertEquals("$length bytes", "Non-standard script: ${script.hex()}", shown(script))
-            val refusal = refusals(signingPsbt(payee, script)).single()
-            assertEquals("$length bytes", OutputSigningRefusal.SegwitWrongLength(1, length), refusal)
-            assertEquals(
-                "$length bytes",
-                "Output #1: This output looks like a native segwit address but is not one: it holds $length bytes " +
-                    "where such an address holds 20 or 32. No one can ever spend coins sent to it, so they would be " +
-                    "lost. Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check " +
-                    "the address in Sparrow and make the transaction again.",
-                refusal.message
-            )
-        }
-    }
-
-    @Test
-    fun aWitnessProgramWithAWiderPushIsStillRefused() {
-        for ((label, script) in listOf("v1, 40 bytes" to widened(v1Of40), "v16, 2 bytes" to widened(v16Of2))) {
-            assertEquals(label, "Non-standard script: ${script.hex()}", shown(script))
-            assertEquals(label, listOf(OutputSigningRefusal.AddressLookalike(1)), refusals(signingPsbt(payee, script)))
-        }
-    }
-
-    @Test
     fun aScriptThatIsNotExactlyAWitnessProgramHasNoAddress() {
         val p2tr = bytes(bip350Valid.last().second)
         for ((label, script) in listOf(
-            "v1, 40 bytes, OP_PUSHDATA1" to widened(v1Of40),
-            "v16, 2 bytes, OP_PUSHDATA1" to widened(v16Of2),
+            "v1, 40 bytes, OP_PUSHDATA1" to widenPush(v1Of40, 1),
+            "v16, 2 bytes, OP_PUSHDATA1" to widenPush(v16Of2, 1),
             "v1, 40 bytes, and a trailing byte" to v1Of40 + byteArrayOf(0x00),
             "v16, 2 bytes, and a trailing byte" to v16Of2 + byteArrayOf(0x51),
             "P2TR and a trailing byte" to p2tr + byteArrayOf(0x51),
@@ -195,84 +133,6 @@ class WitnessProgramOutputTest {
                 asShown == "Unknown" || asShown == "Non-standard script: ${script.hex()}"
             )
             assertNull(label, OutputScripts.addressOf(ByteVector(script), mainnet))
-        }
-    }
-
-    // ========== Never the wallet's own ==========
-
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-            ""
-        )
-    )
-    private val accountPath = KeyPath("m/84'/0'/0'")
-    private val fingerprint = master.fingerprint()
-    private val payee = Script.write(Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey))
-
-    private fun key(branch: Long, index: Long) = master.derivePrivateKey(accountPath.append(listOf(branch, index)))
-    private val change = Script.write(Script.pay2wpkh(key(1, 0).publicKey))
-    private val changeHash = change.copyOfRange(2, 22)
-
-    /** Scripts made from the wallet's change key hash, and the undefined programs: none is the wallet's. */
-    private val notTheWallets = listOf(
-        "v1, 40 bytes" to v1Of40,
-        "v16, 2 bytes" to v16Of2,
-        "v1 with the change key's hash" to byteArrayOf(0x51, 0x14) + changeHash,
-        "v16 with the change key's hash" to byteArrayOf(0x60, 0x14) + changeHash,
-        "v0 with the change key's hash and a byte (21 bytes)" to byteArrayOf(0x00, 0x15) + changeHash + byteArrayOf(0x00),
-        "the change script and a trailing byte" to change + byteArrayOf(0x00),
-        "the change key's hash under OP_1NEGATE" to byteArrayOf(0x4f, 0x14) + changeHash,
-    )
-
-    private val prevTx = Transaction(
-        2,
-        listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0xffffffffL), ByteVector.empty, 0xffffffffL)),
-        listOf(TxOut(Satoshi(100_000), Script.pay2wpkh(key(0, 0).publicKey))),
-        0
-    )
-
-    /** One input of the wallet's, 100,000 sat; the first output gets 10,000 sat and each other 1,000. */
-    private fun signingPsbt(vararg scripts: ByteArray): Psbt {
-        val input = Input.WitnessInput.PartiallySignedWitnessInput(
-            prevTx.txOut[0], prevTx, null, emptyMap(),
-            mapOf(key(0, 0).publicKey to KeyPathWithMaster(fingerprint, accountPath.append(listOf(0L, 0L)))),
-            null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
-        )
-        val txOuts = scripts.mapIndexed { i, script -> TxOut(Satoshi(if (i == 0) 10_000L else 1_000L), script) }
-        val tx = Transaction(2, listOf(TxIn(OutPoint(prevTx, 0L), ByteVector.empty, 0xfffffffdL)), txOuts, 0)
-        val outputs = txOuts.map { Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList()) }
-        return Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), outputs)
-    }
-
-    private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, false), scope = SingleSigSigningScope(accountPath),
-    )
-
-    private fun refusals(psbt: Psbt): List<OutputSigningRefusal> {
-        val result = sign(psbt)
-        assertTrue("a signature was released: $result", result is Either.Left)
-        val refusal = (result as Either.Left).value
-        assertTrue("refused for its inputs: $refusal", refusal.inputs.isEmpty())
-        return refusal.outputs
-    }
-
-    /**
-     * Whose each output is, as `Signer.review` works it out. The review counts every output that is
-     * not the wallet's as sent (the app's sendingTotal, ReviewTotalsTest), so this decides "Sending".
-     */
-    private fun review(psbt: Psbt): List<PsbtOutputOwnership> =
-        PsbtOutputClassifier.classify(psbt, walletKey(master), SingleSigSigningScope(accountPath))!!
-
-    @Test
-    fun noneIsTheWalletsChangeAndEachCountsAsSent() {
-        // Control: the wallet's real change is change, and only the payment counts as sent
-        val ours = review(signingPsbt(payee, change))
-        assertEquals(listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 0)), ours)
-
-        for ((label, script) in notTheWallets) {
-            val ownership = review(signingPsbt(payee, script))
-            assertEquals(label, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), ownership)
         }
     }
 }

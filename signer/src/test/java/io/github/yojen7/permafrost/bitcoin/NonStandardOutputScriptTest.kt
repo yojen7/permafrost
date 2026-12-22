@@ -9,13 +9,11 @@ import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
-import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
@@ -74,21 +72,6 @@ class NonStandardOutputScriptTest {
 
     /** BIP-86's output script for this seed's m/86'/0'/0'/1/0: Permafrost pays these, but makes none of its own. */
     private val bip86Script = ByteVector("5120882d74e5d0572d5a816cef0041a96b6c1de832f6f9676d9605c44d5e9a97d3dc").toByteArray()
-
-    /**
-     * [script] with its direct push at [at] (a length byte below 0x4c) rewritten with [opcode]:
-     * OP_PUSHDATA1 (`4c n`), OP_PUSHDATA2 (`4d n 00`) or OP_PUSHDATA4 (`4e n 00 00 00`).
-     */
-    private fun widenPush(script: ByteArray, at: Int, opcode: Int = 0x4c): ByteArray {
-        val length = script[at]
-        val prefix = when (opcode) {
-            0x4c -> byteArrayOf(0x4c, length)
-            0x4d -> byteArrayOf(0x4d, length, 0)
-            0x4e -> byteArrayOf(0x4e, length, 0, 0, 0)
-            else -> error("not a pushdata opcode")
-        }
-        return script.copyOfRange(0, at) + prefix + script.copyOfRange(at + 1, script.size)
-    }
 
     private fun shown(script: ByteArray) = PsbtUtils.extractAddressFromOutput(TxOut(Satoshi(1), script), mainnet)
 
@@ -208,6 +191,23 @@ class NonStandardOutputScriptTest {
         // the scan must not overrule it with the standard script's address
         val claimed = review(psbt(widened, claim = true))
         assertEquals(listOf(PsbtOutputOwnership.ClaimMismatch, PsbtOutputOwnership.External), claimed)
+    }
+
+    @Test
+    fun anotherProgramWithTheChangeKeysHashIsNotChangeAndCountsAsSent() {
+        val change = walletScript("m/84'/0'/0'", Template.P2WPKH)
+        val hash = change.copyOfRange(2, 22)
+        for ((label, script) in listOf(
+            "v1, 40 bytes" to byteArrayOf(0x51, 0x28) + ByteArray(40) { 9 },
+            "v16, 2 bytes" to byteArrayOf(0x60, 0x02, 0x75, 0x1e),
+            "v1 with the change key's hash" to byteArrayOf(0x51, 0x14) + hash,
+            "v16 with the change key's hash" to byteArrayOf(0x60, 0x14) + hash,
+            "v0 with the change key's hash and a byte (21 bytes)" to byteArrayOf(0x00, 0x15) + hash + byteArrayOf(0x00),
+            "the change script and a trailing byte" to change + byteArrayOf(0x00),
+            "the change key's hash under OP_1NEGATE" to byteArrayOf(0x4f, 0x14) + hash,
+        )) {
+            assertEquals(label, listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.External), review(psbt(script, claim = false)))
+        }
     }
 
     @Test
