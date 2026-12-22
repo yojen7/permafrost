@@ -62,10 +62,10 @@ Under the MIT License:
   kotlin-hardware-wallet, by iml1s: the UR code in
   app/src/main/java/io/github/yojen7/permafrost/core/qr/ur/, and tests under
   app/src/test/. The license and both copyright notices are in
-  LICENSE-MIT-bcur-kotlin.txt.
+  LICENSE-MIT.txt.
 - Bitcoin Core's test vectors, Trezor python-mnemonic's BIP-39 test vectors
   and the BIP-39 English word list: the license, their copyright notices and
-  the files they cover are in LICENSE-MIT-bitcoin-core-python-mnemonic.txt.
+  the files they cover are in LICENSE-MIT.txt.
 
 Under the BSD-2-Clause-Patent License:
 
