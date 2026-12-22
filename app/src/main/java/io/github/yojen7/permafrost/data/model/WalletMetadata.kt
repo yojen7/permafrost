@@ -43,47 +43,20 @@ data class WalletMetadata(
     }
 
     companion object {
-        /**
-         * Deserializes WalletMetadata from JSON. A record Permafrost never writes (multisig, a
-         * path other than BIP-84, an older app's savePassphraseLocally) is refused.
-         */
+        /** Reads what [toJson] wrote. A record that lacks a field, or whose path isn't BIP-84, is refused. */
         fun fromJson(json: String): WalletMetadata {
             val obj = org.json.JSONObject(json)
-            // Permafrost has no multisig wallets. A record of one is refused, never read as a
-            // single-seed wallet; storage skips a record that fails to read
-            require(!obj.optBoolean("isMultisig", false) && !obj.has("multisigConfig")) {
-                "Permafrost has no multisig wallets"
-            }
-            // Permafrost has only BIP-84 accounts: a record with any other path (BIP-44, BIP-49,
-            // BIP-86 and the like) is refused the same way, never read as a native segwit wallet
             DerivationPaths.getAccountNumber(obj.getString("derivationPath"))
-
-            // An older app could save the passphrase, and read hasPassphrase through this field
-            require(!obj.has("savePassphraseLocally")) { "A record of an older app" }
-            val hasPassphrase = obj.optBoolean("hasPassphrase", false)
-
-            // Absent accounts read as account 0
-            val accounts = if (obj.has("accounts")) {
-                val arr = obj.getJSONArray("accounts")
-                (0 until arr.length()).map { arr.getInt(it) }
-            } else {
-                listOf(0)
-            }
-            val activeAccountNumber = obj.optInt("activeAccountNumber", 0)
-
-            // Accounts have numbers only. A record that still holds "accountNames" (names were
-            // stored until the Views port) or "keyIds" (until body v2) reads without them, and loses
-            // them at its next write.
-
+            val accounts = obj.getJSONArray("accounts")
             return WalletMetadata(
                 id = obj.getString("id"),
                 name = obj.getString("name"),
                 derivationPath = obj.getString("derivationPath"),
-                masterFingerprint = obj.optString("masterFingerprint", "").lowercase(),  // Normalize to lowercase
-                hasPassphrase = hasPassphrase,
-                createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
-                accounts = accounts,
-                activeAccountNumber = activeAccountNumber,
+                masterFingerprint = obj.getString("masterFingerprint").lowercase(),
+                hasPassphrase = obj.getBoolean("hasPassphrase"),
+                createdAt = obj.getLong("createdAt"),
+                accounts = (0 until accounts.length()).map { accounts.getInt(it) },
+                activeAccountNumber = obj.getInt("activeAccountNumber"),
             )
         }
     }

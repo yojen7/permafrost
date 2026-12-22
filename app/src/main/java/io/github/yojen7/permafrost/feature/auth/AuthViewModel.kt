@@ -182,11 +182,7 @@ class AuthViewModel internal constructor(
 
     /** Unlock with [typed], a copy of what is in the password field; it is zeroed. */
     fun unlockWithPassword(typed: CharArray) {
-        if (_unlockState.value.walletDamaged) {
-            typed.fill('\u0000')
-            return
-        }
-        if (_unlockState.value.isAuthenticating) {
+        if (_unlockState.value.walletDamaged || _unlockState.value.isAuthenticating) {
             typed.fill('\u0000')
             return
         }

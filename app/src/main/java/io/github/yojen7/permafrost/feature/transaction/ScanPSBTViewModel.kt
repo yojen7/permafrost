@@ -168,7 +168,6 @@ class ScanPSBTViewModel internal constructor(
         val review = current.copy(error = "")
         // Blocked by the signing gates (the button is disabled too)
         if (review.signBlockedReason != null) return
-        work?.cancel()
         signWith(review)
     }
 
