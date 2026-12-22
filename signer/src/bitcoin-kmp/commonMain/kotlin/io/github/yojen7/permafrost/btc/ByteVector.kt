@@ -5,9 +5,7 @@
 package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.secp256k1.Hex
-import kotlin.experimental.or
 import kotlin.jvm.JvmField
-import kotlin.jvm.JvmStatic
 
 public open class ByteVector(internal val bytes: ByteArray, internal val offset: Int, private val size: Int) {
     public constructor(bytes: ByteArray) : this(bytes, 0, bytes.size)
@@ -31,25 +29,15 @@ public open class ByteVector(internal val bytes: ByteArray, internal val offset:
 
     public fun slice(from: Int, to: Int): ByteVector = drop(from).take(to - from)
 
-    public open fun update(i: Int, b: Byte): ByteVector {
-        val newbytes = toByteArray()
-        newbytes[i] = b
-        return ByteVector(newbytes)
-    }
-
     public operator fun plus(other: ByteVector): ByteVector = concat(other)
 
     public operator fun plus(other: ByteArray): ByteVector = concat(other)
-
-    public fun concat(value: Byte): ByteVector = ByteVector(toByteArray() + value)
 
     public fun concat(other: ByteArray): ByteVector = ByteVector(toByteArray() + other)
 
     public fun concat(other: ByteVector): ByteVector = concat(other.toByteArray())
 
     public fun concat(others: List<ByteVector>): ByteVector = others.fold(this) { current, next -> current.concat(next) }
-
-    public open fun reversed(): ByteVector = ByteVector(toByteArray().reversedArray())
 
     public fun contentEquals(input: ByteArray, inputOffset: Int, inputSize: Int): Boolean {
         if (size != inputSize) return false
@@ -62,10 +50,6 @@ public open class ByteVector(internal val bytes: ByteArray, internal val offset:
     public fun contentEquals(input: ByteArray): Boolean = contentEquals(input, 0, input.size)
 
     public fun <T> map(f: (ByteArray, Int, Int) -> T): T = f(bytes, offset, size)
-
-    public fun sha256(): ByteVector32 = map { bytes, offset, size -> ByteVector32(Crypto.sha256(bytes, offset, size)) }
-
-    public fun ripemd160(): ByteVector = map { bytes, offset, size -> ByteVector(Crypto.ripemd160(bytes, offset, size)) }
 
     public fun toByteArray(): ByteArray = bytes.copyOfRange(offset, offset + size)
 
@@ -90,22 +74,14 @@ public open class ByteVector(internal val bytes: ByteArray, internal val offset:
     public companion object {
         @JvmField
         public val empty: ByteVector = ByteVector(ByteArray(0))
-
-        @JvmStatic
-        public fun fromHex(hex: String): ByteVector = ByteVector(Hex.decode(hex))
     }
 }
 
 public class ByteVector32(bytes: ByteArray, offset: Int) : ByteVector(bytes, offset, 32) {
     public constructor(bytes: ByteArray) : this(bytes, 0)
     public constructor(input: String) : this(Hex.decode(input), 0)
-    public constructor(input: ByteVector) : this(input.bytes, input.offset) {
-        require(input.size() == 32) { "input must contain exactly 32 bytes" }
-    }
 
-    override fun update(i: Int, b: Byte): ByteVector32 = ByteVector32(super.update(i, b))
-
-    override fun reversed(): ByteVector32 = ByteVector32(super.toByteArray().reversedArray())
+    public fun reversed(): ByteVector32 = ByteVector32(toByteArray().reversedArray())
 
     public companion object {
         @JvmField
@@ -119,22 +95,9 @@ public class ByteVector32(bytes: ByteArray, offset: Int) : ByteVector(bytes, off
 public class ByteVector64(bytes: ByteArray, offset: Int) : ByteVector(bytes, offset, 64) {
     public constructor(bytes: ByteArray) : this(bytes, 0)
     public constructor(input: String) : this(Hex.decode(input), 0)
-    public constructor(input: ByteVector) : this(input.bytes, input.offset) {
-        require(input.size() == 64) { "input must contain exactly 64 bytes" }
-    }
-
-    override fun update(i: Int, b: Byte): ByteVector64 = ByteVector64(super.update(i, b))
-
-    override fun reversed(): ByteVector64 = ByteVector64(super.toByteArray().reversedArray())
-
-    public companion object {
-        @JvmField
-        public val Zeroes: ByteVector64 = ByteVector64("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000")
-    }
 }
 
 public fun ByteArray.byteVector(): ByteVector = ByteVector(this)
 
 public fun ByteArray.byteVector32(): ByteVector32 = ByteVector32(this)
 
-public fun ByteArray.byteVector64(): ByteVector64 = ByteVector64(this)

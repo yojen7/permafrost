@@ -792,7 +792,7 @@ class PsbtTestsCommon {
         assertEquals(path.keyPath, decoded.keyPath)
         assertEquals(path, decoded)
 
-        val seed = ByteVector.fromHex("0101010101010101010101010101010101010101010101010101010101010101")
+        val seed = ByteVector("0101010101010101010101010101010101010101010101010101010101010101")
         val master = DeterministicWallet.generate(seed)
         val pub = XonlyPublicKey(master.derivePrivateKey("86'/1'/0'/0").extendedPublicKey.derivePublicKey(0).publicKey)
         val p2tr = listOf(OP_1, OP_PUSHDATA(pub.value))
