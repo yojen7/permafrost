@@ -3,11 +3,6 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.PrivateKey
-import io.github.yojen7.permafrost.btc.psbt.Psbt
-import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
-import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
-import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
 
@@ -25,11 +20,3 @@ internal fun walletKey(master: DeterministicWallet.ExtendedPrivateKey, isTestnet
     }
 
 internal fun ByteVector.isZeroed() = size() > 0 && toByteArray().all { it == 0.toByte() }
-
-/** [signer] (bitcoin-kmp's by default), with every signature it hands back kept in [made]. */
-internal fun recording(
-    made: MutableList<ByteVector>,
-    signer: (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index -> unsigned.sign(key, index) },
-): (Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult> = { unsigned, key, index ->
-    signer(unsigned, key, index).also { result -> result.right?.let { made += it.sig } }
-}

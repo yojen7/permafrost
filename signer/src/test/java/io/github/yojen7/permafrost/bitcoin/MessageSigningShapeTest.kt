@@ -8,6 +8,10 @@ import io.github.yojen7.permafrost.btc.Bitcoin
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
+import io.github.yojen7.permafrost.btc.ByteVector64
+import io.github.yojen7.permafrost.btc.Crypto
+import io.github.yojen7.permafrost.btc.byteVector
+import io.github.yojen7.permafrost.secp256k1.Secp256k1
 import io.github.yojen7.permafrost.btc.psbt.DataEntry
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Global
@@ -99,6 +103,22 @@ class MessageSigningShapeTest {
         return (psbt.sign(key, 0) as? Either.Right)?.value?.psbt
     }
 
+    /**
+     * Whether input 0 of the signed message PSBT [signed] is a valid BIP-322 "simple" signature
+     * for [toSpend]'s P2WPKH address and message: `to_sign` spends `to_spend`'s output, which pays
+     * the signing key, and the signature verifies over that input's BIP-143 hash.
+     */
+    private fun verifies(signed: Psbt, toSpend: Transaction): Boolean {
+        val (publicKey, signature) = signed.inputs[0].partialSigs.entries.singleOrNull() ?: return false
+        val tx = signed.global.tx
+        val spent = toSpend.txOut[0]
+        if (tx.txIn[0].outPoint != OutPoint(toSpend.txid, 0L) || spent.publicKeyScript != Script.write(Script.pay2wpkh(publicKey)).byteVector()) return false
+        val der = signature.toByteArray()
+        val hash = tx.hashForSigning(0, Script.pay2pkh(publicKey), der.last().toInt() and 0xff, spent.amount)
+        return runCatching { Crypto.verifySignature(hash, ByteVector64(Secp256k1.der2compact(der.copyOfRange(0, der.size - 1))), publicKey) }
+            .getOrDefault(false)
+    }
+
     @Test
     fun anUnlabeledMessageRequestIsRefusedBySignPsbt() {
         val request = messageRequest(labeled = false)
@@ -110,7 +130,7 @@ class MessageSigningShapeTest {
         val signed = librarySigns(request)
         assertNotNull("premise: bitcoin-kmp signs it", signed)
         assertEquals(Either.Right(address), Bitcoin.addressFromPublicKeyScript(chain, Script.parse(toSpend().txOut[0].publicKeyScript)))
-        assertTrue(Bip322Fixture.verifies(signed!!, toSpend()))
+        assertTrue(verifies(signed!!, toSpend()))
 
         assertTrue(MessageSigningShape.matches(request))
         assertEquals(Either.Left(SigningRefusal(MESSAGE_SIGNING_REFUSAL)), sign(request))

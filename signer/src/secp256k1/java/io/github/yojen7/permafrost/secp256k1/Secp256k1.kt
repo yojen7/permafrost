@@ -5,7 +5,7 @@
 
 package io.github.yojen7.permafrost.secp256k1
 
-public interface Secp256k1 {
+internal interface Secp256k1 {
 
     /** [signature] is in compact encoding (64 bytes). */
     public fun verify(signature: ByteArray, message: ByteArray, pubkey: ByteArray): Boolean

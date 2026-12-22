@@ -253,17 +253,17 @@ public data class Transaction(
         hashForSigning(inputIndex, Script.write(previousOutputScript), sighashType, amount)
 
     /** Returns the ECDSA signature in compact 64-byte format. */
-    public fun signInputCompact(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 {
+    internal fun signInputCompact(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 {
         val hash = hashForSigning(inputIndex, previousOutputScript, sighashType, amount)
         val sig = Crypto.sign(hash, privateKey)
         return sig
     }
 
-    public fun signInputCompact(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 =
+    internal fun signInputCompact(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 =
         signInputCompact(inputIndex, Script.write(previousOutputScript), sighashType, amount, privateKey)
 
     /** Returns the DER-encoded ECDSA signature followed by the sighash byte. */
-    public fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =
+    internal fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =
         signInput(inputIndex, previousOutputScript, sighashType, amount, privateKey, { hash, key -> Crypto.sign(hash, key) })
 
     internal fun signInput(
@@ -289,7 +289,7 @@ public data class Transaction(
         }
     }
 
-    public fun signInput(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =
+    internal fun signInput(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =
         signInput(inputIndex, Script.write(previousOutputScript), sighashType, amount, privateKey)
 
     override fun toString(): String {

@@ -6,7 +6,7 @@
 
 package io.github.yojen7.permafrost.secp256k1
 
-public object Secp256k1Jni : Secp256k1 {
+internal object Secp256k1Jni : Secp256k1 {
     // The only library loaded. If it can't be, the first use of [Secp256k1] throws UnsatisfiedLinkError.
     init {
         System.loadLibrary("secp256k1-jni")

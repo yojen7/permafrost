@@ -2,7 +2,7 @@
 
 package io.github.yojen7.permafrost.secp256k1;
 
-public class Secp256k1CFunctions {
+class Secp256k1CFunctions {
     /** Flag internals: do not use directly. */
     public static final int SECP256K1_FLAGS_TYPE_MASK = ((1 << 8) - 1);
     public static final int SECP256K1_FLAGS_TYPE_CONTEXT = (1 << 0);

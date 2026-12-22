@@ -95,7 +95,7 @@ public object Crypto {
 
     /** An RFC 6979 deterministic ECDSA signature, in compact format (64 bytes). */
     @JvmStatic
-    public fun sign(data: ByteArray, privateKey: PrivateKey): ByteVector64 = sign(data, privateKey) { hash, key -> Secp256k1.sign(hash, key) }
+    internal fun sign(data: ByteArray, privateKey: PrivateKey): ByteVector64 = sign(data, privateKey) { hash, key -> Secp256k1.sign(hash, key) }
 
     internal fun sign(data: ByteArray, privateKey: PrivateKey, signer: (ByteArray, ByteArray) -> ByteArray): ByteVector64 {
         val keyBytes = privateKey.value.toByteArray()

@@ -8,7 +8,7 @@ package io.github.yojen7.permafrost.secp256k1
 import java.security.SecureRandom
 
 /** Holds the secp256k1 context reference used in JNI code. */
-public object Secp256k1Context {
+internal object Secp256k1Context {
     @JvmStatic
     private val context: Long = createRandomized()
 

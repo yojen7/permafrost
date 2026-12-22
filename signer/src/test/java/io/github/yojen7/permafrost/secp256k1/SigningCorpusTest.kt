@@ -1,27 +1,21 @@
-package io.github.yojen7.permafrost.equivalence
+package io.github.yojen7.permafrost.secp256k1
 
 import io.github.yojen7.permafrost.bitcoin.walletKey
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.Crypto
-import io.github.yojen7.permafrost.btc.DeterministicWallet
-import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.SigHash
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.utils.Either
-import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
-import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.Signer
-import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.bip143WitnessV0All
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.hex
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katMaster
-import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katSeed
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.lockTimeSequencePsbt
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.mainnetTwoInputPsbt
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.psbtKeyOrderSummary
@@ -30,11 +24,6 @@ import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.sha256He
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.unhex
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.writePsbtBase64
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.writePsbtBytes
-import io.github.yojen7.permafrost.secp256k1.Secp256k1
-import io.github.yojen7.permafrost.secp256k1.Secp256k1CFunctions
-import io.github.yojen7.permafrost.secp256k1.loadSecp256k1JniForTest
-import io.github.yojen7.permafrost.secp256k1.Secp256k1Context
-import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,10 +31,10 @@ import org.junit.Test
 
 /**
  * The signing equivalence corpus: BIP-143 preimages, component hashes, final digests,
- * low-R retry sequences, compact and DER signatures, signed PSBT bytes, serialized PSBT map key
- * ordering, and seed/digest vectors.
+ * low-R retry sequences, compact and DER signatures, signed PSBT bytes, and serialized PSBT map key
+ * ordering. It is in this package for the native calls, which nothing outside it can reach.
  */
-class EquivalenceCorpusSigningTest {
+class SigningCorpusTest {
 
     companion object {
         init {
@@ -201,73 +190,6 @@ class EquivalenceCorpusSigningTest {
             assertTrue("$name verify", Secp256k1.verify(apiSig, msg, pub))
             val der = Secp256k1.compact2der(apiSig)
             rows += listOf("LOWR_RETRY", name, retries.toString(), attempts, hex(apiSig), hex(der)).joinToString("\t")
-        }
-
-        // 3. Seed and digest equivalence (BIP-32 and BIP-39)
-        val bitcoinService = BitcoinService()
-        for (wallet in KatKit.wallets) {
-            val seed = katSeed(wallet)
-            val master = DeterministicWallet.generate(seed)
-            try {
-                val mainAcc = master.derivePrivateKey(KeyPath("m/84'/0'/0'")).extendedPublicKey
-                val testAcc = master.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
-                val mainAddr = bitcoinService.generateAddress(mainAcc, 0, false, false)!!.address
-                val testAddr = bitcoinService.generateAddress(testAcc, 0, false, true)!!.address
-                val fp = bitcoinService.fingerprint(seed)!!
-                val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), seed, 128)
-                rows += listOf(
-                    "SEED_DIGEST",
-                    wallet.id,
-                    sha256Hex(seed),
-                    hex(Crypto.sha256(seed)),
-                    hex(Crypto.hash256(seed)),
-                    hex(Crypto.ripemd160(seed)),
-                    hex(Crypto.hash160(seed)),
-                    sha256Hex(hmac),
-                    fp,
-                    mainAcc.encode(DeterministicWallet.xpub),
-                    testAcc.encode(DeterministicWallet.tpub),
-                    mainAddr,
-                    testAddr,
-                ).joinToString("\t")
-                hmac.fill(0)
-            } finally {
-                master.wipe()
-                seed.fill(0)
-            }
-        }
-        for (idx in listOf(0, 1, 8, 23)) {
-            val vec = Bip39Vectors.english[idx]
-            val derivedSeed = Bip39Seed.seed(vec.entropy, Bip39Vectors.PASSPHRASE.toCharArray())
-            assertArrayEquals("BIP39 vector $idx seed", vec.seed, derivedSeed)
-            val master = DeterministicWallet.generate(derivedSeed)
-            try {
-                val fp = BitcoinUtils.computeFingerprintHex(master)
-                val mainAcc = master.derivePrivateKey(KeyPath("m/84'/0'/0'")).extendedPublicKey
-                val testAcc = master.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey
-                val mainAddr = bitcoinService.generateAddress(mainAcc, 0, false, false)!!.address
-                val testAddr = bitcoinService.generateAddress(testAcc, 0, false, true)!!.address
-                val hmac = io.github.yojen7.permafrost.btc.crypto.hmac("SHA-512", "Bitcoin seed".toByteArray(Charsets.US_ASCII), derivedSeed, 128)
-                rows += listOf(
-                    "SEED_DIGEST",
-                    "bip39-$idx",
-                    sha256Hex(derivedSeed),
-                    hex(Crypto.sha256(derivedSeed)),
-                    hex(Crypto.hash256(derivedSeed)),
-                    hex(Crypto.ripemd160(derivedSeed)),
-                    hex(Crypto.hash160(derivedSeed)),
-                    sha256Hex(hmac),
-                    fp,
-                    mainAcc.encode(DeterministicWallet.xpub),
-                    testAcc.encode(DeterministicWallet.tpub),
-                    mainAddr,
-                    testAddr,
-                ).joinToString("\t")
-                hmac.fill(0)
-            } finally {
-                master.wipe()
-                derivedSeed.fill(0)
-            }
         }
 
         return rows

@@ -27,7 +27,7 @@ public data class Psbt(@JvmField val global: Global, @JvmField val inputs: List<
      * The caller needs to carefully verify that it wants to spend that input, and that the unsigned transaction matches
      * what it expects.
      */
-    public fun sign(priv: PrivateKey, inputIndex: Int): Either<UpdateFailure, SignPsbtResult> {
+    internal fun sign(priv: PrivateKey, inputIndex: Int): Either<UpdateFailure, SignPsbtResult> {
         if (inputIndex >= inputs.size) return Either.Left(UpdateFailure.InvalidInput("input index must exist in the input tx"))
         val input = inputs[inputIndex]
         return sign(priv, inputIndex, input, global).map { SignPsbtResult(this.copy(inputs = inputs.updated(inputIndex, it.first)), it.second) }
