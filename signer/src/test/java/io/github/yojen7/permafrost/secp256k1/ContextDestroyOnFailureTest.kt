@@ -1,5 +1,10 @@
 package io.github.yojen7.permafrost.secp256k1
 
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertContentEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFailsWith
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertFalse
+import io.github.yojen7.permafrost.vendortest.kotlintest.assertTrue
 import org.junit.Test
 import java.io.File
 
