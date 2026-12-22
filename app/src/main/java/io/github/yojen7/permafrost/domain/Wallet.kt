@@ -128,9 +128,8 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         _isLoading.value = true
 
         return try {
-            val result = walletRepository.loadWalletFull(walletId, accountNumber)
-            val loaded = result.second
-            if (result.first && loaded != null && walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
+            val loaded = walletRepository.loadWalletFull(walletId, accountNumber)
+            if (loaded != null && walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {
                 activeWalletId = walletId
                 // Re-check in case lock ran concurrently after loadWalletFull returned
                 if (walletStates[walletId] === loaded && sessions.current()?.isOpen == true) {

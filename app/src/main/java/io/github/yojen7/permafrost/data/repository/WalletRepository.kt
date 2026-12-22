@@ -43,16 +43,16 @@ class WalletRepository(
     /**
      * Loads a wallet fully into memory: the seed to use (the stored one, or the session seed of a
      * wallet with a passphrase), the wallet derived from it, kept as a [WalletState]. The account is
-     * the saved one, or [accountNumber] when given.
+     * the saved one, or [accountNumber] when given. Null when it can't be loaded, with nothing kept.
      */
-    suspend fun loadWalletFull(walletId: String, accountNumber: Int? = null): Pair<Boolean, WalletState?> =
+    suspend fun loadWalletFull(walletId: String, accountNumber: Int? = null): WalletState? =
         withContext(Dispatch.background) {
             try {
-                val session = sessions.current() ?: return@withContext Pair(false, null)
-                if (!sessions.markWalletUse(session)) return@withContext Pair(false, null)
+                val session = sessions.current() ?: return@withContext null
+                if (!sessions.markWalletUse(session)) return@withContext null
                 val metadata = session.metadata()?.takeIf { it.id == walletId }
                     ?.let { if (accountNumber == null) it else it.copy(activeAccountNumber = accountNumber) }
-                    ?: return@withContext Pair(false, null)
+                    ?: return@withContext null
 
                 val derivationPath = metadata.getActiveDerivationPath()
 
@@ -70,22 +70,22 @@ class WalletRepository(
                             entropy.fill(0)
                         }
                     }
-                } ?: return@withContext Pair(false, null)
+                } ?: return@withContext null
                 val walletResult = try {
                     bitcoinService.walletFromSeed(seed, derivationPath)
                 } finally {
                     seed.fill(0)
-                } ?: return@withContext Pair(false, null)
+                } ?: return@withContext null
 
                 var handedOver = false
                 try {
                     // The seed must be this wallet's: another one would show another wallet's keys
                     // and addresses under this wallet's name
                     if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
-                        return@withContext Pair(false, null)
+                        return@withContext null
                     }
                     if (!session.isOpen) {
-                        return@withContext Pair(false, null)
+                        return@withContext null
                     }
 
                     val walletState = WalletState(
@@ -104,15 +104,15 @@ class WalletRepository(
                     if (!session.isOpen) {
                         walletStates.remove(walletId, walletState)
                         walletState.wipe()
-                        return@withContext Pair(false, null)
+                        return@withContext null
                     }
-                    Pair(true, walletState)
+                    walletState
                 } finally {
                     if (!handedOver) walletResult.wipe()
                 }
             } catch (e: Exception) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                Pair(false, null)
+                null
             }
         }
 

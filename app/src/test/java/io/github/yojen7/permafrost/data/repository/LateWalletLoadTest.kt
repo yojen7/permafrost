@@ -57,7 +57,7 @@ class LateWalletLoadTest {
         val states = ConcurrentHashMap<String, WalletState>()
         val repo = WalletRepository(sessions, bitcoin, PassphraseManager(sessions, bitcoin), states, WalletListStore())
         session.lockAfterRead = true
-        assertFalse(runBlocking { repo.loadWalletFull(stored.metadata.id) }.first)
+        assertNull(runBlocking { repo.loadWalletFull(stored.metadata.id) })
         assertNull(sessions.current())
         assertTrue("no state kept for the wallet", states.isEmpty())
     }
@@ -150,13 +150,11 @@ class LateWalletLoadTest {
         val list = WalletListStore()
         val repo = WalletRepository(sessions, bitcoin, PassphraseManager(sessions, bitcoin), states, list)
 
-        val first = runBlocking { repo.loadWalletFull(stored.metadata.id) }
-        assertTrue(first.first)
-        val firstKey = first.second!!.key().withMaster { it }!!
+        val first = runBlocking { repo.loadWalletFull(stored.metadata.id) }!!
+        val firstKey = first.key().withMaster { it }!!
 
         // A second load for the same id replaces the entry and must wipe the displaced state's key
-        val second = runBlocking { repo.loadWalletFull(stored.metadata.id) }
-        assertTrue(second.first)
+        assertNotNull(runBlocking { repo.loadWalletFull(stored.metadata.id) })
         assertTrue(firstKey.secretkeybytes.toByteArray().all { it == 0.toByte() })
         assertTrue(firstKey.chaincode.toByteArray().all { it == 0.toByte() })
     }
