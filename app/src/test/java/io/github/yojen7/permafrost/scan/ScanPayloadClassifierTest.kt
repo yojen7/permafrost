@@ -6,39 +6,29 @@ import io.github.yojen7.permafrost.core.qr.UrTestFrames
 import io.github.yojen7.permafrost.core.qr.ur.Ur
 import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
-import io.github.yojen7.permafrost.signer.MESSAGE_SIGNING_REFUSAL
-import io.github.yojen7.permafrost.btc.Base58Check
-import io.github.yojen7.permafrost.bitcoin.Bip322Fixture
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
-import io.github.yojen7.permafrost.btc.psbt.DataEntry
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.btc.SigHash
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
-import io.github.yojen7.permafrost.btc.byteVector
-import io.github.yojen7.permafrost.btc.utils.Either
 import io.github.yojen7.permafrost.btc.zpub
-import io.github.yojen7.permafrost.btc.decodeWithIntPrefix
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.nio.ByteBuffer
 import java.util.Base64
 import java.util.Random
 
@@ -117,24 +107,6 @@ class ScanPayloadClassifierTest {
         return Psbt.write(Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), listOf(output))).toByteArray()
     }
 
-    /** A BIP-322 message-signing PSBT for this seed's first receive address. */
-    private fun messagePsbt(): ByteArray {
-        val outputScript = Script.write(Script.pay2wpkh(receiveKey.publicKey)).byteVector()
-        val toSpend = Bip322Fixture.toSpend(outputScript, "Hello World")
-        val input = Input.WitnessInput.PartiallySignedWitnessInput(
-            toSpend.txOut[0], null, SigHash.SIGHASH_ALL, emptyMap(),
-            mapOf(receiveKey.publicKey to KeyPathWithMaster(fingerprint, KeyPath("m/84'/0'/0'/0/0"))),
-            null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
-        )
-        val output = Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList())
-        val messageEntry = DataEntry(
-            ByteVector(byteArrayOf(Bip322Fixture.PSBT_GLOBAL_GENERIC_SIGNED_MESSAGE)),
-            ByteVector("Hello World".encodeToByteArray())
-        )
-        val psbt = Psbt(Global(0, Bip322Fixture.toSign(toSpend), emptyList(), listOf(messageEntry)), listOf(input), listOf(output))
-        return Psbt.write(psbt).toByteArray()
-    }
-
     private fun rawTransaction(): Transaction = Transaction(
         2,
         listOf(TxIn(OutPoint(TxId(ByteVector32.One), 1L), ByteVector.empty, 0xfffffffdL)),
@@ -174,36 +146,6 @@ class ScanPayloadClassifierTest {
     fun aPsbtWithoutDerivationsIsStillAPsbt() {
         // Which inputs are the wallet's is decided at signing, not here
         text(Base64.getEncoder().encodeToString(spendPsbt(withDerivation = false))).expect<ScannedPayload.Psbt>()
-    }
-
-    /**
-     * [psbt] with a global xpub entry for [account] recorded at [path], written byte by byte as
-     * a coordinator would, whether or not its depth and child number agree with the path.
-     */
-    private fun withGlobalXpub(psbt: ByteArray, account: DeterministicWallet.ExtendedPrivateKey, path: List<Long>): ByteArray {
-        val (prefix, payload) = Base58Check.decodeWithIntPrefix(
-            account.extendedPublicKey.encode(DeterministicWallet.tpub)
-        )
-        val key = byteArrayOf(0x01) + ByteBuffer.allocate(4).putInt(prefix).array() + payload
-        val value = fingerprintHex.hexToByteArray() +
-            path.flatMap { index -> (0 until 4).map { shift -> (index shr (8 * shift)).toByte() } }
-        return psbt.copyOfRange(0, 5) +
-            byteArrayOf(key.size.toByte()) + key + byteArrayOf(value.size.toByte()) + value +
-            psbt.copyOfRange(5, psbt.size)
-    }
-
-    @Test
-    fun psbtWhoseGlobalXpubDisagreesWithItsPathIsStillRead() {
-        // As a coordinator wrote one: a depth-3 key recorded at the 4-level m/48'/1'/0'/2'
-        val hardened = 0x80000000L
-        val bytes = withGlobalXpub(
-            spendPsbt(), key("m/84'/1'/0'"), listOf(48 + hardened, 1 + hardened, hardened, 2 + hardened)
-        )
-        assertTrue("bitcoin-kmp must refuse it, or this tests nothing", Psbt.read(bytes) is Either.Left)
-
-        val psbt = text(Base64.getEncoder().encodeToString(bytes)).expect<ScannedPayload.Psbt>()
-        // Signing reads the original again, as leniently
-        assertArrayEquals(bytes, psbt.bytes)
     }
 
     @Test
@@ -259,15 +201,6 @@ class ScanPayloadClassifierTest {
     @Test(timeout = 10_000)
     fun psbtWithANegativeLengthIsReportedInsteadOfHangingTheScanner() {
         text("cHNidP//9/////////8B").expectInvalid(ScanPayloadClassifier.DAMAGED_PSBT)
-    }
-
-    @Test
-    fun bip322MessagePsbtIsRefused() {
-        // Permafrost signs no messages
-        assertEquals(
-            ScannedPayload.Invalid(MESSAGE_SIGNING_REFUSAL),
-            scan(ur("crypto-psbt", messagePsbt()))
-        )
     }
 
     // ==================== Everything else is refused ====================

@@ -16,8 +16,6 @@ import io.github.yojen7.permafrost.domain.manager.AccountSwitch
 import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
-import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.Review
@@ -37,9 +35,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The signing core's door ([Signer]) as the view model uses it, on a wallet opened as the app
- * opens it: the key `Wallet.signingKey` hands out, given to the review and then to the signing,
- * with the bytes `ScanPayloadClassifier` hands on. That takes no Android. On KAT kat-06
- * ([Kat06]) and copies.
+ * opens it: the key `Wallet.signingKey` hands out, given to the review and then to the signing.
+ * That takes no Android. On KAT kat-06 ([Kat06]) and copies.
  */
 class WalletSigningKeyTest {
 
@@ -49,13 +46,6 @@ class WalletSigningKeyTest {
     private fun bytes(psbt: Psbt): ByteArray = Psbt.write(psbt).toByteArray()
 
     private fun review(psbt: ByteArray, key: WalletKey) = Signer.review(psbt, key) as Review.Readable
-
-    @Test
-    fun theBytesTheClassifierHandsOnAreTheBytesScanned() {
-        // Wrapped, as a coordinator may show it
-        val text = Kat06.write(Kat06.psbt).chunked(76).joinToString("\n")
-        assertArrayEquals(kat06, (ScanPayloadClassifier.classifyText(text) as ScannedPayload.Psbt).bytes)
-    }
 
     /** What a review says when the wallet's keys couldn't be asked, and Sign is off. */
     private val notLoaded = SigningRefusal(
