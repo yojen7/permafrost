@@ -41,7 +41,7 @@ session, the decoy and duress passwords and the screens sit outside it.
   counted in the file before its key operation ends. A wipe deletes the StrongBox keys first, then
   the files. The app adds no timed lockout and has no switch for the wipe; the system's own
   screen-lock throttling still applies.
-- **Key loss is permanent.** The system destroys the keys when the screen lock is removed or reset
+- **Key loss is permanent.** The system destroys the device key when the screen lock is removed or reset
   without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
   opened, and offers Start over. A missing vault file means setup; an edited header, a lost counter
   key or a file in an earlier format shows a damaged vault, which only a confirmed Start over
@@ -162,8 +162,8 @@ human auditors.
 ## Known limits
 
 - A high fee shows a red warning, but doesn't block signing.
-- Amounts use US digit grouping (1,234) and dates `yyyy-MM-dd HH:mm` UTC, whatever the phone's
-  region.
+- Amounts use US digit grouping (1,234), and a locktime that is a date reads
+  `yyyy-MM-dd HH:mm:ss UTC`, whatever the phone's region.
 - Decoy and duress passwords help against a demand to open the app, not against someone who knows
   they exist or holds the paper backup.
 - A debug build on a phone without StrongBox keeps its key in the ordinary keystore, and says so in a

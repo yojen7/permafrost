@@ -21,7 +21,7 @@ data off. Choose a screen lock that is hard to guess.
 The stored wallet is locked to this phone's secure element and its screen lock. It can be lost for
 good if the screen lock is removed or reset without the old one, if the system is downgraded, after
 a factory reset, or in other ways. Changing your PIN normally or installing a system update should
-keep it. After a loss, Permafrost says "The stored wallet can't be opened any more." and offers
+keep it. After a loss, Permafrost says "The stored wallet can't be opened any more" and offers
 **Start over**; your paper backup is then the only copy.
 
 Install Permafrost as [BUILD.md](BUILD.md) says.
@@ -173,7 +173,7 @@ Some codes are refused as they are scanned, before any review:
 - a QR code that holds no PSBT: "This QR code doesn't hold a transaction to sign. In Sparrow, open
   the transaction and show it as a QR code.";
 - a PSBT of any version but 0: export it as version 0;
-- a message-signing request (BIP-322).
+- a message-signing request (BIP-322) that carries its message.
 
 Otherwise the review says "Permafrost won't sign this", gives the reason, and names the inputs or
 outputs when the reason concerns particular ones. **Sign** stays off. No signed transaction is
@@ -219,6 +219,6 @@ exists and where, without the secrets.
 - **The paper is lost.** Treat the seed as exposed. While this phone can still sign: make a new
   seed, set it up on a second signer, and send everything to the new wallet from this phone. Delete
   the old wallet only once those transactions have confirmed and every account you used is empty.
-- **The phone is taken.** A thief needs your app password, and your screen lock for every guess,
+- **The phone is taken while Permafrost is locked.** A thief needs your app password, and your screen lock for every guess,
   and the tenth wrong password erases everything. If both may be known, move the coins to a new
   seed.

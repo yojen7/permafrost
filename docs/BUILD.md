@@ -52,7 +52,8 @@ CI runs.
 
    The release build takes the source commit and its date from Git, and refuses a tree with changes
    or untracked files. Before it packages, it checks the toolchain, the native library against its
-   pinned hash, the native methods and the signing key. After signing, it checks that the APK holds
+   pinned hash (with its build ID masked), the native methods, and that the signing key's settings
+   are complete. After signing, it checks that the APK holds
    the code and library it checked, and deletes the APK if not.
 5. The APK is `app/build/outputs/apk/release/Permafrost-<version>-release.apk`: shrunk by R8, 64-bit
    ARM only, English only, with no dependency-info block.
@@ -94,7 +95,7 @@ sha256sum app/build/outputs/apk/release/Permafrost-*-release.apk
 1. Turn USB debugging on, `adb install` the APK, and turn USB debugging off again.
 2. Open **Settings** (the gear on the home screen), then **About Permafrost**. It shows the version,
    the build type, the source commit, its date and tree, the bitcoin-kmp and secp256k1-kmp versions,
-   the signing certificate's SHA-256 and the installed APK's SHA-256. The two hashes must match what
+   the libsecp256k1 commit, the signing certificate's SHA-256 and the installed APK's SHA-256. The two hashes must match what
    `apksigner` and `sha256sum` printed.
 
 Every check above compares your build with files in your checkout, so it is only as good as the
