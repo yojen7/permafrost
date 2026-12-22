@@ -3,15 +3,14 @@ package io.github.yojen7.permafrost.feature.wallet.details
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.widget.Button
-import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
@@ -89,15 +88,11 @@ class PaperBackupScreen(
             setOptions(counts.map(Int::toString))
             onSelect = { model.seed.expected = counts[it] }
         }
-        val scroll = page.findViewById<ScrollView>(R.id.backup_check_scroll)
         val check = page.findViewById<Button>(R.id.backup_check_button)
         val entry = SeedEntry(page, model.seed, dialogs, check)
         val invalid = page.findViewById<TextView>(R.id.backup_check_invalid)
         val result = page.findViewById<TextView>(R.id.backup_check_result)
         check.setOnClickListener { model.check() }
-        val scrollToResult = Runnable {
-            if (result.visibility == View.VISIBLE) scroll.scrollTo(0, maxOf(0, scroll.getChildAt(0).height - scroll.height))
-        }
         model.attach {
             entry.show()
             check.isEnabled = model.valid
@@ -109,18 +104,8 @@ class PaperBackupScreen(
                 null -> result.text = ""
             }
             result.visibility = if (model.result != null) View.VISIBLE else View.GONE
-            // The keyboard comes back with the result: once the page has been laid out again, scroll
-            // the result into view above it, and once more after that
-            if (model.result != null) {
-                val observer = scroll.viewTreeObserver
-                observer.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
-                    override fun onGlobalLayout() {
-                        observer.removeOnGlobalLayoutListener(this)
-                        scrollToResult.run()
-                        scroll.post(scrollToResult)
-                    }
-                })
-            }
+            // The keyboard comes back with the result, and would cover it
+            if (model.result != null) result.scrollIntoSight()
         }
         return page
     }

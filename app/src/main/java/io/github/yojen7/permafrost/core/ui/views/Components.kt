@@ -224,9 +224,13 @@ internal fun TextView.showError(message: CharSequence?) {
 }
 
 /** Scrolls the view into sight in the ScrollView that holds it, once the page has been laid out again. */
-internal fun View.scrollIntoSight() = viewTreeObserver.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
-    override fun onGlobalLayout() {
-        viewTreeObserver.removeOnGlobalLayoutListener(this)
-        requestRectangleOnScreen(Rect(0, 0, width, height))
-    }
-})
+internal fun View.scrollIntoSight() {
+    val observer = viewTreeObserver
+    observer.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
+        override fun onGlobalLayout() {
+            // The observer of a view not yet in a window has given way to the window's own by now
+            (if (observer.isAlive) observer else viewTreeObserver).removeOnGlobalLayoutListener(this)
+            requestRectangleOnScreen(Rect(0, 0, width, height))
+        }
+    })
+}
