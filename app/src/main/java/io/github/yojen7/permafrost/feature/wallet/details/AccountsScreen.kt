@@ -60,7 +60,7 @@ class AccountsScreen(
             setText(R.string.accounts_add)
             setOnClickListener { addAccount(context) }
         }, above = R.dimen.space_6)
-        return page(context, topBar(context, context.getString(R.string.wallet_accounts), onBack), scrolling(column))
+        return page(context, topBar(context, context.getString(R.string.wallet_accounts)) { if (!switching) onBack.invoke() }, scrolling(column))
     }
 
     override fun onShow() {
@@ -75,6 +75,9 @@ class AccountsScreen(
         scope = null
         switching = false
     }
+
+    /** Back waits for a switch: leaving in the middle of one would leave no wallet open. */
+    override fun onBack(): Boolean = switching
 
     /** The accounts of [metadata], in order; none once the wallet has gone. */
     private fun show(metadata: WalletMetadata?) {
