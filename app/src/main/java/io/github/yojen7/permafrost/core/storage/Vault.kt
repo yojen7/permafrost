@@ -194,6 +194,8 @@ class Vault(
         if (!synchronized(fileLock) { store.absent() }) return SetupResult.Unsupported(UnsupportedReason.VAULT_UNCHECKED)
         deviceKey.unavailable()?.let { return SetupResult.Unsupported(it.reason()) }
 
+        // No vault is left, but this syncs the directory: an old wipe's marker that came back after a
+        // power cut would erase the new vault
         if (storageAttempt { synchronized(fileLock) { store.delete() } }.isFailure) return SetupResult.Failed
         try {
             deviceKey.create()
