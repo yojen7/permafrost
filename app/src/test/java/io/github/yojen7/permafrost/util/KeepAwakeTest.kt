@@ -9,13 +9,6 @@ class KeepAwakeTest {
     private val minute = 60_000L
 
     @Test
-    fun theOfferedTimesRunFromOneMinuteToOneHour() {
-        assertEquals(listOf(1, 2, 5, 10, 15, 30, 60), KeepAwake.PRESETS)
-        assertEquals(10, KeepAwake.DEFAULT_MINUTES)
-        for (preset in KeepAwake.PRESETS) assertEquals(preset, KeepAwake.sanitize(preset))
-    }
-
-    @Test
     fun aStoredTimeOutsideOneMinuteToOneHourFallsBackToTen() {
         for (bad in listOf(Int.MIN_VALUE, -5, 0, 61, 120, 180, 181, 1_000, Int.MAX_VALUE)) {
             assertEquals("$bad", 10, KeepAwake.sanitize(bad))

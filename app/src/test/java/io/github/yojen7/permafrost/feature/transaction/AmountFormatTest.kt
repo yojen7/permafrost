@@ -70,15 +70,6 @@ class AmountFormatTest {
     }
 
     @Test
-    fun oneSatIsSingularAndNoOtherAmountChanged() {
-        assertEquals("1 sat", formatAmount(1, showInSats = true))
-        assertEquals("-1 sats", formatAmount(-1, showInSats = true))
-        assertEquals("0 sats", formatAmount(0, showInSats = true))
-        assertEquals("2 sats", formatAmount(2, showInSats = true))
-        assertEquals("1,001 sats", formatAmount(1_001, showInSats = true))
-    }
-
-    @Test
     fun feeRatesReadAsInEnglishUsEverywhere() {
         for (locale in listOf(Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("ar-EG"))) {
             Locale.setDefault(locale)

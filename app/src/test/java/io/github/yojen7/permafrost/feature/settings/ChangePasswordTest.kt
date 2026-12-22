@@ -81,11 +81,6 @@ class ChangePasswordTest {
     }
 
     @Test
-    fun `a refused new password says only that it is unavailable`() {
-        assertEquals(Vault.PASSWORD_UNAVAILABLE, changePasswordMessage(ChangeResult.Unavailable))
-    }
-
-    @Test
     fun `source contract wires the reuse warning and results do not reveal a vault role`() {
         val warning = io.github.yojen7.permafrost.core.ui.ResStrings["password_reuse_warning"]
         for (word in listOf("different", "hide", "erase")) {

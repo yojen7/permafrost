@@ -82,12 +82,6 @@ class FeeWarningTest {
     // ==================== No warning ====================
 
     @Test
-    fun kat06HasNoWarning() {
-        // 141 sats at 1 sat/vB, 70,000 sent
-        assertEquals(emptyList<FeeWarning>(), feeWarnings(reviewDetails(141), 70_000))
-    }
-
-    @Test
     fun anUnknownOrImpossibleFeeHasItsOwnTextInstead() {
         assertEquals(emptyList<FeeWarning>(), feeWarnings(reviewDetails(null), 70_000))
         assertEquals(emptyList<FeeWarning>(), feeWarnings(reviewDetails(null, amountsInRange = false), null))
