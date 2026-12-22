@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.core.run
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -25,14 +24,22 @@ class VaultGateTest {
 
     private fun enter(name: String) = scope.launch { gate.withLock { order += name } }
 
+    /** Takes the free gate and leaves it held: the test gives it back with unlock. */
+    private fun hold() {
+        var held = false
+        scope.launch { gate.lock(); held = true }
+        loop.runUntilIdle()
+        assertTrue("the gate was free", held)
+    }
+
     private fun assertFree() {
-        assertTrue("the gate is free", gate.tryLock())
+        hold()
         gate.unlock()
     }
 
     @Test
     fun `a dispatcher refusing the gate handoff passes ownership to the next waiter`() {
-        assertTrue(gate.tryLock())
+        hold()
         var reject = false
         val refused = Main(immediate = false, post = { if (reject) error("closed") else it.run() })
         scope.launch(refused) { gate.withLock { order += "A" } }
@@ -55,7 +62,6 @@ class VaultGateTest {
         enter("D")
         loop.runUntilIdle()
         assertEquals(listOf("A"), order)
-        assertEquals(3, gate.waiting)
         hold.complete(Unit)
         loop.runUntilIdle()
         assertEquals(listOf("A", "B", "C", "D"), order)
@@ -63,26 +69,29 @@ class VaultGateTest {
     }
 
     @Test
-    fun `unlock hands the gate to the next waiter, so tryLock can't take it in between`() {
-        // Vault.status() reads a wipe as cut short only with tryLock: not ahead of an unlock that waits
-        assertTrue(gate.tryLock())
+    fun `unlock hands the gate to the next waiter, so a lock in between can't take it`() {
+        val other = TestLoop()
+        hold()
         enter("B")
         loop.runUntilIdle()
         gate.unlock()
-        assertFalse(gate.tryLock())
+        // The gate is B's, which has not run yet
+        scope.launch(other) { gate.withLock { order += "C" } }
+        other.runUntilIdle()
+        assertTrue(order.isEmpty())
         loop.runUntilIdle()
-        assertEquals(listOf("B"), order)
+        other.runUntilIdle()
+        assertEquals(listOf("B", "C"), order)
         assertFree()
     }
 
     @Test
     fun `a waiter cancelled while it waits is skipped`() {
-        assertTrue(gate.tryLock())
+        hold()
         val b = enter("B")
         enter("C")
         loop.runUntilIdle()
         b.cancel()
-        assertEquals("it left the queue", 1, gate.waiting)
         gate.unlock()
         loop.runUntilIdle()
         assertEquals(listOf("C"), order)
@@ -91,7 +100,7 @@ class VaultGateTest {
 
     @Test
     fun `a waiter handed the gate but cancelled before it ran passes it on`() {
-        assertTrue(gate.tryLock())
+        hold()
         val b = enter("B")
         enter("C")
         loop.runUntilIdle()
@@ -108,14 +117,15 @@ class VaultGateTest {
     fun `a cancel racing the hand-off never leaves the gate held`() {
         val pool = Scope(Dispatch.background) { failures += it }
         val barrier = CyclicBarrier(2)
+        // The waiter's first step runs inside launch, so that it waits by then; the next on the pool
+        var waiting = false
+        val start = Main(immediate = false, post = { if (waiting) Dispatch.background.dispatch(it) else it.run() })
         repeat(10_000) { round ->
-            assertTrue(gate.tryLock())
-            val waiter = pool.launch { gate.withLock { } }
+            hold()
+            waiting = false
+            val waiter = pool.launch(start) { gate.withLock { } }
+            waiting = true
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-            while (gate.waiting == 0 && waiter.isActive) {
-                check(System.nanoTime() < deadline) { "round $round: the waiter never queued" }
-                Thread.yield()
-            }
             val spin = Random.nextInt(50)
             val unlocker = thread {
                 barrier.await()
@@ -130,8 +140,7 @@ class VaultGateTest {
                 check(System.nanoTime() < deadline) { "round $round: the waiter never ended" }
                 Thread.yield()
             }
-            assertTrue("round $round: the gate is free", gate.tryLock())
-            gate.unlock()
+            assertFree()
         }
         assertTrue(failures.isEmpty())
     }
@@ -152,34 +161,18 @@ class VaultGateTest {
     }
 
     @Test
-    fun `tryLock fails while the gate is held, by the caller's own coroutine too`() {
-        // Vault.startOver holds the gate and calls status(), whose tryLock must then fail
-        var tried: Boolean? = null
-        scope.launch { gate.withLock { tried = gate.tryLock() } }
-        loop.runUntilIdle()
-        assertEquals(false, tried)
-        assertFree()
-    }
-
-    @Test
     fun `a free gate is taken without a cancellation check, and a waiter's cancel never takes it`() {
-        var held: Boolean? = null
         scope.launch {
             kotlin.coroutines.coroutineContext[Job]!!.cancel()
             gate.lock()
-            held = !gate.tryLock()
-            gate.unlock()
+            order += "A"
         }
-        loop.runUntilIdle()
-        assertEquals(true, held)
-
-        assertTrue(gate.tryLock())
         val b = enter("B")
         loop.runUntilIdle()
         b.cancel()
         loop.runUntilIdle()
         gate.unlock()
         assertFree()
-        assertTrue(order.isEmpty())
+        assertEquals(listOf("A"), order)
     }
 }

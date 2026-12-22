@@ -7,7 +7,7 @@ import kotlin.coroutines.coroutineContext
  * as the vault used it).
  *
  * - First come, first served: [unlock] hands the gate straight to the first coroutine still waiting,
- *   so a [tryLock] in between can't take it.
+ *   so a [lock] in between can't take it.
  * - A waiter cancelled while it waits leaves the queue. One cancelled after the gate was handed to it,
  *   but before it ran, passes the gate on to the next.
  * - Not reentrant: a [lock] from a coroutine that holds the gate, or from a child of it (a
@@ -23,13 +23,6 @@ internal class VaultGate {
     private val waiters = ArrayDeque<Waiter>()
 
     private class Waiter(val cont: CancellableContinuation<Unit>, val owner: Any)
-
-    /** Takes the gate if it is free and no one waits for it; never waits. False while anyone holds it, the caller too. */
-    fun tryLock(): Boolean = synchronized(lock) {
-        if (owner != null || waiters.isNotEmpty()) return false
-        owner = TRIED
-        true
-    }
 
     /** Takes the gate, waiting for it while another holds it. */
     suspend fun lock() {
@@ -89,13 +82,5 @@ internal class VaultGate {
         } finally {
             unlock()
         }
-    }
-
-    /** How many wait for the gate. */
-    internal val waiting: Int get() = synchronized(lock) { waiters.size }
-
-    private companion object {
-        // The holder by tryLock
-        val TRIED = Any()
     }
 }
