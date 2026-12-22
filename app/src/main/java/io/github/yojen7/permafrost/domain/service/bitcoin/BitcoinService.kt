@@ -2,11 +2,11 @@ package io.github.yojen7.permafrost.domain.service.bitcoin
 
 import io.github.yojen7.permafrost.btc.*
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
-import io.github.yojen7.permafrost.data.model.DerivedWalletKeys
+import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.signer.chainHash
 
-/** Delegates to [Bip39Seed] and [MasterKey] (seeds, in arrays that are zeroed), and derives addresses. */
+/** Makes the wallet, or its fingerprint, from a seed that is only read, and derives addresses. */
 class BitcoinService {
 
     /**
@@ -28,9 +28,9 @@ class BitcoinService {
 
     /** The master fingerprint of the BIP-39 [seed], which is only read; null on error. */
     fun fingerprint(seed: ByteArray): String? = try {
-        val master = MasterKey.of(seed)
+        val master = DeterministicWallet.generate(seed)
         try {
-            BitcoinUtils.computeFingerprintHex(master.key)
+            BitcoinUtils.computeFingerprintHex(master)
         } finally {
             master.wipe()
         }
@@ -39,26 +39,24 @@ class BitcoinService {
     }
 
     /**
-     * The wallet of the BIP-39 [seed], which is only read: its master key ([MasterKey], which the
-     * caller wipes), the account key at [derivationPath] and the master fingerprint. Null on error,
-     * with nothing kept.
+     * The wallet [name] of the BIP-39 [seed], which is only read: its master key, the account key at
+     * [derivationPath] and the master fingerprint. The caller wipes it. Null on error, with nothing kept.
      */
-    fun walletFromSeed(seed: ByteArray, derivationPath: String): DerivedWalletKeys? {
+    fun walletFromSeed(name: String, seed: ByteArray, derivationPath: String): WalletState? {
         val master = try {
-            MasterKey.of(seed)
+            DeterministicWallet.generate(seed)
         } catch (e: Exception) {
             return null
         }
         return try {
             val path = BitcoinUtils.parseDerivationPath(derivationPath)
-            val account = master.key.derivePrivateKey(path)
+            val account = master.derivePrivateKey(path)
             val accountPublicKey = try {
                 account.publishExtendedPublicKey()
             } finally {
                 account.wipe()
             }
-            val fingerprint = BitcoinUtils.computeFingerprintHex(master.key)
-            DerivedWalletKeys(master = master, accountPublicKey = accountPublicKey, fingerprint = fingerprint)
+            WalletState(name, derivationPath, BitcoinUtils.computeFingerprintHex(master), master, accountPublicKey)
         } catch (e: Exception) {
             master.wipe()
             null

@@ -71,8 +71,8 @@ class WalletRepository(
                         }
                     }
                 } ?: return@withContext null
-                val walletResult = try {
-                    bitcoinService.walletFromSeed(seed, derivationPath)
+                val walletState = try {
+                    bitcoinService.walletFromSeed(metadata.name, seed, derivationPath)
                 } finally {
                     seed.fill(0)
                 } ?: return@withContext null
@@ -81,20 +81,12 @@ class WalletRepository(
                 try {
                     // The seed must be this wallet's: another one would show another wallet's keys
                     // and addresses under this wallet's name
-                    if (!walletResult.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
+                    if (!walletState.fingerprint.equals(metadata.masterFingerprint, ignoreCase = true)) {
                         return@withContext null
                     }
                     if (!session.isOpen) {
                         return@withContext null
                     }
-
-                    val walletState = WalletState(
-                        name = metadata.name,
-                        derivationPath = derivationPath,
-                        fingerprint = walletResult.fingerprint,
-                        master = walletResult.master,
-                        accountPublicKey = walletResult.accountPublicKey
-                    )
 
                     walletStates.put(walletId, walletState)?.wipe()
                     handedOver = true
@@ -108,7 +100,7 @@ class WalletRepository(
                     }
                     walletState
                 } finally {
-                    if (!handedOver) walletResult.wipe()
+                    if (!handedOver) walletState.wipe()
                 }
             } catch (e: Exception) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e

@@ -1,9 +1,7 @@
 package io.github.yojen7.permafrost.bitcoin
 
 import io.github.yojen7.permafrost.btc.crypto.hmac
-import io.github.yojen7.permafrost.data.model.WalletState
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -57,9 +55,11 @@ class MasterKeyTest {
     @Test
     fun `the master key is DeterministicWallet's, for every BIP-39 vector`() {
         for (v in Bip39Vectors.english) {
-            val master = MasterKey.of(v.seed)
-            assertEquals(v.mnemonic, DeterministicWallet.generate(v.seed), master.key)
-            assertEquals(v.mnemonic, v.xprv, master.key.encode(DeterministicWallet.xprv))
+            val state = BitcoinService().walletFromSeed("w", v.seed, "m/84'/0'/0'")!!
+            state.key().withMaster {
+                assertEquals(v.mnemonic, DeterministicWallet.generate(v.seed), it)
+                assertEquals(v.mnemonic, v.xprv, it.encode(DeterministicWallet.xprv))
+            }!!
         }
     }
 
@@ -67,9 +67,8 @@ class MasterKeyTest {
     fun `wipe zeroes the key bitcoin-kmp reads, and the seed is left as it was`() {
         val seed = Bip39Vectors.english.first().seed
         val copy = seed.copyOf()
-        val master = MasterKey.of(seed)
-        val key = master.key
-        master.wipe()
+        val key = DeterministicWallet.generate(seed)
+        key.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
         assertTrue(key.chaincode.toByteArray().zeroed())
         assertTrue(key.privateKey.value.toByteArray().zeroed())
@@ -79,8 +78,7 @@ class MasterKeyTest {
     /** WalletState.wipe() reaches the library-owned arrays. */
     @Test
     fun `wiping a wallet's state zeroes its master key`() {
-        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
-        val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+        val state = BitcoinService().walletFromSeed("w", Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val key = state.key().withMaster { it }!!
         state.wipe()
         assertTrue(key.secretkeybytes.toByteArray().zeroed())
@@ -90,9 +88,7 @@ class MasterKeyTest {
 
     @Test
     fun `a wallet wipe waits for the complete master key operation`() {
-        val path = "m/84'/0'/0'"
-        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, path)!!
-        val state = WalletState("w", path, keys.fingerprint, keys.master, keys.accountPublicKey)
+        val state = BitcoinService().walletFromSeed("w", Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val key = state.key().withMaster { it }!!
         lateinit var wiping: Thread
         val held = try {
@@ -115,8 +111,7 @@ class MasterKeyTest {
 
     @Test
     fun `wallet wipe publishes its flag before zeroing the master`() {
-        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
-        val state = WalletState("w", "m/84'/0'/0'", keys.fingerprint, keys.master, keys.accountPublicKey)
+        val state = BitcoinService().walletFromSeed("w", Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
         val key = state.key().withMaster { it }!!
         var observed = false
         state.wipe {
@@ -133,14 +128,14 @@ class MasterKeyTest {
         val service = BitcoinService()
         for (v in Bip39Vectors.english.take(6)) {
             val seed = v.seed.copyOf()
-            val got = service.walletFromSeed(seed, "m/84'/1'/0'")!!
+            val got = service.walletFromSeed("w", seed, "m/84'/1'/0'")!!
             val master = DeterministicWallet.generate(v.seed)
-            assertEquals(master.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey, got.accountPublicKey)
+            assertEquals(master.derivePrivateKey(KeyPath("m/84'/1'/0'")).extendedPublicKey, got.getAccountPublicKey())
             assertEquals(service.fingerprint(v.seed), got.fingerprint)
             assertArrayEquals(v.seed, seed)
-            got.master.wipe()
+            got.wipe()
         }
-        assertNull(service.walletFromSeed(ByteArray(64), "not a path"))
+        assertNull(service.walletFromSeed("w", ByteArray(64), "not a path"))
     }
 
     @Test
@@ -160,28 +155,13 @@ class MasterKeyTest {
     }
 
     @Test
-    fun `DerivedWalletKeys wipe zeroes master key and toString hides key material`() {
-        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
-        val secretHex = keys.master.key.secretkeybytes.toHex()
-        val chainHex = keys.master.key.chaincode.toHex()
-        assertFalse(keys.toString().contains(secretHex, ignoreCase = true))
-        assertFalse(keys.toString().contains(chainHex, ignoreCase = true))
-        assertFalse(keys.master.toString().contains(secretHex, ignoreCase = true))
-        assertFalse(keys.master.toString().contains(chainHex, ignoreCase = true))
-
-        val key = keys.master.key
-        keys.wipe()
-        assertTrue(key.secretkeybytes.toByteArray().zeroed())
-        assertTrue(key.chaincode.toByteArray().zeroed())
-    }
-
-    @Test
     fun `a deliberately published account xpub outlives its private key`() {
-        val keys = BitcoinService().walletFromSeed(Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
-        val chain = keys.accountPublicKey.chaincode.toByteArray()
+        val state = BitcoinService().walletFromSeed("w", Bip39Vectors.english.first().seed, "m/84'/0'/0'")!!
+        val account = state.getAccountPublicKey()!!
+        val chain = account.chaincode.toByteArray()
         assertFalse(chain.zeroed())
-        keys.wipe()
-        assertArrayEquals(chain, keys.accountPublicKey.chaincode.toByteArray())
+        state.wipe()
+        assertArrayEquals(chain, account.chaincode.toByteArray())
     }
 
     @Test
@@ -218,9 +198,6 @@ class MasterKeyTest {
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/Bip39Seed.kt" to listOf(
                 Expected("secret array copy", 1, "indexes wipes its extended entropy copy in finally"),
             ),
-            "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/MasterKey.kt" to listOf(
-                Expected("generate", 1, "MasterKey delegates wipe to the extended key"),
-            ),
             "src/main/java/io/github/yojen7/permafrost/domain/Wallet.kt" to listOf(
                 Expected("entropy copy", 1, "matchesPaperBackup wipes the stored copy in finally"),
             ),
@@ -256,6 +233,7 @@ class MasterKeyTest {
                 Expected("entropy copy", 2, "validation and entered copies wiped in finally; words wiped in check finally and close"),
             ),
             "src/main/java/io/github/yojen7/permafrost/domain/service/bitcoin/BitcoinService.kt" to listOf(
+                Expected("generate", 2, "fingerprint wipes the master key in finally; walletFromSeed gives it to the WalletState or wipes it"),
                 Expected("derivePrivateKey", 1, "account temporary wiped after publishExtendedPublicKey"),
                 Expected("Bip39Seed.seed", 1, "fingerprint wipes derived seed in finally"),
             ),

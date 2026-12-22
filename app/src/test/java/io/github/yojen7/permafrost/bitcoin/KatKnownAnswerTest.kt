@@ -8,7 +8,6 @@ import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -22,7 +21,7 @@ import java.util.Base64
  * software), compared byte for byte: seeds, fingerprints, the descriptor export, the first
  * addresses, and the whole signed PSBT the app writes. Its ECDSA signatures follow RFC 6979 with
  * Core's low-R grinding, so each has one right answer. The seeds and the master keys come from the
- * app's own BIP-39 code ([Bip39Seed], [MasterKey]), from the words' indexes as the import keyboard
+ * app's own code ([Bip39Seed], [DeterministicWallet]), from the words' indexes as the import keyboard
  * gives them.
  */
 class KatKnownAnswerTest {
@@ -40,7 +39,7 @@ class KatKnownAnswerTest {
     private fun indexes(words: List<String>) = IntArray(words.size) { Bip39Seed.indexOf(words[it].toCharArray()) }
     private fun entropy(wallet: KatKit.Wallet) = Bip39Seed.entropy(indexes(words(wallet)))!!
     private fun seed(wallet: KatKit.Wallet) = Bip39Seed.seed(entropy(wallet), wallet.passphrase.toCharArray())
-    private fun master(wallet: KatKit.Wallet): DeterministicWallet.ExtendedPrivateKey = MasterKey.of(seed(wallet)).key
+    private fun master(wallet: KatKit.Wallet): DeterministicWallet.ExtendedPrivateKey = DeterministicWallet.generate(seed(wallet))
 
     private fun bytes(base64: String): ByteArray = Base64.getDecoder().decode(base64)
     private fun written(psbt: ByteArray): String = Base64.getEncoder().encodeToString(psbt)

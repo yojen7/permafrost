@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.data.model
 
-import io.github.yojen7.permafrost.domain.service.bitcoin.MasterKey
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.signer.Network
@@ -11,13 +10,14 @@ import io.github.yojen7.permafrost.signer.WalletKey
  * kept here, since nothing shows them. Nothing is persisted to disk except through the open vault
  * session.
  *
- * [wipe] zeroes the master key where bitcoin-kmp reads it ([MasterKey]), then drops it.
+ * [wipe] zeroes the master key where bitcoin-kmp reads it, then drops it.
  */
 class WalletState(
     @Volatile var name: String,
     val derivationPath: String,
+    /** 8 hex characters: the first 4 bytes of hash160 of the master key. */
     val fingerprint: String,
-    private var master: MasterKey?,
+    private var master: DeterministicWallet.ExtendedPrivateKey?,
     private var accountPublicKey: DeterministicWallet.ExtendedPublicKey?
 ) {
     private val lock = Any()
@@ -38,7 +38,7 @@ class WalletState(
          */
         override fun <T> withMaster(use: (DeterministicWallet.ExtendedPrivateKey) -> T): T? =
             synchronized(lock) {
-                if (wiped) null else master?.key?.let(use)
+                if (wiped) null else master?.let(use)
             }
 
         override val isOpen: Boolean get() = !wiped
