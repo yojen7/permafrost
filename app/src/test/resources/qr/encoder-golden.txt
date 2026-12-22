@@ -1,25 +1,10 @@
 # QrEncoderIdentityTest, run by the commit that adds this file on ZXing 3.5.4 imported unmodified (a31cf04e):
 # payload, size in modules, SHA-256 of the modules, SHA-256 of the 768 x 768 drawing, read back from a clean picture, read back from the drawing.
-# ZXing 3.5.4 left three unread (ur-kat06-medium-2, ur-large-medium-12, ur-large-high-2); they read
+# ZXing 3.5.4 left two unread (ur-large-medium-12, ur-large-high-2); they read
 # back since QrDecoder retries a frame turned a quarter.
-# The ur-kat06-* lines were recorded again for the low-R kat-06 signed PSBT (KatKit, 606 bytes), replacing the historical high-R one (607 bytes). Every other line is unchanged, including the address and export QR drawings.
 # ur-v19-high-1, the one line above version 18, is not from ZXing 3.5.4: its size and hashes were computed apart from Permafrost's code (the frame rebuilt in Python, OpenCV's QR encoder for the data and ZXing's mask choice redone), a computation that gives every ur-large line above; its two read-backs are Permafrost's decoder's.
 descriptor-mainnet 53 f9bcd9c701903f06b9c71d3893d850616d773054e3e1df7c360fb3c3c1c1485d c461860dec87abaebdf7ff39d51dfa1d9c5e61751ac9bdec7b5b21e7694f744b reads reads
 descriptor-testnet 53 48c058b47a307c09fd253c156cebf2233f214b906a2828fd2493d8df7636b19b 5e1b548868e05b142601b78de10a0f88c1255fae53e581aadd3e2629cc53d7fc reads reads
-address-mainnet 33 9a3ab2d86a811ca81815bd46da60ffd6e051f3fac29d1ae00281fb13512ba46a fe5be77eb6cdf120ab4f97ba010dbbc9bcae0d5f39e4fa682b2986de1cf0ccdf reads reads
-address-testnet 33 17f3e1bbe2de9d786fa5f68300272ee6a31ef6fbf320b4b5be4ae5e2af5f6724 ad04af6d625d9b8c557a80ed8ca0c0eb2d4d7cbc7b67bdd87f41943a9f2d6581 reads reads
-ur-kat06-low-1 53 4c3ca1c07155da91ac12cb6f3077c0222e16214321f6b5e6e7dd0731e20f4f6f 387a88bc054c900d5635296490f08ef4dbc9cd113edb6564d70692ceb947ad12 reads reads
-ur-kat06-low-2 53 f6f296caa74914f357a07b1a667a4e2bd0b86589aa1f9be4b9f70b671fd2e5fd b3999fe4a75b7fde953f6ab17b2c3e53c4b3e3463cdb5bcb8ddfbdceba82a9f4 reads reads
-ur-kat06-low-3 53 84364399830bb1922c974fbb6d87504df4d642500d79bffe7edbb58d7a95b0dd 0f2a27e8192bd3e411631314b66313323752d12c238f969ef132815990d3b925 reads reads
-ur-kat06-low-4 53 249a1472a2eff230d639845b0f2e2fc283db708df3345d39c380c18e50f8b362 cdb215f3e52b5f8ea0908b2cb654932198609591bcda1e056919a8ce7b48bda5 reads reads
-ur-kat06-low-5 53 3d637581931411450dbd75bfe37b25a1b2113522543dc73d093c7ee9d73f12cd 4d9174445c0e6678582019ee90f8d595a2deebf38552ee102e1fb6be9a8929e5 reads reads
-ur-kat06-low-6 53 7e260c141201210ccdbaae687540a084a16266d5c78ce30d1ccf2367dbe77874 0f549b48583edddd1cdb72927090fb0b7532b4862be0da2c6920aac811300489 reads reads
-ur-kat06-low-7 53 610a7f694050a6d0ac79552b8fb373a4011e1a8b0204fa234b4c0566bff89144 69e116f1fca4c3c1632475a381f098279a0d39bc230e519ceebc7af023b43deb reads reads
-ur-kat06-medium-1 69 a8655fdf2d222f0911a056596bd9022dc295dd7da7a6e53184443ef46bb87960 5c64a3a702b68ae4d10ee963d0d4c0dc470c9187e9f77e4719b94e73a4ddb719 reads reads
-ur-kat06-medium-2 69 033d625e6ee105804e5988ce54939b86d7e46bf32fdc7aab0fe705a1667e220a e26806d0a4bcc51b4ef0fcacfb207d6a7f0bfe9908ed49da1a28c92a35e25c1d reads reads
-ur-kat06-medium-3 69 5887b400dc2a9276e32e046077903d338871d32bb317a83145f51afc91c53917 a981f6e2bbda012c2a998664c7a86587bb3aad45d28f98d46a73aeefebb98490 reads reads
-ur-kat06-high-1 85 2ea37e8bfbd3b04075102404b62384120b4ab4991dfc1c8cd38be8f88e336920 26808a74e4a15be25edfbad20cfb3e38a62a5cc1d3cfcd3d449c31486d54931e reads reads
-ur-kat06-high-2 85 23b6d547b69931d0d37f5dad59b5ebcbbacaed043b4a390a2f299f7e7b74536d 489ed4aa63a47cddbf63242885dd0ef7328b9b0fb2ade1e195ee1439a3e1c621 reads reads
 ur-large-low-1 53 bb536b7f514549988304732ccf34c8b1022ca52009d12da0d6784b6e429b3da4 39c2ab07f966ae031161c1c4ffec9f8d3310279c86561064a52414d9780b7c1a reads reads
 ur-large-low-2 53 dabbdce9584b9b2410fc1dadbb96d73d2748f108802fde47b8d8ff8cb18b0c31 4b76f2c8fdae2b230611fd029e5c5892507c320936900714364105d701d1c84c reads reads
 ur-large-low-3 53 6031a16cfe60cd3f5aacd70fb8150e7c6121d1ea9abe078314dbfc18137bd044 bd828db39d209332d7a2080217983ca4c28d9668b3e2ea6d37a1dd37b765c628 reads reads

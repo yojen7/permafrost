@@ -4,16 +4,15 @@ import io.github.yojen7.permafrost.bitcoin.KatKit
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
-import java.util.Base64
 
 /**
  * The QR codes Permafrost draws for its real payloads stay the same to the module and to the
  * drawn position, and the decoder reads them back as it did.
  *
- * The payloads: the export descriptor and the address QR of the KAT kit's K1 (mainnet and
- * testnet), kat-06's signed PSBT as `crypto-psbt` frames at the three densities, a 3,000-byte
- * PSBT for the larger versions, and one frame above version 18, each encoded and drawn
- * (QRCodeGenerator.fillRow) as the app does. Each line of resources qr/encoder-golden.txt, whose
+ * The payloads: the export descriptor of the KAT kit's K1 (mainnet and testnet), a 3,000-byte PSBT
+ * as `crypto-psbt` frames at the three densities, for the larger versions, and one frame above
+ * version 18, each encoded and drawn (QRCodeGenerator.fillRow) as the app does. (The KAT kit's signed
+ * PSBTs and addresses are in qr-corpus.tsv.) Each line of resources qr/encoder-golden.txt, whose
  * header says where each comes from, holds a payload's name and its [QrTestImages.measure].
  */
 class QrEncoderIdentityTest {
@@ -22,8 +21,6 @@ class QrEncoderIdentityTest {
         // The KAT kit (KatKit): wallet K1, the BIP-84 test mnemonic
         const val DESCRIPTOR_MAINNET = "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*)#qf45pmyh"
         const val DESCRIPTOR_TESTNET = "wpkh([73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#lxek0ef2"
-        const val ADDRESS_MAINNET = "bitcoin:bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"
-        const val ADDRESS_TESTNET = "bitcoin:tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl"
 
         // kat-06's signed PSBT as the app signs it now: the KAT kit's bytes, low-R
         val KAT06_SIGNED: String get() = KatKit.case("kat-06").signedPsbt!!
@@ -34,17 +31,10 @@ class QrEncoderIdentityTest {
     }
 
     private fun payloads(): List<Pair<String, String>> {
-        val list = arrayListOf(
-            "descriptor-mainnet" to DESCRIPTOR_MAINNET,
-            "descriptor-testnet" to DESCRIPTOR_TESTNET,
-            "address-mainnet" to ADDRESS_MAINNET,
-            "address-testnet" to ADDRESS_TESTNET,
-        )
-        for ((name, psbt) in listOf("kat06" to Base64.getDecoder().decode(KAT06_SIGNED), "large" to LARGE_PSBT)) {
-            for (density in QRDensity.entries) {
-                PSBTQREncoder.urFrames(psbt, density).forEachIndexed { i, frame ->
-                    list += "ur-$name-${density.name.lowercase()}-${i + 1}" to frame
-                }
+        val list = arrayListOf("descriptor-mainnet" to DESCRIPTOR_MAINNET, "descriptor-testnet" to DESCRIPTOR_TESTNET)
+        for (density in QRDensity.entries) {
+            PSBTQREncoder.urFrames(LARGE_PSBT, density).forEachIndexed { i, frame ->
+                list += "ur-large-${density.name.lowercase()}-${i + 1}" to frame
             }
         }
         // Above version 18: 1,597 bytes are a 1,600-byte message, four fragments of the full 400
