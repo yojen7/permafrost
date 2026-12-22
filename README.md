@@ -38,8 +38,15 @@ Every part of a wallet is something you have to trust or check, so Permafrost ha
 | **Downloads** | The build fetches 362 files, and each is pinned by its SHA-256. One wrong byte stops it. |
 | **Tests** | 1,054 unit tests. On an emulator, against a private Bitcoin Core 32.1 network, the app signed 9 transactions exactly as Core signs them, byte for byte, and refused the 8 it should. |
 
-The counts don't show everything. The code was reviewed by AI models, not by human auditors, and
-you still trust the phone, its system and the build tools.
+**Eight AI models reviewed it:**
+- Gemini 4 Neon, Kimi K3.1 Pro, GPT-6.3 Astra, Grok 4.7, DeepSeek V4.1 Flash (uncensored), Claude
+  Opus 5.5 and Claude Fable 5.2 each reviewed `v1.0.0-rc2` in eight parts: signing, secrets, inputs
+  and the build, tests, docs, structure, the threat model, and earlier fixes.
+- Claude Opus 5.6 checked their findings against the code, and the ones that held shaped
+  `v1.0.0-rc3`.
+- Claude Opus 5.6, GPT-6.3 Astra and Claude Fable 5.2 then reviewed `v1.0.0-rc3` before its release.
+
+No human auditor has reviewed it, and you still trust the phone, its system and the build tools.
 [Security model](docs/SECURITY-MODEL.md) lists the limits.
 
 ## What the phone needs
