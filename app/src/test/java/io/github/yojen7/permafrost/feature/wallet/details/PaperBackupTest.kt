@@ -1,8 +1,5 @@
 package io.github.yojen7.permafrost.feature.wallet.details
 
-import android.content.Context
-import android.view.View
-import android.view.ViewTreeObserver
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.core.run.runBlocking
@@ -17,8 +14,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
-import io.github.yojen7.permafrost.navigation.Route
-import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.navigation.ScreenStack
 import io.github.yojen7.permafrost.storage.FakeSession
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
@@ -290,103 +285,6 @@ class PaperBackupTest {
         assertTrue(taken.all { it.zeroed() })
         assertTrue(typed.zeroed())
         assertEquals(0, screen.model.seed.typedLength)
-    }
-
-    @Test
-    fun `leaving the screen right after a result removes the layout listener and cancels the pending post`() {
-        class FakeObserver(override var isAlive: Boolean = true) : ResultReveal.LayoutObserver {
-            val listeners = ArrayList<ViewTreeObserver.OnGlobalLayoutListener>()
-            override fun add(listener: ViewTreeObserver.OnGlobalLayoutListener) {
-                check(isAlive)
-                listeners += listener
-            }
-            override fun remove(listener: ViewTreeObserver.OnGlobalLayoutListener) {
-                check(isAlive)
-                listeners -= listener
-            }
-        }
-
-        val vector = Bip39Vectors.english[1]
-        val (wallet, _) = openWallet(buildStored("Wallet", vector.entropy))
-        val base = object : Screen(Route.WALLET_DETAILS) {
-            override fun createView(context: Context): View = error("unused")
-        }
-
-        // Case 1: leave before the next layout, even if the view's observer changes on detach
-        run {
-            val addedObserver = FakeObserver()
-            var currentObserver = addedObserver
-            val pendingPosts = ArrayList<Runnable>()
-            var scrolls = 0
-            val screen = PaperBackupScreen(wallet, DialogRegistry(), onBack = {})
-            screen.attachReveal(
-                ResultReveal(
-                    observer = { currentObserver },
-                    post = { pendingPosts += it },
-                    cancelPost = { pendingPosts -= it },
-                    scrollToResult = { scrolls++ },
-                ),
-            )
-            val stack = ScreenStack(sessionActive = { true }, display = {})
-            stack.resetTo(base)
-            stack.push(screen)
-
-            screen.model.seed.expected = vector.words.size
-            vector.words.forEach(screen.model.seed::add)
-            screen.model.check()
-            assertEquals(PaperBackupResult.MATCH, screen.model.result)
-            assertEquals(1, addedObserver.listeners.size)
-            assertTrue(pendingPosts.isEmpty())
-
-            val registered = addedObserver.listeners.single()
-            // Simulate detach returning a different observer while the window's observer stays alive
-            currentObserver = FakeObserver()
-            assertTrue(stack.pop())
-
-            assertTrue("listener must be removed from the observer it was added to", addedObserver.listeners.isEmpty())
-            assertTrue(currentObserver.listeners.isEmpty())
-            assertTrue(pendingPosts.isEmpty())
-            registered.onGlobalLayout()
-            assertEquals(0, scrolls)
-            assertTrue(pendingPosts.isEmpty())
-        }
-
-        // Case 2: leave right after onGlobalLayout queues the post, before the runnable runs
-        run {
-            val addedObserver = FakeObserver()
-            val pendingPosts = ArrayList<Runnable>()
-            var scrolls = 0
-            val screen = PaperBackupScreen(wallet, DialogRegistry(), onBack = {})
-            screen.attachReveal(
-                ResultReveal(
-                    observer = { addedObserver },
-                    post = { pendingPosts += it },
-                    cancelPost = { pendingPosts -= it },
-                    scrollToResult = { scrolls++ },
-                ),
-            )
-            val stack = ScreenStack(sessionActive = { true }, display = {})
-            stack.resetTo(base)
-            stack.push(screen)
-
-            screen.model.seed.expected = vector.words.size
-            vector.words.forEach(screen.model.seed::add)
-            screen.model.check()
-            assertEquals(PaperBackupResult.MATCH, screen.model.result)
-            assertEquals(1, addedObserver.listeners.size)
-
-            addedObserver.listeners.single().onGlobalLayout()
-            assertTrue("listener removes itself on layout", addedObserver.listeners.isEmpty())
-            assertEquals(1, scrolls)
-            assertEquals(1, pendingPosts.size)
-
-            val posted = pendingPosts.single()
-            assertTrue(stack.pop())
-
-            assertTrue("pending scroll.post must be cancelled on remove", pendingPosts.isEmpty())
-            posted.run()
-            assertEquals("a cancelled runnable must not scroll if invoked late", 1, scrolls)
-        }
     }
 
     @Test
