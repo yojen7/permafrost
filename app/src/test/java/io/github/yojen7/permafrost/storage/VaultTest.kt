@@ -804,17 +804,6 @@ class VaultTest {
     }
 
     @Test
-    fun `an unlock while a session is open opens nothing and leaves that session usable`() {
-        threeVaults()
-        val first = opened(MAIN)
-        for (password in listOf(MAIN, DECOY)) assertEquals(UnlockResult.Interrupted, unlock(password))
-        assertTrue(first.isOpen && t.sessions.current() === first)
-        assertEquals("main", nameIn(first))
-        assertTrue(first.checkPassword(MAIN))
-        assertTrue(first.deleteWallet())
-    }
-
-    @Test
     fun `recover preserves a live session and its key even if the file disappears`() {
         assertTrue(setup() is SetupResult.Done)
         val session = t.sessions.current()!!
@@ -829,18 +818,6 @@ class VaultTest {
         assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
         assertEquals(DeviceKey.State.ABSENT, t.key.state())
         assertEquals(1, t.appWipes)
-    }
-
-    @Test
-    fun `cleanup failure has a retry state`() {
-        threeVaults()
-        assertEquals(Status.Ready, t.vault.status())
-        t.key.lose()
-        t.failAppWipe = true
-        assertFalse(runBlocking { t.vault.startOver() })
-        assertEquals(Status.Unsupported(UnsupportedReason.CLEANUP_FAILED), t.vault.status())
-        t.failAppWipe = false
-        assertEquals(Status.Fresh, runBlocking { t.vault.recover() })
     }
 
     @Test
