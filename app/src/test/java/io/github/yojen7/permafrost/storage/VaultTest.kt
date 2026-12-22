@@ -1191,6 +1191,10 @@ class VaultTest {
         }
         t.key.lose()
         assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
+        // An erase that stops halfway goes on when it is asked for again
+        t.failAppWipe = true
+        assertFalse(runBlocking { t.vault.startOverDamaged() })
+        t.failAppWipe = false
         assertTrue(runBlocking { t.vault.startOverDamaged() })
         assertFalse(t.file.exists())
         assertEquals(emptySet<String>(), t.key.aliasSet)

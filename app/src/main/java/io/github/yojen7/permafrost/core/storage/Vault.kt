@@ -162,9 +162,10 @@ class Vault(
         }.getOrDefault(Status.Ready)
     }
 
-    /** Called only after the damaged-file confirmation. A recovered or newly opened vault stays. */
+    /** Called only after the damaged-file confirmation. A recovered or newly opened vault stays; a wipe begun goes on. */
     internal suspend fun startOverDamaged(): Boolean = gate.withLock {
-        sessions.current() == null && existingStatus() == Status.Unsupported(UnsupportedReason.DAMAGED_VAULT) && wipe()
+        sessions.current() == null &&
+            (store.wipePending() || existingStatus() == Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)) && wipe()
     }
 
     /** Setup never replaces a vault. A lock since [generation] prevents opening even after a successful write. */
