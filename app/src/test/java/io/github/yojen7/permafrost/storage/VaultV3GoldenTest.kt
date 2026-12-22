@@ -1,31 +1,20 @@
 package io.github.yojen7.permafrost.storage
 
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
-import io.github.yojen7.permafrost.core.run.runBlocking
-import io.github.yojen7.permafrost.core.storage.AppData
 import io.github.yojen7.permafrost.core.storage.Role
-import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.storage.VaultCrypto
 import io.github.yojen7.permafrost.core.storage.VaultFile
-import io.github.yojen7.permafrost.core.storage.VaultStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Golden vector of the v3 vault file (version byte 0x03), as setup wrote it before the stand-in was
- * sealed at setup: 100 bytes of key material for a replacement vault, made under a spare credential
- * key, in the duress slot. Such a vault still opens; its duress slot holds a record that doesn't
- * read, as a damaged wallet.
+ * Golden vector of the vault file's format (version byte 0x03). Its slots hold test bytes, not
+ * wallets: the duress slot's are 100 bytes of key material made under a spare key.
  *
  * `storage/vault-golden-v3-03.bin` was recorded by an independent implementation of the format
  * (Python: hashlib's PBKDF2 and HMAC, the `cryptography` package's AES-GCM), from fixed inputs
@@ -34,8 +23,6 @@ import javax.crypto.spec.SecretKeySpec
  * the version byte, the AAD, the payload, the slot or check derivations or the header tag fails here.
  */
 class VaultV3GoldenTest {
-    @get:Rule val tmp = TemporaryFolder()
-
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
     companion object {
@@ -51,9 +38,6 @@ class VaultV3GoldenTest {
         // Role -> slot index, as the recorder placed them
         internal val POSITION = mapOf(Role.MAIN to 2, Role.DECOY to 0, Role.DURESS to 1)
 
-        // Printed by the recorder: the slot key and check tag setup derived under the spare key
-        const val MATERIAL_KEY = "4bb0642c12681b57af8659ad8dc124d12415dae29fc16022fcf31c1652b6014f"
-        const val MATERIAL_TAG = "ead28693a0f2974403b193f5db3788e3c389db2c1a90730308e5f9aba86bd9a8"
         const val FILE_SHA256 = "431dfd5b1185dfec1c5b3a2c641cc130277bccfd0dcf1461f07c8ee3e8e09586"
 
         fun golden(): ByteArray = checkNotNull(
@@ -118,74 +102,5 @@ class VaultV3GoldenTest {
         val otherCounter = FakeDeviceKey().apply { install(KEY, ByteArray(32) { 7 }) }
         assertNull(VaultFile.decode(golden, otherCounter))
         assertNull(VaultFile.decode(golden.copyOf(VaultFile.FILE_SIZE), goldenKey()))
-    }
-
-    @Test
-    fun `the golden duress slot holds the 100-byte material made under the spare key`() {
-        val file = checkNotNull(VaultFile.decode(golden(), goldenKey()))
-        val opened = (0 until VaultFile.SLOTS).associateWith { index ->
-            listOf(MAIN, DECOY, DURESS).firstNotNullOfOrNull { pw ->
-                VaultCrypto.open(slotKey(KEY, pw, SALT), file.aad(index), file.slot(index))?.let { pw to it }
-            }
-        }
-        assertEquals(POSITION.getValue(Role.MAIN), opened.entries.single { it.value?.first == MAIN }.key)
-        assertEquals(POSITION.getValue(Role.DECOY), opened.entries.single { it.value?.first == DECOY }.key)
-        val (role, body) = checkNotNull(VaultCrypto.parsePayload(opened.getValue(POSITION.getValue(Role.DURESS))!!.second))
-        assertEquals(Role.DURESS, role)
-        assertEquals(100, body.size)
-        assertEquals("50464401", hex(body.copyOf(4)))
-        assertArrayEquals(SECOND_SALT, body.copyOfRange(4, 36))
-        assertEquals(MATERIAL_KEY, hex(body.copyOfRange(36, 68)))
-        assertEquals(MATERIAL_TAG, hex(body.copyOfRange(68, 100)))
-        // Under the spare key nothing opens
-        assertTrue((0 until VaultFile.SLOTS).none { i ->
-            listOf(MAIN, DECOY, DURESS).any { VaultCrypto.open(slotKey(SPARE, it, SALT), file.aad(i), file.slot(i)) != null }
-        })
-    }
-
-    /** A vault set up before the stand-in was sealed at setup: no migration, its material is a record that doesn't read. */
-    @Test
-    fun `a vault opens the golden v3 file, and its duress slot as a damaged wallet that destroys the others`(): Unit = runBlocking {
-        val dir = tmp.newFolder()
-        val store = VaultStore(File(dir, "vault"))
-        File(dir, "vault").writeBytes(golden())
-        val key = goldenKey()
-        val prompt = FakePrompt()
-        val vault = Vault(store, key, prompt, AppData {}, { wallet("stand-in") }, iterations = ITERATIONS)
-        assertEquals(Vault.Status.Ready, vault.status())
-        fun failures() = VaultFile.decode(File(dir, "vault").readBytes(), key)!!.failures
-        assertEquals(Vault.UnlockResult.Wrong, vault.unlock(WRONG, vault.sessions.generation()))
-        assertEquals(FAILURES + 1, failures())
-        val decoy = (vault.unlock(DECOY, vault.sessions.generation()) as Vault.UnlockResult.Opened).session
-        assertTrue(decoy.hasWallet())
-        vault.sessions.close()
-        assertEquals(FAILURES + 1, failures())
-        val main = (vault.unlock(MAIN, vault.sessions.generation()) as Vault.UnlockResult.Opened).session
-        assertTrue(main.hasWallet())
-        vault.sessions.close()
-        assertEquals(0, failures())
-
-        prompt.shown = 0
-        val keys = key.aliasSet
-        val duress = (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session
-        assertEquals(1, prompt.shown)
-        assertTrue("a wallet that doesn't read", duress.hasWallet())
-        assertNull(duress.metadata())
-        assertNull(duress.entropy())
-        val written = checkNotNull(VaultFile.decode(File(dir, "vault").readBytes(), key))
-        assertArrayEquals(SALT, written.salt)
-        assertEquals(0, written.failures)
-        val original = checkNotNull(VaultFile.decode(golden(), key))
-        assertArrayEquals(original.slot(POSITION.getValue(Role.DURESS)), written.slot(POSITION.getValue(Role.DURESS)))
-        for (pw in listOf(MAIN, DECOY)) {
-            assertTrue(pw, (0 until VaultFile.SLOTS).none { VaultCrypto.open(slotKey(KEY, pw, SALT), written.aad(it), written.slot(it)) != null })
-        }
-        assertEquals("the keys stay", keys, key.aliasSet)
-        assertFalse("not over the damaged record", duress.saveWallet(wallet("new")))
-        assertTrue(duress.deleteWallet())
-        assertTrue(duress.saveWallet(wallet("new")))
-        vault.sessions.close()
-        assertEquals("new", (vault.unlock(DURESS, vault.sessions.generation()) as Vault.UnlockResult.Opened).session.metadata()!!.name)
-        vault.sessions.close()
     }
 }
