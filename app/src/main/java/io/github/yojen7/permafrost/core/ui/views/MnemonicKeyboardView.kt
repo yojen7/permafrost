@@ -41,6 +41,7 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
     var onWord: (String) -> Unit = {}
 
     private val suggestionRow = LinearLayout(context)
+    private val scroller = HorizontalScrollView(context)
     private val noMatch = TextView(context)
     private val add = Button(context, null, 0, R.style.Widget_Permafrost_Button_Secondary)
     private val backspaceAlone = LinearLayout(context)
@@ -64,7 +65,7 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
         noMatch.setText(R.string.seed_no_match)
         noMatch.setTextAppearance(R.style.TextAppearance_Permafrost_Small)
         noMatch.gravity = Gravity.CENTER
-        val scroller = HorizontalScrollView(context).apply {
+        scroller.apply {
             isHorizontalScrollBarEnabled = false
             addView(suggestionRow, LayoutParams(WRAP_CONTENT, MATCH_PARENT))
         }
@@ -105,6 +106,8 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
         for (i in 0 until childCount) getChildAt(i).let { it.visibility = if ((it === backspaceAlone) == complete) VISIBLE else GONE }
         this.suggestions = suggestions
         suggestionRow.removeAllViews()
+        // Back to the first, which the add-word bar takes; unlike scrollTo, this also ends a fling
+        scroller.smoothScrollTo(0, 0)
         suggestions.forEachIndexed { index, word ->
             val chip = WordView(context).apply {
                 show(null, word)

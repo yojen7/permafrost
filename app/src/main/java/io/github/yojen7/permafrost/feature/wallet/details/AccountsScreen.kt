@@ -155,6 +155,7 @@ class AccountsScreen(
     }
 
     private fun addAccount(context: Context) {
+        if (switching) return
         val id = shown?.id ?: return
         AddAccountDialog(
             context, dialogs,
