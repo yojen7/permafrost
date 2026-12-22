@@ -295,7 +295,7 @@ class Vault(
                 reserved != null
             }
         } catch (e: CancellationException) {
-            reserved?.let { updateFailures(it, before) }
+            reserved?.let { putBack(it, before) }
             throw e
         }
         val derived = when (val c = confirmation) {
@@ -361,7 +361,10 @@ class Vault(
 
     /** Puts back the count that [reserved] took for a password that was never checked. */
     private fun unchecked(reserved: VaultFile, before: Int): UnlockResult =
-        if (updateFailures(reserved, before) != null) UnlockResult.Failed else countLeft(reserved)
+        if (putBack(reserved, before)) UnlockResult.Failed else countLeft(reserved)
+
+    private fun putBack(reserved: VaultFile, before: Int): Boolean =
+        (1..COUNT_WRITES).any { updateFailures(reserved, before) != null }
 
     private fun countLeft(file: VaultFile): UnlockResult =
         if (file.failures >= MAX_FAILURES) UnlockResult.NextUnlockWipes else UnlockResult.Failed

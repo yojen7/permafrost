@@ -336,6 +336,37 @@ class VaultTest {
     }
 
     @Test
+    fun `a guess that was never checked is put back though the first write fails`() {
+        val refused = java.security.ProviderException("not answering (test)")
+        val cancelled = CancellationException("cancelled (test)")
+        for ((atFinish, failure) in listOf(true to refused, true to cancelled, false to refused, false to cancelled)) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+            var failNext = false
+            t.key.onCounterTag = {
+                if (failNext) {
+                    failNext = false
+                    throw java.io.IOException("not answering (test)")
+                }
+            }
+            val fail = {
+                failNext = true
+                throw failure
+            }
+            if (atFinish) t.key.onFinish = { fail() } else t.onSlotTrial = { fail() }
+            val outcome = runCatching { unlock(MAIN) }
+            if (failure is CancellationException) assertTrue(outcome.exceptionOrNull() is CancellationException)
+            else assertEquals(UnlockResult.Failed, outcome.getOrNull())
+            assertFalse("the first write failed", failNext)
+            assertEquals("$atFinish $failure", Vault.MAX_FAILURES - 1, t.failures())
+            t.key.onFinish = null
+            t.onSlotTrial = null
+            opened(MAIN)
+        }
+    }
+
+    @Test
     fun `a finish that fails, and whose put-back fails too, leaves the guess counted`() {
         threeVaults()
         var blocker: File? = null
