@@ -41,8 +41,8 @@ session, the decoy and duress passwords and the screens sit outside it.
   counted in the file before its key operation ends. A wipe deletes the StrongBox keys first, then
   the files. The app adds no timed lockout and has no switch for the wipe; the system's own
   screen-lock throttling still applies.
-- **Key loss is permanent.** The system destroys the device key when the screen lock is removed or reset
-  without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
+- **Key loss is permanent.** The system destroys the device key when the screen lock is removed or
+  reset without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
   opened, and offers Start over. A missing vault file means setup; an edited header, a lost counter
   key or a file in an earlier format shows a damaged vault, which only a confirmed Start over
   clears.

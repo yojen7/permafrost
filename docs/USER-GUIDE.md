@@ -60,7 +60,8 @@ choose:
   into it.
 - **A duress password,** if you want one: typed at unlock, it destroys the main and decoy vaults
   and opens its own, which holds a throwaway wallet made at setup. On screen it is an ordinary
-  unlock. Your paper backup still restores your wallet. It has limits
+  unlock. Your paper backup still restores your wallet. **Never send coins to the throwaway
+  wallet:** nobody has its seed words, and the app can't show them. The duress password has limits
   ([Security model](SECURITY-MODEL.md#the-duress-password)).
 
 The three passwords must differ. Decoy and duress vaults can be made at setup only. Setup asks for
@@ -219,6 +220,6 @@ exists and where, without the secrets.
 - **The paper is lost.** Treat the seed as exposed. While this phone can still sign: make a new
   seed, set it up on a second signer, and send everything to the new wallet from this phone. Delete
   the old wallet only once those transactions have confirmed and every account you used is empty.
-- **The phone is taken while Permafrost is locked.** A thief needs your app password, and your screen lock for every guess,
-  and the tenth wrong password erases everything. If both may be known, move the coins to a new
-  seed.
+- **The phone is taken while Permafrost is locked.** A thief needs your app password, and your
+  screen lock for every guess, and the tenth wrong password erases everything. If both may be known,
+  move the coins to a new seed.
