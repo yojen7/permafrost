@@ -11,7 +11,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.util.BitcoinUtils
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Base64
@@ -93,10 +92,13 @@ class KatKnownAnswerTest {
 
     @Test
     fun theTestnetWalletSignsItsCasesWithTheKitsBytes() {
-        for (case in KatKit.cases.filter { it.id in setOf("kat-01", "kat-02", "kat-06", "kat-07") }) {
+        // The fees are the kit's amounts in less its amounts out
+        for ((id, fee) in listOf("kat-01" to 850L, "kat-02" to 1_410L, "kat-06" to 141L, "kat-07" to 280L)) {
+            val case = KatKit.case(id)
             val wallet = KatKit.wallet(case.wallet)
             val review = Signer.review(bytes(case.unsignedPsbt), walletKey(master(wallet), true)) as Review.Readable
             assertEquals(case.id, null, review.refusal)
+            assertEquals(case.id, fee, review.details.fee)
             val signed = (sign(case, testnet) as Signed.Ok).psbt
             assertEquals(case.id, case.signedPsbt, written(signed))
         }

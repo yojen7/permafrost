@@ -113,6 +113,9 @@ class ContextDestroyOnFailureTest {
         assertTrue(from >= 0 && to > from, "createRandomized before the helper")
         val caller = src.substring(from, to)
         assertTrue(caller.contains("contextKeptOnlyWhenRandomized("), caller)
+        // Without these two nothing else would fail: a signature is the same whatever the seed
+        assertTrue(caller.contains("SecureRandom().nextBytes(it)"), caller)
+        assertTrue(caller.contains("secp256k1_context_randomize(ctx, seed)"), caller)
         assertTrue(caller.contains("secp256k1_context_destroy(it)"), caller)
     }
 }

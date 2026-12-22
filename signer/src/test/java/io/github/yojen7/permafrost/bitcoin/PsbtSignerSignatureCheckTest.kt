@@ -182,6 +182,22 @@ class PsbtSignerSignatureCheckTest : SpendFixture(isTestnet = false) {
         assertNothingReleased("another amount", result)
     }
 
+    /** The check goes by the PSBT the gate passed, not by the one the signer hands back. */
+    @Test
+    fun aSoundSignatureOfAnAlteredPsbtIsRefused() {
+        fun more(amount: Satoshi) = Satoshi(amount.toLong() + 1)
+        val psbt = Kat06.psbt
+        val tx = psbt.global.tx
+        val outputs = listOf(tx.txOut[0].copy(amount = more(tx.txOut[0].amount)), tx.txOut[1])
+        val input = psbt.inputs[0] as Input.WitnessInput.PartiallySignedWitnessInput
+        for ((label, altered) in listOf(
+            "a larger payment" to psbt.copy(global = psbt.global.copy(tx = tx.copy(txOut = outputs))),
+            "a larger input" to psbt.copy(inputs = listOf(input.copy(txOut = input.txOut.copy(amount = more(input.amount))))),
+        )) {
+            assertNothingReleased(label, signKat06 { _, key, index -> altered.sign(key, index) })
+        }
+    }
+
     @Test
     fun aSignatureWithAnotherSighashTypeIsRefused() {
         // The right DER signature under a byte that says SIGHASH_ALL|ANYONECANPAY, and a sound

@@ -23,6 +23,7 @@ import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -164,12 +165,18 @@ class ScanPSBTViewModelTest {
 
     @Test
     fun anotherRefusalAtSigningLeavesSignOn() {
-        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), signBlockedReason = null)
-        val viewModel = viewModel(review) { _, _ -> Signed.Refused(SigningRefusal(WALLET_CHECK_FAILED)) }
+        // Signed with the key that was reviewed, not with whatever wallet is open now
+        val review = Stage.Reviewing(kat06, walletKey(Kat06.master, isTestnet = true), twoOutputs, emptyList(), signBlockedReason = null)
+        var signedWith: WalletKey? = null
+        val viewModel = viewModel(review) { _, key ->
+            signedWith = key
+            Signed.Refused(SigningRefusal(WALLET_CHECK_FAILED))
+        }
 
         viewModel.sign()
         loop.runUntil { !scope.value.job.hasChildren }
 
+        assertSame(review.key, signedWith)
         assertEquals(review.copy(error = WALLET_CHECK_FAILED), viewModel.uiState.value.stage)
     }
 
