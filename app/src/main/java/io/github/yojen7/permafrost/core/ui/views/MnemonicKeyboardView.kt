@@ -103,6 +103,8 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
         suggestions.forEachIndexed { index, word ->
             val chip = WordView(context).apply {
                 show(null, word)
+                // The one that the add-word bar takes
+                isActivated = index == 0
                 contentDescription =
                     String.format(Locale.US, context.getString(R.string.seed_suggestion), index + 1, suggestions.size)
                 setOnClickListener { tapped { onWord(word) } }

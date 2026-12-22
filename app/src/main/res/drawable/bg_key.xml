@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A key of the in-app keyboard, and a chip of a seed word -->
+<!-- A key of the in-app keyboard, and a chip of a seed word: outlined when activated -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/surface_pressed">
     <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="@dimen/radius_chip" />
-            <solid android:color="@color/surface_high" />
-        </shape>
+        <selector>
+            <item android:state_activated="true">
+                <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/radius_chip" />
+                    <solid android:color="@color/accent_surface" />
+                    <stroke android:width="@dimen/stroke_focus" android:color="@color/accent" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/radius_chip" />
+                    <solid android:color="@color/surface_high" />
+                </shape>
+            </item>
+        </selector>
     </item>
 </ripple>

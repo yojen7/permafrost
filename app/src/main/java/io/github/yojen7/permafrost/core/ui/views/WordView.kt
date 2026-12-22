@@ -48,7 +48,7 @@ class WordView(context: Context) : View(context) {
 
     /**
      * Shows the first [count] of [letters], the caller's array, after [number]; with [cursor], a
-     * bar after them marks the word as the one being typed.
+     * bar after them and an outline mark the word as the one being typed.
      */
     fun show(number: Int?, letters: CharArray, count: Int = letters.size, cursor: Boolean = false) =
         show(number, null, letters, count, cursor)
@@ -59,6 +59,7 @@ class WordView(context: Context) : View(context) {
         this.letters = letters
         this.count = count
         this.cursor = cursor
+        isActivated = cursor
         requestLayout()
         invalidate()
     }
