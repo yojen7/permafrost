@@ -1,8 +1,10 @@
 # Permafrost
 
-Permafrost is an offline Bitcoin signing app for Android. It opens one password-protected space at
-a time, with at most one seed in that space. It reads unsigned transactions (PSBTs) from QR codes,
-checks them, signs them, and shows the signed PSBT as QR codes. It has no network permission.
+Permafrost is an offline Bitcoin signing app for Android, for someone who uses Sparrow and wants the
+keys on a spare phone that never goes online. It opens one wallet at a time: a single-signature
+native SegWit (BIP-84) wallet, from a 12- or 24-word seed you made yourself. It reads unsigned
+transactions (PSBTs) from QR codes, checks them, signs them, and shows the signed PSBT as QR codes.
+It has no network permission.
 
 **Pre-release: don't use it with real funds.** Report security problems privately, as
 [SECURITY.md](SECURITY.md) says.
@@ -33,11 +35,13 @@ Without StrongBox or a screen lock, a release build refuses to run. It has no fa
 - Imports a seed of 12 or 24 English BIP-39 words, with an optional passphrase that is never saved.
 - Lists the valid last words of a seed you rolled with dice.
 - Shows the wallet's addresses, and exports its watch-only descriptor to Sparrow.
-- Signs a PSBT only when every input is a coin of the open wallet and every output pays one of the
-  five standard address types. Otherwise it signs nothing, and says why.
+- Signs a PSBT only when every input is a coin of the open wallet and every output pays a
+  standard address (P2PKH, P2SH, P2WPKH, P2WSH or Taproot). Otherwise it signs nothing, and says why.
 
 ## What it doesn't do
 
+- Replace your paper seed, which is the only backup. Ten wrong passwords, a removed screen lock or a
+  factory reset lose the wallet on the phone for good.
 - Generate your seed, or show it after import.
 - Use the network, copy anything to the clipboard, or allow screenshots.
 - Taproot or multisig wallets, message signing, silent payments, or BIP-44 and BIP-49 accounts.
@@ -61,8 +65,8 @@ is public: never send coins to it.
 
 | | | |
 |---|---|---|
-| ![Review screen with the amount sent, the network fee, the total and each output address](docs/images/review.png)<br>The review | ![Review screen with a red warning on a high network fee](docs/images/high-fee.png)<br>A high fee | ![Refused review saying Permafrost won't sign this, with the reason and numbered outputs](docs/images/refusal.png)<br>A refusal |
-| ![Signed transaction shown as an animated QR code with its part number](docs/images/signed.png)<br>Signed | ![Wallet screen with the wallet's facts and the Sign a transaction button](docs/images/wallet.png)<br>The wallet | ![Home screen listing the wallet with its network and fingerprint](docs/images/home.png)<br>Home |
+| ![Home screen listing the wallet with its network and fingerprint](docs/images/home.png)<br>Home | ![Wallet screen with the wallet's facts and the Sign a transaction button](docs/images/wallet.png)<br>The wallet | ![Review screen with the amount sent, the network fee, the total and each output address](docs/images/review.png)<br>The review |
+| ![Review screen with a red warning on a high network fee](docs/images/high-fee.png)<br>A high fee | ![Refused review saying Permafrost won't sign this, with the reason and numbered outputs](docs/images/refusal.png)<br>A refusal | ![Signed transaction shown as an animated QR code with its part number](docs/images/signed.png)<br>Signed |
 
 <details>
 <summary>Setup and unlock</summary>
@@ -75,21 +79,21 @@ is public: never send coins to it.
 </details>
 
 <details>
-<summary>Wallet and signing</summary>
-
-| | | | |
-|---|---|---|---|
-| ![Dialog asking for the passphrase, with the fingerprint it gives](docs/images/open-passphrase.png)<br>Passphrase at opening | ![Camera view scanning an animated QR code, with progress below](docs/images/scan.png)<br>Scanning | ![Scan screen saying the animated QR code stopped](docs/images/scan-stopped.png)<br>Scan stopped | ![List of receive addresses with their index numbers](docs/images/addresses.png)<br>Addresses |
-| ![One receive address as a QR code, with its text and derivation path](docs/images/address.png)<br>One address | ![Watch-only descriptor as a QR code and as text, for Sparrow](docs/images/export.png)<br>Export to Sparrow | ![List of accounts with the one in use marked](docs/images/accounts.png)<br>Accounts | ![Dialog confirming the removal of an account](docs/images/remove-account.png)<br>Remove an account |
-
-</details>
-
-<details>
 <summary>Import</summary>
 
 | | | | |
 |---|---|---|---|
 | ![Import screen choosing 12 or 24 words, with testnet and account number options](docs/images/import-options.png)<br>Import options | ![Seed word entry on the app's own keyboard, with suggestions](docs/images/seed-words.png)<br>Seed words | ![Seed words refused because they don't form a valid seed](docs/images/wrong-word.png)<br>A wrong word | ![Passphrase fields with a mismatch message and the fingerprint](docs/images/passphrase.png)<br>Passphrase |
+
+</details>
+
+<details>
+<summary>Wallet and signing</summary>
+
+| | | | |
+|---|---|---|---|
+| ![Dialog asking for the passphrase, with the fingerprint it gives](docs/images/open-passphrase.png)<br>Passphrase at opening | ![Watch-only descriptor as a QR code and as text, for Sparrow](docs/images/export.png)<br>Export to Sparrow | ![List of receive addresses with their index numbers](docs/images/addresses.png)<br>Addresses | ![One receive address as a QR code, with its text and derivation path](docs/images/address.png)<br>One address |
+| ![Camera view scanning an animated QR code, with progress below](docs/images/scan.png)<br>Scanning | ![Scan screen saying the animated QR code stopped](docs/images/scan-stopped.png)<br>Scan stopped | ![List of accounts with the one in use marked](docs/images/accounts.png)<br>Accounts | ![Dialog confirming the removal of an account](docs/images/remove-account.png)<br>Remove an account |
 
 </details>
 
