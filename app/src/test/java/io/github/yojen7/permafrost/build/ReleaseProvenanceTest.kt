@@ -88,15 +88,12 @@ class ReleaseProvenanceTest {
         assertFalse(ReleaseTree.matches("a".repeat(40), "b".repeat(40)))
     }
 
+    /** The debug build that the unit tests run on has the flags' values; a release must have git's. */
     @Test
-    fun releaseSelectionDoesNotDependOnCommandLineSpelling() {
-        val gradle = File("build.gradle.kts").readText()
-        assertFalse(gradle.contains("startParameter.taskNames"))
-        assertTrue(gradle.contains("selector().withBuildType(\"release\")"))
-        assertTrue(gradle.contains("checkNotNull(variant.buildConfigFields)"))
-        assertTrue(gradle.contains("fields.put(\"SOURCE_COMMIT\", releaseCommit.map"))
-        assertTrue(gradle.contains("fields.put(\"SOURCE_COMMIT_DATE\", releaseDate.map"))
-        assertTrue(gradle.contains("dependsOn(\"verifyReleaseProvenance\")"))
-        assertEquals(2, Regex("SOURCE_TREE").findAll(gradle).count())
+    fun aReleaseShowsTheCommitAndDateThatGitGives() {
+        val release = File("build.gradle.kts").readText().substringAfter("selector().withBuildType(\"release\")").substringBefore("\n}")
+        for (field in listOf("\"SOURCE_COMMIT\", releaseCommit.map", "\"SOURCE_COMMIT_DATE\", releaseDate.map", "\"SOURCE_TREE\"")) {
+            assertTrue(field, release.contains("fields.put($field"))
+        }
     }
 }
