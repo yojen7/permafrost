@@ -221,6 +221,9 @@ exists and where, without the secrets.
   paper on a new phone with Permafrost, or in any wallet that takes English BIP-39 words and BIP-84,
   with the same passphrase, network and every account number you used. Check one address of each
   funded account.
+- **Unlock keeps saying "The phone's secure chip didn't answer",** even after you restart the phone:
+  clear Permafrost's storage in the system settings, which erases the stored wallet, then set it up
+  again from the paper.
 - **The paper is lost.** Treat the seed as exposed. While this phone can still sign: make a new
   seed, set it up on a second signer, and send everything to the new wallet from this phone. Delete
   the old wallet only once those transactions have confirmed and every account you used is empty.
