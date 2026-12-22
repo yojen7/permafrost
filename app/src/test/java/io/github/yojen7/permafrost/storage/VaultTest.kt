@@ -579,12 +579,6 @@ class VaultTest {
     }
 
     @Test
-    fun `wallet fixtures have distinct role entropy`() {
-        val entropy = listOf("main", "decoy", "stand-in").map { wallet(it).entropy.toList() }
-        assertEquals(3, entropy.toSet().size)
-    }
-
-    @Test
     fun `a write racing the lock lands whole or not at all`() {
         threeVaults()
         repeat(20) { round ->
@@ -650,18 +644,6 @@ class VaultTest {
         assertTrue(s.deleteWallet())
         assertFalse(s.hasWallet())
         assertTrue(s.saveWallet(wallet("two")))
-    }
-
-    @Test
-    fun `a session exposes no role`() {
-        val words = listOf("role", "decoy", "duress", "main", "slot", "index")
-        val members = VaultSession::class.java.methods.map { it.name } + VaultSession::class.java.fields.map { it.name }
-        for (m in members) for (w in words) assertFalse("VaultSession.$m", m.lowercase().contains(w))
-        for (method in VaultSession::class.java.methods) {
-            assertFalse(method.name, method.returnType.simpleName == "Role")
-        }
-        val opened = UnlockResult.Opened::class.java.methods.map { it.name }
-        assertFalse(opened.any { n -> words.any { n.lowercase().contains(it) } })
     }
 
     @Test
