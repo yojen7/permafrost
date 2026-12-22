@@ -61,19 +61,9 @@ public data class OutPoint(@JvmField val hash: TxHash, @JvmField val index: Long
         override fun read(input: Input, protocolVersion: Long): OutPoint = OutPoint(TxHash(hash(input)), uint32(input).toLong())
 
         @JvmStatic
-        override fun read(input: ByteArray): OutPoint {
-            return super.read(input)
-        }
-
-        @JvmStatic
         override fun write(message: OutPoint, out: Output, protocolVersion: Long) {
             out.write(message.hash.value)
             writeUInt32(message.index.toUInt(), out)
-        }
-
-        @JvmStatic
-        override fun write(message: OutPoint): ByteArray {
-            return super.write(message)
         }
 
         @JvmStatic
@@ -165,11 +155,6 @@ public data class TxOut(@JvmField val amount: Satoshi, @JvmField val publicKeySc
         @JvmStatic
         override fun read(input: Input, protocolVersion: Long): TxOut =
             TxOut(uint64(input).toLong().toSatoshi(), script(input))
-
-        @JvmStatic
-        override fun read(input: ByteArray): TxOut {
-            return super.read(input)
-        }
     }
 }
 
@@ -366,16 +351,6 @@ public data class Transaction(
             require(flags == 0) { "Unknown transaction optional data" }
             val lockTime = uint32(input).toLong()
             return Transaction(version, inputs, outputs, lockTime)
-        }
-
-        @JvmStatic
-        override fun read(input: String): Transaction {
-            return super.read(input)
-        }
-
-        @JvmStatic
-        override fun read(input: ByteArray): Transaction {
-            return super.read(input)
         }
     }
 }

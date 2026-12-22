@@ -270,10 +270,6 @@ public object DeterministicWallet {
 
         public fun derivePublicKey(chain: List<Long>): ExtendedPublicKey = chain.fold(this) { k, i -> k.derivePublicKey(i) }
 
-        public fun derivePublicKey(keyPath: KeyPath): ExtendedPublicKey = derivePublicKey(keyPath.path)
-
-        public fun derivePublicKey(keyPath: String): ExtendedPublicKey = derivePublicKey(KeyPath.fromPath(keyPath))
-
         public fun fingerprint(): Long = Pack.int32BE(Crypto.hash160(publickeybytes)).toLong() and 0xFFFFFFFFL
 
         public fun encode(prefix: Int): String {
@@ -352,16 +348,8 @@ public data class KeyPath(@JvmField val path: List<Long>) {
 
     public fun derive(number: Long): KeyPath = KeyPath(path + listOf(number))
 
-    public fun append(index: Long): KeyPath {
-        return KeyPath(path + listOf(index))
-    }
-
     public fun append(indexes: List<Long>): KeyPath {
         return KeyPath(path + indexes)
-    }
-
-    public fun append(that: KeyPath): KeyPath {
-        return KeyPath(path + that.path)
     }
 
     override fun toString(): String = asString('\'')

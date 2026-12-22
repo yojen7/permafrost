@@ -32,11 +32,11 @@ public abstract class BtcSerializer<T> {
 
     public fun read(input: ByteArray, protocolVersion: Long): T = read(ByteArrayInput(input), protocolVersion)
 
-    public open fun read(input: ByteArray): T = read(input, Protocol.PROTOCOL_VERSION)
+    public fun read(input: ByteArray): T = read(input, Protocol.PROTOCOL_VERSION)
 
     public fun read(input: String, protocolVersion: Long): T = read(Hex.decode(input), protocolVersion)
 
-    public open fun read(input: String): T = read(input, Protocol.PROTOCOL_VERSION)
+    public fun read(input: String): T = read(input, Protocol.PROTOCOL_VERSION)
 
     public companion object {
         /**
@@ -58,19 +58,10 @@ public abstract class BtcSerializer<T> {
         public fun uint16(input: Input): UShort = Pack.int16LE(input).toUShort()
 
         @JvmStatic
-        public fun uint16(input: ByteArray): UShort = Pack.int16LE(input).toUShort()
-
-        @JvmStatic
         public fun writeUInt16(input: UShort, out: Output): Unit = Pack.writeInt16LE(input.toShort(), out)
 
         @JvmStatic
-        public fun writeUInt16(input: UShort): ByteArray = Pack.writeInt16LE(input.toShort())
-
-        @JvmStatic
         public fun uint32(input: Input): UInt = Pack.int32LE(input).toUInt()
-
-        @JvmStatic
-        public fun uint32(input: ByteArray): UInt = Pack.int32LE(input).toUInt()
 
         @JvmStatic
         public fun writeUInt32(input: UInt, out: Output): Unit = Pack.writeInt32LE(input.toInt(), out)
@@ -82,13 +73,7 @@ public abstract class BtcSerializer<T> {
         public fun uint64(input: Input): ULong = Pack.int64LE(input).toULong()
 
         @JvmStatic
-        public fun uint64(input: ByteArray): ULong = Pack.int64LE(input).toULong()
-
-        @JvmStatic
         public fun writeUInt64(input: ULong, out: Output): Unit = Pack.writeInt64LE(input.toLong(), out)
-
-        @JvmStatic
-        public fun writeUInt64(input: ULong): ByteArray = Pack.writeInt64LE(input.toLong())
 
         @JvmStatic
         @JvmOverloads

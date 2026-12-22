@@ -114,10 +114,6 @@ public object Crypto {
     }
 
     @JvmStatic
-    public fun sign(data: ByteVector32, privateKey: PrivateKey): ByteVector64 =
-        sign(data.toByteArray(), privateKey)
-
-    @JvmStatic
     public fun verifySignature(data: ByteArray, signature: ByteVector64, publicKey: PublicKey): Boolean =
         verifySignature(data, signature, publicKey) { compact, hash, key -> Secp256k1.verify(compact, hash, key) }
 

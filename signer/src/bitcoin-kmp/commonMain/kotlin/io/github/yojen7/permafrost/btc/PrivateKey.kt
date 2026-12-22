@@ -21,7 +21,6 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
 
     public constructor(data: ByteArray) : this(normalize(data), Unit)
     public constructor(data: ByteVector32) : this(data.toByteArray(), Unit)
-    public constructor(data: ByteVector) : this(data.toByteArray(), Unit)
 
     /** Zeroes this key's secret. Cached public keys and caller-owned copies are independent. */
     public fun wipe(): Unit = owned.fill(0)
