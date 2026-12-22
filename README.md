@@ -7,19 +7,17 @@ checks them, signs them, and shows the signed PSBT as QR codes. It has no networ
 **Pre-release: don't use it with real funds.** Report security problems privately, as
 [SECURITY.md](SECURITY.md) says.
 
-Signatures are made by Bitcoin Core's libsecp256k1, built from source in this repository. The PSBT
-and transaction code is a pruned copy of ACINQ's bitcoin-kmp. Sparrow, on another computer, keeps a
-watch-only copy of the wallet, builds the transactions and broadcasts them.
+Sparrow, on another computer, keeps a watch-only copy of the wallet, builds the transactions and
+broadcasts them.
 
 ## Why
 
 A common way to sign offline is a spare laptop running Bitcoin Core with its network cable
-unplugged: the code that signs is Bitcoin Core's, anyone can read it and build it, and its
-signatures follow Bitcoin Core's rules. Permafrost does the same on a small phone. Its signatures
-come from Bitcoin Core's libsecp256k1, all of its Bitcoin and signing code is in this repository and
-built from source, the seed comes from dice rather than the phone, signature nonces come from the
-key and the message (RFC 6979), and the stored seed is bound to the phone's StrongBox secure element
-and screen lock.
+unplugged. Permafrost does the same on a small phone. Its signatures come from Bitcoin Core's
+libsecp256k1, and all of its Bitcoin and signing code is in this repository and built from source;
+the PSBT and transaction code is a pruned copy of ACINQ's bitcoin-kmp. You roll your seed with
+dice, so the phone never generates it, and the stored wallet is locked to the phone's StrongBox
+secure element and screen lock.
 
 ## What the phone needs
 
@@ -28,7 +26,7 @@ and screen lock.
 - A screen lock: a PIN, pattern or password.
 - A back camera, to scan QR codes.
 
-Without StrongBox or a screen lock, the app refuses to run. There is no fallback.
+Without StrongBox or a screen lock, a release build refuses to run. It has no fallback.
 
 ## What it does
 
@@ -68,9 +66,8 @@ Never send coins to it.
 ## Origin
 
 Permafrost is a modified version of [MetroVault](https://github.com/gorunjinian/MetroVault) by
-Gorun Jinian. yojen7 changed it, starting on 2026-12-11, from MetroVault commit `44d806a`; every
-later commit in this repository is a change. The app ID is `io.github.yojen7.permafrost`, so it
-installs beside MetroVault and shares no data with it.
+Gorun Jinian, changed since 2026-12-11; [NOTICE](NOTICE) names the commit it started from. It has
+its own app ID, so it installs beside MetroVault and shares no data with it.
 
 ## License
 
