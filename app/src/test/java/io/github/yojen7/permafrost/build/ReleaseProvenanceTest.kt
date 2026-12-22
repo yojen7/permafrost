@@ -53,6 +53,15 @@ class ReleaseProvenanceTest {
         extra.writeText("extra")
         assertThrows(IOException::class.java) { checkStamp() }
         assertTrue(extra.delete())
+        // An ignored file passes in the root, not among the sources
+        repo.resolve(".git/info/exclude").writeText("*.jks")
+        repo.resolve("key.jks").writeText("key")
+        checkStamp()
+        val hidden = repo.resolve("app/src/main/assets/hidden.jks")
+        assertTrue(hidden.parentFile!!.mkdirs())
+        hidden.writeText("hidden")
+        assertThrows(IOException::class.java) { checkStamp() }
+        assertTrue(hidden.delete())
         repo.resolve("gradlew").appendText("edited")
         assertThrows(IOException::class.java) { checkStamp() }
         git("restore", "gradlew")

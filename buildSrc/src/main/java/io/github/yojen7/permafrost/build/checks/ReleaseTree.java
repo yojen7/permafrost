@@ -23,7 +23,10 @@ public final class ReleaseTree {
                               String suppliedDate, String suppliedTree) throws IOException, InterruptedException {
         String head = git(repo, "rev-parse", "HEAD").trim();
         String date = git(repo, "log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ").trim();
-        String status = git(repo, "status", "--porcelain", "--untracked-files=all");
+        // An ignored file is fine in the root (the key), not among the sources, where it could be built in
+        String status = git(repo, "status", "--porcelain", "--untracked-files=all")
+                + git(repo, "status", "--porcelain", "--untracked-files=all", "--ignored", "--",
+                        "app/src", "signer/src", "buildSrc/src");
         if (!head.matches("[0-9a-f]{40}") || !date.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z")
                 || !head.equals(stampedCommit) || !date.equals(stampedDate)
                 || !matches(suppliedCommit, head)

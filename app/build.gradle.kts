@@ -8,6 +8,7 @@ import io.github.yojen7.permafrost.build.checks.ReleasePayload
 import io.github.yojen7.permafrost.build.checks.ToolchainPins
 import com.android.build.api.variant.BuildConfigField
 import java.util.Properties
+import org.gradle.api.artifacts.verification.DependencyVerificationMode
 
 plugins {
     alias(libs.plugins.android.application)
@@ -323,6 +324,10 @@ tasks.matching { it.name in setOf("verifyReleaseProvenance", "verifyToolchainDig
 }
 
 val verifyRelease = tasks.register("verifyRelease") {
+    // A command-line flag or a setting in the user's Gradle home can turn it off
+    check(gradle.startParameter.dependencyVerificationMode == DependencyVerificationMode.STRICT) {
+        "A release build needs Gradle's strict dependency verification."
+    }
     dependsOn(clearReleaseOutputs)
     dependsOn("verifyReleaseProvenance")
     dependsOn(verifyToolchainDigests)
