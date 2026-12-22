@@ -69,6 +69,10 @@ choose:
 The three passwords must differ. Decoy and duress vaults can be made at setup only. Setup asks for
 the screen lock once for each password.
 
+Know your wallet by its fingerprint. If the home screen shows no wallet, or one whose fingerprint
+isn't on your paper, you typed another of your passwords. Don't receive to that wallet, don't export
+it, and don't judge your paper by its **Check paper backup**.
+
 To unlock, type the app password, then confirm the screen lock. The tenth wrong password since the
 last unlock with the app password or the duress password erases everything.
 
@@ -76,7 +80,7 @@ last unlock with the app password or the duress password erases everything.
 decoy's included. Keep all three different: a decoy changed to the app password hides the main
 wallet, and one changed to the duress password destroys the other vaults at unlock.
 
-A vault set up by an earlier build isn't supported. If you set the app up with one, check your
+A vault set up by 1.0.0-rc1 or earlier isn't supported. If you set the app up with one, check your
 paper backup there before you update, and open the wallet once typing the passphrase from your
 paper. If the app then says it can't read the stored wallet,
 **Start over** erases it so you can set up again and restore from paper.
@@ -129,7 +133,8 @@ type it each time you open the wallet.
   both; stored apart, a thief needs both, and so does your heir.
 - **Test what you wrote.** Before you fund the wallet, and before you update the app, lock
   Permafrost and open the wallet once, typing the passphrase from your paper, not from memory.
-  **Check paper backup** checks only the words.
+  **Check paper backup** checks only the words. If the wallet opens without asking for a passphrase,
+  it was imported without one: delete it and import it again.
 
 ## 7. Accounts and addresses
 
@@ -166,12 +171,18 @@ Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
    **Show QR**.
 2. On the phone, open the wallet, choose **Sign a transaction**, and scan.
 3. Read the review on the phone, not on the computer: every output address, every amount and the
-   fee. Your own outputs carry CHANGE or RECEIVE with their index. The size and fee rate shown
-   before signing are estimates. A fee over 10% of what you send (of all the outputs, when nothing
-   leaves the wallet), or over 1,000 sats/vB, shows in red, and you can still sign.
+   fee. Compare each PAYMENT address and amount with what the person you are paying gave you, not
+   with Sparrow: a hostile computer shows the same wrong address in both places. Your own outputs
+   carry CHANGE or RECEIVE with their index: one far above the addresses you have used is a reason
+   to stop. The size and fee rate shown before signing are estimates. A fee over 10% of what you
+   send (of all the outputs, when nothing leaves the wallet), or over 1,000 sats/vB, shows in red,
+   and you can still sign.
 4. Tap **Sign**. The app checks everything again, signs every input, verifies every signature, and
    shows the signed PSBT as QR codes. A signed PSBT that fits in one frame has no playback controls.
 5. In Sparrow, click **Scan QR** and scan the phone. Then click **Broadcast Transaction**.
+
+Every scan is a new transaction: read the whole review again. Before you sign a payment a second
+time, check that the first wasn't broadcast.
 
 ## 10. When it refuses
 
@@ -220,10 +231,15 @@ exists and where, without the secrets.
 - **The phone is lost or broken, or its key is gone.** The coins stay on the chain. Restore from the
   paper on a new phone with Permafrost, or in any wallet that takes English BIP-39 words and BIP-84,
   with the same passphrase, network and every account number you used. Check one address of each
-  funded account.
-- **Unlock says "The phone's storage or its secure chip didn't answer".** Free some space, restart
-  the phone and try again. If it never unlocks, clear Permafrost's storage in the system settings,
-  which erases the stored wallet, then set it up again from the paper.
+  funded account. Type the words only into an offline signer: once they are typed into a phone or
+  computer that is online, treat the seed as exposed and move the coins to a new one.
+- **Unlock says "The phone's storage or its secure chip didn't answer",** or the app stays on
+  "Couldn't check the stored wallet" or "Cleanup incomplete": free some space, restart the phone and
+  try again. If that never helps, clear Permafrost's storage in the system settings, which erases
+  the stored wallet, then set it up again from the paper.
+- **You typed the duress password by mistake.** The main and decoy vaults are gone from this phone,
+  but the coins stay on the chain. Clear Permafrost's storage in the system settings, set it up again
+  and import from the paper.
 - **The paper is lost.** Treat the seed as exposed. While this phone can still sign: make a new
   seed, set it up on a second signer, and send everything to the new wallet from this phone. Delete
   the old wallet only once those transactions have confirmed and every account you used is empty.
