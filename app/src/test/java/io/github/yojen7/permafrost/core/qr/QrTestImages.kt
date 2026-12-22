@@ -1,5 +1,6 @@
 package io.github.yojen7.permafrost.core.qr
 
+import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import java.awt.geom.AffineTransform
 import java.awt.image.AffineTransformOp
@@ -123,7 +124,32 @@ object QrTestImages {
         return output
     }
 
-    fun sha256(bytes: ByteArray): String =
+    /**
+     * The measures of [content] as a QR code: its side in modules, SHA-256 of its modules (a byte
+     * each, 1 for dark, row by row), SHA-256 of the app's 768 x 768 drawing of it (a byte per pixel,
+     * 1 for dark), then what the scanner makes of a clean picture of its modules and of the drawing:
+     * reads, misread or unread.
+     */
+    fun measure(content: String): List<String> {
+        val modules = QrEncoder.encode(content)
+        val n = modules.size
+        val drawn = draw(content, 768)
+        fun readBack(image: Luminance): String =
+            when (runCatching { QrDecoder.decode(image.bytes, image.width, image.height) }.getOrNull()) {
+                null -> "unread"
+                content -> "reads"
+                else -> "misread"
+            }
+        return listOf(
+            "$n",
+            sha256(ByteArray(n * n) { if (modules[it / n][it % n]) 1 else 0 }),
+            sha256(ByteArray(drawn.size) { if (drawn[it]) 1 else 0 }),
+            readBack(picture(modules)),
+            readBack(Luminance(ByteArray(drawn.size) { if (drawn[it]) 0 else 0xFF.toByte() }, 768, 768)),
+        )
+    }
+
+    private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     fun resource(name: String): Path = Paths.get("src/test/resources/qr/$name")

@@ -1,10 +1,7 @@
 package io.github.yojen7.permafrost.core.qr
 
 import io.github.yojen7.permafrost.bitcoin.KatKit
-import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
-import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.util.Base64
@@ -16,17 +13,12 @@ import java.util.Base64
  * The payloads: the export descriptor and the address QR of the KAT kit's K1 (mainnet and
  * testnet), kat-06's signed PSBT as `crypto-psbt` frames at the three densities, a 3,000-byte
  * PSBT for the larger versions, and one frame above version 18, each encoded and drawn
- * (QRCodeGenerator.fillRow) as the app does. Each line of resources qr/encoder-golden.txt (whose
- * header says where each line comes from) holds a payload's name, its size in modules, the SHA-256 of its modules and of its 768 x 768
- * drawing, and whether the decoder reads it back from a clean picture and from the drawing:
- * `reads`, `unread` or `misread`. Every field must stay the same. ZXing 3.5.4 leaves three of
- * these codes unread; a later decoder should read them, and then the golden file says so.
+ * (QRCodeGenerator.fillRow) as the app does. Each line of resources qr/encoder-golden.txt, whose
+ * header says where each comes from, holds a payload's name and its [QrTestImages.measure].
  */
 class QrEncoderIdentityTest {
 
     internal companion object {
-        const val SIZE = 768
-
         // The KAT kit (KatKit): wallet K1, the BIP-84 test mnemonic
         const val DESCRIPTOR_MAINNET = "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*)#qf45pmyh"
         const val DESCRIPTOR_TESTNET = "wpkh([73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#lxek0ef2"
@@ -61,47 +53,10 @@ class QrEncoderIdentityTest {
         return list
     }
 
-    /** The modules, row by row, true for dark. */
-    private fun modules(content: String): Array<BooleanArray> = QrEncoder.encode(content)
-
-    /** What QRCodeGenerator draws, row by row, true for the foreground colour. */
-    private fun drawing(content: String): BooleanArray = QrTestImages.draw(content, SIZE)
-
-    /** As QrScannerView decodes a frame. */
-    private fun decode(image: Luminance): String? = QrDecoder.decode(image.bytes, image.width, image.height)
-
-    private fun bits(rows: Array<BooleanArray>) =
-        ByteArray(rows.size * rows.size) { if (rows[it / rows.size][it % rows.size]) 1 else 0 }
-
-    private fun readBack(image: Luminance, content: String): String {
-        val text = try {
-            decode(image)
-        } catch (_: Exception) {
-            null
-        }
-        return when (text) {
-            null -> "unread"
-            content -> "reads"
-            else -> "misread"
-        }
-    }
-
     @Test
     fun theAppsCodesAreUnchangedAndReadBackAsBefore() {
-        val lines = payloads().map { (name, content) ->
-            val modules = modules(content)
-            val drawn = drawing(content)
-            val drawnImage = Luminance(ByteArray(drawn.size) { if (drawn[it]) 0 else 0xFF.toByte() }, SIZE, SIZE)
-            "$name ${modules.size} ${QrTestImages.sha256(bits(modules))} " +
-                QrTestImages.sha256(ByteArray(drawn.size) { if (drawn[it]) 1 else 0 }) + " " +
-                readBack(QrTestImages.picture(modules), content) + " " + readBack(drawnImage, content)
-        }
-        println(lines.joinToString("\n", "== QR encoder results\n", "\n== end"))
-        val goldenFile = QrTestImages.resource("encoder-golden.txt")
-        assertTrue("missing QR encoder golden file: $goldenFile", Files.isRegularFile(goldenFile))
-        val golden = Files.readAllLines(goldenFile).filter { it.isNotBlank() && !it.startsWith("#") }
-        assertTrue("payloads: ${lines.size}", lines.size >= 20)
-        assertTrue("codes read back", lines.count { it.endsWith(" reads reads") } >= lines.size - 3)
+        val golden = Files.readAllLines(QrTestImages.resource("encoder-golden.txt")).filter { it.isNotBlank() && !it.startsWith("#") }
+        val lines = payloads().map { (name, content) -> "$name ${QrTestImages.measure(content).joinToString(" ")}" }
         assertEquals(golden.joinToString("\n"), lines.joinToString("\n"))
     }
 }

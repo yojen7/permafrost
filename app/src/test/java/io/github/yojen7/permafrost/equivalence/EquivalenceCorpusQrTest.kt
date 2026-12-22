@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.equivalence
 
 import io.github.yojen7.permafrost.bitcoin.KatKit
 import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.core.qr.Luminance
 import io.github.yojen7.permafrost.core.qr.PSBTQREncoder
 import io.github.yojen7.permafrost.core.qr.QRDensity
 import io.github.yojen7.permafrost.core.qr.QrTestImages
@@ -10,7 +9,6 @@ import io.github.yojen7.permafrost.core.qr.ur.FragmentChooser
 import io.github.yojen7.permafrost.core.qr.ur.UrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.decodePlain
-import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
@@ -32,39 +30,7 @@ import org.junit.Test
  */
 class EquivalenceCorpusQrTest {
 
-    private companion object {
-        const val RENDER_SIZE = 768
-    }
-
-    private fun moduleBits(rows: Array<BooleanArray>): ByteArray =
-        ByteArray(rows.size * rows.size) { if (rows[it / rows.size][it % rows.size]) 1 else 0 }
-
-    private fun drawnBits(drawn: BooleanArray): ByteArray =
-        ByteArray(drawn.size) { if (drawn[it]) 1 else 0 }
-
-    private fun decodeStatus(image: Luminance, expected: String): String {
-        val text = runCatching { QrDecoder.decode(image.bytes, image.width, image.height) }.getOrNull()
-        return when (text) {
-            null -> "unread"
-            expected -> "reads"
-            else -> "misread"
-        }
-    }
-
-    private fun encodeAndMeasure(content: String): String {
-        val modules = QrEncoder.encode(content)
-        val drawn = QrTestImages.draw(content, RENDER_SIZE)
-        val drawnImage = Luminance(ByteArray(drawn.size) { if (drawn[it]) 0 else 0xFF.toByte() }, RENDER_SIZE, RENDER_SIZE)
-        val cleanStatus = decodeStatus(QrTestImages.picture(modules), content)
-        val drawnStatus = decodeStatus(drawnImage, content)
-        return listOf(
-            modules.size.toString(),
-            sha256Hex(moduleBits(modules)),
-            sha256Hex(drawnBits(drawn)),
-            cleanStatus,
-            drawnStatus,
-        ).joinToString("\t")
-    }
+    private fun measure(content: String): String = QrTestImages.measure(content).joinToString("\t")
 
     internal fun computeRows(): List<String> {
         val rows = ArrayList<String>()
@@ -81,7 +47,7 @@ class EquivalenceCorpusQrTest {
                     rows += listOf(
                         "QR_PSBT_FRAME",
                         "$caseId-${density.name.lowercase()}-${idx + 1}/${frames.size}",
-                        encodeAndMeasure(frame),
+                        measure(frame),
                         frame,
                     ).joinToString("\t")
                     val upd = session.receive(frame, session.currentGeneration())
@@ -120,7 +86,7 @@ class EquivalenceCorpusQrTest {
                     "$walletId:$path",
                     hex(cbor),
                     ur,
-                    encodeAndMeasure(upper),
+                    measure(upper),
                 ).joinToString("\t")
             } finally {
                 master.wipe()
@@ -131,7 +97,7 @@ class EquivalenceCorpusQrTest {
         for (wallet in KatKit.wallets) {
             for ((netName, net) in listOf("mainnet" to wallet.mainnet, "testnet" to wallet.testnet)) {
                 val content = "bitcoin:${net.addresses.getValue("receive0").address}"
-                rows += listOf("QR_ADDRESS", "${wallet.id}:$netName", content, encodeAndMeasure(content)).joinToString("\t")
+                rows += listOf("QR_ADDRESS", "${wallet.id}:$netName", content, measure(content)).joinToString("\t")
             }
         }
 
