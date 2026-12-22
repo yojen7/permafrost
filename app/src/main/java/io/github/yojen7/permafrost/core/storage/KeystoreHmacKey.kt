@@ -60,8 +60,17 @@ internal object KeystoreHmacKey {
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     /** An invalidated key can still appear present until [begin]. */
-    fun state(): DeviceKey.State =
-        if (keyStore().containsAlias(KEY)) DeviceKey.State.PRESENT else DeviceKey.State.ABSENT
+    fun state(): DeviceKey.State = stateOf { keyStore().getKey(KEY, null) }
+
+    /**
+     * Absent only when the keystore says that it has no such key: an error may pass, and an absent
+     * key offers to erase the vault. containsAlias would answer false for any error.
+     */
+    internal fun stateOf(key: () -> Any?): DeviceKey.State = try {
+        if (key() == null) DeviceKey.State.ABSENT else DeviceKey.State.PRESENT
+    } catch (_: Exception) {
+        DeviceKey.State.PRESENT
+    }
 
     fun counterTag(header: ByteArray): ByteArray {
         val key = keyStore().getKey(COUNTER, null) as? SecretKey ?: throw CounterKeyLostException()
@@ -73,11 +82,11 @@ internal object KeystoreHmacKey {
         deleteAliases(ks::containsAlias, ks::deleteEntry)
     }
 
+    // Removes without asking first, which is harmless for a missing alias: an error would read as missing
     internal fun deleteAliases(contains: (String) -> Boolean, remove: (String) -> Unit) {
         var failure: Exception? = null
         for (alias in listOf(KEY, COUNTER) + OLD) {
             try {
-                if (!contains(alias)) continue
                 remove(alias)
                 check(!contains(alias))
             } catch (e: Exception) {
