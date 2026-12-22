@@ -9,7 +9,7 @@ import android.content.Context
  * real prompt and the real invalidation paths run, but placed wherever the emulator's Keystore puts
  * it (TEE or software) and with no check of its security level.
  *
- * The release source set has no such class, and the release APK check looks for [MARKER].
+ * The release source set has no such class.
  */
 class EmulatorDeviceKey(context: Context) : KeystoreDeviceKey(context, strongBox = false) {
 

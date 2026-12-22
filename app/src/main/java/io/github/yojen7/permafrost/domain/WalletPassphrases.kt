@@ -2,7 +2,7 @@ package io.github.yojen7.permafrost.domain
 
 /**
  * What asking for a wallet's passphrases takes, as [Wallet] provides it. It is an interface of its
- * own so the asking can be tested, which a [Wallet] (it needs a Context) doesn't allow.
+ * own so that the asking can be tested without an open wallet.
  */
 interface WalletPassphrases {
     fun needsPassphraseInput(walletId: String): Boolean

@@ -80,7 +80,7 @@ internal class SingleSigSigningScope(private val accountPath: KeyPath) {
 
 /**
  * The gap scan of the review and the gate: finds each of [scripts] among the output scripts of the
- * wallet's first [scanRange] receive and change addresses, comparing bytes, in one pass that stops
+ * wallet's first [SINGLE_SIG_ADDRESS_GAP] receive and change addresses, comparing bytes, in one pass that stops
  * once all are found.
  *
  * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and none
