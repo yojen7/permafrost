@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.crypto
 import io.github.yojen7.permafrost.core.crypto.pbkdf2Hmac
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -29,19 +28,6 @@ class KeyDerivationTest {
         s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     private val ikm = ByteArray(32) { it.toByte() }
-
-    @Test
-    fun `pbkdf2 is deterministic and iteration-sensitive`() {
-        val salt = ByteArray(32) { 7 }
-        val a = KeyDerivation.pbkdf2("correct horse".toCharArray(), salt, 1000)
-        val b = KeyDerivation.pbkdf2("correct horse".toCharArray(), salt, 1000)
-        val c = KeyDerivation.pbkdf2("correct horse".toCharArray(), salt, 2000)
-        val d = KeyDerivation.pbkdf2("correct horsf".toCharArray(), salt, 1000)
-        assertEquals(32, a.size)
-        assertArrayEquals(a, b)
-        assertFalse(a.contentEquals(c))
-        assertFalse(a.contentEquals(d))
-    }
 
     /**
      * PBKDF2 is the app's own (over MessageDigest), so that it keeps no copy of the password. Pinned

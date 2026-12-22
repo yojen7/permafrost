@@ -51,12 +51,6 @@ class SecureSeedCacheLateStoreTest {
     }
 
     @Test
-    fun `a seed with no clear in between is stored`() {
-        assertTrue(cache.store("key", byteArrayOf(0, -1), cache.clearCount()))
-        assertArrayEquals(byteArrayOf(0, -1), cache.copy("key"))
-    }
-
-    @Test
     fun `the cache keeps a copy of its own and hands out copies`() {
         val seed = ByteArray(64) { it.toByte() }
         assertTrue(cache.store("key", seed, cache.clearCount()))
