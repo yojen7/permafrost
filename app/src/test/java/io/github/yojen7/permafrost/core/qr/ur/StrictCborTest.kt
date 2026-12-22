@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Permafrost's: the CBOR decoder reads an item only as the type it is, with a definite length that
- * ends within the data.
+ * ends within the data. The writer has one encoding for each value.
  */
 class StrictCborTest {
 
@@ -71,9 +71,23 @@ class StrictCborTest {
         val r = reader(0x59, 0x00, 0x02, 0x11, 0x22, 0x99)
         assertArrayEquals(bytes(0x11, 0x22), r.byteString())
         refused { r.end() }
-        // The writer's heads are the shortest
-        for ((value, head) in listOf(0L to "00", 23L to "17", 24L to "1818", 255L to "18ff", 256L to "190100", 65_536L to "1a00010000", (1L shl 32) to "1b0000000100000000")) {
-            assertEquals(head, TestUtils.bytesToHex(Cbor.head(Cbor.UNSIGNED, value)))
-        }
+    }
+
+    /** What the account export writes. */
+    @Test
+    fun theWrittenItemsAreTheShortestAndInOneOrder() {
+        fun hex(cbor: ByteArray) = TestUtils.bytesToHex(cbor)
+        assertEquals("f4f5", hex(Cbor.bool(false) + Cbor.bool(true)))
+        val numbers = listOf(23L, 24L, 255L, 256L, 65_536L, 1L shl 32)
+        assertEquals("17181818ff1901001a000100001b0000000100000000", hex(numbers.map(Cbor::unsigned).reduce(ByteArray::plus)))
+        assertEquals("80", hex(Cbor.array()))
+        assertEquals("820180", hex(Cbor.array(Cbor.unsigned(1), Cbor.array())))
+        assertEquals("a201f40341ff", hex(Cbor.map(1L to Cbor.bool(false), 3L to Cbor.byteString(byteArrayOf(-1)))))
+        assertEquals("d9019400", hex(Cbor.tagged(404, Cbor.unsigned(0))))
+        assertEquals("d99d6f00", hex(Cbor.tagged(40303, Cbor.unsigned(0))))
+        // One value, one encoding: a map's keys ascend, and none comes twice
+        assertThrows(IllegalArgumentException::class.java) { Cbor.map(3L to Cbor.bool(true), 1L to Cbor.bool(true)) }
+        assertThrows(IllegalArgumentException::class.java) { Cbor.map(1L to Cbor.bool(true), 1L to Cbor.bool(true)) }
+        assertThrows(IllegalArgumentException::class.java) { Cbor.unsigned(-1) }
     }
 }

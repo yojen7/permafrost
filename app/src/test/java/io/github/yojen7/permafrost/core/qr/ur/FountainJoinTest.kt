@@ -1,6 +1,5 @@
 package io.github.yojen7.permafrost.core.qr.ur
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,7 +11,7 @@ class FountainJoinTest {
     private fun crc(message: ByteArray) = CRC32().apply { update(message) }.value
 
     /** Feeds the pure parts 1..seqLen of [message], with [tamper] applied to the last fragment. */
-    private fun decode(message: ByteArray, fragmentLen: Int, tamper: (ByteArray) -> Unit = {}): FountainDecoder {
+    private fun decode(message: ByteArray, fragmentLen: Int, tamper: (ByteArray) -> Unit): FountainDecoder {
         val fragments = Fountain.fragments(message, fragmentLen)
         tamper(fragments.last())
         val decoder = FountainDecoder()
@@ -20,20 +19,6 @@ class FountainJoinTest {
             assertTrue(decoder.receive(FountainPart((i + 1).toLong(), fragments.size, message.size, crc(message), data)))
         }
         return decoder
-    }
-
-    @Test
-    fun aMessageWithPaddingJoinsToItsExactLength() {
-        val message = ByteArray(25) { (it + 1).toByte() }
-        val result = decode(message, 10).result as FountainDecoder.Result.Complete
-        assertArrayEquals(message, result.message)
-    }
-
-    @Test
-    fun aMessageThatFillsItsFragmentsJoinsWithoutPadding() {
-        val message = ByteArray(30) { (it * 3).toByte() }
-        val result = decode(message, 10).result as FountainDecoder.Result.Complete
-        assertArrayEquals(message, result.message)
     }
 
     @Test

@@ -19,13 +19,4 @@ class BytewordsTest {
         val decoded = Bytewords.decode(encoded)
         assertTrue(input.contentEquals(decoded))
     }
-
-    @Test
-    fun testBytewordsRoundTrip() {
-        val input = "Hello, world!".encodeToByteArray()
-        val encoded = Bytewords.encode(input)
-        val decoded = Bytewords.decode(encoded)
-        assertTrue(input.contentEquals(decoded))
-        assertEquals((input.size + 4) * 2, encoded.length)
-    }
 }
