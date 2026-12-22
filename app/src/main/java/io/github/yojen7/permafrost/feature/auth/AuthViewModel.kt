@@ -268,14 +268,15 @@ class AuthViewModel internal constructor(
                 UnlockResult.NextUnlockWipes -> "Permafrost couldn't reset the count of wrong passwords, " +
                     "so the next unlock erases everything Permafrost stores. Restore your wallet from your " +
                     "paper seed, and its passphrase if you used one."
-                // Only a vault still there to unlock is the chip's fault; anything else (a wipe that
-                // recover finished, a lost key, damage) has a screen of its own
+                // A vault still there to unlock: the count couldn't be written, or the chip failed. Anything
+                // else (a wipe that recover finished, a lost key, damage) has a screen of its own
                 UnlockResult.Failed -> {
                     val status = withContext(Dispatch.background) { vault.recover() }
                     if (status != Vault.Status.Ready) {
                         onEvent(AuthEvent.Reroute)
                         ""
-                    } else "The phone's secure chip didn't answer. Unlock the phone and try again."
+                    } else "The phone's storage or its secure chip didn't answer. " +
+                        "Free some space, restart the phone and try again."
                 }
             }
             _unlockState.update { it.copy(isAuthenticating = false, errorMessage = error) }
