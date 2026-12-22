@@ -125,12 +125,12 @@ class EquivalenceCorpusQrTest {
 
         // 5. Black-box decoded image identities across all 6 ZXing sets (plain and scanner)
         for (set in QrTestImages.SETS) {
-            val asciiImages = QrTestImages.images(set).filter { (_, text) -> text.all { it.code <= 0x7F } }
+            val images = QrTestImages.images(set)
             for (rotation in QrTestImages.ROTATIONS) {
                 val plainOk = ArrayList<String>()
                 val scannerOk = ArrayList<String>()
                 val misreads = ArrayList<String>()
-                for ((path, expected) in asciiImages) {
+                for ((path, expected) in images) {
                     val name = QrTestImages.baseName(path)
                     val lum = QrTestImages.luminance(QrTestImages.rotate(QrTestImages.read(path), rotation))
                     val p = decodePlain(lum.bytes, lum.width, lum.height)
@@ -143,8 +143,8 @@ class EquivalenceCorpusQrTest {
                     "QR_BLACKBOX",
                     set,
                     rotation.toInt().toString(),
-                    "plain:${plainOk.size}/${asciiImages.size}:${plainOk.joinToString(",")}",
-                    "scanner:${scannerOk.size}/${asciiImages.size}:${scannerOk.joinToString(",")}",
+                    "plain:${plainOk.size}/${images.size}:${plainOk.joinToString(",")}",
+                    "scanner:${scannerOk.size}/${images.size}:${scannerOk.joinToString(",")}",
                 ).joinToString("\t")
             }
         }
