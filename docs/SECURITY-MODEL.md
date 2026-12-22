@@ -98,7 +98,8 @@ session, the decoy and duress passwords and the screens sit outside it.
   own keyboard and become indexes, entropy and the seed, all as arrays, never as `String`s.
 - The code zeroes the working arrays of PBKDF2 and HMAC (the app's own), every BIP-32
   intermediate, and every secret the JNI glue copies, on every return path. The unit tests check
-  the passwords, BIP-32's intermediates and the wallet wipe; the rest is by reading. Copies the
+  the passwords, the typed seed words, HMAC's working arrays, BIP-32's intermediates, the keys that
+  sign, the signatures that aren't released and the wallet wipe; the rest is by reading. Copies the
   platform's providers keep (the AES key spec, the keystore's input) are not wiped.
 - The app exports no private key: no WIF, xprv or spending descriptor.
 
@@ -150,9 +151,9 @@ machines.
 
 The unit tests (`./gradlew testDebugUnitTest`, on Linux) run published Bitcoin test vectors, among
 them Bitcoin Core's, BIP-39's and BIP-174's; compare whole signed PSBTs byte for byte with a
-known-answer kit made by independent software; and check the absorbed code against its upstream. A
-release build checks the native methods in the shrunk code against the Java declarations; the
-release unit tests don't check the shrunk code.
+known-answer kit made by independent software; and check that every libsecp256k1 file is upstream's,
+byte for byte. A release build checks the native methods in the shrunk code against the Java
+declarations; the release unit tests don't check the shrunk code.
 
 The maintainer also ran the app on an emulator, with the debug key rather than StrongBox, against
 Bitcoin Core 32.1 on regtest, and a release build has unlocked and signed on a phone with

@@ -22,7 +22,8 @@ The stored wallet is locked to this phone's secure element and its screen lock. 
 good if the screen lock is removed or reset without the old one, if the system is downgraded, after
 a factory reset, or in other ways. Changing your PIN normally or installing a system update should
 keep it. After a loss, Permafrost says "The stored wallet can't be opened any more" and offers
-**Start over**; your paper backup is then the only copy.
+**Start over**; your paper backup is then the only copy. Uninstalling the app or clearing its storage
+erases the wallet too.
 
 Install Permafrost as [BUILD.md](BUILD.md) says.
 
@@ -61,8 +62,9 @@ choose:
 - **A duress password,** if you want one: typed at unlock, it destroys the main and decoy vaults
   and opens its own, which holds a throwaway wallet made at setup. On screen it is an ordinary
   unlock. Your paper backup still restores your wallet. **Never send coins to the throwaway
-  wallet:** nobody has its seed words, and the app can't show them. The duress password has limits
-  ([Security model](SECURITY-MODEL.md#the-duress-password)).
+  wallet:** nobody has its seed words, and the app can't show them. The other vaults are gone only
+  once the home screen shows; the [security model](SECURITY-MODEL.md#the-duress-password) lists what
+  can remain.
 
 The three passwords must differ. Decoy and duress vaults can be made at setup only. Setup asks for
 the screen lock once for each password.
@@ -109,6 +111,9 @@ mainnet seed, delete the testnet wallet first (section 11).
 Write down, next to the words: the network, every account number you use, the master fingerprint,
 and the first receive address of each account you fund. A restore needs the network and the
 accounts; the fingerprint and the addresses confirm it.
+
+Before you fund the wallet, run **Check paper backup** (section 11), reading the words from your
+paper.
 
 ## 6. The passphrase
 
@@ -162,8 +167,8 @@ Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
 2. On the phone, open the wallet, choose **Sign a transaction**, and scan.
 3. Read the review on the phone, not on the computer: every output address, every amount and the
    fee. Your own outputs carry CHANGE or RECEIVE with their index. The size and fee rate shown
-   before signing are estimates. A fee over 10% of what you send, or over 1,000 sat/vB, shows in
-   red, and you can still sign.
+   before signing are estimates. A fee over 10% of what you send (of all the outputs, when nothing
+   leaves the wallet), or over 1,000 sats/vB, shows in red, and you can still sign.
 4. Tap **Sign**. The app checks everything again, signs every input, verifies every signature, and
    shows the signed PSBT as QR codes. A signed PSBT that fits in one frame has no playback controls.
 5. In Sparrow, click **Scan QR** and scan the phone. Then click **Broadcast Transaction**.

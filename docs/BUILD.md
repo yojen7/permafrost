@@ -25,11 +25,13 @@ SHA-256. A mismatch stops the build.
   21.0.13.1+2), the NDK's clang and lld, CMake, Ninja, the build machine's C compiler, apksigner,
   zipalign and the platform's `android.jar`. The release build checks their bytes and stops on a
   mismatch. [The release toolchain](#the-release-toolchain) says how to get them.
+- To install the APK, `adb` from the SDK's platform-tools.
 
 ## Build
 
 The unit tests need only the first three items above: `./gradlew testDebugUnitTest`, which is what
-CI runs.
+CI runs. One more test, `ReleaseDeviceKeyTest`, is about release builds only: they use the StrongBox
+key and nothing else. CI doesn't run it; the maintainer does, before a release.
 
 1. Clone the repository and check out the release tag.
 2. Make your signing key, once. Keep it offline, with a backup.
@@ -39,7 +41,9 @@ CI runs.
      -keyalg RSA -keysize 4096 -validity 10000
    ```
 
-   Lose it, and you can't install updates over your app. Leak it, and someone else can.
+   Leak it, and someone else can install updates over your app. Lose it, and you can't: a build
+   signed with another key installs only once you uninstall the app, which erases the stored wallet.
+   Check your paper backup and your passphrase before you do that.
 3. Tell the build where the key is: copy `keystore.properties.example` to `keystore.properties`
    (git ignores it) and fill it in, with an absolute `storeFile`. Or, with no `keystore.properties`,
    set `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. A missing field stops
@@ -50,11 +54,12 @@ CI runs.
    ./gradlew assembleRelease
    ```
 
-   The release build takes the source commit and its date from Git, and refuses a tree with changes
-   or untracked files. Before it packages, it checks the toolchain, the native library against its
-   pinned hash (with its build ID masked), the native methods, and that the signing key's settings
-   are complete. After signing, it checks that the APK holds
-   the code and library it checked, and deletes the APK if not.
+   The release build takes the source commit and its date from Git. It refuses a tree with changes
+   or untracked files, ignored files among the sources, and a Gradle whose dependency verification
+   isn't strict (the default). Before it packages, it checks the toolchain, the native library
+   against its pinned hash (with its build ID masked), the native methods, and that the signing
+   key's settings are complete. After signing, it checks that the APK holds the code and library it
+   checked, and deletes the APK if not.
 5. The APK is `app/build/outputs/apk/release/Permafrost-<version>-release.apk`: shrunk by R8, 64-bit
    ARM only, English only, with no dependency-info block.
 
@@ -74,16 +79,23 @@ licence doesn't allow sharing an image with the SDK in it.
    podman build --platform linux/amd64 --build-arg ANDROID_SDK_LICENSE=accept -t permafrost-build toolchain/
    ```
 
-2. Keep your `.jks` inside the checkout (git ignores it), and give `storeFile` as the container sees
-   it, under `/repo`.
-3. Build once with the network on, to fetch Gradle and the artifacts; then build again offline. The
-   offline build is the one to keep:
+2. Build once with the network on, to fetch Gradle and the artifacts. Do it in a clone of its own,
+   with a throwaway signing key, so that your own key is never in a build that is online:
 
    ```bash
    podman run --rm -v permafrost-gradle:/root/.gradle -v "$PWD":/repo permafrost-build ./gradlew assembleRelease
+   ```
+
+3. Build offline in a second, fresh clone with your own key. This is the build to keep; it shares
+   only the `permafrost-gradle` volume with the first:
+
+   ```bash
    podman run --rm --network=none -v permafrost-gradle:/root/.gradle -v "$PWD":/repo permafrost-build \
      ./gradlew --offline --no-build-cache assembleRelease
    ```
+
+Each clone has its `.jks` and `keystore.properties` in its root (git ignores both), with `storeFile`
+as the container sees it, under `/repo`.
 
 ## Verify and install
 

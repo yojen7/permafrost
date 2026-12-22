@@ -20,8 +20,8 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
 
 1. Silent-payment fields (BIP-375, BIP-376) in the global map or on any input or output.
 2. The shape of a message-signing request (BIP-322), with its message field or without.
-3. An input that isn't native SegWit (P2WPKH), or whose witness UTXO doesn't say what it spends.
-   This refuses Taproot, multisig and legacy inputs.
+3. An input with no witness UTXO, or whose witness UTXO isn't native SegWit (P2WPKH). This refuses
+   Taproot, multisig and legacy inputs.
 4. An input that lists this seed's fingerprint with the other network's coin type (1' for a mainnet
    wallet, 0' for a testnet wallet). A transaction carries no network tag.
 5. Each input:
@@ -72,15 +72,16 @@ signed.
 
 ## The review
 
-- What is sent, the network fee and the total.
+- What is sent, the network fee and the total. One that can't be given because the amounts add up to
+  more than 21 million BTC shows "Out of range".
 - Every output, with its address when available; the wallet's own carry CHANGE #n or RECEIVE #n.
 - Every input, with non-default sequences and any BIP-68 relative lock; the version when it isn't 2;
   the size, the fee rate, and a locktime that isn't 0. The size and fee rate shown before signing are
   estimates. The locktime is marked "not in force" when every sequence is final.
 - With one input, the grey note under "Network fee" says that the signature covers its amount, and
-  that a PSBT which misstates it makes the signed transaction invalid.
+  that a PSBT which misstates it makes the signed transaction invalid. A refusal has no such note.
 - A fee over 10% of what is sent (or of the outputs' total, when nothing leaves the wallet), or over
-  1,000 sat/vB, is shown in red. Sign stays allowed.
+  1,000 sats/vB, is shown in red. Sign stays allowed.
 - A known but unverified fee is labelled "(unverified)". An unknown fee shows red "Unknown", with
   the reason.
 - A refusal is titled "Permafrost won't sign this". It gives the reason, names the inputs or outputs
