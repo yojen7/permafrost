@@ -229,4 +229,8 @@ exists and where, without the secrets.
   the old wallet only once those transactions have confirmed and every account you used is empty.
 - **The phone is taken while Permafrost is locked.** A thief needs your app password, and your
   screen lock for every guess, and the tenth wrong password erases everything. If both may be known,
-  move the coins to a new seed.
+  move the coins to a new seed. While Permafrost is open it signs without asking for a password, so
+  lock it before you put the phone down.
+- **Permafrost shows setup, and you didn't expect it.** Don't type your seed: another app could have
+  taken its place. Install your own APK again from the computer first. If the phone refuses it, or
+  then shows a second Permafrost, the app you opened isn't yours.

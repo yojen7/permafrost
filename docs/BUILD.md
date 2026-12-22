@@ -111,8 +111,8 @@ sha256sum app/build/outputs/apk/release/Permafrost-*-release.apk
    two hashes must match what `apksigner` and `sha256sum` printed.
 
 Every check above compares your build with files in your checkout, so it is only as good as the
-checkout you started from. That the installed APK is the one you built is all the About screen
-proves.
+checkout you started from. The About screen shows whether you installed the APK you meant to. It
+can't expose a replaced app, which could show any value.
 
 ## Comparing two builds
 
