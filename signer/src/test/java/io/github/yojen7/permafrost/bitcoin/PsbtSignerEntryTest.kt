@@ -149,7 +149,7 @@ class PsbtSignerEntryTest {
             Triple("another transaction", with(input.copy(nonWitnessUtxo = previous.copy(lockTime = previous.lockTime + 1))), otherOutPoint),
             Triple("one past the outputs", spending(previous.txOut.size.toLong()), otherOutPoint),
             Triple("the last index there is", spending(0xffffffffL), otherOutPoint),
-            Triple("another amount", with(input.copy(txOut = input.txOut.copy(amount = input.txOut.amount + Satoshi(1)))), otherOutput),
+            Triple("another amount", with(input.copy(txOut = input.txOut.copy(amount = Satoshi(input.txOut.amount.sat + 1)))), otherOutput),
             Triple("another script", with(input.copy(txOut = input.txOut.copy(publicKeyScript = ByteVector(anotherScript)))), otherOutput),
         )
         for ((label, psbt, failure) in cases) {
