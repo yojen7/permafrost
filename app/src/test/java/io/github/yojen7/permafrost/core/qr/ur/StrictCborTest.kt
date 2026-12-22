@@ -78,8 +78,8 @@ class StrictCborTest {
     fun theWrittenItemsAreTheShortestAndInOneOrder() {
         fun hex(cbor: ByteArray) = TestUtils.bytesToHex(cbor)
         assertEquals("f4f5", hex(Cbor.bool(false) + Cbor.bool(true)))
-        val numbers = listOf(23L, 24L, 255L, 256L, 65_536L, 1L shl 32)
-        assertEquals("17181818ff1901001a000100001b0000000100000000", hex(numbers.map(Cbor::unsigned).reduce(ByteArray::plus)))
+        val numbers = listOf(23L, 24L, 255L, 256L, 65_536L, 0xFFFF_FFFFL, 1L shl 32)
+        assertEquals("17181818ff1901001a000100001affffffff1b0000000100000000", hex(numbers.map(Cbor::unsigned).reduce(ByteArray::plus)))
         assertEquals("80", hex(Cbor.array()))
         assertEquals("820180", hex(Cbor.array(Cbor.unsigned(1), Cbor.array())))
         assertEquals("a201f40341ff", hex(Cbor.map(1L to Cbor.bool(false), 3L to Cbor.byteString(byteArrayOf(-1)))))

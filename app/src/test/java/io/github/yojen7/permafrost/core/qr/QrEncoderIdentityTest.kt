@@ -1,6 +1,8 @@
 package io.github.yojen7.permafrost.core.qr
 
 import io.github.yojen7.permafrost.bitcoin.KatKit
+import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
+import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
@@ -48,5 +50,12 @@ class QrEncoderIdentityTest {
         val golden = Files.readAllLines(QrTestImages.resource("encoder-golden.txt")).filter { it.isNotBlank() && !it.startsWith("#") }
         val lines = payloads().map { (name, content) -> "$name ${QrTestImages.measure(content).joinToString(" ")}" }
         assertEquals(golden.joinToString("\n"), lines.joinToString("\n"))
+    }
+
+    @Test
+    fun aLightCodeOnADarkGroundReads() {
+        val picture = QrTestImages.picture(QrEncoder.encode(DESCRIPTOR_MAINNET))
+        val inverted = ByteArray(picture.bytes.size) { picture.bytes[it].toInt().inv().toByte() }
+        assertEquals(DESCRIPTOR_MAINNET, QrDecoder.decode(inverted, picture.width, picture.height))
     }
 }
