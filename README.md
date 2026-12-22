@@ -21,6 +21,27 @@ the PSBT and transaction code is a pruned copy of ACINQ's bitcoin-kmp. You roll 
 dice, so the phone never generates it, and the stored wallet is locked to the phone's StrongBox
 secure element and screen lock.
 
+## Small enough to check
+
+Every part of a wallet is something you have to trust or check, so Permafrost has few.
+[Dependencies](docs/DEPENDENCIES.md#check-it-yourself) has the commands that repeat the counts.
+
+| | At `v1.0.0-rc3` |
+|---|---|
+| **Libraries in the app** | One, Kotlin's standard library. No AndroidX, Compose or Google Play services; no analytics, ads or crash reporting. |
+| **Permissions** | Three: the camera, the screen-lock prompt, and hiding other apps' overlays. No network permission. |
+| **Running parts** | One activity. No background service, broadcast receiver or content provider. |
+| **Signing** | The checks and the signer are 1,878 lines, in a module of their own that calls no Android API. |
+| **Signatures** | Made by Bitcoin Core's libsecp256k1, unmodified. A test compares every file of it with the original. |
+| **All the source** | 25,628 lines besides libsecp256k1, the QR reader and the Bitcoin code included. |
+| **The APK** | 1.9 MB. |
+| **Downloads** | The build fetches 362 files, and each is pinned by its SHA-256. One wrong byte stops it. |
+| **Tests** | 1,054 unit tests. On an emulator, against a private Bitcoin Core 32.1 network, the app signed 9 transactions exactly as Core signs them, byte for byte, and refused the 8 it should. |
+
+The counts don't show everything. The code was reviewed by AI models, not by human auditors, and
+you still trust the phone, its system and the build tools.
+[Security model](docs/SECURITY-MODEL.md) lists the limits.
+
 ## What the phone needs
 
 - Android 15 (API level 35) or later, on 64-bit ARM.
@@ -58,6 +79,12 @@ To judge it:
 - [Security model](docs/SECURITY-MODEL.md): keys at rest and in memory, sessions, what you trust,
   known limits, how it is tested.
 - [Signing checks](docs/SIGNING-CHECKS.md): everything checked before a signature leaves the phone.
+- [Architecture](docs/ARCHITECTURE.md): a map of the code, its size, and where to start reading.
+- [Dependencies](docs/DEPENDENCIES.md): the one library in the app, the code copied into this
+  repository, what the build downloads, and how to check all three.
+
+To change it:
+- [Development](docs/DEVELOPMENT.md): setting up, the tests, and the rules that keep it small.
 
 ## Screenshots
 
