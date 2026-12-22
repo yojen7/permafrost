@@ -52,7 +52,7 @@ class Vault(
     private val openSlot: (ByteArray, ByteArray, ByteArray) -> ByteArray? = VaultCrypto::open,
     private val random: SecureRandom = SecureRandom(),
     deriveSlotKey: (ByteArray) -> ByteArray = VaultCrypto::slotKey,
-    deriveCheckTag: (ByteArray) -> ByteArray = VaultCrypto::checkTag,
+    private val deriveCheckTag: (ByteArray) -> ByteArray = VaultCrypto::checkTag,
 ) {
     companion object {
         /** PBKDF2-HMAC-SHA256 iterations for a new vault (OWASP's figure). */
@@ -513,24 +513,24 @@ class Vault(
         }
 
         override fun checkPassword(password: CharArray): Boolean {
+            var tag: ByteArray? = null
+            var pre: ByteArray? = null
+            var typed: ByteArray? = null
             try {
                 if (!KeyDerivation.printable(password)) return false
-                val tag = synchronized(fileLock) { if (!open) return false else secret("password tag copy", checkTag.copyOf()) }
-                val pre = try {
+                tag = synchronized(fileLock) { if (!open) return false else secret("password tag copy", checkTag.copyOf()) }
+                pre = try {
                     secret("password pre", pbkdf2(password, salt, iterations))
                 } catch (e: IllegalArgumentException) {
-                    tag.fill(0)
                     return false
                 }
-                password.fill('\u0000')
-                val typed = secret("password check", VaultCrypto.checkTag(pre))
-                pre.fill(0)
-                val same = MessageDigest.isEqual(typed, tag)
-                typed.fill(0)
-                tag.fill(0)
-                return same && open
+                typed = secret("password check", deriveCheckTag(pre))
+                return MessageDigest.isEqual(typed, tag) && open
             } finally {
                 password.fill('\u0000')
+                tag?.fill(0)
+                pre?.fill(0)
+                typed?.fill(0)
             }
         }
 

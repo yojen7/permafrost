@@ -9,6 +9,7 @@ import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
 import io.github.yojen7.permafrost.domain.Wallet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -187,18 +188,38 @@ class VaultPasswordWipeTest {
                 stretched = it
                 VaultCrypto.slotKey(it).also { key -> slot = key }
             }
-            t.deriveCheckTag = { error("test tag failure") }
+            // A change first checks the old password, which takes a tag too
+            var spare = changing
+            t.deriveCheckTag = {
+                check(spare) { "test tag failure" }
+                spare = false
+                VaultCrypto.checkTag(it)
+            }
             if (session == null) {
                 assertEquals(SetupResult.Failed, runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) })
                 assertFalse(t.file.exists())
             } else {
                 assertEquals(ChangeResult.Failed, runBlocking { session.changePassword(MAIN, "test-new-pass-1") })
+                t.deriveCheckTag = VaultCrypto::checkTag
                 assertTrue(session.checkPassword(MAIN))
             }
             assertTrue(stretched.all { it == 0.toByte() })
             assertTrue(slot.all { it == 0.toByte() })
             assertTrue(t.pbkdf2Outputs.all { pre -> pre.all { it == 0.toByte() } })
         }
+    }
+
+    @Test
+    fun `a password check that throws clears every intermediate`() {
+        ready()
+        val session = (unlockWith(pw(MAIN)) as UnlockResult.Opened).session
+        t.secrets.clear()
+        t.deriveCheckTag = { error("test tag failure") }
+        val typed = pw(MAIN)
+        assertThrows(IllegalStateException::class.java) { session.checkPassword(typed) }
+        assertTrue(typed.zeroed())
+        assertEquals(listOf("password tag copy", "password pre"), t.secrets.map { it.first })
+        assertTrue(t.secrets.all { (_, bytes) -> bytes.all { it == 0.toByte() } })
     }
 
     @Test
