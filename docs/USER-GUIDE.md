@@ -202,10 +202,9 @@ released. The usual reasons:
 Your paper backup (the words, and the passphrase if you use one) is the only copy that outlives the
 phone. The app never shows the seed.
 
-To check the paper: open the wallet, choose **Check paper backup**, pick the number of words (12,
-15, 18, 21 or 24), type them and tap **Check**. The app compares them with the stored entropy (the
-bits the words encode), says only whether they match, then wipes them. It doesn't check the
-passphrase.
+To check the paper: open the wallet, choose **Check paper backup**, pick the number of words (12 or
+24), type them and tap **Check**. The app compares them with the stored entropy (the bits the words
+encode), says only whether they match, then wipes them. It doesn't check the passphrase.
 
 Once the wallet holds coins, never check a backup by deleting the wallet and importing it again. If
 the paper is wrong, that deletes the only correct copy.

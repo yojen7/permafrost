@@ -12,7 +12,6 @@ import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
 import io.github.yojen7.permafrost.domain.Wallet
-import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.feature.wallet.create.SeedEntry
 import io.github.yojen7.permafrost.feature.wallet.create.SeedWords
@@ -83,10 +82,9 @@ class PaperBackupScreen(
             onBack = this@PaperBackupScreen.onBack
         }
 
-        val counts = Bip39Seed.WORD_COUNTS.sorted()
         page.findViewById<SegmentedControl>(R.id.backup_check_word_count).apply {
-            setOptions(counts.map(Int::toString))
-            onSelect = { model.seed.expected = counts[it] }
+            setOptions(listOf(context.getString(R.string.import_12_words), context.getString(R.string.import_24_words)))
+            onSelect = { model.seed.expected = if (it == 0) 12 else 24 }
         }
         val check = page.findViewById<Button>(R.id.backup_check_button)
         val entry = SeedEntry(page, model.seed, dialogs, check)
