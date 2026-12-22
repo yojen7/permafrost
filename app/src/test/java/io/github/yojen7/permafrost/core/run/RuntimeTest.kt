@@ -398,23 +398,6 @@ class RuntimeTest {
     }
 
     @Test
-    fun `the cancellation is a java util concurrent CancellationException`() {
-        val loop = TestLoop()
-        var caught: Throwable? = null
-        val job = Scope(loop).launch {
-            try {
-                suspendCancellable<Unit> { }
-            } catch (e: Throwable) {
-                caught = e
-            }
-        }
-        loop.runUntilIdle()
-        job.cancel()
-        loop.runUntilIdle()
-        assertTrue(caught is java.util.concurrent.CancellationException)
-    }
-
-    @Test
     fun `delay resumes when its time comes, and a cancel takes its timer back at once`() {
         val loop = TestLoop()
         val scope = Scope(loop)

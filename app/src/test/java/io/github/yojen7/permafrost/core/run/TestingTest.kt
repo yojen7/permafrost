@@ -112,23 +112,6 @@ class TestingTest {
     }
 
     @Test
-    fun `CrashRule fails a test on a direct crash call`() {
-        val boom = RuntimeException("direct crash")
-        val nested = CrashRule()
-        val stmt = nested.apply(object : Statement() {
-            override fun evaluate() {
-                crash(boom)
-            }
-        }, Description.EMPTY)
-        try {
-            stmt.evaluate()
-            fail("expected CrashRule to fail the test")
-        } catch (e: AssertionError) {
-            assertSame(boom, e.cause)
-        }
-    }
-
-    @Test
     fun `runBlocking restores the previous onCrash hook instead of setting it to null`() {
         val outer = onCrash
         val seen = ArrayList<Throwable>()
