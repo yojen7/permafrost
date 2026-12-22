@@ -115,7 +115,7 @@ class MessageSigningShapeTest {
         // bitcoin-kmp would sign it, and the signature is a BIP-322 signature for the message
         val signed = librarySigns(request)
         assertNotNull("premise: bitcoin-kmp signs it", signed)
-        assertEquals(Either.Right(address), Bitcoin.addressFromPublicKeyScript(chain, toSpend().txOut[0].publicKeyScript.toByteArray()))
+        assertEquals(Either.Right(address), Bitcoin.addressFromPublicKeyScript(chain, Script.parse(toSpend().txOut[0].publicKeyScript)))
         assertTrue(Bip322Fixture.verifies(signed!!, toSpend()))
 
         assertTrue(MessageSigningShape.matches(request))

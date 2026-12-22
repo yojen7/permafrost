@@ -113,19 +113,13 @@ class NonStandardOutputScriptTest {
 
     @Test
     fun standardScriptsAreShownWithTheirAddress() {
-        for ((path, template) in listOf(
-            "m/84'/0'/0'" to Template.P2WPKH,
-            "m/44'/0'/0'" to Template.P2PKH,
-            "m/49'/0'/0'" to Template.P2SH_P2WPKH,
+        // The seed's first change address of each type; BIP-84 publishes the P2WPKH one
+        for ((path, template, address) in listOf(
+            Triple("m/84'/0'/0'", Template.P2WPKH, "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el"),
+            Triple("m/44'/0'/0'", Template.P2PKH, "1J3J6EvPrv8q6AC3VCjWV45Uf3nssNMRtH"),
+            Triple("m/49'/0'/0'", Template.P2SH_P2WPKH, "34K56kSjgUCUSD8GTtuF7c9Zzwokbs6uZ7"),
         )) {
-            val key = key(path, 1, 0)
-            val expected = when (template) {
-                Template.P2PKH -> key.p2pkhAddress(mainnet)
-                Template.P2SH_P2WPKH -> key.p2shOfP2wpkhAddress(mainnet)
-                // The wallet's first change address, as the app shows it (BitcoinService.generateAddress)
-                Template.P2WPKH -> Bitcoin.computeP2WpkhAddress(accountKey(path).derivePublicKey(1L).derivePublicKey(0L).publicKey, mainnet)
-            }
-            assertEquals(path, expected, shown(walletScript(path, template)))
+            assertEquals(path, address, shown(walletScript(path, template)))
         }
         // A Taproot output, which a transaction may pay: BIP-86's address for it
         assertEquals("bc1p3qkhfews2uk44qtvauqyr2ttdsw7svhkl9nkm9s9c3x4ax5h60wqwruhk7", shown(bip86Script))

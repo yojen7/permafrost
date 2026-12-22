@@ -4,7 +4,7 @@
 
 package io.github.yojen7.permafrost.btc
 
-import io.github.yojen7.permafrost.btc.Bitcoin.computeBIP84Address
+import io.github.yojen7.permafrost.btc.Bitcoin.computeP2WpkhAddress
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
@@ -31,7 +31,7 @@ class BIP84TestsCommon {
             key.publicKey,
             PublicKey.fromHex("0330d54fd0dd420a6e5f8d3624f5f3482cae350f79d5f0753bf5beef9c2d91af3c")
         )
-        assertEquals(computeBIP84Address(key.publicKey, Block.LivenetGenesisBlock.hash), "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu")
+        assertEquals(computeP2WpkhAddress(key.publicKey, Block.LivenetGenesisBlock.hash), "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu")
 
         val key1 = accountKey.derivePrivateKey(listOf(0L, 1L))
         assertEquals(key1.secretkeybytes, master.derivePrivateKey(KeyPath("m/84'/0'/0'/0/1")).secretkeybytes)
@@ -40,7 +40,7 @@ class BIP84TestsCommon {
             key1.publicKey,
             PublicKey.fromHex("03e775fd51f0dfb8cd865d9ff1cca2a158cf651fe997fdc9fee9c1d3b5e995ea77")
         )
-        assertEquals(computeBIP84Address(key1.publicKey, Block.LivenetGenesisBlock.hash), "bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g")
+        assertEquals(computeP2WpkhAddress(key1.publicKey, Block.LivenetGenesisBlock.hash), "bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g")
 
         val key2 = accountKey.derivePrivateKey(listOf(1L, 0L))
         assertEquals(key2.secretkeybytes, master.derivePrivateKey(KeyPath("m/84'/0'/0'/1/0")).secretkeybytes)
@@ -49,6 +49,6 @@ class BIP84TestsCommon {
             key2.publicKey,
             PublicKey.fromHex("03025324888e429ab8e3dbaf1f7802648b9cd01e9b418485c5fa4c1b9b5700e1a6")
         )
-        assertEquals(computeBIP84Address(key2.publicKey, Block.LivenetGenesisBlock.hash), "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el")
+        assertEquals(computeP2WpkhAddress(key2.publicKey, Block.LivenetGenesisBlock.hash), "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el")
     }
 }

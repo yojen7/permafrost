@@ -54,11 +54,9 @@ class NonMinimalPushTestsCommon {
     @Test
     fun `minimal templates are still recognized`() {
         chains.forEach { chain ->
-            assertEquals(pub.p2pkhAddress(chain), Bitcoin.addressFromPublicKeyScript(chain, p2pkh).right)
-            assertEquals(Bitcoin.computeP2WpkhAddress(pub, chain), Bitcoin.addressFromPublicKeyScript(chain, p2wpkh).right)
-            assertTrue(Bitcoin.addressFromPublicKeyScript(chain, p2sh).isRight)
-            assertTrue(Bitcoin.addressFromPublicKeyScript(chain, p2wsh).isRight)
-            assertTrue(Bitcoin.addressFromPublicKeyScript(chain, p2tr).isRight)
+            listOf(p2pkh, p2sh, p2wpkh, p2wsh, p2tr).forEach {
+                assertTrue(Bitcoin.addressFromPublicKeyScript(chain, Script.parse(it)).isRight, Hex.encode(it))
+            }
         }
         assertTrue(Script.isPay2pkh(Script.parse(p2pkh)))
         assertTrue(Script.isPay2sh(Script.parse(p2sh)))
@@ -94,7 +92,6 @@ class NonMinimalPushTestsCommon {
     fun `no address for non-minimal templates`() {
         chains.forEach { chain ->
             allNonMinimal.forEach {
-                assertEquals(Either.Left(BitcoinError.InvalidScript), Bitcoin.addressFromPublicKeyScript(chain, it), Hex.encode(it))
                 assertEquals(Either.Left(BitcoinError.InvalidScript), Bitcoin.addressFromPublicKeyScript(chain, Script.parse(it)), Hex.encode(it))
             }
         }

@@ -5,6 +5,7 @@
 package io.github.yojen7.permafrost.btc
 
 import io.github.yojen7.permafrost.secp256k1.Hex
+import io.github.yojen7.permafrost.signer.internal.OutputScripts
 import io.github.yojen7.permafrost.vendortest.kotlintest.*
 
 class ScriptTestsCommon {
@@ -109,7 +110,7 @@ class ScriptTestsCommon {
         listOf("bb", "fe", "1400", "4c", "4d01", "6a04deadbeef", "").forEach {
             val script = Hex.decode(it)
             assertFalse(Script.isNativeWitnessScript(script.byteVector()), it)
-            assertTrue(Bitcoin.addressFromPublicKeyScript (Block.LivenetGenesisBlock.hash, script).isLeft, it)
+            assertNull(OutputScripts.nominalAddressOf(script.byteVector(), Block.LivenetGenesisBlock.hash), it)
         }
     }
 }

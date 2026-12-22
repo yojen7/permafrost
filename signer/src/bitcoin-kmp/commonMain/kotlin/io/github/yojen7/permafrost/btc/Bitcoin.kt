@@ -55,10 +55,6 @@ public object Bitcoin {
     public fun computeP2WpkhAddress(pub: PublicKey, chainHash: BlockHash): String = pub.p2wpkhAddress(chainHash)
 
     @JvmStatic
-    public fun computeBIP84Address(pub: PublicKey, chainHash: BlockHash): String = computeP2WpkhAddress(pub, chainHash)
-
-
-    @JvmStatic
     public fun addressFromPublicKeyScript(chainHash: BlockHash, pubkeyScript: List<ScriptElt>): Either<BitcoinError, String> {
         try {
             return when {
@@ -114,13 +110,6 @@ public object Bitcoin {
         } catch (e: Exception) {
             return Either.Left(BitcoinError.GenericError("", e))
         }
-    }
-
-    @JvmStatic
-    public fun addressFromPublicKeyScript(chainHash: BlockHash, pubkeyScript: ByteArray): Either<BitcoinError, String> = try {
-        addressFromPublicKeyScript(chainHash, Script.parse(pubkeyScript))
-    } catch (_: Exception) {
-        Either.Left(BitcoinError.InvalidScript)
     }
 
     @JvmStatic

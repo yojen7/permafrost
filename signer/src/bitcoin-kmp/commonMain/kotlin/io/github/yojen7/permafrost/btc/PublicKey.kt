@@ -34,22 +34,6 @@ public data class PublicKey(@JvmField val value: ByteVector) {
     public fun hash160(): ByteArray = Crypto.hash160(value.toByteArray())
 
 
-    public fun p2pkhAddress(chainHash: BlockHash): String = when (chainHash) {
-        Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash, Block.SignetGenesisBlock.hash -> Base58Check.encode(Base58.Prefix.PubkeyAddressTestnet, hash160())
-        Block.LivenetGenesisBlock.hash -> Base58Check.encode(Base58.Prefix.PubkeyAddress, hash160())
-        else -> error("invalid chain hash $chainHash")
-    }
-
-    public fun p2shOfP2wpkhAddress(chainHash: BlockHash): String {
-        val script = Script.pay2wpkh(this)
-        val hash = Crypto.hash160(Script.write(script))
-        return when (chainHash) {
-            Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash, Block.SignetGenesisBlock.hash -> Base58Check.encode(Base58.Prefix.ScriptAddressTestnet, hash)
-            Block.LivenetGenesisBlock.hash -> Base58Check.encode(Base58.Prefix.ScriptAddress, hash)
-            else -> error("invalid chain hash $chainHash")
-        }
-    }
-
     public fun p2wpkhAddress(chainHash: BlockHash): String {
         return Bech32.encodeWitnessAddress(Bech32.hrp(chainHash), 0, hash160())
     }

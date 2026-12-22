@@ -33,9 +33,7 @@ class BitcoinTestsCommon {
         fun address(script: List<ScriptElt>, chainHash: BlockHash) = addressFromPublicKeyScript(chainHash, script)
 
         listOf(Block.LivenetGenesisBlock.hash, Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash, Block.SignetGenesisBlock.hash).forEach {
-            assertEquals(address(Script.pay2pkh(pub), it).right, pub.p2pkhAddress(it))
             assertEquals(address(Script.pay2wpkh(pub), it).right, computeP2WpkhAddress(pub, it))
-            assertEquals(address(Script.pay2sh(Script.pay2wpkh(pub)), it).right, pub.p2shOfP2wpkhAddress(it))
             // all these chain hashes are invalid
             assertTrue(address(Script.pay2pkh(pub), BlockHash(it.value.reversed())).isLeft)
             assertTrue(address(Script.pay2wpkh(pub), BlockHash(it.value.reversed())).isLeft)
@@ -55,7 +53,7 @@ class BitcoinTestsCommon {
             Triple("76a914536ffa992491508dca0354e52f32a3a7a679a53a88ac", Block.LivenetGenesisBlock.hash, "18cBEMRxXHqzWWCxZNtU91F5sbUNKhL5PX"),
             Triple("a91481b9ac6a59b53927da7277b5ad5460d781b365d987", Block.LivenetGenesisBlock.hash, "3DWwX7NYjnav66qygrm4mBCpiByjammaWy"),
         ).forEach {
-            assertEquals(addressFromPublicKeyScript(it.second, Hex.decode(it.first)).right, it.third)
+            assertEquals(address(Script.parse(it.first), it.second).right, it.third)
         }
     }
 
@@ -167,6 +165,5 @@ class BitcoinTestsCommon {
         listOf("not an address", "\u0100").forEach { address ->
             assertEquals(BitcoinError.InvalidAddress, addressToPublicKeyScript(Block.LivenetGenesisBlock.hash, address).left)
         }
-        assertEquals(BitcoinError.InvalidScript, addressFromPublicKeyScript(Block.LivenetGenesisBlock.hash, byteArrayOf(0x4c)).left)
     }
 }

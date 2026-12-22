@@ -1,7 +1,7 @@
 // Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 package io.github.yojen7.permafrost.btc
 
-import io.github.yojen7.permafrost.btc.Bitcoin.computeBIP84Address
+import io.github.yojen7.permafrost.btc.Bitcoin.computeP2WpkhAddress
 import io.github.yojen7.permafrost.vendortest.kotlintest.Test
 import io.github.yojen7.permafrost.vendortest.kotlintest.assertEquals
 
@@ -37,7 +37,7 @@ class DeriveWalletKeysTestsCommon {
                 DeterministicWallet.zpub -> Block.LivenetGenesisBlock.hash
                 else -> error("invalid prefix $prefix")
             }
-            return (0L..4L).map { computeBIP84Address(account.derivePublicKey(listOf(0L, it)).publicKey, chain) }
+            return (0L..4L).map { computeP2WpkhAddress(account.derivePublicKey(listOf(0L, it)).publicKey, chain) }
         }
     }
 }
