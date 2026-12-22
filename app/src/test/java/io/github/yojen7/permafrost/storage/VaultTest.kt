@@ -742,7 +742,9 @@ class VaultTest {
         // A link to itself: every lookup of the file fails, so it is neither seen nor known absent
         Files.createSymbolicLink(t.file.toPath(), t.file.toPath())
         assertFalse(t.store.exists())
-        repeat(2) { assertEquals(Status.Unsupported(UnsupportedReason.VAULT_UNCHECKED), runBlocking { t.vault.recover() }) }
+        val unchecked = Status.Unsupported(UnsupportedReason.VAULT_UNCHECKED)
+        repeat(2) { assertEquals(unchecked, runBlocking { t.vault.recover() }) }
+        assertEquals("no setup over it", unchecked, t.vault.status())
         assertEquals(DeviceKey.State.PRESENT, t.key.state())
         assertEquals(0, t.appWipes)
 
