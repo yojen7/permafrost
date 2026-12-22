@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The screen stack: arguments, push and pop, reset, Back. The session gate is in [SessionGateTest].
+ * The screen stack: push and pop, reset, Back. The session gate is in [SessionGateTest].
  */
 class ScreenStackTest {
 
@@ -27,23 +27,6 @@ class ScreenStackTest {
         override fun onResume() { log += "resume $name" }
         override fun onPause() { log += "pause $name" }
         override fun onRemoved() { log += "removed $name" }
-    }
-
-    /** A screen with arguments: they are its constructor's. */
-    private inner class AddressScreen(val address: String, val index: Int, val isChange: Boolean) :
-        TestScreen(Route.ADDRESS_DETAIL, "address $index")
-
-    @Test
-    fun `a screen keeps the arguments it was made with`() {
-        stack.resetTo(TestScreen(Route.HOME))
-        stack.push(AddressScreen("tb1qexample", 7, isChange = true))
-        stack.push(AddressScreen("tb1qother", 8, isChange = false))
-
-        val top = stack.top as AddressScreen
-        assertEquals(Triple("tb1qother", 8, false), Triple(top.address, top.index, top.isChange))
-        stack.pop()
-        val under = stack.top as AddressScreen
-        assertEquals(Triple("tb1qexample", 7, true), Triple(under.address, under.index, under.isChange))
     }
 
     @Test

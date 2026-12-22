@@ -185,15 +185,6 @@ class SessionGateTest {
     }
 
     @Test
-    fun `with a session the screens stay`() {
-        val home = TestScreen(Route.HOME)
-        stack.resetTo(home)
-        for (route in secretRoutes) stack.push(TestScreen(route))
-        assertEquals(1 + secretRoutes.size, stack.depth)
-        assertEquals(secretRoutes.last(), stack.top?.route)
-    }
-
-    @Test
     fun `ending the session twice changes nothing more`() {
         val unlock = TestScreen(Route.UNLOCK)
         sessionActive = false

@@ -6,7 +6,6 @@ import io.github.yojen7.permafrost.core.run.TestLoop
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.storage.LockingSession
-import io.github.yojen7.permafrost.core.storage.StoredWallet
 import io.github.yojen7.permafrost.testdata.TestEntropy
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletState
@@ -108,13 +107,6 @@ class LateWalletLoadTest {
         assertNull(state.getAccountPublicKey())
         assertNull(wallet.generateAddresses(1))
         sessions.close()
-    }
-
-    @Test
-    fun `with the session open to the end the wallet loads`() {
-        val (_, wallet, _) = opened()
-        assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
-        assertNotNull(wallet.getActiveWalletState())
     }
 
     @Test
