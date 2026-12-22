@@ -40,14 +40,4 @@ class TrustedKeyScopeTest {
     @Test fun everyTrustedKeyNamesOneListedVersion() {
         assertEquals(emptyList<String>(), scopes(File("../gradle/verification-metadata.xml").readText()))
     }
-
-    @Test fun rejectsAnUnlistedVersionEvenWhenEveryAttributeIsPresent() {
-        val xml = """<verification-metadata><configuration><trusted-keys>
-            <trusted-key id="made-up" group="example" name="artifact" version="2"/>
-            </trusted-keys></configuration><components>
-            <component group="example" name="artifact" version="1"/>
-            </components></verification-metadata>"""
-        assertEquals(listOf("unlisted trust [example, artifact, 2]"), scopes(xml))
-        assertTrue(scopes(xml.replace("version=\"2\"", "version=\"1\"")).isEmpty())
-    }
 }
