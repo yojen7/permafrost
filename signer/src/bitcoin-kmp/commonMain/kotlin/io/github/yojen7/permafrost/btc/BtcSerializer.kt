@@ -166,23 +166,10 @@ public abstract class BtcSerializer<T> {
             writeBytes(input, out)
         }
 
-        public fun <T> readCollection(
-            input: Input,
-            reader: BtcSerializer<T>,
-            maxElement: Int?,
-            protocolVersion: Long
-        ): List<T> = readCollection(input, reader::read, maxElement, protocolVersion)
-
-        public fun <T> readCollection(
-            input: Input,
-            reader: (Input, Long) -> T,
-            maxElement: Int?,
-            protocolVersion: Long
-        ): List<T> {
+        public fun <T> readCollection(input: Input, reader: (Input, Long) -> T, protocolVersion: Long): List<T> {
             val rawCount = varint(input)
             require(rawCount <= Int.MAX_VALUE.toULong()) { "collection count $rawCount exceeds maximum" }
             val count = rawCount.toInt()
-            if (maxElement != null) require(count <= maxElement) { "invalid length" }
             val items = mutableListOf<T>()
             for (i in 1..count) {
                 items += reader(input, protocolVersion)
@@ -191,7 +178,7 @@ public abstract class BtcSerializer<T> {
         }
 
         public fun <T> readCollection(input: Input, reader: BtcSerializer<T>, protocolVersion: Long): List<T> =
-            readCollection(input, reader, null, protocolVersion)
+            readCollection(input, reader::read, protocolVersion)
 
         public fun <T> writeCollection(
             seq: List<T>,

@@ -145,10 +145,10 @@ class BtcSerializerTestsCommon {
     @Test
     fun `reject oversized collection counts`() {
         assertFailsWith<IllegalArgumentException> {
-            BtcSerializer.readCollection(ByteArrayInput(Hex.decode("ff0100000001000000")), TxOut, 10, Protocol.PROTOCOL_VERSION)
+            BtcSerializer.readCollection(ByteArrayInput(Hex.decode("ff0100000001000000")), TxOut, Protocol.PROTOCOL_VERSION)
         }
         assertFailsWith<IllegalArgumentException> {
-            BtcSerializer.readCollection(ByteArrayInput(Hex.decode("fe00000080")), TxOut, 10, Protocol.PROTOCOL_VERSION)
+            BtcSerializer.readCollection(ByteArrayInput(Hex.decode("fe00000080")), TxOut, Protocol.PROTOCOL_VERSION)
         }
     }
 

@@ -122,11 +122,7 @@ class SigningCorpusTest {
                     }
 
                     val cryptoCompact = Crypto.sign(parts.digest, privKey).toByteArray()
-                    val txCompact = unsigned.global.tx.signInputCompact(
-                        i, Script.pay2pkh(pubKey), SigHash.SIGHASH_ALL, witnessIn.amount, privKey,
-                    ).toByteArray()
                     assertArrayEquals("${case.id}#$i traced low-R vs Crypto.sign", tracedCompact, cryptoCompact)
-                    assertArrayEquals("${case.id}#$i Crypto.sign vs signInputCompact", cryptoCompact, txCompact)
                     assertTrue("${case.id}#$i low-R MSB clear", cryptoCompact[0].toInt() and 0x80 == 0)
                     assertTrue("${case.id}#$i verify", Secp256k1.verify(cryptoCompact, parts.digest, pubKey.value.toByteArray()))
 

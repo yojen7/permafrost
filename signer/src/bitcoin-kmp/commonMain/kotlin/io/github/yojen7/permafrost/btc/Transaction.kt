@@ -86,7 +86,6 @@ public data class ScriptWitness(@JvmField val stack: List<ByteVector>) {
                 readCollection(
                     input,
                     { i, _ -> script(i).byteVector() },
-                    null,
                     protocolVersion
                 )
             )
@@ -251,16 +250,6 @@ public data class Transaction(
 
     public fun hashForSigning(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi): ByteArray =
         hashForSigning(inputIndex, Script.write(previousOutputScript), sighashType, amount)
-
-    /** Returns the ECDSA signature in compact 64-byte format. */
-    internal fun signInputCompact(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 {
-        val hash = hashForSigning(inputIndex, previousOutputScript, sighashType, amount)
-        val sig = Crypto.sign(hash, privateKey)
-        return sig
-    }
-
-    internal fun signInputCompact(inputIndex: Int, previousOutputScript: List<ScriptElt>, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteVector64 =
-        signInputCompact(inputIndex, Script.write(previousOutputScript), sighashType, amount, privateKey)
 
     /** Returns the DER-encoded ECDSA signature followed by the sighash byte. */
     internal fun signInput(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi, privateKey: PrivateKey): ByteArray =

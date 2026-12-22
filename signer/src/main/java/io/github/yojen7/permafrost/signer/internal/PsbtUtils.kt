@@ -18,10 +18,8 @@ internal object PsbtUtils {
             is Either.Left -> if (result.value !is ParseFailure.InvalidExtendedPublicKey) return null
         }
         val strippedBytes = stripGlobalXpubs(psbtBytes) ?: return null
-        return read(strippedBytes)
+        return (Psbt.read(strippedBytes) as? Either.Right)?.value
     }
-
-    private fun read(bytes: ByteArray): Psbt? = (Psbt.read(bytes) as? Either.Right)?.value
 
     /**
      * The `PSBT_GLOBAL_VERSION` when it is why bitcoin-kmp won't read [psbtBytes]: any but 0, such as
@@ -30,32 +28,17 @@ internal object PsbtUtils {
     fun unreadVersion(psbtBytes: ByteArray): Long? =
         ((Psbt.read(psbtBytes) as? Either.Left)?.value as? ParseFailure.UnsupportedPsbtVersion)?.version
 
-    fun getInputScriptPubKey(input: Input): ByteVector? {
-        return when (input) {
-            is Input.WitnessInput.PartiallySignedWitnessInput -> input.txOut.publicKeyScript
-            is Input.WitnessInput.FinalizedWitnessInput -> input.txOut.publicKeyScript
-            is Input.NonWitnessInput.PartiallySignedNonWitnessInput -> {
-                input.inputTx.txOut.getOrNull(input.outputIndex)?.publicKeyScript
-            }
-            is Input.NonWitnessInput.FinalizedNonWitnessInput -> {
-                input.inputTx.txOut.getOrNull(input.outputIndex)?.publicKeyScript
-            }
-            is Input.PartiallySignedInputWithoutUtxo -> null
-            is Input.FinalizedInputWithoutUtxo -> null
-        }
+    fun getInputScriptPubKey(input: Input): ByteVector? = when (input) {
+        is Input.WitnessInput -> input.txOut.publicKeyScript
+        is Input.NonWitnessInput -> input.inputTx.txOut.getOrNull(input.outputIndex)?.publicKeyScript
+        else -> null
     }
 
     /** In sats; 0 when the input declares no amount. */
-    fun getInputValue(input: Input?): Long {
-        return when (input) {
-            is Input.WitnessInput.PartiallySignedWitnessInput -> input.amount.toLong()
-            is Input.WitnessInput.FinalizedWitnessInput -> input.amount.toLong()
-            is Input.NonWitnessInput.PartiallySignedNonWitnessInput -> input.amount.toLong()
-            is Input.NonWitnessInput.FinalizedNonWitnessInput -> input.amount.toLong()
-            is Input.PartiallySignedInputWithoutUtxo -> 0L
-            is Input.FinalizedInputWithoutUtxo -> 0L
-            null -> 0L
-        }
+    fun getInputValue(input: Input?): Long = when (input) {
+        is Input.WitnessInput -> input.amount.toLong()
+        is Input.NonWitnessInput -> input.amount.toLong()
+        else -> 0L
     }
 
     fun extractAddressFromOutput(txOut: TxOut, chainHash: BlockHash): String =
