@@ -354,7 +354,7 @@ public data class KeyPath(@JvmField val path: List<Long>) {
 
     override fun toString(): String = asString('\'')
 
-    public fun asString(hardenedSuffix: Char): String = path.map { childNumberToString(it, hardenedSuffix) }.fold("m") { a, b -> "$a/$b" }
+    public fun asString(hardenedSuffix: Char): String = (listOf("m") + path.map { childNumberToString(it, hardenedSuffix) }).joinToString("/")
 
     public companion object {
         public val empty: KeyPath = KeyPath(listOf())
