@@ -150,7 +150,7 @@ class SegmentedControl @JvmOverloads constructor(context: Context, attrs: Attrib
 
     fun setOptions(labels: List<CharSequence>) {
         removeAllViews()
-        val height = resources.getDimensionPixelSize(R.dimen.segment_height)
+        val height = resources.getDimensionPixelSize(R.dimen.touch_min)
         labels.forEachIndexed { index, label ->
             val segment = TextView(context).apply {
                 text = label

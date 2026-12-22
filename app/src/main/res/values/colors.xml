@@ -2,21 +2,21 @@
 <!-- Every colour of the app: one fixed dark theme on pure black. Change the palette here only. -->
 <resources>
     <color name="bg">#FF000000</color>
-    <color name="surface">#FF121212</color>
-    <color name="surface_high">#FF1C1C1C</color>
-    <color name="surface_pressed">#FF262626</color>
-    <color name="text_primary">#FFEDEDED</color>
-    <color name="text_secondary">#FFA3A3A3</color>
-    <color name="text_disabled">#FF5E5E5E</color>
-    <color name="accent">#FF5B9BFF</color>
-    <color name="accent_pressed">#FF4A8AF4</color>
-    <color name="accent_surface">#FF0F1A2E</color>
+    <color name="surface">#FF11161C</color>
+    <color name="surface_high">#FF1C242E</color>
+    <color name="surface_pressed">#FF283341</color>
+    <color name="text_primary">#FFF3F6FA</color>
+    <color name="text_secondary">#FFBBC8D6</color>
+    <color name="text_disabled">#FFA2B0C0</color>
+    <color name="accent">#FF92CAFF</color>
+    <color name="accent_pressed">#FF70B2ED</color>
+    <color name="accent_surface">#FF142A40</color>
     <color name="on_accent">#FF000000</color>
-    <color name="danger">#FFFF6B6B</color>
-    <color name="danger_surface">#FF2A1414</color>
+    <color name="danger">#FFFF959B</color>
+    <color name="danger_surface">#FF34191F</color>
     <color name="on_danger">#FF000000</color>
-    <color name="divider">#FF262626</color>
-    <color name="outline">#FF737373</color>
+    <color name="divider">#FF415060</color>
+    <color name="outline">#FF91A3B8</color>
     <color name="qr_light">#FFFFFFFF</color>
     <color name="qr_dark">#FF000000</color>
 </resources>

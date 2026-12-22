@@ -18,7 +18,6 @@
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:textColorHint">@color/text_secondary</item>
         <item name="android:textColorLink">@color/accent</item>
-        <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:enforceNavigationBarContrast">false</item>
@@ -61,8 +60,9 @@
     <style name="TextAppearance.Permafrost.Title" parent="TextAppearance.Permafrost.Display">
         <item name="android:textSize">@dimen/text_title</item>
     </style>
-    <style name="TextAppearance.Permafrost.Heading" parent="TextAppearance.Permafrost.Display">
+    <style name="TextAppearance.Permafrost.Heading" parent="TextAppearance.Permafrost.Body">
         <item name="android:textSize">@dimen/text_heading</item>
+        <item name="android:textStyle">bold</item>
     </style>
     <style name="TextAppearance.Permafrost.Body" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/text_body</item>
@@ -77,11 +77,10 @@
         <item name="android:textColor">@color/text_secondary</item>
     </style>
     <style name="TextAppearance.Permafrost.Caption" parent="TextAppearance.Permafrost.Small">
-        <item name="android:textSize">@dimen/text_caption</item>
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
     <style name="TextAppearance.Permafrost.Mono" parent="TextAppearance.Permafrost.Body">
-        <item name="android:textSize">@dimen/text_small</item>
+        <item name="android:textSize">@dimen/text_mono</item>
         <item name="android:fontFamily">monospace</item>
     </style>
     <style name="TextAppearance.Permafrost.MonoStrong" parent="TextAppearance.Permafrost.Body">
@@ -89,7 +88,7 @@
         <item name="android:textFontWeight">500</item>
     </style>
     <style name="TextAppearance.Permafrost.Key" parent="TextAppearance.Permafrost.Body">
-        <item name="android:textSize">@dimen/text_key</item>
+        <item name="android:textSize">@dimen/text_heading</item>
     </style>
     <style name="TextAppearance.Permafrost.Error" parent="TextAppearance.Permafrost.Body">
         <item name="android:textColor">@color/danger</item>
@@ -135,15 +134,16 @@
     </style>
 
     <style name="Widget.Permafrost.Switch" parent="@android:style/Widget.Material.CompoundButton.Switch">
-        <item name="android:thumbTint">@color/text_primary</item>
-        <item name="android:trackTint">@color/switch_track</item>
+        <item name="android:thumbTint">@color/switch_tint</item>
+        <item name="android:trackTint">@color/switch_tint</item>
     </style>
 
     <!-- A row of a card: pressed state from the framework ripple -->
     <style name="Widget.Permafrost.Row" parent="">
         <item name="android:background">@drawable/bg_row</item>
         <item name="android:minHeight">@dimen/row_min_height</item>
-        <item name="android:padding">@dimen/space_4</item>
+        <item name="android:paddingHorizontal">@dimen/space_4</item>
+        <item name="android:paddingVertical">@dimen/space_3</item>
     </style>
 
     <!-- A neutral status badge ("Change", "Receive"): never blue, which means "press" or "selected" -->

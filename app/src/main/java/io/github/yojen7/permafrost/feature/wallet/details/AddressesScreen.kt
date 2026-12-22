@@ -72,8 +72,12 @@ class AddressesScreen(
 
     private fun row(context: Context) = LinearLayout(context, null, 0, R.style.Widget_Permafrost_Row).apply {
         gravity = Gravity.CENTER_VERTICAL
-        val index = text(context, R.style.TextAppearance_Permafrost_Caption)
-        addView(index, LinearLayout.LayoutParams(resources.getDimensionPixelSize(R.dimen.touch_min), LinearLayout.LayoutParams.WRAP_CONTENT))
+        // Wider than its column when a large font and "#1,999" need it, never on two lines
+        val index = text(context, R.style.TextAppearance_Permafrost_Caption).apply {
+            minWidth = resources.getDimensionPixelSize(R.dimen.touch_min)
+            setPadding(0, 0, resources.getDimensionPixelSize(R.dimen.space_1), 0)
+        }
+        addView(index)
         addView(text(context, R.style.TextAppearance_Permafrost_Mono), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     }
 
