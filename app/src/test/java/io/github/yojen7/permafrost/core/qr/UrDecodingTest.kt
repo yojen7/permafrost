@@ -102,6 +102,14 @@ class UrDecodingTest {
         }
     }
 
+    /** Longer PSBTs' frames are in encoder-golden.txt and qr-corpus.tsv. */
+    @Test
+    fun aPsbtThatFitsOneFrameIsTheSameSinglePartUrAtEveryDensity() {
+        val small = byteArrayOf(0x70, 0x73, 0x62, 0x74, 0xff.toByte()) + ByteArray(40) { it.toByte() }
+        val ur = "UR:CRYPTO-PSBT/HDDPJOJKIDJYZMAEADAOAXAAAHAMATAYASBKBDBNBTBABSBEBYBGBWBBBZCMCHCSCFCYCWCECACKCTCXCLCPCNDKDADSDIASHTWTLU"
+        for (density in QRDensity.entries) assertEquals(listOf(ur), PSBTQREncoder.urFrames(small, density))
+    }
+
     // ==================== Refused, and the scan goes on ====================
 
     @Test
