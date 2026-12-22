@@ -88,7 +88,7 @@ class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = nu
     }
 
     /**
-     * Adds a row: [title] and [value] at the end. With [onClick] the row can be pressed and shows a
+     * Adds a row: [title], with [value] under it. With [onClick] the row can be pressed and shows a
      * chevron; [danger] colours the title for a destructive row.
      */
     fun addRow(
