@@ -54,7 +54,7 @@ class PassphraseFingerprintTest {
         assertNotNull(refusal)
         assertTrue(refusal!!, refusal.contains(typo.uppercase()))
         assertTrue(refusal, refusal.contains(recorded.uppercase()))
-        assertTrue(refusal, refusal.contains("Check for a typo"))
+        assertTrue(refusal, refusal.contains("Type the passphrase again"))
     }
 
     @Test

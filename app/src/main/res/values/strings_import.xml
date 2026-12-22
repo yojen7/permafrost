@@ -32,7 +32,7 @@
     <string name="import_has_passphrase">This seed has a passphrase</string>
     <string name="import_passphrase">Passphrase</string>
     <string name="import_passphrase_again">Type it again</string>
-    <string name="import_passphrase_note">Permafrost never saves the passphrase. You type it each time you open this wallet, and a passphrase that gives a different fingerprint is refused.</string>
+    <string name="import_passphrase_note">Permafrost never saves the passphrase. You type it each time you open this wallet, and a passphrase that gives a different fingerprint is refused. Write it on paper: without it, the words open a different, empty wallet.</string>
     <string name="import_button">Import wallet</string>
     <!-- Calculate last word -->
     <string name="last_word_title">Calculate last word</string>

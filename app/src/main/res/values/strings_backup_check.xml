@@ -2,9 +2,9 @@
 <resources>
     <string name="backup_check_title">Check paper backup</string>
     <string name="backup_check_hint">Type the words from your paper backup to check them against this wallet.</string>
-    <string name="backup_check_passphrase">The passphrase isn\'t checked: it isn\'t stored, and opening a wallet already refuses one whose fingerprint doesn\'t match.</string>
+    <string name="backup_check_passphrase">The passphrase isn\'t checked: it isn\'t stored. A wallet imported with one asks for it each time it opens, and refuses one that gives another fingerprint.</string>
     <string name="backup_check_action">Check</string>
-    <string name="backup_check_match">This matches the wallet\'s seed.</string>
-    <string name="backup_check_mismatch">This doesn\'t match the wallet\'s seed. Check each word and its order.</string>
+    <string name="backup_check_match">Match. These words are this wallet\'s seed.</string>
+    <string name="backup_check_mismatch">No match. These words aren\'t this wallet\'s seed. Type them again and check each word and its order.</string>
     <string name="backup_check_unavailable">This couldn\'t be checked against the wallet\'s seed. Type the words again to try once more.</string>
 </resources>

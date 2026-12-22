@@ -101,6 +101,7 @@ class PaperBackupScreen(
                 PaperBackupResult.UNAVAILABLE -> result.setText(R.string.backup_check_unavailable)
                 null -> result.text = ""
             }
+            result.setTextColor(context.getColor(if (model.result == PaperBackupResult.MATCH) R.color.text_primary else R.color.danger))
             result.visibility = if (model.result != null) View.VISIBLE else View.GONE
             // The keyboard comes back with the result, and would cover it
             if (model.result != null) result.scrollIntoSight()

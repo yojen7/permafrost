@@ -43,7 +43,7 @@ BIP39_ROUNDTRIP	24	18	393,1551,1676,1237,557,1417,1326,119,1012,355,295,426,212,
 BIP39_ROUNDTRIP	28	21	393,1551,1676,1237,557,1417,1326,119,1012,355,295,426,212,702,1751,1476,1630,1206,961,1662,1803
 BIP39_ROUNDTRIP	32	24	393,1551,1676,1237,557,1417,1326,119,1012,355,295,426,212,702,1751,1476,1630,1206,961,1662,1914,2032,97,649
 PAPER_BACKUP	k2-stored	MATCH	MISMATCH	MATCH	UNAVAILABLE
-PASSPHRASE	k2-flow	before=true	after=false	afterClear=true	preview=e5ddd654	badPreview=NULL	seedSha=063f0a88c4229df67c8880dfb0f7907af3833d8c4f3d940e342864ccb827a22a	wrongMsg=This passphrase gives master fingerprint EAD74EF8, but this wallet's is E5DDD654. Check for a typo: another passphrase opens another wallet.
+PASSPHRASE	k2-flow	before=true	after=false	afterClear=true	preview=e5ddd654	badPreview=NULL	seedSha=063f0a88c4229df67c8880dfb0f7907af3833d8c4f3d940e342864ccb827a22a	wrongMsg=This passphrase gives fingerprint EAD74EF8. This wallet's is E5DDD654. Type the passphrase again.
 SEED_RULE	empty	OK
 SEED_RULE	ascii-ok	OK
 SEED_RULE	leading-space	A passphrase can't start or end with a space. Spaces inside it are fine.

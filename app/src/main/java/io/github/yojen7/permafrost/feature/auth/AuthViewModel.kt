@@ -241,7 +241,7 @@ class AuthViewModel internal constructor(
                     }
                     "Permafrost unlocked but couldn't load the wallet. Tap Unlock to try again."
                 }
-                UnlockResult.Wrong -> "Wrong password. Check it and try again."
+                UnlockResult.Wrong -> "Wrong password. Try again."
                 UnlockResult.Wiped -> {
                     onEvent(AuthEvent.DataWiped)
                     ""

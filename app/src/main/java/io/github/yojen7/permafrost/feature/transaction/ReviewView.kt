@@ -170,7 +170,7 @@ class ReviewView(
                     sats(output.output.value),
                     labelStyle = R.style.TextAppearance_Permafrost_Mono,
                     badge = outputBadge(badge, refused),
-                    // The reasons name the outputs by number
+                    // The reasons name the outputs and the inputs by number
                     number = string(R.string.review_output, index).takeIf { refused },
                     notes = listOfNotNull(
                         CLAIM_MISMATCH_NOTE.takeIf { output.claimMismatch },
@@ -182,12 +182,13 @@ class ReviewView(
 
         cards.heading(string(R.string.review_inputs, details.inputs.size))
         cards.card().apply {
-            details.inputs.forEach { input ->
+            details.inputs.forEachIndexed { index, input ->
                 row(
                     input.address,
                     // An input that declares no amount is refused; its amount is not 0, but unknown
                     input.value?.let(::sats) ?: unknown,
                     labelStyle = R.style.TextAppearance_Permafrost_Mono,
+                    number = string(R.string.review_input, index).takeIf { refused },
                     detail = listOfNotNull(
                         "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}",
                         sequenceText(details.version, input.sequence),

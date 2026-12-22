@@ -36,8 +36,8 @@ class PassphraseManager(
          */
         internal fun fingerprintMismatch(entered: String, expected: String): String? =
             if (entered.equals(expected, ignoreCase = true)) null
-            else "This passphrase gives master fingerprint ${entered.uppercase()}, but this wallet's is " +
-                "${expected.uppercase()}. Check for a typo: another passphrase opens another wallet."
+            else "This passphrase gives fingerprint ${entered.uppercase()}. This wallet's is ${expected.uppercase()}. " +
+                "Type the passphrase again."
     }
 
     /** Session seeds, keyed by wallet id (a vault holds one wallet) */

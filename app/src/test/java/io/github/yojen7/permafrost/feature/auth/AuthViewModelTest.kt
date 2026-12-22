@@ -190,7 +190,7 @@ class AuthViewModelTest {
 
         val m = model { it.unlockWithPassword(wrong) }
         assertTrue(wrong.zeroed())
-        assertEquals("Wrong password. Check it and try again.", m.unlockState.value.errorMessage)
+        assertEquals("Wrong password. Try again.", m.unlockState.value.errorMessage)
         assertFalse(m.unlockState.value.isAuthenticating)
         assertEquals(emptyList<AuthEvent>(), events)
 
@@ -231,7 +231,7 @@ class AuthViewModelTest {
         vault()
         repeat(9) { i ->
             val m = model { it.unlockWithPassword("$WRONG-$i".toCharArray()) }
-            assertEquals("Wrong password. Check it and try again.", m.unlockState.value.errorMessage)
+            assertEquals("Wrong password. Try again.", m.unlockState.value.errorMessage)
         }
         assertEquals(emptyList<AuthEvent>(), events)
         assertEquals(9, t.failures())
