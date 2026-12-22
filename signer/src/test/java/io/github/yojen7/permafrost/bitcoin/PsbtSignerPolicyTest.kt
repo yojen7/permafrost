@@ -150,7 +150,7 @@ class PsbtSignerPolicyTest : SpendFixture(isTestnet = true) {
         null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
     )
 
-    /** A coin of ours presented with no UTXO data at all; its amount counts as 0 in the fee shown. */
+    /** A coin of ours presented with no UTXO data at all: its amount, and so the fee, is unknown. */
     private fun withoutUtxoData(): Input = Input.PartiallySignedInputWithoutUtxo(
         null, emptyMap(), emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
     )

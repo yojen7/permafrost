@@ -25,4 +25,4 @@ internal fun Kat06.sign(psbt: Psbt): Either<SigningRefusal, Psbt> =
 
 /** Whose each output of [psbt] is, as `Signer.review` judges it for that wallet. */
 internal fun Kat06.ownership(psbt: Psbt): List<PsbtOutputOwnership> =
-    PsbtOutputClassifier.classify(psbt, walletKey(master), scope)!!
+    PsbtOutputClassifier.classify(psbt, walletKey(master, true), scope)!!

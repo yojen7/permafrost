@@ -24,7 +24,7 @@ import java.util.Random
  */
 class UrMalformedTest {
 
-    /** A real PSBT: KAT kat-06's signed one, 499 bytes. */
+    /** A real PSBT: KAT kat-06's signed one, 606 bytes. */
     private val psbt = Base64.getDecoder().decode(QrEncoderIdentityTest.KAT06_SIGNED)
     private val psbtBase64 = Base64.getEncoder().encodeToString(psbt)
 
@@ -71,7 +71,7 @@ class UrMalformedTest {
             "a byte string cut short" to head(2, n + 1) + psbt,
             "an indefinite byte string" to byteArrayOf(0x5f) + wellFormed + byteArrayOf(0xff.toByte()),
             "a reserved length" to byteArrayOf(0x5c) + psbt,
-            "a length of 2^32 + 499" to byteArrayOf(0x5b, 0, 0, 0, 1, 0, 0, (n shr 8).toByte(), n.toByte()) + psbt,
+            "a length of 2^32 + its length" to byteArrayOf(0x5b, 0, 0, 0, 1, 0, 0, (n shr 8).toByte(), n.toByte()) + psbt,
         )
         assertEquals(ScannedPayload.Psbt(Base64.getDecoder().decode(psbtBase64)), scan(single("crypto-psbt", wellFormed)))
         assertEquals(ScannedPayload.Psbt(Base64.getDecoder().decode(psbtBase64)), scan(*twoParts(wellFormed).toTypedArray()))

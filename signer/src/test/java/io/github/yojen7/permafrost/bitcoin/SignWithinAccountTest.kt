@@ -55,9 +55,7 @@ import org.junit.Test
  * and a PSBT that declares a path under the seed's fingerprint used to be signed with whatever key
  * that path gave. Inputs that are not the wallet's used to be skipped while the rest were signed.
  *
- * Every case signs within the scope `Signer.sign` passes to the signer
- * ([singleSigScope]); the call itself takes the PSBT's bytes, which these JVM tests
- * cannot decode.
+ * Every case signs within the scope `Signer.sign` passes to the signer ([singleSigScope]).
  */
 class SignWithinAccountTest {
 

@@ -83,9 +83,8 @@ internal class SingleSigSigningScope(private val accountPath: KeyPath) {
  * wallet's first [scanRange] receive and change addresses, comparing bytes, in one pass that stops
  * once all are found.
  *
- * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and
- * none is to come back: the tests' own helper (`checkAddressBelongsToWallet`, in the test
- * sources) decodes the address to its script and calls this.
+ * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and none
+ * is to come back.
  */
 internal fun findScripts(
     scripts: Set<ByteVector>,

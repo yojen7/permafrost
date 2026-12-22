@@ -52,16 +52,16 @@ class PsbtAnalyzerTotalsTest {
 
     private fun payment(amount: Long, script: List<ScriptElt> = ours) = TxOut(Satoshi(amount), script)
 
-    /**
-     * A BIP-322 message PSBT moves nothing: its input and its OP_RETURN output are both 0 sat. Every
-     * amount is declared, so the fee is 0, not "Unknown".
-     */
     @Test
     fun theReviewKeepsTheVoutUnsigned() {
         val details = details(100_000, listOf(payment(90_000)), outpointIndex = 0xffffffffL)
         assertEquals(0xffffffffL, details.inputs.single().prevTxIndex)
     }
 
+    /**
+     * A BIP-322 message PSBT moves nothing: its input and its OP_RETURN output are both 0 sat. Every
+     * amount is declared, so the fee is 0, not "Unknown".
+     */
     @Test
     fun zeroAmountsThatAreAllDeclaredGiveAFeeOfZero() {
         val details = details(0, listOf(payment(0, listOf(OP_RETURN))))

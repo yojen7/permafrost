@@ -18,12 +18,7 @@ import io.github.yojen7.permafrost.btc.pay2sh
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * Whether an address is the wallet's is decided by its output script, not by its text. Base58 is
- * case-sensitive: a string that differs from a wallet address only in the case of one letter is
- * another address (or, as here, none), and must never be reported as the wallet's. Bech32 is read
- * in either case, as BIP-173 allows, but not in mixed case.
- */
+/** Whether an output is the wallet's is decided by its whole script, not by the key it pays. */
 class AddressOwnershipByScriptTest {
 
     private fun accountKey(path: String) = Kat06.master.derivePrivateKey(KeyPath(path)).extendedPublicKey

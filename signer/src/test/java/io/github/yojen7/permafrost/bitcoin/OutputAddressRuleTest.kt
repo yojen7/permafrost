@@ -36,7 +36,7 @@ import org.junit.Test
 /**
  * Every output of a transaction Permafrost signs is one of five address types: P2PKH, P2SH,
  * P2WPKH, P2WSH, and P2TR with exactly a 32-byte program (`OutputAddressRule`). A transaction with
- * any other output is refused whole, at review (the signing gate, as `Wallet.signingRefusal` asks
+ * any other output is refused whole, at review (the signing gate, as `Signer.review` asks
  * it) and again at signing (`PsbtSigner`, which then signs nothing), with the same reason, and the
  * review never shows such an output as an address.
  *

@@ -21,7 +21,7 @@ import org.junit.Test
 /**
  * An output the PSBT passes off as this wallet's (M1), or one that pays this wallet at address
  * index 2000 or more (M2), stops the whole transaction, at review (the signing gate, as
- * `Wallet.signingRefusal` asks it) and again at signing (`PsbtSigner`, which then signs nothing),
+ * `Signer.review` asks it) and again at signing (`PsbtSigner`, which then signs nothing),
  * and the review flags that same output (`PsbtOutputClassifier.classify`, as
  * `Signer.review` calls it, from the same master key and scope). On copies of KAT
  * kat-06 ([Kat06]) for the testnet wallet of the test mnemonic; kat-06 itself signs.
@@ -193,7 +193,7 @@ class OutputRefusalGateTest {
 
     @Test
     fun theLargestPathElementIsAFalseClaim() {
-        // m/84'/1'/0'/1/0xFFFFFFFF, the hardened index 2^31 - 1 (PathElementFactsTest)
+        // m/84'/1'/0'/1/0xFFFFFFFF, the hardened index 2^31 - 1
         val largest = path(1, 0xFFFF_FFFFL)
         val key = Kat06.master.derivePrivateKey(largest).publicKey
         val written = Psbt.write(Kat06.withOutput(1, Script.pay2wpkh(key), mapOf(entry(key, largest))))

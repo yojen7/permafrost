@@ -17,8 +17,8 @@ import org.junit.Test
 /**
  * The two checks that keep an address index in range, whatever the PSBT reader hands them:
  * `addressPath`, `Psbt.verifyOutput`'s path check (0 to 2^31 − 1), and [AddressIndexBound] (0 to
- * 1999). bitcoin-kmp holds no path element below 0 or past 2^32 − 1 ([PathElementFactsTest]), so
- * these are checked on the values themselves.
+ * 1999). bitcoin-kmp holds no path element below 0 or past 2^32 − 1, so these are checked on the
+ * values themselves.
  */
 class PathElementRangeTest {
 
