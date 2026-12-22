@@ -28,6 +28,7 @@ import io.github.yojen7.permafrost.btc.ScriptElt
 import io.github.yojen7.permafrost.btc.ScriptWitness
 import io.github.yojen7.permafrost.btc.SigHash
 import io.github.yojen7.permafrost.btc.psbt.TaprootBip32DerivationPath
+import io.github.yojen7.permafrost.btc.psbt.signerCheckVectors
 import io.github.yojen7.permafrost.btc.Transaction
 import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
@@ -287,6 +288,13 @@ class SignWithinAccountTest {
     }
 
     @Test
+    fun bip174sSignerCheckVectorsAreRefused() {
+        // Each spends an input that isn't native segwit
+        assertEquals(4, signerCheckVectors.size)
+        signerCheckVectors.forEachIndexed { index, vector -> assertUnsupported("vector $index", Psbt.read(ByteVector(vector.hex)).right!!) }
+    }
+
+    @Test
     fun aTaprootInputIsNeverSigned() {
         assertUnsupported("Taproot derivation", psbt(p2trSpend("m/86'/0'/0'/0/0")))
         assertUnsupported("ordinary derivation", psbt(p2trSpend("m/84'/0'/0'/0/0", asBip32 = true)))
@@ -424,7 +432,19 @@ class SignWithinAccountTest {
         }
     }
 
-    // ========== The review ==========
+    // ========== The wallet's own network ==========
+
+    @Test
+    fun aCoinOfThisSeedOnTheOtherNetworkIsRefused() {
+        // A transaction carries no network: a testnet wallet's signature for the seed's m/84'/0'/… key
+        // is valid on mainnet, while its review writes every address as tb1…
+        val mainnetCoin = sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/3")), "m/84'/1'/0'")
+        assertEquals(Either.Left(SigningRefusal(SigningGate.MAINNET_PSBT)), mainnetCoin)
+        // Our mainnet key, with the coin type of its path rewritten: the path doesn't derive the key,
+        // and no sweep looks for it elsewhere
+        val rewritten = sign(psbt(p2wpkhSpend("m/84'/0'/0'/0/3", declared = "m/84'/1'/0'/0/3")))
+        assertEquals(Either.Left(SigningRefusal(SigningGate.TESTNET_PSBT)), rewritten)
+    }
 
     @Test
     fun aTestnetWalletSignsItsOwnAccountOnly() {

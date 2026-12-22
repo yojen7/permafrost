@@ -11,6 +11,8 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
 import io.github.yojen7.permafrost.btc.utils.Either
+import io.github.yojen7.permafrost.signer.InputSigningRefusal
+import io.github.yojen7.permafrost.signer.Review
 import io.github.yojen7.permafrost.signer.WALLET_CHECK_FAILED
 import io.github.yojen7.permafrost.signer.Signed
 import io.github.yojen7.permafrost.signer.Signer
@@ -168,8 +170,29 @@ class PsbtSignerEntryTest {
     }
 
     @Test
-    fun theGatesRefusalComesBackAsItIs() {
-        val mainnet = Signer.sign(bytes(kat06.unsignedPsbt), walletKey(master(kat06), isTestnet = false))
-        assertEquals(Signed.Refused(SigningRefusal(SigningGate.TESTNET_PSBT)), mainnet)
+    fun anInputBitcoinKmpWontSignIsRefusedWithoutItsReason() {
+        val declined = PsbtSigner.signParsedPsbt(
+            Kat06.psbt, walletKey(Kat06.master, isTestnet = true), Kat06.scope,
+            signInput = { _, _, index -> Either.Left(UpdateFailure.CannotSignInput(index, "already finalized")) },
+        )
+        val refusal = (declined as Either.Left).value
+        assertEquals(listOf(InputSigningRefusal.declined(0)), refusal.inputs)
+        assertEquals("Input #0: Permafrost won't sign this input: it couldn't be checked.", refusal.message)
+    }
+
+    @Test
+    fun theReviewAndTheSignerBothGiveTheGatesRefusal() {
+        // kat-01 spends a coin of the same words with a passphrase: another seed's, on either network
+        val notThisWallet = SigningRefusal.of(listOf(InputSigningRefusal.NotThisWallet(0)))
+        for ((id, isTestnet, refusal) in listOf(
+            Triple("kat-06", false, SigningRefusal(SigningGate.TESTNET_PSBT)),
+            Triple("kat-01", false, notThisWallet),
+            Triple("kat-01", true, notThisWallet),
+        )) {
+            val psbt = bytes(KatKit.case(id).unsignedPsbt)
+            val key = walletKey(master(kat06), isTestnet)
+            assertEquals("$id, testnet wallet: $isTestnet", refusal, (Signer.review(psbt, key) as Review.Readable).refusal)
+            assertEquals("$id, testnet wallet: $isTestnet", Signed.Refused(refusal), Signer.sign(psbt, key))
+        }
     }
 }
