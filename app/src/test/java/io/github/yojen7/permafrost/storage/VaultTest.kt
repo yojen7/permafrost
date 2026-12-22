@@ -661,12 +661,11 @@ class VaultTest {
     }
 
     @Test
-    fun `a damaged v3 tag with only the retired credential uses lost key recovery`() {
+    fun `a damaged file whose key is lost uses lost key recovery`() {
         threeVaults()
         t.file.writeBytes(t.bytes().also { it[it.lastIndex] = (it.last() + 1).toByte() })
         assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
         t.key.lose()
-        t.key.keys["permafrost.device.v3.b"] = ByteArray(32)
         assertEquals(Status.KeyLost, t.vault.status())
         assertEquals(UnlockResult.KeyLost, unlock(MAIN))
         assertFalse(runBlocking { t.vault.startOverDamaged() })
@@ -1174,11 +1173,10 @@ class VaultTest {
     }
 
     @Test
-    fun `a file of another version reads as damaged, whatever key is there, and Start over erases it`() {
+    fun `a file of another version reads as damaged, and Start over erases it`() {
         threeVaults()
         val v3 = t.bytes()
         val keys = t.key.aliasSet
-        // Cover both tagged and untagged v1 files and the alternate version byte.
         for ((version, bytes) in listOf(1 to v3.copyOf(VaultFile.FILE_SIZE), 1 to v3, 0x83 to v3)) {
             t.file.writeBytes(bytes.copyOf().also { it[4] = version.toByte() })
             assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
@@ -1189,8 +1187,6 @@ class VaultTest {
             assertTrue(t.file.exists())
             assertEquals(keys, t.key.aliasSet)
         }
-        t.key.lose()
-        assertEquals(Status.Unsupported(UnsupportedReason.DAMAGED_VAULT), t.vault.status())
         // An erase that stops halfway goes on when it is asked for again
         t.failAppWipe = true
         assertFalse(runBlocking { t.vault.startOverDamaged() })

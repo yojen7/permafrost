@@ -24,11 +24,6 @@ internal class VaultCommits(private val store: VaultStore, private val deviceKey
         data object Unavailable : Read
     }
 
-    /** False for a file that is there but not version 3 (a v1 vault, or 0x83 of an interim build). */
-    fun isVersion3(): Boolean = synchronized(lock) {
-        VaultFile.isVersion3(store.read() ?: return true)
-    }
-
     fun read(): Read = synchronized(lock) {
         storageAttempt {
             val bytes = store.read() ?: return Read.Unavailable

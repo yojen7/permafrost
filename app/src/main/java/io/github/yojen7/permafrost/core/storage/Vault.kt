@@ -154,8 +154,6 @@ class Vault(
     private fun existingStatus(): Status {
         // Only a successful read with a bad format or tag permits destructive recovery.
         return storageAttempt {
-            // Only a v3 file can establish key loss. Other formats require recovery from paper.
-            if (!commits.isVersion3()) return Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             if (deviceKey.state() != DeviceKey.State.PRESENT) return Status.KeyLost
             if (commits.read() == VaultCommits.Read.Damaged) Status.Unsupported(UnsupportedReason.DAMAGED_VAULT)
             else Status.Ready
@@ -283,10 +281,7 @@ class Vault(
         if (store.wipePending()) return wipeResult()
         if (!synchronized(fileLock) { store.exists() }) return UnlockResult.Interrupted
         // Transient read errors must neither count a guess nor route to key loss.
-        val state = storageAttempt {
-            if (!commits.isVersion3()) return UnlockResult.Failed
-            deviceKey.state()
-        }.getOrElse { return UnlockResult.Failed }
+        val state = storageAttempt { deviceKey.state() }.getOrElse { return UnlockResult.Failed }
         if (state != DeviceKey.State.PRESENT) return UnlockResult.KeyLost
         val header = commits.current() ?: return UnlockResult.Failed
         // A crash after reserving the last guess must never buy another one.

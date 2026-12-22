@@ -66,7 +66,7 @@ internal object VaultCrypto {
         return role to ByteArray(length).also { buf.get(it) }
     }
 
-    /** The body's version (v1 was JSON text, which starts with '{'). */
+    /** The body's version. */
     const val BODY_VERSION: Byte = 2
 
     /** The entropy sizes BIP-39 allows: 12 to 24 words. */

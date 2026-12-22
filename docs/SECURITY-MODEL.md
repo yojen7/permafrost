@@ -44,9 +44,8 @@ session, the decoy and duress passwords and the screens sit outside it.
   screen-lock throttling still applies.
 - **Key loss is permanent.** The system destroys the device key when the screen lock is removed or
   reset without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
-  opened, and offers Start over. A missing vault file means setup; an edited header, a lost counter
-  key or a file in an earlier format shows a damaged vault, which only a confirmed Start over
-  clears.
+  opened, and offers Start over. A missing vault file means setup; an edited header or a lost counter
+  key shows a damaged vault, which only a confirmed Start over clears.
 - **Backups:** the app opts out of Android's backup, its data-extraction rules exclude its files from
   cloud backup and device transfer, and the vault file sits in the no-backup directory.
 - **Not covered, by design:**

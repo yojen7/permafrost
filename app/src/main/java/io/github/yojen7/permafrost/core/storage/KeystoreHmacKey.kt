@@ -15,8 +15,6 @@ import javax.crypto.SecretKeyFactory
 /** Every credential key operation requires an unlocked device and fresh credential confirmation. */
 internal object KeystoreHmacKey {
     private const val KEY = "permafrost.device.v3.a"
-    // Retired aliases are deletion targets only.
-    private val OLD = listOf("permafrost.device.v1", "permafrost.device.v2", "permafrost.device.v3.b")
     private const val COUNTER = "permafrost.counter.v2"
     private const val KEYSTORE = "AndroidKeyStore"
 
@@ -84,7 +82,7 @@ internal object KeystoreHmacKey {
     // Removes without asking first, which is harmless for a missing alias: an error would read as missing
     internal fun deleteAliases(contains: (String) -> Boolean, remove: (String) -> Unit) {
         var failure: Exception? = null
-        for (alias in listOf(KEY, COUNTER) + OLD) {
+        for (alias in listOf(KEY, COUNTER)) {
             try {
                 remove(alias)
                 check(!contains(alias))

@@ -94,9 +94,6 @@ internal class VaultFile(
         private const val TAG_SIZE = 32
         const val TAGGED_SIZE = FILE_SIZE + TAG_SIZE
 
-        /** Whether [bytes] name version 3, untrusted: the header's tag still covers the byte. */
-        fun isVersion3(bytes: ByteArray): Boolean = bytes.size >= HEADER_SIZE && bytes[4] == VERSION
-
         /** Verify before using any header field, especially the terminal count. */
         fun decode(bytes: ByteArray, key: DeviceKey): VaultFile? {
             if (bytes.size != TAGGED_SIZE) return null
