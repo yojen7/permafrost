@@ -101,10 +101,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         new.fill('\u0000')
     }
 
-    /** The metadata of [walletId] when it is the open vault's wallet. */
-    private fun storedMetadata(walletId: String): WalletMetadata? =
-        walletList.find(walletId) ?: sessions.current()?.metadata()?.takeIf { it.id == walletId }
-
     suspend fun loadWalletList(): Boolean = walletRepository.loadWalletList()
 
     /**
@@ -226,23 +222,17 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         offset: Int = 0,
         isChange: Boolean = false
     ): List<BitcoinAddress>? {
-        val isTestnet = isActiveWalletTestnet()
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         DerivationPaths.requireNativeSegwit(state.derivationPath)
+        val isTestnet = DerivationPaths.isTestnet(state.derivationPath)
         return (0 until count).mapNotNull { i ->
             bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, isTestnet)
         }
     }
 
-    fun getActiveWalletName(): String {
-        val state = getActiveWalletState()
-        if (state != null) return state.name
-        
-        val metadata = activeWalletId?.let(::storedMetadata)
-        // Wallet details after an account switch that left no wallet open
-        return metadata?.name ?: "No wallet"
-    }
+    /** "No wallet" on Wallet details after an account switch that left none open. */
+    fun getActiveWalletName(): String = getActiveWalletState()?.name ?: "No wallet"
 
     /** The open account's multipath `wpkh()` descriptor, Permafrost's one export; null when it can't be made. */
     fun getExportDescriptor(): String? {
@@ -250,7 +240,10 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
             DerivationPaths.requireNativeSegwit(state.derivationPath)
-            Descriptors.wpkh(state.fingerprint.toLong(16), state.derivationPath, accountPublicKey, isActiveWalletTestnet())
+            Descriptors.wpkh(
+                state.fingerprint.toLong(16), state.derivationPath, accountPublicKey,
+                DerivationPaths.isTestnet(state.derivationPath)
+            )
         }.getOrNull()
     }
 
@@ -259,17 +252,11 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
-            AccountExport.ur(state.fingerprint.toLong(16), accountPublicKey, isActiveWalletTestnet())
+            AccountExport.ur(state.fingerprint.toLong(16), accountPublicKey, DerivationPaths.isTestnet(state.derivationPath))
         }.getOrNull()
     }
 
-    fun getMasterFingerprint(): String? {
-        val state = getActiveWalletState()
-        if (state != null) return state.fingerprint
-        
-        val metadata = activeWalletId?.let(::storedMetadata)
-        return metadata?.masterFingerprint
-    }
+    fun getMasterFingerprint(): String? = getActiveWalletState()?.fingerprint
 
     fun getActiveWalletId(): String? = activeWalletId
 
@@ -292,13 +279,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    fun getActiveDerivationPath(): String? {
-        val state = getActiveWalletState()
-        if (state != null) return state.derivationPath
-        
-        val metadata = activeWalletId?.let(::storedMetadata)
-        return metadata?.derivationPath
-    }
+    fun getActiveDerivationPath(): String? = getActiveWalletState()?.derivationPath
 
     override fun needsPassphraseInput(walletId: String): Boolean =
         passphraseManager.needsPassphraseInput(walletId)
