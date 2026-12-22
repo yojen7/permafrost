@@ -61,7 +61,7 @@ public object Bitcoin {
                 Script.isPay2pkh(pubkeyScript) -> {
                     val prefix = when (chainHash) {
                         Block.LivenetGenesisBlock.hash -> Base58.Prefix.PubkeyAddress
-                        Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash, Block.SignetGenesisBlock.hash -> Base58.Prefix.PubkeyAddressTestnet
+                        Block.Testnet4GenesisBlock.hash -> Base58.Prefix.PubkeyAddressTestnet
                         else -> return Either.Left(BitcoinError.InvalidChainHash)
                     }
                     Either.Right(Base58Check.encode(prefix, (pubkeyScript[2] as OP_PUSHDATA).data))
@@ -70,7 +70,7 @@ public object Bitcoin {
                 Script.isPay2sh(pubkeyScript) -> {
                     val prefix = when (chainHash) {
                         Block.LivenetGenesisBlock.hash -> Base58.Prefix.ScriptAddress
-                        Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash, Block.SignetGenesisBlock.hash -> Base58.Prefix.ScriptAddressTestnet
+                        Block.Testnet4GenesisBlock.hash -> Base58.Prefix.ScriptAddressTestnet
                         else -> return Either.Left(BitcoinError.InvalidChainHash)
                     }
                     Either.Right(Base58Check.encode(prefix, (pubkeyScript[1] as OP_PUSHDATA).data))
@@ -136,7 +136,7 @@ public object Bitcoin {
 
         (try { Base58Check.decode(address) } catch (_: Exception) { null })?.let { (prefix, data) ->
             val isMainnet = chainHash == Block.LivenetGenesisBlock.hash
-            val isTestnet = chainHash == Block.Testnet4GenesisBlock.hash || chainHash == Block.Testnet3GenesisBlock.hash || chainHash == Block.RegtestGenesisBlock.hash || chainHash == Block.SignetGenesisBlock.hash
+            val isTestnet = chainHash == Block.Testnet4GenesisBlock.hash
             return when {
                 // Both p2pkh and p2sh addresses encode a 20-bytes hash: anything else would yield an unspendable script.
                 data.size != 20 -> Either.Left(BitcoinError.InvalidAddress)
@@ -156,9 +156,6 @@ public object Bitcoin {
                 program.size !in 2..40 -> Either.Left(BitcoinError.InvalidBech32Address)
                 prefix == "bc" && chainHash == Block.LivenetGenesisBlock.hash -> Either.Right(listOf(witnessVersion, OP_PUSHDATA(program)))
                 prefix == "tb" && chainHash == Block.Testnet4GenesisBlock.hash -> Either.Right(listOf(witnessVersion, OP_PUSHDATA(program)))
-                prefix == "tb" && chainHash == Block.Testnet3GenesisBlock.hash -> Either.Right(listOf(witnessVersion, OP_PUSHDATA(program)))
-                prefix == "tb" && chainHash == Block.SignetGenesisBlock.hash -> Either.Right(listOf(witnessVersion, OP_PUSHDATA(program)))
-                prefix == "bcrt" && chainHash == Block.RegtestGenesisBlock.hash -> Either.Right(listOf(witnessVersion, OP_PUSHDATA(program)))
                 else -> Either.Left(BitcoinError.ChainHashMismatch)
             }
         }

@@ -1,6 +1,6 @@
 // Copyright 2020 ACINQ SAS
 // SPDX-License-Identifier: Apache-2.0
-// Modified for Permafrost: moved to io.github.yojen7.permafrost.btc; see ABSORBED.md
+// Modified for Permafrost: pruned to what the app uses; see ABSORBED.md
 
 package io.github.yojen7.permafrost.btc
 
@@ -36,9 +36,6 @@ public object Bech32 {
     @JvmStatic
     public fun hrp(chainHash: BlockHash): String = when (chainHash) {
         Block.Testnet4GenesisBlock.hash -> "tb"
-        Block.Testnet3GenesisBlock.hash -> "tb"
-        Block.SignetGenesisBlock.hash -> "tb"
-        Block.RegtestGenesisBlock.hash -> "bcrt"
         Block.LivenetGenesisBlock.hash -> "bc"
         else -> error("invalid chain hash $chainHash")
     }

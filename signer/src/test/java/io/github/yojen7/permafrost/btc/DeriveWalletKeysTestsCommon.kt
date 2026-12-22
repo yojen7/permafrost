@@ -33,7 +33,7 @@ class DeriveWalletKeysTestsCommon {
         fun deriveAddresses(xpub: String): List<String> {
             val (prefix, account) = decodeExtendedPublicKey(xpub)
             val chain = when (prefix) {
-                DeterministicWallet.vpub -> Block.Testnet3GenesisBlock.hash
+                DeterministicWallet.vpub -> Block.Testnet4GenesisBlock.hash
                 DeterministicWallet.zpub -> Block.LivenetGenesisBlock.hash
                 else -> error("invalid prefix $prefix")
             }

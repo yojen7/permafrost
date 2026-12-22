@@ -23,7 +23,7 @@ class NonMinimalPushTestsCommon {
     private val pub = priv.publicKey()
     private val h20 = pub.hash160()
     private val h32 = Crypto.sha256(pub.value)
-    private val chains = listOf(Block.LivenetGenesisBlock.hash, Block.Testnet4GenesisBlock.hash, Block.Testnet3GenesisBlock.hash, Block.RegtestGenesisBlock.hash, Block.SignetGenesisBlock.hash)
+    private val chains = listOf(Block.LivenetGenesisBlock.hash, Block.Testnet4GenesisBlock.hash)
 
     // OP_PUSHDATA1 <len>, OP_PUSHDATA2 <len LE16>, OP_PUSHDATA4 <len LE32>
     private fun pushData1(data: ByteArray) = byteArrayOf(0x4c, data.size.toByte()) + data
