@@ -106,11 +106,11 @@ class Vault(
         data object NoVault : UnlockResult
         /** The device key is gone or was invalidated for good: no vault on this device opens again. */
         data object KeyLost : UnlockResult
-        /** The device key or the file could not be used, for now: nothing counted; try again. */
+        /** The device key or the file could not be used, for now: no password checked; try again. */
         data object Failed : UnlockResult
         /**
-         * The password opened a slot, but its count couldn't be written and stays at the last
-         * allowed guess: nothing opened, and the next unlock wipes.
+         * The count couldn't be put right and stays at the last allowed guess, though the password
+         * opened a slot or was never checked: nothing opened, and the next unlock wipes.
          */
         data object NextUnlockWipes : UnlockResult
     }
@@ -310,10 +310,7 @@ class Vault(
                 else -> UnlockResult.Cancelled
             }
             Confirmation.Lost -> return UnlockResult.KeyLost
-            Confirmation.Broken -> {
-                reserved?.let { updateFailures(it, before) }
-                return UnlockResult.Failed
-            }
+            Confirmation.Broken -> return reserved?.let { unchecked(it, before) } ?: UnlockResult.Failed
         }
         val file = checkNotNull(reserved)
         val slotKey = derived.key
@@ -336,9 +333,9 @@ class Vault(
                 }
             } catch (e: Exception) {
                 // Only a bad tag is a miss. Undo the reservation on provider failure.
-                updateFailures(file, before)
+                val result = unchecked(file, before)
                 if (e is CancellationException) throw e
-                return UnlockResult.Failed
+                return result
             }
             fun slotOf(role: Role) = roles.indexOf(role).takeIf { it >= 0 }
             val slot = slotOf(Role.DURESS) ?: slotOf(Role.DECOY) ?: slotOf(Role.MAIN)
@@ -355,7 +352,7 @@ class Vault(
                     Role.MAIN -> updateFailures(file, 0) != null
                 }
             }
-            if (!written) return if (file.failures >= MAX_FAILURES) UnlockResult.NextUnlockWipes else UnlockResult.Failed
+            if (!written) return countLeft(file)
             return openSession(slot, role, slotKey, checkTag, bodies[slot]!!, file, generation).also { handedOver = true }
         } finally {
             bodies.forEach { it?.fill(0) }
@@ -365,6 +362,13 @@ class Vault(
             }
         }
     }
+
+    /** Puts back the count that [reserved] took for a password that was never checked. */
+    private fun unchecked(reserved: VaultFile, before: Int): UnlockResult =
+        if (updateFailures(reserved, before) != null) UnlockResult.Failed else countLeft(reserved)
+
+    private fun countLeft(file: VaultFile): UnlockResult =
+        if (file.failures >= MAX_FAILURES) UnlockResult.NextUnlockWipes else UnlockResult.Failed
 
     private fun openSession(
         index: Int, role: Role, slotKey: ByteArray, checkTag: ByteArray, body: ByteArray, file: VaultFile, generation: Long

@@ -352,6 +352,23 @@ class VaultTest {
     }
 
     @Test
+    fun `a last allowed guess that is never checked, and can't be put back, says the next unlock wipes`() {
+        val failures = listOf<() -> Unit>(
+            { t.key.failFinish = true },
+            { t.onSlotTrial = { throw java.security.ProviderException("not answering (test)") } },
+        )
+        for (fail in failures) for (putBack in listOf(true, false)) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+            if (!putBack) t.key.onFinish = { blockWrites() }
+            fail()
+            assertEquals(if (putBack) UnlockResult.Failed else UnlockResult.NextUnlockWipes, unlock(MAIN))
+            assertEquals(if (putBack) Vault.MAX_FAILURES - 1 else Vault.MAX_FAILURES, t.failures())
+        }
+    }
+
+    @Test
     fun `the guess survives a power cut, the directory synced after the counter's rename and before finish`() {
         threeVaults()
         t.syncedFailures.clear()
