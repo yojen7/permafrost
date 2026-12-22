@@ -324,7 +324,9 @@ tasks.matching { it.name in setOf("verifyReleaseProvenance", "verifyToolchainDig
 }
 
 val verifyRelease = tasks.register("verifyRelease") {
-    // A command-line flag or a setting in the user's Gradle home can turn it off
+    // A command-line flag or a setting in the user's Gradle home can turn it off. A stored
+    // configuration would skip this check, so a release build never uses one
+    notCompatibleWithConfigurationCache("a release build checks its own configuration")
     check(gradle.startParameter.dependencyVerificationMode == DependencyVerificationMode.STRICT) {
         "A release build needs Gradle's strict dependency verification."
     }
