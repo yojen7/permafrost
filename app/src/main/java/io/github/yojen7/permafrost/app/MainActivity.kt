@@ -114,13 +114,6 @@ class MainActivity : Activity() {
                 stack.endSession()
                 moveForStatus()
             }
-            // If the stack is ever left empty when the session goes inactive, retry navigation so
-            // the window never stays blank
-            scope.launch {
-                session.isSessionActive.collect { active ->
-                    if (!active && stack.top == null) moveForStatus()
-                }
-            }
         }
     }
 
