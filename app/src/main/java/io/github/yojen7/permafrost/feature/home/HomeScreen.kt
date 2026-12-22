@@ -97,15 +97,14 @@ class HomeScreen(
 
     /** The vault's wallet (a vault holds one), or the empty state when there is none. */
     private fun show(item: WalletMetadata?) {
-        val card = page.findViewById<View>(R.id.home_wallet)
-        card.visibility = if (item == null) View.GONE else View.VISIBLE
+        page.findViewById<View>(R.id.home_card).visibility = if (item == null) View.GONE else View.VISIBLE
         page.findViewById<View>(R.id.home_empty).visibility = if (item == null) View.VISIBLE else View.GONE
         if (item == null) return
         page.findViewById<TextView>(R.id.home_wallet_name).text = item.name
         page.findViewById<TextView>(R.id.home_wallet_fingerprint).text = item.masterFingerprint.uppercase()
         page.findViewById<View>(R.id.home_wallet_testnet).visibility =
             if (DerivationPaths.isTestnet(item.derivationPath)) View.VISIBLE else View.GONE
-        card.setOnClickListener { open(item) }
+        page.findViewById<View>(R.id.home_wallet).setOnClickListener { open(item) }
     }
 
     /** Asks for the passphrase when the wallet needs one, then loads the keys and moves on. */

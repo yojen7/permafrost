@@ -8,11 +8,13 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.ui.dialogs.PasswordConfirmDialog
+import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
@@ -27,7 +29,7 @@ internal fun canRemoveAccount(wallet: WalletMetadata, number: Int): Boolean =
 
 /**
  * The wallet's BIP-84 accounts, all under its one seed: each as "Account N" with its path, the one
- * in use marked. Accounts have numbers only, no names.
+ * in use outlined and marked. Accounts have numbers only, no names.
  *
  * Tapping another account switches to it, which loads its keys in place of the ones in memory.
  * "Add account" asks for a number (0 to 99). An account that is neither in use nor the last one
@@ -90,16 +92,21 @@ class AccountsScreen(
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(text(context, R.style.TextAppearance_Permafrost_BodyStrong, name))
-            addView(text(context, R.style.TextAppearance_Permafrost_Mono, DerivationPaths.withAccountNumber(metadata.derivationPath, number)))
-            if (inUse) {
-                addView(text(context, R.style.TextAppearance_Permafrost_Caption, context.getString(R.string.accounts_in_use)).apply {
-                    setTextColor(context.getColor(R.color.accent))
-                })
-            }
+            add(text(context, R.style.TextAppearance_Permafrost_Mono, DerivationPaths.withAccountNumber(metadata.derivationPath, number)), above = R.dimen.space_1)
         }
         row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val side = context.resources.getDimensionPixelSize(R.dimen.touch_min)
+        // The icon at the end is in the middle of its button: less room beside that
+        row.setPaddingRelative(row.paddingStart, row.paddingTop, context.resources.getDimensionPixelSize(R.dimen.space_1), row.paddingBottom)
+        val card = Card(context).apply { addView(row) }
         if (inUse) {
+            // The card shows through: its outline marks it
+            row.background = null
+            card.setBackgroundResource(R.drawable.bg_card_in_use)
+            row.addView(
+                TextView(context, null, 0, R.style.Widget_Permafrost_Badge_Accent).apply { setText(R.string.accounts_in_use) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
             val icon = context.resources.getDimensionPixelSize(R.dimen.icon)
             row.addView(ImageView(context).apply {
                 setImageResource(R.drawable.ic_check)
@@ -122,7 +129,7 @@ class AccountsScreen(
                 }, LinearLayout.LayoutParams(side, side))
             }
         }
-        return row
+        return card
     }
 
     /** Makes [number] the account in use, or says it couldn't. One switch at a time; the rows wait for it. */

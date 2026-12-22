@@ -9,9 +9,11 @@ import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.util.KeepAwake
 import io.github.yojen7.permafrost.data.repository.UserPreferencesRepository
+import io.github.yojen7.permafrost.feature.wallet.details.add
 import io.github.yojen7.permafrost.feature.wallet.details.column
 import io.github.yojen7.permafrost.feature.wallet.details.page
 import io.github.yojen7.permafrost.feature.wallet.details.scrolling
+import io.github.yojen7.permafrost.feature.wallet.details.text
 import io.github.yojen7.permafrost.feature.wallet.details.topBar
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -39,13 +41,8 @@ class SettingsScreen(
     override fun createView(context: Context): View {
         val column = column(context)
         fun group(title: Int, rows: Card.() -> Unit) {
-            column.addView(TextView(context).apply {
-                setText(title)
-                setTextAppearance(R.style.TextAppearance_Permafrost_Caption)
-                val gap = resources.getDimensionPixelSize(R.dimen.space_2)
-                setPadding(0, 2 * gap, 0, gap)
-            })
-            column.addView(Card(context).apply(rows))
+            column.add(text(context, R.style.TextAppearance_Permafrost_Heading, context.getString(title)), above = R.dimen.space_5)
+            column.add(Card(context).apply(rows), above = R.dimen.space_2)
         }
         group(R.string.group_security) {
             addRow(context.getString(R.string.change_password), onClick = onChangePassword)

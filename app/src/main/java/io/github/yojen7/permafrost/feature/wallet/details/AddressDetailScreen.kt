@@ -1,14 +1,15 @@
 package io.github.yojen7.permafrost.feature.wallet.details
 
 import android.content.Context
-import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.qr.QRCodeGenerator
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
+import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -34,13 +35,16 @@ class AddressDetailScreen(
         val qr = QrFrame(context, context.getString(R.string.address_qr))
         val column = column(context)
         column.add(qr, above = R.dimen.space_2, width = LinearLayout.LayoutParams.WRAP_CONTENT)
-        column.add(text(context, R.style.TextAppearance_Permafrost_Mono, address.address).apply { gravity = Gravity.CENTER }, above = R.dimen.space_6)
-        column.add(text(context, R.style.TextAppearance_Permafrost_Caption, context.getString(R.string.wallet_path)).apply { gravity = Gravity.CENTER }, above = R.dimen.space_6)
-        column.add(
-            text(context, R.style.TextAppearance_Permafrost_Mono, "$accountPath/${if (address.isChange) 1 else 0}/${address.index}")
-                .apply { gravity = Gravity.CENTER },
-            above = R.dimen.space_1
-        )
+        column.add(Card(context).apply {
+            addView(TextView(context, null, 0, R.style.Widget_Permafrost_Paragraph).apply {
+                text = address.address
+                setTextAppearance(R.style.TextAppearance_Permafrost_Mono)
+            })
+            addFact(
+                context.getString(R.string.wallet_path), "$accountPath/${if (address.isChange) 1 else 0}/${address.index}",
+                R.style.TextAppearance_Permafrost_Mono,
+            )
+        }, above = R.dimen.space_4)
         scope = Scope(Dispatch.mainImmediate).also {
             it.launch { qr.show(withContext(Dispatch.background) { QRCodeGenerator.generateAddressQRCode(address.address) }) }
         }

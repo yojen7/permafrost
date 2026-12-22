@@ -48,15 +48,10 @@ class WalletDetailsScreen(
             marginEnd = context.resources.getDimensionPixelSize(R.dimen.space_2)
         })
 
-        fun Card.fact(label: Int, appearance: Int): TextView {
-            val row = addRow(context.getString(label), value = "")
-            row.findViewById<TextView>(R.id.row_title).setTextAppearance(R.style.TextAppearance_Permafrost_Caption)
-            return row.findViewById<TextView>(R.id.row_value).apply { setTextAppearance(appearance) }
-        }
         val facts = Card(context)
-        type = facts.fact(R.string.wallet_address_type, R.style.TextAppearance_Permafrost_Body)
-        path = facts.fact(R.string.wallet_path, R.style.TextAppearance_Permafrost_Mono)
-        fingerprint = facts.fact(R.string.wallet_fingerprint, R.style.TextAppearance_Permafrost_MonoStrong)
+        type = facts.addLongFact(context.getString(R.string.wallet_address_type), "", R.style.TextAppearance_Permafrost_Body)
+        path = facts.addLongFact(context.getString(R.string.wallet_path), "")
+        fingerprint = facts.addLongFact(context.getString(R.string.wallet_fingerprint), "", R.style.TextAppearance_Permafrost_MonoStrong)
 
         val rows = Card(context)
         rows.addRow(context.getString(R.string.wallet_addresses)) { onOpen(WalletRow.ADDRESSES) }

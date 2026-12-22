@@ -8,6 +8,7 @@ import io.github.yojen7.permafrost.core.qr.QRCodeGenerator
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
+import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.addNotice
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.navigation.Route
@@ -43,8 +44,7 @@ class ExportScreen(
             val qr = QrFrame(context, context.getString(R.string.export_qr))
             column.add(text(context, R.style.TextAppearance_Permafrost_Body, context.getString(R.string.export_hint)), above = R.dimen.space_2)
             column.add(qr, above = R.dimen.space_4, width = LinearLayout.LayoutParams.WRAP_CONTENT)
-            column.add(text(context, R.style.TextAppearance_Permafrost_Caption, context.getString(R.string.export_descriptor)), above = R.dimen.space_6)
-            column.add(text(context, R.style.TextAppearance_Permafrost_Mono, descriptor), above = R.dimen.space_1)
+            column.add(Card(context).apply { addLongFact(context.getString(R.string.export_descriptor), descriptor) }, above = R.dimen.space_4)
             scope = Scope(Dispatch.mainImmediate).also {
                 it.launch { qr.show(withContext(Dispatch.background) { QRCodeGenerator.generateQRCode(ur.uppercase()) }) }
             }

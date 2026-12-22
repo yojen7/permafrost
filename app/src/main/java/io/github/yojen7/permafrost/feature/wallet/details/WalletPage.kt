@@ -8,13 +8,15 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.Card
+import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.QrView
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 
 /*
  * What the wallet screens are built from: a page under a top bar, a column that scrolls, text in
- * one of the theme's appearances, and a QR code that is drawn while a ring shows.
+ * one of the theme's appearances, facts in a card, and a QR code that is drawn while a ring shows.
  */
 
 /** A screen's root: [bar] over [content], which takes the rest, clear of the system bars. */
@@ -51,6 +53,24 @@ internal fun LinearLayout.add(view: View, above: Int = R.dimen.space_3, width: I
         topMargin = resources.getDimensionPixelSize(above)
         gravity = android.view.Gravity.CENTER_HORIZONTAL
     })
+}
+
+/** Adds a fact to the card, [value] beside [label], or under it when the two don't fit on one line. */
+internal fun Card.addFact(label: CharSequence, value: CharSequence, appearance: Int = R.style.TextAppearance_Permafrost_BodyStrong) =
+    addView(LabelledValue(context).also {
+        val side = resources.getDimensionPixelSize(R.dimen.space_4)
+        val ends = resources.getDimensionPixelSize(R.dimen.space_3)
+        it.setPadding(side, ends, side, ends)
+        it.label.text = label
+        it.value.text = value
+        it.value.setTextAppearance(appearance)
+    })
+
+/** Adds a fact to the card, [value] under [label], where it has the whole width. Returns the value's view. */
+internal fun Card.addLongFact(label: CharSequence, value: CharSequence, appearance: Int = R.style.TextAppearance_Permafrost_Mono): TextView {
+    val row = addRow(label, value)
+    row.findViewById<TextView>(R.id.row_title).setTextAppearance(R.style.TextAppearance_Permafrost_Caption)
+    return row.findViewById<TextView>(R.id.row_value).apply { setTextAppearance(appearance) }
 }
 
 /** A QR code on a white square, with the ring over it until the code is set ([show]). */

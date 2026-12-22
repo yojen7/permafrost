@@ -17,67 +17,66 @@
         android:layout_weight="1"
         android:paddingHorizontal="@dimen/screen_margin">
 
-        <LinearLayout
-            android:id="@+id/home_wallet"
-            style="@style/Widget.Permafrost.Row"
+        <io.github.yojen7.permafrost.core.ui.views.Card
+            android:id="@+id/home_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_2"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
             android:visibility="gone">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/home_wallet"
+                style="@style/Widget.Permafrost.Row"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/home_wallet_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_1"
-                    android:baselineAligned="true"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:id="@+id/home_wallet_name"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="@dimen/space_2"
-                        android:text="@string/fingerprint"
-                        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                        android:layout_weight="1"
+                        android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
 
-                    <TextView
-                        android:id="@+id/home_wallet_fingerprint"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.Permafrost.MonoStrong" />
+                    <ImageView
+                        android:layout_width="@dimen/icon"
+                        android:layout_height="@dimen/icon"
+                        android:layout_marginStart="@dimen/space_2"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_right"
+                        android:tint="@color/text_secondary" />
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/home_wallet_testnet"
+                    style="@style/Widget.Permafrost.Badge.Accent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:text="@string/testnet"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:text="@string/fingerprint"
+                    android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+
+                <TextView
+                    android:id="@+id/home_wallet_fingerprint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:textAppearance="@style/TextAppearance.Permafrost.MonoStrong" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/home_wallet_testnet"
-                style="@style/Widget.Permafrost.Badge.Accent"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/space_3"
-                android:text="@string/testnet"
-                android:visibility="gone" />
-
-            <ImageView
-                android:layout_width="@dimen/icon"
-                android:layout_height="@dimen/icon"
-                android:layout_marginStart="@dimen/space_2"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_chevron_right"
-                android:tint="@color/text_secondary" />
-        </LinearLayout>
+        </io.github.yojen7.permafrost.core.ui.views.Card>
 
         <LinearLayout
             android:id="@+id/home_empty"
@@ -98,14 +97,13 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_4"
+                android:layout_marginTop="@dimen/space_3"
                 android:text="@string/no_wallet"
-                android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+                android:textAppearance="@style/TextAppearance.Permafrost.Title" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_2"
                 android:gravity="center"
                 android:text="@string/no_wallet_hint"
                 android:textAppearance="@style/TextAppearance.Permafrost.Small" />

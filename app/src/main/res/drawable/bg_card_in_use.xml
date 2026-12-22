@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A card outlined as the one in use -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="@dimen/radius_card" />
+    <solid android:color="@color/surface" />
+    <stroke android:width="@dimen/stroke_focus" android:color="@color/accent" />
+</shape>

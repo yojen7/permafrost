@@ -5,13 +5,15 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.withContext
+import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.util.BuildVerification
 import io.github.yojen7.permafrost.feature.auth.screenScope
 import io.github.yojen7.permafrost.feature.wallet.details.add
+import io.github.yojen7.permafrost.feature.wallet.details.addFact
+import io.github.yojen7.permafrost.feature.wallet.details.addLongFact
 import io.github.yojen7.permafrost.feature.wallet.details.column
 import io.github.yojen7.permafrost.feature.wallet.details.page
 import io.github.yojen7.permafrost.feature.wallet.details.scrolling
@@ -24,8 +26,8 @@ import io.github.yojen7.permafrost.navigation.Screen
  * Name, what the app is, what is needed to verify the installed build ([BuildVerification]), and
  * its origin and licence (GPL-3.0-or-later, section 5(a)).
  *
- * Each fact is a label over its value in a fixed-width font, so hashes can be compared character
- * by character. Nothing here can be selected or copied: the values are read and compared.
+ * A hash is under its label in a fixed-width font, so that it can be compared character by
+ * character. Nothing here can be selected or copied: the values are read and compared.
  */
 class AboutScreen(private val onBack: () -> Unit) : Screen(Route.ABOUT) {
 
@@ -50,18 +52,17 @@ class AboutScreen(private val onBack: () -> Unit) : Screen(Route.ABOUT) {
         column.add(text(context, R.style.TextAppearance_Permafrost_Body, context.getString(R.string.about_line)), above = R.dimen.space_6)
         column.add(text(context, R.style.TextAppearance_Permafrost_Heading, context.getString(R.string.this_build)), above = R.dimen.space_6)
 
-        fun fact(label: CharSequence, value: CharSequence): TextView {
-            column.add(text(context, R.style.TextAppearance_Permafrost_Caption, label))
-            return text(context, R.style.TextAppearance_Permafrost_Mono, value).also { column.add(it, above = R.dimen.space_1) }
-        }
-        verification.buildFacts().forEach { fact(it.label, it.value) }
+        val build = Card(context)
+        column.add(build, above = R.dimen.space_2)
+        // A hash is as long as a commit's at the least
+        verification.buildFacts().forEach { if (it.value.length < 40) build.addFact(it.label, it.value) else build.addLongFact(it.label, it.value) }
         val certificates = runCatching { verification.signingCertificateSha256() }.getOrNull()
-        fact(
+        build.addLongFact(
             context.getString(R.string.build_cert),
             certificates?.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: context.getString(R.string.build_cert_unreadable)
         )
         // Reading the whole APK takes a moment, so it is hashed off the main thread
-        val apk = fact(context.getString(R.string.build_apk), context.getString(R.string.working))
+        val apk = build.addLongFact(context.getString(R.string.build_apk), context.getString(R.string.working))
         scope.launch {
             apk.text = withContext(Dispatch.background) { runCatching { verification.apkSha256() }.getOrNull() }
                 ?: context.getString(R.string.build_apk_unreadable)
