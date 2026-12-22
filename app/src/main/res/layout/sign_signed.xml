@@ -17,6 +17,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:text="@string/signed_hint"
             android:textAppearance="@style/TextAppearance.Permafrost.Body" />
 
@@ -56,41 +57,45 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_2"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
             android:visibility="gone">
 
-            <ImageButton
-                android:id="@+id/signed_previous"
-                android:layout_width="@dimen/touch_min"
-                android:layout_height="@dimen/touch_min"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/signed_previous"
-                android:src="@drawable/ic_chevron_left"
-                android:tint="@color/text_button" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
 
-            <ImageButton
-                android:id="@+id/signed_play"
-                android:layout_width="@dimen/touch_min"
-                android:layout_height="@dimen/touch_min"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:tint="@color/accent" />
+                <ImageButton
+                    android:id="@+id/signed_previous"
+                    android:layout_width="@dimen/touch_min"
+                    android:layout_height="@dimen/touch_min"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/signed_previous"
+                    android:src="@drawable/ic_chevron_left"
+                    android:tint="@color/text_button" />
 
-            <ImageButton
-                android:id="@+id/signed_next"
-                android:layout_width="@dimen/touch_min"
-                android:layout_height="@dimen/touch_min"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/signed_next"
-                android:src="@drawable/ic_chevron_right"
-                android:tint="@color/text_button" />
+                <ImageButton
+                    android:id="@+id/signed_play"
+                    android:layout_width="@dimen/touch_min"
+                    android:layout_height="@dimen/touch_min"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:tint="@color/accent" />
+
+                <ImageButton
+                    android:id="@+id/signed_next"
+                    android:layout_width="@dimen/touch_min"
+                    android:layout_height="@dimen/touch_min"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/signed_next"
+                    android:src="@drawable/ic_chevron_right"
+                    android:tint="@color/text_button" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/signed_part"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/space_3"
-                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+                android:textAppearance="@style/TextAppearance.Permafrost.Small" />
         </LinearLayout>
 
         <TextView
