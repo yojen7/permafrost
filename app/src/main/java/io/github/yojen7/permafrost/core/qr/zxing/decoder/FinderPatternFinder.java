@@ -6,11 +6,8 @@
 package io.github.yojen7.permafrost.core.qr.zxing.decoder;
 
 
-import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 
@@ -25,7 +22,6 @@ import java.util.List;
 final class FinderPatternFinder {
 
   private static final int CENTER_QUORUM = 2;
-  private static final EstimatedModuleComparator moduleComparator = new EstimatedModuleComparator();
   static final int MIN_SKIP = 3; // 1 pixel/module times 3 modules/center
   static final int MAX_MODULES = 97; // support up to version 20 for mobile clients
 
@@ -532,10 +528,7 @@ final class FinderPatternFinder {
       }
     }
 
-    // A more up-to-date version would be "possibleCenters.sort(moduleComparator);"
-    // But we need this old syntax for android API 23 (Marshmallow) and below
-    // cf. https://github.com/zxing/zxing/issues/1358
-    Collections.sort(possibleCenters, moduleComparator);
+    possibleCenters.sort((a, b) -> Float.compare(a.getEstimatedModuleSize(), b.getEstimatedModuleSize()));
 
     double distortion = Double.MAX_VALUE;
     FinderPattern[] bestPatterns = new FinderPattern[3];
@@ -614,16 +607,6 @@ final class FinderPatternFinder {
     }
 
     return bestPatterns;
-  }
-
-  /**
-   * <p>Orders by {@link FinderPattern#getEstimatedModuleSize()}</p>
-   */
-  private static final class EstimatedModuleComparator implements Comparator<FinderPattern>, Serializable {
-    @Override
-    public int compare(FinderPattern center1, FinderPattern center2) {
-      return Float.compare(center1.getEstimatedModuleSize(), center2.getEstimatedModuleSize());
-    }
   }
 
 }
