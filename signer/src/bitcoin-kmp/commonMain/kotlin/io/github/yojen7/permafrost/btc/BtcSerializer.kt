@@ -38,8 +38,6 @@ public abstract class BtcSerializer<T> {
 
     public open fun read(input: String): T = read(input, Protocol.PROTOCOL_VERSION)
 
-    public open fun validate(message: T) {}
-
     public companion object {
         /**
          * The maximum size of a serialized object in bytes or number of elements

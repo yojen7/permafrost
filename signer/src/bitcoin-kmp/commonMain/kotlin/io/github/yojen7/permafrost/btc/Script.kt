@@ -13,8 +13,6 @@ import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 
 public object Script {
-    public const val MAX_SCRIPT_ELEMENT_SIZE: Int = 520
-
     public fun scriptIterator(input: Input): Iterator<ScriptElt> {
         return object : Iterator<ScriptElt> {
 

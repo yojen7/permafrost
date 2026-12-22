@@ -34,7 +34,6 @@ public data class TxHash(@JvmField val value: ByteVector32) {
  * Some explorers and bitcoin RPCs use this encoding for their inputs.
  */
 public data class TxId(@JvmField val value: ByteVector32) {
-    public constructor(txid: ByteArray) : this(txid.byteVector32())
     public constructor(txid: String) : this(ByteVector32(txid))
     public constructor(hash: TxHash) : this(hash.value.reversed())
 
@@ -83,19 +82,9 @@ public data class OutPoint(@JvmField val hash: TxHash, @JvmField val index: Long
 }
 
 public data class ScriptWitness(@JvmField val stack: List<ByteVector>) {
-    public constructor() : this(listOf())
-
     public fun isNull(): Boolean = stack.isEmpty()
 
     public fun isNotNull(): Boolean = !isNull()
-
-    public fun push(item: ByteVector): ScriptWitness = this.copy(stack = this.stack + item)
-
-    public fun push(item: ByteArray): ScriptWitness = push(ByteVector(item))
-
-    public fun push(script: List<ScriptElt>): ScriptWitness = push(Script.write(script))
-
-    public fun last(): ByteVector = stack.last()
 
     @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")
     public companion object : BtcSerializer<ScriptWitness>() {
@@ -132,11 +121,8 @@ public data class TxIn(
 
     public constructor(outPoint: OutPoint, sequence: Long) : this(outPoint, ByteVector.empty, sequence)
 
-    public constructor(outPoint: OutPoint, signatureScript: List<ScriptElt>, sequence: Long) : this(outPoint, Script.write(signatureScript), sequence)
-
     public val hasWitness: Boolean get() = witness.isNotNull()
 
-    @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")
     public companion object : BtcSerializer<TxIn>() {
         /* Setting nSequence to this value for every input in a transaction disables nLockTime. */
         public const val SEQUENCE_FINAL: Long = 0xffffffffL
@@ -153,11 +139,6 @@ public data class TxIn(
             OutPoint.write(message.outPoint, out)
             writeScript(message.signatureScript, out)
             writeUInt32(message.sequence.toUInt(), out)
-        }
-
-        @JvmStatic
-        override fun validate(input: TxIn) {
-            require(input.signatureScript.size() <= Script.MAX_SCRIPT_ELEMENT_SIZE) { "signature script is ${input.signatureScript.size()} bytes, limit is $Script.MaxScriptElementSize bytes" }
         }
     }
 }
@@ -188,12 +169,6 @@ public data class TxOut(@JvmField val amount: Satoshi, @JvmField val publicKeySc
         @JvmStatic
         override fun read(input: ByteArray): TxOut {
             return super.read(input)
-        }
-
-        @JvmStatic
-        override fun validate(t: TxOut) {
-            require(t.amount in Satoshi(0L)..Satoshi.MAX_MONEY) { "invalid txout amount: ${t.amount}" }
-            require(t.publicKeyScript.size() < Script.MAX_SCRIPT_ELEMENT_SIZE) { "public key script is ${t.publicKeyScript.size()} bytes, limit is ${Script.MAX_SCRIPT_ELEMENT_SIZE} bytes" }
         }
     }
 }
@@ -257,8 +232,6 @@ public data class Transaction(
     public val hash: TxHash by lazy { TxHash(Crypto.hash256(write(this, SERIALIZE_TRANSACTION_NO_WITNESS))) }
 
     public val txid: TxId by lazy { TxId(hash) }
-
-    public fun isCoinbase(): Boolean = txIn.count() == 1 && txIn.first().outPoint.isCoinbase
 
     /** The BIP-143 digest an input signs: witness version 0, the only kind signed here. */
     public fun hashForSigning(inputIndex: Int, previousOutputScript: ByteArray, sighashType: Int, amount: Satoshi): ByteArray {
@@ -404,22 +377,5 @@ public data class Transaction(
         override fun read(input: ByteArray): Transaction {
             return super.read(input)
         }
-
-        @JvmStatic
-        override fun validate(input: Transaction) {
-            require(input.txIn.isNotEmpty()) { "input list cannot be empty" }
-            require(input.txOut.isNotEmpty()) { "output list cannot be empty" }
-            input.txIn.forEach { TxIn.validate(it) }
-            input.txOut.forEach { TxOut.validate(it) }
-            val outPoints = input.txIn.map { it.outPoint }
-            require(outPoints.count() == outPoints.toSet().size) { "duplicate inputs" }
-            if (input.isCoinbase()) {
-                require(input.txIn.first().signatureScript.size() >= 2) { "coinbase script size" }
-                require(input.txIn.first().signatureScript.size() <= 100) { "coinbase script size" }
-            } else {
-                require(input.txIn.all { !OutPoint.isCoinbase(it.outPoint) }) { "prevout is null" }
-            }
-        }
-
     }
 }

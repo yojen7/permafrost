@@ -220,8 +220,8 @@ class PsbtTestsCommon {
         val tx = Transaction(
             version = 2,
             txIn = listOf(
-                TxIn(OutPoint(inputTx1, 1), listOf(), 0),
-                TxIn(OutPoint(inputTx2, 0), listOf(), 6)
+                TxIn(OutPoint(inputTx1, 1), 0),
+                TxIn(OutPoint(inputTx2, 0), 6)
             ),
             txOut = listOf(
                 TxOut(300.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d")),
@@ -238,14 +238,14 @@ class PsbtTestsCommon {
 
         val outputIndexMismatch = updated.copy(
             global = updated.global.copy(
-                tx = tx.copy(txIn = listOf(TxIn(OutPoint(inputTx1, 3), listOf(), 0), TxIn(OutPoint(inputTx2, 0), listOf(), 6)))
+                tx = tx.copy(txIn = listOf(TxIn(OutPoint(inputTx1, 3), 0), TxIn(OutPoint(inputTx2, 0), 6)))
             )
         )
         assertEquals(Psbt.read(Psbt.write(outputIndexMismatch)), Either.Left(ParseFailure.InvalidTxInput("non-witness utxo does not match psbt outpoint")))
 
         val txIdMismatch = updated.copy(
             global = updated.global.copy(
-                tx = tx.copy(txIn = listOf(TxIn(OutPoint(inputTx2, 1), listOf(), 0), TxIn(OutPoint(inputTx2, 0), listOf(), 6)))
+                tx = tx.copy(txIn = listOf(TxIn(OutPoint(inputTx2, 1), 0), TxIn(OutPoint(inputTx2, 0), 6)))
             )
         )
         assertEquals(Psbt.read(Psbt.write(txIdMismatch)), Either.Left(ParseFailure.InvalidTxInput("non-witness utxo does not match psbt outpoint")))
@@ -512,8 +512,8 @@ class PsbtTestsCommon {
         val unsignedTx = Transaction(
             version = 2,
             txIn = listOf(
-                TxIn(OutPoint(TxId("75ddabb27b8845f5247975c8a5ba7c6f336c4570708ebe230caf6db5217ae858"), 0), listOf(), TxIn.SEQUENCE_FINAL),
-                TxIn(OutPoint(TxId("1dea7cd05979072a3578cab271c02244ea8a090bbb46aa680a65ecd027048d83"), 1), listOf(), TxIn.SEQUENCE_FINAL)
+                TxIn(OutPoint(TxId("75ddabb27b8845f5247975c8a5ba7c6f336c4570708ebe230caf6db5217ae858"), 0), TxIn.SEQUENCE_FINAL),
+                TxIn(OutPoint(TxId("1dea7cd05979072a3578cab271c02244ea8a090bbb46aa680a65ecd027048d83"), 1), TxIn.SEQUENCE_FINAL)
             ),
             txOut = listOf(
                 TxOut(149_990_000.toSatoshi(), ByteVector("0014d85c2b71d0060b09c9886aeb815e50991dda124d")),
@@ -629,7 +629,7 @@ class PsbtTestsCommon {
         val inputTx2 = Transaction(2, listOf(), listOf(TxOut(800.toSatoshi(), listOf()), TxOut(600.toSatoshi(), listOf())), 0)
         val tx = Transaction(
             2,
-            listOf(TxIn(OutPoint(inputTx1, 1), listOf(), 0), TxIn(OutPoint(inputTx2, 0), listOf(), 6)),
+            listOf(TxIn(OutPoint(inputTx1, 1), 0), TxIn(OutPoint(inputTx2, 0), 6)),
             listOf(TxOut(300.toSatoshi(), listOf()), TxOut(1000.toSatoshi(), listOf())),
             3
         )
