@@ -11,7 +11,7 @@ import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
-import io.github.yojen7.permafrost.core.ui.views.showMessage
+import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -72,7 +72,7 @@ class UnlockScreen(
             model.unlockState.collect { state ->
                 form.visibility = if (state.isAuthenticating) View.GONE else View.VISIBLE
                 busy.visibility = if (state.isAuthenticating) View.VISIBLE else View.GONE
-                error.showMessage(state.errorMessage)
+                error.showError(state.errorMessage)
                 password.visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 page.findViewById<View>(R.id.unlock_button).visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 recover.visibility = if (state.walletDamaged) View.VISIBLE else View.GONE

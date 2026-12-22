@@ -9,6 +9,7 @@ import android.widget.Switch
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
@@ -16,7 +17,7 @@ import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
-import io.github.yojen7.permafrost.core.ui.views.showMessage
+import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.core.ui.views.onDone
@@ -24,7 +25,6 @@ import io.github.yojen7.permafrost.feature.auth.screenScope
 import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletViewModel.UiState
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
-import java.util.Locale
 
 /**
  * Import: the wallet's seed, in three steps. How many words (and, behind "More options", testnet
@@ -113,7 +113,8 @@ class ImportWalletScreen(
             }
             model.setUseBip39Passphrase(on)
         }
-        val fingerprint = page.findViewById<TextView>(R.id.import_fingerprint)
+        val fingerprint = page.findViewById<LabelledValue>(R.id.import_fingerprint)
+        fingerprint.label.setText(R.string.fingerprint)
         val problem = page.findViewById<TextView>(R.id.import_passphrase_problem)
         val error = page.findViewById<TextView>(R.id.import_error)
         val button = page.findViewById<Button>(R.id.import_button)
@@ -157,12 +158,10 @@ class ImportWalletScreen(
 
             usePassphrase.isChecked = state.useBip39Passphrase
             passphraseFields.visibility = if (state.useBip39Passphrase) View.VISIBLE else View.GONE
-            problem.showMessage(state.passphraseProblem)
-            fingerprint.showMessage(
-                if (state.realtimeFingerprint.isEmpty()) ""
-                else String.format(Locale.US, context.getString(R.string.import_fingerprint), state.realtimeFingerprint)
-            )
-            error.showMessage(state.errorMessage)
+            problem.showError(state.passphraseProblem)
+            fingerprint.value.text = state.realtimeFingerprint
+            fingerprint.visibility = if (state.realtimeFingerprint.isEmpty()) View.GONE else View.VISIBLE
+            error.showError(state.errorMessage)
             // While the import runs: nothing can be changed, and the button shows the ring
             val idle = !state.isImportingWallet
             listOf(usePassphrase, passphrase, confirmation, button).forEach { it.isEnabled = idle }

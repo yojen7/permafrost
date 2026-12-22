@@ -34,7 +34,7 @@ class StartOverConfirmTest {
     @Test
     fun `unlock warns about the failure limit without a remaining count`() {
         assertEquals(
-            "10 wrong passwords erase everything Permafrost stores. The count starts again when you unlock with your main password.",
+            "10 wrong passwords erase everything Permafrost stores.",
             ResStrings["unlock_warning"].replace("%1\$d", Vault.MAX_FAILURES.toString()),
         )
     }

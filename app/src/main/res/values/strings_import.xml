@@ -32,7 +32,6 @@
     <string name="import_has_passphrase">This seed has a passphrase</string>
     <string name="import_passphrase">Passphrase</string>
     <string name="import_passphrase_again">Type it again</string>
-    <string name="import_fingerprint">Fingerprint %1$s</string>
     <string name="import_passphrase_note">Permafrost never saves the passphrase. You type it each time you open this wallet, and a passphrase that gives a different fingerprint is refused.</string>
     <string name="import_button">Import wallet</string>
     <!-- Calculate last word -->

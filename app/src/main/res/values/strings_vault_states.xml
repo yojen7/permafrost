@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Unlock -->
-    <string name="unlock_warning">%1$d wrong passwords erase everything Permafrost stores. The count starts again when you unlock with your main password.</string>
+    <string name="unlock_warning">%1$d wrong passwords erase everything Permafrost stores.</string>
     <string name="input_environment_warning">A keyboard or accessibility service that isn\'t part of the system is on, and it may read what you type. Switch to the system keyboard and turn the service off before you type a password or passphrase.</string>
     <string name="confirm_delete_wallet">Delete wallet for good</string>
     <!-- Change password -->

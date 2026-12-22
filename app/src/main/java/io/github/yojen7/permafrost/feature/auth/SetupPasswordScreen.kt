@@ -12,7 +12,7 @@ import io.github.yojen7.permafrost.core.storage.UnsupportedReason
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
-import io.github.yojen7.permafrost.core.ui.views.showMessage
+import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.SetupStep
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.SetupUiState
@@ -126,7 +126,7 @@ class SetupPasswordScreen(
             duress.isChecked = state.useDuress
             decoyFields.visibility = if (state.useDecoy) View.VISIBLE else View.GONE
             duressFields.visibility = if (state.useDuress) View.VISIBLE else View.GONE
-            error.showMessage(state.errorMessage)
+            error.showError(state.errorMessage)
             // While setup runs: nothing can be changed, and the button shows the ring
             val idle = !state.isProcessing
             (fields + decoy + duress + button).forEach { it.isEnabled = idle }

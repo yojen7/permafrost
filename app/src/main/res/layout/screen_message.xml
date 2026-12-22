@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Key lost and Unsupported, inside auth_page: a title, what it means, and at most one action -->
+<!-- Key lost and Unsupported, inside auth_page: a title, what it means, and at most one action: to
+     try again, or outlined, since it erases, to start over -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <TextView
@@ -8,25 +9,50 @@
         android:layout_height="wrap_content"
         android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
 
-    <TextView
-        android:id="@+id/message_text"
+    <io.github.yojen7.permafrost.core.ui.views.Card
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_3"
-        android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+        android:layout_marginTop="@dimen/space_2">
+
+        <TextView
+            android:id="@+id/message_text"
+            style="@style/Widget.Permafrost.Paragraph"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!-- What to do, on Key lost -->
+        <TextView
+            android:id="@+id/message_restore"
+            style="@style/Widget.Permafrost.Paragraph"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_lost_restore"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </io.github.yojen7.permafrost.core.ui.views.Card>
 
     <Button
-        android:id="@+id/message_action"
+        android:id="@+id/message_retry"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_6"
         android:visibility="gone" />
 
-    <!-- Beside "Start over" on a damaged vault, once the question is asked -->
+    <Button
+        android:id="@+id/message_start_over"
+        style="@style/Widget.Permafrost.Button.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_6"
+        android:visibility="gone" />
+
+    <!-- Under "Start over" on a damaged vault, once the question is asked -->
     <Button
         android:id="@+id/message_erase"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_3"
+        android:backgroundTint="@color/button_danger_bg"
         android:text="@string/erase"
         android:visibility="gone" />
 </merge>

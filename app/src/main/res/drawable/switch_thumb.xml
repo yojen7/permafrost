@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The empty layer gives the thumb the track's height. An inset would do the same, but a Switch
+     takes it off the track -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size android:width="32dp" android:height="32dp" />
+        </shape>
+    </item>
+    <item android:width="20dp" android:height="20dp" android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="@color/switch_thumb" />
+        </shape>
+    </item>
+</layer-list>

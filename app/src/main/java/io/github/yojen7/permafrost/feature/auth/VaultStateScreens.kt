@@ -64,7 +64,7 @@ class UnsupportedScreen(
         val text = context.getString(unsupportedReasonText(reason))
         retryLabels(reason)?.let { (title, action) ->
             return messagePage(context, context.getString(title), text).also { page ->
-                page.findViewById<Button>(R.id.message_action).apply {
+                page.findViewById<Button>(R.id.message_retry).apply {
                     setText(action)
                     visibility = View.VISIBLE
                     setOnClickListener {
@@ -87,7 +87,7 @@ class UnsupportedScreen(
         }
         val page = messagePage(context, context.getString(R.string.cannot_read_vault_title), text)
         val message = page.findViewById<TextView>(R.id.message_text)
-        val action = page.findViewById<Button>(R.id.message_action)
+        val action = page.findViewById<Button>(R.id.message_start_over)
         val erase = page.findViewById<Button>(R.id.message_erase)
         action.visibility = View.VISIBLE
         action.setText(R.string.start_over)
@@ -146,9 +146,10 @@ class KeyLostScreen(
     override fun createView(context: Context): View = messagePage(
         context,
         context.getString(R.string.key_lost_title),
-        context.getString(R.string.key_lost_body) + "\n\n" + context.getString(R.string.key_lost_restore),
+        context.getString(R.string.key_lost_body),
     ).also { page ->
-        val startOver = page.findViewById<Button>(R.id.message_action)
+        page.findViewById<View>(R.id.message_restore).visibility = View.VISIBLE
+        val startOver = page.findViewById<Button>(R.id.message_start_over)
         startOver.setText(R.string.start_over)
         startOver.visibility = View.VISIBLE
         startOver.setOnClickListener {

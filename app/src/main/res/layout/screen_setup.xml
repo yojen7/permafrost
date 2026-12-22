@@ -25,26 +25,30 @@
             android:text="@string/setup_title"
             android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
 
-        <TextView
+        <io.github.yojen7.permafrost.core.ui.views.Card
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:text="@string/setup_warning_1"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+            android:layout_marginTop="@dimen/space_2">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:text="@string/setup_warning_2"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+            <TextView
+                style="@style/Widget.Permafrost.Paragraph"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_warning_1" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:text="@string/setup_warning_3"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+            <TextView
+                style="@style/Widget.Permafrost.Paragraph"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_warning_2" />
+
+            <TextView
+                style="@style/Widget.Permafrost.Paragraph"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_warning_3"
+                android:textStyle="bold" />
+        </io.github.yojen7.permafrost.core.ui.views.Card>
 
         <Button
             android:id="@+id/setup_continue"
@@ -223,12 +227,10 @@
 
         <TextView
             android:id="@+id/setup_error"
+            style="@style/Widget.Permafrost.Error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_4"
-            android:accessibilityLiveRegion="polite"
-            android:textAppearance="@style/TextAppearance.Permafrost.Error"
-            android:visibility="gone" />
+            android:layout_marginTop="@dimen/space_4" />
 
         <TextView
             android:layout_width="match_parent"

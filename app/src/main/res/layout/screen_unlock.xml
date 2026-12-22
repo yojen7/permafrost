@@ -10,6 +10,16 @@
         android:textAppearance="@style/TextAppearance.Permafrost.Body"
         android:textColor="@color/text_secondary" />
 
+    <!-- The text has the number of attempts in it: set in code -->
+    <TextView
+        android:id="@+id/unlock_warning"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_1"
+        android:breakStrategy="balanced"
+        android:gravity="center_horizontal"
+        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+
     <LinearLayout
         android:id="@+id/unlock_form"
         android:accessibilityDataSensitive="yes"
@@ -21,19 +31,12 @@
         <!-- Shown while the keyboard or an accessibility service is not a system app -->
         <TextView
             android:id="@+id/unlock_input_warning"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:paddingBottom="@dimen/space_3"
             android:text="@string/input_environment_warning"
             android:textAppearance="@style/TextAppearance.Permafrost.Body"
             android:visibility="gone" />
-
-        <!-- The text has the number of attempts in it: set in code -->
-        <TextView
-            android:id="@+id/unlock_warning"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingBottom="@dimen/space_3"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
 
         <TextView
             android:layout_width="match_parent"
@@ -52,12 +55,10 @@
 
         <TextView
             android:id="@+id/unlock_error"
+            style="@style/Widget.Permafrost.Error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_2"
-            android:accessibilityLiveRegion="polite"
-            android:textAppearance="@style/TextAppearance.Permafrost.Error"
-            android:visibility="gone" />
+            android:layout_marginTop="@dimen/space_3" />
 
         <Button
             android:id="@+id/unlock_button"
@@ -69,15 +70,19 @@
         <!-- In place of the password when the wallet is damaged: delete it, after asking -->
         <Button
             android:id="@+id/unlock_delete"
-            android:layout_width="wrap_content"
+            style="@style/Widget.Permafrost.Button.Secondary"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_6"
             android:text="@string/delete_wallet"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/unlock_delete_cancel"
-            android:layout_width="wrap_content"
+            style="@style/Widget.Permafrost.Button.Secondary"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
             android:text="@string/cancel"
             android:visibility="gone" />
     </LinearLayout>
