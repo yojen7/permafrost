@@ -33,9 +33,9 @@ session, the decoy and duress passwords and the screens sit outside it.
   in the app.
 - **Decoy and duress vaults** are made at first setup only. When one password would open several
   slots, the duress slot wins, then the decoy, then the main vault. Change password changes the
-  password of whichever vault is open, a decoy's too. Keep the three different: a decoy changed to
-  the main password hides the main vault, and one changed to the duress password destroys the
-  other vaults at unlock.
+  password of whichever vault is open. From the main vault, a password that already opens another
+  vault is refused; a decoy's change isn't checked, so keep the passwords different
+  ([User guide](USER-GUIDE.md#3-set-up-the-app)).
 - **Ten wrong passwords erase everything.** The count runs since the last main or duress unlock. A
   decoy unlock leaves it as it was, and a cancelled screen-lock prompt counts nothing. A guess is
   counted in the file before its key operation ends. A wipe deletes the StrongBox keys first, then
