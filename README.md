@@ -56,12 +56,52 @@ To judge it:
 
 ## Screenshots
 
+The pictures come from a test build with test data, since the app blocks screenshots. The test seed
+is public: never send coins to it.
+
 | | | |
 |---|---|---|
-| ![The review](docs/images/review.png)<br>The review | ![A refusal](docs/images/refusal.png)<br>A refusal | ![The signed PSBT](docs/images/signed-psbt.png)<br>The signed PSBT, frame 1 of 2 |
+| ![Review screen with the amount sent, the network fee, the total and each output address](docs/images/review.png)<br>The review | ![Review screen with a red warning on a high network fee](docs/images/high-fee.png)<br>A high fee | ![Refused review saying Permafrost won't sign this, with the reason and numbered outputs](docs/images/refusal.png)<br>A refusal |
+| ![Signed transaction shown as an animated QR code with its part number](docs/images/signed.png)<br>Signed | ![Wallet screen with the wallet's facts and the Sign a transaction button](docs/images/wallet.png)<br>The wallet | ![Home screen listing the wallet with its network and fingerprint](docs/images/home.png)<br>Home |
 
-Taken on an emulator from a debug build at the tag, with the BIP-39 test mnemonic on testnet.
-Never send coins to it.
+<details>
+<summary>Setup and unlock</summary>
+
+| | | |
+|---|---|---|
+| ![First screen warning that the stored wallet can be lost, before asking to confirm the paper seed](docs/images/before-you-start.png)<br>Before you start | ![Setup screen with the app password and the decoy and duress switches](docs/images/passwords.png)<br>Passwords | ![Unlock screen with one password field](docs/images/unlock.png)<br>Unlock |
+| ![Unlock screen with the wrong password message under the field](docs/images/wrong-password.png)<br>Wrong password | ![Home screen with no wallet yet and an Import wallet button](docs/images/home-empty.png)<br>No wallet yet | ![Screen saying the stored wallet can't be opened any more, with a Start over button](docs/images/key-lost.png)<br>Key lost |
+
+</details>
+
+<details>
+<summary>Wallet and signing</summary>
+
+| | | | |
+|---|---|---|---|
+| ![Dialog asking for the passphrase, with the fingerprint it gives](docs/images/open-passphrase.png)<br>Passphrase at opening | ![Camera view scanning an animated QR code, with progress below](docs/images/scan.png)<br>Scanning | ![Scan screen saying the animated QR code stopped](docs/images/scan-stopped.png)<br>Scan stopped | ![List of receive addresses with their index numbers](docs/images/addresses.png)<br>Addresses |
+| ![One receive address as a QR code, with its text and derivation path](docs/images/address.png)<br>One address | ![Watch-only descriptor as a QR code and as text, for Sparrow](docs/images/export.png)<br>Export to Sparrow | ![List of accounts with the one in use marked](docs/images/accounts.png)<br>Accounts | ![Dialog confirming the removal of an account](docs/images/remove-account.png)<br>Remove an account |
+
+</details>
+
+<details>
+<summary>Import</summary>
+
+| | | | |
+|---|---|---|---|
+| ![Import screen choosing 12 or 24 words, with testnet and account number options](docs/images/import-options.png)<br>Import options | ![Seed word entry on the app's own keyboard, with suggestions](docs/images/seed-words.png)<br>Seed words | ![Seed words refused because they don't form a valid seed](docs/images/wrong-word.png)<br>A wrong word | ![Passphrase fields with a mismatch message and the fingerprint](docs/images/passphrase.png)<br>Passphrase |
+
+</details>
+
+<details>
+<summary>Settings and tools</summary>
+
+| | | | |
+|---|---|---|---|
+| ![Settings screen with security, tools, danger zone and about sections](docs/images/settings.png)<br>Settings | ![Change password dialog with a warning to keep passwords different](docs/images/change-password.png)<br>Change password | ![Dialog choosing how long the screen stays on](docs/images/keep-screen-on.png)<br>Keep screen on | ![Dialog asking for the password before deleting the wallet](docs/images/delete-wallet.png)<br>Delete wallet |
+| ![List of possible last words for a seed](docs/images/last-word.png)<br>Last word | ![Word entry for checking the paper backup against the wallet](docs/images/check-backup.png)<br>Check the backup | ![About screen with the version, source commit and certificate hashes](docs/images/about.png)<br>About |  |
+
+</details>
 
 ## Origin
 
