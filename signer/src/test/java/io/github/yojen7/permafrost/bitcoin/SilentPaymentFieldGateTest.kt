@@ -8,7 +8,6 @@ import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
-import io.github.yojen7.permafrost.btc.psbt.ParseFailure
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
@@ -25,14 +24,13 @@ import org.junit.Test
 /**
  * Permafrost has no silent payments, so a PSBT carrying any BIP-375 or BIP-376 field is refused
  * whole, before anything signs it ([SilentPaymentFieldGate], run by the signing gate, `SigningGate`,
- * for the review and for signing). Both read the PSBT through `android.util.Base64`, which JVM
- * tests lack, so the gate itself is checked here.
+ * for the review and for signing). Each PSBT is written and read back first, as a scan brings it.
  */
 class SilentPaymentFieldGateTest {
 
     private val key = PrivateKey(ByteArray(32) { 7 }).publicKey()
 
-    /** A PSBT v2 with one P2WPKH input and one output, carrying [global], [input] and [output] entries. */
+    /** A PSBT with one P2WPKH input and one output, carrying [global], [input] and [output] entries. */
     private fun psbt(
         global: List<DataEntry> = emptyList(),
         input: List<DataEntry> = emptyList(),
@@ -49,11 +47,14 @@ class SilentPaymentFieldGateTest {
             null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, input
         )
         return Psbt(
-            Global(2, tx, emptyList(), global),
+            Global(0, tx, emptyList(), global),
             listOf(psbtInput),
             listOf(Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), output))
         )
     }
+
+    private fun refusal(psbt: Psbt): String? =
+        SilentPaymentFieldGate.refusal((Psbt.read(Psbt.write(psbt).toByteArray()) as Either.Right).value)
 
     /** An entry of [type], keyed by a 33-byte key as the per-scan-key fields are. */
     private fun entry(type: Int, keyData: Int = 33) =
@@ -73,36 +74,23 @@ class SilentPaymentFieldGateTest {
 
     @Test
     fun aPsbtWithoutSilentPaymentFieldsPasses() {
-        assertNull(SilentPaymentFieldGate.refusal(psbt()))
+        assertNull(refusal(psbt()))
         // Other unknown entries, such as a proprietary one (0xfc), are not silent-payment data
-        assertNull(SilentPaymentFieldGate.refusal(psbt(global = listOf(entry(0xfc)), input = listOf(entry(0xfc)), output = listOf(entry(0xfc)))))
+        assertNull(refusal(psbt(global = listOf(entry(0xfc)), input = listOf(entry(0xfc)), output = listOf(entry(0xfc)))))
     }
 
     @Test
     fun everySilentPaymentFieldIsRefusedInItsMap() {
         for (type in SilentPaymentFieldGate.GLOBAL_TYPES) {
-            assertEquals("global $type", SilentPaymentFieldGate.REFUSAL, SilentPaymentFieldGate.refusal(psbt(global = listOf(entry(type.toInt())))))
+            assertEquals("global $type", SilentPaymentFieldGate.REFUSAL, refusal(psbt(global = listOf(entry(type.toInt())))))
         }
         for (type in SilentPaymentFieldGate.INPUT_TYPES) {
-            assertEquals("input $type", SilentPaymentFieldGate.REFUSAL, SilentPaymentFieldGate.refusal(psbt(input = listOf(entry(type.toInt())))))
+            assertEquals("input $type", SilentPaymentFieldGate.REFUSAL, refusal(psbt(input = listOf(entry(type.toInt())))))
             // PSBT_IN_SP_TWEAK has no key data
-            assertEquals("input $type", SilentPaymentFieldGate.REFUSAL, SilentPaymentFieldGate.refusal(psbt(input = listOf(entry(type.toInt(), keyData = 0)))))
+            assertEquals("input $type", SilentPaymentFieldGate.REFUSAL, refusal(psbt(input = listOf(entry(type.toInt(), keyData = 0)))))
         }
         for (type in SilentPaymentFieldGate.OUTPUT_TYPES) {
-            assertEquals("output $type", SilentPaymentFieldGate.REFUSAL, SilentPaymentFieldGate.refusal(psbt(output = listOf(entry(type.toInt(), keyData = 0)))))
+            assertEquals("output $type", SilentPaymentFieldGate.REFUSAL, refusal(psbt(output = listOf(entry(type.toInt(), keyData = 0)))))
         }
-    }
-
-    @Test
-    fun aTweakReadFromTheWireIsRefused() {
-        // As a coordinator would send it: PSBT_IN_SP_TWEAK in a PSBT, written and read back.
-        // bitcoin-kmp reads PSBT version 0 only, so a version 2 one is unreadable and refused as
-        // such before the gate; in version 0 the gate refuses it
-        val tweak = DataEntry(ByteVector(byteArrayOf(0x20)), ByteVector(ByteArray(32) { 5 }))
-        val v2 = psbt(input = listOf(tweak))
-        assertEquals(Either.Left(ParseFailure.UnsupportedPsbtVersion(2)), Psbt.read(Psbt.write(v2).toByteArray()))
-        val v0 = v2.copy(global = v2.global.copy(version = 0))
-        val read = (Psbt.read(Psbt.write(v0).toByteArray()) as Either.Right).value
-        assertEquals(SilentPaymentFieldGate.REFUSAL, SilentPaymentFieldGate.refusal(read))
     }
 }
