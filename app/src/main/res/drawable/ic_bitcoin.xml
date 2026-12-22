@@ -1,4 +1,5 @@
-<!-- The mark beside an amount in BTC. It says nothing by itself: "BTC" is always written -->
+<!-- The mark beside an amount in BTC, where it says nothing by itself: "BTC" is always written.
+     The empty Home shows it too. Drawn for Permafrost. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="16dp"
     android:height="16dp"

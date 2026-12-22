@@ -48,7 +48,7 @@ Under the Apache License, Version 2.0, whose text is in LICENSE-APACHE-2.0.txt:
   from which bcur-kotlin (below) ported UR code.
 - Material Symbols, by Google (https://github.com/google/material-design-icons):
   the ic_*.xml icons in app/src/main/res/drawable/ other than ic_launcher_*,
-  ic_logo and ic_splash_icon.
+  ic_logo, ic_splash_icon and ic_bitcoin, which were drawn for Permafrost.
 
 Under the MIT License:
 

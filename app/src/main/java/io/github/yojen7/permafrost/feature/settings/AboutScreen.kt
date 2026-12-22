@@ -36,12 +36,10 @@ class AboutScreen(private val onBack: () -> Unit) : Screen(Route.ABOUT) {
     override fun createView(context: Context): View {
         val verification = BuildVerification(context.applicationContext)
         val column = column(context)
-        val logo = context.resources.getDimensionPixelSize(R.dimen.touch_min)
         column.addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_logo)
-            imageTintList = context.getColorStateList(R.color.text_primary)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(logo, logo).apply {
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             topMargin = context.resources.getDimensionPixelSize(R.dimen.space_4)
         })

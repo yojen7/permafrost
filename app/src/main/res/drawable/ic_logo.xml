@@ -1,15 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Three stacked bars, narrowing downward: layers of frozen ground. Drawn for Permafrost. -->
+<!-- The snowflake with a Bitcoin coin at its centre: shown inside the app only, never on the home
+     screen. Drawn for Permafrost. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="52"
-    android:viewportHeight="52">
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M32,17V3M32,10l-5,-4M32,10l5,-4"
+        android:strokeWidth="3.6"
+        android:strokeColor="@color/accent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
     <group
-        android:translateX="-28"
-        android:translateY="-28">
+        android:pivotX="32"
+        android:pivotY="32"
+        android:rotation="60">
         <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M36,36H72A5,5 0,0 1,77,41V41A5,5 0,0 1,72,46H36A5,5 0,0 1,31,41V41A5,5 0,0 1,36,36ZM42,49H66A5,5 0,0 1,71,54V54A5,5 0,0 1,66,59H42A5,5 0,0 1,37,54V54A5,5 0,0 1,42,49ZM48,62H60A5,5 0,0 1,65,67V67A5,5 0,0 1,60,72H48A5,5 0,0 1,43,67V67A5,5 0,0 1,48,62Z" />
+            android:pathData="M32,17V3M32,10l-5,-4M32,10l5,-4"
+            android:strokeWidth="3.6"
+            android:strokeColor="@color/accent"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <group
+        android:pivotX="32"
+        android:pivotY="32"
+        android:rotation="120">
+        <path
+            android:pathData="M32,17V3M32,10l-5,-4M32,10l5,-4"
+            android:strokeWidth="3.6"
+            android:strokeColor="@color/accent"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <group
+        android:pivotX="32"
+        android:pivotY="32"
+        android:rotation="180">
+        <path
+            android:pathData="M32,17V3M32,10l-5,-4M32,10l5,-4"
+            android:strokeWidth="3.6"
+            android:strokeColor="@color/accent"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <group
+        android:pivotX="32"
+        android:pivotY="32"
+        android:rotation="240">
+        <path
+            android:pathData="M32,17V3M32,10l-5,-4M32,10l5,-4"
+            android:strokeWidth="3.6"
+            android:strokeColor="@color/accent"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <group
+        android:pivotX="32"
+        android:pivotY="32"
+        android:rotation="300">
+        <path
+            android:pathData="M32,17V3M32,10l-5,-4M32,10l5,-4"
+            android:strokeWidth="3.6"
+            android:strokeColor="@color/accent"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <path
+        android:pathData="M19,32a13,13 0,1 0,26 0a13,13 0,1 0,-26 0"
+        android:strokeWidth="3.6"
+        android:strokeColor="@color/accent" />
+    <group
+        android:scaleX="0.68"
+        android:scaleY="0.68"
+        android:translateX="24.2"
+        android:translateY="23.84">
+        <path
+            android:pathData="M5,5h9a3.4,3.4 0,0 1,0 6.8H8m6,0a3.6,3.6 0,0 1,0 7.2H5M8,5v14M10,2v3m4,-3v3m-4,14v3m4,-3v3"
+            android:strokeWidth="2.4"
+            android:strokeColor="@color/text_primary"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
     </group>
 </vector>
