@@ -10,12 +10,8 @@ import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.DataEntry
-import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
-import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
 import io.github.yojen7.permafrost.btc.OutPoint
-import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
@@ -27,7 +23,6 @@ import io.github.yojen7.permafrost.btc.utils.Either
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 
 /**
  * The previous-transaction rule for segwit v0 inputs (`FeeVerification`), through the signer.
@@ -37,52 +32,15 @@ import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
  * for any input is refused with nothing signed: releasing the inputs that *could* be signed would
  * hand out the first round of the attack. Permafrost has no override.
  */
-class PsbtSignerPolicyTest {
+class PsbtSignerPolicyTest : SpendFixture(isTestnet = true) {
 
-    private val seed = io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-        ""
-    )
-    private val master = DeterministicWallet.generate(seed)
-    private val accountPath = KeyPath("m/84'/1'/0'")
-    private val fingerprint = master.fingerprint()
+    private fun coin(index: Int): Transaction = coin(index, 50_000)
 
-    private fun key(index: Int) = master.derivePrivateKey(KeyPath("m/84'/1'/0'/0/$index"))
-
-    /** A P2WPKH coin of this wallet together with the transaction that created it. */
-    private class Coin(val prevTx: Transaction, val txOut: TxOut) {
-        val outPoint: OutPoint get() = OutPoint(prevTx, 0L)
+    /** [coins] spent to receive address 9, less 1,000 sat. */
+    private fun psbtOf(coins: List<Transaction>, inputs: List<Input>): Psbt {
+        val total = coins.sumOf { it.txOut[0].amount.toLong() }
+        return psbt(coins, inputs, listOf(TxOut(Satoshi(total - 1_000), Script.pay2wpkh(key(9).publicKey))))
     }
-
-    private fun coin(index: Int, amount: Long = 50_000): Coin {
-        val txOut = TxOut(Satoshi(amount), Script.pay2wpkh(key(index).publicKey))
-        val prevTx = Transaction(
-            2,
-            listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0xffffffffL), ByteVector.empty, 0xffffffffL)),
-            listOf(txOut),
-            0
-        )
-        return Coin(prevTx, txOut)
-    }
-
-    private fun input(coin: Coin, index: Int, withPrevTx: Boolean, sighash: Int? = null) =
-        Input.WitnessInput.PartiallySignedWitnessInput(
-            coin.txOut, if (withPrevTx) coin.prevTx else null, sighash, emptyMap(),
-            mapOf(key(index).publicKey to KeyPathWithMaster(fingerprint, KeyPath("m/84'/1'/0'/0/$index"))),
-            null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
-        )
-
-    private fun psbtOf(coins: List<Coin>, inputs: List<Input>): Psbt {
-        val txIns = coins.map { TxIn(it.outPoint, ByteVector.empty, 0xfffffffeL) }
-        val total = coins.sumOf { it.txOut.amount.toLong() }
-        val tx = Transaction(2, txIns, listOf(TxOut(Satoshi(total - 1_000), Script.pay2wpkh(key(9).publicKey))), 0)
-        val output = Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList())
-        return Psbt(Global(0, tx, emptyList(), emptyList()), inputs, listOf(output))
-    }
-
-    private fun sign(psbt: Psbt) = PsbtSigner.signParsedPsbt(
-        psbt, walletKey(master, true), scope = SingleSigSigningScope(accountPath),
-    )
 
     @Test
     fun singleInputSignsWithoutThePreviousTransaction() {
@@ -211,14 +169,8 @@ class PsbtSignerPolicyTest {
     @Test
     fun twoRoundsThatEachDisguiseTheOtherCoinYieldNoCombinableSignatures() {
         val (a, b) = listOf(coin(0, amount = 1_000_000), coin(1, amount = 1_000_000))
-        val tx = Transaction(
-            2,
-            listOf(a, b).map { TxIn(it.outPoint, ByteVector.empty, 0xfffffffeL) },
-            listOf(TxOut(Satoshi(600_000), attackerScript), TxOut(Satoshi(395_000), Script.pay2wpkh(key(9).publicKey))),
-            0
-        )
-        val outputs = tx.txOut.map { Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList()) }
-        fun round(vararg inputs: Input) = Psbt(Global(0, tx, emptyList(), emptyList()), inputs.toList(), outputs)
+        val txOuts = listOf(TxOut(Satoshi(600_000), attackerScript), TxOut(Satoshi(395_000), Script.pay2wpkh(key(9).publicKey)))
+        fun round(vararg inputs: Input) = psbt(listOf(a, b), inputs.toList(), txOuts)
 
         for ((disguise, disguised) in listOf("lying witness UTXO" to disguisedAsForeign(), "no UTXO data" to withoutUtxoData())) {
             val round1 = sign(round(input(a, 0, withPrevTx = true), disguised))
@@ -253,12 +205,10 @@ class PsbtSignerPolicyTest {
             foreignPrevTx.txOut[0], foreignPrevTx, null, emptyMap(), emptyMap(),
             null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
         )
-        val txIns = listOf(TxIn(ours.outPoint, ByteVector.empty, 0xfffffffeL), TxIn(OutPoint(foreignPrevTx, 0L), ByteVector.empty, 0xfffffffeL))
-        val tx = Transaction(2, txIns, listOf(TxOut(Satoshi(79_000), attackerScript)), 0)
-        val psbt = Psbt(
-            Global(0, tx, emptyList(), emptyList()),
+        val psbt = psbt(
+            listOf(ours, foreignPrevTx),
             listOf(input(ours, 0, withPrevTx = true), foreign),
-            listOf(Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList()))
+            listOf(TxOut(Satoshi(79_000), attackerScript))
         )
 
         val result = sign(psbt)

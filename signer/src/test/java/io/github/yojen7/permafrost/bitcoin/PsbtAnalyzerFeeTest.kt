@@ -7,7 +7,6 @@ import io.github.yojen7.permafrost.signer.internal.PsbtAnalyzer
 import io.github.yojen7.permafrost.signer.internal.PsbtSizeCalculator
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
-import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
@@ -45,12 +44,7 @@ import org.junit.Test
  */
 class PsbtAnalyzerFeeTest {
 
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-            ""
-        )
-    )
+    private val master = Kat06.master
     private val fingerprint = master.fingerprint()
     private fun key(path: String) = master.derivePrivateKey(KeyPath(path)).publicKey
 

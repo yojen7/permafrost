@@ -5,25 +5,16 @@ import io.github.yojen7.permafrost.signer.InputSigningRefusal
 import io.github.yojen7.permafrost.signer.SigningRefusal
 import io.github.yojen7.permafrost.signer.internal.PsbtSigner
 import io.github.yojen7.permafrost.signer.internal.SigningGate
+import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
 import io.github.yojen7.permafrost.btc.ByteVector
-import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.ByteVector64
 import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.DeterministicWallet
-import io.github.yojen7.permafrost.btc.KeyPath
-import io.github.yojen7.permafrost.btc.MnemonicCode
-import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.PrivateKey
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
-import io.github.yojen7.permafrost.btc.Transaction
-import io.github.yojen7.permafrost.btc.TxId
-import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
-import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
-import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.psbt.SignPsbtResult
 import io.github.yojen7.permafrost.btc.psbt.UpdateFailure
@@ -46,7 +37,7 @@ import java.math.BigInteger
  * what it returns; the app has no such signer. On KAT kat-06 ([Kat06]) and on a two-input spend of
  * the test mnemonic's mainnet wallet. Public test data only.
  */
-class PsbtSignerSignatureCheckTest {
+class PsbtSignerSignatureCheckTest : SpendFixture(isTestnet = false) {
 
     private val notVerified =
         "The signature made for this input didn't verify, so no signed transaction was released. That is a fault in this " +
@@ -269,47 +260,15 @@ class PsbtSignerSignatureCheckTest {
         assertTrue(produced.single().toByteArray().all { it == 0.toByte() })
     }
 
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-            ""
-        )
-    )
-    private val path = "m/84'/0'/0'"
-    private val accountPath = KeyPath(path)
-    private val fingerprint = master.fingerprint()
-
-    private fun key(index: Long) = master.derivePrivateKey(accountPath.append(listOf(0L, index)))
-
     /** Two coins of the mainnet wallet (receive addresses 0 and 1, 60,000 sat each, with their previous transactions) paying 100,000 sat. */
     private val twoInputs: Psbt = run {
-        val prevTxs = listOf(0L, 1L).map { index ->
-            Transaction(
-                2,
-                listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0xffffffffL), ByteVector(byteArrayOf(index.toByte())), 0xffffffffL)),
-                listOf(TxOut(Satoshi(60_000), Script.pay2wpkh(key(index).publicKey))),
-                0
-            )
-        }
-        val inputs = prevTxs.mapIndexed { index, prevTx ->
-            Input.WitnessInput.PartiallySignedWitnessInput(
-                prevTx.txOut[0], prevTx, null, emptyMap(),
-                mapOf(key(index.toLong()).publicKey to KeyPathWithMaster(fingerprint, accountPath.append(listOf(0L, index.toLong())))),
-                null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
-            )
-        }
-        val payee = Script.pay2wpkh(DeterministicWallet.generate(ByteArray(32) { 7 }).publicKey)
-        val tx = Transaction(2, prevTxs.map { TxIn(OutPoint(it, 0L), ByteVector.empty, 0xfffffffdL) }, listOf(TxOut(Satoshi(100_000), payee)), 0)
-        Psbt(Global(0, tx, emptyList(), emptyList()), inputs, listOf(Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList())))
+        val coins = listOf(coin(0, 60_000), coin(1, 60_000))
+        psbt(coins, coins.mapIndexed { index, coin -> input(coin, index) }, listOf(TxOut(Satoshi(100_000), Script.pay2wpkh(Kat06.stranger))))
     }
 
     private fun signTwoInputs(signer: ((Psbt, PrivateKey, Int) -> Either<UpdateFailure, SignPsbtResult>)? = null): Either<SigningRefusal, Psbt> {
-        val scope = singleSigScope(path)
-        return if (signer == null) {
-            PsbtSigner.signParsedPsbt(twoInputs, walletKey(master, false), scope = scope)
-        } else {
-            PsbtSigner.signParsedPsbt(twoInputs, walletKey(master, false), scope = scope, signInput = signer)
-        }
+        if (signer == null) return sign(twoInputs)
+        return PsbtSigner.signParsedPsbt(twoInputs, wallet, scope = SingleSigSigningScope(wallet.accountPath), signInput = signer)
     }
 
     private val flipLastBit: (ByteVector, Psbt, PrivateKey, Int) -> ByteVector? = { signature, _, _, _ ->
@@ -329,7 +288,7 @@ class PsbtSignerSignatureCheckTest {
         val second = twoInputs.inputs[1] as Input.WitnessInput.PartiallySignedWitnessInput
         val malformed = twoInputs.copy(inputs = listOf(twoInputs.inputs[0], second.copy(derivationPaths = emptyMap())))
         val seen = ArrayList<PrivateKey>()
-        val result = SigningGate.check(malformed, walletKey(master, false), scope = singleSigScope(path)) {
+        val result = SigningGate.check(malformed, wallet, scope = SingleSigSigningScope(wallet.accountPath)) {
             seen += it
         }
         assertTrue(result is Either.Left)

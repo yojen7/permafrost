@@ -42,12 +42,7 @@ import org.junit.Test
  */
 class NonStandardOutputScriptTest {
 
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-            ""
-        )
-    )
+    private val master = Kat06.master
     private val mainnet = chainHash(false)
 
     private fun accountKey(path: String) = master.derivePrivateKey(KeyPath(path)).extendedPublicKey

@@ -13,7 +13,6 @@ import io.github.yojen7.permafrost.btc.TxId
 import io.github.yojen7.permafrost.btc.TxIn
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.psbt.Psbt
-import io.github.yojen7.permafrost.btc.DeterministicWallet
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.pay2sh
 import org.junit.Assert.assertEquals
@@ -27,10 +26,7 @@ import org.junit.Test
  */
 class AddressOwnershipByScriptTest {
 
-    private val abandon = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-    private fun master(words: String) = DeterministicWallet.generate(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words.split(" "), ""))
-
-    private fun accountKey(path: String) = master(abandon).derivePrivateKey(KeyPath(path)).extendedPublicKey
+    private fun accountKey(path: String) = Kat06.master.derivePrivateKey(KeyPath(path)).extendedPublicKey
 
     @Test
     fun aBase58OutputForTheWalletsOwnKeyIsExternal() {
@@ -40,7 +36,7 @@ class AddressOwnershipByScriptTest {
         for ((type, script) in listOf("P2PKH" to Script.pay2pkh(key), "P2SH-P2WPKH" to Script.pay2sh(Script.pay2wpkh(key)))) {
             val payment = TxOut(Satoshi(10_000), script)
             val psbt = Psbt(Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0L), ByteVector.empty, 0xfffffffdL)), listOf(payment), 0))
-            val ownership = PsbtOutputClassifier.classify(psbt, walletKey(master(abandon)), SingleSigSigningScope(KeyPath(path)))!!
+            val ownership = PsbtOutputClassifier.classify(psbt, walletKey(Kat06.master), SingleSigSigningScope(KeyPath(path)))!!
             assertEquals(type, listOf(PsbtOutputOwnership.External), ownership)
         }
     }

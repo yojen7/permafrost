@@ -11,7 +11,6 @@ import io.github.yojen7.permafrost.btc.psbt.Global
 import io.github.yojen7.permafrost.btc.psbt.Input
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.psbt.KeyPathWithMaster
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.signer.internal.OutputOwnership
@@ -130,12 +129,7 @@ class PsbtOutputClassifierTest {
 
     // ========== End to end with a real PSBT ==========
 
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-            ""
-        )
-    )
+    private val master = Kat06.master
     private val fingerprint = master.fingerprint()
     private val accountPath = KeyPath("m/84'/0'/0'")
     private val accountKey = master.derivePrivateKey(accountPath).extendedPublicKey

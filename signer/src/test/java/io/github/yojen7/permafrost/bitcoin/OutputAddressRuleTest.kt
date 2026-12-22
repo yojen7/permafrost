@@ -49,12 +49,7 @@ import org.junit.Test
  */
 class OutputAddressRuleTest {
 
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-            ""
-        )
-    )
+    private val master = Kat06.master
     private val fingerprint = master.fingerprint()
 
     /** Someone else's key: not of this seed. */

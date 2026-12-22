@@ -61,9 +61,7 @@ import org.junit.Test
  */
 class SignWithinAccountTest {
 
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "), "")
-    )
+    private val master = Kat06.master
     private val fingerprint = master.fingerprint()
 
     private fun key(path: String): PublicKey = master.derivePrivateKey(KeyPath(path)).publicKey

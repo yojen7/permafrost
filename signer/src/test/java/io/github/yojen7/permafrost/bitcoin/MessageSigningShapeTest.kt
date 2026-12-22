@@ -42,14 +42,8 @@ import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
  */
 class MessageSigningShapeTest {
 
-    private val master = DeterministicWallet.generate(
-        io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(
-            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".split(" "),
-            ""
-        )
-    )
+    private val master = Kat06.master
     private val accountPath = KeyPath("m/84'/0'/0'")
-    private val accountKey = master.derivePrivateKey(accountPath)
     private val fingerprint = master.fingerprint()
     private fun ours(branch: Long, index: Long): Pair<PublicKey, KeyPathWithMaster> {
         val path = accountPath.append(listOf(branch, index))
