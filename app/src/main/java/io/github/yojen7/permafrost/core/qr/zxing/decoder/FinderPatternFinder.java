@@ -545,7 +545,8 @@ final class FinderPatternFinder {
           FinderPattern fpk = possibleCenters.get(k);
           float maxModuleSize = fpk.getEstimatedModuleSize();
           if (maxModuleSize > minModuleSize * 1.4f) {
-            continue;
+            // Sorted by module size: every later one is too large as well
+            break;
           }
 
           double a = squares0;
