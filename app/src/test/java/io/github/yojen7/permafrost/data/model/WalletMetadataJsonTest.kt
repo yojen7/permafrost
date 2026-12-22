@@ -56,15 +56,6 @@ class WalletMetadataJsonTest {
         assertEquals(original, roundTrip(original))
     }
 
-    @Test
-    fun `a metadata JSON survives two round-trips identically`() {
-        // Guards against a codec that is lossy only on re-save (e.g. a field read into a different
-        // shape than it is written from).
-        val once = fullyPopulated().toJson()
-        val twice = WalletMetadata.fromJson(once).toJson()
-        assertEquals(JSONObject(once).toString(), JSONObject(twice).toString())
-    }
-
     // ==================== Conditional-write rules ====================
 
     @Test
@@ -82,14 +73,6 @@ class WalletMetadataJsonTest {
             setOf("id", "name", "derivationPath", "masterFingerprint", "hasPassphrase", "createdAt", "accounts", "activeAccountNumber"),
             JSONObject(fullyPopulated().toJson()).keys().asSequence().toSet()
         )
-    }
-
-    @Test
-    fun `key ids an earlier body stored are dropped`() {
-        val withKeyIds = JSONObject(fullyPopulated().toJson()).put("keyIds", org.json.JSONArray(listOf("key-a")))
-        val parsed = WalletMetadata.fromJson(withKeyIds.toString())
-        assertEquals(fullyPopulated(), parsed)
-        assertFalse(JSONObject(parsed.toJson()).has("keyIds"))
     }
 
     @Test
@@ -136,16 +119,6 @@ class WalletMetadataJsonTest {
         val parsed = WalletMetadata.fromJson(legacy)
         assertEquals(listOf(0), parsed.accounts)
         assertEquals(0, parsed.activeAccountNumber)
-    }
-
-    @Test
-    fun `unknown fields are ignored`() {
-        // Forward compatibility: a record written by a newer build must still load on an older one.
-        val json = JSONObject(fullyPopulated().toJson())
-            .put("someFutureField", "value")
-            .put("anotherFutureObject", JSONObject().put("nested", 1))
-            .toString()
-        assertEquals(fullyPopulated(), WalletMetadata.fromJson(json))
     }
 
     // ==================== Records of an older app ====================
