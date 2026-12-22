@@ -100,10 +100,8 @@ class Vault(
         data object PromptFailed : UnlockResult
         /** The system refuses device credentials for now: nothing counted. */
         data object LockedOut : UnlockResult
-        /** The app was locked meanwhile: nothing opened. */
+        /** The app was locked meanwhile, or no vault is left (a wipe): nothing opened. Recheck [status]. */
         data object Interrupted : UnlockResult
-        /** Recheck [status] if the vault disappeared before the attempt. */
-        data object NoVault : UnlockResult
         /** The device key is gone or was invalidated for good: no vault on this device opens again. */
         data object KeyLost : UnlockResult
         /** The device key or the file could not be used, for now: no password checked; try again. */
@@ -282,7 +280,7 @@ class Vault(
         // No vault has another password: such a guess would be counted, and could never open one
         if (!KeyDerivation.printable(password)) return UnlockResult.Failed
         if (store.wipePending()) return wipeResult()
-        if (!synchronized(fileLock) { store.exists() }) return UnlockResult.NoVault
+        if (!synchronized(fileLock) { store.exists() }) return UnlockResult.Interrupted
         // Transient read errors must neither count a guess nor route to key loss.
         val state = storageAttempt {
             if (!commits.isVersion3()) return UnlockResult.Failed

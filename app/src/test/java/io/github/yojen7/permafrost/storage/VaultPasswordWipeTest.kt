@@ -80,7 +80,7 @@ class VaultPasswordWipeTest {
     @Test
     fun `unlock zeroes the password when there is no vault or no key`() {
         val none = pw(MAIN)
-        assertEquals(UnlockResult.NoVault, unlockWith(none))
+        assertEquals(UnlockResult.Interrupted, unlockWith(none))
         assertTrue(none.zeroed())
 
         ready()

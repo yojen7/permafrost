@@ -259,7 +259,7 @@ class AuthViewModel internal constructor(
                 // Nothing was tried either, but the prompt never came up or ended in an error
                 UnlockResult.PromptFailed -> "The screen lock prompt couldn't be shown. Tap Unlock to try again."
                 // Nothing opened: the app was locked meanwhile, or there is no vault any more (a wipe)
-                UnlockResult.Interrupted, UnlockResult.NoVault -> {
+                UnlockResult.Interrupted -> {
                     onEvent(AuthEvent.Reroute)
                     ""
                 }
