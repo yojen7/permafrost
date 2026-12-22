@@ -157,7 +157,7 @@ class ScannerHost(
         postDelayed(stallReset, ScanSession.DEFAULT_STALL_TIMEOUT_MS)
     }
 
-    /** The progress of an animated QR, over the camera; nothing before its first part counts. */
+    /** The progress of an animated QR, under the camera; nothing before its first part counts. */
     private fun showProgress(percent: Int) {
         progress.visibility = if (percent > 0) VISIBLE else GONE
         progressBar.progress = percent

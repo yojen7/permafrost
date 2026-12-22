@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The scanner's viewfinder: an outline, in the accent colour for a moment when a frame is taken -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="@dimen/radius_card" />
-    <stroke android:width="@dimen/stroke_focus" android:color="@color/viewfinder_stroke" />
-</shape>
+<!-- The scanner's viewfinder: an outline between two black ones, so that it shows on a light
+     picture and on a dark one; in the accent colour for a moment when a frame is taken -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="18dp" />
+            <stroke android:width="5dp" android:color="@color/bg" />
+        </shape>
+    </item>
+    <item
+        android:bottom="@dimen/stroke_focus"
+        android:left="@dimen/stroke_focus"
+        android:right="@dimen/stroke_focus"
+        android:top="@dimen/stroke_focus">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_card" />
+            <stroke android:width="@dimen/stroke_focus" android:color="@color/viewfinder_stroke" />
+        </shape>
+    </item>
+</layer-list>
