@@ -18,7 +18,7 @@
     <string name="decoy_hint">Opens a separate space with no wallet in it, where you can import another seed. You can add one only now.</string>
     <string name="duress_password">Duress password</string>
     <string name="confirm_duress_password">Confirm duress password</string>
-    <string name="duress_hint">Typed at unlock, it erases your wallets, then opens like a normal password. You can add one only now.</string>
+    <string name="duress_hint">Typed at unlock, it erases your wallets from this phone for good, without asking, then opens a throwaway wallet. Never send coins to that wallet: nobody has its seed words. You can add one only now.</string>
     <string name="setup_lock_note">Next, your screen lock is asked for once for each password.</string>
     <string name="setup_button">Set up</string>
     <!-- Unlock -->

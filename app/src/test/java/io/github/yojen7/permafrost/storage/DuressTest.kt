@@ -79,7 +79,7 @@ class DuressTest {
     @Test
     fun `setup makes the stand-in once and seals it in the duress slot, with one prompt per password`() {
         threeVaults()
-        assertEquals(listOf("1 of 3", "2 of 3", "3 of 3"), t.prompt.subtitles.take(3))
+        assertEquals(listOf("Password 1 of 3", "Password 2 of 3", "Password 3 of 3"), t.prompt.subtitles.take(3))
         assertEquals(1, t.standInsMade)
         assertEquals(Role.DURESS to "stand-in", content(DURESS))
         assertEquals(Role.MAIN to "main", content(MAIN))

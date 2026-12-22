@@ -126,10 +126,10 @@ class VaultTest {
     @Test
     fun `setup asks once per password and numbers the prompts`() {
         setup(MAIN, DECOY, DURESS)
-        assertEquals(listOf("1 of 3", "2 of 3", "3 of 3"), t.prompt.subtitles)
+        assertEquals(listOf("Password 1 of 3", "Password 2 of 3", "Password 3 of 3"), t.prompt.subtitles)
         t = TestVault(tmp.newFolder())
         setup(MAIN, DECOY)
-        assertEquals(listOf("1 of 2", "2 of 2"), t.prompt.subtitles)
+        assertEquals(listOf("Password 1 of 2", "Password 2 of 2"), t.prompt.subtitles)
         t = TestVault(tmp.newFolder())
         setup(MAIN)
         assertEquals(listOf<String?>(null), t.prompt.subtitles)

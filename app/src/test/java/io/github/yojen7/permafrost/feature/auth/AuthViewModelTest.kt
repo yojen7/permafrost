@@ -75,7 +75,7 @@ class AuthViewModelTest {
         val m = model { it.setupPassword(typed[0], typed[1], typed[2], typed[3], typed[4], typed[5]) }
 
         assertTrue(typed.all { it.zeroed() })
-        assertEquals("Use at least 8 characters for the password.", m.setupState.value.errorMessage)
+        assertEquals("Use at least 8 characters for the app password.", m.setupState.value.errorMessage)
         assertEquals(0, t.prompt.shown)
         assertFalse(t.file.exists())
         assertEquals(emptyList<AuthEvent>(), events)
@@ -155,7 +155,7 @@ class AuthViewModelTest {
         t.prompt.answers += CredentialPrompt.Result.CANCELLED
         val again = model {
             it.setupPassword("short".toCharArray(), "other".toCharArray(), none, none, none, none)
-            assertEquals("Use at least 8 characters for the password.", it.setupState.value.errorMessage)
+            assertEquals("Use at least 8 characters for the app password.", it.setupState.value.errorMessage)
             it.setupPassword(MAIN.toCharArray(), MAIN.toCharArray(), none, none, none, none)
         }
         assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", again.setupState.value.errorMessage)

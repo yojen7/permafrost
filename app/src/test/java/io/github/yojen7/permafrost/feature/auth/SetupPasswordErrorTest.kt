@@ -15,8 +15,8 @@ class SetupPasswordErrorTest {
 
     @Test
     fun `each password needs eight characters and its confirmation`() {
-        assertEquals("Use at least 8 characters for the password.", setupPasswordError("short", "short", null, null))
-        assertEquals("The two passwords don't match.", setupPasswordError(ok, "test-main-pass-2", null, null))
+        assertEquals("Use at least 8 characters for the app password.", setupPasswordError("short", "short", null, null))
+        assertEquals("The two app passwords don't match.", setupPasswordError(ok, "test-main-pass-2", null, null))
         assertEquals("Use at least 8 characters for the decoy password.", setupPasswordError(ok, ok, "short" to "short", null))
         assertEquals("The two decoy passwords don't match.", setupPasswordError(ok, ok, "test-decoy-pass-1" to "x", null))
         assertEquals("Use at least 8 characters for the duress password.", setupPasswordError(ok, ok, null, "short" to "short"))

@@ -37,10 +37,7 @@ fun setupPasswordError(
     decoy: Pair<CharSequence, CharSequence>?,
     duress: Pair<CharSequence, CharSequence>?
 ): String? {
-    if (!KeyDerivation.printable(main) || !KeyDerivation.printable(mainConfirm)) return Vault.PASSWORD_CHARACTERS
-    if (main.length < MIN_PASSWORD_LENGTH) return "Use at least $MIN_PASSWORD_LENGTH characters for the password."
-    if (main != mainConfirm) return "The two passwords don't match."
-    for ((label, pair) in listOf("decoy" to decoy, "duress" to duress)) {
+    for ((label, pair) in listOf("app" to (main to mainConfirm), "decoy" to decoy, "duress" to duress)) {
         val (password, confirm) = pair ?: continue
         if (!KeyDerivation.printable(password) || !KeyDerivation.printable(confirm)) return Vault.PASSWORD_CHARACTERS
         if (password.length < MIN_PASSWORD_LENGTH) return "Use at least $MIN_PASSWORD_LENGTH characters for the $label password."

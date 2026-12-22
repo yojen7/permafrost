@@ -215,7 +215,7 @@ class Vault(
             // Before any prompt: without a stand-in there is no setup, and nothing is written
             if (duress != null) standIn = secret("stand-in body", Duress.standInBody(standInWallet) ?: return SetupResult.Failed)
             for ((i, entry) in passwords.withIndex()) {
-                val subtitle = if (passwords.size > 1) "${i + 1} of ${passwords.size}" else null
+                val subtitle = if (passwords.size > 1) "Password ${i + 1} of ${passwords.size}" else null
                 val derived = when (val c = auth.confirm(entry.second, salt, iterations, subtitle, includeTag = i == 0)) {
                     is Confirmation.Ok -> c
                     is Confirmation.No -> return when (c.answer) {
