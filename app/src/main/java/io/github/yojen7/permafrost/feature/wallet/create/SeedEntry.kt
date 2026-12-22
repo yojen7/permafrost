@@ -68,9 +68,11 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
         chips.removeAllViews()
         if (!empty) {
             words.forEachIndexed { index, letters -> chips.addView(word(index).apply { show(index + 1, letters) }) }
-            // The word being typed, or the place of the next one
+            // The word being typed, or the place of the next one: the page follows it
             if (!seed.isComplete) {
-                chips.addView(word(words.size).apply { show(words.size + 1, seed.typed, seed.typedLength, cursor = true) })
+                val current = word(words.size).apply { show(words.size + 1, seed.typed, seed.typedLength, cursor = true) }
+                chips.addView(current)
+                current.scrollIntoSight()
             }
         }
         keyboard.visibility = if (typing) View.VISIBLE else View.GONE
