@@ -1,8 +1,6 @@
 package io.github.yojen7.permafrost.feature.wallet.create
 
-import android.graphics.Rect
 import android.view.View
-import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.ConfirmDialog
@@ -11,6 +9,7 @@ import io.github.yojen7.permafrost.core.ui.views.ChipGrid
 import io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.WordView
+import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
 import java.util.Locale
 
 /**
@@ -57,8 +56,8 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
     }
 
     /**
-     * Shows the words as they are now. The keyboard is up while words are missing and [typing]
-     * (the screen is on its seed step); it goes when they are complete.
+     * Shows the words as they are now, and the keyboard while [typing] (the screen is on its seed
+     * step): once the words are complete, only its backspace, to take the last ones back.
      */
     fun show(typing: Boolean = true) {
         val words = seed.words
@@ -74,15 +73,10 @@ internal class SeedEntry(page: View, private val seed: SeedWords, private val di
                 chips.addView(word(words.size).apply { show(words.size + 1, seed.typed, seed.typedLength, cursor = true) })
             }
         }
-        keyboard.visibility = if (typing && !seed.isComplete) View.VISIBLE else View.GONE
-        keyboard.show(seed.suggestions(), typing = seed.typedLength > 0)
-        // The keyboard has gone: once the page has been laid out again, "Next" is on screen
-        if (seed.isComplete && !wasComplete) next.viewTreeObserver.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
-            override fun onGlobalLayout() {
-                next.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                next.requestRectangleOnScreen(Rect(0, 0, next.width, next.height))
-            }
-        })
+        keyboard.visibility = if (typing) View.VISIBLE else View.GONE
+        keyboard.show(seed.suggestions(), typing = seed.typedLength > 0, complete = seed.isComplete)
+        // The letters have gone: "Next", and what is said over it, take their place
+        if (seed.isComplete && !wasComplete) next.scrollIntoSight()
         wasComplete = seed.isComplete
     }
 

@@ -138,11 +138,15 @@ class ImportWalletViewModelTest {
         toWords(last = "abandon")
         assertTrue(state.isMnemonicComplete && !state.isMnemonicValid)
 
+        // The word comes back to be edited, and is typed again letter by letter
         model.seed.backspace()
         assertFalse("nothing is wrong with eleven words", state.isMnemonicComplete)
-
+        assertEquals("abandon".length, state.typedLength)
+        repeat("andon".length) { model.seed.backspace() }
+        "out".forEach(model.seed::type)
+        assertEquals(listOf("about"), model.seed.suggestions())
         model.seed.add("about")
-        assertTrue(state.isMnemonicValid)
+        assertTrue(state.isMnemonicComplete && state.isMnemonicValid)
         model.acceptSeedWarning(true)
         model.goToNextStep()
         assertEquals(3, state.currentStep)

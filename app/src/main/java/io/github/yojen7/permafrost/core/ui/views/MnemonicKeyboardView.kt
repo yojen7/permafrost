@@ -19,7 +19,8 @@ import java.util.Locale
 /**
  * The in-app keyboard for seed words, so that they never pass through the system keyboard: a row
  * of suggestions from the wordlist, the letters, backspace, and a bar that adds the first
- * suggestion. No text field is involved, and the system keyboard is never asked for.
+ * suggestion; once every word is in, backspace alone. No text field is involved, and the system
+ * keyboard is never asked for.
  *
  * It holds nothing typed. The screen tells it what to offer with [show] and takes the keys through
  * [onLetter], [onBackspace] and [onWord].
@@ -42,6 +43,7 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
     private val suggestionRow = LinearLayout(context)
     private val noMatch = TextView(context)
     private val add = Button(context, null, 0, R.style.Widget_Permafrost_Button_Secondary)
+    private val backspaceAlone = LinearLayout(context)
     private var suggestions = emptyList<String>()
 
     private val space = resources.getDimensionPixelSize(R.dimen.space_1)
@@ -81,23 +83,26 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
             gap(1.25f)
             letters("zxcvbnm")
             gap(0.25f)
-            val backspace = ImageButton(context).apply {
-                setImageResource(R.drawable.ic_backspace)
-                imageTintList = context.getColorStateList(R.color.text_secondary)
-                contentDescription = context.getString(R.string.seed_backspace)
-                setOnClickListener { tapped { onBackspace() } }
-            }
-            addKey(backspace, 1.5f)
+            addBackspace()
         })
 
         add.setText(R.string.seed_add_word)
         add.setOnClickListener { tapped { suggestions.firstOrNull()?.let(onWord) } }
         addView(add, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(margin, space, margin, 0) })
-        show(emptyList(), typing = false)
+        // Where backspace is among the letters: at the end, and as wide
+        addView(backspaceAlone.apply {
+            gap(8.5f)
+            addBackspace()
+        })
+        show(emptyList(), typing = false, complete = false)
     }
 
-    /** Offers [suggestions] for the letters typed; [typing] says whether any are. */
-    fun show(suggestions: List<String>, typing: Boolean) {
+    /**
+     * Offers [suggestions] for the letters typed; [typing] says whether any are. Once the words are
+     * [complete] there is nothing to type, and only backspace stays.
+     */
+    fun show(suggestions: List<String>, typing: Boolean, complete: Boolean) {
+        for (i in 0 until childCount) getChildAt(i).let { it.visibility = if ((it === backspaceAlone) == complete) VISIBLE else GONE }
         this.suggestions = suggestions
         suggestionRow.removeAllViews()
         suggestions.forEachIndexed { index, word ->
@@ -131,6 +136,13 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
         }
         addKey(key, 1f)
     }
+
+    private fun LinearLayout.addBackspace() = addKey(ImageButton(context).apply {
+        setImageResource(R.drawable.ic_backspace)
+        imageTintList = context.getColorStateList(R.color.text_secondary)
+        contentDescription = context.getString(R.string.seed_backspace)
+        setOnClickListener { tapped { onBackspace() } }
+    }, 1.5f)
 
     private fun LinearLayout.addKey(view: View, weight: Float) {
         view.setBackgroundResource(R.drawable.bg_key)
