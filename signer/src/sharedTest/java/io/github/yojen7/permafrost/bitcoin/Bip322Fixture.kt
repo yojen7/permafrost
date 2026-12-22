@@ -1,6 +1,7 @@
 // Copyright 2026 gorunjinian
 // SPDX-License-Identifier: Apache-2.0
 // Carried from vaultovich 0.3.1 (bd8101a62a47ffdd480355fa4b8dd8e0163ea8f1), Bip322.kt; see NOTICE.
+// Changed for Permafrost: only what the tests use, on bitcoin-kmp's types.
 
 package io.github.yojen7.permafrost.bitcoin
 

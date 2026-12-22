@@ -69,7 +69,8 @@ internal fun outputBadge(badge: ReviewSummary.Badge?, refused: Boolean): Pair<St
  * - Sign and Cancel.
  *
  * Blue marks what leaves the wallet, and red only what is wrong. Amounts are in sats. Addresses
- * and outpoints are in monospace and wrap, so each shows whole.
+ * are in monospace and wrap, so each shows whole; an outpoint shows the first and last 8 characters
+ * of its transaction ID.
  *
  * @param review the review as first shown; [update] follows it while it is the same transaction
  */
