@@ -55,11 +55,6 @@ class KeyDerivationTest {
             hex("9b7d9ed9031c046cb40a700a730802a163ac2be28d80acccdbaeba7101198b03"),
             KeyDerivation.pbkdf2("correct horse".toCharArray(), ByteArray(32) { 7 }, 1000)
         )
-        // Outside ASCII, a character outside the BMP included: hashed as UTF-8
-        assertArrayEquals(
-            hex("e44b4e0a56641c7f1c491c090c36ae4ed02b3e566298cb7f4c042a3401eecd60"),
-            KeyDerivation.pbkdf2("p\u00e4ssw\u00f6rd-\u20ac-\uD83D\uDD11".toCharArray(), ByteArray(32) { it.toByte() }, 1000)
-        )
         // A password longer than the HMAC block is hashed first
         assertArrayEquals(
             hex("d43a18cd77bafc1a4b0c6025dbbf29c7e6d67acce6ad02a736d4a3003b6a3c26"),
@@ -82,20 +77,9 @@ class KeyDerivationTest {
         return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.also { spec.clearPassword() }
     }
 
-    /** A made-up password: ASCII, Latin-1, the BMP and supplementary 4-byte UTF-8 pairs, up to 150 characters. */
-    private fun randomPassword(random: Random): String {
-        val pools = listOf(('!'..'~').toList(), listOf('\u00e4', '\u00df', '\u00f8', '\u20ac', '\u4e2d', '\u0416'))
-        val supplementary = listOf("\uD83D\uDD11", "\uD800\uDC00", "\uD83D\uDE00", "\uDBFF\uDFFF")
-        return buildString {
-            repeat(1 + random.nextInt(150)) {
-                when (random.nextInt(10)) {
-                    0 -> append(supplementary[random.nextInt(supplementary.size)])
-                    in 1..2 -> append(pools[1][random.nextInt(pools[1].size)])
-                    else -> append(pools[0][random.nextInt(pools[0].size)])
-                }
-            }
-        }
-    }
+    /** A made-up password of up to 150 printable ASCII characters. */
+    private fun randomPassword(random: Random) =
+        String(CharArray(1 + random.nextInt(150)) { ' ' + random.nextInt(95) })
 
     @Test
     fun `pbkdf2 equals the platform's PBKDF2WithHmacSHA256`() {
@@ -127,23 +111,12 @@ class KeyDerivationTest {
     }
 
     @Test
-    fun `pbkdf2 matches platform at the 63, 64 and 65 UTF-8 byte HMAC block boundary`() {
+    fun `pbkdf2 matches platform at the 63, 64 and 65 byte HMAC block boundary`() {
         val salt = ByteArray(32) { (it + 1).toByte() }
-        val cases = listOf(
-            "63 ASCII" to "a".repeat(63),
-            "64 ASCII" to "a".repeat(64),
-            "65 ASCII" to "a".repeat(65),
-            "63 UTF-8 with 2-byte char" to ("a".repeat(61) + "\u00e4"),
-            "64 UTF-8 with 2-byte char straddling 64" to ("a".repeat(62) + "\u00e4"),
-            "65 UTF-8 with 2-byte char straddling 64" to ("a".repeat(63) + "\u00e4"),
-            "64 UTF-8 with 4-byte char" to ("a".repeat(60) + "\uD83D\uDD11"),
-            "65 UTF-8 with 4-byte char straddling 64" to ("a".repeat(61) + "\uD83D\uDD11"),
-        )
-        for ((label, password) in cases) {
-            val expectedBytes = password.toByteArray(Charsets.UTF_8).size
-            assertTrue("$label ($expectedBytes bytes)", expectedBytes in 63..65)
+        for (size in 63..65) {
+            val password = "a".repeat(size)
             assertArrayEquals(
-                label,
+                "$size",
                 platformPbkdf2(password.toCharArray(), salt, 5),
                 KeyDerivation.pbkdf2(password.toCharArray(), salt, 5),
             )
@@ -165,28 +138,16 @@ class KeyDerivationTest {
     }
 
     @Test
-    fun `password validation rejects NUL while raw PBKDF2 retains its specified padding`() {
+    fun `only printable ASCII passes, and pbkdf2 refuses anything else`() {
+        for (good in listOf("", " ", "~", (' '..'~').joinToString(""))) {
+            assertTrue(good, KeyDerivation.printable(good) && KeyDerivation.printable(good.toCharArray()))
+        }
         val password = "test-main-pass-1"
-        val padded = password + '\u0000'
-        val salt = ByteArray(16)
-        assertArrayEquals(
-            KeyDerivation.pbkdf2(password.toCharArray(), salt, 2),
-            KeyDerivation.pbkdf2(padded.toCharArray(), salt, 2)
-        )
-        for (bad in listOf(padded, "\u0000$password", "test-\u0000pass")) {
-            assertFalse(KeyDerivation.printable(bad))
-            assertFalse(KeyDerivation.printable(bad.toCharArray()))
-        }
-    }
-
-    @Test
-    fun `utf8 and pbkdf2 refuse unpaired UTF-16 surrogates and accept valid 4-byte pairs`() {
-        for (bad in listOf("a\uD83Db", "\uDD11x", "end\uD83D", "\uDD11\uD83D", "\uD83D\uD83D\uDD11")) {
-            assertThrows(bad, IllegalArgumentException::class.java) { KeyDerivation.utf8(bad.toCharArray()) }
+        // A trailing NUL is the same as HMAC's own padding, and the low byte of U+0141 is an A's
+        for (bad in listOf("$password\u0000", "\u0000$password", "test-\u0000pass", "$password\u001f", "$password\u007f",
+            "p\u00e4ssword", "\u0141", "a\uD83Db", "\uD83D\uDD11")) {
+            assertFalse(bad, KeyDerivation.printable(bad) || KeyDerivation.printable(bad.toCharArray()))
             assertThrows(bad, IllegalArgumentException::class.java) { KeyDerivation.pbkdf2(bad.toCharArray(), ByteArray(16), 2) }
-        }
-        for (good in listOf("", "plain", "\uD83D\uDD11", "\uD800\uDC00", "\uD83D\uDE00", "\uDBFF\uDFFF", "\u00e4\u20ac")) {
-            assertArrayEquals(good, good.toByteArray(Charsets.UTF_8), KeyDerivation.utf8(good.toCharArray()))
         }
     }
 

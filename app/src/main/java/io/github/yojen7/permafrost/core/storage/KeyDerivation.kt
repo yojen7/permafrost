@@ -22,12 +22,14 @@ object KeyDerivation {
     private const val GCM_TAG_BITS = 128
 
     /**
-     * PBKDF2-HMAC-SHA256 key derivation (256-bit output) of [password] as UTF-8, the platform's
+     * PBKDF2-HMAC-SHA256 key derivation (256-bit output) of [password], the platform's
      * PBKDF2WithHmacSHA256 exactly. The iteration count comes from the vault file's header.
-     * [password] is only read; its UTF-8 copy is zeroed here.
+     * [password] is only read; its copy as bytes is zeroed here. It must be [printable], one byte a
+     * character: any other is refused, so that two passwords never give the same bytes.
      */
     fun pbkdf2(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
-        val bytes = utf8(password)
+        require(printable(password)) { "Not a printable ASCII password" }
+        val bytes = ByteArray(password.size) { password[it].code.toByte() }
         return try {
             pbkdf2Hmac("SHA-256", bytes, salt, iterations)
         } finally {
@@ -45,56 +47,6 @@ object KeyDerivation {
     fun printable(chars: CharSequence) = chars.all { it in ' '..'~' }
 
     fun printable(chars: CharArray) = printable(java.nio.CharBuffer.wrap(chars))
-
-    /**
-     * [chars] as UTF-8, in a new array the caller zeroes; no String is made. Refuses malformed
-     * UTF-16 (an unpaired surrogate) with [IllegalArgumentException] rather than replacing it with
-     * '?', so two distinct inputs cannot collide onto the same derived key.
-     */
-    internal fun utf8(chars: CharArray): ByteArray {
-        fun pair(i: Int) = chars[i].isHighSurrogate() && i + 1 < chars.size && chars[i + 1].isLowSurrogate()
-        var size = 0
-        var i = 0
-        while (i < chars.size) {
-            val c = chars[i].code
-            size += when {
-                c < 0x80 -> 1
-                c < 0x800 -> 2
-                pair(i) -> { i++; 4 }
-                chars[i].isSurrogate() -> throw IllegalArgumentException("Malformed UTF-16: unpaired surrogate")
-                else -> 3
-            }
-            i++
-        }
-        val out = ByteArray(size)
-        var o = 0
-        i = 0
-        while (i < chars.size) {
-            val c = chars[i].code
-            when {
-                c < 0x80 -> out[o++] = c.toByte()
-                c < 0x800 -> {
-                    out[o++] = (0xC0 or (c shr 6)).toByte()
-                    out[o++] = (0x80 or (c and 0x3F)).toByte()
-                }
-                pair(i) -> {
-                    val p = Character.toCodePoint(chars[i], chars[i + 1])
-                    out[o++] = (0xF0 or (p shr 18)).toByte()
-                    out[o++] = (0x80 or ((p shr 12) and 0x3F)).toByte()
-                    out[o++] = (0x80 or ((p shr 6) and 0x3F)).toByte()
-                    out[o++] = (0x80 or (p and 0x3F)).toByte()
-                    i++
-                }
-                else -> {
-                    out[o++] = (0xE0 or (c shr 12)).toByte()
-                    out[o++] = (0x80 or ((c shr 6) and 0x3F)).toByte()
-                    out[o++] = (0x80 or (c and 0x3F)).toByte()
-                }
-            }
-            i++
-        }
-        return out
-    }
 
     /** Single-block HKDF-SHA256 (zero-salt extract, one expand round). */
     fun hkdfSha256(inputKey: ByteArray, info: ByteArray): ByteArray {
