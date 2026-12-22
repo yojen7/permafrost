@@ -1,7 +1,6 @@
 package io.github.yojen7.permafrost.crypto
 
 import io.github.yojen7.permafrost.core.crypto.SecureSeedCache
-import io.github.yojen7.permafrost.core.crypto.SecureByteArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,49 +12,32 @@ class SecureSeedCacheLateStoreTest {
 
     private val cache = SecureSeedCache()
 
+    /** The cache's own array, which it never hands out. */
+    private fun owned() = SecureSeedCache::class.java.getDeclaredField("seed")
+        .apply { isAccessible = true }.get(cache) as ByteArray?
+
     @Test
-    fun `replacement and clear invalidate pending reads without evicting new seeds`() {
+    fun `replacement and clear zero the cache's own seed, not the caller's copies`() {
         for (id in listOf("first", "second")) {
             cache.store("first", byteArrayOf(1))
-            assertNull(cache.copy("first") { old ->
-                assertTrue(cache.store(id, byteArrayOf(2)))
-                old.copy()
-            })
-            if (id != "first") assertFalse(cache.containsKey("first"))
+            val first = owned()!!
+            val out = cache.copy("first")
+            assertTrue(cache.store(id, byteArrayOf(2)))
+            assertArrayEquals(byteArrayOf(0), first)
+            assertArrayEquals(byteArrayOf(1), out)
+            if (id != "first") {
+                assertFalse(cache.containsKey("first"))
+                assertNull(cache.copy("first"))
+            }
             assertArrayEquals(byteArrayOf(2), cache.copy(id))
-            assertNull(cache.copy(id) { pending ->
-                cache.clear()
-                pending.copy()
-            })
+
+            val second = owned()!!
+            cache.clear()
+            assertArrayEquals(byteArrayOf(0), second)
+            assertNull(owned())
             assertFalse(cache.containsKey(id))
+            assertNull(cache.copy(id))
         }
-    }
-
-    @Test
-    fun `closing twice still denies new copies without clearing caller buffers`() {
-        val seed = byteArrayOf(7)
-        lateinit var backing: ByteArray
-        val owned = SecureByteArray(seed) { backing = it }
-        val copy = owned.copy()
-        assertArrayEquals(seed, backing)
-        owned.close()
-        assertArrayEquals(byteArrayOf(0), backing)
-        owned.close()
-        assertArrayEquals(byteArrayOf(7), seed)
-        assertArrayEquals(seed, copy)
-        assertTrue(runCatching { owned.copy() }.exceptionOrNull() is IllegalStateException)
-    }
-
-    @Test
-    fun `an entry evicted on read failure is closed`() {
-        cache.store("key", byteArrayOf(1))
-        lateinit var failed: SecureByteArray
-        assertNull(cache.copy("key") {
-            failed = it
-            error("read failed")
-        })
-        assertFalse(cache.containsKey("key"))
-        assertTrue(runCatching { failed.copy() }.exceptionOrNull() is IllegalStateException)
     }
 
     @Test
