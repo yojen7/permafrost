@@ -78,12 +78,12 @@
             android:visibility="gone" />
 
         <Button
-            android:id="@+id/unlock_delete_cancel"
-            style="@style/Widget.Permafrost.Button.Secondary"
+            android:id="@+id/unlock_delete_confirm"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_3"
-            android:text="@string/cancel"
+            android:backgroundTint="@color/button_danger_bg"
+            android:text="@string/confirm_delete_wallet"
             android:visibility="gone" />
     </LinearLayout>
 

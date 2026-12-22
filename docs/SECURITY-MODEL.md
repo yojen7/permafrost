@@ -37,11 +37,11 @@ session, the decoy and duress passwords and the screens sit outside it.
   vault is refused; a decoy's change isn't checked, so keep the passwords different
   ([User guide](USER-GUIDE.md#3-set-up-the-app)).
 - **Ten wrong passwords erase everything.** The count runs since the last main or duress unlock. A
-  decoy unlock leaves it as it was, and a cancelled screen-lock prompt counts nothing. A guess is
-  counted in the file before its key operation ends, so after nine misses an unlock that is cut
-  short counts as the tenth, even with the right password. A wipe deletes the StrongBox keys first,
-  then the files. The app adds no timed lockout and has no switch for the wipe; the system's own
-  screen-lock throttling still applies.
+  decoy unlock leaves it as it was, and a cancelled screen-lock prompt counts nothing, nor does a
+  password under 8 characters, which no vault has. A guess is counted in the file before its key
+  operation ends, so after nine misses an unlock that is cut short counts as the tenth, even with
+  the right password. A wipe deletes the StrongBox keys first, then the files. The app adds no timed
+  lockout and has no switch for the wipe; the system's own screen-lock throttling still applies.
 - **Key loss is permanent.** The system destroys the device key when the screen lock is removed or
   reset without the old one, on a downgrade and on a factory reset. The app then says the wallet can't be
   opened, and offers Start over. A missing vault file means setup; an edited header or a lost counter

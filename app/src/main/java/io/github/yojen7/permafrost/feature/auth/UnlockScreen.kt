@@ -61,12 +61,13 @@ class UnlockScreen(
         inputWarning = page.findViewById<View>(R.id.unlock_input_warning).also { it.showInputWarning() }
         val recover = page.findViewById<Button>(R.id.unlock_delete).apply {
             setOnClickListener {
-                if (model.unlockState.value.confirmDelete) model.deleteDamagedWalletConfirmed()
+                // Cancel takes the place of what was tapped, so a double tap deletes nothing
+                if (model.unlockState.value.confirmDelete) model.cancelDamagedWalletDeletion()
                 else model.requestDamagedWalletDeletion()
             }
         }
-        val cancelDelete = page.findViewById<Button>(R.id.unlock_delete_cancel).apply {
-            setOnClickListener { model.cancelDamagedWalletDeletion() }
+        val confirmDelete = page.findViewById<Button>(R.id.unlock_delete_confirm).apply {
+            setOnClickListener { model.deleteDamagedWalletConfirmed() }
         }
         scope.launch {
             model.unlockState.collect { state ->
@@ -76,8 +77,8 @@ class UnlockScreen(
                 password.visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 page.findViewById<View>(R.id.unlock_button).visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
                 recover.visibility = if (state.walletDamaged) View.VISIBLE else View.GONE
-                recover.setText(if (state.confirmDelete) R.string.confirm_delete_wallet else R.string.delete_wallet)
-                cancelDelete.visibility = if (state.confirmDelete) View.VISIBLE else View.GONE
+                recover.setText(if (state.confirmDelete) R.string.cancel else R.string.delete_wallet)
+                confirmDelete.visibility = if (state.confirmDelete) View.VISIBLE else View.GONE
             }
         }
         return page

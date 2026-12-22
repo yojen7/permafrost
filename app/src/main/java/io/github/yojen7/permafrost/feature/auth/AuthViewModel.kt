@@ -186,14 +186,15 @@ class AuthViewModel internal constructor(
             typed.fill('\u0000')
             return
         }
-        if (typed.isEmpty()) {
-            _unlockState.update { it.copy(errorMessage = "Type your password first.") }
-            return
-        }
         // Before the prompt and the count: no vault has such a password
-        if (!KeyDerivation.printable(typed)) {
+        val error = when {
+            typed.size < MIN_PASSWORD_LENGTH -> "Type your whole password. It has at least $MIN_PASSWORD_LENGTH characters."
+            !KeyDerivation.printable(typed) -> Vault.PASSWORD_CHARACTERS
+            else -> null
+        }
+        if (error != null) {
             typed.fill('\u0000')
-            _unlockState.update { it.copy(errorMessage = Vault.PASSWORD_CHARACTERS) }
+            _unlockState.update { it.copy(errorMessage = error) }
             return
         }
         unlock(typed)

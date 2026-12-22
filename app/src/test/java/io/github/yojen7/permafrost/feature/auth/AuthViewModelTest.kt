@@ -201,15 +201,20 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun `an empty password is not tried, and typing takes the error away`() {
+    fun `a password too short for any vault is not tried or counted, and typing takes the error away`() {
         vault()
         val prompts = t.prompt.shown
-        val m = model { it.unlockWithPassword(none) }
-        assertEquals("Type your password first.", m.unlockState.value.errorMessage)
-        assertEquals(prompts, t.prompt.shown)
+        for (short in listOf("", "seven77")) {
+            val typed = short.toCharArray()
+            val m = model { it.unlockWithPassword(typed) }
+            assertEquals("Type your whole password. It has at least 8 characters.", m.unlockState.value.errorMessage)
+            assertTrue(typed.zeroed())
+            assertEquals(prompts, t.prompt.shown)
+            assertEquals(0, t.failures())
 
-        m.unlockTyped()
-        assertEquals("", m.unlockState.value.errorMessage)
+            m.unlockTyped()
+            assertEquals("", m.unlockState.value.errorMessage)
+        }
     }
 
     @Test
