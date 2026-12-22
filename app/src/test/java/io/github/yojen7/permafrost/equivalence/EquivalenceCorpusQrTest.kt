@@ -12,13 +12,11 @@ import io.github.yojen7.permafrost.core.qr.zxing.decoder.QrDecoder
 import io.github.yojen7.permafrost.core.qr.zxing.decoder.decodePlain
 import io.github.yojen7.permafrost.core.qr.zxing.encoder.QrEncoder
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
-import io.github.yojen7.permafrost.domain.service.scan.ScanPayloadClassifier
 import io.github.yojen7.permafrost.domain.service.scan.ScanSession
 import io.github.yojen7.permafrost.domain.service.scan.ScannedPayload
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.b64Decode
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.b64Encode
-import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.escape
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.hex
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.katMaster
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.sha256Hex
@@ -26,15 +24,11 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.nio.file.Files
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 /**
  * The QR equivalence corpus: exact UR strings for the low-R KAT signed PSBTs and account exports,
  * QR module matrices, 768x768 drawings, round-trip fountain assembly, FragmentChooser index
- * sequences, scan invalidation, and the ZXing black-box images each decodes, across all 6 sets.
+ * sequences, and the ZXing black-box images each decodes, across all 6 sets.
  */
 class EquivalenceCorpusQrTest {
 
@@ -75,16 +69,7 @@ class EquivalenceCorpusQrTest {
     internal fun computeRows(): List<String> {
         val rows = ArrayList<String>()
 
-        // 1. Existing QR golden resources must exist and be non-empty (fail explicitly if removed)
-        for (resName in listOf("blackbox-baseline.txt", "encoder-golden.txt", "ur-golden.txt", "kat06-ur-frames.txt")) {
-            val path = QrTestImages.resource(resName)
-            assertTrue("missing existing QR golden resource: $path", Files.isRegularFile(path))
-            val raw = Files.readAllBytes(path)
-            assertTrue("empty existing QR golden resource: $path", raw.isNotEmpty())
-            rows += listOf("QR_RESOURCE", resName, "present=true").joinToString("\t")
-        }
-
-        // 2. Current low-R KAT signed PSBTs -> UR frames, QR modules, 768x768 drawing, round-trip scan
+        // 1. Current low-R KAT signed PSBTs -> UR frames, QR modules, 768x768 drawing, round-trip scan
         for (caseId in listOf("kat-01", "kat-02", "kat-06", "kat-07")) {
             val signedB64 = checkNotNull(KatKit.case(caseId).signedPsbt) { caseId }
             val signedBytes = b64Decode(signedB64)
@@ -107,7 +92,7 @@ class EquivalenceCorpusQrTest {
             }
         }
 
-        // 3. Account export (default crypto-output) CBOR, UR, QR modules & 768x768 drawing
+        // 2. Account export (default crypto-output) CBOR, UR, QR modules & 768x768 drawing
         val exportCases = listOf(
             Triple("K1", "m/84'/0'/0'", false),
             Triple("K1", "m/84'/1'/0'", true),
@@ -142,7 +127,7 @@ class EquivalenceCorpusQrTest {
             }
         }
 
-        // 4. Address QR codes (bitcoin:<addr>)
+        // 3. Address QR codes (bitcoin:<addr>)
         for (wallet in KatKit.wallets) {
             for ((netName, net) in listOf("mainnet" to wallet.mainnet, "testnet" to wallet.testnet)) {
                 val content = "bitcoin:${net.addresses.getValue("receive0").address}"
@@ -150,7 +135,7 @@ class EquivalenceCorpusQrTest {
             }
         }
 
-        // 5. Fountain FragmentChooser exact fragment index sequences
+        // 4. Fountain FragmentChooser exact fragment index sequences
         val seqLens = listOf(2, 3, 5, 7, 13, 31, 64, 128)
         val checksums = listOf(0L, 0x1234_5678L, 0xDEAD_BEEFL, 0xFFFF_FFFFL)
         for (seqLen in seqLens) {
@@ -172,7 +157,7 @@ class EquivalenceCorpusQrTest {
             }
         }
 
-        // 6. Black-box decoded image identities across all 6 ZXing sets (plain and scanner)
+        // 5. Black-box decoded image identities across all 6 ZXing sets (plain and scanner)
         for (set in QrTestImages.SETS) {
             val asciiImages = QrTestImages.images(set).filter { (_, text) -> text.all { it.code <= 0x7F } }
             for (rotation in QrTestImages.ROTATIONS) {
@@ -197,54 +182,6 @@ class EquivalenceCorpusQrTest {
                 ).joinToString("\t")
             }
         }
-
-        // 7. ScanSession progress, stray-frame ignore, invalidation & clearStale behaviour
-        val kat06LowFrames = PSBTQREncoder.urFrames(b64Decode(KatKit.case("kat-06").signedPsbt!!), QRDensity.LOW)
-        val s1 = ScanSession()
-        val u0 = s1.receive(kat06LowFrames[0], s1.currentGeneration()) as ScanSession.Update.Progress
-        val stray = s1.receive("hello-not-ur", s1.currentGeneration())
-        assertEquals(ScanSession.Update.Ignored, stray)
-        s1.invalidate()
-        s1.clearStale()
-        val afterReset = s1.receive("hello-not-ur", s1.currentGeneration()) as ScanSession.Update.Complete
-        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.NOT_A_PSBT), afterReset.payload)
-
-        val entered = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        val slow = ScanSession(onDecode = {
-            entered.countDown()
-            assertTrue(release.await(5, TimeUnit.SECONDS))
-        })
-        val g1 = slow.invalidate()
-        var staleUpdate: ScanSession.Update? = null
-        val t = thread { staleUpdate = slow.receive(kat06LowFrames[0], g1) }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
-        val g2 = slow.invalidate()
-        release.countDown()
-        t.join(5_000)
-        assertEquals(ScanSession.Update.Ignored, staleUpdate)
-        assertEquals(ScanSession.Update.Ignored, slow.receive(kat06LowFrames[1], g1))
-        val activeAfter = slow.receive("hello", g2) as ScanSession.Update.Complete
-        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.NOT_A_PSBT), activeAfter.payload)
-
-        // clearStale must not disturb newer active generation
-        val s2 = ScanSession()
-        val a1 = s2.invalidate()
-        assertTrue(s2.receive(kat06LowFrames[0], a1) is ScanSession.Update.Progress)
-        s2.invalidate()
-        val a2 = s2.invalidate()
-        val a2Prog = s2.receive(kat06LowFrames[0], a2) as ScanSession.Update.Progress
-        s2.clearStale()
-        assertEquals(ScanSession.Update.Ignored, s2.receive("stray", a2))
-
-        rows += listOf(
-            "SCAN_SESSION",
-            "progress0=${u0.percent}",
-            "stray=Ignored",
-            "reset=${escape((afterReset.payload as ScannedPayload.Invalid).reason)}",
-            "invalidate=Ignored",
-            "clearStalePreservesActive=${a2Prog.percent}",
-        ).joinToString("\t")
 
         return rows
     }

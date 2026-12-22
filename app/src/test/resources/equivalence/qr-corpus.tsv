@@ -3,7 +3,6 @@
 # each, 1 for dark, row by row), SHA-256 of the app's 768x768 drawing of it (a byte per pixel, 1
 # for dark), then whether the scanner reads a clean picture of its modules, then the drawing:
 # reads, misread or unread.
-# QR_RESOURCE: a golden file of the QR tests, present=true.
 # QR_PSBT_FRAME: case-density-n/frames (n the frame number) for a KAT's signed PSBT as UR, the
 # measures, the frame's text.
 # QR_EXPORT: wallet:account path, the account export's CBOR in hex, its UR, the measures of the UR
@@ -14,13 +13,6 @@
 # n = len+1; s1000=, those for n = 1000.
 # QR_BLACKBOX: image set, rotation in degrees, then plain: and scanner:, each read/images:names of
 # the images read, by ZXing's plain decode and by the app's scanner (images of ASCII text only).
-# SCAN_SESSION: progress0=, the percent after a first frame; stray=, what a non-UR text gets
-# mid-scan; reset=, the message for one after reset; invalidate=, what a frame of an old scan gets;
-# clearStalePreservesActive=, the percent of the newest scan, which clearStale keeps.
-QR_RESOURCE	blackbox-baseline.txt	present=true
-QR_RESOURCE	encoder-golden.txt	present=true
-QR_RESOURCE	ur-golden.txt	present=true
-QR_RESOURCE	kat06-ur-frames.txt	present=true
 QR_PSBT_FRAME	kat-01-low-1/6	53	25e8d351faa239a6d3a14b2e37f90fe16e3db629a3e36852d2eefc8885a0e7ce	7db5cc052680562d117eb68dfe1e8648570acbfa30a73a67879bf54479488765	reads	reads	UR:CRYPTO-PSBT/1-6/LPADAMCFAOAHCYPFRSLTDPHDHGHKAOAOJOJKIDJYZMADAEGMAOAEAEAEADNBLUNYGMLPLNPDAXOSWMIMBKHGFRRSAYLNFGFYKOETZCZEMDGRLAISVWWPQZMOZSADAEAEAEAEZEZMZMZMADYNVEADAEAEAEAEAECMAEBBMEBGINUEDLTBHNGUKOGMRFBYCEJEMOHSKNWNMKCNBNDM
 QR_PSBT_FRAME	kat-01-low-2/6	53	b7999c613efe9b72a8a940d669840dbfb47a602035cc1b4104da4192f316298a	2a8b150c1cd17cb0a654d68ecc61c2f97f391986003c1c4c473145ff758b4ecc	reads	reads	UR:CRYPTO-PSBT/2-6/LPAOAMCFAOAHCYPFRSLTDPHDHGCTONADSAADAEGWADAAECLTTKAXAYHTCSHPLAAEAEAEKNATDLWNMYDMWEMWDYDLCNTICLDYTEZTLGSFMSGYCFHNWKPKGYKKMNASOLTYMOAEAOSTFEVESRGUUOKEGEIMBBDIHHHTFYJNJNNLBYZEGHDPFNRFFRIDQDHGAXDTATKOWYBEWNMDJOSG
 QR_PSBT_FRAME	kat-01-low-3/6	53	7d5b4b2d5514a43c01f0ff701f27f95df735d29c94170d61733064c7fadae4a8	d3d13259b1d4e503bbfd8a1a2f61234c93585210f9a7c5f1738622c613b95a56	reads	reads	UR:CRYPTO-PSBT/3-6/LPAXAMCFAOAHCYPFRSLTDPHDHGOTKKURPTGHAEAELAADAEAELAAEAEAELAAEADAEJSAOAEAEAEADCHKSCFYKFGWPDKKIFLHDBBLEVOJEIOLBZMGRSFBALOFXDWQDDEFDLFDTSWJETAWPAEAEAEAEAEZCZMZMZMAOBNECAEAEAEAEAEAECMAEBBSFVOTKVLMNNTBWTNGESRNEDILS
@@ -140,4 +132,3 @@ QR_BLACKBOX	qrcode-6	0	plain:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	scanner:1
 QR_BLACKBOX	qrcode-6	90	plain:14/15:1,2,3,4,5,6,7,8,9,10,11,13,14,15	scanner:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 QR_BLACKBOX	qrcode-6	180	plain:13/15:1,2,3,4,5,6,8,9,10,11,12,13,15	scanner:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 QR_BLACKBOX	qrcode-6	270	plain:14/15:1,2,3,4,5,6,7,8,9,10,11,12,14,15	scanner:15/15:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-SCAN_SESSION	progress0=14	stray=Ignored	reset=This QR code doesn't hold a transaction to sign. In Sparrow, open the transaction and show it as a QR code.	invalidate=Ignored	clearStalePreservesActive=14

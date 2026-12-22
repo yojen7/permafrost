@@ -40,16 +40,10 @@ class ScanSessionTest {
 
     @Test
     fun anAnimatedQrReportsProgressThenItsPayload() {
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10).iterator()
-        val first = receive(frames.next())
-        assertTrue("$first", first is Update.Progress)
-        assertTrue((first as Update.Progress).percent in 0..99)
-
-        var update: Update = first
-        while (update !is Update.Complete && frames.hasNext()) {
-            update = receive(frames.next())
-        }
-        val payload = (update as Update.Complete).payload
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val updates = frames.map { receive(it) }
+        assertEquals((1 until frames.size).map { Update.Progress(it * 100 / frames.size) }, updates.dropLast(1))
+        val payload = (updates.last() as Update.Complete).payload
         // The bytes join, and then are read as a PSBT (these random ones can't be)
         assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.DAMAGED_PSBT), payload)
     }
