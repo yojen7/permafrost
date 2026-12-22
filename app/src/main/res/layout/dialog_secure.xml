@@ -1,55 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The content of every SecureDialog. The window background's inset is added to the padding. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The content of every SecureDialog. All of it scrolls when it is taller than the room there is
+     (the keyboard is up, the font is large). The window background's inset is added to the padding. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="@dimen/space_6">
-
-    <TextView
-        android:id="@+id/dialog_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/space_3"
-        android:textAppearance="@style/TextAppearance.Permafrost.Heading"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/dialog_message"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.Permafrost.Body"
-        android:visibility="gone" />
-
-    <!-- As tall as what it holds, and the one part that gives way when the dialog has less room
-         than it wants (the keyboard is up, the screen is on its side): a long body scrolls -->
-    <FrameLayout
-        android:id="@+id/dialog_content"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="@dimen/space_4"
-        android:visibility="gone" />
+    android:layout_height="wrap_content">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_4"
-        android:gravity="end"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:padding="@dimen/space_5">
 
-        <Button
-            android:id="@+id/dialog_negative"
-            style="@style/Widget.Permafrost.Button.Text"
-            android:layout_width="wrap_content"
+        <TextView
+            android:id="@+id/dialog_title"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_2"
+            android:textAppearance="@style/TextAppearance.Permafrost.Title"
             android:visibility="gone" />
 
-        <Button
-            android:id="@+id/dialog_positive"
-            style="@style/Widget.Permafrost.Button.Text"
-            android:layout_width="wrap_content"
+        <TextView
+            android:id="@+id/dialog_message"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Permafrost.Body"
             android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/dialog_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:visibility="gone" />
+
+        <io.github.yojen7.permafrost.core.ui.views.ButtonRow
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_6">
+
+            <Button
+                android:id="@+id/dialog_negative"
+                style="@style/Widget.Permafrost.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/dialog_positive"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+        </io.github.yojen7.permafrost.core.ui.views.ButtonRow>
     </LinearLayout>
-</LinearLayout>
+</ScrollView>

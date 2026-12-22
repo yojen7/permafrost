@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.core.ui.views
 import android.app.Dialog
 import android.content.Context
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -21,13 +22,19 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
         window!!.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window!!.setHideOverlayWindows(true)
         setContentView(R.layout.dialog_secure)
+        // A dialog that opens as another closes can be left behind the keyboard. Setting the
+        // attributes again has the system place it anew
+        window!!.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            if (insets.getInsets(WindowInsets.Type.ime()).bottom > 0) window!!.attributes = window!!.attributes
+            view.onApplyWindowInsets(insets)
+        }
     }
 
     private val titleView: TextView = findViewById(R.id.dialog_title)
     private val messageView: TextView = findViewById(R.id.dialog_message)
     private val contentFrame: FrameLayout = findViewById(R.id.dialog_content)
 
-    /** The action button (end) and the Cancel button before it; each is gone until it is set. */
+    /** The action button and the Cancel button before it; each is gone until it is set. */
     val positive: Button = findViewById(R.id.dialog_positive)
     val negative: Button = findViewById(R.id.dialog_negative)
 
@@ -42,9 +49,9 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
         contentFrame.visibility = View.VISIBLE
     }
 
-    /** Sets the action button; [danger] colours it for the confirm of a destructive step. */
+    /** Sets the action button; [danger] makes it red, for a step that deletes or removes something. */
     fun setPositive(label: CharSequence, danger: Boolean = false, onClick: () -> Unit) {
-        positive.setTextColor(context.getColorStateList(if (danger) R.color.text_button_danger else R.color.text_button))
+        positive.backgroundTintList = if (danger) context.getColorStateList(R.color.button_danger_bg) else null
         button(positive, label, onClick)
     }
 

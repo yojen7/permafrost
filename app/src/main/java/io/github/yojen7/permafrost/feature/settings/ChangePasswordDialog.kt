@@ -4,7 +4,7 @@ import android.content.Context
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.ScrollView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import io.github.yojen7.permafrost.R
@@ -18,7 +18,7 @@ import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
-import io.github.yojen7.permafrost.core.ui.views.showMessage
+import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.feature.auth.MIN_PASSWORD_LENGTH
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.core.ui.views.onDone
@@ -26,9 +26,9 @@ import io.github.yojen7.permafrost.core.ui.views.onDone
 internal enum class PasswordField { CURRENT, NEW, AGAIN }
 
 /**
- * What is wrong with a password change, and the fields it is [about]: the message goes as soon as
- * one of them changes. A reason that is about no field (the screen lock prompt was cancelled, say)
- * names all three, since any change starts another try.
+ * What is wrong with a password change, and the fields it is [about]: the message is under the last
+ * of them, and goes as soon as one of them changes. A reason that is about no field (the screen
+ * lock prompt was cancelled, say) names all three, since any change starts another try.
  */
 internal data class ChangePasswordError(val message: String, val about: Set<PasswordField>)
 
@@ -70,7 +70,7 @@ internal fun changePasswordInputError(old: CharArray, new: CharArray, again: Cha
         newPasswordError(new, again)
     }
 
-/** The vault's answer to a change as an error under the fields; null when it worked. */
+/** The vault's answer to a change as an error; null when it worked. */
 internal fun changePasswordError(result: ChangeResult): ChangePasswordError? {
     val message = changePasswordMessage(result) ?: return null
     val about = when (result) {
@@ -101,7 +101,7 @@ class ChangePasswordDialog(
 
     private val scope = Scope(Dispatch.mainImmediate)
     private val body = layoutInflater.inflate(R.layout.dialog_change_password, null)
-    private val form: View = body.findViewById(R.id.change_form)
+    private val form: LinearLayout = body.findViewById(R.id.change_form)
     private val ring: View = body.findViewById(R.id.change_busy)
     private val errorView: TextView = body.findViewById(R.id.change_error)
     private val fields: Map<PasswordField, SecureEditText> = mapOf(
@@ -113,7 +113,11 @@ class ChangePasswordDialog(
     private var error: ChangePasswordError? = null
         set(value) {
             field = value
-            errorView.showMessage(value?.message)
+            if (value != null) {
+                form.removeView(errorView)
+                form.addView(errorView, form.indexOfChild(fields.getValue(value.about.max())) + 1)
+            }
+            errorView.showError(value?.message)
         }
     private var busy = false
 
@@ -122,7 +126,7 @@ class ChangePasswordDialog(
         // Always visible, whichever passwords were set up and whichever vault is open
         setMessage(context.getString(R.string.password_reuse_warning))
         body.findViewById<View>(R.id.change_input_warning).showInputWarning()
-        setBody(ScrollView(context).apply { addView(body) })
+        setBody(body)
         setNegative()
         setPositive(context.getString(R.string.change), onClick = ::submit)
         // A tap beside the dialog does nothing: it would throw away what was typed

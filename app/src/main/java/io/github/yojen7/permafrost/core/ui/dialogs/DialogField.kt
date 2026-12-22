@@ -11,7 +11,7 @@ import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
-import io.github.yojen7.permafrost.core.ui.views.showMessage
+import io.github.yojen7.permafrost.core.ui.views.showError
 
 /**
  * The body of a dialog that asks for one thing: [label], [input], and the [error] under it. While
@@ -19,17 +19,13 @@ import io.github.yojen7.permafrost.core.ui.views.showMessage
  */
 internal class DialogField(context: Context, label: CharSequence, val input: EditText) : LinearLayout(context) {
 
-    private val errorView = TextView(context).apply {
-        setTextAppearance(R.style.TextAppearance_Permafrost_Error)
-        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
-        visibility = GONE
-    }
+    private val errorView = TextView(context, null, 0, R.style.Widget_Permafrost_Error)
     private val ring = ProgressBar(context).apply { visibility = GONE }
 
     var error: CharSequence?
         get() = errorView.text
         set(value) {
-            errorView.showMessage(value)
+            errorView.showError(value)
         }
 
     var busy: Boolean = false
@@ -53,7 +49,7 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
         addView(input, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(ring, LayoutParams(LayoutParams.WRAP_CONTENT, resources.getDimensionPixelSize(R.dimen.field_min_height)))
         addView(errorView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-            topMargin = resources.getDimensionPixelSize(R.dimen.space_2)
+            topMargin = resources.getDimensionPixelSize(R.dimen.space_3)
         })
     }
 

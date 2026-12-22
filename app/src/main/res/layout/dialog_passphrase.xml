@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The body of a PassphraseDialog: why the last passphrase was refused, the field, what is wrong
+<!-- The body of a PassphraseDialog: the field, why the last passphrase was refused, what is wrong
      with what is typed, and the fingerprint it gives -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -18,14 +18,6 @@
         android:visibility="gone" />
 
     <TextView
-        android:id="@+id/passphrase_refusal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/space_4"
-        android:textAppearance="@style/TextAppearance.Permafrost.Error"
-        android:visibility="gone" />
-
-    <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="@dimen/space_1"
@@ -40,34 +32,28 @@
         android:imeOptions="actionDone" />
 
     <TextView
-        android:id="@+id/passphrase_problem"
+        android:id="@+id/passphrase_refusal"
+        style="@style/Widget.Permafrost.Error"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_2"
-        android:accessibilityLiveRegion="polite"
-        android:textAppearance="@style/TextAppearance.Permafrost.Error"
-        android:visibility="gone" />
+        android:layout_marginTop="@dimen/space_3" />
+
+    <TextView
+        android:id="@+id/passphrase_problem"
+        style="@style/Widget.Permafrost.Error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_3" />
 
     <!-- Kept in the layout while hidden, so the dialog does not jump as typing starts -->
-    <LinearLayout
-        android:id="@+id/passphrase_fingerprint_row"
+    <io.github.yojen7.permafrost.core.ui.views.LabelledValue
+        android:id="@+id/passphrase_fingerprint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_3"
-        android:orientation="horizontal"
-        android:visibility="invisible">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/fingerprint"
-            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
-
-        <TextView
-            android:id="@+id/passphrase_fingerprint"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.Permafrost.MonoStrong" />
-    </LinearLayout>
+        android:layout_marginTop="@dimen/space_4"
+        android:background="@drawable/bg_card"
+        android:backgroundTint="@color/surface_high"
+        android:paddingHorizontal="@dimen/space_4"
+        android:paddingVertical="@dimen/space_3"
+        android:visibility="invisible" />
 </LinearLayout>

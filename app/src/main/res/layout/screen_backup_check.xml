@@ -19,7 +19,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="@dimen/screen_margin">
+            android:paddingHorizontal="@dimen/screen_margin"
+            android:paddingTop="@dimen/space_2"
+            android:paddingBottom="@dimen/screen_margin">
 
             <TextView
                 android:layout_width="match_parent"
@@ -53,14 +55,12 @@
 
             <TextView
                 android:id="@+id/backup_check_invalid"
+                style="@style/Widget.Permafrost.Error"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
                 android:accessibilityDataSensitive="yes"
-                android:accessibilityLiveRegion="polite"
-                android:text="@string/import_seed_invalid"
-                android:textAppearance="@style/TextAppearance.Permafrost.Error"
-                android:visibility="gone" />
+                android:text="@string/import_seed_invalid" />
 
             <Button
                 android:id="@+id/backup_check_button"

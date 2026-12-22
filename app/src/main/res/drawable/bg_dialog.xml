@@ -2,6 +2,7 @@
 <inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="@dimen/space_4">
     <shape android:shape="rectangle">
         <corners android:radius="@dimen/radius_dialog" />
-        <solid android:color="@color/surface_high" />
+        <solid android:color="@color/surface" />
+        <stroke android:width="@dimen/stroke" android:color="@color/divider" />
     </shape>
 </inset>

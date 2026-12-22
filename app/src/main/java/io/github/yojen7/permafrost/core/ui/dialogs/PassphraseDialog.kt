@@ -11,11 +11,13 @@ import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
+import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
@@ -49,14 +51,14 @@ class PassphraseDialog(
     private val body = layoutInflater.inflate(R.layout.dialog_passphrase, null)
     private val field: SecureEditText = body.findViewById(R.id.passphrase_field)
     private val problem: TextView = body.findViewById(R.id.passphrase_problem)
-    private val fingerprintRow: View = body.findViewById(R.id.passphrase_fingerprint_row)
-    private val fingerprint: TextView = body.findViewById(R.id.passphrase_fingerprint)
+    private val fingerprint: LabelledValue = body.findViewById(R.id.passphrase_fingerprint)
 
     init {
         setTitle(R.string.enter_passphrase)
         setMessage(context.getString(R.string.for_wallet, prompt.label))
         body.findViewById<TextView>(R.id.passphrase_refusal).showMessage(prompt.error)
         body.findViewById<View>(R.id.passphrase_input_warning).showInputWarning()
+        fingerprint.label.setText(R.string.fingerprint)
         field.kind = SecureInputKind.PASSPHRASE
         field.revealable = true
         setBody(body)
@@ -82,8 +84,8 @@ class PassphraseDialog(
         pending?.cancel()
         forget()
         positive.isEnabled = false
-        fingerprintRow.visibility = View.INVISIBLE
-        fingerprint.text = null
+        fingerprint.visibility = View.INVISIBLE
+        fingerprint.value.text = null
         problem.showMessage(null)
         pending = scope.launch {
             delay(150)
@@ -91,10 +93,10 @@ class PassphraseDialog(
             var kept = false
             try {
                 val refused = SeedTextRules.passphraseProblem(chars)
-                problem.showMessage(refused)
+                problem.showError(refused)
                 val gives = if (refused == null) withContext(Dispatch.background) { state.fingerprint(prompt, chars) } else null
-                fingerprint.text = gives?.uppercase()
-                fingerprintRow.visibility = if (gives != null && chars.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+                fingerprint.value.text = gives?.uppercase()
+                fingerprint.visibility = if (gives != null && chars.isNotEmpty()) View.VISIBLE else View.INVISIBLE
                 if (gives != null) {
                     checked = chars
                     kept = true

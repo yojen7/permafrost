@@ -50,5 +50,4 @@
     <!-- Confirming with the app password -->
     <string name="confirm_password_title">Enter your password</string>
     <string name="confirm_password_wrong">Incorrect password</string>
-    <string name="confirm_password_action">Confirm</string>
 </resources>

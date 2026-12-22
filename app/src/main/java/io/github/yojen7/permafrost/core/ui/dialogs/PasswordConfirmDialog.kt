@@ -13,13 +13,14 @@ import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.inputNeedsWarning
 
 /**
- * The confirm of a step that removes something, in two stages of one dialog: the question
- * ([title]), what the step does ([message]), Cancel and [action] in red; then the app password.
- * Only the open vault's password passes ([check]), and only then does [confirmed] run, which does
- * the step and says whether it worked: the dialog goes if it did, and shows [failure] if not.
+ * The confirm of a step that removes something, in two stages of one dialog, both with Cancel and
+ * [action] in red: the question ([title]) with what the step does ([message]), then the app
+ * password. Only the open vault's password passes ([check]), and only then does [confirmed] run,
+ * which does the step and says whether it worked: the dialog goes if it did, and shows [failure]
+ * if not.
  *
- * The password is taken out of the field, and the field wiped, when Confirm is pressed: a copy
- * for [check], which zeroes it. The field is wiped again as the dialog goes ([SecureDialog]).
+ * The password is taken out of the field, and the field wiped, when [action] is pressed again: a
+ * copy for [check], which zeroes it. The field is wiped again as the dialog goes ([SecureDialog]).
  * While the password is checked and the step runs, the dialog can't be closed.
  */
 class PasswordConfirmDialog(
@@ -27,7 +28,7 @@ class PasswordConfirmDialog(
     registry: DialogRegistry,
     title: CharSequence,
     message: CharSequence,
-    action: CharSequence,
+    private val action: CharSequence,
     private val failure: CharSequence,
     private val check: suspend (CharArray) -> Boolean,
     private val confirmed: suspend () -> Boolean,
@@ -49,7 +50,7 @@ class PasswordConfirmDialog(
         // The same warning as where the password is typed elsewhere: shown while the rule says so
         setMessage(if (inputNeedsWarning(context)) context.getString(R.string.input_environment_warning) else null)
         setBody(body)
-        setPositive(context.getString(R.string.confirm_password_action), onClick = ::confirm)
+        setPositive(action, danger = true, onClick = ::confirm)
         positive.isEnabled = false
         // A tap beside the dialog does nothing from here on: it would throw away what was typed
         setCanceledOnTouchOutside(false)

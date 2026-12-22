@@ -1,7 +1,9 @@
 package io.github.yojen7.permafrost.core.ui.views
 
 import android.content.Context
+import android.graphics.Rect
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -10,6 +12,7 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -120,6 +123,27 @@ class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = nu
     }
 }
 
+/** The buttons of a dialog: each half as wide as it, or one over the other when a label needs more. */
+class ButtonRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
+
+    init {
+        gravity = Gravity.END
+        dividerDrawable = context.getDrawable(R.drawable.gap)
+        showDividers = SHOW_DIVIDER_MIDDLE
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val half = (MeasureSpec.getSize(widthMeasureSpec) - dividerDrawable.intrinsicWidth) / 2
+        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        val buttons = (0 until childCount).map(::getChildAt).filter { it.visibility != GONE }
+        buttons.forEach { it.measure(free, free) }
+        val fit = buttons.all { it.measuredWidth <= half }
+        orientation = if (fit) HORIZONTAL else VERTICAL
+        buttons.forEach { it.layoutParams.width = if (fit) half else LayoutParams.MATCH_PARENT }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
 /** A notice card for a refusal or a warning: [title] in red over [text]. Added to [parent]'s end. */
 fun addNotice(parent: ViewGroup, title: CharSequence, text: CharSequence): View {
     val notice = LayoutInflater.from(parent.context).inflate(R.layout.notice, parent, false)
@@ -191,3 +215,18 @@ internal fun TextView.showMessage(message: CharSequence?) {
     text = message
     visibility = if (message.isNullOrEmpty()) View.GONE else View.VISIBLE
 }
+
+/** As [showMessage], for what is wrong: scrolled into sight as it appears. */
+internal fun TextView.showError(message: CharSequence?) {
+    val appears = !message.isNullOrEmpty() && !TextUtils.equals(message, text)
+    showMessage(message)
+    if (appears) scrollIntoSight()
+}
+
+/** Scrolls the view into sight in the ScrollView that holds it, once the page has been laid out again. */
+internal fun View.scrollIntoSight() = viewTreeObserver.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
+    override fun onGlobalLayout() {
+        viewTreeObserver.removeOnGlobalLayoutListener(this)
+        requestRectangleOnScreen(Rect(0, 0, width, height))
+    }
+})

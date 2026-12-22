@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The space between the buttons of a dialog, side by side or stacked -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <size android:width="@dimen/space_3" android:height="@dimen/space_3" />
+</shape>
