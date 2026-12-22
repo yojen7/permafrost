@@ -75,25 +75,25 @@ class ScriptTestsCommon {
         assertTrue(Script.isPay2pkh(p2pkh))
         assertFalse(Script.isPay2pkh(nonCanonical(p2pkh, pushIndex = 2)))
         assertFalse(Script.isPay2pkh(truncated(p2pkh, pushIndex = 2)))
-        assertFalse(Script.isPay2pkh(p2pkh + OP_NOP.code.toByte()))
+        assertFalse(Script.isPay2pkh(p2pkh + 0x61.toByte()))
         assertFalse(Script.isPay2pkh(ByteArray(0)))
 
         assertTrue(Script.isPay2sh(p2sh))
         assertFalse(Script.isPay2sh(nonCanonical(p2sh)))
         assertFalse(Script.isPay2sh(truncated(p2sh)))
-        assertFalse(Script.isPay2sh(p2sh + OP_NOP.code.toByte()))
+        assertFalse(Script.isPay2sh(p2sh + 0x61.toByte()))
         assertFalse(Script.isPay2sh(ByteArray(0)))
 
         assertTrue(Script.isPay2wpkh(p2wpkh))
         assertFalse(Script.isPay2wpkh(nonCanonical(p2wpkh)))
         assertFalse(Script.isPay2wpkh(truncated(p2wpkh)))
-        assertFalse(Script.isPay2wpkh(p2wpkh + OP_NOP.code.toByte()))
+        assertFalse(Script.isPay2wpkh(p2wpkh + 0x61.toByte()))
         assertFalse(Script.isPay2wpkh(ByteArray(0)))
 
         assertTrue(Script.isPay2wsh(p2wsh))
         assertFalse(Script.isPay2wsh(nonCanonical(p2wsh)))
         assertFalse(Script.isPay2wsh(truncated(p2wsh)))
-        assertFalse(Script.isPay2wsh(p2wsh + OP_NOP.code.toByte()))
+        assertFalse(Script.isPay2wsh(p2wsh + 0x61.toByte()))
         assertFalse(Script.isPay2wsh(ByteArray(0)))
 
 
@@ -103,6 +103,16 @@ class ScriptTestsCommon {
         assertFalse(Script.isPay2sh(Script.parse(nonCanonical(p2sh))))
         assertFalse(Script.isPay2wpkh(Script.parse(nonCanonical(p2wpkh))))
         assertFalse(Script.isPay2wsh(Script.parse(nonCanonical(p2wsh))))
+    }
+
+    @Test
+    fun `every opcode that pushes no data writes back as the byte it was read from`() {
+        (0x4f..0xff).forEach { code ->
+            val bytes = byteArrayOf(code.toByte())
+            val script = Script.parse(bytes)
+            assertEquals(code, script.single().code)
+            assertContentEquals(bytes, Script.write(script))
+        }
     }
 
     @Test

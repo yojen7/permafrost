@@ -5,6 +5,10 @@
 
 package io.github.yojen7.permafrost.btc
 
+// Opcodes the app has no name for: a script reads them as unknown, by their byte
+val OP_RETURN: ScriptElt = OP_INVALID(0x6a)
+val OP_CHECKMULTISIG: ScriptElt = OP_INVALID(0xae)
+
 fun Script.createMultiSigMofN(m: Int, pubkeys: List<PublicKey>): List<ScriptElt> {
     require(m in 1..16 && pubkeys.size in 1..16 && m <= pubkeys.size)
     // 1 -> OP_1, 2 -> OP_2, ... 16 -> OP_16

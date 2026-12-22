@@ -35,6 +35,17 @@ class ScriptTestsCommon {
     }
 
     companion object {
+        /** The names Core's scripts use, for the bytes 0x61 (OP_NOP) to 0xb9 (OP_NOP10) in order, and 0x50. */
+        private val opcodes: Map<String, Int> = (
+            "NOP VER IF NOTIF VERIF VERNOTIF ELSE ENDIF VERIFY RETURN TOALTSTACK FROMALTSTACK 2DROP 2DUP 3DUP " +
+            "2OVER 2ROT 2SWAP IFDUP DEPTH DROP DUP NIP OVER PICK ROLL ROT SWAP TUCK CAT SUBSTR LEFT RIGHT SIZE " +
+            "INVERT AND OR XOR EQUAL EQUALVERIFY RESERVED1 RESERVED2 1ADD 1SUB 2MUL 2DIV NEGATE ABS NOT 0NOTEQUAL " +
+            "ADD SUB MUL DIV MOD LSHIFT RSHIFT BOOLAND BOOLOR NUMEQUAL NUMEQUALVERIFY NUMNOTEQUAL LESSTHAN " +
+            "GREATERTHAN LESSTHANOREQUAL GREATERTHANOREQUAL MIN MAX WITHIN RIPEMD160 SHA1 SHA256 HASH160 HASH256 " +
+            "CODESEPARATOR CHECKSIG CHECKSIGVERIFY CHECKMULTISIG CHECKMULTISIGVERIFY NOP1 CHECKLOCKTIMEVERIFY " +
+            "CHECKSEQUENCEVERIFY NOP4 NOP5 NOP6 NOP7 NOP8 NOP9 NOP10"
+        ).split(' ').mapIndexed { i, name -> name to 0x61 + i }.toMap() + ("RESERVED" to 0x50)
+
         fun parseFromText(input: String): ByteArray {
             fun parseInternal(tokens: List<String>, acc: ByteArray = ByteArray(0)): ByteArray {
                 return if (tokens.isEmpty()) acc else {
@@ -43,7 +54,7 @@ class ScriptTestsCommon {
                     when {
                         head.matches(Regex("^-?[0-9]*$")) -> {
                             when {
-                                head.toLong() == -1L -> parseInternal(tail, acc + OP_1NEGATE.code.toByte())
+                                head.toLong() == -1L -> parseInternal(tail, acc + 0x4f.toByte())
                                 head.toLong() == 0L -> parseInternal(tail, acc + OP_0.code.toByte())
                                 head.toLong() in 1..16 -> {
                                     val byte = (OP_1.code - 1 + head.toInt()).toByte()
@@ -56,7 +67,7 @@ class ScriptTestsCommon {
                                 }
                             }
                         }
-                        ScriptEltMapping.name2code.containsKey(head) -> parseInternal(tail, acc + ScriptEltMapping.name2code.getValue(head).toByte())
+                        opcodes.containsKey(head) -> parseInternal(tail, acc + opcodes.getValue(head).toByte())
                         head.startsWith("0x") -> {
                             parseInternal(tail, acc + Hex.decode(head))
                         }

@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.btc.ByteVector64
 import io.github.yojen7.permafrost.btc.Crypto
 import io.github.yojen7.permafrost.btc.OP_0
 import io.github.yojen7.permafrost.btc.OP_PUSHDATA
-import io.github.yojen7.permafrost.btc.OP_RETURN
 import io.github.yojen7.permafrost.btc.OutPoint
 import io.github.yojen7.permafrost.btc.Satoshi
 import io.github.yojen7.permafrost.btc.Script
@@ -58,7 +57,7 @@ internal object Bip322Fixture {
     fun toSign(toSpend: Transaction): Transaction = Transaction(
         version = 0,
         txIn = listOf(TxIn(OutPoint(toSpend.txid, 0L), ByteVector.empty, 0L)),
-        txOut = listOf(TxOut(Satoshi(0), Script.write(listOf(OP_RETURN)).byteVector())),
+        txOut = listOf(TxOut(Satoshi(0), byteArrayOf(0x6a))),
         lockTime = 0
     )
 
