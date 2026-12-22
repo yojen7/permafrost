@@ -58,7 +58,7 @@ choose:
   (letters A to Z and a to z, digits, punctuation and spaces). Someone with the phone and its
   screen lock has only this password left to guess.
 - **A decoy password,** if you want one: it opens a separate vault, empty until you import a wallet
-  into it.
+  into it. Give it a seed of its own, with its own paper backup, never your main seed.
 - **A duress password,** if you want one: typed at unlock, it destroys the main and decoy vaults
   and opens its own, which holds a throwaway wallet made at setup. On screen it is an ordinary
   unlock. Your paper backup still restores your wallet. **Never send coins to the throwaway
@@ -66,12 +66,14 @@ choose:
   once the home screen shows; the [security model](SECURITY-MODEL.md#the-duress-password) lists what
   can remain.
 
-The three passwords must differ. Decoy and duress vaults can be made at setup only. Setup asks for
-the screen lock once for each password.
+The three passwords must differ. Make the duress password nothing like the others, so that no typo
+gives it. Decoy and duress vaults can be made at setup only, and the duress password can't be changed
+or removed before it is used. Setup asks for the screen lock once for each password.
 
 Know your wallet by its fingerprint. If the home screen shows no wallet, or one whose fingerprint
 isn't on your paper, you typed another of your passwords. Don't receive to that wallet, don't export
-it, and don't judge your paper by its **Check paper backup**.
+it, and don't judge your paper by its **Check paper backup**. Before the first import the
+main and decoy vaults look the same: import right after setup, or be sure you typed the app password.
 
 To unlock, type the app password, then confirm the screen lock. The tenth wrong password since the
 last unlock with the app password or the duress password erases everything.

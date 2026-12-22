@@ -80,8 +80,14 @@ session, the decoy and duress passwords and the screens sit outside it.
     opens it. Home doesn't show in either case, and after a storage failure the unlock shows an
     error.
   - With root, the file shows whether the last unlock zeroed the count (main or duress) or left it
-    (decoy), and copies from before and after a duress unlock show two slots changed.
-  - The stand-in still has a fresh master fingerprint and a 12-word throwaway wallet.
+    (decoy), and copies from before and after a duress unlock show two slots changed. Without root,
+    the count tells a decoy from the others at the price of everything stored: after nine wrong
+    passwords, a decoy unlock and one more wrong password erase it all.
+  - Someone who knows your wallet can tell it from the throwaway wallet or a decoy: the fingerprint
+    is another one, and your transactions are refused. The throwaway wallet is always "Imported
+    wallet" on mainnet, account 0, 12 words, no passphrase. A decoy shows "No wallet yet" until a
+    seed is imported.
+  - The duress password can't be changed or removed before it is used.
 
 ## Keys in memory
 
