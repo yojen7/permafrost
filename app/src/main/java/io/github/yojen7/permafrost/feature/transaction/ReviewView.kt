@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.feature.transaction
 
 import android.content.Context
 import android.util.AttributeSet
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -15,6 +14,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
+import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
@@ -62,7 +62,8 @@ internal fun outputBadge(badge: ReviewSummary.Badge?, refused: Boolean): Pair<St
  * - the outputs, each under what it is: CHANGE or RECEIVE and its address index ("CHANGE #57")
  *   when it pays this wallet, else PAYMENT; in red, NOT YOURS when the PSBT claims it for this
  *   wallet but it does not derive from its keys, and the index with a note when it pays this
- *   wallet at an address index no wallet scans (both refuse the PSBT: the signing gate);
+ *   wallet at an address index no wallet scans (both refuse the PSBT: the signing gate). On a
+ *   refusal each also has its number, from 0, as the reason has it;
  * - the inputs, each with its outpoint;
  * - the size, fee rate, structure, and the lock time when there is one;
  * - Sign and Cancel.
@@ -161,12 +162,14 @@ class ReviewView(
 
         cards.heading(string(R.string.review_outputs, details.outputs.size))
         cards.card().apply {
-            outputs.zip(summary.badges) { output, badge ->
+            outputs.zip(summary.badges).forEachIndexed { index, (output, badge) ->
                 row(
                     output.output.address,
                     sats(output.output.value),
                     labelStyle = R.style.TextAppearance_Permafrost_Mono,
                     badge = outputBadge(badge, refused),
+                    // The reasons name the outputs by number
+                    number = string(R.string.review_output, index).takeIf { refused },
                     notes = listOfNotNull(
                         CLAIM_MISMATCH_NOTE.takeIf { output.claimMismatch },
                         untrackedIndexNote().takeIf { output.untrackedIndex },
@@ -233,9 +236,9 @@ class ReviewView(
     }
 
     /**
-     * Adds a row: [badge], with its style, then [label] and [value], both in [color] when it has
-     * one, and [btc], the value in BTC. Under them come [detail] (an outpoint), the [notes] in red
-     * and [hint]. A [large] value is the figure of its card.
+     * Adds a row: [badge], with its style, and [number] beside it; then [label] and [value], both
+     * in [color] when it has one, and [btc], the value in BTC. Under them come [detail] (an
+     * outpoint), the [notes] in red and [hint]. A [large] value is the figure of its card.
      */
     private fun Card.row(
         label: String,
@@ -246,6 +249,7 @@ class ReviewView(
         large: Boolean = false,
         btc: String? = null,
         badge: Pair<String, Int>? = null,
+        number: String? = null,
         detail: String? = null,
         notes: List<String> = emptyList(),
         hint: String? = null,
@@ -256,15 +260,20 @@ class ReviewView(
             view.setTextAppearance(style)
             if (color != null) view.setTextColor(context.getColor(color))
         }
-        show(row.findViewById(R.id.review_row_label), label, labelStyle, color)
-        show(row.findViewById(R.id.review_row_value), value, valueStyle, color)
-        if (large) row.findViewById<LabelledValue>(R.id.review_row_line).setLarge()
+        val line: LabelledValue = row.findViewById(R.id.review_row_line)
+        show(line.label, label, labelStyle, color)
+        show(line.value, value, valueStyle, color)
+        if (large) line.setLarge()
         row.findViewById<TextView>(R.id.review_row_btc).showMessage(btc)
-        if (badge != null) {
-            val view = TextView(context, null, 0, badge.second).apply { text = badge.first }
-            row.addView(view, 0, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                bottomMargin = resources.getDimensionPixelSize(R.dimen.space_2)
-            })
+        if (badge != null || number != null) {
+            val space = resources.getDimensionPixelSize(R.dimen.space_2)
+            val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            if (badge != null) {
+                val view = TextView(context, null, 0, badge.second).apply { text = badge.first }
+                head.addView(view, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = space })
+            }
+            if (number != null) head.addView(TextView(context).also { show(it, number, R.style.TextAppearance_Permafrost_Small, null) })
+            row.addView(head, 0, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = space })
         }
         fun line(text: String, style: Int, color: Int? = null) {
             row.addView(TextView(context).also { show(it, text, style, color) }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
@@ -280,39 +289,6 @@ class ReviewView(
 }
 
 /**
- * A label and its value, on one line when both fit, else the value under the label: however long
- * they are and whatever the font size, neither squeezes the other.
- */
-class LabelledValue(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
-
-    private var large = false
-
-    /** Puts the value under its label in large type, or at its own size when its line can't hold that. */
-    fun setLarge() {
-        large = true
-        val value = getChildAt(1) as TextView
-        value.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_display))
-        (value.layoutParams as LayoutParams).gravity = Gravity.START
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val room = MeasureSpec.getSize(widthMeasureSpec)
-        val label = getChildAt(0)
-        val value = getChildAt(1) as TextView
-        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        label.measure(free, free)
-        value.measure(free, free)
-        if (large && value.measuredWidth > room) {
-            value.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_heading))
-        }
-        val gap = (label.layoutParams as LayoutParams).marginEnd
-        val fit = label.measuredWidth + gap + value.measuredWidth <= room
-        orientation = if (fit && !large) HORIZONTAL else VERTICAL
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    }
-}
-
-/**
  * Whether a touch with these [flags] (MotionEvent.getFlags) arrived while another app's window
  * covered this one, where the touch landed or anywhere else: such a touch must not press Sign.
  */
@@ -320,8 +296,9 @@ internal fun isObscuredTouch(flags: Int): Boolean =
     flags and (MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
 
 /**
- * The scroll view of the review's pinned notice: at most 45% as tall as the room it is given, so
- * the notice can never crowd out the transaction it refers to. Past that its text scrolls inside.
+ * The scroll view of the review's pinned notice, and of what the scanner says: at most 45% as tall
+ * as the room it is given, so that it can never crowd out the transaction or the camera's picture.
+ * Past that its text scrolls inside.
  */
 class CappedScrollView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     ScrollView(context, attrs) {

@@ -1,5 +1,7 @@
 package io.github.yojen7.permafrost.feature.transaction
 
+import io.github.yojen7.permafrost.core.ui.ResStrings
+import io.github.yojen7.permafrost.signer.OutputSigningRefusal
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.PsbtOutput
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
@@ -13,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 internal fun reviewDetails(
     fee: Long?,
@@ -100,6 +103,13 @@ class ReviewTotalsTest {
         val marked = listOf("CHANGE #7", "RECEIVE #0", "NOT YOURS", "CHANGE #2,000")
         assertEquals(listOf("PAYMENT") + marked, badges(refused = false))
         assertEquals(listOf(null) + marked, badges(refused = true))
+    }
+
+    @Test
+    fun anOutputsNumberReadsAsInTheReasonThatNamesIt() {
+        val reason = OutputSigningRefusal.ClaimMismatch(1_200).message
+        val number = String.format(Locale.US, ResStrings["review_output"], 1_200)
+        assertTrue(reason, reason.startsWith("$number: "))
     }
 
     @Test

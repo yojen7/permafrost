@@ -27,6 +27,7 @@
     <string name="review_out_of_range">Out of range</string>
     <string name="review_unknown">Unknown</string>
     <string name="review_outputs">Outputs (%1$d)</string>
+    <string name="review_output">Output #%1$d</string>
     <string name="review_inputs">Inputs (%1$d)</string>
     <string name="review_details">Details</string>
     <string name="review_size">Size</string>

@@ -8,25 +8,10 @@
     android:minHeight="0dp"
     android:orientation="vertical">
 
-    <io.github.yojen7.permafrost.feature.transaction.LabelledValue
+    <io.github.yojen7.permafrost.core.ui.views.LabelledValue
         android:id="@+id/review_row_line"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <TextView
-            android:id="@+id/review_row_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/space_3" />
-
-        <TextView
-            android:id="@+id/review_row_value"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_weight="1"
-            android:gravity="end" />
-    </io.github.yojen7.permafrost.feature.transaction.LabelledValue>
+        android:layout_height="wrap_content" />
 
     <TextView
         android:id="@+id/review_row_btc"
