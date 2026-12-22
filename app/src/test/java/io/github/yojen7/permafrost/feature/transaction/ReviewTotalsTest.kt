@@ -86,6 +86,23 @@ class ReviewTotalsTest {
     }
 
     @Test
+    fun onlyAnUnmarkedOutputOfAReviewToSignIsAPayment() {
+        val outputs = listOf(
+            output(1, PsbtOutputOwnership.External),
+            output(2, PsbtOutputOwnership.Ours(isChange = true, index = 7)),
+            output(3, PsbtOutputOwnership.Ours(isChange = false, index = 0)),
+            output(4, PsbtOutputOwnership.ClaimMismatch),
+            output(5, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000)),
+        )
+        fun badges(refused: Boolean) =
+            reviewSummary(reviewDetails(200, outputs.map { it.output }), outputs, refused).badges.map { outputBadge(it, refused)?.first }
+
+        val marked = listOf("CHANGE #7", "RECEIVE #0", "NOT YOURS", "CHANGE #2,000")
+        assertEquals(listOf("PAYMENT") + marked, badges(refused = false))
+        assertEquals(listOf(null) + marked, badges(refused = true))
+    }
+
+    @Test
     fun aMessageSigningRequestIsNoSelfSend() {
         // A BIP-322 to_sign: a 0-sat input and a 0-sat OP_RETURN output, so nothing is sent and the
         // fee is a verified 0. Only the fee leaving the wallet would be a false reassurance

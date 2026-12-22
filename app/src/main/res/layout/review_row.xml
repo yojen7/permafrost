@@ -1,31 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row of a review card: a label or an address, the amount on its own line under it, with a
-     line under that for the total in BTC, then what ReviewView adds: an outpoint, a badge and notes.
-     The amount never shares a line, so however long it is, it can't squeeze the address or a note -->
+<!-- One row of a review card: a label or an address and its amount, with a line under them for the
+     total in BTC. ReviewView adds the rest: a badge over them, and an outpoint and notes under them -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/review_row_start"
     style="@style/Widget.Permafrost.Row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="0dp"
     android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/review_row_label"
+    <io.github.yojen7.permafrost.feature.transaction.LabelledValue
+        android:id="@+id/review_row_line"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:id="@+id/review_row_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_3" />
+
+        <TextView
+            android:id="@+id/review_row_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_weight="1"
+            android:gravity="end" />
+    </io.github.yojen7.permafrost.feature.transaction.LabelledValue>
 
     <TextView
-        android:id="@+id/review_row_value"
-        android:layout_width="match_parent"
+        android:id="@+id/review_row_btc"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="end"
-        android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
-
-    <TextView
-        android:id="@+id/review_row_value_under"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:drawableStart="@drawable/ic_bitcoin"
+        android:drawablePadding="@dimen/space_2"
         android:gravity="end"
         android:textAppearance="@style/TextAppearance.Permafrost.Small"
         android:visibility="gone" />

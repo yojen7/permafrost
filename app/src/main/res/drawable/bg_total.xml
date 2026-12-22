@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The review's total: tinted, under a rule as a sum has -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/outline" />
+    <item android:drawable="@color/accent_surface" android:top="@dimen/stroke_focus" />
+</layer-list>

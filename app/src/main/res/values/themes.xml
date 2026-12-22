@@ -64,6 +64,9 @@
         <item name="android:textSize">@dimen/text_heading</item>
         <item name="android:textStyle">bold</item>
     </style>
+    <!-- An amount of the review: in the sans-serif, so that a long one keeps to one line; its
+         digits are all one width, as in monospace -->
+    <style name="TextAppearance.Permafrost.Amount" parent="TextAppearance.Permafrost.Heading" />
     <style name="TextAppearance.Permafrost.Body" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/text_body</item>
         <item name="android:fontFamily">sans-serif</item>
@@ -146,14 +149,23 @@
         <item name="android:paddingVertical">@dimen/space_3</item>
     </style>
 
-    <!-- A neutral status badge ("Change", "Receive"): never blue, which means "press" or "selected" -->
+    <!-- What something is, in a word or two: neutral for the wallet's own outputs (CHANGE, RECEIVE);
+         tinted for a payment and for Testnet, the two to notice; outlined in red for an output
+         the review refuses -->
     <style name="Widget.Permafrost.Badge" parent="">
         <item name="android:background">@drawable/bg_badge</item>
         <item name="android:textAppearance">@style/TextAppearance.Permafrost.Caption</item>
-        <item name="android:paddingStart">@dimen/space_2</item>
-        <item name="android:paddingEnd">@dimen/space_2</item>
-        <item name="android:paddingTop">@dimen/space_1</item>
-        <item name="android:paddingBottom">@dimen/space_1</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:paddingHorizontal">@dimen/space_2</item>
+        <item name="android:paddingVertical">@dimen/space_1</item>
+    </style>
+    <style name="Widget.Permafrost.Badge.Accent">
+        <item name="android:backgroundTint">@color/accent_surface</item>
+        <item name="android:textColor">@color/accent</item>
+    </style>
+    <style name="Widget.Permafrost.Badge.Danger">
+        <item name="android:background">@drawable/bg_badge_danger</item>
+        <item name="android:textColor">@color/danger</item>
     </style>
 
     <!-- Progress: the framework's indeterminate ring takes the accent from the theme; this is the
