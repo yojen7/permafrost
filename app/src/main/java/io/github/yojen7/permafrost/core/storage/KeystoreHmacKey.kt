@@ -24,8 +24,7 @@ internal object KeystoreHmacKey {
         delete()
         try {
             val key = generate(deviceKeySpec(KEY, strongBox))
-            if (strongBox && securityLevel(key) != KeyProperties.SECURITY_LEVEL_STRONGBOX)
-                throw KeyRefusedException("The key is not in StrongBox")
+            if (strongBox) requireStrongBoxLevel(securityLevel(key))
             generateCounter(strongBox)
         } catch (e: Exception) {
             runCatching { delete() }
@@ -43,7 +42,7 @@ internal object KeystoreHmacKey {
 
     internal fun requireStrongBoxLevel(level: Int) {
         if (level != KeyProperties.SECURITY_LEVEL_STRONGBOX)
-            throw KeyRefusedException("The counter key is not in StrongBox")
+            throw KeyRefusedException("The key is not in StrongBox")
     }
 
     private fun generate(spec: KeyGenParameterSpec): SecretKey {
