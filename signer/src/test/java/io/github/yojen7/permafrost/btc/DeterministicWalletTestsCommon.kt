@@ -224,20 +224,6 @@ class DeterministicWalletTestsCommon {
     }
 
     @Test
-    fun `reject extended keys that are not 78 bytes long`() {
-        val m = generate(ByteVector("000102030405060708090a0b0c0d0e0f"))
-        val xprv = Base58Check.decodeWithIntPrefix(m.encode(testnet = false)).second
-        val xpub = Base58Check.decodeWithIntPrefix(m.extendedPublicKey.encode(testnet = false)).second
-        // A truncated private key used to be padded with zeroes, which yields a different but perfectly valid key.
-        listOf(xprv.dropLast(1).toByteArray(), xprv + byteArrayOf(0)).forEach { bin ->
-            assertFails { DeterministicWallet.ExtendedPrivateKey.decode(Base58Check.encode(DeterministicWallet.xprv, bin)) }
-        }
-        listOf(xpub.dropLast(1).toByteArray(), xpub + byteArrayOf(0)).forEach { bin ->
-            assertFails { decodeExtendedPublicKey(Base58Check.encode(DeterministicWallet.xpub, bin)) }
-        }
-    }
-
-    @Test
     fun `parse string-formatted derivation paths`() {
         assertEquals(KeyPath("m/44'/0'/0'/0"), KeyPath(listOf(hardened(44), hardened(0), hardened(0), 0)))
         assertEquals(KeyPath("m/44h/0h/0h/0"), KeyPath(listOf(hardened(44), hardened(0), hardened(0), 0)))

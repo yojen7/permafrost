@@ -88,34 +88,18 @@ class KeyEncodingTestsCommon {
         assertEquals(70, tests.jsonArray.size)
         tests.jsonArray.forEach {
             val value = it.jsonArray[0].jsonPrimitive.content
-            assertTrue(!isValidBase58(value))
-            assertTrue(!isValidBech32(value))
+            assertTrue(!isPrivateKey(value), value)
+            for (chain in listOf(Block.LivenetGenesisBlock.hash, Block.Testnet4GenesisBlock.hash)) {
+                assertTrue(Bitcoin.addressToPublicKeyScript(chain, value).isLeft, value)
+            }
         }
     }
 
-    private fun isValidBase58(value: String): Boolean {
+    private fun isPrivateKey(value: String): Boolean {
         return try {
             val (prefix, bin) = Base58Check.decode(value)
-            when (prefix) {
-                Base58.Prefix.SecretKey, Base58.Prefix.SecretKeyTestnet -> {
-                    PrivateKey(bin)
-                    true
-                }
-                Base58.Prefix.PubkeyAddress, Base58.Prefix.PubkeyAddressTestnet -> bin.size == 20
-                else -> false
-            }
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    private fun isValidBech32(value: String): Boolean {
-        return try {
-            val (hrp, flag, bin) = Bech32.decodeWitnessAddress(value)
-            when {
-                flag == 0.toByte() && (hrp == "bc" || hrp == "tb" || hrp == "bcrt") && (bin.size == 20 || bin.size == 32) -> true
-                else -> false
-            }
+            PrivateKey(bin)
+            prefix == Base58.Prefix.SecretKey || prefix == Base58.Prefix.SecretKeyTestnet
         } catch (e: Exception) {
             false
         }
