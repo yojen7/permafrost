@@ -14,7 +14,8 @@ class SecretLayoutsTest {
     private val layouts = Paths.get("src/main/res/layout")
     private val attr = "android:accessibilityDataSensitive"
 
-    private val secretViews = setOf("@+id/backup_check_word_count", "@+id/backup_check_invalid", "@+id/backup_check_result")
+    private val secretViews = setOf(
+        "@+id/backup_check_word_count", "@+id/backup_check_invalid", "@+id/backup_check_button", "@+id/backup_check_result")
 
     private fun sensitive(e: Element): Boolean {
         var node: org.w3c.dom.Node? = e
