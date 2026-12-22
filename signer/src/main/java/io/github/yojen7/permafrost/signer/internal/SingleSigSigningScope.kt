@@ -81,7 +81,8 @@ internal class SingleSigSigningScope(private val accountPath: KeyPath) {
 /**
  * The gap scan of the review and the gate: finds each of [scripts] among the output scripts of the
  * wallet's first [SINGLE_SIG_ADDRESS_GAP] receive and change addresses, comparing bytes, in one pass that stops
- * once all are found.
+ * once all are found. A derivation that fails (about one index in 2^127) fails the scan, and the PSBT is refused:
+ * skipping it could show an output of the wallet as a payment.
  *
  * Ownership is asked of scripts only. The app has no way to ask it of an address as text, and none
  * is to come back.
@@ -93,12 +94,9 @@ internal fun findScripts(
     val found = HashMap<ByteVector, AddressCheckResult>()
     if (scripts.isEmpty()) return found
     for (changeIndex in 0L..1L) {
-        val branch = runCatching { accountPublicKey.derivePublicKey(changeIndex) }.getOrNull() ?: continue
+        val branch = accountPublicKey.derivePublicKey(changeIndex)
         for (index in 0 until SINGLE_SIG_ADDRESS_GAP) {
-            // Derivation fails for about one index in 2^127; such an index has no script
-            val script = runCatching {
-                p2wpkhScript(branch.derivePublicKey(index.toLong()).publicKey)
-            }.getOrNull() ?: continue
+            val script = p2wpkhScript(branch.derivePublicKey(index.toLong()).publicKey)
             if (script in scripts && script !in found) {
                 found[script] = AddressCheckResult(index, isChange = changeIndex == 1L)
                 if (found.size == scripts.size) return found

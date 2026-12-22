@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.bitcoin
 import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import io.github.yojen7.permafrost.signer.internal.PsbtOutputClassifier
 import io.github.yojen7.permafrost.signer.internal.SingleSigSigningScope
+import io.github.yojen7.permafrost.signer.internal.findScripts
 import io.github.yojen7.permafrost.btc.ByteVector
 import io.github.yojen7.permafrost.btc.ByteVector32
 import io.github.yojen7.permafrost.btc.OutPoint
@@ -16,6 +17,7 @@ import io.github.yojen7.permafrost.btc.psbt.Psbt
 import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.pay2sh
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** Whether an output is the wallet's is decided by its whole script, not by the key it pays. */
@@ -33,6 +35,16 @@ class AddressOwnershipByScriptTest {
             val psbt = Psbt(Transaction(2, listOf(TxIn(OutPoint(TxId(ByteVector32.Zeroes), 0L), ByteVector.empty, 0xfffffffdL)), listOf(payment), 0))
             val ownership = PsbtOutputClassifier.classify(psbt, walletKey(Kat06.master), SingleSigSigningScope(KeyPath(path)))!!
             assertEquals(type, listOf(PsbtOutputOwnership.External), ownership)
+        }
+    }
+
+    @Test
+    fun aScanThatCannotDeriveAnAddressFailsInsteadOfSkippingIt() {
+        val account = accountKey("m/84'/0'/0'")
+        val script = TxOut(Satoshi(10_000), Script.pay2wpkh(account.publicKey)).publicKeyScript
+        // At the depth limit neither branch can be derived; one above it, no address can
+        for (depth in listOf(255, 254)) {
+            assertThrows(IllegalArgumentException::class.java) { findScripts(setOf(script), account.copy(depth = depth)) }
         }
     }
 }
