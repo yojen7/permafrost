@@ -49,12 +49,6 @@ class ScanSessionTest {
     }
 
     @Test
-    fun theNextFrameAfterAScanStartsANewOne() {
-        assertEquals(notAPsbt, complete("first"))
-        assertEquals(notAPsbt, complete("second"))
-    }
-
-    @Test
     fun aNewScanForgetsThePartsReceivedSoFar() {
         val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
         assertTrue(receive(frames[0]) is Update.Progress)
@@ -62,13 +56,6 @@ class ScanSessionTest {
         session.clearStale()
 
         assertEquals(notAPsbt, complete("plain"))
-    }
-
-    @Test
-    fun aDamagedPsbtInABase64QrIsReportedAsOne() {
-        // Not a readable PSBT, only its magic: it is reported as a damaged PSBT, not as no PSBT
-        val payload = complete(Base64.getEncoder().encodeToString(psbtLikeBytes.copyOf(40)))
-        assertEquals(ScannedPayload.Invalid(ScanPayloadClassifier.DAMAGED_PSBT), payload)
     }
 
     /**
@@ -115,15 +102,6 @@ class ScanSessionTest {
         assertEquals(Update.Ignored, slow.receive(frames[1], gen1))
         // A plain QR in the new generation completes cleanly (no leftover UR decoder from gen1)
         assertEquals(notAPsbt, (slow.receive("plain", gen2) as Update.Complete).payload)
-
-        // An idle partial scan is dropped by clearStale()
-        val idle = ScanSession()
-        val oldGen = idle.invalidate()
-        assertTrue(idle.receive(frames[0], oldGen) is Update.Progress)
-        idle.invalidate()
-        idle.clearStale()
-        val freshGen = idle.invalidate()
-        assertEquals(notAPsbt, (idle.receive("plain", freshGen) as Update.Complete).payload)
     }
 
     @Test

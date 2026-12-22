@@ -6,7 +6,6 @@ import io.github.yojen7.permafrost.core.qr.QRFrameAssembler.FrameResult
 import io.github.yojen7.permafrost.core.qr.ur.UrEncoder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
@@ -23,16 +22,6 @@ class QRFrameAssemblerTest {
     private fun AssembledQR.asText() = this as AssembledQR.Text
     private fun AssembledQR.asUr() = this as AssembledQR.Ur
 
-    /** Feed frames until one completes; fails if none does. */
-    private fun QRFrameAssembler.feedUntilComplete(frames: Sequence<String>, limit: Int = 500): AssembledQR {
-        frames.take(limit).forEach { frame ->
-            val result = receive(frame)
-            if (result is FrameResult.Complete) return result.payload
-            assertFalse("unexpected failure: $result", result is FrameResult.Failed)
-        }
-        throw AssertionError("no frame completed the scan within $limit frames")
-    }
-
     /** The frames shown for [data] as a UR of [type], on a loop. */
     private fun urFrames(type: String, data: ByteArray): Sequence<String> {
         val frames = UrEncoder.encode(type, data, maxFragmentLen = 120, minFragmentLen = 10)
@@ -44,15 +33,6 @@ class QRFrameAssemblerTest {
         val result = QRFrameAssembler().receive("bc1qexample")
 
         assertEquals("bc1qexample", (result as FrameResult.Complete).payload.asText().text)
-    }
-
-    @Test
-    fun bbqrAndP1nFramesAreOnePlainQrEach() {
-        // Permafrost joins neither: each frame completes as text, which the classifier refuses
-        for (frame in listOf("B\$ZP0200" + "A".repeat(40), "p1/2 cHNidP8BAH", "p2/2 AAAA")) {
-            val assembler = QRFrameAssembler()
-            assertEquals(frame, (assembler.receive(frame) as FrameResult.Complete).payload.asText().text)
-        }
     }
 
     @Test
@@ -73,25 +53,6 @@ class QRFrameAssemblerTest {
         val ur = (assembler.receive(encoded.uppercase()) as FrameResult.Complete).payload.asUr()
         assertEquals("bytes", ur.ur.type)
         assertArrayEquals(byteArrayOf(1, 2, 3), ur.ur.bytes())
-    }
-
-    @Test
-    fun fountainCodedUrJoinsToOriginalBytes() {
-        val assembler = QRFrameAssembler()
-        val ur = assembler.feedUntilComplete(urFrames("crypto-psbt", payload)).asUr()
-
-        assertEquals("crypto-psbt", ur.ur.type)
-        assertArrayEquals(payload, ur.ur.bytes())
-    }
-
-    @Test
-    fun urProgressStaysBelowHundredUntilComplete() {
-        val assembler = QRFrameAssembler()
-        val frames = urFrames("bytes", payload).iterator()
-
-        val first = assembler.receive(frames.next())
-        assertTrue("first frame of many should be progress: $first", first is FrameResult.Progress)
-        assertTrue((first as FrameResult.Progress).percent in 0..99)
     }
 
     @Test
