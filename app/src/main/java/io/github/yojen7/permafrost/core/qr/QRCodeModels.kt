@@ -1,27 +1,13 @@
 package io.github.yojen7.permafrost.core.qr
 
-
-enum class QRDensity(val displayName: String) {
-    LOW("Low"),      // Easy to scan, more frames (~QR v10-15)
-    MEDIUM("Medium"), // Balanced approach, recommended sweet spot (~QR v21-27)
-    HIGH("High")     // Dense QR, fewer frames (~QR v35-40)
-}
-
-/** The signed PSBT's BC-UR fragment lengths, after Sparrow's https://github.com/sparrowwallet/hummingbird */
-internal object DensitySettings {
-    // In bytes, before UR encoding
-    const val UR_MAX_FRAG_LOW = 100     // Sparrow default
-    const val UR_MIN_FRAG_LOW = 10
-    const val UR_MAX_FRAG_MEDIUM = 250
-    const val UR_MIN_FRAG_MEDIUM = 50
-    const val UR_MAX_FRAG_HIGH = 400
-    const val UR_MIN_FRAG_HIGH = 100
-
-    fun getURFragmentLengths(density: QRDensity): Pair<Int, Int> = when (density) {
-        QRDensity.LOW -> Pair(UR_MAX_FRAG_LOW, UR_MIN_FRAG_LOW)
-        QRDensity.MEDIUM -> Pair(UR_MAX_FRAG_MEDIUM, UR_MIN_FRAG_MEDIUM)
-        QRDensity.HIGH -> Pair(UR_MAX_FRAG_HIGH, UR_MIN_FRAG_HIGH)
-    }
+/**
+ * How dense the signed PSBT's QR codes are: the BC-UR fragment lengths, in bytes before UR encoding,
+ * after Sparrow's https://github.com/sparrowwallet/hummingbird
+ */
+enum class QRDensity(val displayName: String, internal val maxFragment: Int, internal val minFragment: Int) {
+    LOW("Low", 100, 10),       // Easy to scan, more frames (~QR v10-15); Sparrow's default
+    MEDIUM("Medium", 250, 50), // Balanced approach, recommended sweet spot (~QR v21-27)
+    HIGH("High", 400, 100)     // Dense QR, fewer frames (~QR v35-40)
 }
 
 /**

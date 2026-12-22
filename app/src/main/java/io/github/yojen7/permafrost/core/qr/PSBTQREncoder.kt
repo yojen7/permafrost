@@ -40,8 +40,6 @@ object PSBTQREncoder {
      * one single-part UR when the PSBT fits one fragment, else the fountain-coded parts 1 to
      * seqLen, which the animation loops.
      */
-    internal fun urFrames(psbt: ByteArray, density: QRDensity): List<String> {
-        val (maxFragmentLen, minFragmentLen) = DensitySettings.getURFragmentLengths(density)
-        return UrEncoder.encode(UrTypes.SIGNED_PSBT, psbt, maxFragmentLen, minFragmentLen).map { it.uppercase() }
-    }
+    internal fun urFrames(psbt: ByteArray, density: QRDensity): List<String> =
+        UrEncoder.encode(UrTypes.SIGNED_PSBT, psbt, density.maxFragment, density.minFragment).map { it.uppercase() }
 }
