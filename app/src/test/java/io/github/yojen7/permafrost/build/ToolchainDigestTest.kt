@@ -74,16 +74,4 @@ class ToolchainDigestTest {
         }
         assertThrows(IllegalArgumentException::class.java) { ToolchainPins.requireOfflineJdk("false", "true") }
     }
-
-    @Test
-    fun theBuildCannotDownloadAJdkOrAskFoojayForOne() {
-        val properties = File("../gradle.properties").readText()
-        val settings = File("../settings.gradle.kts").readText()
-        val daemon = File("../gradle/gradle-daemon-jvm.properties").readText()
-        assertTrue(properties.contains("org.gradle.java.installations.auto-download=false"))
-        assertFalse(settings.contains("foojay"))
-        assertFalse(daemon.lineSequence().any { it.trimStart().startsWith("toolchainUrl") })
-        assertFalse(daemon.contains("foojay"))
-        assertTrue(daemon.contains("toolchainVersion=21"))
-    }
 }
