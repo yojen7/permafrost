@@ -128,6 +128,33 @@ class WalletRecoveryTest {
     }
 
     @Test
+    fun `a delete that fails asks for the password again`() = runBlocking {
+        val t = TestVault(tmp.newFolder())
+        t.vault.setUp(MAIN, null, null, t.sessions.generation())
+        t.sessions.close()
+        damage(t, MAIN)
+        val events = mutableListOf<AuthViewModel.AuthEvent>()
+        val model = AuthViewModel(t.vault, { t.sessions.current()?.hasWallet() == false }, this) { events += it }
+        model.unlockWithPassword(MAIN.toCharArray())
+        model.unlockState.first { it.walletDamaged }
+        val file = t.bytes()
+        assertTrue(t.file.delete())
+        model.requestDamagedWalletDeletion()
+        model.deleteDamagedWalletConfirmed()
+        model.unlockState.first { !it.walletDamaged }
+        assertEquals("Couldn't delete the wallet. Unlock and try again.", model.unlockState.value.errorMessage)
+        assertNull(t.sessions.current())
+        t.file.writeBytes(file)
+        model.unlockWithPassword(MAIN.toCharArray())
+        model.unlockState.first { it.walletDamaged }
+        model.requestDamagedWalletDeletion()
+        model.deleteDamagedWalletConfirmed()
+        model.unlockState.first { !it.walletDamaged }
+        assertEquals(listOf(AuthViewModel.AuthEvent.UnlockSuccess), events)
+        t.sessions.close()
+    }
+
+    @Test
     fun `a stale recovery action cannot delete a replacement session record`() = runBlocking {
         val t = TestVault(tmp.newFolder())
         t.vault.setUp(MAIN, null, null, t.sessions.generation())

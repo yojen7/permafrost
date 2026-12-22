@@ -122,8 +122,8 @@ class AuthViewModel internal constructor(
                 _unlockState.value = UnlockUiState()
                 onEvent(AuthEvent.UnlockSuccess)
             } else {
-                _unlockState.update { it.copy(isAuthenticating = false,
-                    errorMessage = "Couldn't delete the wallet. Unlock and try again.") }
+                closeRecovery()
+                _unlockState.value = UnlockUiState(errorMessage = "Couldn't delete the wallet. Unlock and try again.")
             }
         }
     }
