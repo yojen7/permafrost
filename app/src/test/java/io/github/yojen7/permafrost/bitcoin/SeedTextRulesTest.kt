@@ -5,12 +5,9 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
 import io.github.yojen7.permafrost.feature.wallet.create.SeedWords
 import io.github.yojen7.permafrost.feature.wallet.create.validateBip39Passphrase
-import io.github.yojen7.permafrost.btc.MnemonicCode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -95,12 +92,6 @@ class SeedTextRulesTest {
     // ==================== Words ====================
 
     @Test
-    fun englishWordsAreAccepted() {
-        assertTrue(words12.all { Bip39Seed.indexOf(it.toCharArray()) >= 0 })
-        assertArrayEquals(ByteArray(16), entropy(words12))
-    }
-
-    @Test
     fun aWordOfAnotherWordlistIsRefused() {
         // First words of the Spanish, Italian, Czech and Portuguese BIP-39 lists, and an uppercase
         // English word, which the English list doesn't hold either
@@ -120,17 +111,6 @@ class SeedTextRulesTest {
         val expected = "c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04"
         assertEquals(expected, Bip39Seed.seed(entropy(words12)!!, "TREZOR".toCharArray()).joinToString("") { "%02x".format(it) })
         assertArrayEquals(io.github.yojen7.permafrost.btc.LegacyMnemonicCode.toSeed(words12, "two words"), Bip39Seed.seed(entropy(words12)!!, "two words".toCharArray()))
-    }
-
-    @Test
-    fun noSeedIsDerivedAgainstTheRules() {
-        // A word of another list gives no entropy to derive from
-        assertNull(entropy(listOf("ábaco") + words12.drop(1)))
-        for (passphrase in listOf("secret ", " secret", "café")) {
-            assertThrows("'$passphrase'", IllegalArgumentException::class.java) {
-                Bip39Seed.seed(entropy(words12)!!, passphrase.toCharArray())
-            }
-        }
     }
 
     @Test

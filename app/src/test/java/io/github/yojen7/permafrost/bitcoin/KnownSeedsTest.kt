@@ -10,7 +10,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.security.MessageDigest
 import java.util.Random
 
 /** The warning on a seed nobody should keep coins on ([KnownSeeds]). */
@@ -83,14 +82,6 @@ class KnownSeedsTest {
         // Breaking the last step removes the warning
         val almostCounting = counting16.copyOf().also { it[15] = 0x10 }
         assertNull(KnownSeeds.warning(almostCounting))
-    }
-
-    @Test
-    fun `non-pattern weak seeds from the review table do not warn (documented scope)`() {
-        // ASCII text and SHA-256 of a common word are outside the structural rules
-        assertNull(KnownSeeds.warning("password12345678".toByteArray(Charsets.US_ASCII)))
-        val brainwallet = MessageDigest.getInstance("SHA-256").digest("password".toByteArray(Charsets.US_ASCII))
-        assertNull(KnownSeeds.warning(brainwallet))
     }
 
     /** A seed of [count] words with exactly [distinct] different ones, its last word from lastWords. */

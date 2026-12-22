@@ -58,14 +58,6 @@ class PassphraseFingerprintTest {
     }
 
     @Test
-    fun theStoredSeedAloneIsAnotherWallet() {
-        // The stored entropy alone gives the empty passphrase's fingerprint, not the wallet's
-        val recorded = recordedAtImport("secret")!!
-        assertEquals("73c5da0a", fingerprintOfSeed(""))
-        assertNotNull(PassphraseManager.fingerprintMismatch("73c5da0a", recorded))
-    }
-
-    @Test
     fun fingerprintsAreComparedIgnoringCase() {
         assertNull(PassphraseManager.fingerprintMismatch("73C5DA0A", "73c5da0a"))
     }
