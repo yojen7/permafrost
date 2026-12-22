@@ -143,7 +143,7 @@ class WalletRepository(
             }
         }
 
-    /** Unloads a single wallet from memory, wiping its keys; clears the active wallet if it was it. */
+    /** Unloads a single wallet from memory, wiping its keys. */
     fun unloadWallet(walletId: String) {
         walletStates.remove(walletId)?.wipe()
     }

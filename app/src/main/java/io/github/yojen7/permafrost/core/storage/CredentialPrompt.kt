@@ -3,7 +3,7 @@ package io.github.yojen7.permafrost.core.storage
 import android.hardware.biometrics.BiometricPrompt
 
 /**
- * The system's device-credential prompt (PIN or password, never a fingerprint), bound to one
+ * The system's device-credential prompt (PIN, pattern or password, never a fingerprint), bound to one
  * [DeviceKey.Operation]. [SystemCredentialPrompt] is the app's; unit tests answer as told.
  */
 fun interface CredentialPrompt {

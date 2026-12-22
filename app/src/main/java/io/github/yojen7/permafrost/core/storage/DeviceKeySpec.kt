@@ -3,7 +3,7 @@ package io.github.yojen7.permafrost.core.storage
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 
-/** The app and its independent probe request the same credential policy. */
+/** The device key's policy, field by field. */
 internal interface DeviceKeySpecBuilder<T> {
     fun keySize(bits: Int)
     fun strongBox(required: Boolean)

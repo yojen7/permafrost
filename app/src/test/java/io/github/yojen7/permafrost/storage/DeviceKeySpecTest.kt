@@ -39,8 +39,8 @@ class DeviceKeySpecTest {
     }
 
     @Test
-    fun `the probe may change placement without weakening credential authorization`() {
-        val fields = deviceKeySpec("probe", false, ::Fields)
+    fun `a key outside StrongBox asks for the same credential`() {
+        val fields = deviceKeySpec("other", false, ::Fields)
         assertEquals(false, fields.strongBox)
         assertEquals(true, fields.authentication)
         assertEquals(0, fields.seconds)

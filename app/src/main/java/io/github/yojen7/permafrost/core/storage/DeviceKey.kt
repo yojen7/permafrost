@@ -4,7 +4,7 @@ import android.hardware.biometrics.BiometricPrompt
 
 /**
  * The device's part of every app-password guess: one key held by the secure element, usable only
- * after the device credential (PIN or password) was confirmed for that one operation. [Vault] mixes
+ * after the screen lock (PIN, pattern or password) was confirmed for that one operation. [Vault] mixes
  * it into the password KDF:
  *
  * ```

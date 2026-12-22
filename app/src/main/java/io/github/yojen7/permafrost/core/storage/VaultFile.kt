@@ -85,7 +85,7 @@ internal class VaultFile(
 
         /**
          * Room for the vault's one key and metadata. 24 KiB holds the largest metadata the screens
-         * allow (100 accounts, each with a 25-character name, every character escaped in JSON) with
+         * allow (100 accounts, and a 25-character name with every character escaped in JSON) with
          * room to spare; VaultTest pins the bound.
          */
         const val PAYLOAD_SIZE = 24 * 1024
