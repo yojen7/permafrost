@@ -33,7 +33,24 @@ The unit tests need only the first three items above: `./gradlew testDebugUnitTe
 CI runs. One more test, `ReleaseDeviceKeyTest`, is about release builds only: they use the StrongBox
 key and nothing else. CI doesn't run it; the maintainer does, before a release.
 
-1. Clone the repository and check out the release tag.
+1. Clone the repository afresh, check who signed the release tag, and check it out. `v1.0.0-rc3` is
+   the first signed tag: put the one you build in its place, here and below.
+
+   ```bash
+   curl -fsSL https://github.com/yojen7.gpg | gpg --import
+   git clone https://github.com/yojen7/permafrost && cd permafrost
+   git verify-tag v1.0.0-rc3
+   git checkout --detach v1.0.0-rc3
+   ```
+
+   `git verify-tag` must say "Good signature" and show this fingerprint, or don't build:
+
+   ```
+   4553 C2FD 43AD 4AD8 F205  BF2C 9FCD E295 C12A 0B6C
+   ```
+
+   It also warns that the key isn't certified, since only you can vouch for it: note the
+   fingerprint, and compare the next release's with your note.
 2. Make your signing key, once. Keep it offline, with a backup.
 
    ```bash
@@ -51,8 +68,11 @@ key and nothing else. CI doesn't run it; the maintainer does, before a release.
 4. Build from a clean checkout:
 
    ```bash
-   ./gradlew assembleRelease
+   ./gradlew assembleRelease -Ppermafrost.sourceCommit="$(git rev-parse 'v1.0.0-rc3^{commit}')"
    ```
+
+   With `sourceCommit`, the build stops unless the checkout is at the tag's commit. If a build stops,
+   for this or anything else, don't use an APK left in the output folder: it is an earlier build's.
 
    The release build takes the source commit and its date from Git. It refuses a tree with changes
    or untracked files, ignored files among the sources, and a Gradle whose dependency verification
@@ -91,7 +111,8 @@ licence doesn't allow sharing an image with the SDK in it.
 
    ```bash
    podman run --rm --network=none -v permafrost-gradle:/root/.gradle -v "$PWD":/repo permafrost-build \
-     ./gradlew --offline --no-build-cache assembleRelease
+     ./gradlew --offline --no-build-cache assembleRelease \
+     -Ppermafrost.sourceCommit="$(git rev-parse 'v1.0.0-rc3^{commit}')"
    ```
 
 Each clone has its `.jks` and `keystore.properties` in its root (git ignores both), with `storeFile`

@@ -51,7 +51,8 @@ Without StrongBox or a screen lock, a release build refuses to run. It has no fa
 To use it:
 - [User guide](docs/USER-GUIDE.md): the phone, a seed from dice, setup, import, pairing with
   Sparrow, signing, refusals, backup and recovery.
-- [Build](docs/BUILD.md): build from source, sign with your own key, verify, install.
+- [Build](docs/BUILD.md): build from source, sign with your own key, verify, install. Release tags,
+  from `v1.0.0-rc3` on, are signed by the key `4553 C2FD 43AD 4AD8 F205 BF2C 9FCD E295 C12A 0B6C`.
 
 To judge it:
 - [Security model](docs/SECURITY-MODEL.md): keys at rest and in memory, sessions, what you trust,
