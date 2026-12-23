@@ -459,23 +459,36 @@ def transaction(name, before=""):
 # ---------------------------------------------------------------- the steps, in order
 
 def set_up(others):
-    """Setup with the main password and those of [others]: (the switch's title, the password)."""
-    start()
-    tap("I have my paper seed*", timeout=60)
-    say("If the phone asks for the camera, allow it while using the app")
-    wait("App password", timeout=300)
-    view["say"] = ""
-    type_under("Password", MAIN)
-    type_under("Confirm password", MAIN)
-    for title, password in others:
-        switch_on(title)
-        type_under(title, password)
-        type_under("Confirm " + title.lower(), password)
-    press("Set up")
-    say("Confirm your screen lock on the phone, once for each password: %d" % (1 + len(others)))
-    beep(1000, 1000, 1000)
-    wait("No wallet yet", timeout=420)
-    view["say"] = ""
+    """
+    Setup with the main password and those of [others]: (the switch's title, the password). You confirm the
+    screen lock once for each; if one is missed, or the phone's screen goes off, it starts again.
+    """
+    for _ in range(5):
+        start()
+        tap("I have my paper seed*", timeout=60)
+        say("If the phone asks for the camera, allow it while using the app")
+        wait("App password", timeout=300)
+        view["say"] = ""
+        type_under("Password", MAIN)
+        type_under("Confirm password", MAIN)
+        for title, password in others:
+            switch_on(title)
+            type_under(title, password)
+            type_under("Confirm " + title.lower(), password)
+        press("Set up")
+        say("Confirm your screen lock on the phone" + (", %d times in a row" % (1 + len(others)) if others else ""))
+        beep(1000, 1000, 1000)
+        time.sleep(3)
+        s = []
+        while not any(n.field and n.on for n in s):    # the passwords can be typed again: a prompt was missed
+            s = screen()
+            if find(s, "No wallet yet"):
+                view["say"] = ""
+                return
+            time.sleep(0.5)
+        log("a screen lock was missed: setup starts again")
+        sh("am force-stop " + args.package)
+    raise TimeoutError("the screen lock wasn't confirmed in 5 tries")
 
 
 def setup():
