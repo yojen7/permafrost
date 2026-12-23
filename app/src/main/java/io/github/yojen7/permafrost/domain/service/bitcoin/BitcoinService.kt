@@ -49,8 +49,7 @@ class BitcoinService {
             return null
         }
         return try {
-            val path = BitcoinUtils.parseDerivationPath(derivationPath)
-            val account = master.derivePrivateKey(path)
+            val account = master.derivePrivateKey(KeyPath(derivationPath))
             val accountPublicKey = try {
                 account.publishExtendedPublicKey()
             } finally {
