@@ -17,6 +17,7 @@ import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.firstNotNull
 import io.github.yojen7.permafrost.core.storage.SystemCredentialPrompt
 import io.github.yojen7.permafrost.core.util.KeepAwake
+import io.github.yojen7.permafrost.data.repository.UserPreferencesRepository
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.navigation.AppScreens
 import io.github.yojen7.permafrost.navigation.AppSession
@@ -84,8 +85,6 @@ class MainActivity : Activity() {
         // No other app's overlay window is shown over this one (HIDE_OVERLAY_WINDOWS)
         window.setHideOverlayWindows(true)
 
-        keepScreenOnWhileUnlocked()
-
         container = FrameLayout(this)
         setContentView(container)
         stack = ScreenStack(
@@ -96,6 +95,7 @@ class MainActivity : Activity() {
 
         scope.launch {
             val prefs = startup.preferences.firstNotNull()
+            keepScreenOnWhileUnlocked(prefs)
             val all = AppScreens(this@MainActivity, scope, stack, prefs, session, ::moveForStatus)
             screens = all
             // The first screen, from the vault's status (Startup read it off the main
@@ -178,20 +178,17 @@ class MainActivity : Activity() {
      * without a touch ([KeepAwake]). The flag goes as soon as the session ends, and comes back
      * with the next touch while it lasts.
      */
-    private fun keepScreenOnWhileUnlocked() {
+    private fun keepScreenOnWhileUnlocked(prefs: UserPreferencesRepository) {
         scope.launch {
-            val prefs = startup.preferences.firstNotNull()
-            scope.launch {
-                session.isSessionActive.collect { active ->
-                    sessionStart = if (active) SystemClock.elapsedRealtime() else null
-                    keepAwakeFromNow()
-                }
+            session.isSessionActive.collect { active ->
+                sessionStart = if (active) SystemClock.elapsedRealtime() else null
+                keepAwakeFromNow()
             }
-            scope.launch {
-                prefs.keepAwakeMinutes.collect { minutes ->
-                    idleMinutes = minutes
-                    keepAwakeFromNow()
-                }
+        }
+        scope.launch {
+            prefs.keepAwakeMinutes.collect { minutes ->
+                idleMinutes = minutes
+                keepAwakeFromNow()
             }
         }
     }
