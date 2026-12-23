@@ -171,11 +171,9 @@ class VaultStore(
 
     /** Throws only before replacement. Both results mean readers now see [bytes]. */
     fun write(bytes: ByteArray): Commit {
-        val dir = file.absoluteFile.parentFile!!
-        dir.mkdirs()
+        directory.mkdirs()
         FileOutputStream(pending).use { out ->
             out.write(bytes)
-            out.flush()
             out.fd.sync()
         }
         Files.move(pending.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -183,7 +181,7 @@ class VaultStore(
         // the directory is synced too, a power cut can bring the old file back, and the wrong-password
         // count in it
         return try {
-            syncDirectory(dir)
+            syncDirectory(directory)
             Commit.DURABLE
         } catch (e: Exception) {
             Commit.RENAMED
