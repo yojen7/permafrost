@@ -9,11 +9,13 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.run.Dispatch
+import io.github.yojen7.permafrost.core.run.Scope
 
 /**
  * The base of every dialog in the app. A dialog's window does not inherit the activity's flags, so
  * each one sets FLAG_SECURE and hides overlays itself; it registers with [registry] while it shows,
- * and wipes its secret fields as it goes, however it goes.
+ * and as it goes, however it goes, it ends its work ([scope]) and wipes its secret fields.
  */
 open class SecureDialog(context: Context, private val registry: DialogRegistry) :
     Dialog(context, R.style.Theme_Permafrost_Dialog), DialogRegistry.Entry {
@@ -29,6 +31,9 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
             view.onApplyWindowInsets(insets)
         }
     }
+
+    /** The dialog's work, on the main thread. */
+    protected val scope = Scope(Dispatch.mainImmediate)
 
     private val titleView: TextView = findViewById(R.id.dialog_title)
     private val messageView: TextView = findViewById(R.id.dialog_message)
@@ -74,6 +79,8 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
     }
 
     override fun onStop() {
+        // Before the fields are wiped: no work sees them empty
+        scope.cancel()
         registry.remove(this)
         SecureEditText.wipeAll(window?.decorView)
         super.onStop()

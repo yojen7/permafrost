@@ -7,7 +7,6 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Job
-import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.delay
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
@@ -42,7 +41,6 @@ class PassphraseDialog(
     private val prompt: PassphrasePromptState.Prompt,
 ) : SecureDialog(context, registry) {
 
-    private val scope = Scope(Dispatch.mainImmediate)
     private var pending: Job? = null
 
     // What the field held when it was last checked, while "Open" may send it; null otherwise
@@ -123,7 +121,6 @@ class PassphraseDialog(
     }
 
     override fun onStop() {
-        scope.cancel()
         forget()
         super.onStop()
     }

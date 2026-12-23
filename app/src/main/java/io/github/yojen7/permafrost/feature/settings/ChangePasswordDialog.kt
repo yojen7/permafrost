@@ -9,8 +9,6 @@ import android.widget.TextView
 import android.widget.Toast
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
-import io.github.yojen7.permafrost.core.run.Dispatch
-import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.storage.ChangeResult
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
@@ -99,7 +97,6 @@ class ChangePasswordDialog(
     private val change: suspend (old: CharArray, new: CharArray) -> ChangeResult,
 ) : SecureDialog(context, registry) {
 
-    private val scope = Scope(Dispatch.mainImmediate)
     private val body = layoutInflater.inflate(R.layout.dialog_change_password, null)
     private val form: LinearLayout = body.findViewById(R.id.change_form)
     private val ring: View = body.findViewById(R.id.change_busy)
@@ -188,10 +185,5 @@ class ChangePasswordDialog(
         positive.isEnabled = !busy
         negative.isEnabled = !busy
         setCancelable(!busy)
-    }
-
-    override fun onStop() {
-        scope.cancel()
-        super.onStop()
     }
 }

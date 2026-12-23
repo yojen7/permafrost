@@ -4,8 +4,6 @@ import android.content.Context
 import android.view.inputmethod.EditorInfo
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
-import io.github.yojen7.permafrost.core.run.Dispatch
-import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
@@ -34,7 +32,6 @@ class PasswordConfirmDialog(
     private val confirmed: suspend () -> Boolean,
 ) : SecureDialog(context, registry) {
 
-    private val scope = Scope(Dispatch.mainImmediate)
     private val password = SecureEditText(context).apply { imeOptions = EditorInfo.IME_ACTION_DONE }
     private val body = DialogField(context, context.getString(R.string.password), password)
 
@@ -95,10 +92,5 @@ class PasswordConfirmDialog(
         positive.isEnabled = false
         negative.isEnabled = !busy
         setCancelable(!busy)
-    }
-
-    override fun onStop() {
-        scope.cancel()
-        super.onStop()
     }
 }

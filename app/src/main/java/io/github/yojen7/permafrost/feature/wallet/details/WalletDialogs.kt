@@ -7,8 +7,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import io.github.yojen7.permafrost.R
-import io.github.yojen7.permafrost.core.run.Dispatch
-import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.ui.dialogs.DialogField
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
@@ -52,7 +50,6 @@ internal abstract class FieldDialog(
     input: EditText,
 ) : SecureDialog(context, registry) {
 
-    protected val scope = Scope(Dispatch.mainImmediate)
     protected val body = DialogField(context, label, input)
 
     init {
@@ -68,11 +65,6 @@ internal abstract class FieldDialog(
     protected fun setAction(label: CharSequence, action: () -> Unit) {
         setPositive(label) { if (positive.isEnabled) action() }
         body.onDone { if (positive.isEnabled) action() }
-    }
-
-    override fun onStop() {
-        scope.cancel()
-        super.onStop()
     }
 }
 
