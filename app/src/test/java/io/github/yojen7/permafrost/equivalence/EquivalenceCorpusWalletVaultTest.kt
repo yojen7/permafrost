@@ -30,7 +30,6 @@ import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
 import io.github.yojen7.permafrost.domain.service.bitcoin.SeedTextRules
-import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.assertMatchesGolden
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.escape
 import io.github.yojen7.permafrost.equivalence.EquivalenceCorpusSupport.hex
@@ -265,7 +264,7 @@ class EquivalenceCorpusWalletVaultTest {
             rows += listOf("BIP39_ROUNDTRIP", size.toString(), idxs.size.toString(), idxs.joinToString(",")).joinToString("\t")
         }
 
-        // 4. Paper backup check (sameEntropy, PaperBackupCheck, Wallet.matchesPaperBackup)
+        // 4. Paper backup check (PaperBackupCheck, Wallet.matchesPaperBackup)
         val openedMain = (runBlocking { tv.vault.unlock(MAIN, tv.sessions.generation()) } as UnlockResult.Opened).session
         assertTrue(openedMain.hasWallet())
         val walletObj = Wallet(tv.sessions)
@@ -273,9 +272,6 @@ class EquivalenceCorpusWalletVaultTest {
         assertNull(runBlocking { walletObj.setSessionPassphrase(meta2.id, k2.passphrase.toCharArray()) })
         assertTrue(runBlocking { walletObj.openWallet(meta2.id) })
         // Stored wallet is K2 (24 words, hasPassphrase=true) -> backup checks stored entropy regardless of passphrase
-        assertTrue(sameEntropy(k2Entropy, k2Entropy.copyOf()))
-        assertFalse(sameEntropy(k2Entropy, k1Entropy))
-        assertFalse(sameEntropy(ByteArray(16), ByteArray(32)))
         val backupMatch = walletObj.matchesPaperBackup(k2Entropy.copyOf())
         val backupMismatch = walletObj.matchesPaperBackup(k1Entropy.copyOf())
         val backupCheck = PaperBackupCheck({ entered -> walletObj.matchesPaperBackup(entered) })

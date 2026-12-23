@@ -10,7 +10,6 @@ import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
-import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.navigation.ScreenStack
 import io.github.yojen7.permafrost.storage.FakeSession
 import io.github.yojen7.permafrost.testdata.Bip39Vectors
@@ -33,7 +32,7 @@ class PaperBackupTest {
         for (vector in Bip39Vectors.english) {
             val stored = vector.entropy.copyOf()
             val check = PaperBackupCheck({ entered ->
-                if (sameEntropy(entered, stored)) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
+                if (entered.contentEquals(stored)) PaperBackupResult.MATCH else PaperBackupResult.MISMATCH
             })
             check.seed.expected = vector.words.size
             vector.words.forEach(check.seed::add)
@@ -43,30 +42,16 @@ class PaperBackupTest {
         }
     }
 
-    /** [sameEntropy] of [entered] and [stored], with the indexes it read of each. */
-    private fun scan(entered: ByteArray, stored: ByteArray): Triple<Boolean, List<Int>, List<Int>> {
-        val enteredReads = ArrayList<Int>()
-        val storedReads = ArrayList<Int>()
-        val same = sameEntropy(entered, stored) { bytes, index ->
-            (if (bytes === entered) enteredReads else storedReads).add(index)
-            if (index < bytes.size) bytes[index] else 0
-        }
-        return Triple(same, enteredReads, storedReads)
-    }
-
     @Test
-    fun `a wrong length, a difference in any one byte and a match all scan both arrays in full`() {
-        val all = (0 until 32).toList()
+    fun `a difference in any one byte is a mismatch`() {
         for (size in listOf(16, 32)) {
-            val entered = ByteArray(size) { (it + 1).toByte() }
-            assertEquals(Triple(false, all, all), scan(entered, ByteArray(48 - size) { 1 }))
+            val own = ByteArray(size) { (it + 1).toByte() }
+            val (wallet, _) = openWallet(buildStored("w", own))
+            assertEquals(PaperBackupResult.MATCH, wallet.matchesPaperBackup(own.copyOf()))
             for (at in 0 until size) {
-                val stored = entered.copyOf().also { it[at] = 99 }
-                assertEquals(Triple(false, all, all), scan(entered, stored))
-                assertFalse(sameEntropy(entered, stored))
+                val entered = own.copyOf().also { it[at] = 99 }
+                assertEquals("byte $at of $size", PaperBackupResult.MISMATCH, wallet.matchesPaperBackup(entered))
             }
-            assertEquals(Triple(true, all, all), scan(entered, entered.copyOf()))
-            assertTrue(sameEntropy(entered, entered.copyOf()))
         }
     }
 
@@ -75,8 +60,6 @@ class PaperBackupTest {
         // The seeds "abandon" 11 times and "about", and "abandon" 23 times and "art"
         val twelve = ByteArray(16)
         val twentyFour = ByteArray(32)
-        assertFalse(sameEntropy(twelve, twentyFour))
-        assertFalse(sameEntropy(twentyFour, twelve))
 
         val stored24 = buildStored("Zero 24", twentyFour)
         val (wallet24, _) = openWallet(stored24)

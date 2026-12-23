@@ -17,7 +17,6 @@ import io.github.yojen7.permafrost.domain.bitcoin.carried.Descriptors
 import io.github.yojen7.permafrost.domain.service.bitcoin.AccountExport
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
-import io.github.yojen7.permafrost.domain.service.bitcoin.sameEntropy
 import io.github.yojen7.permafrost.signer.Network
 import io.github.yojen7.permafrost.signer.WalletKey
 import io.github.yojen7.permafrost.btc.DeterministicWallet
@@ -28,6 +27,7 @@ import io.github.yojen7.permafrost.domain.manager.PassphraseManager
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.manager.AccountSwitch
 import io.github.yojen7.permafrost.domain.manager.WalletAccountManager
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -265,7 +265,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val stored = session.entropy() ?: return PaperBackupResult.UNAVAILABLE
         return try {
             if (!session.isOpen || activeWalletId != walletId) PaperBackupResult.UNAVAILABLE
-            else if (sameEntropy(entered, stored)) PaperBackupResult.MATCH
+            else if (MessageDigest.isEqual(entered, stored)) PaperBackupResult.MATCH
             else PaperBackupResult.MISMATCH
         } finally {
             stored.fill(0)
