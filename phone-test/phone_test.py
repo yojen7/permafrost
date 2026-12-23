@@ -213,13 +213,13 @@ def back_to(want):
 
 
 def lock():
-    """Back to Home from an open wallet locks the app; on Home, Lock does."""
+    """Closing an open wallet locks the app; on Home, Lock does."""
     end = time.time() + 60
     while time.time() < end:
         s = screen()
         if find(s, "Enter your password"):
             return
-        n = find(s, "@Lock") or find(s, "@Back")
+        n = find(s, "@Lock") or find(s, "Close") or find(s, "@Back")
         if n:
             tap_at(n.at)
         time.sleep(1)
@@ -529,8 +529,11 @@ def rename():
 def delete():
     if not find(screen(), "@Settings"):
         tap("@Back")
-        wait("Enter your password", timeout=20)
-        check("going back to Home from an open wallet locks the app", True)
+        wait("Close the wallet?")
+        tap("Cancel")
+        check("Back asks before it closes the wallet", find(wait("Sign a transaction")[0], "@Back"))
+        lock()
+        check("closing the wallet locks the app", True)
         unlock(MAIN)
     s, _ = wait("@Settings")
     check("the wallet keeps its new name", "Test one" in texts(s))

@@ -158,7 +158,7 @@ class AppScreens(
         dialogs = stack.dialogs,
         // Nothing opens when no wallet is open
         onOpen = { row -> if (wallet.getActiveWalletId() != null) stack.push(walletScreen(row)) },
-        onBack = ::back,
+        onClose = ::back,
     )
 
     /** The screen a row of Wallet details opens. */

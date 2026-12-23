@@ -76,8 +76,8 @@ it, and don't judge your paper by its **Check paper backup**. Before the first i
 main and decoy vaults look the same: import right after setup, or be sure you typed the app password.
 
 To unlock, type the app password, then confirm the screen lock. Leaving the app locks it, and so does
-going back to the home screen from an open wallet. The tenth wrong password since the last unlock
-with the app password or the duress password erases everything.
+closing the wallet to go back to the home screen; the app asks before it does. The tenth wrong
+password since the last unlock with the app password or the duress password erases everything.
 
 **Settings**, **Security**, **Change password** changes the password of the vault that is open, a
 decoy's included. Keep all three different: a decoy changed to the app password hides the main

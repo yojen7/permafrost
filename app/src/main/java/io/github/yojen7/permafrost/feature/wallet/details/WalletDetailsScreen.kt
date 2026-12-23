@@ -6,6 +6,7 @@ import android.widget.Button
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
+import io.github.yojen7.permafrost.core.ui.views.ConfirmDialog
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.domain.Wallet
@@ -20,8 +21,8 @@ enum class WalletRow { SIGN, ADDRESSES, EXPORT, ACCOUNTS, BACKUP_CHECK }
  * fingerprint in upper case), the one primary button, "Sign a transaction", and rows for its
  * addresses, the export, its accounts, its paper-backup check and its name.
  *
- * The keys are in memory while this screen is on the stack; Back goes to Home, which unloads them.
- * There is no lock button here: Home has it.
+ * The keys are in memory while this screen is on the stack; Back goes to Home, which unloads them and
+ * ends the session, so it asks first. There is no lock button here: Home has it.
  *
  * What is shown is read each time the screen comes up, since the screens above it change it (the
  * account in use, and so the path), and after a rename.
@@ -30,7 +31,7 @@ class WalletDetailsScreen(
     private val wallet: Wallet,
     private val dialogs: DialogRegistry,
     private val onOpen: (WalletRow) -> Unit,
-    private val onBack: () -> Unit,
+    private val onClose: () -> Unit,
 ) : Screen(Route.WALLET_DETAILS) {
 
     private lateinit var bar: TopBar
@@ -38,9 +39,10 @@ class WalletDetailsScreen(
     private lateinit var path: TextView
     private lateinit var fingerprint: TextView
     private lateinit var accounts: View
+    private var closing: ConfirmDialog? = null
 
     override fun createView(context: Context): View {
-        bar = topBar(context, "", onBack)
+        bar = topBar(context, "") { onBack() }
 
         val facts = Card(context)
         type = facts.addLongFact(context.getString(R.string.wallet_address_type), "", R.style.TextAppearance_Permafrost_Body)
@@ -65,6 +67,19 @@ class WalletDetailsScreen(
     }
 
     override fun onShow() = refresh()
+
+    override fun onBack(): Boolean {
+        val context = bar.context
+        if (closing?.isShowing != true) closing = ConfirmDialog(
+            context, dialogs,
+            title = context.getString(R.string.wallet_close_title),
+            message = context.getString(R.string.wallet_close_text),
+            action = context.getString(R.string.wallet_close),
+            danger = false,
+            onConfirm = onClose,
+        ).also { it.show() }
+        return true
+    }
 
     private fun refresh() {
         val context = bar.context

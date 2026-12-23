@@ -11,6 +11,9 @@
     <string name="wallet_sign">Sign a transaction</string>
     <string name="wallet_addresses">Addresses</string>
     <string name="wallet_export">Export to Sparrow</string>
+    <string name="wallet_close_title">Close the wallet?</string>
+    <string name="wallet_close_text">This locks Permafrost. To open the wallet again, you need your app password and screen lock, and its passphrase if it has one.</string>
+    <string name="wallet_close">Close</string>
     <string name="wallet_accounts">Accounts</string>
     <string name="wallet_accounts_count">Accounts (%1$d)</string>
     <string name="wallet_account_active">Account %1$d is active</string>
