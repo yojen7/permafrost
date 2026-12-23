@@ -6,7 +6,7 @@ are no binary releases. You take on the build machine, the downloaded toolchain 
 ## What is built, and what is downloaded
 
 The app, the absorbed bitcoin-kmp and secp256k1-kmp code, and Bitcoin Core's libsecp256k1,
-unmodified, are compiled from this repository. The build downloads Gradle 9.9.3, the Android Gradle
+unmodified, are compiled from this repository. The build downloads Gradle 9.9.4, the Android Gradle
 plugin 9.5.3 and the Kotlin plugin 2.5.0 with their dependencies, JUnit and org.json for the tests,
 and one library that goes into the APK: `kotlin-stdlib` 2.5.0.
 

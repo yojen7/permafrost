@@ -48,7 +48,7 @@ None of this goes into the app, but it makes the app, so you trust it:
 
 | What | Version |
 |---|---|
-| Gradle | 9.9.3 |
+| Gradle | 9.9.4 |
 | Android Gradle plugin, with D8 and R8 | 9.5.3 |
 | Kotlin compiler and plugin | 2.5.0 |
 | Android SDK platform and build-tools | 37.1 and 36.0.0 |
