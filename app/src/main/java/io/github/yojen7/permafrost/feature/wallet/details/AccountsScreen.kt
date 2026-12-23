@@ -31,7 +31,8 @@ internal fun canRemoveAccount(wallet: WalletMetadata, number: Int): Boolean =
  * The wallet's BIP-84 accounts, all under its one seed: each as "Account N" with its path, the one
  * in use outlined and marked. Accounts have numbers only, no names.
  *
- * Tapping another account switches to it, which loads its keys in place of the ones in memory.
+ * Tapping an account goes back to the wallet with it in use; another than the one in use is switched
+ * to first, which loads its keys in place of the ones in memory.
  * "Add account" asks for a number (0 to 99). An account that is neither in use nor the last one
  * has a Remove button, which asks first and then for the app password; removing only takes the
  * number off the list, and adding it again brings the same account back.
@@ -105,6 +106,7 @@ class AccountsScreen(
         if (inUse) {
             // The card shows through: its outline marks it
             row.background = null
+            row.setOnClickListener { if (!switching) onBack.invoke() }
             card.setBackgroundResource(R.drawable.bg_card_in_use)
             row.addView(
                 TextView(context, null, 0, R.style.Widget_Permafrost_Badge_Accent).apply { setText(R.string.accounts_in_use) },
@@ -149,7 +151,8 @@ class AccountsScreen(
                 AccountSwitch.NOTHING_OPEN -> R.string.accounts_switch_closed
             }
             switching = false
-            if (failure != null) Toast.makeText(rows.context, failure, Toast.LENGTH_LONG).show()
+            if (failure == null) return@launch onBack.invoke()
+            Toast.makeText(rows.context, failure, Toast.LENGTH_LONG).show()
             show(wallet.wallets.value.find { it.id == id })
         }
     }
