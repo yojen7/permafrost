@@ -46,6 +46,10 @@ Sparrow before you remove one.
 
 Each export shows Sparrow that one account's addresses, not the others'.
 
+For one total of all your accounts, open all their wallets in Sparrow and choose **View**, then **Show
+All Wallets Summary**. It adds up every wallet that is open, so close any that don't belong to this
+seed.
+
 ## Send chosen coins (coin control)
 
 You choose the coins in Sparrow; the phone shows you what was chosen.
