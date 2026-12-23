@@ -27,3 +27,8 @@ Thumbs.db
 
 # Kotlin
 /.kotlin/
+
+# The phone test
+/phone-test/results/
+/phone-test/*.jar
+__pycache__/

@@ -88,6 +88,8 @@ To judge it:
 - [Security model](docs/SECURITY-MODEL.md): keys at rest and in memory, sessions, what you trust,
   known limits, how it is tested.
 - [Signing checks](docs/SIGNING-CHECKS.md): everything checked before a signature leaves the phone.
+- [The phone test](phone-test/README.md): a script that drives the app on a real phone and compares
+  every signature, byte for byte, with the known one. It erases what Permafrost holds.
 - [Architecture](docs/ARCHITECTURE.md): a map of the code, its size, and where to start reading.
 - [Dependencies](docs/DEPENDENCIES.md): the one library in the app, the code copied into this
   repository, what the build downloads, and how to check all three.

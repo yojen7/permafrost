@@ -1,0 +1,293 @@
+{
+ "wallets": {
+  "A": {
+   "words": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+   "passphrase": "",
+   "fingerprint": "73c5da0a",
+   "descriptor": "wpkh([73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#lxek0ef2",
+   "receive0": "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl",
+   "change0": "tb1q9u62588spffmq4dzjxsr5l297znf3z6j5p2688"
+  },
+  "B": {
+   "words": "eyebrow future member melody vast firm slot milk frame grain visit proud",
+   "passphrase": "kat dice public 7",
+   "fingerprint": "a379dfa9",
+   "descriptor": "wpkh([a379dfa9/84h/1h/0h]tpubDC5xaXxFb1AQvQdJXjNqm4CGWfpcFSKrNkkwAwv2c6zUhEhN3shD9PiFjKSawZ9REa6UgZUvZXPf9KnqduWCCeVL8n8GDcsneyqmhPeioYb/<0;1>/*)#p6xf7zk6",
+   "receive0": "tb1qjfg38jnlavqhtjp3gc6tgmn7fdv5hlq7a853ne",
+   "change0": "tb1q4jhrhg3ej46qkfuz2c0f9guf3wkrus3d2zh7az"
+  },
+  "C": {
+   "words": "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title",
+   "passphrase": "TREZOR",
+   "fingerprint": "e5ddd654",
+   "descriptor": "wpkh([e5ddd654/84h/1h/0h]tpubDC5PrbEkXToM2ySg3rakTnBrEHdfVjSUSSxkboim8S1oDY9Hp6A5SrQyZt79Wifx2GNtuDUF7zY9jWDwwGNbCTgxyyUxxPKP7Qc55rBMTSx/<0;1>/*)#ps5ykdsr",
+   "receive0": "tb1qefv0kts5e6mel72zgvl9j3zf9zfvlqdkg3w0da",
+   "change0": "tb1qax5e3s00y6se7aknfgsw6yxajn22gsepdew6hc"
+  }
+ },
+ "cases": [
+  {
+   "name": "one-input",
+   "title": "a payment with change",
+   "wallet": "A",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qge6ldpttfgeqxn0hz2p4ryvp3rva5kf9cceqty",
+    "tb1q9u62588spffmq4dzjxsr5l297znf3z6j5p2688",
+    "70,000 sats",
+    "29,859 sats"
+   ]
+  },
+  {
+   "name": "high-fee",
+   "title": "a very high fee",
+   "wallet": "A",
+   "account": 0,
+   "expect": "warn",
+   "shows": [
+    "The fee is 28."
+   ]
+  },
+  {
+   "name": "false-change",
+   "title": "someone else's address marked as change",
+   "wallet": "A",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "NOT YOURS"
+   ]
+  },
+  {
+   "name": "five-inputs",
+   "title": "five inputs",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1q677973lw0w796gttpy52f296jqaaksz0555pg2",
+    "tb1qwracwmnekf2sfzwq8fm6lgk20lpq2yks3femwm",
+    "1,000,000,000 sats",
+    "23,999,996,464 sats"
+   ]
+  },
+  {
+   "name": "twenty-inputs",
+   "title": "twenty inputs, the largest",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qdl5kf4928qng9t28cntwslha9ppwxdcceun2tg",
+    "tb1qz9y4evcl7lwfvwvcnk9nazwjfkcjely7n3xvu2",
+    "1,000,000,000 sats",
+    "98,999,988,184 sats"
+   ]
+  },
+  {
+   "name": "twelve-outputs",
+   "title": "twelve outputs",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qxdyjf6h5d6qxap4n2dap97q4j5ps6ua8sll0ct",
+    "tb1qynpgs6wap6h9uvy7j0xlesew2w82qn038zm5km",
+    "tb1q677973lw0w796gttpy52f296jqaaksz0555pg2",
+    "tb1qr7scvm07ta0ldzlrmk7rnmc9lk356yar6zfu45",
+    "tb1q4e9q5taxnsvc6m0uxv6h75mkzvnkxeqkckuztr",
+    "tb1qfsryn6hh2yhpxpp7m9dh54x89wettyfk45jn6y",
+    "tb1qk9ca9jh7a2muk2venu26qsc2an5cvnwpetqelf",
+    "tb1ql483wsftk62xvt4k5w608h2w9yy2nrnmjlzzx9",
+    "tb1qz62u6t0px5tpyplrxuh2zyw6ycejyt9jd8glze",
+    "tb1qextge928njsn94qu5jhc80uyx3wpz0fjqneen4",
+    "tb1qevqc0f9vv69y8l5328heyap7vh4sm3pf7zvhhe",
+    "tb1q5su6tzrp5ml6zrh8q984m3qljaacdk08jvxyye",
+    "100,000 sats",
+    "200,000 sats",
+    "300,000 sats",
+    "546 sats",
+    "1,000 sats",
+    "10,000 sats",
+    "50,000 sats",
+    "250,000 sats",
+    "1,000,000 sats",
+    "2,000,000 sats",
+    "5,000,000 sats",
+    "4,991,083,686 sats"
+   ]
+  },
+  {
+   "name": "version-1",
+   "title": "transaction version 1",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qqs2f8gy3d42pwj68yk7y42fa8cfr59uper5403",
+    "tb1q2ltq3jxv6a25f8dtpfe352qtwmz8yvcz8waccj",
+    "100,000,000 sats",
+    "4,899,998,672 sats"
+   ]
+  },
+  {
+   "name": "core-funded",
+   "title": "coins chosen by Bitcoin Core",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qr7kvrzg9qnm04e9zng0k75dqy8vhl03eezvpnw",
+    "tb1qhtwqm3x7wn0zteznkkzpamzrm345js9kd9nxed",
+    "4,899,999,718 sats",
+    "100,000,000 sats"
+   ]
+  },
+  {
+   "name": "core-change",
+   "title": "change chosen by Bitcoin Core",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qc52p54qj2mj7zz3pn3eywk4u230m2r2a5xlrt0",
+    "tb1q8sh5sqh7lml070lxt540408xuhklxkvytnq9yt",
+    "4,849,999,718 sats",
+    "150,000,000 sats"
+   ]
+  },
+  {
+   "name": "taproot-input",
+   "title": "a Taproot input",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "An input of this transaction isn't a native SegWit (P2WPKH) coin, or doesn't say which coin it spends, so Permafrost can't check it. In Sparrow, spend only coins of the wallet you exported from Permafrost, and export the PSBT again."
+   ]
+  },
+  {
+   "name": "op-return",
+   "title": "an OP_RETURN output",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "Output #0: This output carries data (OP_RETURN) and pays no address. Any coins sent to it are lost. Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check the address in Sparrow and make the transaction again."
+   ]
+  },
+  {
+   "name": "no-previous-tx",
+   "title": "two inputs without their previous transactions",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "Inputs #0 and #1: Previous transaction missing, so the fee cannot be verified. Re-export the PSBT with non-witness UTXOs included.\n\nPermafrost signs a transaction with more than one input only when the PSBT carries the previous transaction of every input. In Sparrow, import this wallet's keystore through the Jade pane (Airgapped Hardware Wallet, then Jade), so the PSBTs it exports include them, and export this PSBT again."
+   ]
+  },
+  {
+   "name": "foreign-input",
+   "title": "an input of another wallet",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "Input #1: This coin isn't this wallet's: the input names no key of this wallet's seed. Permafrost signs only when every input is a coin of this wallet. If the coin is yours, sign with the wallet that holds it."
+   ]
+  },
+  {
+   "name": "far-address",
+   "title": "an input at address #1,000,005",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qd7spv5q28348xl4myc8zmh983w5jx32cjhkn97",
+    "tb1qgmes8e9dndkanse7y4cf5evlveskpd5pul9u9x",
+    "100,000,000 sats",
+    "4,899,998,672 sats"
+   ]
+  },
+  {
+   "name": "psbt-v2",
+   "title": "a version 2 PSBT",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse-scan",
+   "shows": [
+    "This is a version 2 PSBT. Permafrost reads version 0 only: export it as version 0 (in Bitcoin Core, psbt_version=0)."
+   ]
+  },
+  {
+   "name": "sighash-none",
+   "title": "a signature type other than SIGHASH_ALL",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "Input #0: This input asks for signature type 0x2. Permafrost signs only with SIGHASH_ALL, which covers the whole transaction. Make the transaction again with the default signature type."
+   ]
+  },
+  {
+   "name": "change-too-far",
+   "title": "change at address #1,000,005",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "Output #1: This output pays this wallet's change address #1,000,005. Permafrost shows only the first 2,000 addresses of each branch (#0 to #1,999). Other wallets may not look further, so coins sent here could be missed. In Sparrow, send to an address below #2,000."
+   ]
+  },
+  {
+   "name": "change-2000",
+   "title": "change at address #2,000",
+   "wallet": "B",
+   "account": 0,
+   "expect": "refuse",
+   "shows": [
+    "Output #1: This output pays this wallet's change address #2,000. Permafrost shows only the first 2,000 addresses of each branch (#0 to #1,999). Other wallets may not look further, so coins sent here could be missed. In Sparrow, send to an address below #2,000."
+   ]
+  },
+  {
+   "name": "change-1999",
+   "title": "change at address #1,999",
+   "wallet": "B",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qtete9uxxuf7nj9g04ujn2fnndhxkfps58pgzt7",
+    "tb1qw5aepawsxqpcypped7gfcnsrjyyvdrq6w6f93m",
+    "100,000,000 sats",
+    "4,899,998,672 sats"
+   ]
+  },
+  {
+   "name": "account-1",
+   "title": "three inputs of account 1",
+   "wallet": "B",
+   "account": 1,
+   "expect": "sign",
+   "shows": [
+    "tb1qpucph20u5ynsr4hrk8ymq3g6zhtfa440yss2fs",
+    "tb1qxv0hmlnu0xe2z5kwf302q25vsy4q409ut8l0ya",
+    "1,000,000,000 sats",
+    "13,999,997,568 sats"
+   ]
+  },
+  {
+   "name": "decoy-wallet",
+   "title": "a payment of the decoy's wallet",
+   "wallet": "C",
+   "account": 0,
+   "expect": "sign",
+   "shows": [
+    "tb1qw9se38995a5gzyhx37syjd4qwugjwy7czmw3wt",
+    "tb1q90hgynrmry4kgsf7kd0ymw5f6hr86nffk7h50d",
+    "20,000 sats",
+    "29,720 sats"
+   ]
+  }
+ ]
+}
