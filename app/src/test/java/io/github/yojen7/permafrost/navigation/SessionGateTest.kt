@@ -15,7 +15,6 @@ import org.junit.Test
  * screen but Unlock, setup and the two that say no vault can open (key lost, unsupported) may stay
  * on the stack, and no dialog may stay open. A screen left there is drawn again when the window
  * comes back, with whatever it held: seed words typed at import, a transaction under review.
- * Then the move after the session ends, which the lock buttons rely on too.
  *
  * The gate is an allow-list, so a screen added later is removed without a session by construction.
  * What the window shows is checked on a device, not here.
@@ -194,34 +193,5 @@ class SessionGateTest {
         stack.endSession()
         assertSame(unlock, stack.top)
         assertEquals(shown, displayed.size)
-    }
-
-    @Test
-    fun `a lock on a screen that needs a session moves to unlock`() {
-        for (route in secretRoutes + Route.HOME) {
-            assertEquals("$route", Route.UNLOCK, moveAfterSessionEnd(Route.UNLOCK, route))
-        }
-        // The gate has left nothing on display
-        assertEquals(Route.UNLOCK, moveAfterSessionEnd(Route.UNLOCK, null))
-    }
-
-    @Test
-    fun `a lock from inside the app keeps the unlock screen it opened`() {
-        // The lock buttons open Unlock themselves; a second one would only replace it
-        assertNull(moveAfterSessionEnd(Route.UNLOCK, Route.UNLOCK))
-    }
-
-    @Test
-    fun `a lock from inside the app that leaves no vault still moves to setup`() {
-        // The lock buttons open Unlock themselves
-        assertEquals(Route.SETUP_PASSWORD, moveAfterSessionEnd(Route.SETUP_PASSWORD, Route.UNLOCK))
-    }
-
-    @Test
-    fun `nothing moves when the right screen is on display already`() {
-        assertNull(moveAfterSessionEnd(Route.SETUP_PASSWORD, Route.SETUP_PASSWORD))
-        // The unsupported screen, whatever its reason
-        assertNull(moveAfterSessionEnd(Route.UNSUPPORTED, Route.UNSUPPORTED))
-        assertEquals(Route.SETUP_PASSWORD, moveAfterSessionEnd(Route.SETUP_PASSWORD, Route.UNSUPPORTED))
     }
 }

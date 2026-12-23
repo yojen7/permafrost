@@ -22,7 +22,6 @@ import io.github.yojen7.permafrost.navigation.AppScreens
 import io.github.yojen7.permafrost.navigation.AppSession
 import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.navigation.ScreenStack
-import io.github.yojen7.permafrost.navigation.moveAfterSessionEnd
 
 /**
  * The one activity: a stack of screens ([ScreenStack]) in one frame, with the session gate.
@@ -145,7 +144,7 @@ class MainActivity : Activity() {
             // A session opened meanwhile: its own move stands. Check the authoritative open session
             // rather than the published State so a stale flag can't strand an empty stack.
             if (session.hasOpenSession()) return@launch
-            if (moveAfterSessionEnd(target.route, stack.top?.route) != null) stack.resetTo(all.entry(target))
+            if (target.route != stack.top?.route) stack.resetTo(all.entry(target))
         }
     }
 
