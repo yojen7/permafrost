@@ -72,7 +72,22 @@ Without StrongBox or a screen lock, a release build refuses to run. It has no fa
   factory reset lose the wallet on the phone for good.
 - Generate your seed, or show it after import.
 - Use the network, copy anything to the clipboard, or allow screenshots.
-- Taproot or multisig wallets, message signing, silent payments, or BIP-44 and BIP-49 accounts.
+- Show balances or past payments: it never sees the blockchain. Sparrow does.
+
+## What isn't supported
+
+Other signers have some of these. They could be added, but each is more code to check, so Permafrost
+leaves them out.
+
+| | What Permafrost has instead |
+|---|---|
+| **Several wallets at once** | One wallet: one seed, with one passphrase or none. For another seed, or the same seed with another passphrase, delete the wallet and import again. [Accounts](docs/ACCOUNTS.md) keep coins apart within one wallet. |
+| **Multisig wallets** | Single signature. It can pay a multisig address. |
+| **Taproot, BIP-49 and BIP-44 wallets** | Native SegWit (BIP-84). It can pay the other types. |
+| **Transactions shared with others** (coinjoin, payjoin) | Every input must be a coin of the open wallet. |
+| **Signing messages, silent payments** | Ordinary payments, as PSBTs. |
+| **Other forms of a seed** (SeedQR, SLIP-39 shares, BIP-85 child seeds, other word lists) | 12 or 24 English BIP-39 words, typed in. |
+| **USB, NFC or files** | QR codes, both ways. |
 
 ## Docs
 
