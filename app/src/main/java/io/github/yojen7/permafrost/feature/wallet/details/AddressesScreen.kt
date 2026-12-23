@@ -133,7 +133,9 @@ class AddressesScreen(
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         loadFirst()
-        return page(context, topBar(context, context.getString(R.string.wallet_addresses), onBack), content)
+        val bar = topBar(context, context.getString(R.string.wallet_addresses), onBack)
+        bar.label = accountInUse(context, wallet)
+        return page(context, bar, content)
     }
 
     /** The first batch of the branch on display, when it has none yet. */

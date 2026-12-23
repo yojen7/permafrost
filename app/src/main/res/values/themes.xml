@@ -158,7 +158,7 @@
     </style>
 
     <!-- What something is, in a word or two: neutral for the wallet's own outputs (CHANGE, RECEIVE);
-         tinted for a payment and for Testnet, the two to notice; outlined in red for an output
+         tinted for a payment, Testnet and the account in use, to be noticed; outlined in red for an output
          the review refuses -->
     <style name="Widget.Permafrost.Badge" parent="">
         <item name="android:background">@drawable/bg_badge</item>

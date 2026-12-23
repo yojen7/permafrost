@@ -49,7 +49,9 @@ class ExportScreen(
                 it.launch { qr.show(withContext(Dispatch.background) { QRCodeGenerator.generateQRCode(ur.uppercase()) }) }
             }
         }
-        return page(context, topBar(context, context.getString(R.string.wallet_export), onBack), scrolling(column))
+        val bar = topBar(context, context.getString(R.string.wallet_export), onBack)
+        bar.label = accountInUse(context, wallet)
+        return page(context, bar, scrolling(column))
     }
 
     override fun onRemoved() {

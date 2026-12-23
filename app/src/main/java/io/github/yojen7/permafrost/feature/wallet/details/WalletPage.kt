@@ -13,6 +13,7 @@ import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.QrView
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.domain.Wallet
 
 /*
  * What the wallet screens are built from: a page under a top bar, a column that scrolls, text in
@@ -31,6 +32,12 @@ internal fun topBar(context: Context, title: CharSequence, onBack: () -> Unit) =
     it.title = title
     it.onBack = onBack
 }
+
+/** "Account 1", or "Testnet · Account 1": what a screen's addresses, export or signatures belong to. */
+internal fun accountInUse(context: Context, wallet: Wallet): String = context.getString(
+    if (wallet.isActiveWalletTestnet()) R.string.accounts_account_testnet else R.string.accounts_account,
+    wallet.getActiveAccountNumber(),
+)
 
 /** A column with the screen's margins, for [scrolling]. */
 internal fun column(context: Context) = LinearLayout(context).apply {

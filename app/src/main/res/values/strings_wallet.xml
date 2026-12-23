@@ -34,6 +34,7 @@
     <!-- Accounts -->
     <string name="accounts_hint">All accounts come from the same seed.</string>
     <string name="accounts_account">Account %1$d</string>
+    <string name="accounts_account_testnet">Testnet · Account %1$d</string>
     <string name="accounts_in_use">In use</string>
     <string name="accounts_add">Add account</string>
     <string name="accounts_add_action">Add</string>

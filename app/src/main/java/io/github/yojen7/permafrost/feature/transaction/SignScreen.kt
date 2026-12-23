@@ -16,19 +16,25 @@ import io.github.yojen7.permafrost.core.run.Job
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
+import io.github.yojen7.permafrost.feature.wallet.details.accountInUse
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
 /**
  * Sign: scan a transaction (a PSBT, in any supported QR format), review it, sign it, and show the
  * result as a QR again. [ScannerHost] does the scanning and [ScanPSBTViewModel] the rest; this
- * shows the stage it is at, under one top bar: the camera, the transaction being read, the review
- * ([ReviewView]) or the signed QR ([SignedView]).
+ * shows the stage it is at, under one top bar that names the account in use: the camera, the
+ * transaction being read, the review ([ReviewView]) or the signed QR ([SignedView]).
  *
  * Back leaves the screen from any stage; whatever was scanned or signed goes with it.
  */
-class SignScreen(application: Application, private val onBack: () -> Unit) : Screen(Route.SCAN_PSBT) {
+class SignScreen(
+    application: Application,
+    private val wallet: Wallet,
+    private val onBack: () -> Unit,
+) : Screen(Route.SCAN_PSBT) {
 
     private val viewModel = ScanPSBTViewModel(application)
     private val scope = Scope(Dispatch.mainImmediate)
@@ -45,7 +51,10 @@ class SignScreen(application: Application, private val onBack: () -> Unit) : Scr
     private var cameraUnavailable = false
 
     override fun createView(context: Context): View {
-        topBar = TopBar(context).also { it.onBack = onBack }
+        topBar = TopBar(context).also {
+            it.onBack = onBack
+            it.label = accountInUse(context, wallet)
+        }
         body = FrameLayout(context)
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

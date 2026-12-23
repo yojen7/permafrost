@@ -28,7 +28,7 @@ Open the wallet and choose **Accounts**.
 
 - **Add account** asks for a number. Use the next free one, and write it on your paper backup.
 - **Tap an account** to put it in use. Addresses, Export to Sparrow and signing all work on the
-  account in use, and only on that one.
+  account in use, and only on that one. Its number is at the top of each of those screens.
 - **Remove** takes the number off the list. It deletes no key and moves no coins: add the same
   number again, and the account is back with everything on it. The account in use can't be removed.
 

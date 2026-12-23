@@ -179,7 +179,7 @@ class AppScreens(
         },
     )
 
-    private fun scanPsbt(): Screen = SignScreen(activity.application, onBack = ::back)
+    private fun scanPsbt(): Screen = SignScreen(activity.application, wallet, onBack = ::back)
 
     private fun export(): Screen = ExportScreen(wallet = wallet, onBack = ::back)
 

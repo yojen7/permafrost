@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.feature.wallet.details
 import android.content.Context
 import android.view.View
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
@@ -35,7 +34,6 @@ class WalletDetailsScreen(
 ) : Screen(Route.WALLET_DETAILS) {
 
     private lateinit var bar: TopBar
-    private lateinit var testnet: View
     private lateinit var type: TextView
     private lateinit var path: TextView
     private lateinit var fingerprint: TextView
@@ -43,10 +41,6 @@ class WalletDetailsScreen(
 
     override fun createView(context: Context): View {
         bar = topBar(context, "", onBack)
-        testnet = TextView(context, null, 0, R.style.Widget_Permafrost_Badge_Accent).apply { setText(R.string.testnet) }
-        bar.addView(testnet, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = context.resources.getDimensionPixelSize(R.dimen.space_2)
-        })
 
         val facts = Card(context)
         type = facts.addLongFact(context.getString(R.string.wallet_address_type), "", R.style.TextAppearance_Permafrost_Body)
@@ -77,7 +71,7 @@ class WalletDetailsScreen(
         val context = bar.context
         val onTestnet = wallet.isActiveWalletTestnet()
         bar.title = wallet.getActiveWalletName()
-        testnet.visibility = if (onTestnet) View.VISIBLE else View.GONE
+        bar.label = if (onTestnet) context.getString(R.string.testnet) else null
         type.setText(if (onTestnet) R.string.wallet_type_testnet else R.string.wallet_type_mainnet)
         path.text = wallet.getActiveDerivationPath().orEmpty()
         account.text = context.getString(R.string.accounts_account, wallet.getActiveAccountNumber())

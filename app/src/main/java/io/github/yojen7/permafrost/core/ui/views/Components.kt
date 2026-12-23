@@ -29,7 +29,7 @@ import io.github.yojen7.permafrost.R
  * - text: android:textAppearance="@style/TextAppearance.Permafrost.Body" and its siblings.
  */
 
-/** The header of a screen: a back arrow when [onBack] is set, the title, and actions at the end. */
+/** The header of a screen: a back arrow when [onBack] is set, the title, a [label], and actions at the end. */
 class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     LinearLayout(context, attrs) {
 
@@ -44,11 +44,20 @@ class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
 
     private val backButton: ImageButton = findViewById(R.id.top_bar_back)
     private val titleView: TextView = findViewById(R.id.top_bar_title)
+    private val labelView: TextView = findViewById(R.id.top_bar_label)
 
     var title: CharSequence
         get() = titleView.text
         set(value) {
             titleView.text = value
+        }
+
+    /** What to notice about the whole screen, in a few words: Testnet, the account in use. */
+    var label: CharSequence?
+        get() = labelView.text
+        set(value) {
+            labelView.text = value
+            labelView.visibility = if (value == null) View.GONE else View.VISIBLE
         }
 
     /** What the back arrow does; null (as on Home, Setup and Unlock) hides it. */
