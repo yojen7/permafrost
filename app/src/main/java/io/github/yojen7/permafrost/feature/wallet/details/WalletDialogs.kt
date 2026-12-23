@@ -12,7 +12,6 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.SecureInput
-import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 
 /** The longest name a wallet takes. */
 internal const val MAX_WALLET_NAME_LENGTH = 25
@@ -128,7 +127,7 @@ internal class AddAccountDialog(
     private val add: suspend (Int) -> Boolean,
 ) : FieldDialog(
     context, registry, context.getString(R.string.accounts_number),
-    SecureEditText(context).apply { kind = SecureInputKind.NUMBER }
+    SecureEditText(context).apply { number = true }
 ) {
 
     init {

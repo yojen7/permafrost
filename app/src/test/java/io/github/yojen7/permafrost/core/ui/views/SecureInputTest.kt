@@ -12,8 +12,6 @@ import java.io.File
 
 class SecureInputTest {
 
-    private val textKinds = listOf(SecureInputKind.PASSWORD, SecureInputKind.PASSPHRASE)
-
     private fun has(value: Int, flag: Int) = value and flag == flag
 
     @Test
@@ -29,23 +27,18 @@ class SecureInputTest {
 
     @Test
     fun `a masked field is a password field to the keyboard, with no suggestions`() {
-        for (kind in textKinds) {
-            val type = SecureInput.inputType(kind, revealed = false)
-            assertEquals("$kind", InputType.TYPE_CLASS_TEXT, type and InputType.TYPE_MASK_CLASS)
-            assertEquals("$kind", InputType.TYPE_TEXT_VARIATION_PASSWORD, type and InputType.TYPE_MASK_VARIATION)
-            assertTrue("$kind", has(type, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
-            assertTrue("$kind", SecureInput.masked(kind))
-        }
+        val type = SecureInput.inputType(number = false, revealed = false)
+        assertEquals(InputType.TYPE_CLASS_TEXT, type and InputType.TYPE_MASK_CLASS)
+        assertEquals(InputType.TYPE_TEXT_VARIATION_PASSWORD, type and InputType.TYPE_MASK_VARIATION)
+        assertTrue(has(type, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
     }
 
     @Test
     fun `a revealed field is still a password field to the keyboard, with no suggestions`() {
-        for (kind in textKinds) {
-            val type = SecureInput.inputType(kind, revealed = true)
-            assertEquals("$kind", InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, type and InputType.TYPE_MASK_VARIATION)
-            assertTrue("$kind", has(type, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
-            assertNotEquals("$kind", SecureInput.inputType(kind, revealed = false), type)
-        }
+        val type = SecureInput.inputType(number = false, revealed = true)
+        assertEquals(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, type and InputType.TYPE_MASK_VARIATION)
+        assertTrue(has(type, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        assertNotEquals(SecureInput.inputType(number = false, revealed = false), type)
     }
 
     @Test
@@ -53,16 +46,15 @@ class SecureInputTest {
         val unwanted = InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE or
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_CAP_WORDS or
             InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        for (kind in textKinds) for (revealed in listOf(false, true)) {
-            assertEquals("$kind $revealed", 0, SecureInput.inputType(kind, revealed) and unwanted)
+        for (revealed in listOf(false, true)) {
+            assertEquals("$revealed", 0, SecureInput.inputType(number = false, revealed) and unwanted)
         }
     }
 
     @Test
-    fun `a number is digits only, never masked, and the same revealed or not`() {
-        assertEquals(InputType.TYPE_CLASS_NUMBER, SecureInput.inputType(SecureInputKind.NUMBER, revealed = false))
-        assertEquals(InputType.TYPE_CLASS_NUMBER, SecureInput.inputType(SecureInputKind.NUMBER, revealed = true))
-        assertFalse(SecureInput.masked(SecureInputKind.NUMBER))
+    fun `a number is digits only, and the same revealed or not`() {
+        assertEquals(InputType.TYPE_CLASS_NUMBER, SecureInput.inputType(number = true, revealed = false))
+        assertEquals(InputType.TYPE_CLASS_NUMBER, SecureInput.inputType(number = true, revealed = true))
     }
 
     @Test
@@ -76,19 +68,12 @@ class SecureInputTest {
             android.R.id.undo,
             android.R.id.redo,
         )
-        for (kind in textKinds) {
-            assertFalse("$kind refuses paste", SecureInput.allowsPaste(kind))
-            assertFalse("$kind refuses paste menu", SecureInput.allowsContextMenuItem(kind, android.R.id.paste))
-            assertFalse("$kind refuses pasteAsPlainText", SecureInput.allowsContextMenuItem(kind, android.R.id.pasteAsPlainText))
-            for (id in blockedAlways) {
-                assertFalse("$kind refuses $id", SecureInput.allowsContextMenuItem(kind, id))
+        for (number in listOf(false, true)) {
+            assertEquals(number, SecureInput.allowsPaste(number))
+            for (id in listOf(android.R.id.paste, android.R.id.pasteAsPlainText)) {
+                assertEquals("$number $id", number, SecureInput.allowsContextMenuItem(number, id))
             }
-        }
-        assertTrue(SecureInput.allowsPaste(SecureInputKind.NUMBER))
-        assertTrue(SecureInput.allowsContextMenuItem(SecureInputKind.NUMBER, android.R.id.paste))
-        assertTrue(SecureInput.allowsContextMenuItem(SecureInputKind.NUMBER, android.R.id.pasteAsPlainText))
-        for (id in blockedAlways) {
-            assertFalse("NUMBER refuses $id", SecureInput.allowsContextMenuItem(SecureInputKind.NUMBER, id))
+            for (id in blockedAlways) assertFalse("$number $id", SecureInput.allowsContextMenuItem(number, id))
         }
     }
 
@@ -103,16 +88,9 @@ class SecureInputTest {
             AccessibilityNodeInfo.ACTION_FOCUS,
             AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
         )
-        for (kind in textKinds) {
-            for (action in blocked) {
-                assertFalse("$kind refuses accessibility action $action", SecureInput.allowsAccessibilityAction(kind, action))
-            }
-            for (action in benign) {
-                assertTrue("$kind allows accessibility action $action", SecureInput.allowsAccessibilityAction(kind, action))
-            }
-        }
-        for (action in blocked + benign) {
-            assertTrue("NUMBER allows accessibility action $action", SecureInput.allowsAccessibilityAction(SecureInputKind.NUMBER, action))
+        for (number in listOf(false, true)) {
+            for (action in blocked) assertEquals("$number $action", number, SecureInput.allowsAccessibilityAction(number, action))
+            for (action in benign) assertTrue("$number $action", SecureInput.allowsAccessibilityAction(number, action))
         }
     }
 
@@ -127,30 +105,30 @@ class SecureInputTest {
         val classBody = extractBraced(stripped, stripped.indexOf('{', classStart))
 
         val contextMenu = extractMemberBody(classBody, "override fun onTextContextMenuItem(")
-        assertTrue("onTextContextMenuItem must consult SecureInput.allowsContextMenuItem", contextMenu.contains("SecureInput.allowsContextMenuItem(kind,"))
+        assertTrue("onTextContextMenuItem must consult SecureInput.allowsContextMenuItem", contextMenu.contains("SecureInput.allowsContextMenuItem(number,"))
         assertTrue("onTextContextMenuItem must paste as plain text only", contextMenu.contains("super.onTextContextMenuItem(android.R.id.pasteAsPlainText)"))
 
         val drag = extractMemberBody(classBody, "override fun onDragEvent(")
-        assertTrue("onDragEvent must consult SecureInput.allowsPaste", drag.contains("SecureInput.allowsPaste(kind)"))
-        assertTrue("onDragEvent must gate super.onDragEvent", drag.indexOf("SecureInput.allowsPaste(kind)") < drag.indexOf("super.onDragEvent("))
+        assertTrue("onDragEvent must consult SecureInput.allowsPaste", drag.contains("SecureInput.allowsPaste(number)"))
+        assertTrue("onDragEvent must gate super.onDragEvent", drag.indexOf("SecureInput.allowsPaste(number)") < drag.indexOf("super.onDragEvent("))
 
         val receiveContent = extractMemberBody(classBody, "override fun onReceiveContent(")
-        assertTrue("onReceiveContent must consult SecureInput.allowsPaste", receiveContent.contains("SecureInput.allowsPaste(kind)"))
+        assertTrue("onReceiveContent must consult SecureInput.allowsPaste", receiveContent.contains("SecureInput.allowsPaste(number)"))
         assertTrue("onReceiveContent must return null when refused", receiveContent.contains("null"))
-        assertTrue("onReceiveContent must gate super.onReceiveContent", receiveContent.indexOf("SecureInput.allowsPaste(kind)") < receiveContent.indexOf("super.onReceiveContent("))
+        assertTrue("onReceiveContent must gate super.onReceiveContent", receiveContent.indexOf("SecureInput.allowsPaste(number)") < receiveContent.indexOf("super.onReceiveContent("))
 
         val accessibility = extractMemberBody(classBody, "override fun performAccessibilityAction(")
-        assertTrue("performAccessibilityAction must consult SecureInput.allowsAccessibilityAction", accessibility.contains("SecureInput.allowsAccessibilityAction(kind,"))
+        assertTrue("performAccessibilityAction must consult SecureInput.allowsAccessibilityAction", accessibility.contains("SecureInput.allowsAccessibilityAction(number,"))
         assertTrue("performAccessibilityAction must return false when refused", accessibility.contains("return false"))
         assertTrue(
             "performAccessibilityAction must check policy before super",
-            accessibility.indexOf("SecureInput.allowsAccessibilityAction(kind,") < accessibility.indexOf("super.performAccessibilityAction(")
+            accessibility.indexOf("SecureInput.allowsAccessibilityAction(number,") < accessibility.indexOf("super.performAccessibilityAction(")
         )
 
         val refresh = extractMemberBody(classBody, "private fun refresh(")
         val insertionLine = refresh.lines().singleOrNull { it.contains("customInsertionActionModeCallback") }
             ?: error("customInsertionActionModeCallback assignment not found in refresh()")
-        assertTrue("insertion action mode must consult SecureInput.allowsPaste", insertionLine.contains("SecureInput.allowsPaste(kind)"))
+        assertTrue("insertion action mode must consult SecureInput.allowsPaste", insertionLine.contains("SecureInput.allowsPaste(number)"))
         assertTrue("insertion action mode must install NoActionMode when refused", insertionLine.contains("NoActionMode"))
     }
 

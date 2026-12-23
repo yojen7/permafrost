@@ -15,7 +15,6 @@ import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
-import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showMessage
@@ -57,7 +56,6 @@ class PassphraseDialog(
         body.findViewById<TextView>(R.id.passphrase_refusal).showMessage(prompt.error)
         body.findViewById<View>(R.id.passphrase_input_warning).showInputWarning()
         fingerprint.label.setText(R.string.fingerprint)
-        field.kind = SecureInputKind.PASSPHRASE
         field.revealable = true
         setBody(body)
         setNegative { state.cancel() }

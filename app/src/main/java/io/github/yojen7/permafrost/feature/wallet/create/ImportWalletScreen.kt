@@ -12,7 +12,6 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
-import io.github.yojen7.permafrost.core.ui.views.SecureInputKind
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
@@ -69,7 +68,7 @@ class ImportWalletScreen(
         val testnet = page.findViewById<Switch>(R.id.import_testnet)
         testnet.setOnCheckedChangeListener { _, on -> model.setTestnetMode(on) }
         val account = page.findViewById<SecureEditText>(R.id.import_account)
-        account.kind = SecureInputKind.NUMBER
+        account.number = true
         // At most two digits (the layout), so 0 to 99; left empty, account 0
         account.afterChange { model.setAccountNumber(account.text.toString().toIntOrNull() ?: 0) }
         account.onDone { page.hideKeyboard() }
@@ -96,10 +95,7 @@ class ImportWalletScreen(
         val passphrase = page.findViewById<SecureEditText>(R.id.import_passphrase)
         val confirmation = page.findViewById<SecureEditText>(R.id.import_passphrase_confirm)
         // Masked, with the reveal control: a passphrase mistyped here gives another wallet
-        for (field in listOf(passphrase, confirmation)) {
-            field.kind = SecureInputKind.PASSPHRASE
-            field.revealable = true
-        }
+        for (field in listOf(passphrase, confirmation)) field.revealable = true
         // The field is copied out once the typing pauses, not for every key
         passphrase.afterChange { model.passphraseChanged(passphrase::chars) }
         confirmation.afterChange { model.confirmationChanged() }

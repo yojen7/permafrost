@@ -21,16 +21,6 @@ import android.view.textclassifier.TextClassifier
 import android.widget.EditText
 import io.github.yojen7.permafrost.R
 
-/** What a [SecureEditText] takes. */
-enum class SecureInputKind {
-    /** The app password: masked, with a reveal control only where the screen asks for one. */
-    PASSWORD,
-    /** A BIP-39 passphrase: masked, with a reveal control. */
-    PASSPHRASE,
-    /** An account number: digits. */
-    NUMBER,
-}
-
 /**
  * What a secret field tells the keyboard: no learning, no suggestions, no autocorrect, and no
  * full-screen editor (the keyboard's own window, which this app's FLAG_SECURE does not cover).
@@ -41,38 +31,33 @@ object SecureInput {
         EditorInfo.IME_FLAG_NO_EXTRACT_UI or
         EditorInfo.IME_FLAG_NO_FULLSCREEN
 
-    /** The input type of a field of [kind], with its text shown ([revealed]) or masked. */
-    fun inputType(kind: SecureInputKind, revealed: Boolean): Int = when (kind) {
-        SecureInputKind.NUMBER -> InputType.TYPE_CLASS_NUMBER
-        SecureInputKind.PASSWORD, SecureInputKind.PASSPHRASE ->
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
-                if (revealed) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                else InputType.TYPE_TEXT_VARIATION_PASSWORD
-    }
-
-    /** Whether a field of [kind] hides its text until it is revealed. */
-    fun masked(kind: SecureInputKind): Boolean = kind != SecureInputKind.NUMBER
+    /** The input type of a [number] field, or of a secret one, its text shown ([revealed]) or masked. */
+    fun inputType(number: Boolean, revealed: Boolean): Int =
+        if (number) InputType.TYPE_CLASS_NUMBER
+        else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+            if (revealed) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            else InputType.TYPE_TEXT_VARIATION_PASSWORD
 
     /**
-     * Whether a field of [kind] accepts pasted, dropped, or accessibility-injected text: never for
-     * passwords or passphrases.
+     * Whether a field accepts pasted, dropped, or accessibility-injected text: a [number] field
+     * does, a password or a passphrase never.
      *
      * Known limit: the input method's `commitText` is not filtered, because the keyboard already
      * sees every keystroke and rejecting multi-character commits would break composing input
      * methods. A keyboard's own clipboard suggestions therefore cannot be told apart from typing.
      */
-    fun allowsPaste(kind: SecureInputKind): Boolean = kind == SecureInputKind.NUMBER
+    fun allowsPaste(number: Boolean): Boolean = number
 
-    /** Whether a field of [kind] accepts the context menu item [id]. */
-    fun allowsContextMenuItem(kind: SecureInputKind, id: Int): Boolean =
-        allowsPaste(kind) && (id == android.R.id.paste || id == android.R.id.pasteAsPlainText)
+    /** Whether a [number] field, or a secret one, accepts the context menu item [id]. */
+    fun allowsContextMenuItem(number: Boolean, id: Int): Boolean =
+        allowsPaste(number) && (id == android.R.id.paste || id == android.R.id.pasteAsPlainText)
 
     /**
-     * Whether a field of [kind] accepts accessibility [action]: refuses `ACTION_PASTE` and
-     * `ACTION_SET_TEXT` on passwords and passphrases.
+     * Whether a [number] field, or a secret one, accepts accessibility [action]: refuses
+     * `ACTION_PASTE` and `ACTION_SET_TEXT` on passwords and passphrases.
      */
-    fun allowsAccessibilityAction(kind: SecureInputKind, action: Int): Boolean =
-        allowsPaste(kind) ||
+    fun allowsAccessibilityAction(number: Boolean, action: Int): Boolean =
+        allowsPaste(number) ||
             (action != AccessibilityNodeInfo.ACTION_PASTE && action != AccessibilityNodeInfo.ACTION_SET_TEXT)
 
     /** [imeOptions] of the field (its action, say) with the secret-field flags added. */
@@ -103,7 +88,8 @@ object SecureInput {
 class SecureEditText @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     EditText(context, attrs) {
 
-    var kind: SecureInputKind = SecureInputKind.PASSWORD
+    /** An account number, in digits and never masked; otherwise a password or a passphrase. */
+    var number: Boolean = false
         set(value) {
             field = value
             revealed = false
@@ -139,19 +125,19 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
 
     /** Nothing gets through in password/passphrase fields; only paste-as-plain-text in number fields. */
     override fun onTextContextMenuItem(id: Int): Boolean =
-        SecureInput.allowsContextMenuItem(kind, id) &&
+        SecureInput.allowsContextMenuItem(number, id) &&
             super.onTextContextMenuItem(android.R.id.pasteAsPlainText)
 
     /** Drops clipboard, IME rich content, and drag-and-drop payloads in password and passphrase fields. */
     override fun onReceiveContent(payload: ContentInfo): ContentInfo? =
-        if (SecureInput.allowsPaste(kind)) super.onReceiveContent(payload) else null
+        if (SecureInput.allowsPaste(number)) super.onReceiveContent(payload) else null
 
     override fun onDragEvent(event: DragEvent): Boolean =
-        SecureInput.allowsPaste(kind) && super.onDragEvent(event)
+        SecureInput.allowsPaste(number) && super.onDragEvent(event)
 
     /** Shows the text, or masks it again. The cursor stays where it was. */
     fun reveal(show: Boolean) {
-        if (show == revealed || !SecureInput.masked(kind)) return
+        if (show == revealed || number) return
         revealed = show
         refresh()
     }
@@ -190,21 +176,21 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
 
     private fun refresh() {
         val at = selectionEnd
-        inputType = SecureInput.inputType(kind, revealed)
+        inputType = SecureInput.inputType(number, revealed)
         // No cursor insertion ("Paste") menu in password or passphrase fields
-        customInsertionActionModeCallback = if (SecureInput.allowsPaste(kind)) null else NoActionMode
+        customInsertionActionModeCallback = if (SecureInput.allowsPaste(number)) null else NoActionMode
         // Set after the input type, which installs the framework's password method: that one may
         // show the last typed character for a moment, and this one never does
-        transformationMethod = if (SecureInput.masked(kind) && !revealed) Dots else null
+        transformationMethod = if (!number && !revealed) Dots else null
         if (at >= 0) setSelection(minOf(at, length()))
-        val eye = if (!revealable || !SecureInput.masked(kind)) 0
+        val eye = if (!revealable || number) 0
         else if (revealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility
         setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, eye, 0)
         compoundDrawableTintList = context.getColorStateList(R.color.text_secondary)
     }
 
     private fun onEye(event: MotionEvent): Boolean {
-        if (!revealable || !SecureInput.masked(kind)) return false
+        if (!revealable || number) return false
         val fromEnd = if (layoutDirection == LAYOUT_DIRECTION_RTL) event.x else width - event.x
         return fromEnd <= totalPaddingEnd
     }
@@ -218,7 +204,7 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     // The reveal control for accessibility tools: an action of the field, named for what it does
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
-        if (revealable && SecureInput.masked(kind)) {
+        if (revealable && !number) {
             info.addAction(
                 AccessibilityNodeInfo.AccessibilityAction(
                     R.id.action_reveal, if (revealed) "Hide the text" else "Show the text"
@@ -228,7 +214,7 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
-        if (!SecureInput.allowsAccessibilityAction(kind, action)) return false
+        if (!SecureInput.allowsAccessibilityAction(number, action)) return false
         if (action != R.id.action_reveal) return super.performAccessibilityAction(action, arguments)
         reveal(!revealed)
         return true
