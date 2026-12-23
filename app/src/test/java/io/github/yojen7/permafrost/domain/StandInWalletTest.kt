@@ -21,7 +21,7 @@ class StandInWalletTest {
         val standIn = WalletCreationManager.standInWallet(bitcoin)!!
         val import = WalletCreationManager.buildWallet(
             bitcoin, WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
-            DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
+            DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), highestAccount = 0
         )!!
         assertEquals("Imported wallet", standIn.metadata.name)
         val same = { m: io.github.yojen7.permafrost.data.model.WalletMetadata ->
@@ -32,6 +32,16 @@ class StandInWalletTest {
         assertEquals(16, standIn.entropy.size)
         assertEquals(import.entropy.size, standIn.entropy.size)
         assertFalse(standIn.metadata.hasPassphrase)
+    }
+
+    @Test
+    fun `an import has every account up to the highest one used, and starts on account 0`() {
+        val restored = WalletCreationManager.buildWallet(
+            bitcoin, "Restored", TestEntropy.of(TestEntropy.ABANDON_ABOUT),
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), highestAccount = 3
+        )!!.metadata
+        assertEquals(listOf(0, 1, 2, 3), restored.accounts)
+        assertEquals("m/84'/1'/0'", restored.getActiveDerivationPath())
     }
 
     @Test

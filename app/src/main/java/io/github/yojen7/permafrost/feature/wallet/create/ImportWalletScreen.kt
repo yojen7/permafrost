@@ -70,7 +70,7 @@ class ImportWalletScreen(
         val account = page.findViewById<SecureEditText>(R.id.import_account)
         account.number = true
         // At most two digits (the layout), so 0 to 99; left empty, account 0
-        account.afterChange { model.setAccountNumber(account.text.toString().toIntOrNull() ?: 0) }
+        account.afterChange { model.setHighestAccount(account.text.toString().toIntOrNull() ?: 0) }
         account.onDone { page.hideKeyboard() }
         page.findViewById<View>(R.id.import_options_next).setOnClickListener {
             page.hideKeyboard()

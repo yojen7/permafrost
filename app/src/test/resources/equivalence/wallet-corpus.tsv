@@ -18,7 +18,7 @@
 WALLET_IMPORT	k1-mainnet-acc0	m/84'/0'/0'	73c5da0a	pass=false	accounts=0	active=0
 WALLET_IMPORT_ERR	second-wallet	VAULT_HAS_WALLET	There's already a wallet here, and Permafrost keeps one. To replace it, delete it first: Settings, Delete wallet.
 WALLET_IMPORT_ERR	invalid-entropy-len	INVALID_MNEMONIC	These words don't form a valid seed. Check each word.
-WALLET_IMPORT	k2-testnet-acc7-pass	m/84'/1'/7'	e5ddd654	pass=true	accounts=7	active=7
+WALLET_IMPORT	k2-testnet-acc7-pass	m/84'/1'/0'	e5ddd654	pass=true	accounts=0,1,2,3,4,5,6,7	active=0
 WALLET_IMPORT_VM	k1-wizard	KNOWN	73C5DA0A	B4E3F5ED	The two passphrases don't match.
 WALLET_IMPORT_ERR	not-authenticated	NOT_AUTHENTICATED	Permafrost locked before the wallet was saved. Unlock it and import again.
 KNOWN_SEED	k1	KNOWN

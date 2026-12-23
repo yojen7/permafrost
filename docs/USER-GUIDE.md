@@ -101,8 +101,8 @@ safe as the words: they are the seed.
 ## 5. Import
 
 1. On the home screen, choose **Import wallet**, and **12 words** or **24 words**.
-2. Under **More options**, **Testnet** is for test runs. Leave the account number at 0 unless you
-   know you need another (0 to 99).
+2. Under **More options**, **Testnet** is for test runs. Leave the highest account number at 0 for a
+   new wallet. To restore one that used accounts 0 to 3, type 3.
 3. Type the words on the app's own keyboard. A seed whose checksum fails is refused.
 4. If you use a passphrase, turn on **This seed has a passphrase** and type it twice (section 6).
 
@@ -114,9 +114,9 @@ the seed is random.
 A vault holds one wallet, and its network is set at import. To go from a testnet wallet to your
 mainnet seed, delete the testnet wallet first (section 11).
 
-Write down, next to the words: the network, every account number you use, the master fingerprint,
-and the first receive address of each account you fund. A restore needs the network and the
-accounts; the fingerprint and the addresses confirm it.
+Write down, next to the words: the network, the highest account number you use, the master
+fingerprint, and the first receive address of each account you fund. A restore needs the network and
+the account number; the fingerprint and the addresses confirm it.
 
 Before you fund the wallet, run **Check paper backup** (section 11), reading the words from your
 paper.
@@ -235,7 +235,7 @@ exists and where, without the secrets.
 
 - **The phone is lost or broken, or its key is gone.** The coins stay on the chain. Restore from the
   paper on a new phone with Permafrost, or in any wallet that takes English BIP-39 words and BIP-84,
-  with the same passphrase, network and every account number you used. Check one address of each
+  with the same passphrase, network and accounts. Check one address of each
   funded account. Type the words only into an offline signer: once they are typed into a phone or
   computer that is online, treat the seed as exposed and move the coins to a new one.
 - **Unlock says "The phone's storage or its secure chip didn't answer",** or the app stays on

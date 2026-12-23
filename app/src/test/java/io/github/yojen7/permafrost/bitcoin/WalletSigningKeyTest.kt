@@ -61,7 +61,7 @@ class WalletSigningKeyTest {
     /** The testnet wallet of kat-06's mnemonic, as imported. */
     private val stored = WalletCreationManager.buildWallet(
         BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(KatKit.wallet("K1").mnemonic),
-        DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0
+        DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), highestAccount = 0
     )!!
 
     /** A session holding [stored]; [closing] runs as it closes, before the wallet's keys are wiped. */
@@ -177,7 +177,7 @@ class WalletSigningKeyTest {
     fun anotherWalletMadeActiveAndThenThisOneAgainClosesTheKey() {
         val other = WalletCreationManager.buildWallet(
             BitcoinService(), "other", TestEntropy.of(TestEntropy.ABANDON_ABOUT),
-            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), highestAccount = 0
         )!!
         val session = Session(stored)
         val wallet = opened(session = session)

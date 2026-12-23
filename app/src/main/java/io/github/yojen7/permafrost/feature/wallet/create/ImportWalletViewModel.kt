@@ -75,7 +75,7 @@ class ImportWalletViewModel internal constructor(
 
         // Step 1: Configuration
         val expectedWordCount: Int = 12,
-        val accountNumber: Int = 0,
+        val highestAccount: Int = 0,
         val isTestnet: Boolean = false,
 
         // Step 2: the words as they are now ([seed]'s own arrays), and how many letters of the next
@@ -143,8 +143,8 @@ class ImportWalletViewModel internal constructor(
         seed.expected = count
     }
 
-    fun setAccountNumber(accountNumber: Int) {
-        _uiState.update { it.copy(accountNumber = accountNumber) }
+    fun setHighestAccount(highestAccount: Int) {
+        _uiState.update { it.copy(highestAccount = highestAccount) }
     }
 
     /** Toggles testnet mode: the wallet is BIP-84 on testnet (coin type 1') or mainnet. */
@@ -271,7 +271,7 @@ class ImportWalletViewModel internal constructor(
         }) {
             if (_uiState.value.isImportingWallet) return@launch
             _uiState.update { it.copy(errorMessage = "", isImportingWallet = true) }
-            val result = create(entropy, DerivationPaths.forNetwork(state.isTestnet), typed, state.accountNumber)
+            val result = create(entropy, DerivationPaths.forNetwork(state.isTestnet), typed, state.highestAccount)
             // The screen has gone meanwhile: nothing more is shown, and nothing moves
             ensureActive()
             _uiState.update { it.copy(isImportingWallet = false) }

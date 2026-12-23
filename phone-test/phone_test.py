@@ -355,7 +355,7 @@ def type_words(words):
             time.sleep(0.4)
 
 
-def import_wallet(w):
+def import_wallet(w, highest=0):
     words = w["words"].split()
     tap("Import wallet")
     wait("How many words?")
@@ -363,6 +363,8 @@ def import_wallet(w):
         tap("24 words")
     tap("More options")
     switch_on("Testnet")
+    if highest:
+        type_under("Highest account number", str(highest))
     press("Next")
     wait("Enter your seed words")
     type_words(words)
@@ -581,7 +583,8 @@ def use_account(n):
 def add_account(n):
     press("Accounts (*")
     tap("Add account")
-    type_under("Account number (0 to 99)", str(n))
+    check("Add account offers the next number", any(m.field and m.text == str(n) for m in wait("Account number (0 to 99)")[0]))
+    keyboard_away()
     tap("Add")
     wait("Account %d" % n, timeout=30)
     use_account(n)
@@ -640,11 +643,12 @@ def restore():
     """After the wipe: the app's storage cleared, and the main wallet back from its words and passphrase alone."""
     sh("pm clear " + args.package)
     set_up(())
-    import_wallet(B)
+    import_wallet(B, highest=1)
     open_wallet(B)
     check("restored: account 0's first address", B["receive0"] in shown_address())
     transaction("version-1", "restored, account 0, ")
-    add_account(1)
+    press("Accounts (2)")
+    use_account(1)
     transaction("account-1", "restored, account 1, ")
 
 

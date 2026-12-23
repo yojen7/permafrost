@@ -26,7 +26,8 @@ Permafrost refuses it.
 
 Open the wallet and choose **Accounts**.
 
-- **Add account** asks for a number. Use the next free one, and write it on your paper backup.
+- **Add account** offers the next number. Take them in order, so that your paper backup needs only
+  the highest one, and write that down each time.
 - **Tap an account** to put it in use and go back to the wallet. Addresses, Export to Sparrow and
   signing all work on the account in use, and only on that one. Its number is at the top of the
   wallet and of each of those screens.
@@ -73,13 +74,14 @@ Moving coins between accounts shows on the chain that they belong together.
 
 ## Restore
 
-The words bring back every account, but not the list of numbers. Permafrost can't look for coins, so
-it can't tell which accounts you used.
+The words bring back every account, but not how many there were. Permafrost can't look for coins, so
+it can't tell which accounts you used: your paper has to.
 
-1. Import the seed with the same network and passphrase. The wallet starts with one account: 0,
-   unless you choose another number under **More options**.
-2. Add every other account you used, by its number.
-3. Compare one address of each with your paper or with Sparrow.
+1. Import the seed with the same network and passphrase. Under **More options**, type the highest
+   account number you used. The wallet then has all of them, from 0 up.
+2. Compare one address of each with your paper or with Sparrow.
 
-A forgotten number loses nothing: add 1, 2, 3 and so on, export each to Sparrow, and see whether it
-has a history. Accounts above 99 need another wallet.
+**Keep two records of your accounts:** the highest number on your paper backup, and a backup of your
+Sparrow wallets, which show what each account holds and can't spend it. With neither, nothing is
+lost but time: import with a number that is surely high enough, export each account to Sparrow, and
+see which have a history. Accounts above 99 need another wallet.

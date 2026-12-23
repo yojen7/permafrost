@@ -59,7 +59,7 @@ class WalletScreensTest {
     fun `the fingerprint shown is the stored one, as a record whose seed gives another never opens`() {
         val stored = WalletCreationManager.buildWallet(
             BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
-            DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
+            DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), highestAccount = 0
         )!!
         for (fingerprint in listOf(stored.metadata.masterFingerprint, "00000000")) {
             val sessions = Sessions()
@@ -112,6 +112,8 @@ class WalletScreensTest {
     @Test
     fun `an account number to add is 0 to 99 and not one the wallet has`() {
         val existing = listOf(0, 5)
+        assertEquals(1, nextAccountNumber(existing))
+        assertEquals(null, nextAccountNumber((0..99).toList()))
         assertEquals(AccountNumberAnswer.Add(1), accountNumberAnswer("1", existing))
         assertEquals(AccountNumberAnswer.Add(99), accountNumberAnswer("99", existing))
         assertEquals(AccountNumberAnswer.Add(7), accountNumberAnswer("07", existing))

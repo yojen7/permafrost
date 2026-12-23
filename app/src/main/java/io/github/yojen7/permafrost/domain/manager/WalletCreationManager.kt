@@ -37,7 +37,7 @@ class WalletCreationManager(
         entropy: ByteArray,
         derivationPath: String,
         passphrase: CharArray,
-        accountNumber: Int
+        highestAccount: Int
     ): WalletCreationResult = withContext(Dispatch.background) {
         try {
             val session = sessions.current()
@@ -53,7 +53,7 @@ class WalletCreationManager(
             }
             // The record holds a copy: the caller zeroes its own entropy and passphrase
             withEntropyCopy(entropy) { copy ->
-                val stored = buildWallet(bitcoinService, name, copy, derivationPath, passphrase, accountNumber)
+                val stored = buildWallet(bitcoinService, name, copy, derivationPath, passphrase, highestAccount)
                     ?: return@withContext WalletCreationResult.Error(WalletCreationError.WALLET_CREATION_FAILED)
                 if (!session.saveWallet(stored)) {
                     return@withContext WalletCreationResult.Error(WalletCreationError.STORAGE_FAILED)
@@ -100,7 +100,7 @@ class WalletCreationManager(
             val entropy = ByteArray(STAND_IN_ENTROPY).also { SecureRandom().nextBytes(it) }
             val stored = buildWallet(
                 bitcoinService, IMPORTED_WALLET_NAME, entropy,
-                DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
+                DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), highestAccount = 0
             )
             if (stored == null) entropy.fill(0)
             return stored
@@ -109,7 +109,8 @@ class WalletCreationManager(
         /**
          * The record of a wallet from its BIP-39 [entropy], which the record holds (not a copy: its
          * maker zeroes it once it is stored), and its metadata, with the master fingerprint
-         * [passphrase] gives. Null when the wallet can't be derived. [passphrase] is only read; the
+         * [passphrase] gives. It has every account from 0, the one in use, to [highestAccount]: a restore can't
+         * tell which were used. Null when the wallet can't be derived. [passphrase] is only read; the
          * seed made from it is zeroed before returning.
          */
         fun buildWallet(
@@ -118,21 +119,20 @@ class WalletCreationManager(
             entropy: ByteArray,
             derivationPath: String,
             passphrase: CharArray,
-            accountNumber: Int
+            highestAccount: Int
         ): StoredWallet? {
-            val fullPath = DerivationPaths.withAccountNumber(derivationPath, accountNumber)
             // The wallet with its passphrase, for the fingerprint the passphrase must give
             val fingerprint = bitcoinService.fingerprint(entropy, passphrase) ?: return null
             val metadata = WalletMetadata(
                 id = UUID.randomUUID().toString(),
                 name = name,
-                derivationPath = fullPath,
+                derivationPath = DerivationPaths.withAccountNumber(derivationPath, 0),
                 masterFingerprint = fingerprint,
                 // Asked for on every open; never saved
                 hasPassphrase = passphrase.isNotEmpty(),
                 createdAt = System.currentTimeMillis(),
-                accounts = listOf(accountNumber),
-                activeAccountNumber = accountNumber,
+                accounts = (0..highestAccount).toList(),
+                activeAccountNumber = 0,
             )
             return StoredWallet(entropy, metadata)
         }

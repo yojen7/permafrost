@@ -36,7 +36,7 @@ class LateWalletLoadTest {
     private val bitcoin = BitcoinService()
     private val stored = WalletCreationManager.buildWallet(
         bitcoin, WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
-        DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), accountNumber = 0
+        DerivationPaths.forNetwork(testnet = false), passphrase = CharArray(0), highestAccount = 0
     )!!
 
     private fun opened(): Triple<Sessions, Wallet, LockingSession> {

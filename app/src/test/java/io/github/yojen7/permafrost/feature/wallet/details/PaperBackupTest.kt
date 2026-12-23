@@ -219,11 +219,11 @@ class PaperBackupTest {
         val vector = Bip39Vectors.english[1]
         val stored = WalletCreationManager.buildWallet(
             BitcoinService(), "Wallet A", vector.entropy.copyOf(),
-            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), highestAccount = 0,
         )!!
         val other = WalletCreationManager.buildWallet(
             BitcoinService(), "Wallet B", Bip39Vectors.english[2].entropy.copyOf(),
-            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), highestAccount = 0,
         )!!
         val sessions = Sessions()
         val wallet = Wallet(sessions)
@@ -277,7 +277,7 @@ class PaperBackupTest {
         val vector = Bip39Vectors.english[1]
         val stored = WalletCreationManager.buildWallet(
             BitcoinService(), "Wallet A", vector.entropy.copyOf(),
-            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+            DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), highestAccount = 0,
         )!!
         val sessions = Sessions()
         val wallet = Wallet(sessions)
@@ -338,7 +338,7 @@ class PaperBackupTest {
 
     private fun buildStored(name: String, entropy: ByteArray): StoredWallet = WalletCreationManager.buildWallet(
         BitcoinService(), name, entropy.copyOf(),
-        DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), accountNumber = 0,
+        DerivationPaths.forNetwork(testnet = true), passphrase = CharArray(0), highestAccount = 0,
     )!!
 
     private fun openWallet(stored: StoredWallet): Pair<Wallet, Session> {

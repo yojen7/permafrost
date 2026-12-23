@@ -114,8 +114,11 @@ internal class RenameWalletDialog(
     }
 }
 
+/** The number "Add account" offers: the first the wallet doesn't have, so that none is skipped; null when it has all. */
+internal fun nextAccountNumber(existing: Collection<Int>): Int? = (0..MAX_ACCOUNT_NUMBER).firstOrNull { it !in existing }
+
 /**
- * Adds an account number to the wallet: two digits at most. What is wrong with the number is said
+ * Adds an account number to the wallet: the next one, selected, or another of two digits at most. What is wrong with the number is said
  * under the field ([accountNumberAnswer]); [add] stores a good one and says whether that worked.
  *
  * @param existing the account numbers the wallet has now
@@ -132,8 +135,11 @@ internal class AddAccountDialog(
 
     init {
         setTitle(context.getString(R.string.accounts_add))
+        setMessage(context.getString(R.string.accounts_add_text))
         body.input.imeOptions = EditorInfo.IME_ACTION_DONE
         body.input.filters = arrayOf(InputFilter.LengthFilter(2))
+        nextAccountNumber(existing())?.let { body.input.setText(it.toString()) }
+        body.input.selectAll()
         setAction(context.getString(R.string.accounts_add_action), ::addTyped)
         body.onChange { body.error = null }
     }

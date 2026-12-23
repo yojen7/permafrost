@@ -25,7 +25,7 @@ class PassphraseLockedMeanwhileTest {
     private val passphrase = "made-up passphrase"
     private val stored = WalletCreationManager.buildWallet(
         BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
-        DerivationPaths.forNetwork(testnet = false), passphrase = passphrase.toCharArray(), accountNumber = 0
+        DerivationPaths.forNetwork(testnet = false), passphrase = passphrase.toCharArray(), highestAccount = 0
     )!!
 
     private fun opened(): Triple<Sessions, Wallet, LockingSession> {

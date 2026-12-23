@@ -43,6 +43,7 @@
     <string name="accounts_in_use">Active</string>
     <string name="accounts_add">Add account</string>
     <string name="accounts_add_action">Add</string>
+    <string name="accounts_add_text">Write this number on your paper backup. The seed words don\'t record it.</string>
     <string name="accounts_number">Account number (0 to 99)</string>
     <string name="accounts_number_invalid">Use a number from 0 to 99</string>
     <string name="accounts_exists">Account %1$d already exists</string>

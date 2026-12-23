@@ -411,7 +411,7 @@ class ImportWalletViewModelTest {
     @Test
     fun `an import gets the words, the network's path, the passphrase and the account, then zeroes the words`() {
         model.setTestnetMode(true)
-        model.setAccountNumber(7)
+        model.setHighestAccount(7)
         toPassphrase()
         val held = state.mnemonicWords
         model.setUseBip39Passphrase(true)

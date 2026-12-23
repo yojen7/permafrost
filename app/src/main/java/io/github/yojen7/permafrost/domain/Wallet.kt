@@ -112,9 +112,9 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         entropy: ByteArray,
         derivationPath: String,
         passphrase: CharArray,
-        accountNumber: Int
+        highestAccount: Int
     ): WalletCreationResult = creationManager.createWallet(
-        name, entropy, derivationPath, passphrase, accountNumber
+        name, entropy, derivationPath, passphrase, highestAccount
     )
 
     /** [accountNumber] opens that account in place of the saved one: an account switch, which unloads first. */
