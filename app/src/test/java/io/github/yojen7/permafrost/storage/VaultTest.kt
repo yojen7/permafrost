@@ -679,16 +679,13 @@ class VaultTest {
 
     @Test
     fun `a file without its key is lost for good, and nothing is counted`() {
-        for (lose in listOf<(FakeDeviceKey) -> Unit>({ it.lose() }, { it.invalidated = true })) {
-            t = TestVault(tmp.newFolder())
-            threeVaults()
-            lose(t.key)
-            assertEquals(Status.KeyLost, t.vault.status())
-            t.resetCounts()
-            assertEquals(UnlockResult.KeyLost, unlock(MAIN))
-            assertEquals(0, t.prompt.shown)
-            assertEquals(0, t.failures())
-        }
+        threeVaults()
+        t.key.lose()
+        assertEquals(Status.KeyLost, t.vault.status())
+        t.resetCounts()
+        assertEquals(UnlockResult.KeyLost, unlock(MAIN))
+        assertEquals(0, t.prompt.shown)
+        assertEquals(0, t.failures())
     }
 
     @Test
@@ -894,7 +891,7 @@ class VaultTest {
     @Test
     fun `a wipe deletes the key before the file`() {
         threeVaults()
-        t.key.invalidated = true
+        t.key.invalidatedAtBegin = true
         var during: Status? = null
         t.key.onDelete = {
             assertTrue(t.file.exists())
@@ -917,7 +914,7 @@ class VaultTest {
 
     @Test
     fun `Start over wipes when the key is gone, or refuses to start as lost`() {
-        for (lose in listOf<(FakeDeviceKey) -> Unit>({ it.lose() }, { it.invalidated = true }, { it.invalidatedAtBegin = true })) {
+        for (lose in listOf<(FakeDeviceKey) -> Unit>({ it.lose() }, { it.invalidatedAtBegin = true })) {
             t = TestVault(tmp.newFolder())
             threeVaults()
             lose(t.key)

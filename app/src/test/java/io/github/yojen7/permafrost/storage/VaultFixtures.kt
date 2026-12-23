@@ -58,7 +58,6 @@ class FakeDeviceKey : DeviceKey {
     }
 
     var refuseCreate = false
-    var invalidated = false
     var failFinish = false
     var failDelete = false
     var deleteEntry: (String) -> Unit = { keys.remove(it)?.fill(0) }
@@ -88,7 +87,6 @@ class FakeDeviceKey : DeviceKey {
         return when {
             failState -> throw DeviceKeyException("not answering (test)")
             key == null -> DeviceKey.State.ABSENT
-            invalidated -> DeviceKey.State.INVALIDATED
             else -> DeviceKey.State.PRESENT
         }
     }
@@ -98,7 +96,6 @@ class FakeDeviceKey : DeviceKey {
         onDelete?.invoke()
         if (failDelete) throw DeviceKeyException("deletion refused (test)")
         KeystoreHmacKey.deleteAliases(keys::containsKey, deleteEntry)
-        invalidated = false
         invalidatedAtBegin = false
     }
 
@@ -110,7 +107,7 @@ class FakeDeviceKey : DeviceKey {
     override fun begin(): DeviceKey.Operation {
         if (failBegin) throw DeviceKeyException("not answering (test)")
         val k = key ?: throw KeyLostException()
-        if (invalidated || invalidatedAtBegin) throw KeyLostException()
+        if (invalidatedAtBegin) throw KeyLostException()
         begun.incrementAndGet()
         return object : DeviceKey.Operation {
             override val cryptoObject: BiometricPrompt.CryptoObject? = null

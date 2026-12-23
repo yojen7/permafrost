@@ -20,8 +20,8 @@ interface DeviceKey {
     /** Why setup cannot run on this device. */
     enum class Unavailable { NO_STRONGBOX, NO_SCREEN_LOCK }
 
-    /** Whether the key is there. A key the platform invalidated may also show up only at [begin]. */
-    enum class State { PRESENT, ABSENT, INVALIDATED }
+    /** Whether the key is there. One the platform invalidated can still be, and shows only at [begin]. */
+    enum class State { PRESENT, ABSENT }
 
     /** Null when a key may be created here; otherwise why not. */
     fun unavailable(): Unavailable?
