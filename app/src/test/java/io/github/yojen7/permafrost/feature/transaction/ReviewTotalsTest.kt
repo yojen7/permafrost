@@ -79,13 +79,26 @@ class ReviewTotalsTest {
     }
 
     @Test
-    fun aRefusedReviewNeverSaysOnlyTheFeeLeaves() {
+    fun aRefusedReviewNeverSaysTheCoinsStayYours() {
         // Every output pays this wallet, but the review is refused: an input may not be this wallet's
         val outputs = listOf(output(49_800, PsbtOutputOwnership.Ours(isChange = false, index = 0)))
         val selfSend = reviewDetails(200, outputs.map { it.output })
 
-        assertTrue(reviewSummary(selfSend, outputs, refused = false).selfSend)
-        assertFalse(reviewSummary(selfSend, outputs, refused = true).selfSend)
+        assertEquals(49_800L, reviewSummary(selfSend, outputs, refused = false).moving)
+        assertNull(reviewSummary(selfSend, outputs, refused = true).moving)
+    }
+
+    @Test
+    fun coinsOnlyMoveWhenEveryOutputIsTheAccountsOwn() {
+        val own = listOf(
+            output(30_000, PsbtOutputOwnership.Ours(isChange = false, index = 0)),
+            output(19_800, PsbtOutputOwnership.Ours(isChange = true, index = 0)),
+        )
+        fun moving(outputs: List<OutputWithType>) = reviewSummary(reviewDetails(200, outputs.map { it.output }), outputs, refused = false).moving
+
+        assertEquals(49_800L, moving(own))
+        assertNull("a payment", moving(own + output(1, PsbtOutputOwnership.External)))
+        assertNull("nothing sent, but to someone else", moving(own + output(0, PsbtOutputOwnership.External)))
     }
 
     @Test

@@ -80,6 +80,9 @@ signed.
   estimates. The locktime is marked "not in force" when every sequence is final.
 - With one input, the grey note under "Network fee" says that the signature covers its amount, and
   that a PSBT which misstates it makes the signed transaction invalid. A refusal has no such note.
+- When every output is an address of the account in use, the review says "Moving to your own
+  addresses" with their total, and "Leaves this account" with the fee. One output to anyone else,
+  even of 0 sats, and it says "Sending" as always.
 - A fee over 10% of what is sent (or of the outputs' total, when nothing leaves the wallet), or over
   1,000 sats/vB, is shown in red. Sign stays allowed.
 - A known but unverified fee is labelled "(unverified)". An unknown fee shows red "Unknown", with

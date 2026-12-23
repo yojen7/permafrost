@@ -90,8 +90,8 @@ internal fun sendingTotal(details: PsbtDetails, outputs: List<OutputWithType>): 
         ?.takeIf { details.amountsInRange }
 
 /**
- * Whether the review says only the fee leaves the wallet: nothing is [sent][sendingTotal], and the
- * fee is known and verified. Not when it is unverified, since it is then what to check rather than
+ * Whether only the fee leaves the account: nothing is [sent][sendingTotal], and the fee is known and
+ * verified. Not when it is unverified, since it is then what to check rather than
  * a reassurance, nor when it is 0: a real self-send pays one, and what moves nothing at all (a
  * message-signing request) is no self-send.
  */
@@ -125,8 +125,9 @@ internal fun feeHint(details: PsbtDetails, refused: Boolean): String? =
  * @property feeVerified false for a fee that is only what the PSBT declares, or unknown: shown in red
  * @property feeWarnings a fee over 10% of what is sent, or over 1,000 sats/vB: said in red, Sign still offered
  * @property total [sending] and the fee when it is known; null is shown as out of range
- * @property selfSend "Only the fee leaves this wallet": see [isSelfSend]; never on a refusal, where an
- *   input may not be this wallet's
+ * @property moving what the outputs hold when every one is the account's own and only the fee leaves it
+ *   ([isSelfSend]), shown in place of a [sending] of 0; else null, as on a refusal, where an input may
+ *   not be this wallet's
  * @property badges one per output, in order; null for an output that gets none
  */
 internal class ReviewSummary(
@@ -137,7 +138,7 @@ internal class ReviewSummary(
     val feeNote: String?,
     val totalLabel: TotalLabel,
     val total: Long?,
-    val selfSend: Boolean,
+    val moving: Long?,
     val badges: List<Badge?>,
 ) {
     enum class FeeLabel(val text: Int) {
@@ -171,8 +172,9 @@ internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>, 
         },
         // Both terms are within 21 million BTC, so the sum cannot overflow
         total = sending?.let { it + (fee ?: 0) },
-        // Not for an unverified fee, which is what to check, nor a fee of 0 (see isSelfSend)
-        selfSend = !refused && isSelfSend(details, sending),
+        // Every output, not only nothing sent: one to someone else can hold 0 sats
+        moving = outputs.sumOf { it.output.value }
+            .takeIf { !refused && isSelfSend(details, sending) && outputs.all { it.isOurAddress } },
         badges = outputs.map { output ->
             val text = if (output.claimMismatch) "NOT YOURS" else output.addressLabel
             text?.let { ReviewSummary.Badge(it, red = output.claimMismatch || output.untrackedIndex) }

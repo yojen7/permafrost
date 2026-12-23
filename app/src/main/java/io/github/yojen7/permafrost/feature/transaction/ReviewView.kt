@@ -139,8 +139,8 @@ class ReviewView(
         // exposes an absurd fee; one that crosses a limit says which, and by how much
         cards.card().apply {
             row(
-                string(R.string.review_sending),
-                summary.sending?.let(::sats) ?: outOfRange,
+                string(if (summary.moving != null) R.string.review_moving else R.string.review_sending),
+                (summary.moving ?: summary.sending)?.let(::sats) ?: outOfRange,
                 color = R.color.danger.takeIf { summary.sending == null },
                 large = true,
             )
@@ -154,11 +154,10 @@ class ReviewView(
             )
             if (feeInRed) fee.setBackgroundResource(R.color.danger_surface)
             row(
-                string(summary.totalLabel.text),
+                string(if (summary.moving != null) R.string.review_leaves else summary.totalLabel.text),
                 summary.total?.let(::sats) ?: outOfRange,
                 color = R.color.accent,
                 btc = summary.total?.let { formatAmount(it, showInSats = false) },
-                hint = string(R.string.review_self_send).takeIf { summary.selfSend },
             ).setBackgroundResource(R.drawable.bg_total)
         }
 

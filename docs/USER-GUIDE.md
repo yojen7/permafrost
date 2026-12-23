@@ -177,7 +177,8 @@ Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
    fee. Compare each PAYMENT address and amount with what the person you are paying gave you, not
    with Sparrow: a hostile computer shows the same wrong address in both places. Your own outputs
    carry CHANGE or RECEIVE with their index: one far above the addresses you have used is a reason
-   to stop. The size and fee rate shown before signing are estimates. A fee over 10% of what you
+   to stop. When all of them are yours, the review says "Moving to your own addresses" instead of
+   "Sending". The size and fee rate shown before signing are estimates. A fee over 10% of what you
    send (of all the outputs, when nothing leaves the wallet), or over 1,000 sats/vB, shows in red,
    and you can still sign.
 4. Tap **Sign**. The app checks everything again, signs every input, verifies every signature, and

@@ -245,7 +245,7 @@ class EquivalenceCorpusParsingReviewTest {
         val selfSend = isSelfSend(details, sending)
         val summary = reviewSummary(details, outRows, refused = review.refusal != null)
         assertEquals(id, sending, summary.sending)
-        assertEquals(id, selfSend && review.refusal == null, summary.selfSend)
+        assertEquals(id, selfSend && review.refusal == null, summary.moving != null)
         val unverified = feeNote(details) ?: "NONE"
         val lockText = lockTimeText(details.lockTime, details.inputs.map { it.sequence }) ?: "NONE"
         val warnings = feeWarnings(details, sending)

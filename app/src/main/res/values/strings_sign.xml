@@ -18,12 +18,13 @@
     <string name="review_refused_title">Permafrost won\'t sign this</string>
     <string name="review_failed_title">Signing failed</string>
     <string name="review_sending">Sending</string>
+    <string name="review_moving">Moving to your own addresses</string>
     <string name="review_fee">Network fee</string>
     <string name="review_fee_unverified">Network fee (unverified)</string>
     <string name="review_total">Total</string>
     <string name="review_total_unverified">Total (unverified)</string>
     <string name="review_total_without_fee">Total, without fee</string>
-    <string name="review_self_send">Only the fee leaves this wallet.</string>
+    <string name="review_leaves">Leaves this account</string>
     <string name="review_out_of_range">Out of range</string>
     <string name="review_unknown">Unknown</string>
     <string name="review_outputs">Outputs (%1$d)</string>
