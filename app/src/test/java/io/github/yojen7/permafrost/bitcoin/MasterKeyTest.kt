@@ -194,9 +194,9 @@ class MasterKeyTest {
         val copy = """\b(?:(?:Extended)?PrivateKey|derivePrivateKey|SeedWords|fromOwned|PrivateKey\.fromHex|DeterministicWallet\.generate|Bip39Seed\.(?:seed|entropy|indexes))\(""" +
             """|\.privateKey\b|\.(?:entropy|indexes)\(\)|= (?:that\.)?value\.toByteArray\(|\b$secret\??\.(?:toByteArray|toCharArray|copy\w*)\("""
         assertEquals(
-            "{AccountExport.kt=1, Bip39Seed.kt=1, BitcoinService.kt=4, Crypto.kt=1, DeterministicWallet.kt=30, ImportWalletViewModel.kt=4, " +
+            "{AccountExport.kt=1, Bip39Seed.kt=1, BitcoinService.kt=4, Crypto.kt=1, DeterministicWallet.kt=27, ImportWalletViewModel.kt=4, " +
                 "KnownSeeds.kt=1, LastWordScreen.kt=2, PaperBackupScreen.kt=3, PassphraseManager.kt=2, Pbkdf2.kt=1, " +
-                "PrivateKey.kt=7, SecureSeedCache.kt=2, SeedWords.kt=3, SingleSigSigningScope.kt=3, VaultCrypto.kt=1, Wallet.kt=1, WalletCreationManager.kt=1, " +
+                "PrivateKey.kt=4, SecureSeedCache.kt=2, SeedWords.kt=3, SingleSigSigningScope.kt=3, VaultCrypto.kt=1, Wallet.kt=1, WalletCreationManager.kt=1, " +
                 "WalletRepository.kt=2}",
             inSources(Regex(copy)).groupingBy { it.first }.eachCount().toSortedMap().toString(),
         )

@@ -181,8 +181,6 @@ public object DeterministicWallet {
 
         public fun derivePrivateKey(keyPath: KeyPath): ExtendedPrivateKey = derivePrivateKey(keyPath.path)
 
-        public fun derivePrivateKey(keyPath: String): ExtendedPrivateKey = derivePrivateKey(KeyPath.fromPath(keyPath))
-
         public fun fingerprint(): Long = Pack.int32BE(Crypto.hash160(publicKey.value)).toLong() and 0xFFFFFFFFL
 
         override fun equals(other: Any?): Boolean {
@@ -322,16 +320,6 @@ public object DeterministicWallet {
         }
     }
 
-    @JvmStatic
-    public fun generate(seed: ByteVector): ExtendedPrivateKey {
-        val bytes = seed.toByteArray()
-        return try {
-            generate(bytes)
-        } finally {
-            bytes.fill(0)
-        }
-    }
-
     // p2pkh version bytes: mainnet, testnet
     public const val xpub: Int = 0x0488b21e
     public const val tpub: Int = 0x043587cf
@@ -376,9 +364,6 @@ public data class KeyPath(@JvmField val path: List<Long>) {
                 path1.split('/').map { toNumber(it) }
             }
         }
-
-        @JvmStatic
-        public fun fromPath(path: String): KeyPath = KeyPath(path)
 
         public fun childNumberToString(childNumber: Long, hardenedSuffix: Char = '\''): String = if (DeterministicWallet.isHardened(childNumber)) {
             ((childNumber - hardenedKeyIndex).toString() + hardenedSuffix)

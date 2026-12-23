@@ -98,7 +98,7 @@ class DeterministicWalletTestsCommon {
             "xpub6H1LXWLaKsWFhvm6RVpEL9P4KfRZSW7abD2ttkWP3SSQvnyA8FSVqNTEcYFgJS2UaFcxupHiYkro49S8yGasTvXEYBVPamhGW6cFJodrTHy"
         )
 
-        assertEquals(m0h_1_2h_2_1000000000, m.derivePrivateKey("0'/1/2'/2/1000000000"))
+        assertEquals(m0h_1_2h_2_1000000000, m.derivePrivateKey(KeyPath("0'/1/2'/2/1000000000")))
     }
 
     @Test
@@ -149,7 +149,7 @@ class DeterministicWalletTestsCommon {
 
     @Test
     fun `generate and derive keys -- test vector no3`() {
-        val m = generate(ByteVector("4b381541583be4423346c643850da4b320e46a87ae3d2a4e6da11eba819cd4acba45d239319ac14f863b8d5ab5a0d0c64d2e8a1e7d1457df2e5a3c51c73235be"))
+        val m = generate(Hex.decode("4b381541583be4423346c643850da4b320e46a87ae3d2a4e6da11eba819cd4acba45d239319ac14f863b8d5ab5a0d0c64d2e8a1e7d1457df2e5a3c51c73235be"))
         assertEquals(
             m.encode(testnet = false),
             "xprv9s21ZrQH143K25QhxbucbDDuQ4naNntJRi4KUfWT7xo4EKsHt2QJDu7KXp1A3u7Bi1j8ph3EGsZ9Xvz9dGuVrtHHs7pXeTzjuxBrCmmhgC6"
@@ -167,7 +167,7 @@ class DeterministicWalletTestsCommon {
 
     @Test
     fun `generate and derive keys -- test vector no4`() {
-        val m = generate(ByteVector("3ddd5602285899a946114506157c7997e5444528f3003f6134712147db19b678"))
+        val m = generate(Hex.decode("3ddd5602285899a946114506157c7997e5444528f3003f6134712147db19b678"))
         assertEquals(
             m.encode(testnet = false),
             "xprv9s21ZrQH143K48vGoLGRPxgo2JNkJ3J3fqkirQC2zVdk5Dgd5w14S7fRDyHH4dWNHUgkvsvNDCkvAwcSHNAQwhwgNMgZhLtQC63zxwhQmRv"
@@ -261,7 +261,7 @@ class DeterministicWalletTestsCommon {
         }
         listOf(-1L, 0x100000000L).forEach { index -> assertFails { KeyPath(listOf(index)) } }
 
-        val master = generate(ByteVector("000102030405060708090a0b0c0d0e0f"))
+        val master = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
         listOf(-1L, 0x100000000L, 0x100000001L).forEach { index ->
             assertFails { master.derivePrivateKey(index) }
             assertFails { master.extendedPublicKey.derivePublicKey(index) }
@@ -407,7 +407,7 @@ class DeterministicWalletTestsCommon {
         val master = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
         assertFails { master.derivePrivateKey(emptyList()) }
         assertFails { master.derivePrivateKey(KeyPath.empty) }
-        assertFails { master.derivePrivateKey("m") }
+        assertFails { master.derivePrivateKey(KeyPath("m")) }
         assertFalse(master.secretkeybytes.toByteArray().all { it == 0.toByte() })
     }
 
@@ -476,7 +476,7 @@ class DeterministicWalletTestsCommon {
 
     @Test
     fun `toString does not leak xpriv`() {
-        val m = generate(ByteVector("000102030405060708090a0b0c0d0e0f"))
+        val m = generate(Hex.decode("000102030405060708090a0b0c0d0e0f"))
         assertEquals("<extended_private_key>", m.toString())
     }
 

@@ -754,8 +754,8 @@ class PsbtTestsCommon {
         val path = output.derivationPaths.values.first().keyPath
         assertEquals(pub, xprv.derivePrivateKey(path).publicKey)
 
-        val privateKey0 = xprv.derivePrivateKey("m/84'/1'/0'/0/4").privateKey
-        val privateKey1 = xprv.derivePrivateKey("m/84'/1'/0'/0/3").privateKey
+        val privateKey0 = xprv.derivePrivateKey(KeyPath("m/84'/1'/0'/0/4")).privateKey
+        val privateKey1 = xprv.derivePrivateKey(KeyPath("m/84'/1'/0'/0/3")).privateKey
         val signed0 = psbt.sign(privateKey0, 0).right!!
         val signed1 = signed0.psbt.sign(privateKey1, 1).right!!
         // Each is the BIP-143 P2WPKH signature of its input.
@@ -792,9 +792,9 @@ class PsbtTestsCommon {
         assertEquals(path.keyPath, decoded.keyPath)
         assertEquals(path, decoded)
 
-        val seed = ByteVector("0101010101010101010101010101010101010101010101010101010101010101")
+        val seed = ByteArray(32) { 1 }
         val master = DeterministicWallet.generate(seed)
-        val pub = XonlyPublicKey(master.derivePrivateKey("86'/1'/0'/0").extendedPublicKey.derivePublicKey(0).publicKey)
+        val pub = XonlyPublicKey(master.derivePrivateKey(KeyPath("86'/1'/0'/0")).extendedPublicKey.derivePublicKey(0).publicKey)
         val p2tr = listOf(OP_1, OP_PUSHDATA(pub.value))
         val utxo = Transaction(2, listOf(), listOf(TxOut(100_000.sat(), p2tr)), 0)
         val psbt = Psbt(

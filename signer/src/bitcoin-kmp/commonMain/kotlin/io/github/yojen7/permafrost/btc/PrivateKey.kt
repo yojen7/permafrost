@@ -25,20 +25,6 @@ public class PrivateKey private constructor(private val owned: ByteArray, @Suppr
     /** Zeroes this key's secret. Cached public keys and caller-owned copies are independent. */
     public fun wipe(): Unit = owned.fill(0)
 
-    public operator fun plus(that: PrivateKey): PrivateKey {
-        val left = value.toByteArray()
-        val right = that.value.toByteArray()
-        var sum: ByteArray? = null
-        return try {
-            sum = Secp256k1.privKeyTweakAdd(left, right)
-            fromOwned(sum!!).also { sum = null }
-        } finally {
-            left.fill(0)
-            right.fill(0)
-            sum?.fill(0)
-        }
-    }
-
     public fun publicKey(): PublicKey {
         val input = value.toByteArray()
         return try {
