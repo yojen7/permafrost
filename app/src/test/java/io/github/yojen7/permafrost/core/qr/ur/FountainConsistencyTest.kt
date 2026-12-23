@@ -18,7 +18,7 @@ class FountainConsistencyTest {
     /** A 3-fragment message, and sequence numbers whose parts cover two fragments. */
     private class Fixture {
         val message = ByteArray(30) { (it * 7 + 3).toByte() }
-        val encoder = TestUtils.MixingEncoder(message, 10, 10)
+        val encoder = TestUtils.MixingEncoder(message, 10)
         val fragments = encoder.fragments
         val checksum = encoder.checksum
         private val chooser = FragmentChooser(3)
@@ -107,7 +107,7 @@ class FountainConsistencyTest {
     @Test
     fun heldRowCountNeverOutgrowsTheMessage() {
         val message = ByteArray(100).also { Random(5).nextBytes(it) }
-        val encoder = TestUtils.MixingEncoder(message, 1, 1)
+        val encoder = TestUtils.MixingEncoder(message, 1)
         assertEquals(100, encoder.seqLen)
         val chooser = FragmentChooser(100)
         val parts = generateSequence(101L) { it + 1 }

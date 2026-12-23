@@ -51,7 +51,7 @@ class URDecoderInputTest {
 
     @Test
     fun aRefusedFirstFrameDoesNotFixTheType() {
-        val good = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 1000, 10).single()
+        val good = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 1000).single()
         val decoder = UrDecoder()
         assertEquals(UrDecoder.Result.Ignored, decoder.receive("ur:psbt/1-2/zzzz"))
         val result = decoder.receive(good)

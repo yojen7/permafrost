@@ -1,13 +1,13 @@
 package io.github.yojen7.permafrost.core.qr
 
 /**
- * How dense the signed PSBT's QR codes are: the BC-UR fragment lengths, in bytes before UR encoding,
+ * How dense the signed PSBT's QR codes are: the longest BC-UR fragment, in bytes before UR encoding,
  * after Sparrow's https://github.com/sparrowwallet/hummingbird
  */
-enum class QRDensity(val displayName: String, internal val maxFragment: Int, internal val minFragment: Int) {
-    LOW("Low", 100, 10),       // Easy to scan, more frames (~QR v10-15); Sparrow's default
-    MEDIUM("Medium", 250, 50), // Balanced approach, recommended sweet spot (~QR v21-27)
-    HIGH("High", 400, 100)     // Dense QR, fewer frames (~QR v35-40)
+enum class QRDensity(val displayName: String, internal val maxFragment: Int) {
+    LOW("Low", 100),       // Easy to scan, more frames (~QR v10-15); Sparrow's default
+    MEDIUM("Medium", 250), // Balanced approach, recommended sweet spot (~QR v21-27)
+    HIGH("High", 400)      // Dense QR, fewer frames (~QR v35-40)
 }
 
 /**

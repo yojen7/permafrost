@@ -43,19 +43,13 @@ internal class FountainPart(val seqNum: Long, val seqLen: Int, val messageLen: I
 internal object Fountain {
 
     /**
-     * The fragment length for a message of [messageLen] bytes: the length of the fewest fragments, at
-     * most [maxFragmentLen] each, and no more fragments than [minFragmentLen]-byte ones would make.
+     * The fragment length for a message of [messageLen] bytes, one or more: the length of the fewest
+     * fragments of at most [maxFragmentLen] each.
      */
-    fun fragmentLength(messageLen: Int, minFragmentLen: Int, maxFragmentLen: Int): Int {
-        // A zero minimum divided by zero below: the caller's mistake, said as one
-        require(minFragmentLen > 0 && maxFragmentLen > 0) { "Fragment lengths must be positive" }
-        val maxFragmentCount = maxOf(1, messageLen / minFragmentLen)
-        var fragmentLen = 0
-        for (fragmentCount in 1..maxFragmentCount) {
-            fragmentLen = (messageLen + fragmentCount - 1) / fragmentCount
-            if (fragmentLen <= maxFragmentLen) break
-        }
-        return fragmentLen
+    fun fragmentLength(messageLen: Int, maxFragmentLen: Int): Int {
+        require(maxFragmentLen > 0) { "The fragment length must be positive" }
+        val fragmentCount = (messageLen + maxFragmentLen - 1) / maxFragmentLen
+        return (messageLen + fragmentCount - 1) / fragmentCount
     }
 
     /** [message] in fragments of [fragmentLen] bytes, the last padded with zeros. */

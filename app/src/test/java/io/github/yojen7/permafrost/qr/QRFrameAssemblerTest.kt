@@ -24,7 +24,7 @@ class QRFrameAssemblerTest {
 
     /** The frames shown for [data] as a UR of [type], on a loop. */
     private fun urFrames(type: String, data: ByteArray): Sequence<String> {
-        val frames = UrEncoder.encode(type, data, maxFragmentLen = 120, minFragmentLen = 10)
+        val frames = UrEncoder.encode(type, data, maxFragmentLen = 120)
         return generateSequence(0) { it + 1 }.map { frames[it % frames.size] }
     }
 
@@ -47,7 +47,7 @@ class QRFrameAssemblerTest {
 
     @Test
     fun singlePartUrOfAnyTypeCompletesImmediately() {
-        val encoded = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 120, 10).single()
+        val encoded = UrEncoder.encode("bytes", byteArrayOf(1, 2, 3), 120).single()
         val assembler = QRFrameAssembler()
 
         val ur = (assembler.receive(encoded.uppercase()) as FrameResult.Complete).payload.asUr()
@@ -92,7 +92,7 @@ class QRFrameAssemblerTest {
     @Test
     fun urDeclaringMoreThanTenThousandPartsIsRefused() {
         // 100,000 bytes in fragments of at most 10 bytes: 10,001 parts
-        val first = UrEncoder.encode("bytes", ByteArray(100_000), maxFragmentLen = 10, minFragmentLen = 1).first()
+        val first = UrEncoder.encode("bytes", ByteArray(100_000), maxFragmentLen = 10).first()
         assertTrue(first, first.startsWith("ur:bytes/1-10001/"))
 
         assertEquals(FrameResult.Failed("This animated QR code is larger than any transaction Permafrost signs, so it stopped reading it."), QRFrameAssembler().receive(first))

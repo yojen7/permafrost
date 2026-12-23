@@ -130,7 +130,7 @@ class DecoderLimitsTest {
     @Test
     fun foreignFrameWithTooManyPartsIsIgnoredWithoutAbortingActiveScan() {
         val payload = ByteArray(120) { (it * 7).toByte() }
-        val frames = UrEncoder.encode("crypto-psbt", payload, maxFragmentLen = 50, minFragmentLen = 10)
+        val frames = UrEncoder.encode("crypto-psbt", payload, maxFragmentLen = 50)
         assertTrue(frames.size >= 3)
 
         val decoder = UrDecoder()
@@ -162,7 +162,7 @@ class DecoderLimitsTest {
     @Test
     fun anOverSizeFirstPartFailsTheScanOnlyWhenNoScanIsActive() {
         val payload = ByteArray(120) { (it * 7).toByte() }
-        val frames = UrEncoder.encode("crypto-psbt", payload, maxFragmentLen = 50, minFragmentLen = 10)
+        val frames = UrEncoder.encode("crypto-psbt", payload, maxFragmentLen = 50)
         val big = urPart(seqLen = 2, messageLen = UrDecoder.MAX_FRAGMENT_LEN + 2, data = ByteArray(UrDecoder.MAX_FRAGMENT_LEN + 1) { 1 })
 
         assertEquals(tooLarge, UrDecoder().receive(big))

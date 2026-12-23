@@ -16,7 +16,7 @@ import org.junit.Test
 class URTest {
     @Test
     fun testSinglePartUR() {
-        val encoded = UrEncoder.encode("bytes", TestUtils.makeMessage(50, "Wolf"), 1000, 10).single()
+        val encoded = UrEncoder.encode("bytes", TestUtils.makeMessage(50, "Wolf"), 1000).single()
         assertEquals(
             "ur:bytes/hdeymejtswhhylkepmykhhtsytsnoyoyaxaedsuttydmmhhpktpmsrjtgwdpfnsboxgwlbaawzuefywkdplrsrjynbvygabwjldapfcsdwkbrkch",
             encoded
@@ -26,8 +26,8 @@ class URTest {
     @Test
     fun testEncode() {
         val message = TestUtils.makeMessage(256, "Wolf")
-        val mixing = TestUtils.MixingEncoder(Cbor.byteString(message), 30, 10)
-        val parts = UrEncoder.encode("bytes", message, 30, 10) + (10L..20L).map { mixing.urPart("bytes", it) }
+        val mixing = TestUtils.MixingEncoder(Cbor.byteString(message), 30)
+        val parts = UrEncoder.encode("bytes", message, 30) + (10L..20L).map { mixing.urPart("bytes", it) }
         val expected = listOf(
             "ur:bytes/1-9/lpadascfadaxcywenbpljkhdcahkadaemejtswhhylkepmykhhtsytsnoyoyaxaedsuttydmmhhpktpmsrjtdkgslpgh",
             "ur:bytes/2-9/lpaoascfadaxcywenbpljkhdcagwdpfnsboxgwlbaawzuefywkdplrsrjynbvygabwjldapfcsgmghhkhstlrdcxaefz",
@@ -56,7 +56,7 @@ class URTest {
     @Test
     fun testMultipartUR() {
         val cbor = TestUtils.makeMessageCbor(32767, "Wolf")
-        val mixing = TestUtils.MixingEncoder(cbor, 1000, 10)
+        val mixing = TestUtils.MixingEncoder(cbor, 1000)
         val urDecoder = UrDecoder()
 
         var seqNum = 100L

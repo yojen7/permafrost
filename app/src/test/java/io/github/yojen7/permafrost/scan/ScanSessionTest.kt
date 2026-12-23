@@ -40,7 +40,7 @@ class ScanSessionTest {
 
     @Test
     fun anAnimatedQrReportsProgressThenItsPayload() {
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         val updates = frames.map { receive(it) }
         assertEquals((1 until frames.size).map { Update.Progress(it * 100 / frames.size) }, updates.dropLast(1))
         val payload = (updates.last() as Update.Complete).payload
@@ -50,7 +50,7 @@ class ScanSessionTest {
 
     @Test
     fun aNewScanForgetsThePartsReceivedSoFar() {
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         assertTrue(receive(frames[0]) is Update.Progress)
         session.invalidate()
         session.clearStale()
@@ -77,7 +77,7 @@ class ScanSessionTest {
 
     @Test
     fun invalidateDoesNotWaitForDecodeInProgressAndDropsItsFrames() {
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val slow = ScanSession(onDecode = {
@@ -106,7 +106,7 @@ class ScanSessionTest {
 
     @Test
     fun clearStaleDoesNotDisturbANewerActiveGeneration() {
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         val g1 = session.invalidate()
         assertTrue(session.receive(frames[0], g1) is Update.Progress)
         // Stopped, then restarted before the background clearStale runs
@@ -157,9 +157,9 @@ class ScanSessionTest {
     fun stalledPartialAnimatedScanResetsAfterTimeoutSoNewQrCompletes() {
         var now = 1_000L
         val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
-        val framesA = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val framesA = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         val signedB64 = KatKit.case("kat-06").signedPsbt!!
-        val framesB = UrEncoder.encode("crypto-psbt", Base64.getDecoder().decode(signedB64), 100, 10)
+        val framesB = UrEncoder.encode("crypto-psbt", Base64.getDecoder().decode(signedB64), 100)
         assertTrue(framesB.size >= 3)
 
         // Start animated scan A
@@ -191,7 +191,7 @@ class ScanSessionTest {
     fun receivingProgressRefreshesStallTimeoutAndStillCompletesUnchanged() {
         var now = 0L
         val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         assertTrue(frames.size >= 3)
 
         assertTrue(timed.receive(frames[0]) is Update.Progress)
@@ -220,7 +220,7 @@ class ScanSessionTest {
         var now = 1_000L
         val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
         assertEquals("nothing to expire", false, timed.expireIfStalled())
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         assertTrue(timed.receive(frames[0]) is Update.Progress)
         val gen = timed.currentGeneration()
 
@@ -241,7 +241,7 @@ class ScanSessionTest {
     fun aFrameOfAnExpiredGenerationIsIgnoredAndDoesNotRearmTheClock() {
         var now = 0L
         val timed = ScanSession(clockMs = { now }, stallTimeoutMs = 10_000L)
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         val gen = timed.currentGeneration()
         assertTrue(timed.receive(frames[0], gen) is Update.Progress)
         now = 10_000L
@@ -262,7 +262,7 @@ class ScanSessionTest {
             clockMs = { now },
             stallTimeoutMs = 10_000L,
         )
-        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100, 10)
+        val frames = UrEncoder.encode("crypto-psbt", psbtLikeBytes, 100)
         val gen = timed.currentGeneration()
         assertTrue(timed.receive(frames[0], gen) is Update.Progress)
         expireDuringDecode = true

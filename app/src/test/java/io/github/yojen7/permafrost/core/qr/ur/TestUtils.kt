@@ -47,8 +47,8 @@ internal object TestUtils {
      * is the XOR of the fragments FragmentChooser names. Permafrost's encoder stops at seqLen; its
      * decoder must still read the rest.
      */
-    class MixingEncoder(val message: ByteArray, maxFragmentLen: Int, minFragmentLen: Int) {
-        val fragmentLen = Fountain.fragmentLength(message.size, minFragmentLen, maxFragmentLen)
+    class MixingEncoder(val message: ByteArray, maxFragmentLen: Int) {
+        val fragmentLen = Fountain.fragmentLength(message.size, maxFragmentLen)
         val fragments = Fountain.fragments(message, fragmentLen)
         val seqLen = fragments.size
         val checksum = CRC32().apply { update(message) }.value

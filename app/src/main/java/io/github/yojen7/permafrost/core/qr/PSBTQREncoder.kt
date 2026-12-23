@@ -41,5 +41,5 @@ object PSBTQREncoder {
      * seqLen, which the animation loops.
      */
     internal fun urFrames(psbt: ByteArray, density: QRDensity): List<String> =
-        UrEncoder.encode(UrTypes.SIGNED_PSBT, psbt, density.maxFragment, density.minFragment).map { it.uppercase() }
+        UrEncoder.encode(UrTypes.SIGNED_PSBT, psbt, density.maxFragment).map { it.uppercase() }
 }

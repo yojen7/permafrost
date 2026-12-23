@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.core.qr.ur
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.zip.CRC32
@@ -36,13 +37,9 @@ class FountainJoinTest {
     }
 
     @Test
-    fun fragmentLengthRefusesAZeroMinimumInsteadOfDividingByZero() {
-        for ((min, max) in listOf(0 to 100, 10 to 0, -1 to 100)) {
-            try {
-                Fountain.fragmentLength(100, min, max)
-                org.junit.Assert.fail("expected IllegalArgumentException for $min, $max")
-            } catch (_: IllegalArgumentException) {
-            }
+    fun fragmentLengthRefusesAZeroMaximumInsteadOfDividingByZero() {
+        for (max in listOf(0, -1)) {
+            assertThrows("$max", IllegalArgumentException::class.java) { Fountain.fragmentLength(100, max) }
         }
     }
 }
