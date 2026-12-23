@@ -566,19 +566,13 @@ def payments():
 
 
 def use_account(n):
-    end = time.time() + 40
-    wait("Account %d" % n)
-    while time.time() < end:
-        ts = texts(screen())
-        if "In use" in ts[ts.index("Account %d" % n):][1:3]:
-            return
-        tap("Account %d" % n)
-        time.sleep(2)
-    raise TimeoutError("account %d isn't in use" % n)
+    """On the Accounts screen: choosing one goes back to the wallet, on that account."""
+    tap("Account %d" % n)
+    wait("Account %d is active" % n, timeout=40)
 
 
 def accounts():
-    press("Accounts")
+    press("Accounts (*")
     tap("Add account")
     type_under("Account number (0 to 99)", "1")
     tap("Add")
@@ -591,7 +585,7 @@ def accounts():
     check("account 1 refuses account 0's coins", not on and REFUSED in seen)
     tap("Cancel")
     back_to("Sign a transaction")
-    press("Accounts")
+    press("Accounts (*")
     use_account(0)
     check("and back on account 0", "m/84'/1'/0'" in texts(back_to("Sign a transaction")))
 

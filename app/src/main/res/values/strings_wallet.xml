@@ -12,6 +12,8 @@
     <string name="wallet_addresses">Addresses</string>
     <string name="wallet_export">Export to Sparrow</string>
     <string name="wallet_accounts">Accounts</string>
+    <string name="wallet_accounts_count">Accounts (%1$d)</string>
+    <string name="wallet_account_active">Account %1$d is active</string>
     <string name="wallet_rename">Rename wallet</string>
     <string name="wallet_name">Name</string>
     <string name="wallet_rename_save">Save</string>
@@ -35,7 +37,7 @@
     <string name="accounts_hint">All accounts come from the same seed.</string>
     <string name="accounts_account">Account %1$d</string>
     <string name="accounts_account_testnet">Testnet · Account %1$d</string>
-    <string name="accounts_in_use">In use</string>
+    <string name="accounts_in_use">Active</string>
     <string name="accounts_add">Add account</string>
     <string name="accounts_add_action">Add</string>
     <string name="accounts_number">Account number (0 to 99)</string>

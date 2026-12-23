@@ -37,7 +37,7 @@ class WalletDetailsScreen(
     private lateinit var type: TextView
     private lateinit var path: TextView
     private lateinit var fingerprint: TextView
-    private lateinit var account: TextView
+    private lateinit var accounts: View
 
     override fun createView(context: Context): View {
         bar = topBar(context, "", onBack)
@@ -50,8 +50,7 @@ class WalletDetailsScreen(
         val rows = Card(context)
         rows.addRow(context.getString(R.string.wallet_addresses)) { onOpen(WalletRow.ADDRESSES) }
         rows.addRow(context.getString(R.string.wallet_export)) { onOpen(WalletRow.EXPORT) }
-        account = rows.addRow(context.getString(R.string.wallet_accounts), value = "") { onOpen(WalletRow.ACCOUNTS) }
-            .findViewById(R.id.row_value)
+        accounts = rows.addRow("", value = "") { onOpen(WalletRow.ACCOUNTS) }
         rows.addRow(context.getString(R.string.backup_check_title)) { onOpen(WalletRow.BACKUP_CHECK) }
         rows.addRow(context.getString(R.string.wallet_rename)) { rename(context) }
 
@@ -74,7 +73,10 @@ class WalletDetailsScreen(
         bar.label = accountInUse(context, wallet)
         type.setText(if (onTestnet) R.string.wallet_type_testnet else R.string.wallet_type_mainnet)
         path.text = wallet.getActiveDerivationPath().orEmpty()
-        account.text = context.getString(R.string.accounts_account, wallet.getActiveAccountNumber())
+        val count = wallet.wallets.value.find { it.id == wallet.getActiveWalletId() }?.accounts.orEmpty().size
+        accounts.findViewById<TextView>(R.id.row_title).text = context.getString(R.string.wallet_accounts_count, count)
+        accounts.findViewById<TextView>(R.id.row_value).text =
+            context.getString(R.string.wallet_account_active, wallet.getActiveAccountNumber())
 
         // A wallet whose seed gives another fingerprint than the stored one never loads
         fingerprint.text = wallet.getMasterFingerprint()?.uppercase()
