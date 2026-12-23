@@ -1,7 +1,7 @@
 # Dependencies
 
 What Permafrost is made of, where each part comes from, and how to check it. The counts are for
-`v1.0.0-rc3`; lines are lines of source, comments and blank lines included.
+`v1.0.0-rc4`; lines are lines of source, comments and blank lines included.
 
 ## In the app: one library
 

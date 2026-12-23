@@ -26,7 +26,7 @@ secure element and screen lock.
 Every part of a wallet is something you have to trust or check, so Permafrost has few.
 [Dependencies](docs/DEPENDENCIES.md#check-it-yourself) has the commands that repeat the counts.
 
-| | At `v1.0.0-rc3` |
+| | At `v1.0.0-rc4` |
 |---|---|
 | **Libraries in the app** | One, Kotlin's standard library. No AndroidX, Compose or Google Play services; no analytics, ads or crash reporting. |
 | **Permissions** | Three: the camera, the screen-lock prompt, and hiding other apps' overlays. No network permission. |
