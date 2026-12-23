@@ -36,18 +36,18 @@ themselves are out of its reach. Inside the app, the layers are a convention.
 ## The parts
 
 App paths are under `app/src/main/java/io/github/yojen7/permafrost/`. Lines include comments and
-blank lines, at `v1.0.0-rc3`.
+blank lines, at `v1.0.0-rc4`.
 
 | Part | Where | Files | Lines | What it does |
 |---|---|---:|---:|---|
 | **Signing** | `signer/src/main/` | 19 | 1,878 | Reads a PSBT, runs every check, signs all inputs or none |
-| **Bitcoin code** | `signer/src/bitcoin-kmp/` | 30 | 4,116 | PSBTs, transactions, scripts, BIP-32 keys, the BIP-39 words |
+| **Bitcoin code** | `signer/src/bitcoin-kmp/` | 30 | 4,087 | PSBTs, transactions, scripts, BIP-32 keys, the BIP-39 words |
 | **Bridge to C** | `signer/src/secp256k1/java/`, `jni/` | 8 | 825 | The 13 native calls |
 | **libsecp256k1** | `signer/src/secp256k1/libsecp256k1/` | 59 | 33,131 | Bitcoin Core's signature library, unmodified |
-| Vault | `core/storage/`, `core/crypto/` | 18 | 1,987 | The encrypted file, passwords, the StrongBox key, decoy and duress |
-| Wallet | `domain/`, `data/` | 24 | 2,049 | The open wallet, its accounts, addresses and passphrase |
-| Screens | `app/`, `navigation/`, `feature/`, `core/ui/`, `core/util/` | 56 | 7,285 | Everything you see, and closing it when the app locks |
-| QR | `core/qr/` | 50 | 6,421 | The camera, animated codes, and ZXing's reader and writer (5,077) |
+| Vault | `core/storage/`, `core/crypto/` | 18 | 1,985 | The encrypted file, passwords, the StrongBox key, decoy and duress |
+| Wallet | `domain/`, `data/` | 24 | 1,973 | The open wallet, its accounts, addresses and passphrase |
+| Screens | `app/`, `navigation/`, `feature/`, `core/ui/`, `core/util/` | 56 | 7,228 | Everything you see, and closing it when the app locks |
+| QR | `core/qr/` | 50 | 6,414 | The camera, animated codes, and ZXing's reader and writer (5,077) |
 | Background work | `core/run/` | 6 | 1,067 | Runs slow work off the screen's thread, and cancels it |
 
 [DEPENDENCIES.md](DEPENDENCIES.md) says where the borrowed parts come from.

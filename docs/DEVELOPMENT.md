@@ -21,7 +21,7 @@ Never keep real funds on it.
 
 ## What the tests hold still
 
-There are 1,054, in `app/src/test/` and `signer/src/test/`. Some pin exact results, so a change that
+There are 1,050, in `app/src/test/` and `signer/src/test/`. Some pin exact results, so a change that
 wasn't meant shows up:
 
 - **Published vectors:** Bitcoin Core's, BIP-32's, BIP-39's, BIP-143's and BIP-174's.

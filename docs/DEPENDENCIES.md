@@ -26,9 +26,9 @@ and nobody can change it from outside.
 |---|---|---|---|---|
 | libsecp256k1 | [Bitcoin Core](https://github.com/bitcoin-core/secp256k1), commit `a0e2e23a` | Makes and verifies every signature | 59 C files, 33,131 lines, over half of them precomputed tables | No. A unit test compares each file with upstream's hash |
 | JNI wrapper | [secp256k1-kmp](https://github.com/ACINQ/secp256k1-kmp) 0.26.0 | Calls libsecp256k1 from Kotlin: 13 functions | 8 files, 825 lines | Cut down; wipes each secret it copies |
-| Bitcoin code | [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp) 0.34.1 | PSBTs, transactions, scripts, keys, the BIP-39 words | 30 files, 4,116 lines | Cut down; stricter parsing; wipes keys |
+| Bitcoin code | [bitcoin-kmp](https://github.com/ACINQ/bitcoin-kmp) 0.34.1 | PSBTs, transactions, scripts, keys, the BIP-39 words | 30 files, 4,087 lines | Cut down; stricter parsing; wipes keys |
 | QR codes | [ZXing](https://github.com/zxing/zxing) 3.5.4 | Reads and draws QR codes | 37 files, 5,077 lines | Cut down |
-| Animated QR codes | [bcur-kotlin](https://github.com/gorunjinian/bcur-kotlin) 1.1.0 | The UR format Sparrow uses | 8 files, 689 lines | Rewritten, stricter |
+| Animated QR codes | [bcur-kotlin](https://github.com/gorunjinian/bcur-kotlin) 1.1.0 | The UR format Sparrow uses | 8 files, 682 lines | Rewritten, stricter |
 
 [NOTICE](../NOTICE) has each one's licence and exact commit. The two `ABSORBED.md` files, in
 `signer/src/bitcoin-kmp/` and `signer/src/secp256k1/`, say what was taken and changed.
@@ -73,7 +73,7 @@ None of this goes into the app, but it makes the app, so you trust it:
 # The permissions, from the APK itself (aapt2 is in the SDK's build-tools)
 aapt2 dump permissions app/build/outputs/apk/release/Permafrost-*-release.apk
 
-# All the source that goes into the app but libsecp256k1: 25,628 lines
+# All the source that goes into the app but libsecp256k1: 25,457 lines
 git ls-files app/src/main/java signer/src/main signer/src/bitcoin-kmp/commonMain \
   signer/src/secp256k1/java signer/src/secp256k1/jni | xargs cat | wc -l
 

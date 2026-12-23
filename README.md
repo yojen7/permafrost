@@ -33,10 +33,10 @@ Every part of a wallet is something you have to trust or check, so Permafrost ha
 | **Running parts** | One activity. No background service, broadcast receiver or content provider. |
 | **Signing** | The checks and the signer are 1,878 lines, in a module of their own that calls no Android API. |
 | **Signatures** | Made by Bitcoin Core's libsecp256k1, unmodified. A test compares every file of it with the original. |
-| **All the source** | 25,628 lines besides libsecp256k1, the QR reader and the Bitcoin code included. |
+| **All the source** | 25,457 lines besides libsecp256k1, the QR reader and the Bitcoin code included. |
 | **The APK** | 1.9 MB. |
 | **Downloads** | The build fetches 362 files, and each is pinned by its SHA-256. One wrong byte stops it. |
-| **Tests** | 1,054 unit tests. On an emulator, against a private Bitcoin Core 32.1 network, the app signed 9 transactions exactly as Core signs them, byte for byte, and refused the 8 it should. |
+| **Tests** | 1,050 unit tests. On an emulator, against a private Bitcoin Core 32.1 network, the app signed 9 transactions exactly as Core signs them, byte for byte, and refused the 8 it should. |
 
 **Eight AI models reviewed it:**
 - Gemini 4 Neon, Kimi K3.1 Pro, GPT-6.3 Astra, Grok 4.7, DeepSeek V4.1 Flash (uncensored), Claude
