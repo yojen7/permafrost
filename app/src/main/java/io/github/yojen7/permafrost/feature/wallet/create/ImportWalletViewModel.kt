@@ -37,8 +37,8 @@ import java.util.Locale
  *
  * @param fingerprintOf the master fingerprint of an entropy and a passphrase, or null; reads both
  * @param create creates the wallet (the entropy, the account-0 path of the network, the
- *   passphrase, the account number), and on success reloads the wallet list; reads the arrays,
- *   which are zeroed here once it returns
+ *   passphrase, the account number) and adds it to the wallet list; reads the arrays, which are
+ *   zeroed here once it returns
  * @param scope where the fingerprint and the import run, on the main thread; made on first use
  */
 class ImportWalletViewModel internal constructor(
@@ -53,7 +53,6 @@ class ImportWalletViewModel internal constructor(
         fingerprintOf = { entropy, passphrase -> wallet.value.fingerprint(entropy, passphrase) },
         create = { entropy, path, passphrase, account ->
             wallet.value.createWallet(WalletCreationManager.IMPORTED_WALLET_NAME, entropy, path, passphrase, account)
-                .also { if (it is WalletCreationResult.Success) wallet.value.loadWalletList() }
         },
         scope = lazy { Scope(Dispatch.mainImmediate) },
     )
@@ -61,7 +60,7 @@ class ImportWalletViewModel internal constructor(
     private val lazyScope = scope
     private val scope by scope
 
-    /** The wallet was imported and the wallet list reloaded. Not called after [close]. */
+    /** The wallet was imported, and is in the wallet list. Not called after [close]. */
     var onImported: () -> Unit = {}
 
     /** Back on the first step: the wizard is left. */
