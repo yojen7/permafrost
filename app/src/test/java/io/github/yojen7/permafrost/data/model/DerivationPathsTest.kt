@@ -20,7 +20,6 @@ class DerivationPathsTest {
             assertEquals(if (testnet) "m/84'/1'/7'" else "m/84'/0'/7'", path)
             assertEquals(7, DerivationPaths.getAccountNumber(path))
             assertEquals(testnet, DerivationPaths.isTestnet(path))
-            DerivationPaths.requireNativeSegwit(path)
         }
     }
 
@@ -50,7 +49,6 @@ class DerivationPathsTest {
         for (path in refused) {
             assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.getAccountNumber(path) }
             assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.isTestnet(path) }
-            assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.requireNativeSegwit(path) }
             assertThrows(path, IllegalArgumentException::class.java) { DerivationPaths.withAccountNumber(path, 0) }
         }
         assertThrows(IllegalArgumentException::class.java) { DerivationPaths.nativeSegwit(account = -1) }

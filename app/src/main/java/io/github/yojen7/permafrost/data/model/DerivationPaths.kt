@@ -37,10 +37,5 @@ object DerivationPaths {
     /** The account-0 path on [testnet] or mainnet, for the import wizard's testnet toggle. */
     fun forNetwork(testnet: Boolean): String = nativeSegwit(0, testnet)
 
-    /** Throws for any path but a BIP-84 account's: no other account is read as native segwit. */
-    fun requireNativeSegwit(path: String) {
-        parse(path)
-    }
-
     private val ACCOUNT_PATH = Regex("""m/$PURPOSE'/([01])'/(\d{1,10})'""")
 }

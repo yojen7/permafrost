@@ -219,7 +219,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
     fun generateAddresses(count: Int, offset: Int, isChange: Boolean): List<BitcoinAddress>? {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
-        DerivationPaths.requireNativeSegwit(state.derivationPath)
         val isTestnet = DerivationPaths.isTestnet(state.derivationPath)
         return (0 until count).mapNotNull { i ->
             bitcoinService.generateAddress(accountPublicKey, offset + i, isChange, isTestnet)
@@ -234,7 +233,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         return runCatching {
-            DerivationPaths.requireNativeSegwit(state.derivationPath)
             Descriptors.wpkh(
                 state.fingerprint.toLong(16), state.derivationPath, accountPublicKey,
                 DerivationPaths.isTestnet(state.derivationPath)
