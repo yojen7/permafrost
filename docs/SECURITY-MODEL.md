@@ -120,7 +120,9 @@ session, the decoy and duress passwords and the screens sit outside it.
 
 - **Leaving the app locks it:** anything that pauses it, such as Home, the app switcher, the screen
   turning off or a permission dialog. The screen-lock prompt doesn't pause it. The session ends, the
-  keys are wiped, and every screen that needed the session closes. The Lock button locks too.
+  keys are wiped, and every screen that needed the session closes. The Lock button locks too, and so
+  does going back to the home screen from an open wallet: its keys can't be used again without a new
+  unlock.
 - **Keep screen on:** while unlocked, the screen stays on until 1 to 60 minutes pass without a touch
   (10 by default), so a signing isn't cut off.
 - **No screenshots:** `FLAG_SECURE` on the window and every dialog, so no screenshot, screen

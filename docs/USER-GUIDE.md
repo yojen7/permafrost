@@ -75,8 +75,9 @@ isn't on your paper, you typed another of your passwords. Don't receive to that 
 it, and don't judge your paper by its **Check paper backup**. Before the first import the
 main and decoy vaults look the same: import right after setup, or be sure you typed the app password.
 
-To unlock, type the app password, then confirm the screen lock. The tenth wrong password since the
-last unlock with the app password or the duress password erases everything.
+To unlock, type the app password, then confirm the screen lock. Leaving the app locks it, and so does
+going back to the home screen from an open wallet. The tenth wrong password since the last unlock
+with the app password or the duress password erases everything.
 
 **Settings**, **Security**, **Change password** changes the password of the vault that is open, a
 decoy's included. Keep all three different: a decoy changed to the app password hides the main
@@ -141,7 +142,8 @@ type it each time you open the wallet.
 
 A wallet can hold several accounts, numbered 0 to 99, all from the same seed (**Accounts** on the
 wallet's screen). Export and signing use only the account in use: to spend another account's
-coins, switch to it.
+coins, switch to it. [ACCOUNTS.md](ACCOUNTS.md) has more: what an account is, choosing the coins to
+send, moving coins between accounts, and restoring them.
 
 **Addresses** shows each account's receive and change addresses, 20 at a time, up to #1,999.
 Permafrost doesn't track which addresses have been used: use a new one for each payment. Before you

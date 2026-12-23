@@ -1,0 +1,84 @@
+# Accounts and coin control
+
+One seed can hold many separate accounts, numbered 0 to 99 in Permafrost. Each has its own addresses
+and its own coins. Most people need only account 0.
+
+## What an account is
+
+An account is a number in a path. Every address of a wallet has one:
+
+| `m` | `/ 84'` | `/ 0'` | `/ 1'` | `/ 0` | `/ 5` |
+|---|---|---|---|---|---|
+| the seed | native SegWit | Bitcoin (`1'` on testnet) | **the account** | receive (`1` is change) | the address number |
+
+The same words, passphrase, network and account number always give the same addresses, on any phone
+and in any wallet that supports BIP-84. Nothing about an account is stored on the chain or in the
+seed.
+
+Accounts keep coins apart, not safer: whoever has the words and the passphrase has every account.
+
+**Coins that must never mix with others** get an account of their own, and nothing else is ever sent
+to it. Sparrow sends the change back to the same account, and the review on the phone marks it
+CHANGE. The fee comes out of the same coins. One transaction can't spend coins of two accounts:
+Permafrost refuses it.
+
+## Add, switch and remove
+
+Open the wallet and choose **Accounts**.
+
+- **Add account** asks for a number. Use the next free one, and write it on your paper backup.
+- **Tap an account** to put it in use. Addresses, Export to Sparrow and signing all work on the
+  account in use, and only on that one.
+- **Remove** takes the number off the list. It deletes no key and moves no coins: add the same
+  number again, and the account is back with everything on it. The account in use can't be removed.
+
+Permafrost shows no balances: it has no network, so it can't know what an account holds. Look in
+Sparrow before you remove one.
+
+## One Sparrow wallet for each account
+
+1. On the phone, put the account in use and choose **Export to Sparrow**.
+2. In Sparrow, make a new wallet from it ([section 8](USER-GUIDE.md#8-pair-with-sparrow) of the
+   guide). Give it a name that says which account it is, such as "Savings, account 1".
+3. Compare receive address #0 on both.
+
+Each export shows Sparrow that one account's addresses, not the others'.
+
+## Send chosen coins (coin control)
+
+You choose the coins in Sparrow; the phone shows you what was chosen.
+
+1. In Sparrow, open the wallet of the account that holds the coins, and its **UTXOs** tab.
+2. Select the coins and click **Send Selected**. Fill in the address, the amount and the fee, and
+   create the transaction.
+3. On the phone, put the same account in use, and scan.
+4. In the review, read the addresses and amounts under **Outputs** as always, then check that
+   **Inputs** lists the coins you chose and no others.
+
+To leave no change, send the whole of the selected coins (**Max**).
+
+## Move coins from one account to another
+
+1. In Sparrow, take a receive address from the wallet of the account that is to get the coins.
+2. On the phone, put that account in use, and find the address under **Addresses**. Compare every
+   character.
+3. Put the account that holds the coins in use again.
+4. Send as above, to that address.
+
+The review calls it PAYMENT, not RECEIVE: Permafrost recognises only the addresses of the account in
+use. That is why step 2 comes first.
+
+Moving coins between accounts shows on the chain that they belong together.
+
+## Restore
+
+The words bring back every account, but not the list of numbers. Permafrost can't look for coins, so
+it can't tell which accounts you used.
+
+1. Import the seed with the same network and passphrase. The wallet starts with one account: 0,
+   unless you choose another number under **More options**.
+2. Add every other account you used, by its number.
+3. Compare one address of each with your paper or with Sparrow.
+
+A forgotten number loses nothing: add 1, 2, 3 and so on, export each to Sparrow, and see whether it
+has a history. Accounts above 99 need another wallet.
