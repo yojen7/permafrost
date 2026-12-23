@@ -201,8 +201,9 @@ outputs when the reason concerns particular ones. **Sign** stays off. No signed 
 released. The usual reasons:
 - **Several inputs without their previous transactions:** the fee can't be checked. Pair through
   the Jade pane (section 8) and export the PSBT again.
-- **A coin that isn't this wallet's,** or one of another account of this seed: switch to that
-  account and export the PSBT again.
+- **A coin of another account of this seed:** "This coin belongs to account 1." Switch to that account
+  and scan the same code again.
+- **A coin that isn't this wallet's.**
 - **An output that isn't one of the five standard address types,** such as `OP_RETURN` or a bare
   script.
 - **An output the PSBT marks as yours at address #2,000 or higher.** One there that the PSBT

@@ -30,7 +30,8 @@ review and the signer can't disagree. They are in `signer/src/main/java/io/githu
      fields. Final scripts are refused: on an emptied input they make it a finalized one, and beside
      a signing field the PSBT can't be read;
    - its key derivation names exactly one key of this seed, on the receive or change branch of the
-     account in use, and the coin pays that key;
+     account in use, and the coin pays that key. When every coin names an address of one other
+     account, the refusal says which to switch to, and judges no output: that account's review does;
    - `SIGHASH_ALL` only;
    - any existing partial signature is for that input's own key.
 6. Each output:

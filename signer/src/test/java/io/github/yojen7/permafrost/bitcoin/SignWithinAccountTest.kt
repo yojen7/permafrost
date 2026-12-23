@@ -184,6 +184,26 @@ class SignWithinAccountTest {
     }
 
     @Test
+    fun coinsOfOneOtherAccountSayWhichToSwitchTo() {
+        val one = p2wpkhSpend("m/84'/0'/1'/0/0")
+        fun message(vararg spends: Pair<Transaction, Input>) = refusal("", sign(psbt(*spends))).let { it.message to it.otherAccount }
+
+        assertEquals("This coin belongs to account 1. Switch to account 1, then scan again." to 1L, message(one))
+        assertEquals(
+            "These coins belong to account 1. Switch to account 1, then scan again." to 1L,
+            message(one, p2wpkhSpend("m/84'/0'/1'/1/7", salt = 2)),
+        )
+        // Not when switching would not settle it: two accounts, a coin of this one, someone else's coin,
+        // and keys that are no account's address
+        for (other in listOf(p2wpkhSpend("m/84'/0'/2'/0/0", salt = 2), p2wpkhSpend("m/84'/0'/0'/0/0", salt = 2), foreignSpend(salt = 2))) {
+            assertEquals(null, message(one, other).second)
+        }
+        for (path in listOf("m/84'/0'/1'/2/0", "m/84'/0'/1'/0/0'", "m/84'/0'/1/0/0", "m/44'/0'/1'/0/0", "m/84'/0'/0'/2/0")) {
+            assertEquals(path, null, message(p2wpkhSpend(path)).second)
+        }
+    }
+
+    @Test
     fun anotherAddressTypesKeyIsRefused() {
         // A BIP-44 key, here in a P2WPKH coin: not on the wallet's branches
         assertRefused("BIP-44 key", sign(psbt(p2wpkhSpend("m/44'/0'/0'/0/0"))), "m/44'/0'/0'/0/0")
@@ -310,11 +330,11 @@ class SignWithinAccountTest {
     }
 
     @Test
-    fun manyInputsOfAnotherAccountAreDescribedInOneParagraph() {
+    fun manyInputsOfOtherAccountsAreDescribedInOneParagraph() {
         val result = sign(psbt(
             p2wpkhSpend("m/84'/0'/1'/0/0", salt = 1),
             p2wpkhSpend("m/84'/0'/1'/0/1", salt = 2),
-            p2wpkhSpend("m/84'/0'/1'/1/5", salt = 3),
+            p2wpkhSpend("m/84'/0'/2'/1/5", salt = 3),
         ))
         assertEquals(3, refusals(result).size)
         val text = refusal("three inputs", result).message

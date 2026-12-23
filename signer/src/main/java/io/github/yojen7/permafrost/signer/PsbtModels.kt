@@ -2,7 +2,10 @@ package io.github.yojen7.permafrost.signer
 
 import io.github.yojen7.permafrost.btc.Block
 import io.github.yojen7.permafrost.btc.BlockHash
+import io.github.yojen7.permafrost.btc.DeterministicWallet
+import io.github.yojen7.permafrost.btc.KeyPath
 import io.github.yojen7.permafrost.btc.Satoshi
+import io.github.yojen7.permafrost.signer.internal.addressPath
 import java.util.Locale
 
 data class PsbtDetails(
@@ -61,16 +64,26 @@ sealed interface PsbtOutputOwnership {
 /**
  * Why Permafrost won't sign a PSBT; nothing of it is signed. [inputs] and [outputs] name the ones that
  * stop it, and are empty for a reason of the whole transaction (silent payments, the other network,
- * a transaction that can never be valid).
+ * a transaction that can never be valid). [otherAccount] is the account to switch to when that is all
+ * that is wrong so far: every coin is that one's.
  */
 data class SigningRefusal(
     val message: String,
     val inputs: List<InputSigningRefusal> = emptyList(),
     val outputs: List<OutputSigningRefusal> = emptyList(),
+    val otherAccount: Long? = null,
 ) {
     companion object {
         fun of(inputs: List<InputSigningRefusal>): SigningRefusal =
             SigningRefusal(InputSigningRefusal.describe(inputs), inputs)
+
+        /** [of] the coins not this account's, of a transaction's [inputCount]; all of one other account's say which. */
+        internal fun ofCoins(inputs: List<InputSigningRefusal>, inputCount: Int): SigningRefusal {
+            val account = inputs.map { (it as? InputSigningRefusal.OutsideWallet)?.otherAccount }.toSet().singleOrNull()
+            if (account == null || inputs.size != inputCount) return of(inputs)
+            val coins = if (inputCount == 1) "This coin belongs" else "These coins belong"
+            return SigningRefusal("$coins to account $account. Switch to account $account, then scan again.", inputs, otherAccount = account)
+        }
 
         fun ofOutputs(outputs: List<OutputSigningRefusal>): SigningRefusal =
             SigningRefusal(OutputSigningRefusal.describe(outputs), outputs = outputs)
@@ -337,6 +350,15 @@ sealed class InputSigningRefusal {
         val accountPath: String,
     ) : InputSigningRefusal() {
         private val key: String get() = if (keyPath == "m") "the master key (m)" else "the key at $keyPath"
+
+        /** The number of the account whose receive or change address the key is, if it is this wallet's kind. */
+        internal val otherAccount: Long?
+            get() {
+                val path = KeyPath(keyPath).path
+                val account = path.getOrNull(2)?.takeIf(DeterministicWallet::isHardened) ?: return null
+                val accounts = KeyPath(accountPath).path.dropLast(1)
+                return addressPath(path, accounts + account)?.let { account - DeterministicWallet.hardenedKeyIndex }
+            }
 
         override val detail: String
             get() = "This input needs $key. That key comes from this wallet's seed, but it is outside the " +

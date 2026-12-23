@@ -53,7 +53,9 @@ object Signer {
             judged == null -> SigningRefusal(WALLET_CHECK_FAILED)
             else -> null
         }
-        return Review.Readable(details, judged ?: details.outputs.map { PsbtOutputOwnership.External }, refusal)
+        // Another account's payment is judged there: here its own change would read as someone else's trick
+        val outputs = judged.takeIf { refusal?.otherAccount == null } ?: details.outputs.map { PsbtOutputOwnership.External }
+        return Review.Readable(details, outputs, refusal)
     }
 
     /**

@@ -107,7 +107,7 @@ internal object SigningGate {
 
         val keys = psbt.inputs.mapIndexed { index, input -> inputKey(index, input, master, fingerprint, scope, onKey) }
         val refused = keys.mapNotNull { it.left }
-        if (refused.isNotEmpty()) return Either.Left(SigningRefusal.of(refused))
+        if (refused.isNotEmpty()) return Either.Left(SigningRefusal.ofCoins(refused, psbt.inputs.size))
         return Either.Right(keys.map { checkNotNull(it.right) } to scope.account(master, fingerprint))
     }
 
