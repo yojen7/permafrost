@@ -9,8 +9,8 @@ import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
+import io.github.yojen7.permafrost.core.ui.views.ConfirmDialog
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
-import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
@@ -141,7 +141,7 @@ class KeyLostScreen(
     private val dialogs: DialogRegistry,
     private val onStartOver: () -> Unit,
 ) : Screen(Route.KEY_LOST) {
-    private var confirm: SecureDialog? = null
+    private var confirm: ConfirmDialog? = null
 
     override fun createView(context: Context): View = messagePage(
         context,
@@ -154,18 +154,16 @@ class KeyLostScreen(
         startOver.visibility = View.VISIBLE
         startOver.setOnClickListener {
             if (confirm?.isShowing == true) return@setOnClickListener
-            confirm = SecureDialog(context, dialogs).apply {
-                setTitle(R.string.start_over_title)
-                setMessage(context.getString(R.string.start_over_text))
-                setNegative()
-                setPositive(context.getString(R.string.erase), danger = true) {
-                    dismiss()
-                    // Once: the move to setup follows
-                    startOver.isEnabled = false
-                    onStartOver()
-                }
-                show()
-            }
+            confirm = ConfirmDialog(
+                context, dialogs,
+                title = context.getString(R.string.start_over_title),
+                message = context.getString(R.string.start_over_text),
+                action = context.getString(R.string.erase),
+            ) {
+                // Once: the move to setup follows
+                startOver.isEnabled = false
+                onStartOver()
+            }.also { it.show() }
         }
     }
 
