@@ -19,10 +19,10 @@ class SecureSeedCacheLateStoreTest {
     @Test
     fun `replacement and clear zero the cache's own seed, not the caller's copies`() {
         for (id in listOf("first", "second")) {
-            cache.store("first", byteArrayOf(1))
+            cache.store("first", byteArrayOf(1), cache.clearCount())
             val first = owned()!!
             val out = cache.copy("first")
-            assertTrue(cache.store(id, byteArrayOf(2)))
+            assertTrue(cache.store(id, byteArrayOf(2), cache.clearCount()))
             assertArrayEquals(byteArrayOf(0), first)
             assertArrayEquals(byteArrayOf(1), out)
             if (id != "first") {

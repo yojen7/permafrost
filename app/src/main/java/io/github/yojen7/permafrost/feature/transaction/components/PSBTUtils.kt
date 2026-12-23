@@ -209,7 +209,7 @@ private const val LOCK_TIME_THRESHOLD = 500_000_000L
  * A transaction's lock time as the review shows it, in English (US) and UTC whatever the phone's
  * settings. Null for 0, which locks nothing. Every final sequence makes a nonzero value inactive.
  */
-internal fun lockTimeText(lockTime: Long, sequences: List<Long> = listOf(0)): String? {
+internal fun lockTimeText(lockTime: Long, sequences: List<Long>): String? {
     val text = when {
         lockTime == 0L -> return null
         lockTime < LOCK_TIME_THRESHOLD -> String.format(Locale.US, "Block %,d", lockTime)

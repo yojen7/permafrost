@@ -56,7 +56,7 @@ class LateWalletLoadTest {
         val states = ConcurrentHashMap<String, WalletState>()
         val repo = WalletRepository(sessions, bitcoin, PassphraseManager(sessions, bitcoin), states, WalletListStore())
         session.lockAfterRead = true
-        assertNull(runBlocking { repo.loadWalletFull(stored.metadata.id) })
+        assertNull(runBlocking { repo.loadWalletFull(stored.metadata.id, null) })
         assertNull(sessions.current())
         assertTrue("no state kept for the wallet", states.isEmpty())
     }
@@ -99,13 +99,13 @@ class LateWalletLoadTest {
     fun `address generation sees no keys if a lock wipes a still-listed wallet`() {
         val (sessions, wallet, _) = opened()
         assertTrue(runBlocking { wallet.openWallet(stored.metadata.id) })
-        assertTrue(wallet.generateAddresses(1)!!.isNotEmpty())
+        assertTrue(wallet.generateAddresses(1, offset = 0, isChange = false)!!.isNotEmpty())
         // unload wipes each state before clearing the map.
         val state = wallet.getActiveWalletState()!!
         state.wipe()
         assertNull(state.key().withMaster { it })
         assertNull(state.getAccountPublicKey())
-        assertNull(wallet.generateAddresses(1))
+        assertNull(wallet.generateAddresses(1, offset = 0, isChange = false))
         sessions.close()
     }
 
@@ -142,11 +142,11 @@ class LateWalletLoadTest {
         val list = WalletListStore()
         val repo = WalletRepository(sessions, bitcoin, PassphraseManager(sessions, bitcoin), states, list)
 
-        val first = runBlocking { repo.loadWalletFull(stored.metadata.id) }!!
+        val first = runBlocking { repo.loadWalletFull(stored.metadata.id, null) }!!
         val firstKey = first.key().withMaster { it }!!
 
         // A second load for the same id replaces the entry and must wipe the displaced state's key
-        assertNotNull(runBlocking { repo.loadWalletFull(stored.metadata.id) })
+        assertNotNull(runBlocking { repo.loadWalletFull(stored.metadata.id, null) })
         assertTrue(firstKey.secretkeybytes.toByteArray().all { it == 0.toByte() })
         assertTrue(firstKey.chaincode.toByteArray().all { it == 0.toByte() })
     }

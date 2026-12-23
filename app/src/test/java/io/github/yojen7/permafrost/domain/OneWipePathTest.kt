@@ -38,7 +38,7 @@ class OneWipePathTest {
         assertTrue(runBlocking { t.vault.setUp(MAIN, null, null, t.sessions.generation()) } is Vault.SetupResult.Done)
         wallet = Wallet(t.sessions)
         val created = runBlocking {
-            wallet.createWallet("Imported Wallet", entropy, DerivationPaths.forNetwork(testnet = true), CharArray(0))
+            wallet.createWallet("Imported Wallet", entropy, DerivationPaths.forNetwork(testnet = true), CharArray(0), 0)
         }
         assertTrue(created is WalletCreationResult.Success)
         val id = (created as WalletCreationResult.Success).metadata.id
@@ -62,7 +62,7 @@ class OneWipePathTest {
         assertNoOpenWallet()
         // The vault and its password stay, and it takes a wallet again
         assertTrue(t.sessions.current()!!.checkPassword(MAIN))
-        val again = runBlocking { wallet.createWallet("Imported Wallet", entropy, "m/84'/0'/0'", CharArray(0)) }
+        val again = runBlocking { wallet.createWallet("Imported Wallet", entropy, "m/84'/0'/0'", CharArray(0), 0) }
         assertTrue(again is WalletCreationResult.Success)
     }
 

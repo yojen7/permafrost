@@ -112,7 +112,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         entropy: ByteArray,
         derivationPath: String,
         passphrase: CharArray,
-        accountNumber: Int = 0
+        accountNumber: Int
     ): WalletCreationResult = creationManager.createWallet(
         name, entropy, derivationPath, passphrase, accountNumber
     )
@@ -216,11 +216,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         override val isOpen = false
     }
 
-    fun generateAddresses(
-        count: Int,
-        offset: Int = 0,
-        isChange: Boolean = false
-    ): List<BitcoinAddress>? {
+    fun generateAddresses(count: Int, offset: Int, isChange: Boolean): List<BitcoinAddress>? {
         val state = getActiveWalletState() ?: return null
         val accountPublicKey = state.getAccountPublicKey() ?: return null
         DerivationPaths.requireNativeSegwit(state.derivationPath)

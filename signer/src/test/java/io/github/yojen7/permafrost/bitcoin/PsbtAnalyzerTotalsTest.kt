@@ -45,7 +45,7 @@ class PsbtAnalyzerTotalsTest {
             null, null, emptySet(), emptySet(), emptySet(), emptySet(), null, emptyMap(), null, emptyList()
         )
         val psbtOutputs = outputs.map { Output.UnspecifiedOutput(emptyMap(), null, emptyMap(), emptyList()) }
-        val details = PsbtAnalyzer.getPsbtDetails(Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), psbtOutputs))
+        val details = PsbtAnalyzer.getPsbtDetails(Psbt(Global(0, tx, emptyList(), emptyList()), listOf(input), psbtOutputs), isTestnet = false)
         assertNotNull("the analyzer returned no details", details)
         return details!!
     }

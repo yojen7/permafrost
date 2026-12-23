@@ -16,7 +16,7 @@ object PSBTQREncoder {
      *
      * @param density Controls QR code density: LOW (easy scan), MEDIUM (balanced), HIGH (dense)
      */
-    fun generateSmartPSBTQR(psbt: ByteArray, density: QRDensity = QRDensity.MEDIUM): AnimatedQRResult? {
+    fun generateSmartPSBTQR(psbt: ByteArray, density: QRDensity): AnimatedQRResult? {
         return try {
             if (psbt.isEmpty()) return null
             val frameStrings = urFrames(psbt, density)

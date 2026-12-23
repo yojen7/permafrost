@@ -106,7 +106,7 @@ class AnimatedQRResultTest {
 
     @Test
     fun noBytesReturnNull() {
-        assertNull(PSBTQREncoder.generateSmartPSBTQR(ByteArray(0)))
+        assertNull(PSBTQREncoder.generateSmartPSBTQR(ByteArray(0), QRDensity.MEDIUM))
     }
 
     /**

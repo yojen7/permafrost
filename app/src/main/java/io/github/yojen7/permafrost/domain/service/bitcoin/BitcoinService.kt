@@ -70,7 +70,7 @@ class BitcoinService {
         accountPublicKey: DeterministicWallet.ExtendedPublicKey,
         index: Int,
         isChange: Boolean,
-        isTestnet: Boolean = false
+        isTestnet: Boolean
     ): BitcoinAddress? {
         return try {
             val chain = chainHash(isTestnet)

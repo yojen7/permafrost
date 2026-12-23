@@ -9,7 +9,7 @@ class SecureSeedCache {
     fun clearCount(): Long = synchronized(this) { clears }
 
     /** Never publish a derivation that crossed a lock. */
-    fun store(walletId: String, seed: ByteArray, since: Long = clearCount()): Boolean = synchronized(this) {
+    fun store(walletId: String, seed: ByteArray, since: Long): Boolean = synchronized(this) {
         if (clears != since) return false
         val copy = seed.copyOf()
         this.seed?.fill(0)

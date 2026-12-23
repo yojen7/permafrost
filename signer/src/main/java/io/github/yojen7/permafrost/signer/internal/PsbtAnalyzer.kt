@@ -22,7 +22,7 @@ internal object PsbtAnalyzer {
             "spends, so Permafrost can't check it. In Sparrow, spend only coins of the wallet you " +
             "exported from Permafrost, and export the PSBT again."
 
-    internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean = false): PsbtDetails? {
+    internal fun getPsbtDetails(psbt: Psbt, isTestnet: Boolean): PsbtDetails? {
         return try {
             val chain = chainHash(isTestnet)
             val tx = psbt.global.tx

@@ -224,15 +224,15 @@ class ReviewFeeNoteTest {
         for (locale in listOf(Locale.US, Locale.GERMANY, Locale.forLanguageTag("ar-EG"), Locale.forLanguageTag("hi-IN-u-nu-deva"))) {
             Locale.setDefault(locale)
             TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"))
-            assertNull("$locale", lockTimeText(0))
-            assertEquals("$locale", "Block 1", lockTimeText(1))
-            assertEquals("$locale", "Block 884,123", lockTimeText(884_123))
-            assertEquals("$locale", "Block 499,999,999", lockTimeText(499_999_999))
+            assertNull("$locale", lockTimeText(0, listOf(0)))
+            assertEquals("$locale", "Block 1", lockTimeText(1, listOf(0)))
+            assertEquals("$locale", "Block 884,123", lockTimeText(884_123, listOf(0)))
+            assertEquals("$locale", "Block 499,999,999", lockTimeText(499_999_999, listOf(0)))
             // From 500,000,000 on it is a time, shown in UTC
-            assertEquals("$locale", "1985-11-05 00:53:20 UTC", lockTimeText(500_000_000))
-            assertEquals("$locale", "2027-01-15 08:00:00 UTC", lockTimeText(1_800_000_000))
-            assertEquals("$locale", "2027-01-15 08:00:59 UTC", lockTimeText(1_800_000_059))
-            assertEquals("$locale", "2106-02-07 06:28:15 UTC", lockTimeText(0xffffffffL))
+            assertEquals("$locale", "1985-11-05 00:53:20 UTC", lockTimeText(500_000_000, listOf(0)))
+            assertEquals("$locale", "2027-01-15 08:00:00 UTC", lockTimeText(1_800_000_000, listOf(0)))
+            assertEquals("$locale", "2027-01-15 08:00:59 UTC", lockTimeText(1_800_000_059, listOf(0)))
+            assertEquals("$locale", "2106-02-07 06:28:15 UTC", lockTimeText(0xffffffffL, listOf(0)))
         }
         assertEquals("Block 100 (not in force)", lockTimeText(100, listOf(0xffffffffL, 0xffffffffL)))
         assertEquals("Block 100", lockTimeText(100, listOf(0xffffffffL, 0)))

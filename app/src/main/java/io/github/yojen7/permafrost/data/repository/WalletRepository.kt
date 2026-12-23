@@ -45,7 +45,7 @@ class WalletRepository(
      * wallet with a passphrase), the wallet derived from it, kept as a [WalletState]. The account is
      * the saved one, or [accountNumber] when given. Null when it can't be loaded, with nothing kept.
      */
-    suspend fun loadWalletFull(walletId: String, accountNumber: Int? = null): WalletState? =
+    suspend fun loadWalletFull(walletId: String, accountNumber: Int?): WalletState? =
         withContext(Dispatch.background) {
             try {
                 val session = sessions.current() ?: return@withContext null
