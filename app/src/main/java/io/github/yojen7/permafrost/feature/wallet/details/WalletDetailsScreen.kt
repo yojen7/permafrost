@@ -71,7 +71,7 @@ class WalletDetailsScreen(
         val context = bar.context
         val onTestnet = wallet.isActiveWalletTestnet()
         bar.title = wallet.getActiveWalletName()
-        bar.label = if (onTestnet) context.getString(R.string.testnet) else null
+        bar.label = accountInUse(context, wallet)
         type.setText(if (onTestnet) R.string.wallet_type_testnet else R.string.wallet_type_mainnet)
         path.text = wallet.getActiveDerivationPath().orEmpty()
         account.text = context.getString(R.string.accounts_account, wallet.getActiveAccountNumber())
