@@ -14,7 +14,7 @@ does.
 - Setup with three passwords, under the phone's secure element.
 - Import of 12 and 24 words, with and without a passphrase; a wrong passphrase refused.
 - Addresses, their QR codes and the export, against known values.
-- 11 payments signed, each compared byte for byte with the expected PSBT. Nine of those are exactly
+- 13 payments signed, each compared byte for byte with the expected PSBT. Eleven of those are exactly
   what Bitcoin Core signs for the same transaction, and its node accepted and mined them on a
   private network.
 - 9 payments that must be refused, with the reason shown, and one with a very high fee.
@@ -22,6 +22,8 @@ does.
   deleting a wallet.
 - A decoy with a wallet of its own beside the main one, then duress: neither password opens anything
   afterwards.
+- A restore after that: from the words and the passphrase alone, both accounts are back and sign as
+  before.
 
 It doesn't check Sparrow: pair with it and practise on testnet yourself ([user
 guide](../docs/USER-GUIDE.md#8-pair-with-sparrow)).
@@ -50,13 +52,13 @@ cd phone-test
 python phone_test.py --zxing core-3.5.4.jar
 ```
 
-It takes about 45 minutes. A window shows what to do, the codes for the phone, and what the webcam
+It takes about 50 minutes. A window shows what to do, the codes for the phone, and what the webcam
 sees:
 
 - **One beep:** your turn. Point the phone's back camera at the code, or show its screen to the
   webcam.
 - **Two rising beeps:** it was read.
-- **Three beeps:** confirm your screen lock on the phone (10 times in all). The script never asks
+- **Three beeps:** confirm your screen lock on the phone (11 times in all). The script never asks
   for it or sees it.
 
 `+` and `-` change the code's size. With the phone standing between the monitor and the webcam,

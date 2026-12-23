@@ -413,8 +413,8 @@ def review():
     raise TimeoutError("the review has no Sign and Cancel")
 
 
-def transaction(name):
-    c = CASES[name]
+def transaction(name, before=""):
+    c = dict(CASES[name], title=before + CASES[name]["title"])
     if any(r["ok"] and r["check"].startswith(c["title"] + ": ") for r in results):
         return                      # an earlier run got this far
     if c["expect"] == "refuse-scan":
@@ -456,7 +456,8 @@ def transaction(name):
 
 # ---------------------------------------------------------------- the steps, in order
 
-def setup():
+def set_up(others):
+    """Setup with the main password and those of [others]: (the switch's title, the password)."""
     start()
     tap("I have my paper seed*", timeout=60)
     say("If the phone asks for the camera, allow it while using the app")
@@ -464,15 +465,19 @@ def setup():
     view["say"] = ""
     type_under("Password", MAIN)
     type_under("Confirm password", MAIN)
-    for title, password in (("Decoy password", DECOY), ("Duress password", DURESS)):
+    for title, password in others:
         switch_on(title)
         type_under(title, password)
         type_under("Confirm " + title.lower(), password)
     press("Set up")
-    say("Confirm your screen lock on the phone, three times")
+    say("Confirm your screen lock on the phone, once for each password: %d" % (1 + len(others)))
     beep(1000, 1000, 1000)
     wait("No wallet yet", timeout=420)
     view["say"] = ""
+
+
+def setup():
+    set_up((("Decoy password", DECOY), ("Duress password", DURESS)))
     check("setup with three passwords", True)
 
 
@@ -482,9 +487,8 @@ def first_wallet():
 
 
 def codes():
+    check("receive address #0", A["receive0"] in shown_address())
     tap("Addresses")
-    s, _ = wait("#0")
-    check("receive address #0", A["receive0"] in "".join(texts(s)).replace("\n", ""))
     tap("#0")
     wait("Receive address #0")
     t = read_code(lambda t: A["receive0"] in t.lower())
@@ -574,13 +578,25 @@ def use_account(n):
     wait("Account %d is active" % n, timeout=40)
 
 
-def accounts():
+def add_account(n):
     press("Accounts (*")
     tap("Add account")
-    type_under("Account number (0 to 99)", "1")
+    type_under("Account number (0 to 99)", str(n))
     tap("Add")
-    wait("Account 1", timeout=30)
-    use_account(1)
+    wait("Account %d" % n, timeout=30)
+    use_account(n)
+
+
+def shown_address():
+    """Receive address #0, as the Addresses screen shows it."""
+    tap("Addresses")
+    s, _ = wait("#0")
+    back_to("Sign a transaction")
+    return "".join(texts(s)).replace("\n", "")
+
+
+def accounts():
+    add_account(1)
     check("the wallet is on account 1", "m/84'/1'/1'" in texts(back_to("Sign a transaction")))
     transaction("account-1")
     scan("version-1")
@@ -620,8 +636,20 @@ def duress():
     check("the decoy password opens nothing any more", unlock(DECOY)[1] == "Wrong password. Try again.")
 
 
+def restore():
+    """After the wipe: the app's storage cleared, and the main wallet back from its words and passphrase alone."""
+    sh("pm clear " + args.package)
+    set_up(())
+    import_wallet(B)
+    open_wallet(B)
+    check("restored: account 0's first address", B["receive0"] in shown_address())
+    transaction("version-1", "restored, account 0, ")
+    add_account(1)
+    transaction("account-1", "restored, account 1, ")
+
+
 STEPS = [setup, first_wallet, codes, first_payments, paper, rename, delete, passphrase_wallet, payments, accounts, passwords,
-         decoy_wallet, duress]
+         decoy_wallet, duress, restore]
 
 
 def go_to(step):
@@ -632,7 +660,7 @@ def go_to(step):
     if not screen():                            # opening the app again, even in front, ends its session
         start()
     lock()
-    if step in ("passwords", "duress"):
+    if step in ("passwords", "duress", "restore"):
         return
     s, _ = unlock(MAIN)
     if step in ("codes", "first_payments", "paper", "rename"):
