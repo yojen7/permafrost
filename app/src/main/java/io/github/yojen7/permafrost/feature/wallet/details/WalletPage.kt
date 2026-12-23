@@ -62,16 +62,22 @@ internal fun LinearLayout.add(view: View, above: Int = R.dimen.space_3, width: I
     })
 }
 
-/** Adds a fact to the card, [value] beside [label], or under it when the two don't fit on one line. */
-internal fun Card.addFact(label: CharSequence, value: CharSequence, appearance: Int = R.style.TextAppearance_Permafrost_BodyStrong) =
-    addView(LabelledValue(context).also {
-        val side = resources.getDimensionPixelSize(R.dimen.space_4)
-        val ends = resources.getDimensionPixelSize(R.dimen.space_3)
-        it.setPadding(side, ends, side, ends)
-        it.label.text = label
-        it.value.text = value
-        it.value.setTextAppearance(appearance)
-    })
+/**
+ * Adds a fact to the card, [value] beside [label], or under it when the two don't fit on one line.
+ * Returns the value's view.
+ */
+internal fun Card.addFact(label: CharSequence, value: CharSequence, appearance: Int = R.style.TextAppearance_Permafrost_BodyStrong): TextView {
+    val fact = LabelledValue(context)
+    val side = resources.getDimensionPixelSize(R.dimen.space_4)
+    val ends = resources.getDimensionPixelSize(R.dimen.space_3)
+    fact.setPadding(side, ends, side, ends)
+    fact.label.text = label
+    addView(fact)
+    return fact.value.apply {
+        text = value
+        setTextAppearance(appearance)
+    }
+}
 
 /** Adds a fact to the card, [value] under [label], where it has the whole width. Returns the value's view. */
 internal fun Card.addLongFact(label: CharSequence, value: CharSequence, appearance: Int = R.style.TextAppearance_Permafrost_Mono): TextView {

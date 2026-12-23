@@ -498,7 +498,7 @@ def codes():
     back_to("Change")
     tap("Change")
     time.sleep(1.5)
-    check("change address #0", A["change0"] in "".join(texts(screen())).replace("\n", ""))
+    check("change address #0", A["change0"] in re.sub(r"\s", "", "".join(texts(screen()))))
     back_to("Sign a transaction")
     tap("Export to Sparrow")
     s, _ = wait("wpkh(*")
@@ -595,7 +595,7 @@ def shown_address():
     tap("Addresses")
     s, _ = wait("#0")
     back_to("Sign a transaction")
-    return "".join(texts(s)).replace("\n", "")
+    return re.sub(r"\s", "", "".join(texts(s)))
 
 
 def accounts():

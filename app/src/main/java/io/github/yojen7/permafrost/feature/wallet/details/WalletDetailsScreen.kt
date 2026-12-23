@@ -45,9 +45,9 @@ class WalletDetailsScreen(
         bar = topBar(context, "") { onBack() }
 
         val facts = Card(context)
-        type = facts.addLongFact(context.getString(R.string.wallet_address_type), "", R.style.TextAppearance_Permafrost_Body)
-        path = facts.addLongFact(context.getString(R.string.wallet_path), "")
-        fingerprint = facts.addLongFact(context.getString(R.string.wallet_fingerprint), "", R.style.TextAppearance_Permafrost_MonoStrong)
+        type = facts.addFact(context.getString(R.string.wallet_address_type), "", R.style.TextAppearance_Permafrost_Body)
+        path = facts.addFact(context.getString(R.string.wallet_path), "", R.style.TextAppearance_Permafrost_Mono)
+        fingerprint = facts.addFact(context.getString(R.string.wallet_fingerprint), "", R.style.TextAppearance_Permafrost_MonoStrong)
 
         val rows = Card(context)
         rows.addRow(context.getString(R.string.wallet_addresses)) { onOpen(WalletRow.ADDRESSES) }

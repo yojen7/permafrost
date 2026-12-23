@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row of a review card: a label or an address and its amount, with a line under them for the
-     total in BTC. ReviewView adds the rest: a badge over them, and an outpoint and notes under them -->
+<!-- One row of a review card: a label and its amount, with a line under them for the total in BTC.
+     ReviewView adds the rest: a badge before the label, and an address, an outpoint and notes under them -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/Widget.Permafrost.Row"
     android:layout_width="match_parent"

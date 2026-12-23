@@ -10,7 +10,7 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
-import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
+import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
 import io.github.yojen7.permafrost.feature.wallet.create.SeedEntry
@@ -88,23 +88,21 @@ class PaperBackupScreen(
         }
         val check = page.findViewById<Button>(R.id.backup_check_button)
         val entry = SeedEntry(page, model.seed, dialogs, check)
-        val invalid = page.findViewById<TextView>(R.id.backup_check_invalid)
-        val result = page.findViewById<TextView>(R.id.backup_check_result)
+        val answer = page.findViewById<TextView>(R.id.backup_check_result)
         check.setOnClickListener { model.check() }
         model.attach {
             entry.show()
             check.isEnabled = model.valid
-            invalid.visibility = if (model.seed.isComplete && !model.valid) View.VISIBLE else View.GONE
-            when (model.result) {
-                PaperBackupResult.MATCH -> result.setText(R.string.backup_check_match)
-                PaperBackupResult.MISMATCH -> result.setText(R.string.backup_check_mismatch)
-                PaperBackupResult.UNAVAILABLE -> result.setText(R.string.backup_check_unavailable)
-                null -> result.text = ""
+            val match = model.result == PaperBackupResult.MATCH
+            answer.setBackgroundResource(if (match) R.drawable.bg_selected else R.drawable.bg_notice_danger)
+            answer.setTextColor(context.getColor(if (match) R.color.text_primary else R.color.danger))
+            val says = when (model.result) {
+                PaperBackupResult.MATCH -> R.string.backup_check_match
+                PaperBackupResult.MISMATCH -> R.string.backup_check_mismatch
+                PaperBackupResult.UNAVAILABLE -> R.string.backup_check_unavailable
+                null -> R.string.import_seed_invalid.takeIf { model.seed.isComplete && !model.valid }
             }
-            result.setTextColor(context.getColor(if (model.result == PaperBackupResult.MATCH) R.color.text_primary else R.color.danger))
-            result.visibility = if (model.result != null) View.VISIBLE else View.GONE
-            // The keyboard comes back with the result, and would cover it
-            if (model.result != null) result.scrollIntoSight()
+            answer.showError(says?.let(context::getString))
         }
         return page
     }

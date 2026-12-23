@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.feature.transaction
 
 import android.content.Context
 import android.util.AttributeSet
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -15,6 +14,7 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.LabelledValue
+import io.github.yojen7.permafrost.core.ui.views.showAddress
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
@@ -60,18 +60,18 @@ internal fun outputBadge(badge: ReviewSummary.Badge?, refused: Boolean): Pair<St
  *   the network fee, on a red panel when it can't be proven (unverified or unknown), or with a
  *   warning when it is over 10% of what is sent or over 1,000 sats/vB (Sign stays offered), and
  *   the total, in sats and under it in BTC;
- * - the outputs, each under what it is: CHANGE or RECEIVE and its address index ("CHANGE #57")
- *   when it pays this wallet, else PAYMENT; in red, NOT YOURS when the PSBT claims it for this
- *   wallet but it does not derive from its keys, and the index with a note when it pays this
- *   wallet at an address index no wallet scans (both refuse the PSBT: the signing gate). On a
- *   refusal each also has its number, from 0, as the reason has it;
- * - the inputs, each with its outpoint;
- * - the size, fee rate, structure, and the lock time when there is one;
+ * - the outputs: what each is and its amount, then its address. It is CHANGE or RECEIVE with its
+ *   address index ("CHANGE #57") when it pays this wallet, else PAYMENT; in red, NOT YOURS when the
+ *   PSBT claims it for this wallet but it does not derive from its keys, and the index with a note
+ *   when it pays this wallet at an address index no wallet scans (both refuse the PSBT: the signing
+ *   gate). On a refusal each also has its number, from 0, as the reason has it;
+ * - the inputs: the outpoint of each and its amount, then its address;
+ * - the size, the fee rate, and the lock time when there is one;
  * - Sign and Cancel.
  *
  * Blue marks what leaves the wallet, and red only what is wrong. Amounts are in sats. Addresses
- * are in monospace and wrap, so each shows whole; an outpoint shows the first and last 8 characters
- * of its transaction ID.
+ * are in monospace, each whole and in groups of four, and one that is paid is a size larger; an
+ * outpoint shows the first and last 8 characters of its transaction ID.
  *
  * @param review the review as first shown; [update] follows it while it is the same transaction
  */
@@ -165,12 +165,13 @@ class ReviewView(
         cards.card().apply {
             outputs.zip(summary.badges).forEachIndexed { index, (output, badge) ->
                 row(
-                    output.output.address,
-                    sats(output.output.value),
-                    labelStyle = R.style.TextAppearance_Permafrost_Mono,
-                    badge = outputBadge(badge, refused),
                     // The reasons name the outputs and the inputs by number
-                    number = string(R.string.review_output, index).takeIf { refused },
+                    if (refused) string(R.string.review_output, index) else "",
+                    sats(output.output.value),
+                    labelStyle = R.style.TextAppearance_Permafrost_Small,
+                    badge = outputBadge(badge, refused),
+                    address = output.output.address,
+                    addressStyle = if (badge == null) R.style.TextAppearance_Permafrost_MonoLarge else R.style.TextAppearance_Permafrost_Mono,
                     notes = listOfNotNull(
                         CLAIM_MISMATCH_NOTE.takeIf { output.claimMismatch },
                         untrackedIndexNote().takeIf { output.untrackedIndex },
@@ -182,22 +183,19 @@ class ReviewView(
         cards.heading(string(R.string.review_inputs, details.inputs.size))
         cards.card().apply {
             details.inputs.forEachIndexed { index, input ->
+                val outpoint = "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}"
+                val sequence = sequenceText(details.version, input.sequence)
                 row(
-                    input.address,
+                    if (refused) string(R.string.review_input, index) else outpoint,
                     // An input that declares no amount is refused; its amount is not 0, but unknown
                     input.value?.let(::sats) ?: unknown,
-                    labelStyle = R.style.TextAppearance_Permafrost_Mono,
-                    number = string(R.string.review_input, index).takeIf { refused },
-                    detail = listOfNotNull(
-                        "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}",
-                        sequenceText(details.version, input.sequence),
-                    ).joinToString("; "),
+                    labelStyle = if (refused) R.style.TextAppearance_Permafrost_Small else R.style.TextAppearance_Permafrost_Outpoint,
+                    address = input.address,
+                    detail = listOfNotNull(outpoint.takeIf { refused }, sequence).joinToString("; ").ifEmpty { null },
                 )
             }
         }
 
-        val inputs = details.inputs.size
-        val outputCount = details.outputs.size
         val virtualSize = details.virtualSize
         val fee = details.fee
         val feeRate = if (fee != null && virtualSize != null && virtualSize > 0) {
@@ -217,10 +215,6 @@ class ReviewView(
                 val red = !summary.feeVerified || summary.feeWarnings.any { it is FeeWarning.Rate }
                 detail(if (summary.feeVerified) R.string.review_fee_rate else R.string.review_fee_rate_unverified, feeRate, red)
             }
-            detail(
-                R.string.review_structure,
-                "$inputs input${if (inputs != 1) "s" else ""} → $outputCount output${if (outputCount != 1) "s" else ""}",
-            )
             if (details.version != 2L) detail(R.string.review_version, details.version.toString())
             lockTimeText(details.lockTime, details.inputs.map { it.sequence })?.let { detail(R.string.review_lock_time, it) }
         }
@@ -240,9 +234,9 @@ class ReviewView(
     }
 
     /**
-     * Adds a row: [badge], with its style, and [number] beside it; then [label] and [value], both
-     * in [color] when it has one, and [btc], the value in BTC. Under them come [detail] (an
-     * outpoint), the [notes] in red and [hint]. A [large] value is the figure of its card.
+     * Adds a row: [badge], with its style, [label] and [value], the last two in [color] when it has
+     * one, and [btc], the value in BTC. Under them come [address], [detail] (an outpoint), the
+     * [notes] in red and [hint]. A [large] value is the figure of its card.
      */
     private fun Card.row(
         label: String,
@@ -253,7 +247,8 @@ class ReviewView(
         large: Boolean = false,
         btc: String? = null,
         badge: Pair<String, Int>? = null,
-        number: String? = null,
+        address: String? = null,
+        addressStyle: Int = R.style.TextAppearance_Permafrost_Mono,
         detail: String? = null,
         notes: List<String> = emptyList(),
         hint: String? = null,
@@ -269,22 +264,17 @@ class ReviewView(
         show(line.value, value, valueStyle, color)
         if (large) line.setLarge()
         row.findViewById<TextView>(R.id.review_row_btc).showMessage(btc)
-        if (badge != null || number != null) {
-            val space = resources.getDimensionPixelSize(R.dimen.space_2)
-            val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            if (badge != null) {
-                val view = TextView(context, null, 0, badge.second).apply { text = badge.first }
-                head.addView(view, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = space })
-            }
-            if (number != null) head.addView(TextView(context).also { show(it, number, R.style.TextAppearance_Permafrost_Small, null) })
-            row.addView(head, 0, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = space })
-        }
-        fun line(text: String, style: Int, color: Int? = null) {
-            row.addView(TextView(context).also { show(it, text, style, color) }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                topMargin = resources.getDimensionPixelSize(R.dimen.space_1)
+        if (badge != null) {
+            line.start.addView(TextView(context, null, 0, badge.second).apply { text = badge.first }, 0, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginEnd = resources.getDimensionPixelSize(R.dimen.space_2)
             })
         }
-        if (detail != null) line(detail, R.style.TextAppearance_Permafrost_Mono, R.color.text_secondary)
+        fun line(text: String, style: Int, color: Int? = null, above: Int = R.dimen.space_1) = TextView(context).also {
+            show(it, text, style, color)
+            row.addView(it, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = resources.getDimensionPixelSize(above) })
+        }
+        if (address != null) line("", addressStyle, above = R.dimen.space_2).showAddress(address)
+        if (detail != null) line(detail, R.style.TextAppearance_Permafrost_Outpoint)
         notes.forEach { line(it, R.style.TextAppearance_Permafrost_Caption, R.color.danger) }
         if (hint != null) line(hint, R.style.TextAppearance_Permafrost_Small)
         addView(row)

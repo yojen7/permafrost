@@ -3,8 +3,11 @@ package io.github.yojen7.permafrost.core.ui.views
 import android.content.Context
 import android.graphics.Rect
 import android.text.Editable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.ScaleXSpan
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -18,6 +21,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import kotlin.math.ceil
 
 /*
  * The parts every screen is built from. The rest are styles, used on framework widgets:
@@ -29,7 +33,10 @@ import io.github.yojen7.permafrost.R
  * - text: android:textAppearance="@style/TextAppearance.Permafrost.Body" and its siblings.
  */
 
-/** The header of a screen: a back arrow when [onBack] is set, the title, a [label], and actions at the end. */
+/**
+ * The header of a screen: a back arrow when [onBack] is set, the title, a [label] beside it, or
+ * under it when both don't fit on one line, and actions at the end.
+ */
 class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     LinearLayout(context, attrs) {
 
@@ -37,8 +44,6 @@ class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = resources.getDimensionPixelSize(R.dimen.top_bar_height)
-        val side = resources.getDimensionPixelSize(R.dimen.space_2)
-        setPadding(side, 0, side, 0)
         LayoutInflater.from(context).inflate(R.layout.top_bar, this)
     }
 
@@ -219,6 +224,27 @@ internal fun EditText.afterTextChanged(changed: (Editable) -> Unit) = addTextCha
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
     override fun afterTextChanged(s: Editable) = changed(s)
 })
+
+/**
+ * Shows the [address] in groups of four, six to a row, or four where six don't fit. The view needs
+ * its text's appearance first, and a width that wraps its content.
+ */
+internal fun TextView.showAddress(address: String) {
+    // "Unknown", or a script's bytes: not an address
+    if (address.length < 26 || ' ' in address) {
+        text = address
+        return
+    }
+    text = SpannableStringBuilder().also { shown ->
+        address.chunked(4).forEachIndexed { i, group ->
+            // Joined in pairs, so that a row never holds five
+            if (i > 0) shown.append(if (i % 2 == 0) " " else "\u00A0", ScaleXSpan(0.6f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            shown.append(group)
+        }
+    }
+    // Six groups take 27 letters' width, and eight take 36
+    maxWidth = ceil(paint.measureText("0") * 30).toInt() + paddingLeft + paddingRight
+}
 
 internal fun TextView.showMessage(message: CharSequence?) {
     text = message

@@ -35,7 +35,6 @@
     <string name="review_size">Size</string>
     <string name="review_fee_rate">Fee rate</string>
     <string name="review_fee_rate_unverified">Fee rate (unverified)</string>
-    <string name="review_structure">Structure</string>
     <string name="review_version">Version</string>
     <string name="review_lock_time">Locktime</string>
     <string name="review_sign">Sign</string>

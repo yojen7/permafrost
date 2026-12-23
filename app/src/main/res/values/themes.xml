@@ -86,6 +86,13 @@
         <item name="android:textSize">@dimen/text_mono</item>
         <item name="android:fontFamily">monospace</item>
     </style>
+    <!-- An address to compare letter by letter: a payment's, or one on a page of its own -->
+    <style name="TextAppearance.Permafrost.MonoLarge" parent="TextAppearance.Permafrost.Mono">
+        <item name="android:textSize">@dimen/text_heading</item>
+    </style>
+    <style name="TextAppearance.Permafrost.Outpoint" parent="TextAppearance.Permafrost.Mono">
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
     <style name="TextAppearance.Permafrost.MonoStrong" parent="TextAppearance.Permafrost.Body">
         <item name="android:fontFamily">monospace</item>
         <item name="android:textFontWeight">500</item>

@@ -20,6 +20,7 @@ import io.github.yojen7.permafrost.core.run.Job
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
+import io.github.yojen7.permafrost.core.ui.views.showAddress
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
@@ -67,7 +68,7 @@ class AddressesScreen(
             val row = convertView as? LinearLayout ?: row(parent.context)
             val address = getItem(position)
             (row.getChildAt(0) as TextView).text = parent.context.getString(R.string.addresses_index, "%,d".format(java.util.Locale.US, address.index))
-            (row.getChildAt(1) as TextView).text = address.address
+            (row.getChildAt(1) as TextView).showAddress(address.address)
             row.outlineProvider = CardCorners(first = position == 0, last = position == count - 1)
             return row
         }
@@ -78,10 +79,10 @@ class AddressesScreen(
         // Wider than its column when a large font and "#1,999" need it, never on two lines
         val index = text(context, R.style.TextAppearance_Permafrost_Caption).apply {
             minWidth = resources.getDimensionPixelSize(R.dimen.touch_min)
-            setPadding(0, 0, resources.getDimensionPixelSize(R.dimen.space_1), 0)
+            setPadding(0, 0, resources.getDimensionPixelSize(R.dimen.space_2), 0)
         }
         addView(index)
-        addView(text(context, R.style.TextAppearance_Permafrost_Mono), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(text(context, R.style.TextAppearance_Permafrost_Mono))
     }
 
     override fun createView(context: Context): View {

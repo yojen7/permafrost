@@ -6,7 +6,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -99,9 +98,6 @@ class AccountsScreen(
             add(text(context, R.style.TextAppearance_Permafrost_Mono, DerivationPaths.withAccountNumber(metadata.derivationPath, number)), above = R.dimen.space_1)
         }
         row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val side = context.resources.getDimensionPixelSize(R.dimen.touch_min)
-        // The icon at the end is in the middle of its button: less room beside that
-        row.setPaddingRelative(row.paddingStart, row.paddingTop, context.resources.getDimensionPixelSize(R.dimen.space_1), row.paddingBottom)
         val card = Card(context).apply { addView(row) }
         if (inUse) {
             // The card shows through: its outline marks it
@@ -112,16 +108,13 @@ class AccountsScreen(
                 TextView(context, null, 0, R.style.Widget_Permafrost_Badge_Accent).apply { setText(R.string.accounts_in_use) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
             )
-            val icon = context.resources.getDimensionPixelSize(R.dimen.icon)
-            row.addView(ImageView(context).apply {
-                setImageResource(R.drawable.ic_check)
-                imageTintList = context.getColorStateList(R.color.accent)
-                scaleType = ImageView.ScaleType.CENTER
-            }, LinearLayout.LayoutParams(side, icon))
         } else {
             row.isEnabled = !switching
             row.setOnClickListener { switchTo(number) }
             if (canRemoveAccount(metadata, number)) {
+                val side = context.resources.getDimensionPixelSize(R.dimen.touch_min)
+                // The icon is in the middle of its button: less room beside that
+                row.setPaddingRelative(row.paddingStart, row.paddingTop, context.resources.getDimensionPixelSize(R.dimen.space_1), row.paddingBottom)
                 row.addView(ImageButton(context).apply {
                     setImageResource(R.drawable.ic_delete)
                     imageTintList = context.getColorStateList(R.color.text_secondary)

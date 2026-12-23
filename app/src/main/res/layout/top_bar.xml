@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The children of a TopBar: the back arrow, the title, a label, then the actions it is given -->
+<!-- The children of a TopBar: the back arrow, the title and a label, then the actions it is given.
+     The arrow and the actions are in the middle of what can be touched, so they stand on the page's
+     edges with nothing beside them -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <ImageButton
@@ -12,20 +14,25 @@
         android:tint="@color/text_primary"
         android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/top_bar_title"
+    <io.github.yojen7.permafrost.core.ui.views.TwoEnds
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/space_3"
+        android:layout_marginHorizontal="@dimen/screen_margin"
         android:layout_weight="1"
-        android:paddingVertical="@dimen/space_2"
-        android:textAppearance="@style/TextAppearance.Permafrost.Title" />
+        android:gravity="center_vertical"
+        android:paddingVertical="@dimen/space_2">
 
-    <TextView
-        android:id="@+id/top_bar_label"
-        style="@style/Widget.Permafrost.Badge.Accent"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/space_2"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/top_bar_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Permafrost.Title" />
+
+        <TextView
+            android:id="@+id/top_bar_label"
+            style="@style/Widget.Permafrost.Badge.Accent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </io.github.yojen7.permafrost.core.ui.views.TwoEnds>
 </merge>
