@@ -31,7 +31,7 @@ class ReviewTotalsTest {
     private val maxMoney = Satoshi.MAX_MONEY.sat
 
     private fun output(value: Long, ownership: PsbtOutputOwnership) =
-        OutputWithType.of(PsbtOutput("bc1q-placeholder", value), ownership)
+        OutputWithType(PsbtOutput("bc1q-placeholder", value), ownership)
 
     @Test
     fun sendingIsWhatLeavesTheWallet() {

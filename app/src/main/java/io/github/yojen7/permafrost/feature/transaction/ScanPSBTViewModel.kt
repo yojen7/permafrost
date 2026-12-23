@@ -50,7 +50,7 @@ internal fun reviewing(psbt: ByteArray, key: WalletKey, review: Review.Readable)
     psbt = psbt,
     key = key,
     details = review.details,
-    outputs = review.details.outputs.zip(review.outputs) { output, owner -> OutputWithType.of(output, owner) },
+    outputs = review.details.outputs.zip(review.outputs, ::OutputWithType),
     signBlockedReason = review.refusal?.reviewMessage,
 )
 

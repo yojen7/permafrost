@@ -240,7 +240,7 @@ class EquivalenceCorpusParsingReviewTest {
         val review = checkNotNull(Signer.review(writePsbtBytes(psbt), walletKey(master, isTestnet)) as? Review.Readable) { id }
         val details = review.details
         val ownership = review.outputs
-        val outRows = details.outputs.zip(ownership) { o, own -> OutputWithType.of(o, own) }
+        val outRows = details.outputs.zip(ownership, ::OutputWithType)
         val sending = sendingTotal(details, outRows)
         val selfSend = isSelfSend(details, sending)
         val summary = reviewSummary(details, outRows, refused = review.refusal != null)

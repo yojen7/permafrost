@@ -8,6 +8,7 @@ import io.github.yojen7.permafrost.btc.Script
 import io.github.yojen7.permafrost.btc.TxOut
 import io.github.yojen7.permafrost.btc.psbt.Output
 import io.github.yojen7.permafrost.btc.psbt.Psbt
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,8 +33,7 @@ class ReviewAddressIndexTest {
         // Coordinators leave entries off outputs they don't know as the wallet's; the scan places it
         val rows = Kat06.review(Kat06.changeAt(1, 57, declared = false))
 
-        assertEquals(true, rows[1].isOurAddress)
-        assertEquals(57L, rows[1].addressIndex)
+        assertEquals(PsbtOutputOwnership.Ours(isChange = true, index = 57), rows[1].ownership)
         assertEquals("CHANGE #57", rows[1].addressLabel)
         assertEquals("RECEIVE #1,999", Kat06.review(Kat06.changeAt(0, 1999, declared = false))[1].addressLabel)
     }
@@ -79,7 +79,7 @@ class ReviewAddressIndexTest {
 
             assertEquals("declared=$declared", "RECEIVE #5", rows[0].addressLabel)
             assertTrue("declared=$declared", rows[0].isOurAddress)
-            assertEquals("never shown as change; declared=$declared", false, rows[0].isChangeAddress)
+            assertEquals("not change; declared=$declared", PsbtOutputOwnership.Ours(isChange = false, index = 5), rows[0].ownership)
             assertFalse(rows[0].claimMismatch || rows[0].untrackedIndex)
             assertEquals("CHANGE #0", rows[1].addressLabel)
 

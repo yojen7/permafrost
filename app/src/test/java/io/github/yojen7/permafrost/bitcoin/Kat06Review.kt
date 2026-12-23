@@ -11,4 +11,4 @@ internal fun Kat06.readable(psbt: Psbt): Review.Readable =
 
 /** The review's rows for [psbt], as the view model builds them. */
 internal fun Kat06.review(psbt: Psbt): List<OutputWithType> =
-    readable(psbt).let { review -> review.details.outputs.zip(review.outputs) { output, owner -> OutputWithType.of(output, owner) } }
+    readable(psbt).let { review -> review.details.outputs.zip(review.outputs, ::OutputWithType) }

@@ -57,40 +57,25 @@ private fun feeRate(fee: Long, virtualSize: Int): String {
 fun formatVirtualSize(virtualSize: Int): String = "≈${String.format(Locale.US, "%,d vB", virtualSize)}"
 
 /**
- * @property claimMismatch the PSBT claims this output for the wallet but its script does not
- *   derive from the wallet's keys; it is counted as sent and flagged
- * @property untrackedIndex the output pays the wallet, but at an address index no wallet scans;
- *   it is counted as sent and flagged
- * @property addressIndex the index of this wallet's address the output pays, on the change branch
- *   when [isChangeAddress], else on the receive branch; null when it pays no address of this wallet
+ * An output and whose it is. One that the PSBT only claims for the wallet, or that pays it at an index
+ * no wallet scans, counts as sent and is flagged: coins no wallet will find are as good as gone until
+ * searched for.
  */
-data class OutputWithType(
-    val output: PsbtOutput,
-    val isOurAddress: Boolean,
-    val isChangeAddress: Boolean?,
-    val claimMismatch: Boolean = false,
-    val untrackedIndex: Boolean = false,
-    val addressIndex: Long? = null,
-) {
+data class OutputWithType(val output: PsbtOutput, val ownership: PsbtOutputOwnership) {
+    val isOurAddress: Boolean get() = ownership is PsbtOutputOwnership.Ours
+    val claimMismatch: Boolean get() = ownership is PsbtOutputOwnership.ClaimMismatch
+    val untrackedIndex: Boolean get() = ownership is PsbtOutputOwnership.UntrackedIndex
+
     /** The badge of an output that pays this wallet, with its address index: "CHANGE #57", "RECEIVE #3". */
     val addressLabel: String?
-        get() = addressIndex?.let { "${if (isChangeAddress == true) "CHANGE" else "RECEIVE"} #${"%,d".format(Locale.US, it)}" }
-
-    companion object {
-        fun of(output: PsbtOutput, ownership: PsbtOutputOwnership): OutputWithType = when (ownership) {
-            is PsbtOutputOwnership.Ours -> OutputWithType(
-                output, isOurAddress = true, isChangeAddress = ownership.isChange, addressIndex = ownership.index
-            )
-            PsbtOutputOwnership.External -> OutputWithType(output, isOurAddress = false, isChangeAddress = false)
-            PsbtOutputOwnership.ClaimMismatch ->
-                OutputWithType(output, isOurAddress = false, isChangeAddress = false, claimMismatch = true)
-            // Counted in "Sending": coins no wallet will find are as good as gone until searched for
-            is PsbtOutputOwnership.UntrackedIndex -> OutputWithType(
-                output, isOurAddress = false, isChangeAddress = ownership.isChange, untrackedIndex = true,
-                addressIndex = ownership.index
-            )
+        get() = when (ownership) {
+            is PsbtOutputOwnership.Ours -> label(ownership.isChange, ownership.index)
+            is PsbtOutputOwnership.UntrackedIndex -> label(ownership.isChange, ownership.index)
+            PsbtOutputOwnership.External, PsbtOutputOwnership.ClaimMismatch -> null
         }
-    }
+
+    private fun label(isChange: Boolean, index: Long) =
+        "${if (isChange) "CHANGE" else "RECEIVE"} #${"%,d".format(Locale.US, index)}"
 }
 
 /**
@@ -189,14 +174,7 @@ internal fun reviewSummary(details: PsbtDetails, outputs: List<OutputWithType>, 
         // Not for an unverified fee, which is what to check, nor a fee of 0 (see isSelfSend)
         selfSend = !refused && isSelfSend(details, sending),
         badges = outputs.map { output ->
-            val text = when {
-                output.claimMismatch -> "NOT YOURS"
-                output.untrackedIndex -> output.addressLabel ?: "UNTRACKED"
-                // "CHANGE #57", "RECEIVE #3": the address of this wallet it pays
-                output.isChangeAddress == true -> output.addressLabel ?: "CHANGE"
-                output.isOurAddress -> output.addressLabel ?: "RECEIVE"
-                else -> null
-            }
+            val text = if (output.claimMismatch) "NOT YOURS" else output.addressLabel
             text?.let { ReviewSummary.Badge(it, red = output.claimMismatch || output.untrackedIndex) }
         },
     )

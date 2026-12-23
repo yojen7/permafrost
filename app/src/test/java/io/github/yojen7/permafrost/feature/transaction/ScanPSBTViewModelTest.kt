@@ -209,7 +209,7 @@ class ScanPSBTViewModelTest {
         assertEquals(null, review.signBlockedReason)
         assertTrue(review.psbt === psbt && review.key === key)
         assertEquals(twoOutputs, review.details)
-        assertEquals(twoOutputs.outputs.zip(owners) { output, owner -> OutputWithType.of(output, owner) }, review.outputs)
+        assertEquals(twoOutputs.outputs.zip(owners, ::OutputWithType), review.outputs)
         assertEquals("CHANGE #3", review.outputs[1].addressLabel)
     }
 
