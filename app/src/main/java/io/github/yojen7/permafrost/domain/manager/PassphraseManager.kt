@@ -55,26 +55,19 @@ class PassphraseManager(
 
     /** Whether the open vault's wallet is [walletId] and its key reads. */
     fun canReadKey(walletId: String): Boolean {
-        val session = sessions.current() ?: return false
-        if (session.metadata()?.id != walletId) return false
-        val entropy = session.entropy() ?: return false
+        val (_, entropy) = entropyOf(walletId) ?: return false
         entropy.fill(0)
         return true
     }
 
     /**
-     * The seed of the open vault's wallet [walletId] with [passphrase], with its metadata, or null
-     * when the wallet's key can't be read. The caller zeroes the seed.
+     * The entropy of the open vault's wallet [walletId], with its metadata, or null when the
+     * wallet's key can't be read. The caller zeroes the entropy.
      */
-    private fun seedOf(walletId: String, passphrase: CharArray): Pair<WalletMetadata, ByteArray>? {
+    private fun entropyOf(walletId: String): Pair<WalletMetadata, ByteArray>? {
         val session = sessions.current() ?: return null
         val metadata = session.metadata()?.takeIf { it.id == walletId } ?: return null
-        val entropy = session.entropy() ?: return null
-        return try {
-            metadata to Bip39Seed.seed(entropy, passphrase)
-        } finally {
-            entropy.fill(0)
-        }
+        return session.entropy()?.let { metadata to it }
     }
 
     /**
@@ -91,7 +84,12 @@ class PassphraseManager(
         // derived, the seed is not kept
         val since = sessionSeeds.clearCount()
         return withContext(Dispatch.background) {
-            val (metadata, seed) = seedOf(walletId, passphrase) ?: return@withContext UNREADABLE
+            val (metadata, entropy) = entropyOf(walletId) ?: return@withContext UNREADABLE
+            val seed = try {
+                Bip39Seed.seed(entropy, passphrase)
+            } finally {
+                entropy.fill(0)
+            }
             try {
                 val entered = bitcoinService.fingerprint(seed)
                     ?: return@withContext UNREADABLE
@@ -119,15 +117,11 @@ class PassphraseManager(
      * passphrase ([SeedTextRules]).
      */
     fun fingerprint(walletId: String, passphrase: CharArray): String? {
-        val (_, seed) = try {
-            seedOf(walletId, passphrase)
-        } catch (e: IllegalArgumentException) {
-            null
-        } ?: return null
+        val (_, entropy) = entropyOf(walletId) ?: return null
         return try {
-            bitcoinService.fingerprint(seed)
+            bitcoinService.fingerprint(entropy, passphrase)
         } finally {
-            seed.fill(0)
+            entropy.fill(0)
         }
     }
 

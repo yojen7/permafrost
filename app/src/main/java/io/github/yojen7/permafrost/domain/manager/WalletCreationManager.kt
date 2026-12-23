@@ -11,7 +11,6 @@ import io.github.yojen7.permafrost.data.model.WalletCreationResult
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.data.repository.WalletListStore
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
-import io.github.yojen7.permafrost.domain.service.bitcoin.Bip39Seed
 import java.security.SecureRandom
 import java.util.UUID
 
@@ -123,16 +122,7 @@ class WalletCreationManager(
         ): StoredWallet? {
             val fullPath = DerivationPaths.withAccountNumber(derivationPath, accountNumber)
             // The wallet with its passphrase, for the fingerprint the passphrase must give
-            val seed = try {
-                Bip39Seed.seed(entropy, passphrase)
-            } catch (e: IllegalArgumentException) {
-                return null
-            }
-            val fingerprint = try {
-                bitcoinService.fingerprint(seed)?.lowercase()
-            } finally {
-                seed.fill(0)
-            } ?: return null
+            val fingerprint = bitcoinService.fingerprint(entropy, passphrase) ?: return null
             val metadata = WalletMetadata(
                 id = UUID.randomUUID().toString(),
                 name = name,
