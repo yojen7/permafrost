@@ -23,7 +23,8 @@
     <!-- About -->
     <string name="about_title">About</string>
     <string name="about_line">An offline Bitcoin signer. It has no network permission. It reads transactions from QR codes and returns the signed transaction as a QR code.</string>
-    <string name="this_build">This build</string>
+    <string name="about_check">Check this build</string>
+    <string name="about_built_from">What it was built from</string>
     <string name="build_cert">Signing certificate SHA-256</string>
     <string name="build_cert_unreadable">Couldn\'t read the signing certificate</string>
     <string name="build_apk">APK SHA-256</string>
