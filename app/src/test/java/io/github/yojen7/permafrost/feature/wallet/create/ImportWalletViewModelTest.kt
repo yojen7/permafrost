@@ -153,6 +153,56 @@ class ImportWalletViewModelTest {
     }
 
     @Test
+    fun `a word being changed is no seed, valid or not, and takes the owner's word back`() {
+        toWords()
+        model.acceptSeedWarning(true)
+        assertTrue(state.canLeaveWords)
+
+        model.seed.goTo(3)
+        assertFalse(state.isMnemonicComplete || state.isMnemonicValid || state.canLeaveWords)
+        assertNull(state.seedWarning)
+        model.goToNextStep()
+        assertEquals(2, state.currentStep)
+
+        // Kept: the same warning, to be accepted again
+        model.seed.goTo(12)
+        assertEquals(KnownSeeds.Warning.KNOWN, state.seedWarning)
+        assertFalse(state.seedWarningAccepted || state.canLeaveWords)
+
+        // Changed for a wrong one, and back
+        model.seed.goTo(3)
+        model.seed.add("zoo")
+        assertTrue(state.isMnemonicComplete && !state.isMnemonicValid)
+        model.acceptSeedWarning(true)
+        assertFalse("no word of the owner's makes it valid", state.canLeaveWords)
+        model.seed.goTo(3)
+        model.seed.add("abandon")
+        assertTrue(state.isMnemonicValid && state.seedNeedsAcceptance)
+        assertFalse(state.canLeaveWords)
+    }
+
+    @Test
+    fun `an import asked for while a word is being changed takes nothing`() {
+        toPassphrase()
+        model.seed.goTo(0)
+        val field = Field()
+        model.importWallet(field.read, field.read)
+        assertEquals(emptyList<Import>(), imports)
+        assertFalse(state.isImportingWallet)
+    }
+
+    @Test
+    fun `each word tapped is a change of the state the screen shows`() {
+        toWords()
+        val seen = HashSet<Int?>()
+        for (place in listOf(0, 7, 8, 12)) {
+            model.seed.goTo(place)
+            seen += state.changing
+        }
+        assertEquals(setOf(0, 7, 8, null), seen)
+    }
+
+    @Test
     fun `typing a letter is a change of the state the screen shows`() {
         model.goToNextStep()
         model.seed.type('a')

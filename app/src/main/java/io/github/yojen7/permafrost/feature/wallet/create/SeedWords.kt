@@ -5,16 +5,18 @@ import io.github.yojen7.permafrost.btc.MnemonicCode
 
 /**
  * The seed words being typed on the in-app keyboard: the words taken so far, and the letters typed
- * of the next one. The import wizard and Calculate last word each hold one.
+ * of the next one, or of another for a word there is ([goTo]). The import wizard, the paper check and
+ * Calculate last word each hold one.
  *
- * Words are taken back only from the end ([backspace]): a word removed from the middle and typed
- * again would land at the end, and a reordered seed can still pass the checksum.
+ * No word ever moves: one is taken back only from the end ([backspace]), and another for one before
+ * that goes into the same place. A word removed from the middle and typed again would land at the
+ * end, and a reordered seed can still pass the checksum.
  *
  * The words are secrets, so they are kept as `CharArray`s that are zeroed as they go: a word when
- * backspace takes it back, everything on [wipe]. The letters being typed sit in one fixed buffer,
- * so typing makes no copies. Nothing here makes a `String` of what was typed: the words go on as their
- * indexes in the wordlist ([indexes]) or as the entropy they encode ([entropy]), arrays the caller
- * zeroes.
+ * backspace takes it back or another takes its place, everything on [wipe]. The letters being typed
+ * sit in one fixed buffer, so typing makes no copies. Nothing here makes a `String` of what was
+ * typed: the words go on as their indexes in the wordlist ([indexes]) or as the entropy they encode
+ * ([entropy]), arrays the caller zeroes.
  *
  * @param expected how many words are wanted
  * @param onChange called after every change, on the caller's thread
@@ -26,22 +28,36 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
     /** The words taken so far, in order. The arrays are this object's own: read, never keep. */
     val words: List<CharArray> get() = taken
 
-    /** The letters typed of the next word: the first [typedLength] of [typed]. */
+    /**
+     * The place, counted from 0, of the word that another is being typed for; null while letters go
+     * to the next word. The old word stays in [words] until the new one is taken, but no answer is
+     * given for the words meanwhile: [isComplete], [indexes] and [entropy].
+     */
+    var changing: Int? = null
+        private set
+
+    /** The letters typed of the word at hand: the first [typedLength] of [typed]. */
     val typed = CharArray(MAX_WORD_LENGTH)
     var typedLength = 0
         private set
 
-    /** How many words are wanted. Shrinking drops words past the new count and clears any typed letters. */
+    /**
+     * How many words are wanted. Shrinking drops words past the new count and any letters typed, and
+     * a word that was being changed is no longer.
+     */
     var expected: Int = expected
         set(value) {
             val shrank = value < field
             field = value
             while (taken.size > value) taken.removeAt(taken.lastIndex).fill(NUL)
-            if (shrank) clearTyped()
+            if (shrank) {
+                changing = null
+                clearTyped()
+            }
             onChange()
         }
 
-    val isComplete: Boolean get() = taken.size == expected
+    val isComplete: Boolean get() = changing == null && taken.size == expected
 
     /** The first wordlist words, at most [MAX_SUGGESTIONS], that start with the letters typed. */
     fun suggestions(): List<String> {
@@ -63,11 +79,14 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
         onChange()
     }
 
-    /** Drops the last letter typed; with none typed, takes the last word back to be edited. */
+    /**
+     * Drops the last letter typed; with none typed, takes the last word back to be edited, or leaves
+     * a word being changed as it is.
+     */
     fun backspace() {
         if (typedLength > 0) {
             typed[--typedLength] = NUL
-        } else if (taken.isNotEmpty()) {
+        } else if (changing == null && taken.isNotEmpty()) {
             val last = taken.removeAt(taken.lastIndex)
             last.copyInto(typed, endIndex = minOf(last.size, typed.size))
             typedLength = minOf(last.size, typed.size)
@@ -78,10 +97,28 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
         onChange()
     }
 
-    /** Takes [word] (a suggestion, so a wordlist word) as the next word, in place of the letters typed. */
+    /**
+     * Goes to the word at [place], counted from 0, to type another in its place, or to the place
+     * after the last word, where the next one goes: a word that was being changed is kept then. The
+     * letters typed so far are dropped.
+     */
+    fun goTo(place: Int) {
+        if (place !in 0..taken.size) return
+        changing = place.takeIf { it < taken.size }
+        clearTyped()
+        onChange()
+    }
+
+    /**
+     * Takes [word] (a suggestion, so a wordlist word) for the letters typed: in place of the word
+     * being changed, whose letters are zeroed, or as the next word.
+     */
     fun add(word: String) {
         if (isComplete) return
-        taken += word.toCharArray()
+        val letters = word.toCharArray()
+        val at = changing
+        if (at == null) taken += letters else taken.set(at, letters).fill(NUL)
+        changing = null
         clearTyped()
         onChange()
     }
@@ -90,15 +127,16 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
     fun wipe() {
         taken.forEach { it.fill(NUL) }
         taken.clear()
+        changing = null
         clearTyped()
         onChange()
     }
 
     /**
      * The words' indexes in the English wordlist, in a new array the caller zeroes; -1 for a word
-     * not on the list (none can be typed here).
+     * not on the list (none can be typed here). Empty while a word is being changed.
      */
-    fun indexes(): IntArray = IntArray(taken.size) { Bip39Seed.indexOf(taken[it]) }
+    fun indexes(): IntArray = IntArray(if (changing == null) taken.size else 0) { Bip39Seed.indexOf(taken[it]) }
 
     /**
      * The entropy the words encode, in a new array the caller zeroes; null until they are all in,

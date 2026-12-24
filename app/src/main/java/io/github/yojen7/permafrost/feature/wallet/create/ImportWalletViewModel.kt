@@ -78,8 +78,10 @@ class ImportWalletViewModel internal constructor(
         val highestAccount: Int = 0,
         val isTestnet: Boolean = false,
 
-        // Step 2: the words as they are now ([seed]'s own arrays), and how many letters of the next
+        // Step 2: the words as they are now ([seed]'s own arrays), the place of the one being changed,
+        // and how many letters are typed: a change of any of them is a change of the state
         val mnemonicWords: List<CharArray> = emptyList(),
+        val changing: Int? = null,
         val typedLength: Int = 0,
         /** All the words are in and they form a valid seed (English wordlist, checksum). */
         val isMnemonicValid: Boolean = false,
@@ -99,7 +101,7 @@ class ImportWalletViewModel internal constructor(
         val errorMessage: String = "",
         val isImportingWallet: Boolean = false
     ) {
-        val isMnemonicComplete: Boolean get() = mnemonicWords.size == expectedWordCount
+        val isMnemonicComplete: Boolean get() = changing == null && mnemonicWords.size == expectedWordCount
 
         /** A mainnet wallet on a seed with a warning waits for the owner's word; a testnet one doesn't. */
         val seedNeedsAcceptance: Boolean get() = seedWarning != null && !isTestnet
@@ -153,7 +155,7 @@ class ImportWalletViewModel internal constructor(
     }
 
     // After every change of the words: an invalid seed is said as soon as the last word is in, and
-    // no longer the moment a word is taken out
+    // no longer the moment a word is taken out or being changed
     private fun seedChanged() {
         val entropy = seed.entropy()
         val valid = entropy != null
@@ -161,7 +163,7 @@ class ImportWalletViewModel internal constructor(
         entropy?.fill(0)
         _uiState.update {
             it.copy(
-                mnemonicWords = seed.words.toList(), typedLength = seed.typedLength, isMnemonicValid = valid,
+                mnemonicWords = seed.words.toList(), changing = seed.changing, typedLength = seed.typedLength, isMnemonicValid = valid,
                 seedWarning = warning, seedWarningAccepted = false
             )
         }
