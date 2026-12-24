@@ -38,7 +38,10 @@
         android:intentMatchingFlags="enforceIntentFilter"
         android:theme="@style/Theme.Permafrost">
 
-        <!-- configChanges: the activity is not recreated when the screen turns or resizes, when a
+        <!-- Upright only: a page's footer stays at the bottom, so on a phone on its side the keyboard
+             would leave no room over it, and a QR code is taller than that screen. A large screen
+             may turn the app all the same.
+             configChanges: the activity is not recreated when the screen turns or resizes, when a
              keyboard is attached, or when the display size or the dark mode changes. The kinds
              not listed (language, font size and weight, layout direction and the like) do
              recreate it, so that every view is made again for them: it is paused first, which
@@ -47,6 +50,7 @@
         <activity
             android:name=".app.MainActivity"
             android:exported="true"
+            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
