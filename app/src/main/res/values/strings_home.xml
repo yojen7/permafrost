@@ -17,12 +17,8 @@
     <string name="opening_wallet">Opening wallet…</string>
     <string name="open_wallet_failed">Permafrost couldn\'t open the wallet. Lock it and unlock again.</string>
     <!-- Settings -->
-    <string name="group_security">Security</string>
     <string name="change_password">Change password</string>
     <string name="keep_screen_on">Keep screen on</string>
-    <string name="group_tools">Tools</string>
     <string name="calculate_last_word">Calculate last word</string>
-    <string name="group_danger">Danger zone</string>
-    <string name="group_about">About</string>
     <string name="about">About Permafrost</string>
 </resources>
