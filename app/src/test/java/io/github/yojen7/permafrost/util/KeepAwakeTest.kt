@@ -58,7 +58,7 @@ class KeepAwakeTest {
     @Test
     fun labelsReadAsMinutesOrHours() {
         assertEquals(
-            listOf("1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "1 h"),
+            listOf("1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "1 hour"),
             KeepAwake.PRESETS.map(KeepAwake::label)
         )
     }

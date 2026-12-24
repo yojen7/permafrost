@@ -28,7 +28,6 @@ object KeepAwake {
         return (deadline - now).coerceAtLeast(0)
     }
 
-    /** "10 min", "1 h". */
-    fun label(minutes: Int): String =
-        if (minutes >= 60 && minutes % 60 == 0) "${minutes / 60} h" else "$minutes min"
+    /** "10 min", "1 hour". */
+    fun label(minutes: Int): String = if (minutes == 60) "1 hour" else "$minutes min"
 }
