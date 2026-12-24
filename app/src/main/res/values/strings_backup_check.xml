@@ -2,9 +2,17 @@
 <resources>
     <string name="backup_check_title">Check paper backup</string>
     <string name="backup_check_hint">Type the words from your paper backup to check them against this wallet.</string>
-    <string name="backup_check_passphrase">The passphrase isn\'t checked: it isn\'t stored. A wallet imported with one asks for it each time it opens, and refuses one that gives another fingerprint.</string>
     <string name="backup_check_action">Check</string>
-    <string name="backup_check_match">Match. These words are this wallet\'s seed.</string>
-    <string name="backup_check_mismatch">No match. These words aren\'t this wallet\'s seed. Type them again and check each word and its order.</string>
+    <!-- The answer: its heading, what it is, and what follows from it -->
+    <string name="backup_check_match_title">Your paper matches</string>
+    <string name="backup_check_match">These words are this wallet\'s seed.</string>
+    <string name="backup_check_match_more">The passphrase isn\'t checked: it isn\'t stored. If you use one, test it by opening the wallet with it.</string>
+    <string name="backup_check_mismatch_title">No match</string>
+    <string name="backup_check_mismatch">These words aren\'t this wallet\'s seed.</string>
+    <string name="backup_check_mismatch_more">Check each word on the paper, and its order, then type them again. The wallet on this phone is unchanged.</string>
+    <!-- No answer: this alone, without a heading -->
     <string name="backup_check_unavailable">This couldn\'t be checked against the wallet\'s seed. Type the words again to try once more.</string>
+    <string name="backup_check_done">Done</string>
+    <string name="backup_check_again">Try again</string>
+    <string name="backup_check_close">Close</string>
 </resources>
