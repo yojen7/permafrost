@@ -17,6 +17,8 @@ import io.github.yojen7.permafrost.core.ui.views.SecureInput
 import io.github.yojen7.permafrost.core.ui.views.Stepper
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.onDone
+import io.github.yojen7.permafrost.core.ui.views.setLook
+import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.core.ui.views.showFieldError
 
 /** The longest name a wallet takes. */
@@ -186,5 +188,54 @@ internal class AddAccountDialog(
                 }
             }
         }
+    }
+}
+
+/**
+ * Removes the account [number] once two questions are answered, both in this one sheet. "Keep" is the
+ * very button that "Remove" was, so that a second tap on it removes nothing. [remove] takes the account
+ * off the wallet and says whether that worked; until then the sheet can't be closed.
+ */
+internal class RemoveAccountDialog(
+    context: Context,
+    registry: DialogRegistry,
+    private val number: Int,
+    private val remove: suspend () -> Boolean,
+) : SecureDialog(context, registry) {
+
+    init {
+        setTitle(context.getString(R.string.accounts_remove_title, number))
+        setMessage(context.getString(R.string.accounts_remove_text, number))
+        setNegative()
+        setPositive(context.getString(R.string.accounts_remove), danger = true, onClick = ::askAgain)
+    }
+
+    private fun askAgain() {
+        setTitle(context.getString(R.string.accounts_remove_sure))
+        setMessage(context.getString(R.string.accounts_remove_sure_text, number))
+        setPositive(context.getString(R.string.accounts_keep, number), onClick = ::dismiss)
+        positive.setLook(R.style.Widget_Permafrost_Button_Secondary)
+        negative.text = context.getString(R.string.accounts_remove_yes, number)
+        negative.setLook(R.style.Widget_Permafrost_Button_DangerOutline)
+        negative.setOnClickListener { removeNow() }
+        // The sheet grows for the second question. Until its window has followed, a tap on "Keep" is one on "Yes"
+        ignoreSecondTap()
+    }
+
+    private fun removeNow() {
+        busy(true)
+        scope.launch {
+            if (remove()) return@launch dismiss()
+            busy(false)
+            setBody(TextView(getContext(), null, 0, R.style.Widget_Permafrost_Error).apply {
+                showError(context.getString(R.string.accounts_remove_failed))
+            })
+        }
+    }
+
+    private fun busy(busy: Boolean) {
+        positive.isEnabled = !busy
+        negative.isEnabled = !busy
+        setCancelable(!busy)
     }
 }

@@ -1,8 +1,10 @@
 package io.github.yojen7.permafrost.feature.wallet.details
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
@@ -12,9 +14,9 @@ import android.widget.Toast
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
-import io.github.yojen7.permafrost.core.ui.dialogs.PasswordConfirmDialog
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.core.ui.views.SECOND_TAP_MS
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
@@ -34,8 +36,8 @@ internal fun canRemoveAccount(wallet: WalletMetadata, number: Int): Boolean =
  * Tapping an account goes back to the wallet with it in use; another than the one in use is switched
  * to first, which loads its keys in place of the ones in memory.
  * "Add account" asks for a number (0 to 99). An account that is neither in use nor the last one
- * has a Remove button, which asks first and then for the app password; removing only takes the
- * number off the list, and adding it again brings the same account back.
+ * has a Remove button, which asks twice; removing only takes the number off the list, and adding it
+ * again brings the same account back.
  *
  * The screen watches the wallet while it is on display, so the list follows what its dialogs do.
  */
@@ -55,8 +57,14 @@ class AccountsScreen(
     // One at a time: a second quick tap on what opens a sheet opens no other
     private var sheet: SecureDialog? = null
 
+    // The rows changed under a sheet that has just closed: a second quick tap on it is none on a row
+    private var quietUntil = 0L
+
     override fun createView(context: Context): View {
-        rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        rows = object : LinearLayout(context) {
+            override fun dispatchTouchEvent(event: MotionEvent) = event.downTime < quietUntil || super.dispatchTouchEvent(event)
+        }
+        rows.orientation = LinearLayout.VERTICAL
         val column = column(context)
         column.addView(text(context, R.style.TextAppearance_Permafrost_Hint, context.getString(R.string.accounts_hint)))
         column.addView(rows)
@@ -87,6 +95,7 @@ class AccountsScreen(
     /** The accounts of [metadata], in order; none once the wallet has gone. */
     private fun show(metadata: WalletMetadata?) {
         shown = metadata
+        quietUntil = SystemClock.uptimeMillis() + SECOND_TAP_MS
         rows.removeAllViews()
         for (number in metadata?.accounts.orEmpty().sorted()) {
             rows.add(row(rows.context, metadata!!, number))
@@ -166,15 +175,8 @@ class AccountsScreen(
     }
 
     private fun removeAccount(context: Context, number: Int) {
+        if (sheet?.isShowing == true) return
         val id = shown?.id ?: return
-        PasswordConfirmDialog(
-            context, dialogs,
-            title = context.getString(R.string.accounts_remove_title, number),
-            message = context.getString(R.string.accounts_remove_text, number),
-            action = context.getString(R.string.accounts_remove),
-            failure = context.getString(R.string.accounts_remove_failed),
-            check = wallet::checkPassword,
-            confirmed = { wallet.removeAccountFromWallet(id, number) },
-        ).show()
+        sheet = RemoveAccountDialog(context, dialogs, number) { wallet.removeAccountFromWallet(id, number) }.also { it.show() }
     }
 }

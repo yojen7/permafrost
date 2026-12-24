@@ -181,6 +181,35 @@ class WalletScreensTest {
     }
 
     @Test
+    fun `removing takes an account off the open wallet, never the one in use or the last one`() {
+        val open = OpenWallet(testnet = true)
+        val stored = { open.session.metadata()!!.accounts }
+        fun remove(number: Int) = runBlocking { open.wallet.removeAccountFromWallet(open.id, number) }
+
+        open.switchTo(1)
+        assertFalse(remove(1))
+        assertFalse(remove(7))
+        assertEquals(listOf(0, 1, 2, 3), stored())
+        assertTrue(remove(3))
+        // A second tap on the same question
+        assertFalse(remove(3))
+        assertEquals(listOf(0, 1, 2), stored())
+        assertEquals(listOf(0, 1, 2), open.wallet.wallets.value.single().accounts)
+        assertTrue(remove(0) && remove(2))
+        assertFalse(remove(1))
+        assertEquals(listOf(1), stored())
+    }
+
+    @Test
+    fun `nothing is removed once the vault is locked`() {
+        val open = OpenWallet(testnet = true)
+        val session = open.session
+        open.wallet.lock()
+        assertFalse(runBlocking { open.wallet.removeAccountFromWallet(open.id, 3) })
+        assertEquals(listOf(0, 1, 2, 3), session.stored!!.metadata.accounts)
+    }
+
+    @Test
     fun `an account number to add is 0 to 99 and not one the wallet has`() {
         val existing = listOf(0, 5)
         assertEquals(1, nextAccountNumber(existing))
