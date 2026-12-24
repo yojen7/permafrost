@@ -18,7 +18,6 @@ import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.signer.PsbtDetails
-import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
 import io.github.yojen7.permafrost.feature.transaction.components.FeeWarning
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
@@ -33,21 +32,12 @@ import io.github.yojen7.permafrost.feature.transaction.components.sequenceText
 import io.github.yojen7.permafrost.feature.transaction.components.text
 import java.util.Locale
 
-/** The line under a NOT YOURS output saying what the badge means. */
-private const val CLAIM_MISMATCH_NOTE = "The PSBT marks this output as this wallet's, but it doesn't pay this wallet."
-
-/** The line under an output that pays this wallet at an address index no wallet scans. */
-internal fun untrackedIndexNote(): String = String.format(
-    Locale.US, "The PSBT marks this as this wallet's, past the first %,d addresses of its branch: your wallets may never look this far for these coins.",
-    SINGLE_SIG_ADDRESS_GAP,
-)
-
 /**
  * The text and the style of an output's badge. One that the summary gives no [badge] leaves the
- * wallet: it is a PAYMENT, unless the review is [refused]: what it pays may then be in doubt.
+ * wallet: it is a PAYMENT.
  */
-internal fun outputBadge(badge: ReviewSummary.Badge?, refused: Boolean): Pair<String, Int>? = when {
-    badge == null -> if (refused) null else "PAYMENT" to R.style.Widget_Permafrost_Badge_Accent
+internal fun outputBadge(badge: ReviewSummary.Badge?): Pair<String, Int> = when {
+    badge == null -> "PAYMENT" to R.style.Widget_Permafrost_Badge_Accent
     badge.red -> badge.text to R.style.Widget_Permafrost_Badge_Danger
     else -> badge.text to R.style.Widget_Permafrost_Badge
 }
@@ -55,20 +45,17 @@ internal fun outputBadge(badge: ReviewSummary.Badge?, refused: Boolean): Pair<St
 /**
  * The review of a scanned transaction before signing. It only shows what the domain code decided:
  *
- * - pinned above the scrolling transaction, the signing gate's refusal (Sign is then disabled), or
- *   why the last attempt failed. No refusal can be waived from here;
+ * - pinned above the scrolling transaction, why the last attempt to sign failed;
  * - the summary: what is sent (every output that isn't this wallet's, change and receive alike),
- *   the network fee, on a red panel when it can't be proven (unverified or unknown), or with a
- *   warning when it is over 10% of what is sent or over 1,000 sats/vB (Sign stays offered), and
- *   the total, in sats and under it in BTC;
+ *   the network fee, on a red panel with a warning when it is over 10% of what is sent or over
+ *   1,000 sats/vB (Sign stays offered), and the total, in sats and under it in BTC;
  * - the outputs: what each is and its amount, then its address. It is CHANGE or RECEIVE with its
- *   address index ("CHANGE #57") when it pays this wallet, else PAYMENT; in red, NOT YOURS when the
- *   PSBT claims it for this wallet but it does not derive from its keys, and the index with a note
- *   when it pays this wallet at an address index no wallet scans (both refuse the PSBT: the signing
- *   gate). On a refusal each also has its number, from 0, as the reason has it;
+ *   address index ("CHANGE #57") when it pays this wallet, else PAYMENT;
  * - the inputs: the outpoint of each and its amount, then its address;
  * - the size, the fee rate, and the lock time when there is one;
  * - Sign and Cancel.
+ *
+ * A transaction the signing gate refuses has a page of its own ([RefusalView]).
  *
  * Blue marks what leaves the wallet, and red only what is wrong. Amounts are in sats. Addresses
  * are in monospace, each whole and in groups of four, and one that is paid is a size larger; an
@@ -84,18 +71,13 @@ class ReviewView(
 ) : LinearLayout(context) {
 
     private val notice: View
-    private val noticeTitle: TextView
     private val noticeText: TextView
     private val sign: Button
-
-    // Whether the cards say what they say on a refusal; null until they are filled
-    private var filledRefused: Boolean? = null
 
     init {
         orientation = VERTICAL
         LayoutInflater.from(context).inflate(R.layout.sign_review, this)
         notice = findViewById(R.id.review_notice_scroll)
-        noticeTitle = findViewById(R.id.review_notice_title)
         noticeText = findViewById(R.id.review_notice_text)
         sign = findViewById(R.id.review_sign)
         sign.setOnClickListener { onSign() }
@@ -104,36 +86,26 @@ class ReviewView(
         // is dropped too
         sign.setOnTouchListener { _, event -> isObscuredTouch(event.flags) }
         findViewById<Button>(R.id.review_cancel).setOnClickListener { onCancel() }
+        fill(findViewById(R.id.review_cards), review.details, review.outputs)
         update(review)
     }
 
-    /** Shows the notice and the state of Sign that [review] has now. */
+    /** Shows why the last attempt failed, and the state of Sign, that [review] has now. */
     fun update(review: Stage.Reviewing) {
-        // A PSBT this wallet won't sign (Signer.sign checks again), else the last attempt's failure
-        val blocked = review.signBlockedReason
-        val refused = blocked != null
-        // Filled again when a signature that didn't verify refuses what was shown as one to sign
-        if (refused != filledRefused) {
-            fill(findViewById(R.id.review_cards), review.details, review.outputs, refused)
-            filledRefused = refused
-        }
-        val text = blocked ?: review.error.takeIf { it.isNotEmpty() }
-        notice.visibility = if (text == null) GONE else VISIBLE
-        noticeTitle.setText(if (blocked != null) R.string.review_refused_title else R.string.review_failed_title)
-        noticeText.text = text
-        sign.isEnabled = !review.isSigning && blocked == null
+        notice.visibility = if (review.error.isEmpty()) GONE else VISIBLE
+        noticeText.text = review.error
+        sign.isEnabled = !review.isSigning
         sign.setText(if (review.isSigning) R.string.review_signing else R.string.review_sign)
     }
 
-    private fun fill(cards: LinearLayout, details: PsbtDetails, outputs: List<OutputWithType>, refused: Boolean) {
+    private fun fill(cards: LinearLayout, details: PsbtDetails, outputs: List<OutputWithType>) {
         // Numbers as English (US) writes them, whatever the phone's region
         fun string(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
         fun sats(amount: Long) = formatAmount(amount, showInSats = true)
         val outOfRange = string(R.string.review_out_of_range)
         val unknown = string(R.string.review_unknown)
 
-        val summary = reviewSummary(details, outputs, refused)
-        cards.removeAllViews()
+        val summary = reviewSummary(details, outputs, refused = false)
 
         // The summary first: the answer before the detail. The fee is always shown: one that is
         // only declared, or unknown, says so and why rather than disappearing, since it is what
@@ -151,7 +123,7 @@ class ReviewView(
                 details.fee?.let(::sats) ?: if (details.amountsInRange) unknown else outOfRange,
                 color = R.color.danger.takeIf { feeInRed },
                 notes = summary.feeWarnings.map { it.text(showInSats = true) } + listOfNotNull(summary.feeNote),
-                hint = feeHint(details, refused),
+                hint = feeHint(details, refused = false),
             )
             if (feeInRed) fee.setBackgroundResource(R.color.danger_surface)
             row(
@@ -164,35 +136,28 @@ class ReviewView(
 
         cards.heading(string(R.string.review_outputs, details.outputs.size))
         cards.card().apply {
-            outputs.zip(summary.badges).forEachIndexed { index, (output, badge) ->
+            outputs.zip(summary.badges).forEach { (output, badge) ->
                 row(
-                    // The reasons name the outputs and the inputs by number
-                    if (refused) string(R.string.review_output, index) else "",
+                    "",
                     sats(output.output.value),
                     labelStyle = R.style.TextAppearance_Permafrost_Small,
-                    badge = outputBadge(badge, refused),
+                    badge = outputBadge(badge),
                     address = output.output.address,
                     place = if (badge == null) AddressPlace.PAYMENTS else AddressPlace.OWN,
-                    notes = listOfNotNull(
-                        CLAIM_MISMATCH_NOTE.takeIf { output.claimMismatch },
-                        untrackedIndexNote().takeIf { output.untrackedIndex },
-                    ),
                 )
             }
         }
 
         cards.heading(string(R.string.review_inputs, details.inputs.size))
         cards.card().apply {
-            details.inputs.forEachIndexed { index, input ->
-                val outpoint = "${input.prevTxHash.take(8)}…${input.prevTxHash.takeLast(8)}:${input.prevTxIndex}"
-                val sequence = sequenceText(details.version, input.sequence)
+            details.inputs.forEach { input ->
                 row(
-                    if (refused) string(R.string.review_input, index) else outpoint,
+                    outpoint(input),
                     // An input that declares no amount is refused; its amount is not 0, but unknown
                     input.value?.let(::sats) ?: unknown,
-                    labelStyle = if (refused) R.style.TextAppearance_Permafrost_Small else R.style.TextAppearance_Permafrost_Outpoint,
+                    labelStyle = R.style.TextAppearance_Permafrost_Outpoint,
                     address = input.address,
-                    detail = listOfNotNull(outpoint.takeIf { refused }, sequence).joinToString("; ").ifEmpty { null },
+                    detail = sequenceText(details.version, input.sequence),
                 )
             }
         }

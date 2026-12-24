@@ -42,20 +42,29 @@ private const val SIGNED_QR_FAILED =
 
 private const val QR_FAILED = "Couldn't draw the QR code at this density. The previous one is still shown."
 
+private val SigningRefusal.lacksPreviousTransaction: Boolean
+    get() = inputs.any { it is InputSigningRefusal.MissingPreviousTransaction }
+
 /** Before Sign and after it: missing previous transactions say how to get them. */
 internal val SigningRefusal.reviewMessage: String
-    get() = withPreviousTransactionsNote(message, inputs)
+    get() = if (lacksPreviousTransaction) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
+
+/**
+ * What a refusal's page says over the outputs and inputs it names. For a single one that is its reason
+ * alone, as the page shows which it is; but not where the message has more to say: which account to
+ * switch to, or how to get the previous transactions.
+ */
+internal val SigningRefusal.reason: String
+    get() = (outputs.map { it.detail } + inputs.map { it.detail }).singleOrNull()
+        ?.takeIf { otherAccount == null && !lacksPreviousTransaction } ?: reviewMessage
 
 internal fun reviewing(psbt: ByteArray, key: WalletKey, review: Review.Readable) = ScanPSBTViewModel.Stage.Reviewing(
     psbt = psbt,
     key = key,
     details = review.details,
     outputs = review.details.outputs.zip(review.outputs, ::OutputWithType),
-    signBlockedReason = review.refusal?.reviewMessage,
+    refusal = review.refusal,
 )
-
-private fun withPreviousTransactionsNote(message: String, refusals: List<InputSigningRefusal>): String =
-    if (refusals.any { it is InputSigningRefusal.MissingPreviousTransaction }) "$message\n\n$PREVIOUS_TRANSACTIONS_NOTE" else message
 
 /**
  * The Sign PSBT flow: a scanned PSBT is reviewed, signed, and shown as a QR again. Each [Stage] holds
@@ -88,7 +97,7 @@ class ScanPSBTViewModel internal constructor(
 
         /**
          * Sign is given these same [psbt] bytes and this same [key], so a wallet opened in its place
-         * since, or an ended session, signs nothing. [signBlockedReason] disables Sign, and
+         * since, or an ended session, signs nothing. One with a [refusal] has no Sign, and
          * [Signer.sign] checks again anyway.
          */
         data class Reviewing(
@@ -96,7 +105,7 @@ class ScanPSBTViewModel internal constructor(
             val key: WalletKey,
             val details: PsbtDetails,
             val outputs: List<OutputWithType>,
-            val signBlockedReason: String?,
+            val refusal: SigningRefusal?,
             val isSigning: Boolean = false,
             val error: String = ""
         ) : Stage
@@ -166,8 +175,8 @@ class ScanPSBTViewModel internal constructor(
         val current = _uiState.value.stage as? Stage.Reviewing ?: return
         if (current.isSigning) return
         val review = current.copy(error = "")
-        // Blocked by the signing gates (the button is disabled too)
-        if (review.signBlockedReason != null) return
+        // Refused by the signing gate (there is no button either)
+        if (review.refusal != null) return
         signWith(review)
     }
 
@@ -192,7 +201,7 @@ class ScanPSBTViewModel internal constructor(
             null -> review.copy(error = "Signing stopped before it finished, and no signed transaction was released. Tap Sign to try again.")
             // A signature that didn't verify is a fault of this device: no second try on this review
             is Signed.Refused -> if (signing.refusal.inputs.any { it is InputSigningRefusal.SignatureNotVerified }) {
-                review.copy(signBlockedReason = signing.refusal.reviewMessage)
+                review.copy(refusal = signing.refusal)
             } else {
                 review.copy(error = signing.refusal.reviewMessage)
             }

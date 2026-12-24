@@ -78,7 +78,7 @@ class ScanPSBTViewModelTest {
             key = key,
             details = reviewDetails(null, feeVerified = false, virtualSize = null),
             outputs = emptyList(),
-            signBlockedReason = null,
+            refusal = null,
             isSigning = true,
         )
         val viewModel = viewModel(signing, signNot)
@@ -116,7 +116,7 @@ class ScanPSBTViewModelTest {
     private fun cancelledWhileSigning(sign: () -> Signed): ScanPSBTViewModel {
         val started = CountDownLatch(1)
         val goOn = CountDownLatch(1)
-        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), signBlockedReason = null)
+        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), refusal = null)
         val viewModel = viewModel(review) { _, _ ->
             started.countDown()
             goOn.await()
@@ -145,18 +145,18 @@ class ScanPSBTViewModelTest {
     }
 
     @Test
-    fun aSignatureThatDidntVerifyKeepsSignOffForThatReview() {
+    fun aSignatureThatDidntVerifyTurnsTheReviewIntoARefusal() {
         val unverified = SigningRefusal.of(listOf(InputSigningRefusal.SignatureNotVerified(0)))
-        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), signBlockedReason = null)
+        val review = Stage.Reviewing(kat06, key, twoOutputs, emptyList(), refusal = null)
         val viewModel = viewModel(review) { _, _ -> Signed.Refused(unverified) }
 
         viewModel.sign()
         loop.runUntil { !scope.value.job.hasChildren }
 
         val shown = viewModel.uiState.value.stage as Stage.Reviewing
-        assertEquals(unverified.reviewMessage, shown.signBlockedReason)
+        assertEquals(unverified, shown.refusal)
         assertFalse(shown.isSigning)
-        // Sign does nothing from here on
+        // Nothing signs from here on
         val again = viewModel(shown, signNot)
         again.sign()
         loop.runUntil { !scope.value.job.hasChildren }
@@ -166,7 +166,7 @@ class ScanPSBTViewModelTest {
     @Test
     fun anotherRefusalAtSigningLeavesSignOn() {
         // Signed with the key that was reviewed, not with whatever wallet is open now
-        val review = Stage.Reviewing(kat06, walletKey(Kat06.master, isTestnet = true), twoOutputs, emptyList(), signBlockedReason = null)
+        val review = Stage.Reviewing(kat06, walletKey(Kat06.master, isTestnet = true), twoOutputs, emptyList(), refusal = null)
         var signedWith: WalletKey? = null
         val viewModel = viewModel(review) { _, key ->
             signedWith = key
@@ -206,7 +206,7 @@ class ScanPSBTViewModelTest {
         val owners = listOf(PsbtOutputOwnership.External, PsbtOutputOwnership.Ours(isChange = true, index = 3))
         val review = reviewing(psbt, key, Review.Readable(twoOutputs, owners, refusal = null))
 
-        assertEquals(null, review.signBlockedReason)
+        assertEquals(null, review.refusal)
         assertTrue(review.psbt === psbt && review.key === key)
         assertEquals(twoOutputs, review.details)
         assertEquals(twoOutputs.outputs.zip(owners, ::OutputWithType), review.outputs)
@@ -215,12 +215,13 @@ class ScanPSBTViewModelTest {
 
     @Test
     fun aReviewTheCoreRefusesIsShownWithItsReasonAndSignDoesNothing() {
-        val unchecked = Review.Readable(twoOutputs, twoOutputs.outputs.map { PsbtOutputOwnership.External }, SigningRefusal(WALLET_CHECK_FAILED))
+        val refusal = SigningRefusal(WALLET_CHECK_FAILED)
+        val unchecked = Review.Readable(twoOutputs, twoOutputs.outputs.map { PsbtOutputOwnership.External }, refusal)
         val review = reviewing(psbt, key, unchecked)
 
-        assertEquals(WALLET_CHECK_FAILED, review.signBlockedReason)
-        assertFalse(review.signBlockedReason!!, "parse" in review.signBlockedReason!!.lowercase())
-        assertFalse(review.signBlockedReason!!, "invalid" in review.signBlockedReason!!.lowercase())
+        assertSame(refusal, review.refusal)
+        assertFalse(WALLET_CHECK_FAILED, "parse" in WALLET_CHECK_FAILED.lowercase())
+        assertFalse(WALLET_CHECK_FAILED, "invalid" in WALLET_CHECK_FAILED.lowercase())
         assertTrue(review.outputs.none { it.isOurAddress })
 
         // Sign does nothing on it
@@ -228,10 +229,5 @@ class ScanPSBTViewModelTest {
         viewModel.sign()
         loop.runUntil { !scope.value.job.hasChildren }
         assertEquals(review, viewModel.uiState.value.stage)
-
-        // Missing previous transactions say how to get them, before Sign too
-        val missing = SigningRefusal.of(listOf(InputSigningRefusal.MissingPreviousTransaction(0), InputSigningRefusal.MissingPreviousTransaction(1)))
-        val owners = twoOutputs.outputs.map { PsbtOutputOwnership.External }
-        assertEquals(missing.reviewMessage, reviewing(psbt, key, Review.Readable(twoOutputs, owners, missing)).signBlockedReason)
     }
 }

@@ -17,7 +17,6 @@
     <string name="camera_unavailable_text">Permafrost couldn\'t open the back camera. Close any other app that is using it, then open Sign a transaction again. If it stays this way, restart the phone.</string>
 
     <string name="review_title">Review transaction</string>
-    <string name="review_refused_title">Permafrost won\'t sign this</string>
     <string name="review_failed_title">Signing failed</string>
     <string name="review_sending">Sending</string>
     <string name="review_moving">Moving to your own addresses</string>
@@ -31,6 +30,7 @@
     <string name="review_unknown">Unknown</string>
     <string name="review_outputs">Outputs (%1$d)</string>
     <string name="review_output">Output #%1$d</string>
+    <string name="review_output_not_yours">Output #%1$d, not yours</string>
     <string name="review_input">Input #%1$d</string>
     <string name="review_inputs">Inputs (%1$d)</string>
     <string name="review_details">Details</string>
@@ -41,6 +41,12 @@
     <string name="review_lock_time">Locktime</string>
     <string name="review_sign">Sign</string>
     <string name="review_signing">Signing…</string>
+
+    <string name="refusal_heading">Permafrost won\'t sign this</string>
+    <string name="refusal_title">Won\'t sign</string>
+    <string name="refusal_show_all">Show the whole transaction</string>
+    <string name="refusal_hide_all">Hide the whole transaction</string>
+    <string name="refusal_back">Go back</string>
 
     <string name="signed_title">Signed</string>
     <string name="signed_heading">Scan this with Sparrow</string>

@@ -1,6 +1,8 @@
 package io.github.yojen7.permafrost.core.ui.views
 
 import android.content.Context
+import android.text.Layout
+import android.text.TextPaint
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -8,6 +10,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import kotlin.math.ceil
 
 /**
  * Its two children at the ends of one line when both fit, else the second under the first: however
@@ -69,10 +72,35 @@ class LabelledValue @JvmOverloads constructor(
         (value.layoutParams as LayoutParams).gravity = Gravity.START
     }
 
+    /** For an amount ([fitAmount]): the sizes its value can have, in sp, the one to have first. */
+    var amountSizes: List<Float>? = null
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (stacked && naturalWidth(1) > MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight) {
-            value.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_heading))
-        }
+        val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        if (stacked && naturalWidth(1) > room) value.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_heading))
+        amountSizes?.let { value.fitAmount(it, room, beside = room - gap - naturalWidth(0)) }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }
+
+/**
+ * Sizes an amount so that it stays whole on one line of [room] px: a number broken in two reads as
+ * two numbers. [beside] is what its label leaves of the line.
+ */
+internal fun TextView.fitAmount(sizes: List<Float>, room: Int, beside: Int = room) {
+    val measuring = TextPaint(paint)
+    val px = sizes.map { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, it, resources.displayMetrics) }
+    setTextSize(TypedValue.COMPLEX_UNIT_PX, amountSize(px, room, beside) { size ->
+        measuring.textSize = size
+        ceil(Layout.getDesiredWidth(text, measuring)).toInt()
+    })
+}
+
+/**
+ * The size of an amount, of which [width] is how wide it is at one: the first of [sizes] that fits
+ * [beside] its label, or else a line of its own ([room]), or else as much smaller as that takes.
+ */
+internal fun amountSize(sizes: List<Float>, room: Int, beside: Int, width: (Float) -> Int): Float =
+    sizes.firstOrNull { width(it) <= beside }
+        ?: sizes.firstOrNull { width(it) <= room }
+        ?: generateSequence(sizes.last()) { it - 1 }.first { it <= 1 || width(it) <= room }

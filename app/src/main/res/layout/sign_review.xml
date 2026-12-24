@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sign, the review (the children of a ReviewView). A refusal, or why the last attempt failed, is pinned above the scrolling
-     transaction, so it is in view the moment it appears; Sign is at the end of a long list. The
-     cards of the transaction are added to review_cards. -->
+<!-- Sign, the review (the children of a ReviewView). Why the last attempt failed is pinned above the
+     scrolling transaction, so it is in view the moment it appears; Sign is at the end of a long
+     list. The cards of the transaction are added to review_cards. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <view
@@ -22,10 +22,10 @@
             android:padding="@dimen/space_4">
 
             <TextView
-                android:id="@+id/review_notice_title"
                 style="@style/TextAppearance.Permafrost.BodyStrong"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:text="@string/review_failed_title"
                 android:textColor="@color/danger" />
 
             <TextView

@@ -110,12 +110,8 @@ class ReviewTotalsTest {
             output(4, PsbtOutputOwnership.ClaimMismatch),
             output(5, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000)),
         )
-        fun badges(refused: Boolean) =
-            reviewSummary(reviewDetails(200, outputs.map { it.output }), outputs, refused).badges.map { outputBadge(it, refused)?.first }
-
-        val marked = listOf("CHANGE #7", "RECEIVE #0", "NOT YOURS", "CHANGE #2,000")
-        assertEquals(listOf("PAYMENT") + marked, badges(refused = false))
-        assertEquals(listOf(null) + marked, badges(refused = true))
+        val badges = reviewSummary(reviewDetails(200, outputs.map { it.output }), outputs, refused = false).badges
+        assertEquals(listOf("PAYMENT", "CHANGE #7", "RECEIVE #0", "NOT YOURS", "CHANGE #2,000"), badges.map { outputBadge(it).first })
     }
 
     @Test

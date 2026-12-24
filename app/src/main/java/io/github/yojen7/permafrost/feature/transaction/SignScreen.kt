@@ -26,7 +26,8 @@ import io.github.yojen7.permafrost.navigation.Screen
  * Sign: scan a transaction (a PSBT, in any supported QR format), review it, sign it, and show the
  * result as a QR again. [ScannerHost] does the scanning and [ScanPSBTViewModel] the rest; this
  * shows the stage it is at, under one top bar that names the account in use: the camera, the
- * transaction being read, the review ([ReviewView]) or the signed QR ([SignedView]).
+ * transaction being read, the review ([ReviewView]), why it won't be signed ([RefusalView]) or the
+ * signed QR ([SignedView]).
  *
  * Back leaves the screen from any stage; whatever was scanned or signed goes with it.
  */
@@ -43,7 +44,7 @@ class SignScreen(
     private lateinit var topBar: TopBar
     private lateinit var body: FrameLayout
 
-    // What the body shows, and for what: a stage's class, with the PSBT for a review
+    // What the body shows, and for what: a stage's class, with the PSBT for a review; or a refusal
     private var content: View? = null
     private var contentKey: Any? = null
 
@@ -104,9 +105,14 @@ class SignScreen(
                 message(context, R.string.scan_parsing, busy = true)
             }
 
-            is Stage.Reviewing -> content(Stage.Reviewing::class to stage.psbt, R.string.review_title) {
-                ReviewView(context, stage, onSign = viewModel::sign, onCancel = viewModel::scanAgain)
-            }.update(stage)
+            // Also when a signature didn't verify: the review gives way to the refusal
+            is Stage.Reviewing -> if (stage.refusal != null) {
+                content(stage.refusal, R.string.refusal_title) { RefusalView(context, stage, stage.refusal, topBar, onBack) }
+            } else {
+                content(Stage.Reviewing::class to stage.psbt, R.string.review_title) {
+                    ReviewView(context, stage, onSign = viewModel::sign, onCancel = viewModel::scanAgain)
+                }.update(stage)
+            }
 
             is Stage.Signed -> content(Stage.Signed::class, R.string.signed_title) {
                 SignedView(context, scope, viewModel::setDensity, onSignAnother = viewModel::scanAgain, onDone = onBack)
