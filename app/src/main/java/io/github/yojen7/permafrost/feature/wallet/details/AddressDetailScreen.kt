@@ -45,7 +45,7 @@ class AddressDetailScreen(
                 R.style.TextAppearance_Permafrost_MonoStrong,
             )
         }, above = R.dimen.space_4)
-        column.add(text(context, R.style.TextAppearance_Permafrost_Small, context.getString(R.string.address_compare)))
+        if (!address.isChange) column.add(text(context, R.style.TextAppearance_Permafrost_Small, context.getString(R.string.address_compare)))
         scope = Scope(Dispatch.mainImmediate).also {
             it.launch { qr.show(withContext(Dispatch.background) { QRCodeGenerator.generateAddressQRCode(address.address) }) }
         }
