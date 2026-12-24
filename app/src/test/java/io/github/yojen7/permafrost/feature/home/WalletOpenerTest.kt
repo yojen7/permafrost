@@ -54,8 +54,6 @@ class WalletOpenerTest {
 
         override fun needsPassphraseInput(walletId: String) = walletId in needing
 
-        override fun canReadKey(walletId: String) = readable
-
         override suspend fun setSessionPassphrase(walletId: String, passphrase: CharArray): String? {
             given += passphrase
             enterGate?.await()

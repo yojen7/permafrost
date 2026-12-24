@@ -53,13 +53,6 @@ class PassphraseManager(
         return metadata.hasPassphrase && !sessionSeeds.containsKey(walletId)
     }
 
-    /** Whether the open vault's wallet is [walletId] and its key reads. */
-    fun canReadKey(walletId: String): Boolean {
-        val (_, entropy) = entropyOf(walletId) ?: return false
-        entropy.fill(0)
-        return true
-    }
-
     /**
      * The entropy of the open vault's wallet [walletId], with its metadata, or null when the
      * wallet's key can't be read. The caller zeroes the entropy.

@@ -6,8 +6,6 @@ package io.github.yojen7.permafrost.domain
  */
 interface WalletPassphrases {
     fun needsPassphraseInput(walletId: String): Boolean
-    /** Whether the open vault's wallet [walletId] has a key that reads. */
-    fun canReadKey(walletId: String): Boolean
     /**
      * Applies [passphrase] for this session; null when it gives the wallet's fingerprint, why not
      * otherwise. [passphrase] is only read; the caller zeroes it.

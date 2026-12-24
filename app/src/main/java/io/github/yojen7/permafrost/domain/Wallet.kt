@@ -288,8 +288,6 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         return refusal
     }
 
-    override fun canReadKey(walletId: String): Boolean = passphraseManager.canReadKey(walletId)
-
     override fun passphraseFingerprint(walletId: String, passphrase: CharArray): String? =
         passphraseManager.fingerprint(walletId, passphrase)
 
