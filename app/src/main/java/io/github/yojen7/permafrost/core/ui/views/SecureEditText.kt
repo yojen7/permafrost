@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.NoCopySpan
 import android.text.TextUtils
 import android.text.method.PasswordTransformationMethod
 import android.util.AttributeSet
@@ -157,7 +159,10 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     /** A copy of the text for the caller, who wipes it. */
     fun chars(): CharArray = CharArray(length()).also { TextUtils.getChars(text, 0, length(), it, 0) }
 
-    /** True while [wipe] writes over the text: a change made then is not the user typing. */
+    /**
+     * True while [wipe] writes over the text, and while the text is set anew only to be shown or
+     * hidden: a change made then is not the user typing.
+     */
     var wiping: Boolean = false
         private set
 
@@ -170,7 +175,7 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
         if (length() > 0) {
             wiping = true
             try {
-                text.replace(0, length(), FILLER.toString().repeat(length()))
+                text.overwrite()
             } finally {
                 wiping = false
             }
@@ -181,6 +186,28 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
         reveal(false)
     }
 
+    private fun Editable.overwrite() {
+        replace(0, length, FILLER.toString().repeat(length))
+    }
+
+    /**
+     * A change of the input type or the transformation has the framework copy the text into a new
+     * Editable. The one it leaves behind is written over, once nothing listens to it any more.
+     */
+    private inline fun leavingNoCopy(change: () -> Unit) {
+        val left = text
+        val wasWiping = wiping
+        wiping = true
+        try {
+            change()
+        } finally {
+            wiping = wasWiping
+        }
+        if (text === left || left.isEmpty()) return
+        left.getSpans(0, left.length, NoCopySpan::class.java).forEach(left::removeSpan)
+        left.overwrite()
+    }
+
     override fun onTextChanged(text: CharSequence?, start: Int, before: Int, after: Int) {
         super.onTextChanged(text, start, before, after)
         if (text.isNullOrEmpty()) reveal(false)
@@ -188,12 +215,12 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
 
     private fun refresh() {
         val at = selectionEnd
-        inputType = SecureInput.inputType(number, revealed)
+        leavingNoCopy { inputType = SecureInput.inputType(number, revealed) }
         // No cursor insertion ("Paste") menu in password or passphrase fields
         customInsertionActionModeCallback = if (SecureInput.allowsPaste(number)) null else NoActionMode
         // Set after the input type, which installs the framework's password method: that one may
         // show the last typed character for a moment, and this one never does
-        transformationMethod = if (!number && !revealed) Dots else null
+        leavingNoCopy { transformationMethod = if (!number && !revealed) Dots else null }
         // The input type also brings the framework's monospace: right for dots, but text is in the app's own type
         if (revealed) typeface = Typeface.SANS_SERIF
         if (wraps) {

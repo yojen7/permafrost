@@ -141,6 +141,17 @@ class SecureInputTest {
         assertTrue(refresh.indexOf("inputType = ") < refresh.indexOf("setHorizontallyScrolling(false)"))
     }
 
+    /** Each of the two has the framework go on with a copy of the text. */
+    @Test
+    fun `showing or hiding the text writes over the copy that is left behind`() {
+        val field = stripComments(File("src/main/java/io/github/yojen7/permafrost/core/ui/views/SecureEditText.kt").readText())
+        for (change in listOf("inputType = ", "transformationMethod = ")) {
+            assertEquals(change, 1, Regex(change).findAll(field).count())
+            assertTrue(change, field.contains("leavingNoCopy { $change"))
+        }
+        assertTrue(extractMemberBody(field, "private inline fun leavingNoCopy(").contains("left.overwrite()"))
+    }
+
     // What the check then does with the text is in WalletOpenerTest
     @Test
     fun `Home hands on every change of the passphrase, and wipes it once its work has ended`() {
