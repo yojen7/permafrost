@@ -34,7 +34,11 @@
     <string name="address_qr">Address QR code</string>
     <string name="qr_failed">The QR code can\'t be shown. Go back and open this screen again.</string>
     <!-- Export to Sparrow -->
-    <string name="export_hint">In Sparrow, add this account as a watch-only wallet:\n1. New Wallet, Airgapped Hardware Wallet, Jade.\n2. Scan this QR code. Sparrow then labels the keystore \"Jade\": that is expected.\n3. Compare receive address #0 in Sparrow with Addresses here.</string>
+    <string name="export_show_text">Show as text</string>
+    <string name="export_hide_text">Hide the text</string>
+    <string name="export_step_wallet">In Sparrow: New Wallet, Airgapped Hardware Wallet, Jade.</string>
+    <string name="export_step_scan">Scan this code. Sparrow labels the keystore \"Jade\": that is expected.</string>
+    <string name="export_step_compare">Compare this address with Sparrow\'s:</string>
     <string name="export_qr">Watch-only wallet QR code</string>
     <string name="export_failed">The export can\'t be made. Open the wallet again.</string>
     <string name="export_descriptor">The same as text (output descriptor)</string>

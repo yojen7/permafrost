@@ -1,5 +1,8 @@
 package io.github.yojen7.permafrost.feature.wallet.details
 
+import io.github.yojen7.permafrost.bitcoin.KatKit
+import io.github.yojen7.permafrost.btc.Bitcoin
+import io.github.yojen7.permafrost.btc.decodeExtendedPublicKey
 import io.github.yojen7.permafrost.core.run.runBlocking
 import io.github.yojen7.permafrost.core.storage.Sessions
 import io.github.yojen7.permafrost.core.storage.StoredWallet
@@ -8,23 +11,27 @@ import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
+import io.github.yojen7.permafrost.domain.manager.AccountSwitch
 import io.github.yojen7.permafrost.domain.manager.WalletCreationManager
 import io.github.yojen7.permafrost.domain.service.bitcoin.BitcoinService
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
+import io.github.yojen7.permafrost.signer.chainHash
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 import io.github.yojen7.permafrost.storage.FakeSession
 import io.github.yojen7.permafrost.testdata.TestEntropy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * The wallet screens on the stack (Wallet details and the five it opens), and what they decide
- * themselves: the fingerprint shown, where the address list ends, which account can be removed,
- * which account number can be added. What they draw is checked on the emulator.
+ * themselves: the fingerprint shown, where the address list ends, the address to compare on Export,
+ * which account can be removed, which account number can be added. What they draw is checked on the emulator.
  */
 class WalletScreensTest {
 
@@ -89,6 +96,70 @@ class WalletScreensTest {
         while (nextAddressCount(loaded) > 0) loaded += nextAddressCount(loaded)
         assertEquals(2_000, loaded)
         assertEquals(SINGLE_SIG_ADDRESS_GAP, loaded)
+    }
+
+    // ==================== Export ====================
+
+    /** The test mnemonic's wallet with accounts 0 to 3, open on account 0, in a vault that takes changes. */
+    private class OpenWallet(testnet: Boolean) {
+        val session = object : FakeSession(
+            WalletCreationManager.buildWallet(
+                BitcoinService(), WalletCreationManager.IMPORTED_WALLET_NAME, TestEntropy.of(TestEntropy.ABANDON_ABOUT),
+                DerivationPaths.forNetwork(testnet), passphrase = CharArray(0), highestAccount = 3
+            )
+        ) {
+            override fun updateMetadata(metadata: WalletMetadata) = open.also {
+                if (it) stored = StoredWallet(stored!!.entropy, metadata)
+            }
+        }
+        val id = session.metadata()!!.id
+        val wallet: Wallet
+
+        init {
+            val sessions = Sessions()
+            wallet = Wallet(sessions)
+            assertTrue(sessions.open(session, sessions.generation()))
+            assertTrue(runBlocking { wallet.loadWalletList() && wallet.openWallet(id) })
+        }
+
+        fun switchTo(account: Int) =
+            assertEquals(AccountSwitch.SWITCHED, runBlocking { wallet.switchActiveAccount(id, account) })
+    }
+
+    @Test
+    fun `the address on Export is the first that Addresses lists, and the first of the exported key`() {
+        for (testnet in listOf(false, true)) {
+            val open = OpenWallet(testnet)
+            val wallet = open.wallet
+            val shown = listOf(0, 3).map { account ->
+                open.switchTo(account)
+                val address = firstReceiveAddress(wallet, wallet.getActiveWalletState()!!)!!
+                assertEquals(wallet.generateAddresses(ADDRESS_BATCH, offset = 0, isChange = false)!![0].address, address)
+
+                val descriptor = wallet.getExportDescriptor()!!
+                assertTrue(descriptor, descriptor.startsWith("wpkh([73c5da0a/84h/${if (testnet) 1 else 0}h/${account}h]"))
+                val exported = decodeExtendedPublicKey(descriptor.substringAfter(']').substringBefore('/')).second
+                val first = exported.derivePublicKey(0).derivePublicKey(0).publicKey
+                assertEquals(Bitcoin.computeP2WpkhAddress(first, chainHash(testnet)), address)
+                address
+            }
+            // Account 0's, as other software has it; account 3's is another
+            val known = KatKit.wallet("K1").run { if (testnet) this.testnet else mainnet }.addresses.getValue("receive0")
+            assertEquals(known.address, shown[0])
+            assertNotEquals(shown[0], shown[1])
+        }
+    }
+
+    @Test
+    fun `an address that comes once another account is open, or none, is not shown`() {
+        val open = OpenWallet(testnet = true)
+        val before = open.wallet.getActiveWalletState()!!
+        open.switchTo(1)
+        assertNull(firstReceiveAddress(open.wallet, before))
+        val after = open.wallet.getActiveWalletState()!!
+        assertNotNull(firstReceiveAddress(open.wallet, after))
+        open.wallet.lock()
+        assertNull(firstReceiveAddress(open.wallet, after))
     }
 
     // ==================== Accounts ====================
