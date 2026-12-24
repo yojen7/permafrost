@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The frame of the screens shown while no session is open (setup, unlock, key lost, unsupported):
      the debug build's banner; the logo and the name over the screen's own content, which is added to
-     auth_column; and in the footer the screen's one button, under the button that erases something
-     once that was asked about -->
+     auth_column; and in the footer the screen's one button, with a line over it or the button that
+     erases something, once that was asked about. Setup's password pages have the bar in place of
+     the logo -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -20,7 +21,14 @@
         android:textColor="@color/on_danger"
         android:visibility="gone" />
 
+    <io.github.yojen7.permafrost.core.ui.views.TopBar
+        android:id="@+id/auth_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
     <ScrollView
+        android:id="@+id/auth_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -65,6 +73,14 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <TextView
+            android:id="@+id/auth_note"
+            style="@style/TextAppearance.Permafrost.Small"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_3"
+            android:visibility="gone" />
+
         <!-- Over the button, which says Cancel by then: a double tap there erases nothing -->
         <Button
             android:id="@+id/auth_erase"
@@ -74,9 +90,22 @@
             android:layout_marginBottom="@dimen/space_3"
             android:visibility="gone" />
 
-        <Button
-            android:id="@+id/auth_button"
+        <!-- While setup runs the button is disabled and shows the ring in place of its label -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content">
+
+            <Button
+                android:id="@+id/auth_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <ProgressBar
+                android:id="@+id/auth_progress"
+                android:layout_width="@dimen/icon"
+                android:layout_height="@dimen/icon"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 </LinearLayout>

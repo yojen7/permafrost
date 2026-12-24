@@ -3,6 +3,7 @@ package io.github.yojen7.permafrost.feature.auth
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.storage.KeyDerivation
 import io.github.yojen7.permafrost.core.run.Dispatch
@@ -15,6 +16,7 @@ import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.storage.Vault.SetupResult
 import io.github.yojen7.permafrost.core.storage.Vault.UnlockResult
 import io.github.yojen7.permafrost.core.storage.VaultSession
+import io.github.yojen7.permafrost.core.ui.views.SECOND_TAP_MS
 import io.github.yojen7.permafrost.domain.Wallet
 import java.nio.CharBuffer
 import java.util.concurrent.atomic.AtomicReference
@@ -22,6 +24,11 @@ import java.util.concurrent.atomic.AtomicReference
 /** The shortest app password setup takes, for every one of the three. */
 const val MIN_PASSWORD_LENGTH = 8
 
+/**
+ * Why setup doesn't go on: what to say, and under which of the six [field]s, counted as
+ * [AuthViewModel.setupPassword] takes them; null when it is about none of them.
+ */
+data class SetupError(val message: String, val field: Int? = null)
 
 /**
  * What is wrong with the passwords typed at setup, or null. [decoy] and [duress] are null when not
@@ -36,15 +43,21 @@ fun setupPasswordError(
     mainConfirm: CharSequence,
     decoy: Pair<CharSequence, CharSequence>?,
     duress: Pair<CharSequence, CharSequence>?
-): String? {
-    for ((label, pair) in listOf("app" to (main to mainConfirm), "decoy" to decoy, "duress" to duress)) {
-        val (password, confirm) = pair ?: continue
-        if (!KeyDerivation.printable(password) || !KeyDerivation.printable(confirm)) return Vault.PASSWORD_CHARACTERS
-        if (password.length < MIN_PASSWORD_LENGTH) return "Use at least $MIN_PASSWORD_LENGTH characters for the $label password."
-        if (password != confirm) return "The two $label passwords don't match."
+): SetupError? {
+    val pairs = listOf(main to mainConfirm, decoy, duress)
+    pairs.forEachIndexed { i, pair ->
+        val (password, confirm) = pair ?: return@forEachIndexed
+        val label = listOf("app", "decoy", "duress")[i]
+        if (!KeyDerivation.printable(password)) return SetupError(Vault.PASSWORD_CHARACTERS, 2 * i)
+        if (!KeyDerivation.printable(confirm)) return SetupError(Vault.PASSWORD_CHARACTERS, 2 * i + 1)
+        if (password.length < MIN_PASSWORD_LENGTH) return SetupError("Use at least $MIN_PASSWORD_LENGTH characters for the $label password.", 2 * i)
+        if (password != confirm) return SetupError("The two $label passwords don't match.", 2 * i + 1)
     }
-    val all = listOfNotNull(main, decoy?.first, duress?.first)
-    if (all.distinct().size != all.size) return "Keep your passwords different."
+    // Said of the later of the two
+    val all = pairs.map { it?.first }
+    all.forEachIndexed { i, password ->
+        if (password != null && all.indexOf(password) < i) return SetupError("Keep your passwords different.", 2 * i)
+    }
     return null
 }
 
@@ -59,19 +72,21 @@ fun setupPasswordError(
  * made of any of them.
  *
  * @param loadWallets loads the wallet list of the session just opened; false when it can't
+ * @param now the time in ms, on the clock of touches
  * @param onEvent where the screen goes next, called on the main thread
  */
 class AuthViewModel internal constructor(
     private val vault: Vault,
     private val loadWallets: suspend () -> Boolean,
     private val scope: Scope,
+    private val now: () -> Long = SystemClock::uptimeMillis,
     private val onEvent: (AuthEvent) -> Unit,
 ) {
     constructor(context: Context, scope: Scope, onEvent: (AuthEvent) -> Unit) : this(
         AppVault.get(context),
         Wallet.getInstance(context.applicationContext)::loadWalletList,
         scope,
-        onEvent,
+        onEvent = onEvent,
     )
 
     /** @property aboutPassword the error is about what was typed, and belongs under the field */
@@ -83,14 +98,14 @@ class AuthViewModel internal constructor(
         val confirmDelete: Boolean = false,
     )
 
-    /** Setup: a warning to confirm, then the passwords. */
-    enum class SetupStep { WARNING, PASSWORDS }
+    /** Setup's pages: a warning to confirm, the app password, then the optional passwords. */
+    enum class SetupStep { WARNING, PASSWORD, EXTRA }
 
     data class SetupUiState(
         val step: SetupStep = SetupStep.WARNING,
         val useDecoy: Boolean = false,
         val useDuress: Boolean = false,
-        val errorMessage: String = "",
+        val error: SetupError? = null,
         val isProcessing: Boolean = false
     )
 
@@ -279,35 +294,67 @@ class AuthViewModel internal constructor(
         }
     }
 
-    /** The user has read the warning and has their paper seed. */
-    fun confirmWarning() {
-        _setupState.update { it.copy(step = SetupStep.PASSWORDS, errorMessage = "") }
+    // When setup's page on display was opened
+    private var pageOpened = now()
+
+    private fun openPage(step: SetupStep) {
+        pageOpened = now()
+        _setupState.update { it.copy(step = step, error = null) }
     }
 
     /**
-     * Back from the passwords to the warning, with the optional passwords off again. False, and
-     * nothing changes, while setup is running or on the warning already. The screen wipes its fields.
+     * The button of setup's page, or the keyboard's Done on its last field: on to the next page, or
+     * sets up. The three pages have their button in one place, so a page that has just opened takes
+     * no tap: the second of two quick ones would pass it unread, and set up without its passwords.
+     *
+     * @param typed copies of what is in the six fields, in the order of [setupPassword]; all zeroed
      */
-    fun backToWarning(): Boolean {
+    fun setupNext(typed: () -> List<CharArray>) {
         val state = _setupState.value
-        if (state.isProcessing || state.step != SetupStep.PASSWORDS) return false
-        _setupState.value = SetupUiState()
-        return true
+        if (state.isProcessing || now() - pageOpened < SECOND_TAP_MS) return
+        when (state.step) {
+            SetupStep.WARNING -> openPage(SetupStep.PASSWORD)
+            SetupStep.PASSWORD -> {
+                val copies = typed()
+                val error = setupPasswordError(CharBuffer.wrap(copies[0]), CharBuffer.wrap(copies[1]), null, null)
+                copies.forEach { it.fill('\u0000') }
+                if (error == null) openPage(SetupStep.EXTRA) else _setupState.update { it.copy(error = error) }
+            }
+            SetupStep.EXTRA -> typed().let { setupPassword(it[0], it[1], it[2], it[3], it[4], it[5]) }
+        }
+    }
+
+    /**
+     * Back one page; nothing while setup is running. From the optional passwords everything typed and
+     * switched on stays. From the app password it goes: the screen wipes its fields.
+     */
+    fun setupBack() {
+        val state = _setupState.value
+        when {
+            state.isProcessing -> {}
+            state.step == SetupStep.EXTRA -> openPage(SetupStep.PASSWORD)
+            else -> _setupState.value = SetupUiState()
+        }
+    }
+
+    /** The app is being left, which wipes every field: back to the app password, which would be empty and out of sight. */
+    fun setupLeft() {
+        if (_setupState.value.step == SetupStep.EXTRA) openPage(SetupStep.PASSWORD)
     }
 
     /** The screen wipes the decoy fields when the switch goes off. */
     fun setUseDecoy(use: Boolean) {
-        _setupState.update { it.copy(useDecoy = use, errorMessage = "") }
+        _setupState.update { it.copy(useDecoy = use, error = null) }
     }
 
     /** The screen wipes the duress fields when the switch goes off. */
     fun setUseDuress(use: Boolean) {
-        _setupState.update { it.copy(useDuress = use, errorMessage = "") }
+        _setupState.update { it.copy(useDuress = use, error = null) }
     }
 
     /** Something was typed into a password field: the error goes (as [unlockTyped]). */
     fun setupTyped() {
-        _setupState.update { it.copy(errorMessage = "") }
+        _setupState.update { it.copy(error = null) }
     }
 
     /**
@@ -343,7 +390,10 @@ class AuthViewModel internal constructor(
         val handed = if (error == null) listOfNotNull(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }) else emptyList()
         typed.forEach { a -> if (handed.none { it === a }) a.fill('\u0000') }
         if (error != null) {
-            _setupState.update { it.copy(errorMessage = error) }
+            _setupState.update {
+                // Never said of a field that is out of sight
+                it.copy(error = error, step = if (error.field in 0..1) SetupStep.PASSWORD else it.step)
+            }
             return
         }
         // Before the first prompt: a lock from here on opens no session
@@ -355,7 +405,7 @@ class AuthViewModel internal constructor(
             if (!handedToUi) opened.get()?.let(vault.sessions::close)
         }) {
             if (_setupState.value.isProcessing) return@launch
-            _setupState.update { it.copy(isProcessing = true, errorMessage = "") }
+            _setupState.update { it.copy(isProcessing = true, error = null) }
             val result = withContext(Dispatch.background) {
                 vault.setUp(main, decoy.takeIf { state.useDecoy }, duress.takeIf { state.useDuress }, generation).also { r ->
                     if (r is SetupResult.Done) opened.set(r.session)
@@ -366,26 +416,26 @@ class AuthViewModel internal constructor(
                     withContext(Dispatch.background) { loadWallets() }
                     handedToUi = true
                     onEvent(AuthEvent.SetupComplete)
-                    ""
+                    null
                 }
                 SetupResult.Interrupted -> {
                     onEvent(AuthEvent.SetupInterrupted)
-                    ""
+                    null
                 }
                 // A vault is there already, untouched: to its unlock (or lost-key) screen
                 SetupResult.Exists -> {
                     onEvent(AuthEvent.Reroute)
-                    ""
+                    null
                 }
                 is SetupResult.Unsupported -> {
                     onEvent(AuthEvent.Unsupported(result.reason))
-                    ""
+                    null
                 }
                 SetupResult.Cancelled -> "The screen lock was cancelled, so nothing was saved. Tap Set up to try again."
                 SetupResult.LockedOut -> "Too many wrong screen lock attempts. Nothing was saved: wait until the screen lock lets you try again."
                 SetupResult.Failed -> "Setup didn't finish, and nothing was saved. Tap Set up to try again."
             }
-            _setupState.update { it.copy(isProcessing = false, errorMessage = message) }
+            _setupState.update { it.copy(isProcessing = false, error = message?.let { SetupError(it) }) }
         }
     }
 }

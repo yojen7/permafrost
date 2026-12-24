@@ -123,7 +123,7 @@
                     android:id="@+id/import_options_next"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/import_next" />
+                    android:text="@string/next" />
             </FrameLayout>
         </LinearLayout>
 
@@ -196,7 +196,7 @@
                     android:id="@+id/import_words_next"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/import_next" />
+                    android:text="@string/next" />
             </FrameLayout>
 
             <io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView

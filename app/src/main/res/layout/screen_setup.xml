@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Setup, inside auth_page: the warning, then (in its place) the passwords -->
+<!-- Setup, inside auth_page: three pages, each shown in the others' place. Page 1 is the warning, the
+     others take the passwords -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <LinearLayout
@@ -20,138 +21,90 @@
             android:visibility="gone" />
 
         <TextView
-            style="@style/TextAppearance.Permafrost.Heading"
+            style="@style/TextAppearance.Permafrost.Headline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/setup_title" />
-
-        <io.github.yojen7.permafrost.core.ui.views.Card
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_2">
-
-            <TextView
-                style="@style/Widget.Permafrost.Paragraph"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/setup_warning_1" />
-
-            <TextView
-                style="@style/Widget.Permafrost.Paragraph"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/setup_warning_2" />
-
-            <TextView
-                style="@style/Widget.Permafrost.Paragraph"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/setup_warning_3"
-                android:textStyle="bold" />
-        </io.github.yojen7.permafrost.core.ui.views.Card>
-
-        <Button
-            android:id="@+id/setup_continue"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_6"
-            android:text="@string/setup_have_seed" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/setup_passwords"
-        android:accessibilityDataSensitive="yes"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone">
+            android:lineHeight="28sp"
+            android:text="@string/setup_title"
+            android:textSize="22sp" />
 
         <TextView
-            style="@style/TextAppearance.Permafrost.Heading"
+            style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/setup_password_title" />
+            android:layout_marginTop="@dimen/space_2"
+            android:text="@string/setup_lost_if" />
+
+        <!-- The ways to lose the wallet, added in code: a bullet's look can't be set here -->
+        <LinearLayout
+            android:id="@+id/setup_ways"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:paddingStart="19dp"
+            android:paddingEnd="@dimen/space_4"
+            android:paddingTop="6dp"
+            android:paddingBottom="@dimen/card_padding" />
 
         <TextView
             style="@style/TextAppearance.Permafrost.Small"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_1"
-            android:text="@string/setup_password_hint" />
+            android:layout_marginTop="@dimen/space_3"
+            android:breakStrategy="balanced"
+            android:text="@string/setup_lost_otherwise" />
 
-        <!-- Shown, as on Unlock, while the keyboard or an accessibility service is not a system app -->
+        <TextView
+            style="@style/TextAppearance.Permafrost.BodyStrong"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_3"
+            android:text="@string/setup_after_a_loss" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/setup_passwords"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityDataSensitive="yes"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <!-- On both pages, as on Unlock: shown while the keyboard or an accessibility service is not a system app -->
         <TextView
             android:id="@+id/setup_input_warning"
             style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
+            android:paddingBottom="@dimen/space_3"
             android:text="@string/input_environment_warning"
             android:visibility="gone" />
 
-        <TextView
-            style="@style/TextAppearance.Permafrost.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:layout_marginBottom="@dimen/space_1"
-            android:labelFor="@+id/setup_password"
-            android:text="@string/password" />
-
-        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-            android:id="@+id/setup_password"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:imeOptions="actionNext" />
-
-        <TextView
-            style="@style/TextAppearance.Permafrost.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:layout_marginBottom="@dimen/space_1"
-            android:labelFor="@+id/setup_confirm"
-            android:text="@string/confirm_password" />
-
-        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-            android:id="@+id/setup_confirm"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:imeOptions="actionDone" />
-
-        <Switch
-            android:id="@+id/setup_use_decoy"
-            style="@style/TextAppearance.Permafrost.BodyStrong"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_5"
-            android:minHeight="@dimen/touch_min"
-            android:text="@string/decoy_password" />
-
-        <TextView
-            style="@style/TextAppearance.Permafrost.Small"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/decoy_hint" />
-
         <LinearLayout
-            android:id="@+id/setup_decoy_fields"
+            android:id="@+id/setup_app"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/TextAppearance.Permafrost.Small"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_password_hint" />
 
             <TextView
                 style="@style/TextAppearance.Permafrost.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_3"
-                android:layout_marginBottom="@dimen/space_1"
-                android:labelFor="@+id/setup_decoy"
-                android:text="@string/decoy_password" />
+                android:layout_marginTop="@dimen/space_4"
+                android:layout_marginBottom="@dimen/label_gap"
+                android:labelFor="@+id/setup_password"
+                android:text="@string/password" />
 
             <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-                android:id="@+id/setup_decoy"
+                android:id="@+id/setup_password"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:imeOptions="actionNext" />
@@ -160,104 +113,178 @@
                 style="@style/TextAppearance.Permafrost.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_3"
-                android:layout_marginBottom="@dimen/space_1"
-                android:labelFor="@+id/setup_decoy_confirm"
-                android:text="@string/confirm_decoy_password" />
+                android:layout_marginTop="@dimen/space_4"
+                android:layout_marginBottom="@dimen/label_gap"
+                android:labelFor="@+id/setup_confirm"
+                android:text="@string/confirm_password" />
 
             <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-                android:id="@+id/setup_decoy_confirm"
+                android:id="@+id/setup_confirm"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:imeOptions="actionDone" />
         </LinearLayout>
-
-        <Switch
-            android:id="@+id/setup_use_duress"
-            style="@style/TextAppearance.Permafrost.BodyStrong"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_5"
-            android:minHeight="@dimen/touch_min"
-            android:text="@string/duress_password" />
-
-        <TextView
-            style="@style/TextAppearance.Permafrost.Small"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/duress_hint" />
 
         <LinearLayout
-            android:id="@+id/setup_duress_fields"
+            android:id="@+id/setup_extra"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
+            android:orientation="vertical">
 
             <TextView
-                style="@style/TextAppearance.Permafrost.Caption"
+                style="@style/TextAppearance.Permafrost.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_extra_hint"
+                android:textColor="@color/text_secondary" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/space_4"
+                android:paddingTop="@dimen/space_1"
+                android:paddingBottom="@dimen/space_4">
+
+                <Switch
+                    android:id="@+id/setup_use_decoy"
+                    style="@style/TextAppearance.Permafrost.Row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:minHeight="@dimen/touch_min"
+                    android:text="@string/decoy_password" />
+
+                <!-- Right under the switch's text, which is less tall than what can be touched -->
+                <TextView
+                    style="@style/TextAppearance.Permafrost.Small"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-5dp"
+                    android:layout_marginEnd="76dp"
+                    android:breakStrategy="balanced"
+                    android:lineHeight="23sp"
+                    android:text="@string/decoy_hint"
+                    android:textSize="16sp" />
+
+                <LinearLayout
+                    android:id="@+id/setup_decoy_fields"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:layout_marginBottom="@dimen/label_gap"
+                        android:labelFor="@+id/setup_decoy"
+                        android:text="@string/decoy_password" />
+
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
+                        android:id="@+id/setup_decoy"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext" />
+
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:layout_marginBottom="@dimen/label_gap"
+                        android:labelFor="@+id/setup_decoy_confirm"
+                        android:text="@string/confirm_decoy_password" />
+
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
+                        android:id="@+id/setup_decoy_confirm"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionDone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
-                android:layout_marginBottom="@dimen/space_1"
-                android:labelFor="@+id/setup_duress"
-                android:text="@string/duress_password" />
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/space_4"
+                android:paddingTop="@dimen/space_1"
+                android:paddingBottom="@dimen/space_4">
 
-            <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-                android:id="@+id/setup_duress"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionNext" />
+                <Switch
+                    android:id="@+id/setup_use_duress"
+                    style="@style/TextAppearance.Permafrost.Row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:minHeight="@dimen/touch_min"
+                    android:text="@string/duress_password" />
 
-            <TextView
-                style="@style/TextAppearance.Permafrost.Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_3"
-                android:layout_marginBottom="@dimen/space_1"
-                android:labelFor="@+id/setup_duress_confirm"
-                android:text="@string/confirm_duress_password" />
+                <!-- Right under the switch's text, which is less tall than what can be touched -->
+                <TextView
+                    style="@style/TextAppearance.Permafrost.Small"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="-5dp"
+                    android:layout_marginEnd="76dp"
+                    android:breakStrategy="balanced"
+                    android:lineHeight="23sp"
+                    android:text="@string/duress_hint"
+                    android:textSize="16sp" />
 
-            <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-                android:id="@+id/setup_duress_confirm"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionDone" />
+                <LinearLayout
+                    android:id="@+id/setup_duress_fields"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:layout_marginBottom="@dimen/label_gap"
+                        android:labelFor="@+id/setup_duress"
+                        android:text="@string/duress_password" />
+
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
+                        android:id="@+id/setup_duress"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext" />
+
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:layout_marginBottom="@dimen/label_gap"
+                        android:labelFor="@+id/setup_duress_confirm"
+                        android:text="@string/confirm_duress_password" />
+
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
+                        android:id="@+id/setup_duress_confirm"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionDone" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
+        <!-- Why setup didn't finish, when it is about no field -->
         <TextView
             android:id="@+id/setup_error"
             style="@style/Widget.Permafrost.Error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4" />
-
-        <TextView
-            style="@style/TextAppearance.Permafrost.Small"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_5"
-            android:text="@string/setup_lock_note" />
-
-        <!-- While setup runs the button is disabled and shows the ring in place of its label.
-             Room under it: at the end of the form it sits clear of the navigation bar -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:layout_marginBottom="@dimen/space_6">
-
-            <Button
-                android:id="@+id/setup_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <ProgressBar
-                android:id="@+id/setup_progress"
-                android:layout_width="@dimen/icon"
-                android:layout_height="@dimen/icon"
-                android:layout_gravity="center"
-                android:visibility="gone" />
-        </FrameLayout>
     </LinearLayout>
 </merge>

@@ -3,6 +3,7 @@
     <string name="app_name">Permafrost</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
+    <string name="next">Next</string>
     <!-- The two buttons of a stepper, for accessibility tools: they show only the signs -->
     <string name="minus">Minus</string>
     <string name="plus">Plus</string>

@@ -2,23 +2,31 @@
 <!-- Setup, Unlock and the vault-state screens. The messages the vault's answers turn into are in
      feature/auth, next to the code that chooses them. -->
 <resources>
-    <!-- Setup -->
-    <string name="setup_title">Before you start</string>
+    <!-- Setup: the warning -->
     <string name="setup_wiped">%1$d wrong passwords erased everything Permafrost stored. Restore your wallet from your paper seed, and its passphrase if you used one.</string>
-    <string name="setup_warning_1">Your wallet is locked to this phone\'s secure chip and to its screen lock.</string>
-    <string name="setup_warning_2">It can be lost for good if the screen lock is removed or reset without the old one, if the system is downgraded, after a factory reset, or in other ways. Changing your screen lock normally or installing a system update should keep it.</string>
-    <string name="setup_warning_3">After a loss you restore from your paper seed. Don\'t go on without it.</string>
-    <string name="setup_have_seed">I have my paper seed, or all its words but the last</string>
+    <string name="setup_title">Your paper seed is the only backup</string>
+    <string name="setup_lost_if">Your wallet is locked to this phone\'s secure chip and to its screen lock. You lose it for good if:</string>
+    <string name="setup_lost_reset">the phone is factory reset</string>
+    <string name="setup_lost_screen_lock">the screen lock is removed, or reset without the old one</string>
+    <string name="setup_lost_downgrade">the system is downgraded</string>
+    <string name="setup_lost_otherwise">It can be lost in other ways too. Changing your screen lock normally or installing a system update should keep it.</string>
+    <string name="setup_after_a_loss">After a loss you restore from paper. Don\'t go on without it.</string>
+    <string name="setup_last_word_note">Only the last word is missing? Go on: the app can calculate it.</string>
+    <string name="setup_have_seed">I have my paper seed</string>
+    <!-- Setup: the passwords -->
+    <string name="setup_page">%1$d of 2</string>
     <string name="setup_password_title">App password</string>
-    <string name="setup_password_hint">Use several random words. Someone with this phone and its screen lock has only this password left to guess.</string>
+    <string name="setup_password_hint">Use several random words, at least 8 characters. Someone with this phone and its screen lock has only this password left to guess, unless your wallet also has a passphrase.</string>
     <string name="password">Password</string>
     <string name="confirm_password">Confirm password</string>
+    <string name="setup_extra_title">Extra passwords</string>
+    <string name="setup_extra_hint">Optional. You can add them only now.</string>
     <string name="decoy_password">Decoy password</string>
     <string name="confirm_decoy_password">Confirm decoy password</string>
-    <string name="decoy_hint">Opens a separate space with no wallet in it, where you can import another seed. You can add one only now.</string>
+    <string name="decoy_hint">Opens a separate space with no wallet in it, where you can import another seed.</string>
     <string name="duress_password">Duress password</string>
     <string name="confirm_duress_password">Confirm duress password</string>
-    <string name="duress_hint">Typed at unlock, it erases your wallets from this phone for good, without asking, then opens a throwaway wallet. Never send coins to that wallet: nobody has its seed words. You can add one only now.</string>
+    <string name="duress_hint">Typed at unlock, it erases your wallets from this phone for good, without asking, then opens a throwaway wallet. Never send coins to that wallet: nobody has its seed words.</string>
     <string name="setup_lock_note">Next, your screen lock is asked for once for each password.</string>
     <string name="setup_button">Set up</string>
     <!-- Unlock -->

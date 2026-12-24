@@ -8,7 +8,6 @@ import io.github.yojen7.permafrost.core.storage.CredentialPrompt
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
-import io.github.yojen7.permafrost.feature.auth.AuthViewModel.SetupStep
 import io.github.yojen7.permafrost.storage.DECOY
 import io.github.yojen7.permafrost.storage.DURESS
 import io.github.yojen7.permafrost.storage.MAIN
@@ -17,8 +16,8 @@ import io.github.yojen7.permafrost.storage.WRONG
 import io.github.yojen7.permafrost.storage.setUp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -75,7 +74,7 @@ class AuthViewModelTest {
         val m = model { it.setupPassword(typed[0], typed[1], typed[2], typed[3], typed[4], typed[5]) }
 
         assertTrue(typed.all { it.zeroed() })
-        assertEquals("Use at least 8 characters for the app password.", m.setupState.value.errorMessage)
+        assertEquals("Use at least 8 characters for the app password.", m.setupState.value.error?.message)
         assertEquals(0, t.prompt.shown)
         assertFalse(t.file.exists())
         assertEquals(emptyList<AuthEvent>(), events)
@@ -93,7 +92,7 @@ class AuthViewModelTest {
 
         assertTrue(typed.all { it.zeroed() })
         assertEquals(listOf<AuthEvent>(AuthEvent.SetupComplete), events)
-        assertEquals("", m.setupState.value.errorMessage)
+        assertNull(m.setupState.value.error)
         assertEquals("one screen lock prompt for each password", 3, t.prompt.shown)
         val slots = listOf(MAIN, DECOY, DURESS).map { t.slotOf(it) }
         assertTrue("$slots", slots.all { it != null })
@@ -137,7 +136,7 @@ class AuthViewModelTest {
         val m = model { it.setupPassword(typed[0], typed[1], none, none, none, none) }
 
         assertTrue(typed.all { it.zeroed() })
-        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", m.setupState.value.errorMessage)
+        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", m.setupState.value.error?.message)
         assertFalse(m.setupState.value.isProcessing)
         assertEquals(emptyList<AuthEvent>(), events)
         assertFalse("no vault file", t.file.exists())
@@ -147,32 +146,18 @@ class AuthViewModelTest {
     @Test
     fun `typing takes the setup error away, and so does the next try that passes the checks`() {
         val m = model { it.setupPassword("short".toCharArray(), "short".toCharArray(), none, none, none, none) }
-        assertNotEquals("", m.setupState.value.errorMessage)
+        assertNotNull(m.setupState.value.error)
         m.setupTyped()
-        assertEquals("", m.setupState.value.errorMessage)
+        assertNull(m.setupState.value.error)
 
         // The next try passes the checks and fails later, at the prompt: only the new message shows
         t.prompt.answers += CredentialPrompt.Result.CANCELLED
         val again = model {
             it.setupPassword("short".toCharArray(), "other".toCharArray(), none, none, none, none)
-            assertEquals("Use at least 8 characters for the app password.", it.setupState.value.errorMessage)
+            assertEquals("Use at least 8 characters for the app password.", it.setupState.value.error?.message)
             it.setupPassword(MAIN.toCharArray(), MAIN.toCharArray(), none, none, none, none)
         }
-        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", again.setupState.value.errorMessage)
-    }
-
-    @Test
-    fun `back from the passwords returns to the warning with the optional passwords off`() {
-        val m = model {
-            assertFalse("nothing to go back to on the warning", it.backToWarning())
-            it.confirmWarning()
-            it.setUseDecoy(true)
-        }
-        assertEquals(SetupStep.PASSWORDS, m.setupState.value.step)
-
-        assertTrue(m.backToWarning())
-
-        assertEquals(AuthViewModel.SetupUiState(), m.setupState.value)
+        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", again.setupState.value.error?.message)
     }
 
     // ---- unlock -------------------------------------------------------------------------------

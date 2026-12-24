@@ -12,7 +12,6 @@
     <string name="import_testnet_hint">For testing only. Coins on testnet have no value.</string>
     <string name="import_account">Highest account number</string>
     <string name="import_account_hint">If you used accounts 0 to 3, choose 3. All of them are added.</string>
-    <string name="import_next">Next</string>
     <!-- The seed words and the in-app keyboard -->
     <string name="import_seed_title">Enter your seed words</string>
     <string name="seed_count">%1$d of %2$d</string>

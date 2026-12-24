@@ -14,21 +14,23 @@ class SetupPasswordErrorTest {
     }
 
     @Test
-    fun `each password needs eight characters and its confirmation`() {
-        assertEquals("Use at least 8 characters for the app password.", setupPasswordError("short", "short", null, null))
-        assertEquals("The two app passwords don't match.", setupPasswordError(ok, "test-main-pass-2", null, null))
-        assertEquals("Use at least 8 characters for the decoy password.", setupPasswordError(ok, ok, "short" to "short", null))
-        assertEquals("The two decoy passwords don't match.", setupPasswordError(ok, ok, "test-decoy-pass-1" to "x", null))
-        assertEquals("Use at least 8 characters for the duress password.", setupPasswordError(ok, ok, null, "short" to "short"))
-        assertEquals("The two duress passwords don't match.", setupPasswordError(ok, ok, null, "test-duress-pass-1" to "x"))
+    fun `each password needs eight characters and its confirmation, and is said under its own field`() {
+        fun assertError(message: String, field: Int, actual: SetupError?) = assertEquals(SetupError(message, field), actual)
+        assertError("Use at least 8 characters for the app password.", 0, setupPasswordError("short", "short", null, null))
+        assertError("The two app passwords don't match.", 1, setupPasswordError(ok, "test-main-pass-2", null, null))
+        assertError("Use at least 8 characters for the decoy password.", 2, setupPasswordError(ok, ok, "short" to "short", null))
+        assertError("The two decoy passwords don't match.", 3, setupPasswordError(ok, ok, "test-decoy-pass-1" to "x", null))
+        assertError("Use at least 8 characters for the duress password.", 4, setupPasswordError(ok, ok, null, "short" to "short"))
+        assertError("The two duress passwords don't match.", 5, setupPasswordError(ok, ok, null, "test-duress-pass-1" to "x"))
     }
 
     @Test
-    fun `the passwords must all be different`() {
+    fun `the passwords must all be different, and the later of two is the one to change`() {
         val d = "test-decoy-pass-1"
-        assertEquals("Keep your passwords different.", setupPasswordError(ok, ok, ok to ok, null))
-        assertEquals("Keep your passwords different.", setupPasswordError(ok, ok, null, ok to ok))
-        assertEquals("Keep your passwords different.", setupPasswordError(ok, ok, d to d, d to d))
+        fun different(field: Int) = SetupError("Keep your passwords different.", field)
+        assertEquals(different(2), setupPasswordError(ok, ok, ok to ok, null))
+        assertEquals(different(4), setupPasswordError(ok, ok, null, ok to ok))
+        assertEquals(different(4), setupPasswordError(ok, ok, d to d, d to d))
         assertNull(setupPasswordError(ok, ok, d to d, "test-duress-pass-1" to "test-duress-pass-1"))
     }
 
@@ -36,12 +38,13 @@ class SetupPasswordErrorTest {
     fun `only printable ASCII is allowed in every password and confirmation`() {
         val printable = (' '..'~').joinToString("")
         assertNull(setupPasswordError(printable, printable, null, null))
-        val rule = "Use only printable ASCII for the password (letters A to Z and a to z, digits, punctuation and spaces)."
+        fun rule(field: Int) =
+            SetupError("Use only printable ASCII for the password (letters A to Z and a to z, digits, punctuation and spaces).", field)
         for (bad in listOf("$ok\u001f", "$ok\u007f", "$ok\u00e9", "$ok\uD83D", "\uD83D\uDD11".repeat(4))) {
-            assertEquals(rule, setupPasswordError(bad, bad, null, null))
-            assertEquals(rule, setupPasswordError(ok, bad, null, null))
-            assertEquals(rule, setupPasswordError(ok, ok, bad to bad, null))
-            assertEquals(rule, setupPasswordError(ok, ok, null, bad to bad))
+            assertEquals(rule(0), setupPasswordError(bad, bad, null, null))
+            assertEquals(rule(1), setupPasswordError(ok, bad, null, null))
+            assertEquals(rule(2), setupPasswordError(ok, ok, bad to bad, null))
+            assertEquals(rule(4), setupPasswordError(ok, ok, null, bad to bad))
         }
     }
 }
