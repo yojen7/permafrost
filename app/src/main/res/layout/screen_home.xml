@@ -88,6 +88,65 @@
                         android:lineHeight="36sp"
                         android:textSize="@dimen/text_display" />
                 </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/home_passphrase"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityDataSensitive="yes"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/space_4"
+                    android:paddingVertical="@dimen/card_padding"
+                    android:visibility="gone">
+
+                    <!-- Shown, as on Unlock, while the keyboard or an accessibility service is not a system app -->
+                    <TextView
+                        android:id="@+id/home_input_warning"
+                        style="@style/TextAppearance.Permafrost.Body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingBottom="@dimen/space_3"
+                        android:text="@string/input_environment_warning"
+                        android:visibility="gone" />
+
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/label_gap"
+                        android:labelFor="@+id/home_passphrase_field"
+                        android:text="@string/passphrase" />
+
+                    <!-- The padding is what one line leaves of the field's least height -->
+                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
+                        android:id="@+id/home_passphrase_field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionDone"
+                        android:paddingVertical="16dp" />
+
+                    <TextView
+                        android:id="@+id/home_passphrase_error"
+                        style="@style/Widget.Permafrost.FieldError"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <TextView
+                        android:id="@+id/home_passphrase_matches"
+                        style="@style/TextAppearance.Permafrost.Small"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:accessibilityLiveRegion="polite"
+                        android:drawableStart="@drawable/ic_check"
+                        android:drawablePadding="@dimen/label_gap"
+                        android:drawableTint="@color/accent"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/passphrase_matches"
+                        android:textColor="@color/accent"
+                        android:textSize="16sp"
+                        android:visibility="gone" />
+                </LinearLayout>
             </io.github.yojen7.permafrost.core.ui.views.Card>
 
             <LinearLayout

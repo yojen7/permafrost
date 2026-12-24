@@ -133,19 +133,22 @@ class SecureInputTest {
     }
 
     @Test
-    fun `editing a passphrase discards the checked copy and fingerprint before scheduling another check`() {
-        val dialog = stripComments(File("src/main/java/io/github/yojen7/permafrost/core/ui/dialogs/PassphraseDialog.kt").readText())
-        assertTrue(dialog.contains("field.afterTextChanged { if (!field.wiping) recheck() }"))
-        val recheck = extractMemberBody(dialog, "fun recheck(")
-        val reset = recheck.substringBefore("scope.launch")
-        assertTrue(reset.length < recheck.length)
-        assertTrue(reset.contains("forget()"))
-        assertTrue(reset.contains("positive.isEnabled = false"))
-        assertTrue(reset.contains("fingerprint.visibility = View.INVISIBLE"))
-        assertTrue(reset.contains("fingerprint.value.text = null"))
-        val forget = extractMemberBody(dialog, "fun forget(")
-        assertTrue(forget.contains("checked?.fill('\\u0000')"))
-        assertTrue(forget.contains("checked = null"))
+    fun `the field for a passphrase that wraps is one of a single line to the keyboard`() {
+        val field = stripComments(File("src/main/java/io/github/yojen7/permafrost/core/ui/views/SecureEditText.kt").readText())
+        val refresh = extractMemberBody(field, "private fun refresh(")
+        assertEquals("the input type knows nothing of the wrapping", 1, Regex("inputType = ").findAll(refresh).count())
+        assertTrue(refresh.contains("inputType = SecureInput.inputType(number, revealed)"))
+        assertTrue(refresh.indexOf("inputType = ") < refresh.indexOf("setHorizontallyScrolling(false)"))
+    }
+
+    // What the check then does with the text is in WalletOpenerTest
+    @Test
+    fun `Home hands on every change of the passphrase, and wipes it once its work has ended`() {
+        val home = stripComments(File("src/main/java/io/github/yojen7/permafrost/feature/home/HomeScreen.kt").readText())
+        assertTrue(home.contains("afterTextChanged { if (!wiping) item?.let(opener::typed) }"))
+        val hide = extractMemberBody(home, "override fun onHide(")
+        assertTrue(hide.contains("scope.cancel()"))
+        assertTrue("no work sees the field empty", hide.indexOf("scope.cancel()") < hide.indexOf("wipeSecrets()"))
     }
 
     private fun stripComments(source: String): String {

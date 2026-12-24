@@ -2,6 +2,7 @@ package io.github.yojen7.permafrost.core.ui.views
 
 import android.content.Context
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.text.TextUtils
@@ -102,6 +103,17 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
             refresh()
         }
 
+    /**
+     * A text too long for one line wraps, shown or not, and the field grows with it, up to
+     * [MAX_LINES]; from there it scrolls inside. To the keyboard it is a field of one line all the
+     * same: it has an action key, not Enter.
+     */
+    var wraps: Boolean = false
+        set(value) {
+            field = value
+            refresh()
+        }
+
     var revealed: Boolean = false
         private set
 
@@ -182,11 +194,26 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
         // Set after the input type, which installs the framework's password method: that one may
         // show the last typed character for a moment, and this one never does
         transformationMethod = if (!number && !revealed) Dots else null
+        // The input type also brings the framework's monospace: right for dots, but text is in the app's own type
+        if (revealed) typeface = Typeface.SANS_SERIF
+        if (wraps) {
+            // Also after the input type: one of a single line turns the wrapping off again
+            setHorizontallyScrolling(false)
+            maxLines = MAX_LINES
+        }
         if (at >= 0) setSelection(minOf(at, length()))
         val eye = if (!revealable || number) 0
         else if (revealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility
         setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, eye, 0)
         compoundDrawableTintList = context.getColorStateList(R.color.text_secondary)
+    }
+
+    /** Keeps the eye beside the first line: the framework draws it in the middle of the lines on display. */
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val eye = compoundDrawablesRelative[2] ?: return
+        val up = (minOf(lineCount, maxLines) - 1) * lineHeight / 2
+        eye.setBounds(0, -up, eye.intrinsicWidth, eye.intrinsicHeight - up)
     }
 
     private fun onEye(event: MotionEvent): Boolean {
@@ -256,6 +283,8 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
     companion object {
         // A character every kind of field takes, so no input filter drops it
         private const val FILLER = '0'
+
+        private const val MAX_LINES = 5
 
         /** Wipes every secret field under [root]: a screen or dialog does this as it goes. */
         fun wipeAll(root: View?) {

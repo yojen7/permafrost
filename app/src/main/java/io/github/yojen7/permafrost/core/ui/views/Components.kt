@@ -19,6 +19,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -299,6 +300,12 @@ class SegmentedControl @JvmOverloads constructor(context: Context, attrs: Attrib
 internal fun EditText.onDone(done: () -> Unit) = setOnEditorActionListener { _, _, event ->
     if (event == null || event.action == KeyEvent.ACTION_DOWN) done()
     true
+}
+
+/** Puts the cursor in the field and asks for the keyboard, once the field's window has the focus. */
+internal fun EditText.focusWithKeyboard() {
+    requestFocus()
+    post { windowInsetsController?.show(WindowInsets.Type.ime()) }
 }
 
 /** Calls [changed] after every change to the text, with the text as it now is. */

@@ -9,17 +9,21 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import io.github.yojen7.permafrost.R
-import io.github.yojen7.permafrost.core.run.Job
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.ensureActive
 import io.github.yojen7.permafrost.core.ui.dialogs.BusyDialog
-import io.github.yojen7.permafrost.core.ui.dialogs.PassphraseDialog
-import io.github.yojen7.permafrost.core.ui.dialogs.PassphrasePromptState
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
+import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.TopBar
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
+import io.github.yojen7.permafrost.core.ui.views.focusWithKeyboard
+import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
+import io.github.yojen7.permafrost.core.ui.views.showFieldError
+import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
@@ -32,11 +36,11 @@ import io.github.yojen7.permafrost.navigation.Screen
  * after calculating its last word if that is missing), under a bar with Settings and Lock. The same
  * in every session: nothing on it depends on which vault is open.
  *
- * Tapping the card, or the button, opens the wallet: its passphrase is asked for first when it has one
- * ([PassphraseDialog]), then its keys are loaded, behind "Opening wallet…" ([BusyDialog]).
+ * Tapping the card, or the button, opens the wallet, with the passphrase typed into the card when it
+ * has one ([WalletOpener]); its keys are loaded behind "Opening wallet…" ([BusyDialog]).
  *
- * Home works only while it is the screen on display: what it watches, what it has asked for and
- * its dialogs all go when another screen covers it or it leaves the stack.
+ * Home works only while it is the screen on display: what it watches and has begun, its dialog and
+ * the passphrase typed all go when another screen covers it or it leaves the stack.
  *
  * @param onHomeOpened Home is on display: nothing of an opened wallet is to stay in memory
  * @param onLock ends the session; Unlock is next
@@ -53,13 +57,13 @@ class HomeScreen(
 ) : Screen(Route.HOME) {
 
     private lateinit var page: View
+    private lateinit var passphrase: SecureEditText
+    private var item: WalletMetadata? = null
 
-    // Set while Home is on display
-    private var scope: Scope? = null
-    private var passphrase: PassphrasePromptState? = null
-    private var prompt: SecureDialog? = null
+    // Of the time Home is on display
+    private lateinit var scope: Scope
+    private lateinit var opener: WalletOpener
     private var busy: SecureDialog? = null
-    private var opening: Job? = null
 
     override fun createView(context: Context): View {
         page = LayoutInflater.from(context).inflate(R.layout.screen_home, null)
@@ -78,6 +82,14 @@ class HomeScreen(
         }
         page.findViewById<Card>(R.id.home_last_word)
             .addRow(context.getString(R.string.missing_last_word)) { onCalculateLastWord() }
+        page.findViewById<View>(R.id.home_wallet).setOnClickListener { open() }
+        page.findViewById<View>(R.id.home_button).setOnClickListener { if (item == null) onImportWallet() else open() }
+        passphrase = page.findViewById<SecureEditText>(R.id.home_passphrase_field).apply {
+            revealable = true
+            wraps = true
+            afterTextChanged { if (!wiping) item?.let(opener::typed) }
+            onDone(::open)
+        }
         page.padForSystemBars()
         return page
     }
@@ -85,14 +97,9 @@ class HomeScreen(
     override fun onShow() {
         onHomeOpened()
         val context = page.context
-        val scope = screenScope().also { scope = it }
-        passphrase = PassphrasePromptState(wallet, scope).also { state ->
-            // Each prompt is its own dialog, so nothing typed for one carries over to the next
-            state.onChange = { asked ->
-                prompt?.dismiss()
-                prompt = asked?.let { PassphraseDialog(context, dialogs, state, it).apply { show() } }
-            }
-        }
+        scope = screenScope()
+        opener = WalletOpener(wallet, scope, field, ::load)
+        page.findViewById<View>(R.id.home_input_warning).showInputWarning()
         scope.launch { wallet.wallets.collect { show(it.firstOrNull()) } }
         scope.launch {
             wallet.isLoading.collect { loading ->
@@ -106,46 +113,52 @@ class HomeScreen(
 
     /** The vault's wallet (a vault holds one), or the empty state when there is none. */
     private fun show(item: WalletMetadata?) {
+        this.item = item
         page.findViewById<View>(R.id.home_card).visibility = if (item == null) View.GONE else View.VISIBLE
         page.findViewById<View>(R.id.home_empty).visibility = if (item == null) View.VISIBLE else View.GONE
         page.findViewById<View>(R.id.home_last_word).visibility = if (item == null) View.VISIBLE else View.GONE
-        page.findViewById<Button>(R.id.home_button).apply {
-            setText(if (item == null) R.string.import_wallet else R.string.open_wallet)
-            setOnClickListener { if (item == null) onImportWallet() else open(item) }
-        }
+        page.findViewById<Button>(R.id.home_button).setText(if (item == null) R.string.import_wallet else R.string.open_wallet)
         if (item == null) return
         page.findViewById<TextView>(R.id.home_wallet_name).text = item.name
         page.findViewById<TextView>(R.id.home_wallet_fingerprint).text = item.masterFingerprint.uppercase()
         page.findViewById<View>(R.id.home_wallet_testnet).visibility =
             if (DerivationPaths.isTestnet(item.derivationPath)) View.VISIBLE else View.GONE
-        page.findViewById<View>(R.id.home_wallet).setOnClickListener { open(item) }
+        page.findViewById<View>(R.id.home_passphrase).visibility = if (item.hasPassphrase) View.VISIBLE else View.GONE
     }
 
-    /** Asks for the passphrase when the wallet needs one, then loads the keys and moves on. */
-    private fun open(item: WalletMetadata) {
-        val scope = scope ?: return
-        // One opening at a time: a second tap while the keys load opens nothing more
-        if (opening?.isActive == true) return
-        passphrase?.open(item) {
-            opening = scope.launch {
-                if (wallet.openWallet(item.id)) {
-                    onWalletOpened()
-                } else {
-                    // Said only while Home is still shown: after a lock meanwhile, nothing
-                    ensureActive()
-                    Toast.makeText(page.context, R.string.open_wallet_failed, Toast.LENGTH_LONG).show()
-                }
+    private val field = object : WalletOpener.Field {
+        override fun chars() = passphrase.chars()
+
+        override fun ask() = passphrase.focusWithKeyboard()
+
+        override fun say(problem: String?, matches: Boolean) {
+            page.findViewById<TextView>(R.id.home_passphrase_error).showFieldError(passphrase, problem)
+            page.findViewById<View>(R.id.home_passphrase_matches).apply {
+                visibility = if (matches) View.VISIBLE else View.GONE
+                if (matches) scrollIntoSight()
             }
         }
     }
 
+    private fun open() {
+        item?.let(opener::open)
+    }
+
+    /** Loads the wallet's keys and moves on. */
+    private suspend fun load(item: WalletMetadata) {
+        if (wallet.openWallet(item.id)) {
+            onWalletOpened()
+        } else {
+            // Said only while Home is still shown: after a lock meanwhile, nothing
+            ensureActive()
+            Toast.makeText(page.context, R.string.open_wallet_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Ends what Home has begun, and then empties the field: no work sees it empty. */
     override fun onHide() {
-        scope?.cancel()
-        scope = null
-        passphrase = null
-        opening = null
-        prompt?.dismiss()
-        prompt = null
+        scope.cancel()
+        wipeSecrets()
         busy?.dismiss()
         busy = null
     }

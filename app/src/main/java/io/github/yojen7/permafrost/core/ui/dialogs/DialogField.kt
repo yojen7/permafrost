@@ -3,7 +3,6 @@ package io.github.yojen7.permafrost.core.ui.dialogs
 import android.content.Context
 import android.view.ContextThemeWrapper
 import android.view.View
-import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -12,6 +11,7 @@ import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
+import io.github.yojen7.permafrost.core.ui.views.focusWithKeyboard
 import io.github.yojen7.permafrost.core.ui.views.showFieldError
 
 /**
@@ -53,11 +53,7 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
         addView(errorView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
-    /** Puts the cursor in the field and asks for the keyboard, once the dialog's window has the focus. */
-    fun focus() {
-        input.requestFocus()
-        input.post { input.windowInsetsController?.show(WindowInsets.Type.ime()) }
-    }
+    fun focus() = input.focusWithKeyboard()
 
     fun onChange(changed: () -> Unit) = input.afterTextChanged { changed() }
 

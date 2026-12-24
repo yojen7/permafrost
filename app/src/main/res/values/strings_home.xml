@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home, Settings, and the dialogs Home opens. Why a passphrase is refused is written by the
-     domain code (PassphraseManager, SeedTextRules), not here. -->
+<!-- Home and Settings. Why a passphrase is refused is written by the domain code (PassphraseManager,
+     SeedTextRules), not here. -->
 <resources>
     <!-- Home -->
     <string name="settings">Settings</string>
@@ -12,6 +12,8 @@
     <string name="open_wallet">Open wallet</string>
     <string name="fingerprint">Fingerprint</string>
     <string name="testnet">Testnet</string>
+    <string name="passphrase">Passphrase</string>
+    <string name="passphrase_matches">Gives this wallet\'s fingerprint</string>
     <string name="opening_wallet">Opening wallet…</string>
     <string name="open_wallet_failed">Permafrost couldn\'t open the wallet. Lock it and unlock again.</string>
     <!-- Settings -->
@@ -23,9 +25,4 @@
     <string name="group_danger">Danger zone</string>
     <string name="group_about">About</string>
     <string name="about">About Permafrost</string>
-    <!-- The passphrase prompt -->
-    <string name="enter_passphrase">Enter passphrase</string>
-    <string name="for_wallet">For %1$s</string>
-    <string name="passphrase">Passphrase</string>
-    <string name="open">Open</string>
 </resources>
