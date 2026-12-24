@@ -48,11 +48,9 @@ internal fun column(context: Context) = LinearLayout(context).apply {
 
 internal fun scrolling(column: View) = ScrollView(column.context).apply { addView(column) }
 
-/** [text] in [appearance], a TextAppearance.Permafrost style. */
-internal fun text(context: Context, appearance: Int, text: CharSequence? = null) = TextView(context).apply {
-    setTextAppearance(appearance)
-    this.text = text
-}
+/** [text] in [style], a TextAppearance.Permafrost style. */
+internal fun text(context: Context, style: Int, text: CharSequence? = null) =
+    TextView(context, null, 0, style).apply { this.text = text }
 
 /** Adds [view] to the column, as wide as it, [above] under what is there (a dimension). */
 internal fun LinearLayout.add(view: View, above: Int = R.dimen.space_3, width: Int = LinearLayout.LayoutParams.MATCH_PARENT) {

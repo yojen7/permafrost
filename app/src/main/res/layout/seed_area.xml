@@ -20,10 +20,10 @@
 
         <TextView
             android:id="@+id/seed_count"
+            style="@style/TextAppearance.Permafrost.Small"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/seed_clear_all"
@@ -35,12 +35,12 @@
 
     <TextView
         android:id="@+id/seed_placeholder"
+        style="@style/TextAppearance.Permafrost.Small"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingVertical="@dimen/space_6"
-        android:text="@string/seed_placeholder"
-        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+        android:text="@string/seed_placeholder" />
 
     <io.github.yojen7.permafrost.core.ui.views.ChipGrid
         android:id="@+id/seed_chips"

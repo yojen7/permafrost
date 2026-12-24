@@ -5,9 +5,9 @@
 
     <TextView
         android:id="@+id/message_title"
+        style="@style/TextAppearance.Permafrost.Heading"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+        android:layout_height="wrap_content" />
 
     <io.github.yojen7.permafrost.core.ui.views.Card
         android:layout_width="match_parent"

@@ -3,22 +3,22 @@
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <TextView
+        style="@style/TextAppearance.Permafrost.Body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:text="@string/unlock_prompt"
-        android:textAppearance="@style/TextAppearance.Permafrost.Body"
         android:textColor="@color/text_secondary" />
 
     <!-- The text has the number of attempts in it: set in code -->
     <TextView
         android:id="@+id/unlock_warning"
+        style="@style/TextAppearance.Permafrost.Small"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_1"
         android:breakStrategy="balanced"
-        android:gravity="center_horizontal"
-        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+        android:gravity="center_horizontal" />
 
     <LinearLayout
         android:id="@+id/unlock_form"
@@ -31,20 +31,20 @@
         <!-- Shown while the keyboard or an accessibility service is not a system app -->
         <TextView
             android:id="@+id/unlock_input_warning"
+            style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="@dimen/space_3"
             android:text="@string/input_environment_warning"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body"
             android:visibility="gone" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/space_1"
             android:labelFor="@+id/unlock_password"
-            android:text="@string/password"
-            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+            android:text="@string/password" />
 
         <!-- No reveal control here: the screen is the one a bystander sees most -->
         <io.github.yojen7.permafrost.core.ui.views.SecureEditText
@@ -101,11 +101,11 @@
             android:layout_height="wrap_content" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
             android:text="@string/unlocking"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body"
             android:textColor="@color/text_secondary" />
     </LinearLayout>
 </merge>

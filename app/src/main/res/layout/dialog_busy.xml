@@ -13,9 +13,9 @@
 
     <TextView
         android:id="@+id/busy_text"
+        style="@style/TextAppearance.Permafrost.Body"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/space_4"
-        android:layout_weight="1"
-        android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+        android:layout_weight="1" />
 </LinearLayout>

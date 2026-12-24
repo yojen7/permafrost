@@ -242,7 +242,7 @@ class ReviewView(
         label: String,
         value: String,
         labelStyle: Int = R.style.TextAppearance_Permafrost_Caption,
-        valueStyle: Int = R.style.TextAppearance_Permafrost_Amount,
+        valueStyle: Int = R.style.TextAppearance_Permafrost_Value,
         color: Int? = null,
         large: Boolean = false,
         btc: String? = null,

@@ -40,11 +40,10 @@ internal class DialogField(context: Context, label: CharSequence, val input: Edi
         // As in the XML layouts around a secret field: the label and the error are sensitive too
         if (input is SecureEditText) setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)
         input.id = View.generateViewId()
-        addView(TextView(context).apply {
+        addView(TextView(context, null, 0, R.style.TextAppearance_Permafrost_Caption).apply {
             text = label
             labelFor = input.id
-            setTextAppearance(R.style.TextAppearance_Permafrost_Caption)
-            setPadding(0, 0, 0, resources.getDimensionPixelSize(R.dimen.space_1))
+            setPadding(0, 0, 0, resources.getDimensionPixelSize(R.dimen.label_gap))
         })
         addView(input, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(ring, LayoutParams(LayoutParams.WRAP_CONTENT, resources.getDimensionPixelSize(R.dimen.field_min_height)))

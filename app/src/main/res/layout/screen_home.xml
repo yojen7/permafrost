@@ -39,10 +39,10 @@
 
                     <TextView
                         android:id="@+id/home_wallet_name"
+                        style="@style/TextAppearance.Permafrost.Heading"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+                        android:layout_weight="1" />
 
                     <ImageView
                         android:layout_width="@dimen/icon"
@@ -63,18 +63,18 @@
                     android:visibility="gone" />
 
                 <TextView
+                    style="@style/TextAppearance.Permafrost.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_3"
-                    android:text="@string/fingerprint"
-                    android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+                    android:text="@string/fingerprint" />
 
                 <TextView
                     android:id="@+id/home_wallet_fingerprint"
+                    style="@style/TextAppearance.Permafrost.MonoStrong"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_1"
-                    android:textAppearance="@style/TextAppearance.Permafrost.MonoStrong" />
+                    android:layout_marginTop="@dimen/space_1" />
             </LinearLayout>
         </io.github.yojen7.permafrost.core.ui.views.Card>
 
@@ -95,18 +95,18 @@
                 android:tint="@color/text_secondary" />
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
-                android:text="@string/no_wallet"
-                android:textAppearance="@style/TextAppearance.Permafrost.Title" />
+                android:text="@string/no_wallet" />
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Small"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="@string/no_wallet_hint"
-                android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                android:text="@string/no_wallet_hint" />
 
             <Button
                 android:id="@+id/home_import"

@@ -13,17 +13,17 @@
 
         <TextView
             android:id="@+id/dialog_title"
+            style="@style/TextAppearance.Permafrost.Title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/space_2"
-            android:textAppearance="@style/TextAppearance.Permafrost.Title"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/dialog_message"
+            style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body"
             android:visibility="gone" />
 
         <FrameLayout

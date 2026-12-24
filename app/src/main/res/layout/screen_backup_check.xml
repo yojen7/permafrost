@@ -24,25 +24,25 @@
             android:paddingBottom="@dimen/screen_margin">
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/backup_check_hint"
-                android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+                android:text="@string/backup_check_hint" />
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Small"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
-                android:text="@string/backup_check_passphrase"
-                android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                android:text="@string/backup_check_passphrase" />
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Heading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_6"
                 android:layout_marginBottom="@dimen/space_3"
-                android:text="@string/import_how_many_words"
-                android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+                android:text="@string/import_how_many_words" />
 
             <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
                 android:id="@+id/backup_check_word_count"

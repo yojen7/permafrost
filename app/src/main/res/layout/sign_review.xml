@@ -23,17 +23,17 @@
 
             <TextView
                 android:id="@+id/review_notice_title"
+                style="@style/TextAppearance.Permafrost.BodyStrong"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong"
                 android:textColor="@color/danger" />
 
             <TextView
                 android:id="@+id/review_notice_text"
+                style="@style/TextAppearance.Permafrost.Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_1"
-                android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+                android:layout_marginTop="@dimen/space_1" />
         </LinearLayout>
     </view>
 

@@ -45,10 +45,10 @@
                     android:visibility="visible" />
 
                 <TextView
+                    style="@style/TextAppearance.Permafrost.Small"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/scan_hint"
-                    android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                    android:text="@string/scan_hint" />
             </LinearLayout>
 
             <LinearLayout
@@ -70,10 +70,10 @@
                     android:visibility="gone">
 
                     <TextView
+                        style="@style/TextAppearance.Permafrost.BodyStrong"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/scan_progress_title"
-                        android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
+                        android:text="@string/scan_progress_title" />
 
                     <ProgressBar
                         android:id="@+id/scan_progress_bar"
@@ -84,10 +84,10 @@
 
                     <TextView
                         android:id="@+id/scan_progress_text"
+                        style="@style/TextAppearance.Permafrost.Small"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_1"
-                        android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                        android:layout_marginTop="@dimen/space_1" />
                 </LinearLayout>
 
                 <TextView
@@ -98,12 +98,12 @@
                     android:layout_marginBottom="@dimen/space_3" />
 
                 <TextView
+                    style="@style/TextAppearance.Permafrost.Small"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:breakStrategy="balanced"
                     android:gravity="center"
-                    android:text="@string/scan_hint"
-                    android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                    android:text="@string/scan_hint" />
             </LinearLayout>
         </FrameLayout>
     </view>

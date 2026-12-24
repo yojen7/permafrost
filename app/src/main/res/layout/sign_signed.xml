@@ -15,11 +15,11 @@
         android:paddingBottom="@dimen/screen_margin">
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="@string/signed_hint"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body" />
+            android:text="@string/signed_hint" />
 
         <TextView
             android:id="@+id/signed_error"
@@ -90,17 +90,17 @@
 
             <TextView
                 android:id="@+id/signed_part"
+                style="@style/TextAppearance.Permafrost.Small"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                android:layout_height="wrap_content" />
         </LinearLayout>
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
-            android:text="@string/signed_density"
-            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+            android:text="@string/signed_density" />
 
         <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
             android:id="@+id/signed_density"

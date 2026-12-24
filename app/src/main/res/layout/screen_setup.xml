@@ -11,19 +11,19 @@
         <!-- Only right after the wrong passwords wiped everything: the text has their number, set in code -->
         <TextView
             android:id="@+id/setup_wiped"
+            style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/space_4"
             android:background="@drawable/bg_notice_danger"
             android:padding="@dimen/space_4"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body"
             android:visibility="gone" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Heading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/setup_title"
-            android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+            android:text="@string/setup_title" />
 
         <io.github.yojen7.permafrost.core.ui.views.Card
             android:layout_width="match_parent"
@@ -67,36 +67,36 @@
         android:visibility="gone">
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Heading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/setup_password_title"
-            android:textAppearance="@style/TextAppearance.Permafrost.Heading" />
+            android:text="@string/setup_password_title" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Small"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_1"
-            android:text="@string/setup_password_hint"
-            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+            android:text="@string/setup_password_hint" />
 
         <!-- Shown, as on Unlock, while the keyboard or an accessibility service is not a system app -->
         <TextView
             android:id="@+id/setup_input_warning"
+            style="@style/TextAppearance.Permafrost.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_3"
             android:text="@string/input_environment_warning"
-            android:textAppearance="@style/TextAppearance.Permafrost.Body"
             android:visibility="gone" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_3"
             android:layout_marginBottom="@dimen/space_1"
             android:labelFor="@+id/setup_password"
-            android:text="@string/password"
-            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+            android:text="@string/password" />
 
         <io.github.yojen7.permafrost.core.ui.views.SecureEditText
             android:id="@+id/setup_password"
@@ -105,13 +105,13 @@
             android:imeOptions="actionNext" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_3"
             android:layout_marginBottom="@dimen/space_1"
             android:labelFor="@+id/setup_confirm"
-            android:text="@string/confirm_password"
-            android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+            android:text="@string/confirm_password" />
 
         <io.github.yojen7.permafrost.core.ui.views.SecureEditText
             android:id="@+id/setup_confirm"
@@ -121,18 +121,18 @@
 
         <Switch
             android:id="@+id/setup_use_decoy"
+            style="@style/TextAppearance.Permafrost.BodyStrong"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_5"
             android:minHeight="@dimen/touch_min"
-            android:text="@string/decoy_password"
-            android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
+            android:text="@string/decoy_password" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Small"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/decoy_hint"
-            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+            android:text="@string/decoy_hint" />
 
         <LinearLayout
             android:id="@+id/setup_decoy_fields"
@@ -142,13 +142,13 @@
             android:visibility="gone">
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
                 android:layout_marginBottom="@dimen/space_1"
                 android:labelFor="@+id/setup_decoy"
-                android:text="@string/decoy_password"
-                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+                android:text="@string/decoy_password" />
 
             <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_decoy"
@@ -157,13 +157,13 @@
                 android:imeOptions="actionNext" />
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
                 android:layout_marginBottom="@dimen/space_1"
                 android:labelFor="@+id/setup_decoy_confirm"
-                android:text="@string/confirm_decoy_password"
-                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+                android:text="@string/confirm_decoy_password" />
 
             <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_decoy_confirm"
@@ -174,18 +174,18 @@
 
         <Switch
             android:id="@+id/setup_use_duress"
+            style="@style/TextAppearance.Permafrost.BodyStrong"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_5"
             android:minHeight="@dimen/touch_min"
-            android:text="@string/duress_password"
-            android:textAppearance="@style/TextAppearance.Permafrost.BodyStrong" />
+            android:text="@string/duress_password" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Small"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/duress_hint"
-            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+            android:text="@string/duress_hint" />
 
         <LinearLayout
             android:id="@+id/setup_duress_fields"
@@ -195,13 +195,13 @@
             android:visibility="gone">
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
                 android:layout_marginBottom="@dimen/space_1"
                 android:labelFor="@+id/setup_duress"
-                android:text="@string/duress_password"
-                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+                android:text="@string/duress_password" />
 
             <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_duress"
@@ -210,13 +210,13 @@
                 android:imeOptions="actionNext" />
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
                 android:layout_marginBottom="@dimen/space_1"
                 android:labelFor="@+id/setup_duress_confirm"
-                android:text="@string/confirm_duress_password"
-                android:textAppearance="@style/TextAppearance.Permafrost.Caption" />
+                android:text="@string/confirm_duress_password" />
 
             <io.github.yojen7.permafrost.core.ui.views.SecureEditText
                 android:id="@+id/setup_duress_confirm"
@@ -233,11 +233,11 @@
             android:layout_marginTop="@dimen/space_4" />
 
         <TextView
+            style="@style/TextAppearance.Permafrost.Small"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_5"
-            android:text="@string/setup_lock_note"
-            android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+            android:text="@string/setup_lock_note" />
 
         <!-- While setup runs the button is disabled and shows the ring in place of its label.
              Room under it: at the end of the form it sits clear of the navigation bar -->

@@ -31,11 +31,11 @@
                 android:layout_height="wrap_content" />
 
             <TextView
+                style="@style/TextAppearance.Permafrost.Small"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginVertical="@dimen/space_4"
-                android:text="@string/last_word_hint"
-                android:textAppearance="@style/TextAppearance.Permafrost.Small" />
+                android:text="@string/last_word_hint" />
 
             <include layout="@layout/seed_area" />
 
@@ -59,11 +59,11 @@
 
             <TextView
                 android:id="@+id/last_word_results"
+                style="@style/TextAppearance.Permafrost.Heading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_6"
                 android:layout_marginBottom="@dimen/space_3"
-                android:textAppearance="@style/TextAppearance.Permafrost.Heading"
                 android:visibility="gone" />
 
             <io.github.yojen7.permafrost.core.ui.views.ChipGrid

@@ -6,7 +6,7 @@
             <item android:drawable="@drawable/bg_selected" android:state_selected="true" />
             <item>
                 <shape android:shape="rectangle">
-                    <corners android:radius="@dimen/radius_control" />
+                    <corners android:radius="@dimen/radius_segment" />
                     <solid android:color="@color/surface" />
                 </shape>
             </item>

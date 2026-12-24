@@ -49,6 +49,8 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
 
     private val space = resources.getDimensionPixelSize(R.dimen.space_1)
     private val keyHeight = resources.getDimensionPixelSize(R.dimen.key_height)
+    private val keyMarginX = resources.getDimensionPixelSize(R.dimen.key_margin_horizontal)
+    private val keyMarginY = resources.getDimensionPixelSize(R.dimen.key_margin_vertical)
 
     init {
         // First, so that every key, made below, takes it from here
@@ -149,7 +151,7 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
 
     private fun LinearLayout.addKey(view: View, weight: Float) {
         view.setBackgroundResource(R.drawable.bg_key)
-        addView(view, LayoutParams(0, keyHeight, weight).apply { setMargins(space / 2, space / 2, space / 2, space / 2) })
+        addView(view, LayoutParams(0, keyHeight, weight).apply { setMargins(keyMarginX, keyMarginY, keyMarginX, keyMarginY) })
     }
 
     private fun LinearLayout.gap(weight: Float) = addView(View(context), LayoutParams(0, 0, weight))

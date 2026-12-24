@@ -51,24 +51,45 @@
     </style>
 
     <!-- Type: the system sans-serif, and monospace for addresses, outpoints, fingerprints, paths,
-         hashes and the descriptor -->
+         hashes and the descriptor. Give a view one of these as its style, not as its textAppearance:
+         the framework reads no line height from that -->
     <style name="TextAppearance.Permafrost.Display" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/text_display</item>
+        <item name="android:lineHeight">34sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/text_primary</item>
     </style>
+    <!-- The title of a sheet, and a page's lesser heading -->
+    <style name="TextAppearance.Permafrost.Headline" parent="TextAppearance.Permafrost.Display">
+        <item name="android:textSize">@dimen/text_headline</item>
+        <item name="android:lineHeight">30sp</item>
+    </style>
+    <!-- The top bar -->
     <style name="TextAppearance.Permafrost.Title" parent="TextAppearance.Permafrost.Display">
         <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:lineHeight">24sp</item>
     </style>
+    <!-- Over a card -->
     <style name="TextAppearance.Permafrost.Heading" parent="TextAppearance.Permafrost.Body">
         <item name="android:textSize">@dimen/text_heading</item>
+        <item name="android:lineHeight">24sp</item>
         <item name="android:textStyle">bold</item>
     </style>
-    <!-- An amount of the review: in the sans-serif, so that a long one keeps to one line; its
-         digits are all one width, as in monospace -->
-    <style name="TextAppearance.Permafrost.Amount" parent="TextAppearance.Permafrost.Heading" />
+    <!-- A row to tap -->
+    <style name="TextAppearance.Permafrost.Row" parent="TextAppearance.Permafrost.Body">
+        <item name="android:textSize">@dimen/text_heading</item>
+    </style>
+    <!-- An amount or a fact: in the sans-serif, so that a long one keeps to one line; its digits
+         are all one width, as in monospace -->
+    <style name="TextAppearance.Permafrost.Value" parent="TextAppearance.Permafrost.Body">
+        <item name="android:textSize">@dimen/text_heading</item>
+        <item name="android:lineHeight">24sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
     <style name="TextAppearance.Permafrost.Body" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:lineHeight">25sp</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:textColor">@color/text_primary</item>
     </style>
@@ -77,18 +98,28 @@
     </style>
     <style name="TextAppearance.Permafrost.Small" parent="TextAppearance.Permafrost.Body">
         <item name="android:textSize">@dimen/text_small</item>
+        <item name="android:lineHeight">21sp</item>
         <item name="android:textColor">@color/text_secondary</item>
     </style>
+    <!-- A label over or before what it names -->
     <style name="TextAppearance.Permafrost.Caption" parent="TextAppearance.Permafrost.Small">
+        <item name="android:lineHeight">20sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <!-- Small print, where a screen is short of room: the scanner, Accounts, Addresses, the last-word tool -->
+    <style name="TextAppearance.Permafrost.Hint" parent="TextAppearance.Permafrost.Small">
+        <item name="android:textSize">@dimen/text_hint</item>
+        <item name="android:lineHeight">20sp</item>
     </style>
     <style name="TextAppearance.Permafrost.Mono" parent="TextAppearance.Permafrost.Body">
         <item name="android:textSize">@dimen/text_mono</item>
+        <item name="android:lineHeight">21sp</item>
         <item name="android:fontFamily">monospace</item>
     </style>
     <!-- An address to compare letter by letter: a payment's, or one on a page of its own -->
     <style name="TextAppearance.Permafrost.MonoLarge" parent="TextAppearance.Permafrost.Mono">
         <item name="android:textSize">@dimen/text_heading</item>
+        <item name="android:lineHeight">27sp</item>
     </style>
     <style name="TextAppearance.Permafrost.Outpoint" parent="TextAppearance.Permafrost.Mono">
         <item name="android:textColor">@color/text_secondary</item>
@@ -98,7 +129,8 @@
         <item name="android:textFontWeight">500</item>
     </style>
     <style name="TextAppearance.Permafrost.Key" parent="TextAppearance.Permafrost.Body">
-        <item name="android:textSize">@dimen/text_heading</item>
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:lineHeight">24sp</item>
     </style>
 
     <!-- Buttons: one primary per screen at most; danger only for the last confirm of a
@@ -106,6 +138,8 @@
     <style name="Widget.Permafrost.Button.Primary" parent="@android:style/Widget.Material.Button">
         <item name="android:background">@drawable/bg_button_primary</item>
         <item name="android:textAppearance">@style/TextAppearance.Permafrost.BodyStrong</item>
+        <item name="android:textSize">@dimen/text_heading</item>
+        <item name="android:lineHeight">24sp</item>
         <item name="android:textColor">@color/button_primary_text</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:minHeight">@dimen/button_height</item>
@@ -136,6 +170,8 @@
         <item name="android:paddingStart">@dimen/space_4</item>
         <item name="android:paddingEnd">@dimen/space_4</item>
         <item name="android:textAppearance">@style/TextAppearance.Permafrost.Body</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:lineHeight">24sp</item>
         <item name="android:textCursorDrawable">@drawable/cursor</item>
         <item name="android:importantForAutofill">noExcludeDescendants</item>
         <item name="android:saveEnabled">false</item>
@@ -158,18 +194,17 @@
     </style>
 
     <!-- A paragraph of a card -->
-    <style name="Widget.Permafrost.Paragraph" parent="">
-        <item name="android:textAppearance">@style/TextAppearance.Permafrost.Body</item>
+    <style name="Widget.Permafrost.Paragraph" parent="TextAppearance.Permafrost.Body">
         <item name="android:paddingHorizontal">@dimen/space_4</item>
-        <item name="android:paddingVertical">@dimen/space_3</item>
+        <item name="android:paddingVertical">@dimen/card_padding</item>
     </style>
 
     <!-- What something is, in a word or two: neutral for the wallet's own outputs (CHANGE, RECEIVE);
          tinted for a payment, Testnet and the account in use, to be noticed; outlined in red for an output
          the review refuses -->
-    <style name="Widget.Permafrost.Badge" parent="">
+    <style name="Widget.Permafrost.Badge" parent="TextAppearance.Permafrost.Hint">
         <item name="android:background">@drawable/bg_badge</item>
-        <item name="android:textAppearance">@style/TextAppearance.Permafrost.Caption</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:paddingHorizontal">@dimen/space_2</item>
         <item name="android:paddingVertical">@dimen/space_1</item>
@@ -184,9 +219,8 @@
     </style>
 
     <!-- What is wrong, next to what it is about: hidden until there is something to say -->
-    <style name="Widget.Permafrost.Error" parent="">
+    <style name="Widget.Permafrost.Error" parent="TextAppearance.Permafrost.Body">
         <item name="android:background">@drawable/bg_notice_danger</item>
-        <item name="android:textAppearance">@style/TextAppearance.Permafrost.Body</item>
         <item name="android:textColor">@color/danger</item>
         <item name="android:paddingHorizontal">@dimen/space_4</item>
         <item name="android:paddingVertical">@dimen/space_3</item>
