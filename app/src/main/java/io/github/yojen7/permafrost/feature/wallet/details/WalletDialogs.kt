@@ -3,15 +3,21 @@ package io.github.yojen7.permafrost.feature.wallet.details
 import android.content.Context
 import android.text.InputFilter
 import android.text.InputType
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.dialogs.DialogField
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
-import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.SecureInput
+import io.github.yojen7.permafrost.core.ui.views.Stepper
+import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
+import io.github.yojen7.permafrost.core.ui.views.onDone
+import io.github.yojen7.permafrost.core.ui.views.showFieldError
 
 /** The longest name a wallet takes. */
 internal const val MAX_WALLET_NAME_LENGTH = 25
@@ -118,8 +124,9 @@ internal class RenameWalletDialog(
 internal fun nextAccountNumber(existing: Collection<Int>): Int? = (0..MAX_ACCOUNT_NUMBER).firstOrNull { it !in existing }
 
 /**
- * Adds an account number to the wallet: the next one, selected, or another of two digits at most. What is wrong with the number is said
- * under the field ([accountNumberAnswer]); [add] stores a good one and says whether that worked.
+ * Adds an account number to the wallet: the next one, or another that minus and plus go to or that is
+ * typed. The button names the number it adds. What is wrong with a typed one is said under it
+ * ([accountNumberAnswer]); [add] stores a good one and says whether that worked.
  *
  * @param existing the account numbers the wallet has now
  */
@@ -128,33 +135,52 @@ internal class AddAccountDialog(
     registry: DialogRegistry,
     private val existing: () -> Collection<Int>,
     private val add: suspend (Int) -> Boolean,
-) : FieldDialog(
-    context, registry, context.getString(R.string.accounts_number),
-    SecureEditText(context).apply { number = true }
-) {
+) : SecureDialog(context, registry) {
+
+    private val stepper = Stepper(getContext())
+    private val error = TextView(getContext(), null, 0, R.style.Widget_Permafrost_FieldError)
 
     init {
         setTitle(context.getString(R.string.accounts_add))
-        setMessage(context.getString(R.string.accounts_add_text))
-        body.input.imeOptions = EditorInfo.IME_ACTION_DONE
-        body.input.filters = arrayOf(InputFilter.LengthFilter(2))
-        nextAccountNumber(existing())?.let { body.input.setText(it.toString()) }
-        body.input.selectAll()
-        setAction(context.getString(R.string.accounts_add_action), ::addTyped)
-        body.onChange { body.error = null }
+        val body = LinearLayout(getContext()).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(stepper)
+        body.addView(error)
+        body.add(text(getContext(), R.style.TextAppearance_Permafrost_Body, context.getString(R.string.accounts_add_text)), above = R.dimen.space_4)
+        setBody(body)
+        setNegative()
+        setPositive(context.getString(R.string.accounts_add), onClick = ::addNumber)
+        // A tap beside the sheet does nothing: it would throw away what was typed
+        setCanceledOnTouchOutside(false)
+        // No label is drawn: a screen reader says the sheet's title for the number
+        findViewById<View>(R.id.dialog_title).labelFor = stepper.input.id
+        stepper.taken = existing()
+        stepper.input.onDone(::addNumber)
+        stepper.input.afterTextChanged {
+            error.showFieldError(stepper.input, null)
+            val answer = answer()
+            positive.text = if (answer is AccountNumberAnswer.Add) context.getString(R.string.accounts_add_number, answer.number)
+            else context.getString(R.string.accounts_add)
+        }
+        nextAccountNumber(existing())?.let { stepper.input.setText(it.toString()) }
+        // Its button comes up over the one that opens the sheet
+        ignoreSecondTap()
     }
 
-    private fun addTyped() {
-        when (val answer = accountNumberAnswer(body.input.text.toString(), existing())) {
-            AccountNumberAnswer.OutOfRange -> body.error = context.getString(R.string.accounts_number_invalid)
-            is AccountNumberAnswer.Exists -> body.error = context.getString(R.string.accounts_exists, answer.number)
+    private fun answer() = accountNumberAnswer(stepper.input.text.toString(), existing())
+
+    private fun addNumber() {
+        // The keyboard's action comes here as well, also while a number is being added
+        if (!positive.isEnabled) return
+        when (val answer = answer()) {
+            AccountNumberAnswer.OutOfRange -> error.showFieldError(stepper.input, context.getString(R.string.accounts_number_invalid))
+            is AccountNumberAnswer.Exists -> error.showFieldError(stepper.input, context.getString(R.string.accounts_exists, answer.number))
             is AccountNumberAnswer.Add -> {
                 positive.isEnabled = false
                 scope.launch {
                     if (add(answer.number)) {
                         dismiss()
                     } else {
-                        body.error = context.getString(R.string.accounts_add_failed)
+                        error.showFieldError(stepper.input, context.getString(R.string.accounts_add_failed))
                         positive.isEnabled = true
                     }
                 }

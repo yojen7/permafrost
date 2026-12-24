@@ -15,6 +15,7 @@ import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.ui.dialogs.PasswordConfirmDialog
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.data.model.DerivationPaths
 import io.github.yojen7.permafrost.data.model.WalletMetadata
 import io.github.yojen7.permafrost.domain.Wallet
@@ -50,6 +51,9 @@ class AccountsScreen(
     private var scope: Scope? = null
     private var shown: WalletMetadata? = null
     private var switching = false
+
+    // One at a time: a second quick tap on what opens a sheet opens no other
+    private var sheet: SecureDialog? = null
 
     override fun createView(context: Context): View {
         rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -152,13 +156,13 @@ class AccountsScreen(
     }
 
     private fun addAccount(context: Context) {
-        if (switching) return
+        if (switching || sheet?.isShowing == true) return
         val id = shown?.id ?: return
-        AddAccountDialog(
+        sheet = AddAccountDialog(
             context, dialogs,
             existing = { shown?.accounts.orEmpty() },
             add = { number -> wallet.addAccountToWallet(id, number) },
-        ).show()
+        ).also { it.show() }
     }
 
     private fun removeAccount(context: Context, number: Int) {

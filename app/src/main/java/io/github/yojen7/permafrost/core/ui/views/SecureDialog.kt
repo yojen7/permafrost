@@ -2,7 +2,9 @@ package io.github.yojen7.permafrost.core.ui.views
 
 import android.app.Dialog
 import android.content.Context
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -14,6 +16,9 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
+
+/** For so long after a button has come up where another was, a touch there is a second quick tap on the other. */
+internal const val SECOND_TAP_MS = 500L
 
 /**
  * The base of every dialog in the app: a sheet at the bottom of the screen, or on the keyboard. A
@@ -82,6 +87,16 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
         view.text = text
         view.visibility = if (text == null) View.GONE else View.VISIBLE
     }
+
+    // Touches that began before it do nothing
+    private var quietUntil = 0L
+
+    /** To call as a button that adds or removes something comes up near one just tapped: a second quick tap does nothing. */
+    protected fun ignoreSecondTap() {
+        quietUntil = SystemClock.uptimeMillis() + SECOND_TAP_MS
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent) = event.downTime < quietUntil || super.dispatchTouchEvent(event)
 
     override fun onStart() {
         super.onStart()
