@@ -15,12 +15,6 @@ import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
 import java.util.Locale
 
 /**
- * How long a button that has come into the place of another takes no tap: the second of two quick
- * ones was meant for the other.
- */
-internal const val SECOND_TAP_MS = 500L
-
-/**
  * The word area (layout/seed_area.xml), the in-app keyboard and the footer (seed_footer) of a page
  * that takes seed words, in the import wizard, the paper check and Calculate last word: they show
  * [seed], and what is typed goes to it.

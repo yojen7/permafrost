@@ -11,6 +11,7 @@ import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
+import io.github.yojen7.permafrost.core.ui.views.SECOND_TAP_MS
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 import io.github.yojen7.permafrost.core.ui.views.setLook
@@ -18,7 +19,6 @@ import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.domain.service.bitcoin.PaperBackupResult
-import io.github.yojen7.permafrost.feature.wallet.create.SECOND_TAP_MS
 import io.github.yojen7.permafrost.feature.wallet.create.SeedEntry
 import io.github.yojen7.permafrost.feature.wallet.create.SeedWords
 import io.github.yojen7.permafrost.navigation.Route
