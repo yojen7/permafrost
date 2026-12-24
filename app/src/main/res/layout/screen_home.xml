@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home: the top bar (the gear and the padlock are added to it), then the vault's one wallet as
-     a card, or in its place, while the vault is empty, the way to import one -->
+<!-- Home: the top bar (the logo, the gear and the padlock are added to it), then the vault's one
+     wallet as a card, or while the vault is empty what to do about that. Under it, the button that
+     opens the wallet, or imports one -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -11,109 +12,125 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <FrameLayout
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:paddingHorizontal="@dimen/screen_margin">
+        android:layout_weight="1">
 
-        <io.github.yojen7.permafrost.core.ui.views.Card
-            android:id="@+id/home_card"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_2"
-            android:visibility="gone">
+            android:paddingHorizontal="@dimen/screen_margin">
 
-            <LinearLayout
-                android:id="@+id/home_wallet"
-                style="@style/Widget.Permafrost.Row"
+            <io.github.yojen7.permafrost.core.ui.views.Card
+                android:id="@+id/home_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:layout_marginTop="@dimen/space_2"
+                android:visibility="gone">
 
                 <LinearLayout
+                    android:id="@+id/home_wallet"
+                    style="@style/Widget.Permafrost.Row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="vertical"
+                    android:paddingVertical="@dimen/space_4">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <io.github.yojen7.permafrost.core.ui.views.TwoEnds
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:id="@+id/home_wallet_name"
+                                style="@style/TextAppearance.Permafrost.Headline"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content" />
+
+                            <TextView
+                                android:id="@+id/home_wallet_testnet"
+                                style="@style/Widget.Permafrost.Badge.Accent"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/testnet"
+                                android:visibility="gone" />
+                        </io.github.yojen7.permafrost.core.ui.views.TwoEnds>
+
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_marginStart="10dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right"
+                            android:tint="@color/text_secondary" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/home_wallet_name"
-                        style="@style/TextAppearance.Permafrost.Heading"
-                        android:layout_width="0dp"
+                        style="@style/TextAppearance.Permafrost.Caption"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1" />
+                        android:layout_marginTop="@dimen/card_padding"
+                        android:text="@string/fingerprint" />
 
-                    <ImageView
-                        android:layout_width="@dimen/icon"
-                        android:layout_height="@dimen/icon"
-                        android:layout_marginStart="@dimen/space_2"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_chevron_right"
-                        android:tint="@color/text_secondary" />
+                    <TextView
+                        android:id="@+id/home_wallet_fingerprint"
+                        style="@style/TextAppearance.Permafrost.Mono"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineHeight="36sp"
+                        android:textSize="@dimen/text_display" />
                 </LinearLayout>
+            </io.github.yojen7.permafrost.core.ui.views.Card>
 
-                <TextView
-                    android:id="@+id/home_wallet_testnet"
-                    style="@style/Widget.Permafrost.Badge.Accent"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_2"
-                    android:text="@string/testnet"
-                    android:visibility="gone" />
-
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Caption"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3"
-                    android:text="@string/fingerprint" />
-
-                <TextView
-                    android:id="@+id/home_wallet_fingerprint"
-                    style="@style/TextAppearance.Permafrost.MonoStrong"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_1" />
-            </LinearLayout>
-        </io.github.yojen7.permafrost.core.ui.views.Card>
-
-        <LinearLayout
-            android:id="@+id/home_empty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_bitcoin"
-                android:tint="@color/text_secondary" />
-
-            <TextView
-                style="@style/TextAppearance.Permafrost.Title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_3"
-                android:text="@string/no_wallet" />
-
-            <TextView
-                style="@style/TextAppearance.Permafrost.Small"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="@string/no_wallet_hint" />
-
-            <Button
-                android:id="@+id/home_import"
+            <LinearLayout
+                android:id="@+id/home_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_6"
-                android:text="@string/import_wallet" />
-        </LinearLayout>
-    </FrameLayout>
+                android:layout_marginTop="@dimen/space_3"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/TextAppearance.Permafrost.Display"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/no_wallet" />
+
+                <TextView
+                    style="@style/TextAppearance.Permafrost.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:text="@string/no_wallet_hint"
+                    android:textColor="@color/text_secondary" />
+            </LinearLayout>
+        </FrameLayout>
+    </ScrollView>
+
+    <LinearLayout
+        style="@style/Widget.Permafrost.Footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <io.github.yojen7.permafrost.core.ui.views.Card
+            android:id="@+id/home_last_word"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_5"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/home_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
 </LinearLayout>

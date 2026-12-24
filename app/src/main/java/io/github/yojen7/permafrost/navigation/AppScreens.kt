@@ -108,10 +108,16 @@ class AppScreens(
         onHomeOpened = session::onHomeOpened,
         onWalletOpened = { stack.push(walletDetails()) },
         onImportWallet = { stack.push(importWallet()) },
+        onCalculateLastWord = { stack.push(completeMnemonic()) },
         onSettings = { stack.push(settings()) },
-        // The lock button has ended the session; Unlock is opened here, not by the gate
-        onLock = { stack.resetTo(unlock()) },
+        onLock = ::lock,
     )
+
+    /** The lock button: ends the session, and opens Unlock here rather than by the gate. */
+    private fun lock() {
+        wallet.lock()
+        stack.resetTo(unlock())
+    }
 
     // The two dialogs that need the open vault are made here, so the screen itself takes no
     // wallet and no session: its rows can't show which vault is open

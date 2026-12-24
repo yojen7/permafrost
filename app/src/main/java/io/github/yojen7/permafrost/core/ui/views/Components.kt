@@ -13,6 +13,7 @@ import android.text.style.ReplacementSpan
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -96,6 +97,14 @@ class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
             it.contentDescription = label
             it.setOnClickListener { onClick() }
             addView(it, LayoutParams(size, size))
+        }
+    }
+
+    /** Adds the padlock, at the end; [onLock] locks the app. */
+    fun addLock(onLock: () -> Unit) {
+        addAction(R.drawable.ic_lock, context.getString(R.string.lock)) {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            onLock()
         }
     }
 }

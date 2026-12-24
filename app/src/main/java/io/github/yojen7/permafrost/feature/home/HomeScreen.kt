@@ -1,9 +1,11 @@
 package io.github.yojen7.permafrost.feature.home
 
 import android.content.Context
-import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import io.github.yojen7.permafrost.R
@@ -13,6 +15,7 @@ import io.github.yojen7.permafrost.core.run.ensureActive
 import io.github.yojen7.permafrost.core.ui.dialogs.BusyDialog
 import io.github.yojen7.permafrost.core.ui.dialogs.PassphraseDialog
 import io.github.yojen7.permafrost.core.ui.dialogs.PassphrasePromptState
+import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureDialog
 import io.github.yojen7.permafrost.core.ui.views.TopBar
@@ -25,18 +28,18 @@ import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
 /**
- * Home: the vault's one wallet as a card, or the way to import one while the vault is empty, under
- * a bar with Settings and Lock. The same in every session: nothing on it depends on which vault
- * is open.
+ * Home: the vault's one wallet as a card, or the ways to one while the vault is empty (import it,
+ * after calculating its last word if that is missing), under a bar with Settings and Lock. The same
+ * in every session: nothing on it depends on which vault is open.
  *
- * Tapping the card opens the wallet: its passphrase is asked for first when it has one
+ * Tapping the card, or the button, opens the wallet: its passphrase is asked for first when it has one
  * ([PassphraseDialog]), then its keys are loaded, behind "Opening wallet…" ([BusyDialog]).
  *
  * Home works only while it is the screen on display: what it watches, what it has asked for and
  * its dialogs all go when another screen covers it or it leaves the stack.
  *
  * @param onHomeOpened Home is on display: nothing of an opened wallet is to stay in memory
- * @param onLock the lock button has ended the session; Unlock is next
+ * @param onLock ends the session; Unlock is next
  */
 class HomeScreen(
     private val wallet: Wallet,
@@ -44,6 +47,7 @@ class HomeScreen(
     private val onHomeOpened: () -> Unit,
     private val onWalletOpened: () -> Unit,
     private val onImportWallet: () -> Unit,
+    private val onCalculateLastWord: () -> Unit,
     private val onSettings: () -> Unit,
     private val onLock: () -> Unit,
 ) : Screen(Route.HOME) {
@@ -61,14 +65,19 @@ class HomeScreen(
         page = LayoutInflater.from(context).inflate(R.layout.screen_home, null)
         page.findViewById<TopBar>(R.id.home_bar).apply {
             title = context.getString(R.string.app_name)
+            val size = resources.getDimensionPixelSize(R.dimen.space_8)
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_logo)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, 0, LinearLayout.LayoutParams(size, size).apply {
+                marginStart = resources.getDimensionPixelSize(R.dimen.space_3)
+                marginEnd = marginStart
+            })
             addAction(R.drawable.ic_settings, context.getString(R.string.settings), onSettings)
-            addAction(R.drawable.ic_lock, context.getString(R.string.lock)) {
-                page.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                wallet.lock()
-                onLock()
-            }
+            addLock(onLock)
         }
-        page.findViewById<View>(R.id.home_import).setOnClickListener { onImportWallet() }
+        page.findViewById<Card>(R.id.home_last_word)
+            .addRow(context.getString(R.string.missing_last_word)) { onCalculateLastWord() }
         page.padForSystemBars()
         return page
     }
@@ -99,6 +108,11 @@ class HomeScreen(
     private fun show(item: WalletMetadata?) {
         page.findViewById<View>(R.id.home_card).visibility = if (item == null) View.GONE else View.VISIBLE
         page.findViewById<View>(R.id.home_empty).visibility = if (item == null) View.VISIBLE else View.GONE
+        page.findViewById<View>(R.id.home_last_word).visibility = if (item == null) View.VISIBLE else View.GONE
+        page.findViewById<Button>(R.id.home_button).apply {
+            setText(if (item == null) R.string.import_wallet else R.string.open_wallet)
+            setOnClickListener { if (item == null) onImportWallet() else open(item) }
+        }
         if (item == null) return
         page.findViewById<TextView>(R.id.home_wallet_name).text = item.name
         page.findViewById<TextView>(R.id.home_wallet_fingerprint).text = item.masterFingerprint.uppercase()

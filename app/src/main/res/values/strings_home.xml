@@ -6,8 +6,10 @@
     <string name="settings">Settings</string>
     <string name="lock">Lock</string>
     <string name="no_wallet">No wallet yet</string>
-    <string name="no_wallet_hint">Import your seed words to add it.</string>
+    <string name="no_wallet_hint">Import your 12 or 24 seed words to add it.</string>
+    <string name="missing_last_word">Calculate a missing last word</string>
     <string name="import_wallet">Import wallet</string>
+    <string name="open_wallet">Open wallet</string>
     <string name="fingerprint">Fingerprint</string>
     <string name="testnet">Testnet</string>
     <string name="opening_wallet">Opening wallet…</string>
