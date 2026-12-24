@@ -5,8 +5,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.qr.AnimatedQRResult
@@ -37,7 +37,7 @@ class SignedView(
     onDensity: (QRDensity) -> Unit,
     onSignAnother: () -> Unit,
     onDone: () -> Unit,
-) : FrameLayout(context) {
+) : LinearLayout(context) {
 
     private val error: TextView
     private val code: QrView
@@ -58,6 +58,7 @@ class SignedView(
     private var prefetching: Job? = null
 
     init {
+        orientation = VERTICAL
         LayoutInflater.from(context).inflate(R.layout.sign_signed, this)
         error = findViewById(R.id.signed_error)
         code = findViewById(R.id.signed_qr)

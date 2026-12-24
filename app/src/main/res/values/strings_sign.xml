@@ -43,7 +43,8 @@
     <string name="review_signing">Signing…</string>
 
     <string name="signed_title">Signed</string>
-    <string name="signed_hint">Scan this with Sparrow.</string>
+    <string name="signed_heading">Scan this with Sparrow</string>
+    <string name="signed_hint">Then click Broadcast Transaction there.</string>
     <string name="signed_qr">Signed transaction QR code</string>
     <string name="signed_part">Part %1$d of %2$d</string>
     <string name="signed_play">Play</string>
