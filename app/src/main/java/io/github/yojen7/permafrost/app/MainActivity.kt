@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             // A session opened meanwhile: its own move stands. Check the authoritative open session
             // rather than the published State so a stale flag can't strand an empty stack.
             if (session.hasOpenSession()) return@launch
-            if (target.route != stack.top?.route) stack.resetTo(all.entry(target))
+            stack.enter(target, all::entry)
         }
     }
 

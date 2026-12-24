@@ -20,11 +20,11 @@ import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
  */
 
 /**
- * The page of one of these screens: the logo and the name over [content], a layout, and the button
- * in the footer. A debug build shows its fixed banner at the top (DeviceKeyFactory in src/debug); a
- * release build has no banner text, and nothing is drawn.
+ * The page of one of these screens: the logo, the name and the link to About ([onAbout]) over
+ * [content], a layout, and the button in the footer. A debug build shows its fixed banner at the
+ * top (DeviceKeyFactory in src/debug); a release build has no banner text, and nothing is drawn.
  */
-internal fun authPage(context: Context, content: Int): View {
+internal fun authPage(context: Context, content: Int, onAbout: () -> Unit): View {
     val inflater = LayoutInflater.from(context)
     val page = inflater.inflate(R.layout.auth_page, null)
     DeviceKeyFactory.banner(context.applicationContext)?.let { banner ->
@@ -34,6 +34,7 @@ internal fun authPage(context: Context, content: Int): View {
         }
     }
     inflater.inflate(content, page.findViewById(R.id.auth_column))
+    page.findViewById<View>(R.id.auth_about).setOnClickListener { onAbout() }
     page.padForSystemBars()
     return page
 }

@@ -6,12 +6,13 @@ import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 
 /**
- * Every screen of the app. [opensSession] marks the four that may show while no session is open:
+ * Every screen of the app. [opensSession] marks the four the app goes to while no session is open:
  * the two that open one (setup, unlock), and the two that say none can open (the key is lost, or
- * the device can't hold a vault). It is an allow-list: a screen added later is removed when the
- * session ends unless it says otherwise here.
+ * the device can't hold a vault). [staysWithoutSession] marks those and About, which opens over
+ * them and shows nothing of a vault. Both are allow-lists: a screen added later is removed when
+ * the session ends unless it says otherwise here.
  */
-enum class Route(val opensSession: Boolean = false) {
+enum class Route(val opensSession: Boolean = false, val staysWithoutSession: Boolean = opensSession) {
     SETUP_PASSWORD(opensSession = true),
     UNLOCK(opensSession = true),
     KEY_LOST(opensSession = true),
@@ -24,7 +25,7 @@ enum class Route(val opensSession: Boolean = false) {
     ADDRESS_DETAIL,
     SCAN_PSBT,
     COMPLETE_MNEMONIC,
-    ABOUT,
+    ABOUT(staysWithoutSession = true),
     SETTINGS,
     CHANGE_PASSWORD,
     DIFFERENT_ACCOUNTS,
@@ -97,9 +98,9 @@ abstract class Screen(val route: Route) {
 /**
  * The screens of the one activity, the top one on display, with the session gate built in.
  *
- * Session gate: while no session is open, only screens that open one stay
- * ([Route.opensSession]). [endSession] and [pause] remove every other screen and dismiss every
- * open dialog before returning; `MainActivity.onPause` calls [pause], so nothing that needed the
+ * Session gate: while no session is open, only screens that need none stay
+ * ([Route.staysWithoutSession]). [endSession] and [pause] remove every other screen and dismiss
+ * every open dialog before returning; `MainActivity.onPause` calls [pause], so nothing that needed the
  * session is drawn when the window comes back. The same rule is applied after every push and
  * reset, so a screen that needs a session can't be put up without one either.
  *
@@ -143,6 +144,14 @@ class ScreenStack(
         screens.clear()
         screens += added(screen)
         old
+    }
+
+    /**
+     * To the [screen] for the vault's status, once a session has ended, unless it is on display. An
+     * About that was opened from Settings may be: it outlives the session, and gives way here.
+     */
+    fun enter(entry: Entry, screen: (Entry) -> Screen) {
+        if (entry.route != top?.route) resetTo(screen(entry))
     }
 
     private fun added(screen: Screen): Screen {
@@ -197,8 +206,8 @@ class ScreenStack(
         val removed = ArrayList(edit())
         if (ended || !sessionActive()) {
             dialogs.dismissAll()
-            removed += screens.filterNot { it.route.opensSession }
-            screens.retainAll { it.route.opensSession }
+            removed += screens.filterNot { it.route.staysWithoutSession }
+            screens.retainAll { it.route.staysWithoutSession }
         }
         val after = top
         if (before !== after) before?.onHide()

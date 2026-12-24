@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 /**
  * Name and version, what the app is, what is needed to verify the installed build
  * ([BuildVerification]), what it was built from, and its origin and licence (GPL-3.0-or-later,
- * section 5(a)).
+ * section 5(a)). It opens without a session too, so it must never show anything of a vault.
  *
  * The hashes are in groups of four, to be compared character by character. Nothing here can be
  * selected or copied: the values are read and compared.

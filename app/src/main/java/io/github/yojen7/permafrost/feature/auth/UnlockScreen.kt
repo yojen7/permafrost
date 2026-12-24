@@ -20,7 +20,7 @@ import io.github.yojen7.permafrost.navigation.Screen
 /**
  * Unlock: the app password, then the system's screen lock prompt. The password is taken out of the
  * field, and the field wiped, the moment the user acts; what is typed and not sent is wiped when
- * the app leaves the foreground.
+ * the app leaves the foreground, or About covers the screen.
  */
 class UnlockScreen(
     private val activity: Activity,
@@ -28,6 +28,7 @@ class UnlockScreen(
     private val onDataWiped: () -> Unit,
     private val onKeyLost: () -> Unit,
     private val onReroute: () -> Unit,
+    private val onAbout: () -> Unit,
 ) : Screen(Route.UNLOCK) {
 
     private val scope = screenScope()
@@ -43,7 +44,7 @@ class UnlockScreen(
     }
 
     override fun createView(context: Context): View {
-        val page = authPage(context, R.layout.screen_unlock)
+        val page = authPage(context, R.layout.screen_unlock, onAbout)
         val password = page.findViewById<SecureEditText>(R.id.unlock_password)
         val unlock = {
             page.hideKeyboard()
@@ -99,6 +100,8 @@ class UnlockScreen(
     }
 
     override fun onPause() = model.closeRecovery()
+
+    override fun onHide() = wipeSecrets()
 
     override fun onRemoved() {
         model.closeRecovery()

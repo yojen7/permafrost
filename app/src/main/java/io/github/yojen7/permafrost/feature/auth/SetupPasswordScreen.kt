@@ -45,6 +45,7 @@ class SetupPasswordScreen(
     private val onInterrupted: () -> Unit,
     private val onUnsupported: (UnsupportedReason) -> Unit,
     private val onReroute: () -> Unit,
+    private val onAbout: () -> Unit,
     private val wiped: Boolean = false,
 ) : Screen(Route.SETUP_PASSWORD) {
 
@@ -61,7 +62,7 @@ class SetupPasswordScreen(
     }
 
     override fun createView(context: Context): View {
-        val page = authPage(context, R.layout.screen_setup)
+        val page = authPage(context, R.layout.screen_setup, onAbout)
         // In the order AuthViewModel.setupPassword takes them. Each has the reveal control: a
         // password mistyped twice the same way here could never be typed again
         val fields = listOf(

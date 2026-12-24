@@ -12,8 +12,8 @@ import org.junit.Test
 
 /**
  * The session gate of the screen stack: once the session has ended, which every pause does, no
- * screen but Unlock, setup and the two that say no vault can open (key lost, unsupported) may stay
- * on the stack, and no dialog may stay open. A screen left there is drawn again when the window
+ * screen but Unlock, setup, the two that say no vault can open (key lost, unsupported) and About may
+ * stay on the stack, and no dialog may stay open. A screen left there is drawn again when the window
  * comes back, with whatever it held: seed words typed at import, a transaction under review.
  *
  * The gate is an allow-list, so a screen added later is removed without a session by construction.
@@ -39,6 +39,61 @@ class SessionGateTest {
     @Test
     fun `only unlock, setup, key lost and unsupported open without a session`() {
         assertEquals(entryRoutes, Route.entries.filter { it.opensSession }.toSet())
+    }
+
+    @Test
+    fun `those four and About are all that stays without a session`() {
+        assertEquals(entryRoutes + Route.ABOUT, Route.entries.filter { it.staysWithoutSession }.toSet())
+    }
+
+    @Test
+    fun `About opens over each of the four without a session, stays when the app is left, and leads back`() {
+        sessionActive = false
+        for (route in entryRoutes) {
+            val entry = TestScreen(route)
+            val about = TestScreen(Route.ABOUT)
+            stack.resetTo(entry)
+            stack.push(about)
+            stack.endSession()
+            stack.pause()
+            assertSame("$route", about, stack.top)
+
+            assertTrue(stack.back())
+            assertSame("$route", entry, stack.top)
+            assertEquals(listOf("show", "hide", "removed"), about.events)
+        }
+    }
+
+    @Test
+    fun `when a session ends under About every other screen goes at once, and the app ends on unlock`() {
+        for (route in Route.entries - entryRoutes - Route.ABOUT) {
+            val secret = TestScreen(route)
+            val about = TestScreen(Route.ABOUT)
+            sessionActive = true
+            stack.resetTo(secret)
+            stack.push(about)
+
+            sessionActive = false
+            stack.endSession()
+            assertEquals("$route", "removed", secret.events.last())
+            assertEquals("$route", 1, stack.depth)
+
+            // As MainActivity does once it has read the vault's status
+            val unlock = TestScreen(Route.UNLOCK)
+            stack.enter(entryFor(Vault.Status.Ready)) { unlock }
+            assertSame("$route", unlock, stack.top)
+            assertEquals("$route", 1, stack.depth)
+            assertEquals("$route", "removed", about.events.last())
+        }
+    }
+
+    @Test
+    fun `the screen for the vault's status is left as it is when it is on display`() {
+        val unlock = TestScreen(Route.UNLOCK)
+        stack.resetTo(unlock)
+        stack.enter(Entry(Route.UNLOCK)) { error("made for nothing") }
+        assertSame(unlock, stack.top)
+        assertEquals(listOf("show"), unlock.events)
     }
 
     @Test

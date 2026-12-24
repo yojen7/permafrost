@@ -64,6 +64,7 @@ class AppScreens(
         onUnsupported = { reason -> stack.resetTo(unsupported(reason)) },
         // A vault is there already, which setup refused to replace
         onReroute = moveForStatus,
+        onAbout = ::openAbout,
         wiped = wiped,
         // Setup follows a wipe, which cleared the settings on disk: the values in memory go too
     ).also { preferences.reload() }
@@ -78,7 +79,8 @@ class AppScreens(
         },
         onKeyLost = { stack.resetTo(keyLost()) },
         // Nothing opened, and the vault may be gone (a wipe meanwhile)
-        onReroute = moveForStatus
+        onReroute = moveForStatus,
+        onAbout = ::openAbout,
     )
 
     private fun keyLost(): Screen = KeyLostScreen(
@@ -87,7 +89,8 @@ class AppScreens(
             scope.launch {
                 stack.resetTo(entry(session.startOver()))
             }
-        }
+        },
+        onAbout = ::openAbout,
     )
 
     private fun unsupported(reason: UnsupportedReason): Screen = UnsupportedScreen(
@@ -98,7 +101,8 @@ class AppScreens(
                 val next = session.entryAfterSessionEnd()
                 if (next != Entry(Route.UNSUPPORTED, reason)) stack.resetTo(entry(next))
             }
-        }
+        },
+        onAbout = ::openAbout,
     )
 
     private fun home(): Screen = HomeScreen(
@@ -128,7 +132,7 @@ class AppScreens(
         onChangePassword = { stack.push(ChangePasswordScreen(wallet::changePassword, onBack = ::back)) },
         onCalculateLastWord = { stack.push(completeMnemonic()) },
         onDeleteWallet = ::deleteWallet,
-        onAbout = { stack.push(about()) },
+        onAbout = ::openAbout,
     )
 
     private var deleting: DeleteWalletDialog? = null
@@ -198,5 +202,6 @@ class AppScreens(
 
     private fun completeMnemonic(): Screen = LastWordScreen(stack.dialogs, onBack = ::back)
 
-    private fun about(): Screen = AboutScreen(onBack = ::back)
+    /** From Settings, and from each screen that comes before a password. */
+    private fun openAbout() = stack.push(AboutScreen(onBack = ::back))
 }

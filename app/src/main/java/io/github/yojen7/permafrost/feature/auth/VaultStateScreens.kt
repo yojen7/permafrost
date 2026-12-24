@@ -57,6 +57,7 @@ internal class ResumeAfterPause {
 class UnsupportedScreen(
     private val reason: UnsupportedReason,
     private val onResumed: () -> Unit,
+    private val onAbout: () -> Unit,
 ) : Screen(Route.UNSUPPORTED) {
     private val resumes = ResumeAfterPause()
     private val scope = screenScope()
@@ -71,7 +72,7 @@ class UnsupportedScreen(
             UnsupportedReason.DAMAGED_VAULT -> R.string.cannot_read_vault_title
             else -> R.string.unsupported_title
         }
-        val page = messagePage(context, context.getString(title), text)
+        val page = messagePage(context, context.getString(title), text, onAbout)
         val message = page.findViewById<TextView>(R.id.message_text)
         val button = page.findViewById<Button>(R.id.auth_button)
         if (retry != null) {
@@ -137,6 +138,7 @@ class UnsupportedScreen(
 class KeyLostScreen(
     private val dialogs: DialogRegistry,
     private val onStartOver: () -> Unit,
+    private val onAbout: () -> Unit,
 ) : Screen(Route.KEY_LOST) {
     private var confirm: ConfirmDialog? = null
 
@@ -144,6 +146,7 @@ class KeyLostScreen(
         context,
         context.getString(R.string.key_lost_title),
         context.getString(R.string.key_lost_body),
+        onAbout,
     ).also { page ->
         page.show(R.id.message_restore, true)
         val startOver = page.findViewById<Button>(R.id.auth_button)
@@ -169,8 +172,8 @@ class KeyLostScreen(
 }
 
 /** A page that only says something: [title], and [text] under it. */
-private fun messagePage(context: Context, title: String, text: String): View =
-    authPage(context, R.layout.screen_message).also { page ->
+private fun messagePage(context: Context, title: String, text: String, onAbout: () -> Unit): View =
+    authPage(context, R.layout.screen_message, onAbout).also { page ->
         page.findViewById<TextView>(R.id.message_title).text = title
         page.findViewById<TextView>(R.id.message_text).text = text
     }

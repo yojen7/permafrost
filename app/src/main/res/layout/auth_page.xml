@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The frame of the screens shown while no session is open (setup, unlock, key lost, unsupported):
-     the debug build's banner; the logo and the name over the screen's own content, which is added to
-     auth_column; and in the footer the screen's one button, with a line over it or the button that
-     erases something, once that was asked about. Setup's password pages have the bar in place of
-     the logo -->
+     the debug build's banner; the logo and the name, with About beside them, over the screen's own
+     content, which is added to auth_column; and in the footer the screen's one button, with a line
+     over it or the button that erases something, once that was asked about. Setup's password pages
+     have the bar in place of the logo -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -41,28 +41,46 @@
             android:paddingHorizontal="@dimen/screen_margin"
             android:paddingBottom="@dimen/space_4">
 
-            <LinearLayout
+            <FrameLayout
                 android:id="@+id/auth_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:layout_marginBottom="28dp"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:layout_marginBottom="28dp">
 
-                <ImageView
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_logo" />
+
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Display"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:text="@string/app_name" />
+                </LinearLayout>
+
+                <!-- Its text ends on the page's margin -->
+                <Button
+                    android:id="@+id/auth_about"
+                    style="@style/Widget.Permafrost.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_logo" />
-
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Display"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3"
-                    android:text="@string/app_name" />
-            </LinearLayout>
+                    android:layout_gravity="end"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:minWidth="@dimen/touch_min"
+                    android:paddingEnd="0dp"
+                    android:text="@string/about_title"
+                    android:textSize="16sp" />
+            </FrameLayout>
         </LinearLayout>
     </ScrollView>
 
