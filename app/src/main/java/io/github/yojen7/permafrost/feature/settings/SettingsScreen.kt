@@ -25,9 +25,9 @@ import io.github.yojen7.permafrost.navigation.Screen
  * The rows are the same in every session: they take no session and no wallet, so they can't show
  * which vault is open.
  *
- * Each row only says where it leads. Change password and Delete wallet are dialogs that need the
- * open vault, so whoever makes the screen opens them ([onChangePassword], [onDeleteWallet]); Keep
- * screen on needs only the preferences, and is opened here.
+ * Each row only says where it leads. Change password and Delete wallet need the open vault, so
+ * whoever makes the screen opens them ([onChangePassword], [onDeleteWallet]); Keep screen on needs
+ * only the preferences, and is opened here.
  */
 class SettingsScreen(
     private val preferences: UserPreferencesRepository,

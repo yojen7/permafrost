@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings' dialogs and About. What a refused password change says is in
-     feature/settings/ChangePasswordDialog.kt, next to the code that chooses it. -->
+<!-- What Settings leads to. What a refused password change says is in
+     feature/settings/ChangePasswordScreen.kt, next to the code that chooses it. -->
 <resources>
     <!-- Change password -->
     <string name="current_password">Current password</string>
     <string name="new_password">New password</string>
     <string name="new_password_again">Type it again</string>
-    <string name="change">Change</string>
     <string name="changing_password">Changing password…</string>
     <string name="changing_password_detail">This may take a moment</string>
     <string name="password_changed">Password changed</string>

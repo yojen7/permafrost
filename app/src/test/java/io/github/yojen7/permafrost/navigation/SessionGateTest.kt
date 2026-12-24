@@ -22,7 +22,7 @@ import org.junit.Test
 class SessionGateTest {
 
     private val entryRoutes = setOf(Route.UNLOCK, Route.SETUP_PASSWORD, Route.KEY_LOST, Route.UNSUPPORTED)
-    private val secretRoutes = listOf(Route.IMPORT_WALLET, Route.SCAN_PSBT, Route.ADDRESS_DETAIL)
+    private val secretRoutes = listOf(Route.IMPORT_WALLET, Route.SCAN_PSBT, Route.ADDRESS_DETAIL, Route.CHANGE_PASSWORD)
 
     private var sessionActive = true
     private val displayed = ArrayList<Screen?>()

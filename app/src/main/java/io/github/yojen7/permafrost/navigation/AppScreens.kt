@@ -14,7 +14,7 @@ import io.github.yojen7.permafrost.feature.auth.UnlockScreen
 import io.github.yojen7.permafrost.feature.auth.UnsupportedScreen
 import io.github.yojen7.permafrost.feature.home.HomeScreen
 import io.github.yojen7.permafrost.feature.settings.AboutScreen
-import io.github.yojen7.permafrost.feature.settings.ChangePasswordDialog
+import io.github.yojen7.permafrost.feature.settings.ChangePasswordScreen
 import io.github.yojen7.permafrost.feature.settings.SettingsScreen
 import io.github.yojen7.permafrost.feature.transaction.SignScreen
 import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletScreen
@@ -119,13 +119,13 @@ class AppScreens(
         stack.resetTo(unlock())
     }
 
-    // The two dialogs that need the open vault are made here, so the screen itself takes no
+    // The page and the dialog that need the open vault are made here, so the screen itself takes no
     // wallet and no session: its rows can't show which vault is open
     private fun settings(): Screen = SettingsScreen(
         preferences = preferences,
         dialogs = stack.dialogs,
         onBack = ::back,
-        onChangePassword = { ChangePasswordDialog(activity, stack.dialogs, wallet::changePassword).show() },
+        onChangePassword = { stack.push(ChangePasswordScreen(wallet::changePassword, onBack = ::back)) },
         onCalculateLastWord = { stack.push(completeMnemonic()) },
         onDeleteWallet = ::deleteWallet,
         onAbout = { stack.push(about()) },

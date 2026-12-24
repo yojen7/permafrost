@@ -26,6 +26,7 @@ enum class Route(val opensSession: Boolean = false) {
     COMPLETE_MNEMONIC,
     ABOUT,
     SETTINGS,
+    CHANGE_PASSWORD,
     DIFFERENT_ACCOUNTS,
     DESCRIPTORS,
 }
