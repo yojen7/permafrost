@@ -11,7 +11,7 @@
     <string name="import_testnet">Testnet</string>
     <string name="import_testnet_hint">For testing only. Coins on testnet have no value.</string>
     <string name="import_account">Highest account number</string>
-    <string name="import_account_hint">If you used accounts 0 to 3, type 3. All of them are added.</string>
+    <string name="import_account_hint">If you used accounts 0 to 3, choose 3. All of them are added.</string>
     <string name="import_next">Next</string>
     <!-- The seed words and the in-app keyboard -->
     <string name="import_seed_title">Enter your seed words</string>
@@ -35,11 +35,13 @@
     <string name="import_seed_invalid">These words don\'t form a valid seed. Check each word, and tap a wrong one to change it.</string>
     <string name="seed_tap_to_change">Tap a word to change it.</string>
     <!-- Import, the passphrase -->
-    <string name="import_passphrase_title">Passphrase (optional)</string>
     <string name="import_has_passphrase">This seed has a passphrase</string>
+    <!-- The page's title and the field's label -->
     <string name="import_passphrase">Passphrase</string>
     <string name="import_passphrase_again">Type it again</string>
-    <string name="import_passphrase_note">Permafrost never saves the passphrase. You type it each time you open this wallet, and a passphrase that gives a different fingerprint is refused. Write it on paper: without it, the words open a different, empty wallet.</string>
+    <string name="import_passphrase_note">Never saved: write it on paper. Type it twice now, then once each time you open this wallet. Without it, the words open a different, empty wallet.</string>
+    <!-- Under the fingerprint -->
+    <string name="import_fingerprint_hint">Write it on your paper backup.</string>
     <string name="import_button">Import wallet</string>
     <!-- Calculate last word -->
     <string name="last_word_title">Calculate last word</string>

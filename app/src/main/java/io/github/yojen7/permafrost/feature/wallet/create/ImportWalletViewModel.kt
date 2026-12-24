@@ -92,12 +92,14 @@ class ImportWalletViewModel internal constructor(
 
         // Step 3: Passphrase
         val useBip39Passphrase: Boolean = false,
-        /** Why the passphrase as typed so far breaks the rules ([SeedTextRules]), or null. */
+        /** Why the passphrase as typed breaks the rules ([SeedTextRules]), or that there is none; or null. */
         val passphraseProblem: String? = null,
+        /** That the second passphrase is another than the first, or null. */
+        val confirmationProblem: String? = null,
         /** In upper case; empty until it is computed, and while the passphrase to use is empty. */
         val realtimeFingerprint: String = "",
 
-        // Common
+        /** Why the import was refused, when it is about neither field. */
         val errorMessage: String = "",
         val isImportingWallet: Boolean = false
     ) {
@@ -135,7 +137,7 @@ class ImportWalletViewModel internal constructor(
             }
             else -> {
                 fingerprintJob?.cancel()
-                _uiState.update { it.copy(currentStep = 2, errorMessage = "", realtimeFingerprint = "") }
+                _uiState.update { it.copy(currentStep = 2, confirmationProblem = null, errorMessage = "", realtimeFingerprint = "") }
             }
         }
     }
@@ -176,7 +178,7 @@ class ImportWalletViewModel internal constructor(
 
     /** Whatever the import refused, the switch is an answer to it: the error goes. */
     fun setUseBip39Passphrase(use: Boolean) {
-        _uiState.update { it.copy(useBip39Passphrase = use, passphraseProblem = null, errorMessage = "") }
+        _uiState.update { it.copy(useBip39Passphrase = use, passphraseProblem = null, confirmationProblem = null, errorMessage = "") }
         // Without a passphrase, the fingerprint of the words alone; with one, none until it is typed
         showFingerprint(if (use) null else NO_PASSPHRASE)
     }
@@ -189,13 +191,13 @@ class ImportWalletViewModel internal constructor(
     fun passphraseChanged(read: () -> CharArray) {
         // A field emptied as the switch goes off says nothing
         if (!_uiState.value.useBip39Passphrase) return
-        _uiState.update { it.copy(errorMessage = "") }
+        confirmationChanged()
         showFingerprint(read)
     }
 
     /** The confirmation field changed: what the last attempt was refused for may be fixed now. */
     fun confirmationChanged() {
-        _uiState.update { it.copy(errorMessage = "") }
+        _uiState.update { it.copy(confirmationProblem = null, errorMessage = "") }
     }
 
     private var fingerprintJob: Job? = null
@@ -263,7 +265,8 @@ class ImportWalletViewModel internal constructor(
         if (entropy == null) {
             // Refused: nothing takes the arrays
             typed.fill('\u0000')
-            if (passphraseError != null) _uiState.update { it.copy(errorMessage = passphraseError) }
+            if (passphraseError == PASSPHRASES_DIFFER) _uiState.update { it.copy(confirmationProblem = passphraseError) }
+            else if (passphraseError != null) _uiState.update { it.copy(passphraseProblem = passphraseError) }
             return
         }
 
@@ -304,6 +307,8 @@ class ImportWalletViewModel internal constructor(
     }
 }
 
+private const val PASSPHRASES_DIFFER = "The two passphrases don't match."
+
 fun validateBip39Passphrase(
     usePassphrase: Boolean,
     passphrase: CharArray,
@@ -311,6 +316,6 @@ fun validateBip39Passphrase(
 ): String? = when {
     !usePassphrase -> null
     passphrase.isEmpty() -> "Type the passphrase, or turn off \"This seed has a passphrase\"."
-    !passphrase.contentEquals(confirmPassphrase) -> "The two passphrases don't match."
+    !passphrase.contentEquals(confirmPassphrase) -> PASSPHRASES_DIFFER
     else -> SeedTextRules.passphraseProblem(passphrase)
 }

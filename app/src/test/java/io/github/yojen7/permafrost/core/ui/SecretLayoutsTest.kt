@@ -49,7 +49,7 @@ class SecretLayoutsTest {
                 }
             }
         }
-        assertTrue("secret fields found: $fields", fields >= 14)
+        assertTrue("secret fields found: $fields", fields >= 13)
         assertEquals(secretViews, views)
     }
 }

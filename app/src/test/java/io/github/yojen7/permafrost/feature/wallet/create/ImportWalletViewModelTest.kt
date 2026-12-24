@@ -420,27 +420,42 @@ class ImportWalletViewModelTest {
         toPassphrase()
         model.setUseBip39Passphrase(true)
 
-        fun refused(passphrase: String, confirmation: String): String {
+        /** What is said under the first field, under the second, and about neither. */
+        fun said() = listOf(state.passphraseProblem, state.confirmationProblem, state.errorMessage.ifEmpty { null })
+        val nothing = listOf(null, null, null)
+
+        fun refused(passphrase: String, confirmation: String): List<String?> {
             val copies = listOf(chars(passphrase), chars(confirmation))
             model.importWallet({ copies[0] }, { copies[1] })
             assertTrue(copies.all { it.zeroed() })
             assertFalse(state.isImportingWallet)
-            return state.errorMessage
+            return said()
         }
 
         assertEquals(
-            "Type the passphrase, or turn off \"This seed has a passphrase\".", refused("", "")
+            listOf("Type the passphrase, or turn off \"This seed has a passphrase\".", null, null), refused("", "")
         )
         model.passphraseChanged { chars("secret") }
-        assertEquals("typing the passphrase answers it", "", state.errorMessage)
+        paused()
+        assertEquals("typing the passphrase answers it", nothing, said())
 
-        assertEquals("The two passphrases don't match.", refused("secret", "secreT"))
+        val differ = listOf(null, "The two passphrases don't match.", null)
+        assertEquals(differ, refused("secret", "secreT"))
         model.confirmationChanged()
-        assertEquals("", state.errorMessage)
+        assertEquals(nothing, said())
 
-        assertEquals("The two passphrases don't match.", refused("secret", "other"))
+        assertEquals(differ, refused("secret", "other"))
+        model.passphraseChanged { chars("other") }
+        assertEquals("either field can be the one put right", nothing, said())
+
+        assertEquals("what the rules refuse is said under the first", listOf(SeedTextRules.PASSPHRASE_EDGE_SPACE, null, null), refused("other ", "other "))
         model.setUseBip39Passphrase(false)
-        assertEquals("", state.errorMessage)
+        assertEquals(nothing, said())
+
+        model.setUseBip39Passphrase(true)
+        assertEquals(differ, refused("secret", "other"))
+        model.goToPreviousStep()
+        assertNull("nor is it there on the way back", state.confirmationProblem)
         assertEquals(emptyList<Import>(), imports)
     }
 

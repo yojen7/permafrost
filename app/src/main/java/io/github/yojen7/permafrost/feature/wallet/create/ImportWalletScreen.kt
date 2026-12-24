@@ -2,6 +2,7 @@ package io.github.yojen7.permafrost.feature.wallet.create
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -13,11 +14,13 @@ import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
 import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
+import io.github.yojen7.permafrost.core.ui.views.Stepper
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showError
+import io.github.yojen7.permafrost.core.ui.views.showFieldError
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
 import io.github.yojen7.permafrost.feature.auth.hideKeyboard
 import io.github.yojen7.permafrost.core.ui.views.onDone
@@ -27,9 +30,9 @@ import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
 /**
- * Import: the wallet's seed, in three steps. How many words (and, behind "More options", testnet
- * and the account number); the words, typed on the in-app keyboard ([SeedEntry]); then the BIP-39
- * passphrase, if the seed has one. [ImportWalletViewModel] decides; this shows its state.
+ * Import: the wallet's seed, in three steps. How many words, testnet and the highest account; the
+ * words, typed on the in-app keyboard ([SeedEntry]); then the BIP-39 passphrase, if the seed has
+ * one. [ImportWalletViewModel] decides; this shows its state.
  *
  * Back goes back a step, and out of the wizard from the first one. The words are dropped on Back
  * from their step, and the passphrase fields emptied on Back from theirs. Everything typed goes
@@ -60,15 +63,13 @@ class ImportWalletScreen(
         val wordCount = page.findViewById<SegmentedControl>(R.id.import_word_count)
         wordCount.setOptions(listOf(context.getString(R.string.import_12_words), context.getString(R.string.import_24_words)))
         wordCount.onSelect = { model.setWordCount(if (it == 0) 12 else 24) }
-        val options = page.findViewById<View>(R.id.import_options)
-        page.findViewById<View>(R.id.import_more).setOnClickListener {
-            options.visibility = if (options.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
         val testnet = page.findViewById<Switch>(R.id.import_testnet)
         testnet.setOnCheckedChangeListener { _, on -> model.setTestnetMode(on) }
-        val account = page.findViewById<SecureEditText>(R.id.import_account)
-        account.number = true
-        // At most two digits (the layout), so 0 to 99; left empty, account 0
+        val account = page.findViewById<Stepper>(R.id.import_account).input
+        page.findViewById<View>(R.id.import_account_label).labelFor = account.id
+        account.setText("0")
+        // 0 to 99; left empty, account 0
+        account.hint = "0"
         account.afterChange { model.setHighestAccount(account.text.toString().toIntOrNull() ?: 0) }
         account.onDone { page.hideKeyboard() }
         page.findViewById<View>(R.id.import_options_next).setOnClickListener {
@@ -112,11 +113,16 @@ class ImportWalletScreen(
         }
         val fingerprint = page.findViewById<LabelledValue>(R.id.import_fingerprint)
         fingerprint.label.setText(R.string.fingerprint)
+        val fingerprintCard = page.findViewById<View>(R.id.import_fingerprint_card)
         val problem = page.findViewById<TextView>(R.id.import_passphrase_problem)
+        val confirmationProblem = page.findViewById<TextView>(R.id.import_confirmation_problem)
         val error = page.findViewById<TextView>(R.id.import_error)
         val button = page.findViewById<Button>(R.id.import_button)
         val progress = page.findViewById<View>(R.id.import_progress)
+        var opened = 0L
         button.setOnClickListener {
+            // The words' "Next" was in this place: the second of two quick taps on it imports nothing
+            if (SystemClock.uptimeMillis() - opened < SECOND_TAP_MS) return@setOnClickListener
             page.hideKeyboard()
             model.importWallet(passphrase::chars, confirmation::chars)
         }
@@ -136,6 +142,7 @@ class ImportWalletScreen(
                 step = state.currentStep
                 steps.forEachIndexed { index, view -> view.visibility = if (index + 1 == step) View.VISIBLE else View.GONE }
                 bar.title = context.getString(titles[step - 1])
+                opened = SystemClock.uptimeMillis()
             }
             wordCount.selectedIndex = if (state.expectedWordCount == 24) 1 else 0
             testnet.isChecked = state.isTestnet
@@ -159,9 +166,10 @@ class ImportWalletScreen(
 
             usePassphrase.isChecked = state.useBip39Passphrase
             passphraseFields.visibility = if (state.useBip39Passphrase) View.VISIBLE else View.GONE
-            problem.showError(state.passphraseProblem)
+            problem.showFieldError(passphrase, state.passphraseProblem)
+            confirmationProblem.showFieldError(confirmation, state.confirmationProblem)
             fingerprint.value.text = state.realtimeFingerprint
-            fingerprint.visibility = if (state.realtimeFingerprint.isEmpty()) View.GONE else View.VISIBLE
+            fingerprintCard.visibility = if (state.realtimeFingerprint.isEmpty()) View.GONE else View.VISIBLE
             error.showError(state.errorMessage)
             // While the import runs: nothing can be changed, and the button shows the ring
             val idle = !state.isImportingWallet

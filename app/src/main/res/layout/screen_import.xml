@@ -16,107 +16,116 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- Step 1: how many words, and behind "More options" the network and the account -->
-        <ScrollView
+        <!-- Step 1: how many words, the network and the accounts -->
+        <LinearLayout
             android:id="@+id/import_step_options"
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-            <LinearLayout
+            <ScrollView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="@dimen/screen_margin">
+                android:layout_height="0dp"
+                android:layout_weight="1">
 
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Heading"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/import_how_many_words" />
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/screen_margin"
+                    android:paddingBottom="@dimen/space_2">
 
-                <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
-                    android:id="@+id/import_word_count"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_2" />
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Display"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/import_how_many_words" />
 
-                <Button
-                    android:id="@+id/import_more"
-                    style="@style/Widget.Permafrost.Button.Text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_4"
-                    android:paddingStart="0dp"
-                    android:text="@string/import_more_options" />
+                    <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
+                        android:id="@+id/import_word_count"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4" />
 
-                <io.github.yojen7.permafrost.core.ui.views.Card
-                    android:id="@+id/import_options"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone">
+                    <TextView
+                        style="@style/TextAppearance.Permafrost.Heading"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:layout_marginBottom="@dimen/space_2"
+                        android:text="@string/import_more_options" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
                         android:orientation="vertical"
                         android:paddingHorizontal="@dimen/space_4"
-                        android:paddingVertical="@dimen/space_3">
+                        android:paddingTop="@dimen/space_1"
+                        android:paddingBottom="@dimen/space_4">
 
                         <Switch
                             android:id="@+id/import_testnet"
-                            style="@style/TextAppearance.Permafrost.BodyStrong"
+                            style="@style/TextAppearance.Permafrost.Row"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="@dimen/touch_min"
                             android:text="@string/import_testnet" />
 
+                        <!-- Right under the switch's text, which is less tall than what can be touched -->
                         <TextView
                             style="@style/TextAppearance.Permafrost.Small"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="-9dp"
+                            android:layout_marginEnd="72dp"
                             android:text="@string/import_testnet_hint" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:background="@drawable/bg_card"
                         android:orientation="vertical"
                         android:paddingHorizontal="@dimen/space_4"
-                        android:paddingVertical="@dimen/space_3">
+                        android:paddingTop="@dimen/card_padding"
+                        android:paddingBottom="@dimen/space_4">
 
                         <TextView
-                            style="@style/TextAppearance.Permafrost.Caption"
+                            android:id="@+id/import_account_label"
+                            style="@style/TextAppearance.Permafrost.Row"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="@dimen/space_1"
-                            android:labelFor="@+id/import_account"
                             android:text="@string/import_account" />
-
-                        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-                            android:id="@+id/import_account"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="0"
-                            android:imeOptions="actionDone"
-                            android:maxLength="2" />
 
                         <TextView
                             style="@style/TextAppearance.Permafrost.Small"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_1"
                             android:text="@string/import_account_hint" />
+
+                        <io.github.yojen7.permafrost.core.ui.views.Stepper
+                            android:id="@+id/import_account"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_3" />
                     </LinearLayout>
-                </io.github.yojen7.permafrost.core.ui.views.Card>
+                </LinearLayout>
+            </ScrollView>
+
+            <FrameLayout
+                style="@style/Widget.Permafrost.Footer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
 
                 <Button
                     android:id="@+id/import_options_next"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_6"
                     android:text="@string/import_next" />
-            </LinearLayout>
-        </ScrollView>
+            </FrameLayout>
+        </LinearLayout>
 
         <!-- Step 2: the seed words, typed on the in-app keyboard; "Next" takes its place -->
         <LinearLayout
@@ -197,132 +206,149 @@
         </LinearLayout>
 
         <!-- Step 3: the passphrase, masked until its reveal control is pressed -->
-        <ScrollView
+        <LinearLayout
             android:id="@+id/import_step_passphrase"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:orientation="vertical"
             android:visibility="gone">
 
-            <LinearLayout
+            <ScrollView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="@dimen/screen_margin">
-
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Heading"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/import_passphrase_title" />
-
-                <!-- Shown, as on Unlock, while the keyboard or an accessibility service is not a system app -->
-                <TextView
-                    android:id="@+id/import_input_warning"
-                    style="@style/TextAppearance.Permafrost.Body"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3"
-                    android:text="@string/input_environment_warning"
-                    android:visibility="gone" />
-
-                <Switch
-                    android:id="@+id/import_use_passphrase"
-                    style="@style/TextAppearance.Permafrost.BodyStrong"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3"
-                    android:minHeight="@dimen/touch_min"
-                    android:text="@string/import_has_passphrase" />
+                android:layout_height="0dp"
+                android:layout_weight="1">
 
                 <LinearLayout
-                    android:id="@+id/import_passphrase_fields"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:visibility="gone">
+                    android:paddingHorizontal="@dimen/screen_margin"
+                    android:paddingBottom="@dimen/space_2">
 
                     <TextView
-                        style="@style/TextAppearance.Permafrost.Caption"
+                        style="@style/TextAppearance.Permafrost.Small"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/import_passphrase_note" />
+
+                    <!-- Shown, as on Unlock, while the keyboard or an accessibility service is not a system app -->
+                    <TextView
+                        android:id="@+id/import_input_warning"
+                        style="@style/TextAppearance.Permafrost.Body"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_3"
-                        android:layout_marginBottom="@dimen/space_1"
-                        android:labelFor="@+id/import_passphrase"
-                        android:text="@string/import_passphrase" />
+                        android:text="@string/input_environment_warning"
+                        android:visibility="gone" />
 
-                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-                        android:id="@+id/import_passphrase"
+                    <Switch
+                        android:id="@+id/import_use_passphrase"
+                        style="@style/TextAppearance.Permafrost.Row"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:imeOptions="actionNext" />
+                        android:layout_marginVertical="@dimen/space_2"
+                        android:minHeight="@dimen/touch_min"
+                        android:text="@string/import_has_passphrase" />
 
+                    <LinearLayout
+                        android:id="@+id/import_passphrase_fields"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/space_3"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            style="@style/TextAppearance.Permafrost.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="@dimen/label_gap"
+                            android:labelFor="@+id/import_passphrase"
+                            android:text="@string/import_passphrase" />
+
+                        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
+                            android:id="@+id/import_passphrase"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionNext" />
+
+                        <TextView
+                            android:id="@+id/import_passphrase_problem"
+                            style="@style/Widget.Permafrost.FieldError"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
+
+                        <TextView
+                            style="@style/TextAppearance.Permafrost.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_3"
+                            android:layout_marginBottom="@dimen/label_gap"
+                            android:labelFor="@+id/import_passphrase_confirm"
+                            android:text="@string/import_passphrase_again" />
+
+                        <io.github.yojen7.permafrost.core.ui.views.SecureEditText
+                            android:id="@+id/import_passphrase_confirm"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionDone" />
+
+                        <TextView
+                            android:id="@+id/import_confirmation_problem"
+                            style="@style/Widget.Permafrost.FieldError"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/import_fingerprint_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/space_4"
+                        android:paddingVertical="@dimen/card_padding">
+
+                        <io.github.yojen7.permafrost.core.ui.views.LabelledValue
+                            android:id="@+id/import_fingerprint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
+
+                        <TextView
+                            style="@style/TextAppearance.Permafrost.Small"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/import_fingerprint_hint" />
+                    </LinearLayout>
+
+                    <!-- Why the import was refused, when it is about neither field -->
                     <TextView
-                        android:id="@+id/import_passphrase_problem"
+                        android:id="@+id/import_error"
                         style="@style/Widget.Permafrost.Error"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_3" />
-
-                    <TextView
-                        style="@style/TextAppearance.Permafrost.Caption"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_3"
-                        android:layout_marginBottom="@dimen/space_1"
-                        android:labelFor="@+id/import_passphrase_confirm"
-                        android:text="@string/import_passphrase_again" />
-
-                    <io.github.yojen7.permafrost.core.ui.views.SecureEditText
-                        android:id="@+id/import_passphrase_confirm"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionDone" />
                 </LinearLayout>
+            </ScrollView>
 
-                <!-- The two passphrases that differ, or why the import was refused -->
-                <TextView
-                    android:id="@+id/import_error"
-                    style="@style/Widget.Permafrost.Error"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3" />
+            <!-- While the import runs the button is disabled and shows the ring in place of its label -->
+            <FrameLayout
+                style="@style/Widget.Permafrost.Footer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
 
-                <io.github.yojen7.permafrost.core.ui.views.LabelledValue
-                    android:id="@+id/import_fingerprint"
+                <Button
+                    android:id="@+id/import_button"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_4"
-                    android:background="@drawable/bg_card"
-                    android:paddingHorizontal="@dimen/space_4"
-                    android:paddingVertical="@dimen/space_3"
+                    android:layout_height="wrap_content" />
+
+                <ProgressBar
+                    android:id="@+id/import_progress"
+                    android:layout_width="@dimen/icon"
+                    android:layout_height="@dimen/icon"
+                    android:layout_gravity="center"
                     android:visibility="gone" />
-
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Small"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3"
-                    android:text="@string/import_passphrase_note" />
-
-                <!-- While the import runs the button is disabled and shows the ring in place of its label -->
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_6">
-
-                    <Button
-                        android:id="@+id/import_button"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <ProgressBar
-                        android:id="@+id/import_progress"
-                        android:layout_width="@dimen/icon"
-                        android:layout_height="@dimen/icon"
-                        android:layout_gravity="center"
-                        android:visibility="gone" />
-                </FrameLayout>
-            </LinearLayout>
-        </ScrollView>
+            </FrameLayout>
+        </LinearLayout>
     </FrameLayout>
 </LinearLayout>

@@ -213,7 +213,7 @@ class EquivalenceCorpusWalletVaultTest {
         loop.runUntil { vm.uiState.value.realtimeFingerprint.isNotEmpty() }
         val passFp = vm.uiState.value.realtimeFingerprint
         vm.importWallet({ "TREZOR".toCharArray() }, { "OTHER".toCharArray() })
-        val mismatchMsg = vm.uiState.value.errorMessage
+        val mismatchMsg = vm.uiState.value.confirmationProblem!!
         vm.close()
         rows += listOf("WALLET_IMPORT_VM", "k1-wizard", warnOnK1, plainFp, passFp, escape(mismatchMsg)).joinToString("\t")
 
