@@ -4,19 +4,15 @@ package io.github.yojen7.permafrost.core.run
 internal class OneShot<T> {
     // Guarded by this
     private var done = false
-    private var taken = false
     private var answer: T? = null
     private val waiters = ArrayList<CancellableContinuation<T>>()
-
-    /** Whether a completed non-null answer is still held here (for tests). */
-    internal val hasAnswer: Boolean get() = synchronized(this) { answer != null }
 
     /** Gives the answer, and resumes those waiting for it; only the first call does. */
     fun complete(value: T): Boolean {
         val waiting = synchronized(this) {
             if (done) return false
             done = true
-            if (!taken) answer = value
+            answer = value
             waiters.toList().also { waiters.clear() }
         }
         for (waiter in waiting) waiter.resume(value)
@@ -26,47 +22,22 @@ internal class OneShot<T> {
     /** The answer, once given; cancelling the coroutine ends the wait. */
     suspend fun await(): T = await(cancellable = true)
 
-    /**
-     * The answer, once given, and clears it from this slot so it is not kept here. For a single
-     * taker: a later [await] or [take] is an error.
-     */
-    suspend fun take(): T = try {
-        await(cancellable = true)
-    } finally {
-        synchronized(this) {
-            taken = true
-            answer = null
-        }
-    }
-
     /** The answer, once given, whatever becomes of the waiting coroutine meanwhile. */
     internal suspend fun awaitNonCancellable(): T = await(cancellable = false)
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun await(cancellable: Boolean): T {
-        synchronized(this) {
-            check(!taken) { "answer already taken" }
-            if (done) return answer as T
-        }
+        synchronized(this) { if (done) return answer as T }
         val wait: (CancellableContinuation<T>) -> Unit = { cont ->
-            val given = registerOrRead(cont)
-            if (given != null) {
-                cont.resumeWith(given)
+            // A null answer is one too
+            val given = synchronized(this) { done.also { if (!it) waiters += cont } }
+            if (given) {
+                cont.resume(answer as T)
             } else {
                 cont.invokeOnCancellation { synchronized(this) { waiters.remove(cont) } }
             }
         }
         return if (cancellable) suspendCancellable(wait) else suspendUncancellable(wait)
-    }
-
-    /** A completed null is a result too. Capture it before a concurrent take clears the slot. */
-    @Suppress("UNCHECKED_CAST")
-    internal fun registerOrRead(cont: CancellableContinuation<T>): Result<T>? = synchronized(this) {
-        check(!taken) { "answer already taken" }
-        if (done) Result.success(answer as T) else {
-            waiters += cont
-            null
-        }
     }
 }
 
