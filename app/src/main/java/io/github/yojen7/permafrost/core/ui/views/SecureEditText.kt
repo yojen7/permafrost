@@ -2,7 +2,6 @@ package io.github.yojen7.permafrost.core.ui.views
 
 import android.content.Context
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -215,14 +214,13 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
 
     private fun refresh() {
         val at = selectionEnd
+        // For a password this also sets monospace, in which l and I differ once it is shown
         leavingNoCopy { inputType = SecureInput.inputType(number, revealed) }
         // No cursor insertion ("Paste") menu in password or passphrase fields
         customInsertionActionModeCallback = if (SecureInput.allowsPaste(number)) null else NoActionMode
         // Set after the input type, which installs the framework's password method: that one may
         // show the last typed character for a moment, and this one never does
         leavingNoCopy { transformationMethod = if (!number && !revealed) Dots else null }
-        // The input type also brings the framework's monospace: right for dots, but text is in the app's own type
-        if (revealed) typeface = Typeface.SANS_SERIF
         if (wraps) {
             // Also after the input type: one of a single line turns the wrapping off again
             setHorizontallyScrolling(false)
