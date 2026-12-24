@@ -63,7 +63,4 @@
     <string name="accounts_remove_yes">Yes, remove Account %1$d</string>
     <string name="accounts_keep">Keep Account %1$d</string>
     <string name="accounts_remove_failed">Couldn\'t remove the account. Lock Permafrost, unlock it, and try again.</string>
-    <!-- Confirming with the app password -->
-    <string name="confirm_password_title">Enter your password</string>
-    <string name="confirm_password_wrong">Wrong password. Try again.</string>
 </resources>

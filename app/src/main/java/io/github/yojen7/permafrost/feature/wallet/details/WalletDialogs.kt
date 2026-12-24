@@ -69,8 +69,8 @@ internal abstract class FieldDialog(
     }
 
     /** Sets the action, which the keyboard's own action runs too. */
-    protected fun setAction(label: CharSequence, action: () -> Unit) {
-        setPositive(label) { if (positive.isEnabled) action() }
+    protected fun setAction(label: CharSequence, action: () -> Unit, danger: Boolean = false) {
+        setPositive(label, danger) { if (positive.isEnabled) action() }
         body.onDone { if (positive.isEnabled) action() }
     }
 }

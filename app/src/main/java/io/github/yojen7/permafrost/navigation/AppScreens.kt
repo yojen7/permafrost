@@ -5,7 +5,6 @@ import android.widget.Toast
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
-import io.github.yojen7.permafrost.core.ui.dialogs.PasswordConfirmDialog
 import io.github.yojen7.permafrost.data.repository.UserPreferencesRepository
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.feature.auth.KeyLostScreen
@@ -15,6 +14,7 @@ import io.github.yojen7.permafrost.feature.auth.UnsupportedScreen
 import io.github.yojen7.permafrost.feature.home.HomeScreen
 import io.github.yojen7.permafrost.feature.settings.AboutScreen
 import io.github.yojen7.permafrost.feature.settings.ChangePasswordScreen
+import io.github.yojen7.permafrost.feature.settings.DeleteWalletDialog
 import io.github.yojen7.permafrost.feature.settings.SettingsScreen
 import io.github.yojen7.permafrost.feature.transaction.SignScreen
 import io.github.yojen7.permafrost.feature.wallet.create.ImportWalletScreen
@@ -131,24 +131,26 @@ class AppScreens(
         onAbout = { stack.push(about()) },
     )
 
+    private var deleting: DeleteWalletDialog? = null
+
     /**
-     * Delete wallet: the question, then the app password. It empties the vault that is open, and
+     * Delete wallet: the question with the app password. It empties the vault that is open, and
      * only that one: its wallet goes, the vault and its password stay. Nothing here says whether
      * another password opens another vault.
      */
-    private fun deleteWallet() = PasswordConfirmDialog(
-        activity, stack.dialogs,
-        title = activity.getString(R.string.delete_wallet_title),
-        message = activity.getString(R.string.delete_wallet_body),
-        action = activity.getString(R.string.delete_wallet_action),
-        failure = activity.getString(R.string.delete_wallet_failed),
-        check = wallet::checkPassword,
-        confirmed = {
-            wallet.deleteVaultWallet().also { deleted ->
-                if (deleted) Toast.makeText(activity, R.string.wallet_deleted, Toast.LENGTH_SHORT).show()
-            }
-        },
-    ).show()
+    private fun deleteWallet() {
+        // A second quick tap on the row opens no second sheet
+        if (deleting?.isShowing == true) return
+        deleting = DeleteWalletDialog(
+            activity, stack.dialogs,
+            check = wallet::checkPassword,
+            delete = {
+                wallet.deleteVaultWallet().also { deleted ->
+                    if (deleted) Toast.makeText(activity, R.string.wallet_deleted, Toast.LENGTH_SHORT).show()
+                }
+            },
+        ).also { it.show() }
+    }
 
     private fun importWallet(): Screen = ImportWalletScreen(
         activity.application,
