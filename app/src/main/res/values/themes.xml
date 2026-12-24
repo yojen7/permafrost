@@ -5,7 +5,13 @@
       or Material library. Every colour comes from values/colors.xml. The system bars are
       transparent over the black window (edge-to-edge is enforced), so no bar colours are set.
     -->
+    <!-- A sheet is lighter than the page: a field on it is black, and a grey button lighter still -->
+    <attr name="fieldFill" format="color" />
+    <attr name="greyButtonFill" format="color" />
+
     <style name="Theme.Permafrost" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="fieldFill">@color/surface</item>
+        <item name="greyButtonFill">@color/surface_high</item>
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:colorBackground">@color/bg</item>
         <item name="android:colorPrimary">@color/accent</item>
@@ -33,6 +39,8 @@
     </style>
 
     <style name="Theme.Permafrost.Dialog" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="fieldFill">@color/bg</item>
+        <item name="greyButtonFill">@color/sheet_button</item>
         <item name="android:windowBackground">@drawable/bg_dialog</item>
         <item name="android:windowElevation">0dp</item>
         <item name="android:windowMinWidthMajor">88%</item>
@@ -134,7 +142,8 @@
     </style>
 
     <!-- Buttons: one primary per screen at most; danger only for the last confirm of a
-         destructive step -->
+         destructive step, and its outline for a step to think twice about. Button.setLook changes
+         one for another -->
     <style name="Widget.Permafrost.Button.Primary" parent="@android:style/Widget.Material.Button">
         <item name="android:background">@drawable/bg_button_primary</item>
         <item name="android:textAppearance">@style/TextAppearance.Permafrost.BodyStrong</item>
@@ -151,6 +160,13 @@
     <style name="Widget.Permafrost.Button.Secondary" parent="Widget.Permafrost.Button.Primary">
         <item name="android:background">@drawable/bg_button_secondary</item>
         <item name="android:textColor">@color/button_secondary_text</item>
+    </style>
+    <style name="Widget.Permafrost.Button.Danger" parent="Widget.Permafrost.Button.Primary">
+        <item name="android:background">@drawable/bg_button_danger</item>
+    </style>
+    <style name="Widget.Permafrost.Button.DangerOutline" parent="Widget.Permafrost.Button.Primary">
+        <item name="android:background">@drawable/bg_button_danger_outline</item>
+        <item name="android:textColor">@color/button_danger_outline</item>
     </style>
     <style name="Widget.Permafrost.Button.Text" parent="@android:style/Widget.Material.Button.Borderless">
         <item name="android:textAppearance">@style/TextAppearance.Permafrost.BodyStrong</item>
@@ -218,7 +234,20 @@
         <item name="android:textColor">@color/danger</item>
     </style>
 
-    <!-- What is wrong, next to what it is about: hidden until there is something to say -->
+    <!-- What is wrong with one field, right under it: an icon and red text, hidden until there is
+         something to say (TextView.showFieldError) -->
+    <style name="Widget.Permafrost.FieldError" parent="TextAppearance.Permafrost.Small">
+        <item name="android:background">@drawable/bg_field_error</item>
+        <item name="android:backgroundTint">@color/danger</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/danger</item>
+        <item name="android:paddingTop">@dimen/space_2</item>
+        <item name="android:paddingStart">28dp</item>
+        <item name="android:accessibilityLiveRegion">polite</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <!-- What is wrong, about more than one field or none: hidden until there is something to say -->
     <style name="Widget.Permafrost.Error" parent="TextAppearance.Permafrost.Body">
         <item name="android:background">@drawable/bg_notice_danger</item>
         <item name="android:textColor">@color/danger</item>

@@ -56,7 +56,7 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
 
     /** Sets the action button; [danger] makes it red, for a step that deletes or removes something. */
     fun setPositive(label: CharSequence, danger: Boolean = false, onClick: () -> Unit) {
-        positive.backgroundTintList = if (danger) context.getColorStateList(R.color.button_danger_bg) else null
+        positive.setLook(if (danger) R.style.Widget_Permafrost_Button_Danger else R.style.Widget_Permafrost_Button_Primary)
         button(positive, label, onClick)
     }
 

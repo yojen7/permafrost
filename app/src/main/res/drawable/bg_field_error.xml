@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of a field's error, beside the first line of the text however many there are -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="20dp"
+        android:height="20dp"
+        android:drawable="@drawable/ic_warning"
+        android:gravity="top|start"
+        android:top="@dimen/space_2" />
+</layer-list>

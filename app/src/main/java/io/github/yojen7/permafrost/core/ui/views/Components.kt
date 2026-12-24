@@ -1,12 +1,16 @@
 package io.github.yojen7.permafrost.core.ui.views
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.text.Editable
+import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.ReplacementSpan
 import android.text.style.ScaleXSpan
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -16,21 +20,25 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /*
  * The parts every screen is built from. The rest are styles, used on framework widgets:
  * - buttons: a plain Button is the primary one (the theme's default); the others take
- *   style="@style/Widget.Permafrost.Button.Secondary" or ".Text";
+ *   style="@style/Widget.Permafrost.Button.Secondary", ".Danger", ".DangerOutline" or ".Text";
  * - badge: a TextView with style="@style/Widget.Permafrost.Badge";
+ * - what is wrong: a TextView with style="@style/Widget.Permafrost.FieldError" right under a
+ *   field, or "@style/Widget.Permafrost.Error", the red box, for everything else;
  * - progress: a plain ProgressBar is the accent ring; the determinate bar takes
  *   style="@style/Widget.Permafrost.Progress.Horizontal";
- * - text: android:textAppearance="@style/TextAppearance.Permafrost.Body" and its siblings.
+ * - text: style="@style/TextAppearance.Permafrost.Body" and its siblings.
  */
 
 /**
@@ -158,6 +166,40 @@ class ButtonRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
     }
 }
 
+/** Gives a button that is there already the look of [style], one of the button styles. */
+internal fun Button.setLook(style: Int) {
+    // By their numbers, which is the order it wants. No look has a tint: one set on a button on
+    // display leaves its background in the colours of one that is off
+    context.obtainStyledAttributes(style, intArrayOf(android.R.attr.textColor, android.R.attr.background)).use {
+        setTextColor(it.getColorStateList(0))
+        background = it.getDrawable(1)
+    }
+}
+
+/** Shows [label] with [icon] before it, together in the middle of the button and in one colour. */
+internal fun Button.setTextAndIcon(label: CharSequence, icon: Int) {
+    val size = resources.getDimensionPixelSize(R.dimen.icon)
+    val gap = resources.getDimensionPixelSize(R.dimen.space_3)
+    val drawable = context.getDrawable(icon)!!.mutate().apply { setBounds(0, 0, size, size) }
+    text = SpannableString(label).apply {
+        // Drawn with the first letter, so that the text is the label alone. An ImageSpan would also
+        // make the line taller, and the label sit too low
+        setSpan(object : ReplacementSpan() {
+            override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?) =
+                size + gap + paint.measureText(text, start, end).roundToInt()
+
+            override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+                canvas.drawText(text, start, end, x + size + gap, y.toFloat(), paint)
+                drawable.setTint(paint.color)
+                canvas.save()
+                canvas.translate(x, y + (paint.ascent() + paint.descent() - size) / 2)
+                drawable.draw(canvas)
+                canvas.restore()
+            }
+        }, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
+
 /** A notice card for a refusal or a warning: [title] in red over [text]. Added to [parent]'s end. */
 fun addNotice(parent: ViewGroup, title: CharSequence, text: CharSequence): View {
     val notice = LayoutInflater.from(parent.context).inflate(R.layout.notice, parent, false)
@@ -256,6 +298,12 @@ internal fun TextView.showError(message: CharSequence?) {
     val appears = !message.isNullOrEmpty() && !TextUtils.equals(message, text)
     showMessage(message)
     if (appears) scrollIntoSight()
+}
+
+/** As [showError], for what is wrong with [field] alone, right under it: the field is outlined in red as well. */
+internal fun TextView.showFieldError(field: View, message: CharSequence?) {
+    field.isActivated = !message.isNullOrEmpty()
+    showError(message)
 }
 
 /** Scrolls the view into sight in the ScrollView that holds it, once the page has been laid out again. */
