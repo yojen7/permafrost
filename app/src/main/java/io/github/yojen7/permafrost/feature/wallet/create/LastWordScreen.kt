@@ -25,9 +25,10 @@ import java.util.Locale
  * Calculate last word: the first 11 or 23 words of a seed, typed on the in-app keyboard
  * ([SeedEntry]), and every word that can end it ([Bip39Seed.lastWords]: 128 of them, or 8).
  *
- * The words typed and the candidates are secrets like any seed word. The words are in [seed],
- * zeroed when the screen leaves the stack; a candidate is a [WordView], which tells accessibility
- * tools only its place ("Last word 1 of 128"). A change of the words takes the candidates down.
+ * The candidates take the place of the words, which stay: Back goes to them, and from them out of
+ * the screen. Both are secrets like any seed word. The words are in [seed], zeroed when the screen
+ * leaves the stack; a candidate is a [WordView], which tells accessibility tools only its place
+ * ("Last word 1 of 128"). A change of the words takes the candidates down.
  */
 class LastWordScreen(
     private val dialogs: DialogRegistry,
@@ -65,15 +66,22 @@ class LastWordScreen(
         show()
     }
 
+    /** From the candidates, back to the words. */
+    override fun onBack(): Boolean {
+        if (candidates.isEmpty()) return false
+        candidates = emptyList()
+        show()
+        return true
+    }
+
     override fun createView(context: Context): View {
         val page = LayoutInflater.from(context).inflate(R.layout.screen_last_word, null)
         page.isSaveFromParentEnabled = false
         page.padForSystemBars()
         fun text(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
-        page.findViewById<TopBar>(R.id.last_word_top_bar).apply {
-            title = text(R.string.last_word_title)
-            onBack = this@LastWordScreen.onBack
-        }
+        val bar = page.findViewById<TopBar>(R.id.last_word_top_bar)
+        bar.onBack = { if (!onBack()) onBack.invoke() }
+        val words = page.findViewById<View>(R.id.last_word_words)
         page.findViewById<SegmentedControl>(R.id.last_word_count).apply {
             setOptions(listOf(text(R.string.last_word_11), text(R.string.last_word_23)))
             onSelect = { seed.expected = if (it == 0) 11 else 23 }
@@ -81,13 +89,14 @@ class LastWordScreen(
         val button = page.findViewById<Button>(R.id.last_word_calculate)
         val entry = SeedEntry(page, seed, dialogs)
         val progress = page.findViewById<View>(R.id.last_word_progress)
-        val heading = page.findViewById<TextView>(R.id.last_word_results)
-        val chips = page.findViewById<ChipGrid>(R.id.last_word_candidates)
-        chips.most = 3
-        chips.columnGap = context.resources.getDimensionPixelSize(R.dimen.label_gap)
-        chips.rowGap = chips.columnGap
+        val list = page.findViewById<View>(R.id.last_word_list)
+        val hint = page.findViewById<TextView>(R.id.last_word_results)
+        val cards = page.findViewById<ChipGrid>(R.id.last_word_cards)
+        cards.most = 3
+        cards.columnGap = context.resources.getDimensionPixelSize(R.dimen.label_gap)
+        cards.rowGap = cards.columnGap
         // Rows of two shades, to read along
-        chips.onPlaced = { chip, row -> (chip as WordView).fill(if (row % 2 == 0) R.color.surface_high else R.color.surface) }
+        cards.onPlaced = { card, row -> (card as WordView).fill(if (row % 2 == 0) R.color.surface_high else R.color.surface) }
         button.setOnClickListener { calculate() }
         var shown = emptyList<String>()
         show = {
@@ -96,13 +105,16 @@ class LastWordScreen(
             button.isEnabled = seed.isComplete && !busy
             button.text = if (busy) "" else text(R.string.last_word_calculate)
             progress.visibility = if (busy) View.VISIBLE else View.GONE
+            bar.title = text(if (candidates.isEmpty()) R.string.last_word_title else R.string.last_word_results_title)
             if (shown !== candidates) {
                 shown = candidates
-                heading.text = text(R.string.last_word_results, shown.size)
-                heading.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
-                chips.removeAllViews()
+                words.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+                list.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
+                list.scrollTo(0, 0)
+                hint.text = text(R.string.last_word_results, shown.size)
+                cards.removeAllViews()
                 shown.forEachIndexed { index, word ->
-                    chips.addView(WordView(context, WordView.Look.LAST_WORD).apply {
+                    cards.addView(WordView(context, WordView.Look.LAST_WORD).apply {
                         show(index + 1, word)
                         contentDescription = text(R.string.last_word_candidate, index + 1, shown.size)
                     })
