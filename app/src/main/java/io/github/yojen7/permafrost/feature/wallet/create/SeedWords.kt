@@ -59,23 +59,26 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
 
     val isComplete: Boolean get() = changing == null && taken.size == expected
 
-    /** The first wordlist words, at most [MAX_SUGGESTIONS], that start with the letters typed. */
-    fun suggestions(): List<String> {
-        val found = ArrayList<String>(MAX_SUGGESTIONS)
-        if (typedLength == 0) return found
-        for (word in MnemonicCode.englishWordlist) {
-            if (word.length >= typedLength && (0 until typedLength).all { word[it] == typed[it] }) {
-                found += word
-                if (found.size == MAX_SUGGESTIONS) break
-            }
-        }
-        return found
-    }
+    /**
+     * The first wordlist words, at most [MAX_SUGGESTIONS], that start with the letters typed. A word
+     * typed in full comes first: the list is in alphabetical order.
+     */
+    fun suggestions(): List<String> = if (typedLength == 0) emptyList() else matching().take(MAX_SUGGESTIONS).toList()
 
-    /** A letter key. Nothing is taken once the words are complete, or past the longest word. */
+    /** The letters that a word of the list has after those typed. */
+    fun nextLetters(): Set<Char> = matching().filter { it.length > typedLength }.mapTo(HashSet()) { it[typedLength] }
+
+    private fun matching() = MnemonicCode.englishWordlist.asSequence()
+        .filter { word -> word.length >= typedLength && (0 until typedLength).all { word[it] == typed[it] } }
+
+    /**
+     * A letter key. A letter that leads to no word is not taken, so there is always a suggestion for
+     * what is typed; nor is any once the words are complete.
+     */
     fun type(letter: Char) {
-        if (isComplete || typedLength == typed.size) return
-        typed[typedLength++] = letter.lowercaseChar()
+        val next = letter.lowercaseChar()
+        if (isComplete || next !in nextLetters()) return
+        typed[typedLength++] = next
         onChange()
     }
 
@@ -162,7 +165,7 @@ class SeedWords(expected: Int, private val onChange: () -> Unit = {}) {
         const val MAX_WORD_LENGTH = 8
 
         /** How many suggestions the keyboard offers at most. */
-        const val MAX_SUGGESTIONS = 8
+        const val MAX_SUGGESTIONS = 3
 
         private const val NUL = '\u0000'
     }

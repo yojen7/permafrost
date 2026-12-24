@@ -60,7 +60,7 @@ class Stepper @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
 
     private fun button(icon: Int, label: Int, by: Int) = ImageButton(context).apply {
         setImageResource(icon)
-        imageTintList = context.getColorStateList(R.color.stepper_icon)
+        imageTintList = context.getColorStateList(R.color.key_text)
         setBackgroundResource(R.drawable.bg_button_secondary)
         contentDescription = context.getString(label)
         setOnClickListener {

@@ -2,14 +2,11 @@ package io.github.yojen7.permafrost.core.ui.views
 
 import android.content.Context
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,18 +15,17 @@ import java.util.Locale
 
 /**
  * The in-app keyboard for seed words, so that they never pass through the system keyboard: a row
- * of suggestions from the wordlist, the letters, backspace, and a bar that adds the first
- * suggestion; once every word is in, backspace alone. No text field is involved, and the system
- * keyboard is never asked for.
+ * of suggestions from the wordlist, the letters and backspace. No text field is involved, and the
+ * system keyboard is never asked for.
  *
  * It holds nothing typed. The screen tells it what to offer with [show] and takes the keys through
- * [onLetter], [onBackspace] and [onWord].
+ * [onLetter], [onBackspace], [onWord] and [onKeep].
  *
  * The whole keyboard is data-sensitive: the platform hands its views and their events only to
  * accessibility services that declare themselves accessibility tools (a screen reader, switch
  * access). Any other enabled service would get a click event for each key, in order, which spells
  * the seed out. To a tool a key says its letter; a suggestion says only its place ("Suggestion 1
- * of 8"), since a suggestion narrows a word down.
+ * of 3"), since a suggestion narrows a word down.
  */
 class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     LinearLayout(context, attrs) {
@@ -37,15 +33,14 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
     var onLetter: (Char) -> Unit = {}
     var onBackspace: () -> Unit = {}
 
-    /** A suggestion was picked, or the add-word bar pressed (the first suggestion). */
+    /** A suggestion was picked. */
     var onWord: (String) -> Unit = {}
 
+    /** The word being changed is to stay as it is. */
+    var onKeep: () -> Unit = {}
+
     private val suggestionRow = LinearLayout(context)
-    private val scroller = HorizontalScrollView(context)
-    private val noMatch = TextView(context)
-    private val add = Button(context, null, 0, R.style.Widget_Permafrost_Button_Secondary)
-    private val backspaceAlone = LinearLayout(context)
-    private var suggestions = emptyList<String>()
+    private val keys = HashMap<Char, View>()
 
     private val space = resources.getDimensionPixelSize(R.dimen.space_1)
     private val keyHeight = resources.getDimensionPixelSize(R.dimen.key_height)
@@ -58,24 +53,11 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
         orientation = VERTICAL
         isSaveFromParentEnabled = false
         setBackgroundResource(R.color.surface)
-        setPadding(space, space, space, space * 2)
+        setPadding(space, space, space, space * 3)
 
-        // The suggestions scroll sideways; their row keeps its height when it is empty
-        val margin = resources.getDimensionPixelSize(R.dimen.screen_margin)
-        suggestionRow.gravity = Gravity.CENTER_VERTICAL
-        suggestionRow.setPadding(space, 0, margin, 0)
-        noMatch.setText(R.string.seed_no_match)
-        noMatch.setTextAppearance(R.style.TextAppearance_Permafrost_Small)
-        noMatch.gravity = Gravity.CENTER
-        scroller.apply {
-            isHorizontalScrollBarEnabled = false
-            addView(suggestionRow, LayoutParams(WRAP_CONTENT, MATCH_PARENT))
-        }
-        addView(FrameLayout(context).apply {
-            addView(scroller)
-            addView(noMatch)
-        }, LayoutParams(MATCH_PARENT, resources.getDimensionPixelSize(R.dimen.touch_min)))
-
+        // Room for three, as wide however many there are
+        suggestionRow.weightSum = 3f
+        addView(suggestionRow, LayoutParams(MATCH_PARENT, keyHeight))
         addView(row { letters("qwertyuiop") })
         addView(row {
             gap(0.5f)
@@ -83,47 +65,48 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
             gap(0.5f)
         })
         addView(row {
-            gap(1.25f)
+            gap(1.2f)
             letters("zxcvbnm")
-            gap(0.25f)
             addBackspace()
         })
-
-        add.setText(R.string.seed_add_word)
-        add.setOnClickListener { tapped { suggestions.firstOrNull()?.let(onWord) } }
-        addView(add, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(margin, space, margin, 0) })
-        // Where backspace is among the letters: at the end, and as wide
-        addView(backspaceAlone.apply {
-            gap(8.5f)
-            addBackspace()
-        })
-        show(emptyList(), typing = false, complete = false)
     }
 
     /**
-     * Offers [suggestions] for the letters typed; [typing] says whether any are. Once the words are
-     * [complete] there is nothing to type, and only backspace stays.
+     * Offers [suggestions], at most three, and the letters that can be typed [next]. With no
+     * suggestion no letter is typed: it says how to start then, or, while word [number] is being
+     * changed, offers to keep [old], the caller's array.
      */
-    fun show(suggestions: List<String>, typing: Boolean, complete: Boolean) {
-        for (i in 0 until childCount) getChildAt(i).let { it.visibility = if ((it === backspaceAlone) == complete) VISIBLE else GONE }
-        this.suggestions = suggestions
+    fun show(suggestions: List<String>, next: Set<Char>, old: CharArray?, number: Int) {
+        keys.forEach { (letter, key) -> key.isEnabled = letter in next }
         suggestionRow.removeAllViews()
-        // Back to the first, which the add-word bar takes; unlike scrollTo, this also ends a fling
-        scroller.smoothScrollTo(0, 0)
         suggestions.forEachIndexed { index, word ->
-            val chip = WordView(context).apply {
-                show(null, word)
-                // The one that the add-word bar takes
+            // Each button with the word it shows: no tap can take another
+            offer(1f, text(R.string.seed_suggestion, index + 1, suggestions.size), { onWord(word) }) {
                 isActivated = index == 0
-                contentDescription =
-                    String.format(Locale.US, context.getString(R.string.seed_suggestion), index + 1, suggestions.size)
-                setOnClickListener { tapped { onWord(word) } }
+                show(null, word)
             }
-            suggestionRow.addView(chip, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = space * 2 })
         }
-        noMatch.visibility = if (typing && suggestions.isEmpty()) VISIBLE else GONE
-        add.isEnabled = suggestions.isNotEmpty()
+        if (suggestions.isEmpty() && old != null) {
+            val (before, after) = context.getString(R.string.seed_keep).split("%1\$s")
+            offer(3f, text(R.string.seed_keep_word, number), { onKeep() }) { showBetween(before, old, after) }
+        } else if (suggestions.isEmpty()) {
+            suggestionRow.addView(TextView(context, null, 0, R.style.TextAppearance_Permafrost_Small).apply {
+                setText(R.string.seed_start)
+                gravity = Gravity.CENTER
+                // Smaller where the row is too low for it, in the largest type
+                setAutoSizeTextTypeUniformWithConfiguration(textSize.toInt() / 3, textSize.toInt(), 1, TypedValue.COMPLEX_UNIT_PX)
+            }, LayoutParams(0, MATCH_PARENT, 3f))
+        }
     }
+
+    private fun text(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
+
+    private fun offer(weight: Float, description: String, onTap: () -> Unit, content: WordView.() -> Unit) =
+        suggestionRow.addView(WordView(context, WordView.Look.OFFER).apply {
+            content()
+            contentDescription = description
+            setOnClickListener { tapped(onTap) }
+        }, LayoutParams(0, MATCH_PARENT, weight))
 
     private fun tapped(act: () -> Unit) {
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -139,6 +122,7 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
             setTextAppearance(R.style.TextAppearance_Permafrost_Key)
             setOnClickListener { tapped { onLetter(letter) } }
         }
+        keys[letter] = key
         addKey(key, 1f)
     }
 
@@ -147,7 +131,7 @@ class MnemonicKeyboardView @JvmOverloads constructor(context: Context, attrs: At
         imageTintList = context.getColorStateList(R.color.text_secondary)
         contentDescription = context.getString(R.string.seed_backspace)
         setOnClickListener { tapped { onBackspace() } }
-    }, 1.5f)
+    }, 1.8f)
 
     private fun LinearLayout.addKey(view: View, weight: Float) {
         view.setBackgroundResource(R.drawable.bg_key)

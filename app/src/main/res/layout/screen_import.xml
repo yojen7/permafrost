@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Import: one screen, three steps, each a scrolling column shown in the others' place. The
-     in-app keyboard is docked under the seed words step -->
+<!-- Import: one screen, three steps, each shown in the others' place -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -119,54 +118,83 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- Step 2: the seed words, typed on the in-app keyboard -->
-        <ScrollView
+        <!-- Step 2: the seed words, typed on the in-app keyboard; "Next" takes its place -->
+        <LinearLayout
             android:id="@+id/import_step_words"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:orientation="vertical"
             android:visibility="gone">
 
-            <LinearLayout
+            <ScrollView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="@dimen/screen_margin">
+                android:layout_height="0dp"
+                android:layout_weight="1">
 
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Heading"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/space_4"
-                    android:text="@string/import_seed_title" />
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/screen_margin"
+                    android:paddingBottom="@dimen/space_2">
 
-                <include layout="@layout/seed_area" />
+                    <include layout="@layout/seed_area" />
 
-                <TextView
-                    android:id="@+id/import_seed_error"
-                    style="@style/Widget.Permafrost.Error"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3"
-                    android:text="@string/import_seed_invalid" />
+                    <TextView
+                        android:id="@+id/import_seed_error"
+                        style="@style/Widget.Permafrost.Error"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:paddingHorizontal="@dimen/card_padding" />
 
-                <Switch
-                    android:id="@+id/import_seed_accept"
-                    style="@style/TextAppearance.Permafrost.BodyStrong"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_3"
-                    android:minHeight="@dimen/touch_min"
-                    android:text="@string/seed_accept"
-                    android:visibility="gone" />
+                    <io.github.yojen7.permafrost.core.ui.views.Card
+                        android:id="@+id/import_seed_accept_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:visibility="gone">
+
+                        <Switch
+                            android:id="@+id/import_seed_accept"
+                            style="@style/TextAppearance.Permafrost.Row"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="@dimen/row_min_height"
+                            android:paddingHorizontal="@dimen/space_4"
+                            android:paddingVertical="@dimen/card_padding"
+                            android:text="@string/seed_accept" />
+                    </io.github.yojen7.permafrost.core.ui.views.Card>
+
+                    <TextView
+                        android:id="@+id/import_seed_hint"
+                        style="@style/TextAppearance.Permafrost.Small"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:text="@string/seed_tap_to_change"
+                        android:textSize="16sp" />
+                </LinearLayout>
+            </ScrollView>
+
+            <FrameLayout
+                android:id="@+id/seed_footer"
+                style="@style/Widget.Permafrost.Footer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
 
                 <Button
                     android:id="@+id/import_words_next"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_6"
                     android:text="@string/import_next" />
-            </LinearLayout>
-        </ScrollView>
+            </FrameLayout>
+
+            <io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView
+                android:id="@+id/seed_keyboard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
 
         <!-- Step 3: the passphrase, masked until its reveal control is pressed -->
         <ScrollView
@@ -297,9 +325,4 @@
             </LinearLayout>
         </ScrollView>
     </FrameLayout>
-
-    <io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView
-        android:id="@+id/seed_keyboard"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
 </LinearLayout>

@@ -87,11 +87,15 @@ class PaperBackupScreen(
             onSelect = { model.seed.expected = if (it == 0) 12 else 24 }
         }
         val check = page.findViewById<Button>(R.id.backup_check_button)
-        val entry = SeedEntry(page, model.seed, dialogs, check)
+        val entry = SeedEntry(page, model.seed, dialogs)
+        val hint = page.findViewById<View>(R.id.backup_check_hint)
         val answer = page.findViewById<TextView>(R.id.backup_check_result)
         check.setOnClickListener { model.check() }
         model.attach {
-            entry.show()
+            // With 24 words there is no room over the keyboard, for this and for Check
+            val room = model.seed.expected == 12
+            entry.show(footerStays = room)
+            hint.visibility = if (room) View.VISIBLE else View.GONE
             check.isEnabled = model.valid
             val match = model.result == PaperBackupResult.MATCH
             answer.setBackgroundResource(if (match) R.drawable.bg_selected else R.drawable.bg_notice_danger)

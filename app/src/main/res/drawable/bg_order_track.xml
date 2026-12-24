@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind the two arrows of the seed words, smaller than what can be touched -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="@dimen/space_2">
+    <shape android:shape="rectangle">
+        <corners android:radius="@dimen/radius_key" />
+        <solid android:color="@color/bg" />
+    </shape>
+</inset>

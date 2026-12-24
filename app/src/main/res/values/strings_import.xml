@@ -20,13 +20,20 @@
     <string name="seed_clear_title">Clear all words?</string>
     <string name="seed_clear_text">Every word typed here is removed.</string>
     <string name="seed_clear">Clear</string>
-    <string name="seed_placeholder">Tap the letters below to type your first word</string>
-    <string name="seed_add_word">Add word</string>
-    <string name="seed_no_match">No matching words</string>
+    <!-- The two ways the words can be numbered, for accessibility tools: the buttons show arrows -->
+    <string name="seed_across">Across</string>
+    <string name="seed_down">Down</string>
+    <string name="seed_start">Type the first letters. Four are always enough.</string>
+    <!-- The button of the word being changed. The word is drawn between the two pieces of this, never put into it -->
+    <string name="seed_keep">Keep \"%1$s\"</string>
+    <string name="seed_keep_word">Keep word %1$d</string>
+    <!-- What a tap on a word does, for accessibility tools -->
+    <string name="seed_change">Change</string>
     <string name="seed_backspace">Backspace</string>
     <string name="seed_word">Word %1$d</string>
     <string name="seed_suggestion">Suggestion %1$d of %2$d</string>
-    <string name="import_seed_invalid">These words don\'t form a valid seed. Check each word.</string>
+    <string name="import_seed_invalid">These words don\'t form a valid seed. Check each word, and tap a wrong one to change it.</string>
+    <string name="seed_tap_to_change">Tap a word to change it.</string>
     <!-- Import, the passphrase -->
     <string name="import_passphrase_title">Passphrase (optional)</string>
     <string name="import_has_passphrase">This seed has a passphrase</string>

@@ -15,6 +15,7 @@ import io.github.yojen7.permafrost.core.ui.views.afterTextChanged
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
+import io.github.yojen7.permafrost.core.ui.views.scrollIntoSight
 import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.domain.service.bitcoin.KnownSeeds
@@ -52,10 +53,8 @@ class ImportWalletScreen(
         // Nothing typed here is ever written to a saved state
         page.isSaveFromParentEnabled = false
         page.padForSystemBars()
-        page.findViewById<TopBar>(R.id.import_top_bar).apply {
-            title = context.getString(R.string.import_title)
-            onBack = model::goToPreviousStep
-        }
+        val bar = page.findViewById<TopBar>(R.id.import_top_bar)
+        bar.onBack = model::goToPreviousStep
 
         // Step 1
         val wordCount = page.findViewById<SegmentedControl>(R.id.import_word_count)
@@ -78,11 +77,13 @@ class ImportWalletScreen(
         }
 
         // Step 2
-        val wordsNext = page.findViewById<View>(R.id.import_words_next)
-        val entry = SeedEntry(page, model.seed, dialogs, wordsNext)
-        // The invalid-seed line, which also says when a valid seed is one nobody should use
+        val entry = SeedEntry(page, model.seed, dialogs)
+        // The words aren't a valid seed, or are one that nobody should use
         val seedError = page.findViewById<TextView>(R.id.import_seed_error)
+        val seedHint = page.findViewById<View>(R.id.import_seed_hint)
+        val wordsNext = page.findViewById<View>(R.id.import_words_next)
         wordsNext.setOnClickListener { model.goToNextStep() }
+        val seedAcceptCard = page.findViewById<View>(R.id.import_seed_accept_card)
         val seedAccept = page.findViewById<Switch>(R.id.import_seed_accept)
         seedAccept.setOnCheckedChangeListener { _, on -> model.acceptSeedWarning(on) }
 
@@ -122,6 +123,7 @@ class ImportWalletScreen(
 
         val steps = listOf(R.id.import_step_options, R.id.import_step_words, R.id.import_step_passphrase)
             .map { page.findViewById<View>(it) }
+        val titles = listOf(R.string.import_title, R.string.import_seed_title, R.string.import_passphrase)
         var step = 0
         fun show(state: UiState) {
             if (state.currentStep != step) {
@@ -133,11 +135,12 @@ class ImportWalletScreen(
                 }
                 step = state.currentStep
                 steps.forEachIndexed { index, view -> view.visibility = if (index + 1 == step) View.VISIBLE else View.GONE }
+                bar.title = context.getString(titles[step - 1])
             }
             wordCount.selectedIndex = if (state.expectedWordCount == 24) 1 else 0
             testnet.isChecked = state.isTestnet
 
-            entry.show(typing = step == 2)
+            entry.show()
             val seedSays = when {
                 !state.isMnemonicComplete -> null
                 !state.isMnemonicValid -> R.string.import_seed_invalid
@@ -146,10 +149,12 @@ class ImportWalletScreen(
                 state.seedWarning == KnownSeeds.Warning.PATTERN -> R.string.seed_pattern
                 else -> null
             }
-            if (seedSays != null) seedError.setText(seedSays)
-            seedError.visibility = if (seedSays != null) View.VISIBLE else View.GONE
+            seedError.showError(seedSays?.let(context::getString))
+            seedHint.visibility = if (state.isMnemonicValid && seedSays == null) View.VISIBLE else View.GONE
             seedAccept.isChecked = state.seedWarningAccepted
-            seedAccept.visibility = if (state.isMnemonicValid && state.seedNeedsAcceptance) View.VISIBLE else View.GONE
+            val asks = state.isMnemonicValid && state.seedNeedsAcceptance
+            if (asks && seedAcceptCard.visibility != View.VISIBLE) seedAcceptCard.scrollIntoSight()
+            seedAcceptCard.visibility = if (asks) View.VISIBLE else View.GONE
             wordsNext.isEnabled = state.canLeaveWords
 
             usePassphrase.isChecked = state.useBip39Passphrase

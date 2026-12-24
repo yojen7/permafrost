@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.InsetDrawable
 import android.text.Editable
 import android.text.SpannableString
 import android.text.Spanned
@@ -23,6 +24,7 @@ import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
@@ -271,25 +273,46 @@ class SegmentedControl @JvmOverloads constructor(context: Context, attrs: Attrib
         setPadding(side, 0, side, 0)
     }
 
-    fun setOptions(labels: List<CharSequence>) {
+    fun setOptions(labels: List<CharSequence>) = setSegments(labels.map { label ->
+        TextView(context, null, 0, R.style.TextAppearance_Permafrost_BodyStrong).apply {
+            text = label
+            gravity = Gravity.CENTER
+            setTextColor(context.getColorStateList(R.color.segment_text))
+            setBackgroundResource(R.drawable.bg_segment)
+        }
+    }, LayoutParams(0, resources.getDimensionPixelSize(R.dimen.segment_height), 1f))
+
+    /** Two small options, each an icon and what accessibility tools say for it. Each can be touched past its edges. */
+    fun setIcons(first: Pair<Int, CharSequence>, second: Pair<Int, CharSequence>) {
+        setBackgroundResource(R.drawable.bg_order_track)
+        setPadding(0, 0, 0, 0)
+        val edge = resources.getDimensionPixelSize(R.dimen.order_edge)
+        val over = resources.getDimensionPixelSize(R.dimen.space_4)
+        val size = resources.getDimensionPixelSize(R.dimen.touch_min)
+        setSegments(listOf(first, second).mapIndexed { index, (icon, label) ->
+            ImageView(context).apply {
+                setImageResource(icon)
+                imageTintList = context.getColorStateList(R.color.segment_text)
+                contentDescription = label
+                val start = if (index == 0) edge else 0
+                background = InsetDrawable(context.getDrawable(R.drawable.bg_order), start, edge, edge - start, edge)
+                setPadding(start, over, edge - start, over)
+            }
+        }, LayoutParams(size, size))
+    }
+
+    private fun setSegments(segments: List<View>, params: LayoutParams) {
         removeAllViews()
-        val height = resources.getDimensionPixelSize(R.dimen.segment_height)
-        labels.forEachIndexed { index, label ->
-            val segment = TextView(context, null, 0, R.style.TextAppearance_Permafrost_BodyStrong).apply {
-                text = label
-                gravity = Gravity.CENTER
-                setTextColor(context.getColorStateList(R.color.segment_text))
-                setBackgroundResource(R.drawable.bg_segment)
-                setOnClickListener {
-                    if (selectedIndex != index) {
-                        selectedIndex = index
-                        onSelect?.invoke(index)
-                    }
+        segments.forEachIndexed { index, segment ->
+            segment.setOnClickListener {
+                if (selectedIndex != index) {
+                    selectedIndex = index
+                    onSelect?.invoke(index)
                 }
             }
-            addView(segment, LayoutParams(0, height, 1f))
+            addView(segment, LayoutParams(params))
         }
-        selectedIndex = selectedIndex.coerceIn(0, maxOf(labels.size - 1, 0))
+        selectedIndex = selectedIndex.coerceIn(0, maxOf(segments.size - 1, 0))
     }
 }
 

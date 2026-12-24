@@ -22,6 +22,13 @@
     <dimen name="key_height">50dp</dimen>
     <dimen name="key_margin_vertical">3dp</dimen>
     <dimen name="key_margin_horizontal">2dp</dimen>
+    <!-- The card of a seed word, of one of 24, the room before its number, and between two rows -->
+    <dimen name="word_card">38dp</dimen>
+    <dimen name="word_card_small">32dp</dimen>
+    <dimen name="word_card_start">10dp</dimen>
+    <dimen name="word_gap">7dp</dimen>
+    <!-- From the edge of what can be touched of the seed words' arrows to what shows of them -->
+    <dimen name="order_edge">10dp</dimen>
     <dimen name="top_bar_height">64dp</dimen>
     <dimen name="icon">24dp</dimen>
     <dimen name="progress_bar_height">8dp</dimen>
@@ -42,6 +49,8 @@
     <dimen name="text_headline">24sp</dimen>
     <dimen name="text_title">20sp</dimen>
     <dimen name="text_heading">18sp</dimen>
+    <dimen name="text_word">19sp</dimen>
+    <dimen name="text_word_number">16sp</dimen>
     <dimen name="text_body">17sp</dimen>
     <dimen name="text_mono">15sp</dimen>
     <dimen name="text_small">15sp</dimen>

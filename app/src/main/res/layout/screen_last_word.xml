@@ -22,8 +22,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/screen_margin"
-            android:paddingTop="@dimen/space_2"
-            android:paddingBottom="@dimen/screen_margin">
+            android:paddingBottom="@dimen/space_2">
 
             <io.github.yojen7.permafrost.core.ui.views.SegmentedControl
                 android:id="@+id/last_word_count"
@@ -31,31 +30,13 @@
                 android:layout_height="wrap_content" />
 
             <TextView
-                style="@style/TextAppearance.Permafrost.Small"
+                style="@style/TextAppearance.Permafrost.Hint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginVertical="@dimen/space_4"
+                android:layout_marginVertical="10dp"
                 android:text="@string/last_word_hint" />
 
             <include layout="@layout/seed_area" />
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_6">
-
-                <Button
-                    android:id="@+id/last_word_calculate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
-
-                <ProgressBar
-                    android:id="@+id/last_word_progress"
-                    android:layout_width="@dimen/icon"
-                    android:layout_height="@dimen/icon"
-                    android:layout_gravity="center"
-                    android:visibility="gone" />
-            </FrameLayout>
 
             <TextView
                 android:id="@+id/last_word_results"
@@ -72,6 +53,25 @@
                 android:layout_height="wrap_content" />
         </LinearLayout>
     </ScrollView>
+
+    <FrameLayout
+        android:id="@+id/seed_footer"
+        style="@style/Widget.Permafrost.Footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <Button
+            android:id="@+id/last_word_calculate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <ProgressBar
+            android:id="@+id/last_word_progress"
+            android:layout_width="@dimen/icon"
+            android:layout_height="@dimen/icon"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <io.github.yojen7.permafrost.core.ui.views.MnemonicKeyboardView
         android:id="@+id/seed_keyboard"

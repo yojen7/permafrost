@@ -79,11 +79,15 @@ class LastWordScreen(
             onSelect = { seed.expected = if (it == 0) 11 else 23 }
         }
         val button = page.findViewById<Button>(R.id.last_word_calculate)
-        val entry = SeedEntry(page, seed, dialogs, button)
+        val entry = SeedEntry(page, seed, dialogs)
         val progress = page.findViewById<View>(R.id.last_word_progress)
         val heading = page.findViewById<TextView>(R.id.last_word_results)
         val chips = page.findViewById<ChipGrid>(R.id.last_word_candidates)
-        chips.cell = { WordView(context).widest(3) }
+        chips.most = 3
+        chips.columnGap = context.resources.getDimensionPixelSize(R.dimen.label_gap)
+        chips.rowGap = chips.columnGap
+        // Rows of two shades, to read along
+        chips.onPlaced = { chip, row -> (chip as WordView).fill(if (row % 2 == 0) R.color.surface_high else R.color.surface) }
         button.setOnClickListener { calculate() }
         var shown = emptyList<String>()
         show = {
@@ -98,7 +102,7 @@ class LastWordScreen(
                 heading.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
                 chips.removeAllViews()
                 shown.forEachIndexed { index, word ->
-                    chips.addView(WordView(context).apply {
+                    chips.addView(WordView(context, WordView.Look.LAST_WORD).apply {
                         show(index + 1, word)
                         contentDescription = text(R.string.last_word_candidate, index + 1, shown.size)
                     })

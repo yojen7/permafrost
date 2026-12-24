@@ -25,32 +25,50 @@ class SeedWordsTest {
         assertEquals(emptyList<String>(), seed.suggestions())
 
         type("ab")
-        assertEquals(listOf("abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract"), seed.suggestions())
+        assertEquals(listOf("abandon", "ability", "able"), seed.suggestions())
 
         type("o")
         assertEquals(listOf("about", "above"), seed.suggestions())
-
-        type("z")
-        assertEquals("aboz", typed())
-        assertEquals(emptyList<String>(), seed.suggestions())
     }
 
     @Test
-    fun `a word typed in full is the first one offered, also when longer words start with it`() {
-        for (word in listOf("act", "bar", "about", "abandon", "zoo")) {
-            type(word)
-            assertEquals(word, seed.suggestions().first())
+    fun `each word of the list can be typed, and is the first one offered from its fourth letter on, or its last`() {
+        assertEquals(2048, MnemonicCode.englishWordlist.size)
+        for (word in MnemonicCode.englishWordlist) {
+            word.forEachIndexed { i, letter ->
+                assertTrue("$word: $letter after $i letters", letter in seed.nextLetters())
+                seed.type(letter)
+                assertEquals(word.take(i + 1), typed())
+                if (i >= 3 || i == word.lastIndex) assertEquals(word, seed.suggestions().first())
+            }
+            // Also one that longer words begin with, such as "act": "action" is offered after it
             seed.add(seed.suggestions().first())
+            assertEquals(listOf(word), words())
+            seed.wipe()
         }
-        assertEquals(listOf("act", "bar", "about", "abandon", "zoo"), words())
     }
 
     @Test
-    fun `a key in upper case types the same letter, and nothing is typed past the longest word`() {
-        type("AB")
-        assertEquals("ab", typed())
-        type("cdefghij")
-        assertEquals("abcdefgh", typed())
+    fun `after any letters, a letter is taken when a word goes on with it, and no other`() {
+        val list = MnemonicCode.englishWordlist
+        for (start in list.flatMap { word -> (0..word.length).map(word::take) }.toSet()) {
+            val next = list.filter { it.startsWith(start) && it != start }.map { it[start.length] }.toSet()
+            type(start)
+            assertEquals(start, next, seed.nextLetters())
+            for (letter in ('a'..'z') - next) seed.type(letter)
+            assertEquals(start, typed())
+            assertTrue(start, start.isEmpty() || seed.suggestions().isNotEmpty())
+            seed.wipe()
+        }
+        assertEquals("nothing typed: only x starts no word", ('a'..'z').toSet() - 'x', seed.nextLetters())
+    }
+
+    @Test
+    fun `a key in upper case types the same letter, and the longest word fits`() {
+        type("ABSTRACT")
+        assertEquals("abstract", typed())
+        type("s")
+        assertEquals("abstract", typed())
         assertEquals(SeedWords.MAX_WORD_LENGTH, MnemonicCode.englishWordlist.maxOf { it.length })
     }
 

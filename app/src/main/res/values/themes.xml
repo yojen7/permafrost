@@ -140,6 +140,7 @@
     </style>
     <style name="TextAppearance.Permafrost.Key" parent="TextAppearance.Permafrost.Body">
         <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:textColor">@color/key_text</item>
         <item name="android:lineHeight">24sp</item>
     </style>
 
