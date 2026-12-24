@@ -1,6 +1,7 @@
 package io.github.yojen7.permafrost.feature.settings
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -8,6 +9,7 @@ import io.github.yojen7.permafrost.BuildConfig
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.core.ui.views.SECOND_TAP_MS
 import io.github.yojen7.permafrost.core.util.KeepAwake
 import io.github.yojen7.permafrost.data.repository.UserPreferencesRepository
 import io.github.yojen7.permafrost.feature.wallet.details.add
@@ -38,6 +40,7 @@ class SettingsScreen(
 ) : Screen(Route.SETTINGS) {
 
     private var idleTime: TextView? = null
+    private var shown = 0L
 
     override fun createView(context: Context): View {
         val rows = Card(context)
@@ -47,7 +50,10 @@ class SettingsScreen(
         rows.addRow(context.getString(R.string.calculate_last_word), onClick = onCalculateLastWord)
         rows.addRow(context.getString(R.string.about), value = BuildConfig.VERSION_NAME, onClick = onAbout)
         val delete = Card(context)
-        delete.addRow(context.getString(R.string.delete_wallet), danger = true, onClick = onDeleteWallet)
+        delete.addRow(context.getString(R.string.delete_wallet), danger = true) {
+            // The last time of "Keep screen on" was in this place: the second of two quick taps on it is none here
+            if (SystemClock.uptimeMillis() - shown >= SECOND_TAP_MS) onDeleteWallet()
+        }
 
         val column = column(context)
         column.addView(rows)
@@ -57,13 +63,14 @@ class SettingsScreen(
         return page(context, topBar(context, context.getString(R.string.settings), onBack), scrolling(column))
     }
 
-    /** The time chosen is stored at once, and the row says it as the dialog closes. */
+    /** The time chosen is stored at once, and the row says it as the sheet closes. */
     private fun keepScreenOn(context: Context) = KeepScreenOnDialog(context, dialogs, preferences.keepAwakeMinutes.value) { minutes ->
         preferences.setKeepAwakeMinutes(minutes)
         onShow()
     }.show()
 
     override fun onShow() {
+        shown = SystemClock.uptimeMillis()
         idleTime?.text = KeepAwake.label(preferences.keepAwakeMinutes.value)
     }
 
