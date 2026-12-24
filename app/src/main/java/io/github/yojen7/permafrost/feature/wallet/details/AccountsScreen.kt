@@ -54,13 +54,14 @@ class AccountsScreen(
     override fun createView(context: Context): View {
         rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val column = column(context)
-        column.add(text(context, R.style.TextAppearance_Permafrost_Small, context.getString(R.string.accounts_hint)), above = R.dimen.space_2)
-        column.add(rows, above = R.dimen.space_2)
-        column.add(Button(context, null, 0, R.style.Widget_Permafrost_Button_Secondary).apply {
+        column.addView(text(context, R.style.TextAppearance_Permafrost_Hint, context.getString(R.string.accounts_hint)))
+        column.addView(rows)
+        val add = Button(context).apply {
             setText(R.string.accounts_add)
             setOnClickListener { addAccount(context) }
-        }, above = R.dimen.space_6)
-        return page(context, topBar(context, context.getString(R.string.wallet_accounts)) { if (!switching) onBack.invoke() }, scrolling(column))
+        }
+        val bar = topBar(context, context.getString(R.string.wallet_accounts)) { if (!switching) onBack.invoke() }
+        return page(context, bar, scrolling(column), add)
     }
 
     override fun onShow() {
@@ -84,7 +85,7 @@ class AccountsScreen(
         shown = metadata
         rows.removeAllViews()
         for (number in metadata?.accounts.orEmpty().sorted()) {
-            rows.add(row(rows.context, metadata!!, number), above = R.dimen.space_2)
+            rows.add(row(rows.context, metadata!!, number))
         }
     }
 
@@ -94,7 +95,7 @@ class AccountsScreen(
         val row = LinearLayout(context, null, 0, R.style.Widget_Permafrost_Row).apply { gravity = Gravity.CENTER_VERTICAL }
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(context, R.style.TextAppearance_Permafrost_BodyStrong, name))
+            addView(text(context, R.style.TextAppearance_Permafrost_Value, name))
             add(text(context, R.style.TextAppearance_Permafrost_Mono, DerivationPaths.withAccountNumber(metadata.derivationPath, number)), above = R.dimen.space_1)
         }
         row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -117,7 +118,7 @@ class AccountsScreen(
                 row.setPaddingRelative(row.paddingStart, row.paddingTop, context.resources.getDimensionPixelSize(R.dimen.space_1), row.paddingBottom)
                 row.addView(ImageButton(context).apply {
                     setImageResource(R.drawable.ic_delete)
-                    imageTintList = context.getColorStateList(R.color.text_secondary)
+                    imageTintList = context.getColorStateList(R.color.outline)
                     setBackgroundResource(
                         TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }.resourceId
                     )
