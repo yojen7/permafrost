@@ -2,7 +2,10 @@ package io.github.yojen7.permafrost.core.ui.views
 
 import android.app.Dialog
 import android.content.Context
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Button
@@ -13,9 +16,10 @@ import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 
 /**
- * The base of every dialog in the app. A dialog's window does not inherit the activity's flags, so
- * each one sets FLAG_SECURE and hides overlays itself; it registers with [registry] while it shows,
- * and as it goes, however it goes, it ends its work ([scope]) and wipes its secret fields.
+ * The base of every dialog in the app: a sheet at the bottom of the screen, or on the keyboard. A
+ * dialog's window does not inherit the activity's flags, so each one sets FLAG_SECURE and hides
+ * overlays itself; it registers with [registry] while it shows, and as it goes, however it goes, it
+ * ends its work ([scope]) and wipes its secret fields.
  */
 open class SecureDialog(context: Context, private val registry: DialogRegistry) :
     Dialog(context, R.style.Theme_Permafrost_Dialog), DialogRegistry.Entry {
@@ -24,6 +28,8 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
         window!!.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window!!.setHideOverlayWindows(true)
         setContentView(R.layout.dialog_secure)
+        window!!.setLayout(MATCH_PARENT, WRAP_CONTENT)
+        window!!.setGravity(Gravity.BOTTOM)
         // A dialog that opens as another closes can be left behind the keyboard. Setting the
         // attributes again has the system place it anew
         window!!.decorView.setOnApplyWindowInsetsListener { view, insets ->
@@ -47,7 +53,10 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
 
     fun setMessage(message: CharSequence?) = setOrHide(messageView, message)
 
-    /** A view between the message and the buttons. */
+    /**
+     * A view between the message and the buttons. Made with [getContext], the sheet's own, it has
+     * the colours that a field and a grey button have on a sheet; the screen's context has the page's.
+     */
     fun setBody(view: View) {
         contentFrame.removeAllViews()
         contentFrame.addView(view)
@@ -60,8 +69,9 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
         button(positive, label, onClick)
     }
 
-    /** Sets the Cancel button, which dismisses the dialog after [onClick]. */
-    fun setNegative(onClick: () -> Unit = {}) = button(negative, context.getString(R.string.cancel)) { onClick(); dismiss() }
+    /** Sets the button before the action, "Cancel", which dismisses the dialog after [onClick]. */
+    fun setNegative(label: CharSequence = context.getString(R.string.cancel), onClick: () -> Unit = {}) =
+        button(negative, label) { onClick(); dismiss() }
 
     private fun button(button: Button, label: CharSequence, onClick: () -> Unit) {
         setOrHide(button, label)
