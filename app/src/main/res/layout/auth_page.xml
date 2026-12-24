@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The frame of the screens shown while no session is open (setup, unlock, key lost, unsupported):
-     the debug build's banner, then the logo and the name over the screen's own content, which is
-     added to auth_column -->
+     the debug build's banner; the logo and the name over the screen's own content, which is added to
+     auth_column; and in the footer the screen's one button, under the button that erases something
+     once that was asked about -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -30,14 +31,14 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/screen_margin"
-            android:paddingTop="@dimen/space_8"
-            android:paddingBottom="@dimen/space_6">
+            android:paddingBottom="@dimen/space_4">
 
             <LinearLayout
                 android:id="@+id/auth_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/space_8"
+                android:layout_marginTop="28dp"
+                android:layout_marginBottom="28dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -56,4 +57,26 @@
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/auth_footer"
+        style="@style/Widget.Permafrost.Footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Over the button, which says Cancel by then: a double tap there erases nothing -->
+        <Button
+            android:id="@+id/auth_erase"
+            style="@style/Widget.Permafrost.Button.Danger"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_3"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/auth_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
 </LinearLayout>

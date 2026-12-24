@@ -52,6 +52,8 @@ class SetupPasswordScreen(
 
     override fun createView(context: Context): View {
         val page = authPage(context, R.layout.screen_setup)
+        // Its two pages have buttons of their own
+        page.show(R.id.auth_footer, false)
         // In the order AuthViewModel.setupPassword takes them. Each has the reveal control: a
         // password mistyped twice the same way here could never be typed again
         fields = listOf(

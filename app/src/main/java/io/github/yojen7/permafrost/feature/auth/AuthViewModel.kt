@@ -74,8 +74,10 @@ class AuthViewModel internal constructor(
         onEvent,
     )
 
+    /** @property aboutPassword the error is about what was typed, and belongs under the field */
     data class UnlockUiState(
         val errorMessage: String = "",
+        val aboutPassword: Boolean = false,
         val isAuthenticating: Boolean = false,
         val walletDamaged: Boolean = false,
         val confirmDelete: Boolean = false,
@@ -191,7 +193,7 @@ class AuthViewModel internal constructor(
         }
         if (error != null) {
             typed.fill('\u0000')
-            _unlockState.update { it.copy(errorMessage = error) }
+            _unlockState.update { it.copy(errorMessage = error, aboutPassword = true) }
             return
         }
         unlock(typed)
@@ -234,7 +236,7 @@ class AuthViewModel internal constructor(
                         handedToUi = true
                         _unlockState.value = _unlockState.value.copy(
                             errorMessage = "This wallet's stored record is damaged. Delete it, then import your paper seed again.",
-                            isAuthenticating = false, walletDamaged = true, confirmDelete = false)
+                            aboutPassword = false, isAuthenticating = false, walletDamaged = true, confirmDelete = false)
                         return@launch
                     }
                     "Permafrost unlocked but couldn't load the wallet. Tap Unlock to try again."
@@ -273,7 +275,7 @@ class AuthViewModel internal constructor(
                         "Free some space, restart the phone and try again."
                 }
             }
-            _unlockState.update { it.copy(isAuthenticating = false, errorMessage = error) }
+            _unlockState.update { it.copy(isAuthenticating = false, errorMessage = error, aboutPassword = result == UnlockResult.Wrong) }
         }
     }
 

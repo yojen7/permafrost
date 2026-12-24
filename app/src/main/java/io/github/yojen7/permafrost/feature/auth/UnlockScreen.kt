@@ -4,14 +4,15 @@ import android.app.Activity
 import android.content.Context
 import android.view.View
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.SecureEditText
-import io.github.yojen7.permafrost.core.ui.views.showInputWarning
+import io.github.yojen7.permafrost.core.ui.views.setLook
 import io.github.yojen7.permafrost.core.ui.views.showError
+import io.github.yojen7.permafrost.core.ui.views.showFieldError
+import io.github.yojen7.permafrost.core.ui.views.showInputWarning
 import io.github.yojen7.permafrost.feature.auth.AuthViewModel.AuthEvent
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -52,33 +53,36 @@ class UnlockScreen(
         }
         password.onTyped(model::unlockTyped)
         password.onDone(unlock)
-        page.findViewById<View>(R.id.unlock_button).setOnClickListener { unlock() }
-
-        val form = page.findViewById<LinearLayout>(R.id.unlock_form)
-        val busy = page.findViewById<View>(R.id.unlock_busy)
-        val error = page.findViewById<TextView>(R.id.unlock_error)
         page.findViewById<TextView>(R.id.unlock_warning).text = context.getString(R.string.unlock_warning, Vault.MAX_FAILURES)
         inputWarning = page.findViewById<View>(R.id.unlock_input_warning).also { it.showInputWarning() }
-        val recover = page.findViewById<Button>(R.id.unlock_delete).apply {
-            setOnClickListener {
-                // Cancel takes the place of what was tapped, so a double tap deletes nothing
-                if (model.unlockState.value.confirmDelete) model.cancelDamagedWalletDeletion()
-                else model.requestDamagedWalletDeletion()
+
+        // Unlocks; for a damaged wallet, asks before it is deleted, and then takes that back: Cancel
+        // is in the place of what was tapped, so a double tap deletes nothing
+        val button = page.findViewById<Button>(R.id.auth_button)
+        button.setOnClickListener {
+            val state = model.unlockState.value
+            when {
+                state.confirmDelete -> model.cancelDamagedWalletDeletion()
+                state.walletDamaged -> model.requestDamagedWalletDeletion()
+                else -> unlock()
             }
         }
-        val confirmDelete = page.findViewById<Button>(R.id.unlock_delete_confirm).apply {
-            setOnClickListener { model.deleteDamagedWalletConfirmed() }
-        }
+        val erase = page.findViewById<Button>(R.id.auth_erase)
+        erase.setText(R.string.confirm_delete_wallet)
+        erase.setOnClickListener { model.deleteDamagedWalletConfirmed() }
+
         scope.launch {
             model.unlockState.collect { state ->
-                form.visibility = if (state.isAuthenticating) View.GONE else View.VISIBLE
-                busy.visibility = if (state.isAuthenticating) View.VISIBLE else View.GONE
-                error.showError(state.errorMessage)
-                password.visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
-                page.findViewById<View>(R.id.unlock_button).visibility = if (state.walletDamaged) View.GONE else View.VISIBLE
-                recover.visibility = if (state.walletDamaged) View.VISIBLE else View.GONE
-                recover.setText(if (state.confirmDelete) R.string.cancel else R.string.delete_wallet)
-                confirmDelete.visibility = if (state.confirmDelete) View.VISIBLE else View.GONE
+                page.show(R.id.unlock_form, !state.isAuthenticating)
+                page.show(R.id.unlock_busy, state.isAuthenticating)
+                page.show(R.id.auth_footer, !state.isAuthenticating)
+                page.show(R.id.unlock_typing, !state.walletDamaged)
+                page.findViewById<TextView>(R.id.unlock_password_error)
+                    .showFieldError(password, state.errorMessage.takeIf { state.aboutPassword })
+                page.findViewById<TextView>(R.id.unlock_error).showError(state.errorMessage.takeUnless { state.aboutPassword })
+                button.setText(if (state.confirmDelete) R.string.cancel else if (state.walletDamaged) R.string.delete_wallet else R.string.unlock)
+                button.setLook(if (state.walletDamaged) R.style.Widget_Permafrost_Button_Secondary else R.style.Widget_Permafrost_Button_Primary)
+                page.show(R.id.auth_erase, state.confirmDelete)
             }
         }
         return page

@@ -20,9 +20,9 @@ import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
  */
 
 /**
- * The page of one of these screens: the logo and the name over [content], a layout. A debug build
- * shows its fixed banner at the top (DeviceKeyFactory in src/debug); a release build has no banner
- * text, and nothing is drawn.
+ * The page of one of these screens: the logo and the name over [content], a layout, and the button
+ * in the footer. A debug build shows its fixed banner at the top (DeviceKeyFactory in src/debug); a
+ * release build has no banner text, and nothing is drawn.
  */
 internal fun authPage(context: Context, content: Int): View {
     val inflater = LayoutInflater.from(context)
@@ -36,6 +36,11 @@ internal fun authPage(context: Context, content: Int): View {
     inflater.inflate(content, page.findViewById(R.id.auth_column))
     page.padForSystemBars()
     return page
+}
+
+/** Shows the view [id] of this page, or takes it out of it. */
+internal fun View.show(id: Int, shown: Boolean) {
+    findViewById<View>(id).visibility = if (shown) View.VISIBLE else View.GONE
 }
 
 /** The scope of a screen's own work, on the main thread; the screen cancels it as it is removed. */

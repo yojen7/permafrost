@@ -9,8 +9,10 @@ import io.github.yojen7.permafrost.app.AppVault
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.withContext
 import io.github.yojen7.permafrost.core.storage.UnsupportedReason
+import io.github.yojen7.permafrost.core.storage.Vault
 import io.github.yojen7.permafrost.core.ui.views.ConfirmDialog
 import io.github.yojen7.permafrost.core.ui.views.DialogRegistry
+import io.github.yojen7.permafrost.core.ui.views.setLook
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
@@ -62,62 +64,57 @@ class UnsupportedScreen(
 
     override fun createView(context: Context): View {
         val text = context.getString(unsupportedReasonText(reason))
-        retryLabels(reason)?.let { (title, action) ->
-            return messagePage(context, context.getString(title), text).also { page ->
-                page.findViewById<Button>(R.id.message_retry).apply {
-                    setText(action)
-                    visibility = View.VISIBLE
-                    setOnClickListener {
-                        isEnabled = false
-                        scope.launch {
-                            val status = withContext(Dispatch.background) { AppVault.get(context).recover() }
-                            if (status == io.github.yojen7.permafrost.core.storage.Vault.Status.Unsupported(reason)) {
-                                page.findViewById<TextView>(R.id.message_text).text = text
-                                isEnabled = true
-                            } else onResumed()
-                        }
-                    }
+        val retry = retryLabels(reason)
+        val title = retry?.first ?: when (reason) {
+            // Without a screen lock the device can run Permafrost once one is set: the title says so
+            UnsupportedReason.NO_SCREEN_LOCK -> R.string.no_screen_lock_title
+            UnsupportedReason.DAMAGED_VAULT -> R.string.cannot_read_vault_title
+            else -> R.string.unsupported_title
+        }
+        val page = messagePage(context, context.getString(title), text)
+        val message = page.findViewById<TextView>(R.id.message_text)
+        val button = page.findViewById<Button>(R.id.auth_button)
+        if (retry != null) {
+            button.setText(retry.second)
+            button.setOnClickListener {
+                button.isEnabled = false
+                scope.launch {
+                    val status = withContext(Dispatch.background) { AppVault.get(context).recover() }
+                    if (status == Vault.Status.Unsupported(reason)) button.isEnabled = true else onResumed()
                 }
             }
+        } else if (reason == UnsupportedReason.DAMAGED_VAULT) {
+            startOver(context, message, text, button, page.findViewById(R.id.auth_erase))
+        } else {
+            button.visibility = View.GONE
         }
-        if (reason != UnsupportedReason.DAMAGED_VAULT) {
-            // Without a screen lock the device can run Permafrost once one is set: the title says so
-            val title = if (reason == UnsupportedReason.NO_SCREEN_LOCK) R.string.no_screen_lock_title else R.string.unsupported_title
-            return messagePage(context, context.getString(title), text)
+        return page
+    }
+
+    /** [button] asks first. It then says Cancel, in the same place, under the one that erases. */
+    private fun startOver(context: Context, message: TextView, text: String, button: Button, erase: Button) {
+        fun ask(asks: Boolean) {
+            message.text = if (asks) context.getString(R.string.start_over_text) else text
+            button.setText(if (asks) R.string.cancel else R.string.start_over)
+            button.setLook(if (asks) R.style.Widget_Permafrost_Button_Secondary else R.style.Widget_Permafrost_Button_Primary)
+            erase.visibility = if (asks) View.VISIBLE else View.GONE
         }
-        val page = messagePage(context, context.getString(R.string.cannot_read_vault_title), text)
-        val message = page.findViewById<TextView>(R.id.message_text)
-        val action = page.findViewById<Button>(R.id.message_start_over)
-        val erase = page.findViewById<Button>(R.id.message_erase)
-        action.visibility = View.VISIBLE
-        action.setText(R.string.start_over)
-        action.setOnClickListener {
-            if (erase.visibility == View.VISIBLE) {
-                cancelConfirmation?.invoke()
-            } else {
-                message.setText(R.string.start_over_text)
-                action.setText(R.string.cancel)
-                erase.visibility = View.VISIBLE
-            }
-        }
-        cancelConfirmation = {
-            message.text = text
-            action.setText(R.string.start_over)
-            erase.visibility = View.GONE
-        }
+        ask(false)
+        cancelConfirmation = { ask(false) }
+        button.setOnClickListener { ask(erase.visibility != View.VISIBLE) }
+        erase.setText(R.string.erase)
         erase.setOnClickListener {
-            action.isEnabled = false
+            button.isEnabled = false
             erase.isEnabled = false
             scope.launch {
                 val erased = withContext(Dispatch.background) { AppVault.get(context).startOverDamaged() }
-                cancelConfirmation?.invoke()
+                ask(false)
                 if (!erased) message.setText(R.string.erase_vault_failed)
-                action.isEnabled = true
+                button.isEnabled = true
                 erase.isEnabled = true
                 if (erased) onResumed()
             }
         }
-        return page
     }
 
     override fun onPause() {
@@ -148,10 +145,9 @@ class KeyLostScreen(
         context.getString(R.string.key_lost_title),
         context.getString(R.string.key_lost_body),
     ).also { page ->
-        page.findViewById<View>(R.id.message_restore).visibility = View.VISIBLE
-        val startOver = page.findViewById<Button>(R.id.message_start_over)
+        page.show(R.id.message_restore, true)
+        val startOver = page.findViewById<Button>(R.id.auth_button)
         startOver.setText(R.string.start_over)
-        startOver.visibility = View.VISIBLE
         startOver.setOnClickListener {
             if (confirm?.isShowing == true) return@setOnClickListener
             confirm = ConfirmDialog(
@@ -172,7 +168,7 @@ class KeyLostScreen(
     }
 }
 
-/** A page that only says something: [title], [text] under it, and room for one action. */
+/** A page that only says something: [title], and [text] under it. */
 private fun messagePage(context: Context, title: String, text: String): View =
     authPage(context, R.layout.screen_message).also { page ->
         page.findViewById<TextView>(R.id.message_title).text = title

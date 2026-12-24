@@ -191,6 +191,7 @@ class AuthViewModelTest {
         val m = model { it.unlockWithPassword(wrong) }
         assertTrue(wrong.zeroed())
         assertEquals("Wrong password. Try again.", m.unlockState.value.errorMessage)
+        assertTrue("said under the field", m.unlockState.value.aboutPassword)
         assertFalse(m.unlockState.value.isAuthenticating)
         assertEquals(emptyList<AuthEvent>(), events)
 
@@ -208,6 +209,7 @@ class AuthViewModelTest {
             val typed = short.toCharArray()
             val m = model { it.unlockWithPassword(typed) }
             assertEquals("Type your whole password. It has at least 8 characters.", m.unlockState.value.errorMessage)
+            assertTrue(m.unlockState.value.aboutPassword)
             assertTrue(typed.zeroed())
             assertEquals(prompts, t.prompt.shown)
             assertEquals(0, t.failures())
@@ -275,6 +277,7 @@ class AuthViewModelTest {
         val error = m.unlockState.value.errorMessage
         assertTrue(error, "the next unlock erases everything" in error)
         assertFalse(error, "try again" in error.lowercase())
+        assertFalse("not about what was typed", m.unlockState.value.aboutPassword)
         assertFalse(m.unlockState.value.isAuthenticating)
         assertEquals(emptyList<AuthEvent>(), events)
         assertEquals(null, t.sessions.current())
