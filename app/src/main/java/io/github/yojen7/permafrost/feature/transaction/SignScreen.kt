@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
@@ -48,6 +50,9 @@ class SignScreen(
     private var content: View? = null
     private var contentKey: Any? = null
 
+    // A second quick tap on what was here is none on what took its place: "Go back" is where Sign was
+    private var quietUntil = 0L
+
     // The camera couldn't be opened: the scanner's place says so, for as long as the screen lasts
     private var cameraUnavailable = false
 
@@ -56,7 +61,9 @@ class SignScreen(
             it.onBack = onBack
             it.label = accountInUse(context, wallet)
         }
-        body = FrameLayout(context)
+        body = object : FrameLayout(context) {
+            override fun dispatchTouchEvent(event: MotionEvent) = event.downTime < quietUntil || super.dispatchTouchEvent(event)
+        }
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(topBar)
@@ -132,6 +139,7 @@ class SignScreen(
         if (key == contentKey) return content as V
         clear()
         topBar.title = body.context.getString(title)
+        quietUntil = SystemClock.uptimeMillis() + SignButton.PAUSE_MS
         return make().also {
             body.addView(it)
             content = it
