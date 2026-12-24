@@ -51,6 +51,9 @@ class LabelledValue @JvmOverloads constructor(
     /** Holds the label; a badge can go before it. */
     val start = LinearLayout(context).apply {
         addView(label, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        // Not by their baselines, which cuts off the last line of a label that needs two beside a badge
+        isBaselineAligned = false
+        gravity = Gravity.CENTER_VERTICAL
         // Its baseline is that of what comes first in it. It can be set only once there is something
         baselineAlignedChildIndex = 0
     }
