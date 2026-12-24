@@ -79,10 +79,10 @@ data class OutputWithType(val output: PsbtOutput, val ownership: PsbtOutputOwner
 }
 
 /**
- * What the review shows as "Sending": the [outputs] that leave the wallet (neither change nor a
+ * What the review shows as "You send": the [outputs] that leave the wallet (neither change nor a
  * receive address of ours), summed as the signer sums amounts. Null past 21 million BTC, where
  * `sumOf` would wrap, and whenever [details]' amounts are out of range at all: the inputs, or our
- * own outputs, may be what overflows, and an ordinary "Sending" and total beside them would make
+ * own outputs, may be what overflows, and an ordinary "You send" and total beside them would make
  * an impossible transaction look normal.
  */
 internal fun sendingTotal(details: PsbtDetails, outputs: List<OutputWithType>): Long? =
@@ -102,8 +102,7 @@ internal fun isSelfSend(details: PsbtDetails, sending: Long?): Boolean {
 
 /**
  * The fee's red qualification: an unknown or unproven amount. A transaction of several inputs
- * without every previous transaction opens the review with its declared fee, but the signing gate
- * disables Sign.
+ * without every previous transaction is shown with its declared fee, but the signing gate refuses it.
  */
 internal fun feeNote(details: PsbtDetails): String? = when {
     !details.amountsInRange ->
@@ -230,7 +229,7 @@ internal const val FEE_RATE_LIMIT = 1_000L
  */
 sealed interface FeeWarning {
     /**
-     * [fee] is more than [FEE_SHARE_LIMIT_PERCENT]% of [base]: what is sent ("Sending"), or, when
+     * [fee] is more than [FEE_SHARE_LIMIT_PERCENT]% of [base]: what is sent ("You send"), or, when
      * nothing leaves the wallet ([ofOutputs]), the total of the outputs.
      */
     data class Share(val fee: Long, val base: Long, val ofOutputs: Boolean) : FeeWarning {
@@ -254,7 +253,7 @@ sealed interface FeeWarning {
 private val MONEY = 0..Satoshi.MAX_MONEY.sat
 
 /**
- * The limits the fee of [details] crosses, given [sending], what the review shows as "Sending"
+ * The limits the fee of [details] crosses, given [sending], what the review shows as "You send"
  * ([sendingTotal]); none when it crosses neither, nor when the fee is unknown or out of range,
  * which the fee section already says.
  *

@@ -21,12 +21,9 @@ open class TwoEnds(context: Context, attrs: AttributeSet?) : LinearLayout(contex
     /** The least room between the two on one line, in px. */
     var gap = resources.getDimensionPixelSize(R.dimen.space_3)
 
-    /** The second child is under the first even when both fit on one line. */
-    protected var stacked = false
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
-        val fit = !stacked && naturalWidth(0) + gap + naturalWidth(1) <= room
+        val fit = naturalWidth(0) + gap + naturalWidth(1) <= room
         orientation = if (fit) HORIZONTAL else VERTICAL
         (getChildAt(0).layoutParams as LayoutParams).apply {
             width = if (fit) 0 else WRAP_CONTENT
@@ -65,19 +62,11 @@ class LabelledValue @JvmOverloads constructor(
         addView(value, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.TOP or Gravity.END })
     }
 
-    /** Puts the value under its label in large type, or at its own size when its line can't hold that. */
-    fun setLarge() {
-        stacked = true
-        value.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_display))
-        (value.layoutParams as LayoutParams).gravity = Gravity.START
-    }
-
     /** For an amount ([fitAmount]): the sizes its value can have, in sp, the one to have first. */
     var amountSizes: List<Float>? = null
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
-        if (stacked && naturalWidth(1) > room) value.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_heading))
         amountSizes?.let { value.fitAmount(it, room, beside = room - gap - naturalWidth(0)) }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }

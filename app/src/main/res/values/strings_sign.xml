@@ -16,10 +16,14 @@
     <string name="camera_unavailable_title">The camera can\'t be used</string>
     <string name="camera_unavailable_text">Permafrost couldn\'t open the back camera. Close any other app that is using it, then open Sign a transaction again. If it stays this way, restart the phone.</string>
 
-    <string name="review_title">Review transaction</string>
+    <string name="review_title">Review</string>
     <string name="review_failed_title">Signing failed</string>
-    <string name="review_sending">Sending</string>
+    <string name="review_sending">You send</string>
     <string name="review_moving">Moving to your own addresses</string>
+    <string name="review_to">To</string>
+    <string name="review_payments">In %1$d payments</string>
+    <string name="review_payment">Payment %1$d of %2$d</string>
+    <string name="review_back_to_you">Back to you</string>
     <string name="review_fee">Network fee</string>
     <string name="review_fee_unverified">Network fee (unverified)</string>
     <string name="review_total">Total</string>
@@ -39,7 +43,9 @@
     <string name="review_fee_rate_unverified">Fee rate (unverified)</string>
     <string name="review_version">Version</string>
     <string name="review_lock_time">Locktime</string>
+    <string name="review_more">More to check</string>
     <string name="review_sign">Sign</string>
+    <string name="review_sign_high_fee">Sign with high fee</string>
     <string name="review_signing">Signing…</string>
 
     <string name="refusal_heading">Permafrost won\'t sign this</string>

@@ -1,65 +1,57 @@
 package io.github.yojen7.permafrost.feature.transaction
 
 import android.content.Context
+import android.graphics.Typeface
+import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.TypefaceSpan
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewTreeObserver.OnPreDrawListener
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.ui.views.AddressPlace
-import io.github.yojen7.permafrost.core.ui.views.AddressView
 import io.github.yojen7.permafrost.core.ui.views.Card
-import io.github.yojen7.permafrost.core.ui.views.LabelledValue
-import io.github.yojen7.permafrost.core.ui.views.showMessage
-import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.core.ui.views.fitAmount
+import io.github.yojen7.permafrost.core.ui.views.setLook
+import io.github.yojen7.permafrost.core.ui.views.setTextAndIcon
 import io.github.yojen7.permafrost.feature.transaction.ScanPSBTViewModel.Stage
-import io.github.yojen7.permafrost.feature.transaction.components.FeeWarning
 import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import io.github.yojen7.permafrost.feature.transaction.components.ReviewSummary
-import io.github.yojen7.permafrost.feature.transaction.components.formatAmount
-import io.github.yojen7.permafrost.feature.transaction.components.formatFeeRate
-import io.github.yojen7.permafrost.feature.transaction.components.formatVirtualSize
 import io.github.yojen7.permafrost.feature.transaction.components.feeHint
-import io.github.yojen7.permafrost.feature.transaction.components.lockTimeText
+import io.github.yojen7.permafrost.feature.transaction.components.formatAmount
 import io.github.yojen7.permafrost.feature.transaction.components.reviewSummary
 import io.github.yojen7.permafrost.feature.transaction.components.sequenceText
 import io.github.yojen7.permafrost.feature.transaction.components.text
-import java.util.Locale
+import io.github.yojen7.permafrost.feature.wallet.details.add
+import io.github.yojen7.permafrost.signer.PsbtDetails
+import io.github.yojen7.permafrost.signer.PsbtOutputOwnership
 
-/**
- * The text and the style of an output's badge. One that the summary gives no [badge] leaves the
- * wallet: it is a PAYMENT.
- */
-internal fun outputBadge(badge: ReviewSummary.Badge?): Pair<String, Int> = when {
-    badge == null -> "PAYMENT" to R.style.Widget_Permafrost_Badge_Accent
-    badge.red -> badge.text to R.style.Widget_Permafrost_Badge_Danger
-    else -> badge.text to R.style.Widget_Permafrost_Badge
-}
+/** What leaves the wallet: the outputs that the summary gives no badge. */
+internal fun ReviewSummary.payments(outputs: List<OutputWithType>): List<OutputWithType> =
+    outputs.filterIndexed { index, _ -> badges[index] == null }
 
 /**
  * The review of a scanned transaction before signing. It only shows what the domain code decided:
  *
- * - pinned above the scrolling transaction, why the last attempt to sign failed;
- * - the summary: what is sent (every output that isn't this wallet's, change and receive alike),
- *   the network fee, on a red panel with a warning when it is over 10% of what is sent or over
- *   1,000 sats/vB (Sign stays offered), and the total, in sats and under it in BTC;
- * - the outputs: what each is and its amount, then its address. It is CHANGE or RECEIVE with its
- *   address index ("CHANGE #57") when it pays this wallet, else PAYMENT;
- * - the inputs: the outpoint of each and its amount, then its address;
- * - the size, the fee rate, and the lock time when there is one;
- * - Sign and Cancel.
+ * - the first card, which is all there is to check, read like a receipt: what is sent, to which
+ *   address or addresses, the network fee, on a red panel when it is over 10% of what is sent or over
+ *   1,000 sats/vB, and the total;
+ * - the outputs that come back to this wallet, change or receive, each with its address index;
+ * - the inputs, and the size and the lock time;
+ * - under them, always in sight, Cancel and Sign, which first has to be reached ([SignButton]);
+ * - pinned above the transaction, why the last attempt to sign failed.
  *
  * A transaction the signing gate refuses has a page of its own ([RefusalView]).
- *
- * Blue marks what leaves the wallet, and red only what is wrong. Amounts are in sats. Addresses
- * are in monospace, each whole and in groups of four, and one that is paid is a size larger; an
- * outpoint shows the first and last 8 characters of its transaction ID.
  *
  * @param review the review as first shown; [update] follows it while it is the same transaction
  */
@@ -71,184 +63,183 @@ class ReviewView(
 ) : LinearLayout(context) {
 
     private val notice: View
-    private val noticeText: TextView
+    private val scroll: ScrollView
+    private val firstCard: Card
     private val sign: Button
+    private val button: SignButton
+    private var shown: SignButton.State? = null
+
+    /** What a frame is about to show has been on the screen; the button is changed before it is drawn. */
+    private val beforeFrame = OnPreDrawListener {
+        button.onFrame(endInSight = firstCard.bottom <= scroll.scrollY + scroll.height, SystemClock.uptimeMillis())
+        !showButton()
+    }
 
     init {
         orientation = VERTICAL
         LayoutInflater.from(context).inflate(R.layout.sign_review, this)
         notice = findViewById(R.id.review_notice_scroll)
-        noticeText = findViewById(R.id.review_notice_text)
+        scroll = findViewById(R.id.review_scroll)
         sign = findViewById(R.id.review_sign)
-        sign.setOnClickListener { onSign() }
+
+        val summary = reviewSummary(review.details, review.outputs, refused = false)
+        button = SignButton(highFee = summary.feeWarnings.isNotEmpty())
+        firstCard = Card(context)
+        firstCard.fill(summary, review.details, summary.payments(review.outputs))
+        findViewById<LinearLayout>(R.id.review_cards).apply {
+            addView(firstCard)
+            addTheRest(summary, review.details, review.outputs)
+        }
+
+        sign.setOnClickListener {
+            when (button.onTap(SystemClock.uptimeMillis())) {
+                // Less than what is in sight, so that no line is passed over
+                SignButton.Tap.SCROLLS -> scroll.scrollBy(0, scroll.height * 4 / 5)
+                SignButton.Tap.SIGNS -> onSign()
+                SignButton.Tap.IS_IGNORED -> {}
+            }
+        }
         // With filterTouchesWhenObscured (the layout), which drops only a touch that came through
         // another app's window: one that arrives while such a window covers any part of this one
         // is dropped too
-        sign.setOnTouchListener { _, event -> isObscuredTouch(event.flags) }
+        sign.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) button.onPress(event.eventTime)
+            isObscuredTouch(event.flags)
+        }
         findViewById<Button>(R.id.review_cancel).setOnClickListener { onCancel() }
-        fill(findViewById(R.id.review_cards), review.details, review.outputs)
         update(review)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnPreDrawListener(beforeFrame)
+    }
+
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnPreDrawListener(beforeFrame)
+        super.onDetachedFromWindow()
     }
 
     /** Shows why the last attempt failed, and the state of Sign, that [review] has now. */
     fun update(review: Stage.Reviewing) {
         notice.visibility = if (review.error.isEmpty()) GONE else VISIBLE
-        noticeText.text = review.error
-        sign.isEnabled = !review.isSigning
-        sign.setText(if (review.isSigning) R.string.review_signing else R.string.review_sign)
+        findViewById<TextView>(R.id.review_notice_text).text = review.error
+        button.isSigning = review.isSigning
+        showButton()
     }
 
-    private fun fill(cards: LinearLayout, details: PsbtDetails, outputs: List<OutputWithType>) {
-        // Numbers as English (US) writes them, whatever the phone's region
-        fun string(id: Int, vararg args: Any) = String.format(Locale.US, context.getString(id), *args)
-        fun sats(amount: Long) = formatAmount(amount, showInSats = true)
-        val outOfRange = string(R.string.review_out_of_range)
-        val unknown = string(R.string.review_unknown)
-
-        val summary = reviewSummary(details, outputs, refused = false)
-
-        // The summary first: the answer before the detail. The fee is always shown: one that is
-        // only declared, or unknown, says so and why rather than disappearing, since it is what
-        // exposes an absurd fee; one that crosses a limit says which, and by how much
-        cards.card().apply {
-            row(
-                string(if (summary.moving != null) R.string.review_moving else R.string.review_sending),
-                (summary.moving ?: summary.sending)?.let(::sats) ?: outOfRange,
-                color = R.color.danger.takeIf { summary.sending == null },
-                large = true,
-            )
-            val feeInRed = !summary.feeVerified || summary.feeWarnings.isNotEmpty()
-            val fee = row(
-                string(summary.feeLabel.text),
-                details.fee?.let(::sats) ?: if (details.amountsInRange) unknown else outOfRange,
-                color = R.color.danger.takeIf { feeInRed },
-                notes = summary.feeWarnings.map { it.text(showInSats = true) } + listOfNotNull(summary.feeNote),
-                hint = feeHint(details, refused = false),
-            )
-            if (feeInRed) fee.setBackgroundResource(R.color.danger_surface)
-            row(
-                string(if (summary.moving != null) R.string.review_leaves else summary.totalLabel.text),
-                summary.total?.let(::sats) ?: outOfRange,
-                color = R.color.accent,
-                btc = summary.total?.let { formatAmount(it, showInSats = false) },
-            ).setBackgroundResource(R.drawable.bg_total)
+    /** Whether the button has changed. */
+    private fun showButton(): Boolean {
+        val state = button.state
+        if (state == shown) return false
+        shown = state
+        sign.isEnabled = state != SignButton.State.SIGNING
+        when (state) {
+            SignButton.State.MORE -> {
+                sign.setLook(R.style.Widget_Permafrost_Button_Secondary)
+                sign.setTextAndIcon(context.getString(R.string.review_more), R.drawable.ic_chevron_down)
+            }
+            SignButton.State.SIGN -> {
+                sign.setLook(R.style.Widget_Permafrost_Button_Primary)
+                sign.setText(R.string.review_sign)
+            }
+            SignButton.State.SIGN_HIGH_FEE -> {
+                sign.setLook(R.style.Widget_Permafrost_Button_DangerOutline)
+                sign.setText(R.string.review_sign_high_fee)
+            }
+            SignButton.State.SIGNING -> sign.setText(R.string.review_signing)
         }
+        return true
+    }
 
-        cards.heading(string(R.string.review_outputs, details.outputs.size))
-        cards.card().apply {
-            outputs.zip(summary.badges).forEach { (output, badge) ->
-                row(
-                    "",
-                    sats(output.output.value),
-                    labelStyle = R.style.TextAppearance_Permafrost_Small,
-                    badge = outputBadge(badge),
-                    address = output.output.address,
-                    place = if (badge == null) AddressPlace.PAYMENTS else AddressPlace.OWN,
-                )
+    private fun Card.fill(summary: ReviewSummary, details: PsbtDetails, payments: List<OutputWithType>) {
+        val outOfRange = context.string(R.string.review_out_of_range)
+        fun btc(amount: Long?) = amount?.let { formatAmount(it, showInSats = false) }.orEmpty()
+
+        addLines().apply {
+            val amount = summary.moving ?: summary.sending
+            val label = if (summary.moving != null) R.string.review_moving else R.string.review_sending
+            addPair(context.string(label), btc(amount), valueStyle = R.style.TextAppearance_Permafrost_Small)
+            addView(Figure(context, amount?.let(::sats), outOfRange))
+            if (payments.size > 1) addText(context.string(R.string.review_payments, payments.size), R.style.TextAppearance_Permafrost_Small)
+        }
+        payments.forEachIndexed { index, payment ->
+            addLines().apply {
+                if (payments.size == 1) {
+                    // Its amount is the figure above
+                    addText(context.string(R.string.review_to), R.style.TextAppearance_Permafrost_Caption)
+                    addAddress(payment.output.address, AddressPlace.PAYMENT, above = R.dimen.label_gap)
+                } else {
+                    addAmount(context.string(R.string.review_payment, index + 1, payments.size), sats(payment.output.value))
+                    addAddress(payment.output.address, AddressPlace.PAYMENTS, above = R.dimen.label_gap)
+                }
             }
         }
 
-        cards.heading(string(R.string.review_inputs, details.inputs.size))
-        cards.card().apply {
-            details.inputs.forEach { input ->
-                row(
-                    outpoint(input),
-                    // An input that declares no amount is refused; its amount is not 0, but unknown
-                    input.value?.let(::sats) ?: unknown,
-                    labelStyle = R.style.TextAppearance_Permafrost_Outpoint,
-                    address = input.address,
-                    detail = sequenceText(details.version, input.sequence),
-                )
+        // One that crosses a limit says which, and by how much
+        val feeInRed = !summary.feeVerified || summary.feeWarnings.isNotEmpty()
+        val red = R.color.danger.takeIf { feeInRed }
+        addLines(background = R.color.danger_surface.takeIf { feeInRed }).apply {
+            addAmount(context.string(summary.feeLabel.text), context.feeText(details), color = red)
+            feeRateText(details)?.let { addText(it, R.style.TextAppearance_Permafrost_Small, red) }
+            (summary.feeWarnings.map { it.text(showInSats = true) } + listOfNotNull(summary.feeNote)).forEach {
+                addText(it, R.style.TextAppearance_Permafrost_Warning, above = R.dimen.label_gap)
             }
         }
+        addLines(background = R.drawable.bg_total).apply {
+            val label = if (summary.moving != null) R.string.review_leaves else summary.totalLabel.text
+            val total = summary.total?.let(::sats) ?: outOfRange
+            addAmount(context.string(label), total, R.style.TextAppearance_Permafrost_Value, R.color.accent, sizes = listOf(24f, 20f))
+                .value.typeface = Typeface.DEFAULT_BOLD
+            addText(btc(summary.total), R.style.TextAppearance_Permafrost_Small).gravity = Gravity.END
+        }
+    }
 
-        val virtualSize = details.virtualSize
-        val fee = details.fee
-        val feeRate = if (fee != null && virtualSize != null && virtualSize > 0) {
-            formatFeeRate(fee, virtualSize)
+    private fun LinearLayout.addTheRest(summary: ReviewSummary, details: PsbtDetails, outputs: List<OutputWithType>) {
+        val own = outputs.zip(summary.badges).filter { (_, badge) -> badge != null }
+        if (own.isNotEmpty()) {
+            add(Card(context).apply {
+                own.forEach { (output, badge) ->
+                    val isChange = (output.ownership as? PsbtOutputOwnership.Ours)?.isChange == true
+                    addOutput(if (isChange) context.string(R.string.review_back_to_you) else "", output, badge)
+                }
+            })
+        }
+
+        addHeading(context.string(R.string.review_inputs, details.inputs.size))
+        add(Card(context).apply {
+            details.inputs.forEach { addInput(outpoint(it), R.style.TextAppearance_Permafrost_Outpoint, it, sequenceText(details.version, it.sequence)) }
+        }, above = R.dimen.space_2)
+
+        addHeading(context.string(R.string.review_details))
+        add(Card(context).apply {
+            addSizeAndLock(details)
+            feeHint(details, refused = false)?.let { addLines().addText(it, R.style.TextAppearance_Permafrost_Small) }
+        }, above = R.dimen.space_2)
+    }
+}
+
+/** The figure of the review: [amount] on a line of its own, large, with its unit half as large; or [otherwise], in red, when there is none. */
+private class Figure(context: Context, amount: String?, otherwise: String) :
+    TextView(context, null, 0, R.style.TextAppearance_Permafrost_Value) {
+
+    init {
+        includeFontPadding = false
+        if (amount == null) {
+            text = otherwise
+            setTextColor(context.getColor(R.color.danger))
         } else {
-            null
-        }
-        cards.heading(string(R.string.review_details))
-        cards.card().apply {
-            fun detail(label: Int, value: String, red: Boolean = false) = row(
-                string(label), value, valueStyle = R.style.TextAppearance_Permafrost_BodyStrong, color = R.color.danger.takeIf { red },
-            )
-            // Unknown when an input isn't native segwit, and signing is then refused
-            detail(R.string.review_size, virtualSize?.let(::formatVirtualSize) ?: unknown, red = virtualSize == null)
-            if (feeRate != null) {
-                // Red with the rate's warning, which has scrolled away by the time Sign is in sight
-                val red = !summary.feeVerified || summary.feeWarnings.any { it is FeeWarning.Rate }
-                detail(if (summary.feeVerified) R.string.review_fee_rate else R.string.review_fee_rate_unverified, feeRate, red)
+            text = SpannableString(amount).apply {
+                val unit = amount.indexOf(' ')
+                listOf(RelativeSizeSpan(0.5f), TypefaceSpan("sans-serif"), ForegroundColorSpan(context.getColor(R.color.text_secondary)))
+                    .forEach { setSpan(it, unit, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             }
-            if (details.version != 2L) detail(R.string.review_version, details.version.toString())
-            lockTimeText(details.lockTime, details.inputs.map { it.sequence })?.let { detail(R.string.review_lock_time, it) }
         }
     }
 
-    private fun LinearLayout.card(): Card = Card(context).also { addView(it, LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
-
-    private fun LinearLayout.heading(text: String) {
-        val view = TextView(context).apply {
-            this.text = text
-            setTextAppearance(R.style.TextAppearance_Permafrost_Heading)
-        }
-        addView(view, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            topMargin = resources.getDimensionPixelSize(R.dimen.space_5)
-            bottomMargin = resources.getDimensionPixelSize(R.dimen.space_2)
-        })
-    }
-
-    /**
-     * Adds a row: [badge], with its style, [label] and [value], the last two in [color] when it has
-     * one, and [btc], the value in BTC. Under them come [address], [detail] (an outpoint), the
-     * [notes] in red and [hint]. A [large] value is the figure of its card.
-     */
-    private fun Card.row(
-        label: String,
-        value: String,
-        labelStyle: Int = R.style.TextAppearance_Permafrost_Caption,
-        valueStyle: Int = R.style.TextAppearance_Permafrost_Value,
-        color: Int? = null,
-        large: Boolean = false,
-        btc: String? = null,
-        badge: Pair<String, Int>? = null,
-        address: String? = null,
-        place: AddressPlace = AddressPlace.OWN,
-        detail: String? = null,
-        notes: List<String> = emptyList(),
-        hint: String? = null,
-    ): View {
-        val row = LayoutInflater.from(context).inflate(R.layout.review_row, this, false) as LinearLayout
-        fun show(view: TextView, text: String, style: Int, color: Int?) {
-            view.text = text
-            view.setTextAppearance(style)
-            if (color != null) view.setTextColor(context.getColor(color))
-        }
-        val line: LabelledValue = row.findViewById(R.id.review_row_line)
-        show(line.label, label, labelStyle, color)
-        show(line.value, value, valueStyle, color)
-        if (large) line.setLarge()
-        row.findViewById<TextView>(R.id.review_row_btc).showMessage(btc)
-        if (badge != null) {
-            line.start.addView(TextView(context, null, 0, badge.second).apply { text = badge.first }, 0, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                marginEnd = resources.getDimensionPixelSize(R.dimen.space_2)
-            })
-        }
-        fun line(text: String, style: Int, color: Int? = null) = TextView(context).also {
-            show(it, text, style, color)
-            row.addView(it, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = resources.getDimensionPixelSize(R.dimen.space_1) })
-        }
-        if (address != null) {
-            row.addView(AddressView(context).apply { showAddress(address, place) }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                topMargin = resources.getDimensionPixelSize(R.dimen.space_2)
-            })
-        }
-        if (detail != null) line(detail, R.style.TextAppearance_Permafrost_Outpoint)
-        notes.forEach { line(it, R.style.TextAppearance_Permafrost_Caption, R.color.danger) }
-        if (hint != null) line(hint, R.style.TextAppearance_Permafrost_Small)
-        addView(row)
-        return row
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        fitAmount(listOf(36f, 28f), room = MeasureSpec.getSize(widthMeasureSpec))
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }
 

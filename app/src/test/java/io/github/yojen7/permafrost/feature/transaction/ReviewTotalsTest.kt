@@ -25,7 +25,7 @@ internal fun reviewDetails(
     virtualSize: Int? = 141,
 ) = PsbtDetails(emptyList(), outputs, fee, feeVerified, amountsInRange, virtualSize)
 
-/** The review's "Sending" and its self-send reassurance, worked out from the PSBT's details. */
+/** The review's "You send" and its self-send reassurance, worked out from the PSBT's details. */
 class ReviewTotalsTest {
 
     private val maxMoney = Satoshi.MAX_MONEY.sat
@@ -102,7 +102,7 @@ class ReviewTotalsTest {
     }
 
     @Test
-    fun onlyAnUnmarkedOutputOfAReviewToSignIsAPayment() {
+    fun onlyAnOutputWithNoBadgeIsAPayment() {
         val outputs = listOf(
             output(1, PsbtOutputOwnership.External),
             output(2, PsbtOutputOwnership.Ours(isChange = true, index = 7)),
@@ -110,8 +110,24 @@ class ReviewTotalsTest {
             output(4, PsbtOutputOwnership.ClaimMismatch),
             output(5, PsbtOutputOwnership.UntrackedIndex(isChange = true, index = 2_000)),
         )
-        val badges = reviewSummary(reviewDetails(200, outputs.map { it.output }), outputs, refused = false).badges
-        assertEquals(listOf("PAYMENT", "CHANGE #7", "RECEIVE #0", "NOT YOURS", "CHANGE #2,000"), badges.map { outputBadge(it).first })
+        val summary = reviewSummary(reviewDetails(200, outputs.map { it.output }), outputs, refused = false)
+
+        assertEquals(listOf(null, "CHANGE #7", "RECEIVE #0", "NOT YOURS", "CHANGE #2,000"), summary.badges.map { it?.text })
+        assertEquals(listOf(outputs[0]), summary.payments(outputs))
+    }
+
+    @Test
+    fun thePaymentsShownAddUpToWhatIsSent() {
+        val outputs = listOf(
+            output(30_000, PsbtOutputOwnership.External),
+            output(19_800, PsbtOutputOwnership.Ours(isChange = true, index = 0)),
+            output(0, PsbtOutputOwnership.External),
+            output(5_000, PsbtOutputOwnership.External),
+        )
+        val summary = reviewSummary(reviewDetails(200, outputs.map { it.output }), outputs, refused = false)
+
+        assertEquals(listOf(30_000L, 0L, 5_000L), summary.payments(outputs).map { it.output.value })
+        assertEquals(summary.sending, summary.payments(outputs).sumOf { it.output.value })
     }
 
     @Test
