@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One segment of a segmented control: filled and outlined when selected -->
+<!-- One segment of a segmented control: filled and outlined when selected. The track shows over and
+     under it -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/surface_pressed">
-    <item>
+    <item android:bottom="@dimen/space_1" android:top="@dimen/space_1">
         <selector>
             <item android:drawable="@drawable/bg_selected" android:state_selected="true" />
             <item>

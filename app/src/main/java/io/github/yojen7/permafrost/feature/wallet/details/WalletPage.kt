@@ -20,11 +20,15 @@ import io.github.yojen7.permafrost.domain.Wallet
  * one of the theme's appearances, facts in a card, and a QR code that is drawn while a ring shows.
  */
 
-/** A screen's root: [bar] over [content], which takes the rest, clear of the system bars. */
-internal fun page(context: Context, bar: TopBar, content: View): View = LinearLayout(context).apply {
+/**
+ * A screen's root, clear of the system bars and the keyboard: [bar], then [content], which takes the
+ * rest and scrolls inside it ([scrolling]), and [footer], which stays in sight under it.
+ */
+internal fun page(context: Context, bar: TopBar, content: View, footer: View? = null): View = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
     addView(bar)
     addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    if (footer != null) addView(FrameLayout(context, null, 0, R.style.Widget_Permafrost_Footer).apply { addView(footer) })
     padForSystemBars()
 }
 
@@ -43,10 +47,14 @@ internal fun accountInUse(context: Context, wallet: Wallet): String = context.ge
 internal fun column(context: Context) = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
     val margin = resources.getDimensionPixelSize(R.dimen.screen_margin)
-    setPadding(margin, 0, margin, margin)
+    setPadding(margin, 0, margin, resources.getDimensionPixelSize(R.dimen.space_4))
 }
 
-internal fun scrolling(column: View) = ScrollView(column.context).apply { addView(column) }
+/** [column] in a view that scrolls. A short one is as tall as the page, so that a weight in it can take the room left. */
+internal fun scrolling(column: View) = ScrollView(column.context).apply {
+    isFillViewport = true
+    addView(column)
+}
 
 /** [text] in [style], a TextAppearance.Permafrost style. */
 internal fun text(context: Context, style: Int, text: CharSequence? = null) =
@@ -61,30 +69,34 @@ internal fun LinearLayout.add(view: View, above: Int = R.dimen.space_3, width: I
 }
 
 /**
- * Adds a fact to the card, [value] beside [label], or under it when the two don't fit on one line.
- * Returns the value's view.
+ * Adds a fact to the card, [value] in [style] beside [label], or under it when the two don't fit on
+ * one line. Returns the value's view.
  */
-internal fun Card.addFact(label: CharSequence, value: CharSequence, appearance: Int = R.style.TextAppearance_Permafrost_BodyStrong): TextView {
-    val fact = LabelledValue(context)
+internal fun Card.addFact(label: CharSequence, value: CharSequence, style: Int = R.style.TextAppearance_Permafrost_Value): TextView {
+    val fact = LabelledValue(context, valueStyle = style)
     val side = resources.getDimensionPixelSize(R.dimen.space_4)
-    val ends = resources.getDimensionPixelSize(R.dimen.space_3)
+    val ends = resources.getDimensionPixelSize(R.dimen.card_padding)
     fact.setPadding(side, ends, side, ends)
     fact.label.text = label
     addView(fact)
-    return fact.value.apply {
-        text = value
-        setTextAppearance(appearance)
-    }
+    return fact.value.apply { text = value }
 }
 
 /** Adds a fact to the card, [value] under [label], where it has the whole width. Returns the value's view. */
-internal fun Card.addLongFact(label: CharSequence, value: CharSequence, appearance: Int = R.style.TextAppearance_Permafrost_Mono): TextView {
-    val row = addRow(label, value)
-    row.findViewById<TextView>(R.id.row_title).setTextAppearance(R.style.TextAppearance_Permafrost_Caption)
-    return row.findViewById<TextView>(R.id.row_value).apply { setTextAppearance(appearance) }
+internal fun Card.addLongFact(label: CharSequence, value: CharSequence): TextView {
+    val side = resources.getDimensionPixelSize(R.dimen.space_4)
+    val ends = resources.getDimensionPixelSize(R.dimen.card_padding)
+    val shown = text(context, R.style.TextAppearance_Permafrost_Mono, value)
+    addView(LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(side, ends, side, ends)
+        addView(text(context, R.style.TextAppearance_Permafrost_Caption, label))
+        add(shown, above = R.dimen.label_gap)
+    })
+    return shown
 }
 
-/** A QR code on a white square, with the ring over it until the code is set ([show]). */
+/** A QR code on a white square, as wide as the page of a phone, with the ring over it until the code is set ([show]). */
 internal class QrFrame(context: Context, description: CharSequence) : FrameLayout(context) {
     private val code = QrView(context).apply { contentDescription = description }
     private val ring = ProgressBar(context)
@@ -96,7 +108,7 @@ internal class QrFrame(context: Context, description: CharSequence) : FrameLayou
     }
 
     init {
-        setBackgroundColor(context.getColor(R.color.qr_light))
+        setBackgroundResource(R.drawable.bg_qr)
         // White around the code, for the quiet zone a scanner looks for: the page is black
         val quiet = resources.getDimensionPixelSize(R.dimen.space_2)
         setPadding(quiet, quiet, quiet, quiet)

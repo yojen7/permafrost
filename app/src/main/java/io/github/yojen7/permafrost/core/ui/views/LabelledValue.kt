@@ -15,7 +15,8 @@ import io.github.yojen7.permafrost.R
  */
 open class TwoEnds(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
 
-    private val gap = resources.getDimensionPixelSize(R.dimen.space_3)
+    /** The least room between the two on one line, in px. */
+    var gap = resources.getDimensionPixelSize(R.dimen.space_3)
 
     /** The second child is under the first even when both fit on one line. */
     protected var stacked = false
@@ -38,10 +39,14 @@ open class TwoEnds(context: Context, attrs: AttributeSet?) : LinearLayout(contex
     }
 }
 
-/** A [label] and its [value], on one line when both fit, else the value under the label. */
-class LabelledValue @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : TwoEnds(context, attrs) {
+/** A [label] and its [value], on one line when both fit, else the value under the label. The value has [valueStyle]. */
+class LabelledValue @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    valueStyle: Int = R.style.TextAppearance_Permafrost_MonoStrong,
+) : TwoEnds(context, attrs) {
 
-    val label = TextView(context).apply { setTextAppearance(R.style.TextAppearance_Permafrost_Caption) }
+    val label = TextView(context, null, 0, R.style.TextAppearance_Permafrost_Caption)
 
     /** Holds the label; a badge can go before it. */
     val start = LinearLayout(context).apply {
@@ -49,10 +54,7 @@ class LabelledValue @JvmOverloads constructor(context: Context, attrs: Attribute
         // Its baseline is that of what comes first in it. It can be set only once there is something
         baselineAlignedChildIndex = 0
     }
-    val value = TextView(context).apply {
-        setTextAppearance(R.style.TextAppearance_Permafrost_MonoStrong)
-        gravity = Gravity.END
-    }
+    val value = TextView(context, null, 0, valueStyle).apply { gravity = Gravity.END }
 
     init {
         addView(start, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))

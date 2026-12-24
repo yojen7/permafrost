@@ -87,6 +87,10 @@
     <style name="TextAppearance.Permafrost.Row" parent="TextAppearance.Permafrost.Body">
         <item name="android:textSize">@dimen/text_heading</item>
     </style>
+    <!-- What a row to tap is set to -->
+    <style name="TextAppearance.Permafrost.RowValue" parent="TextAppearance.Permafrost.Body">
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
     <!-- An amount or a fact: in the sans-serif, so that a long one keeps to one line; its digits
          are all one width, as in monospace -->
     <style name="TextAppearance.Permafrost.Value" parent="TextAppearance.Permafrost.Body">
@@ -206,7 +210,18 @@
         <item name="android:background">@drawable/bg_row</item>
         <item name="android:minHeight">@dimen/row_min_height</item>
         <item name="android:paddingHorizontal">@dimen/space_4</item>
-        <item name="android:paddingVertical">@dimen/space_3</item>
+        <item name="android:paddingVertical">10dp</item>
+    </style>
+
+    <!-- What stays in sight under a page that scrolls: its buttons. Lined where the page must not
+         look as if it ended there -->
+    <style name="Widget.Permafrost.Footer" parent="">
+        <item name="android:paddingTop">@dimen/space_3</item>
+        <item name="android:paddingHorizontal">@dimen/screen_margin</item>
+        <item name="android:paddingBottom">@dimen/space_4</item>
+    </style>
+    <style name="Widget.Permafrost.Footer.Lined">
+        <item name="android:background">@drawable/bg_footer_lined</item>
     </style>
 
     <!-- A paragraph of a card -->

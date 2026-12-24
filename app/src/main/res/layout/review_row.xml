@@ -6,6 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:minHeight="0dp"
+    android:paddingVertical="@dimen/card_padding"
     android:orientation="vertical">
 
     <io.github.yojen7.permafrost.core.ui.views.LabelledValue

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A footer under a line -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/divider" />
+    <item android:drawable="@color/bg" android:top="@dimen/stroke" />
+</layer-list>

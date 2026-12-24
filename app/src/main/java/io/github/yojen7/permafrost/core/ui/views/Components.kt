@@ -52,12 +52,16 @@ class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = resources.getDimensionPixelSize(R.dimen.top_bar_height)
+        val side = resources.getDimensionPixelSize(R.dimen.space_2)
+        setPadding(side, 0, side, 0)
         LayoutInflater.from(context).inflate(R.layout.top_bar, this)
+        // With no more than this, an address's title and its account's label fit on one line of a phone
+        findViewById<TwoEnds>(R.id.top_bar_ends).gap = side
     }
 
     private val backButton: ImageButton = findViewById(R.id.top_bar_back)
-    private val titleView: TextView = findViewById(R.id.top_bar_title)
-    private val labelView: TextView = findViewById(R.id.top_bar_label)
+    val titleView: TextView = findViewById(R.id.top_bar_title)
+    val labelView: TextView = findViewById(R.id.top_bar_label)
 
     var title: CharSequence
         get() = titleView.text
@@ -99,7 +103,10 @@ class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
     }
 }
 
-/** A card of rows with hairlines between them; any other view can be added to it as well. */
+/**
+ * A card of rows with hairlines between them, which end where the rows' text does; any other view
+ * can be added to it as well.
+ */
 class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     LinearLayout(context, attrs) {
 
@@ -109,16 +116,19 @@ class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = nu
         // The rows' pressed state stays inside the rounded corners
         clipToOutline = true
         dividerDrawable = context.getDrawable(R.drawable.divider)
+        dividerPadding = resources.getDimensionPixelSize(R.dimen.space_4)
         showDividers = SHOW_DIVIDER_MIDDLE
     }
 
     /**
-     * Adds a row: [title], with [value] under it. With [onClick] the row can be pressed and shows a
-     * chevron; [danger] colours the title for a destructive row.
+     * Adds a row: [title], with [value] at the other end of its line, or under it when both don't
+     * fit. With [onClick] the row can be pressed and shows a chevron; [danger] colours the title
+     * for a destructive row.
      */
     fun addRow(
         title: CharSequence,
         value: CharSequence? = null,
+        valueStyle: Int = R.style.TextAppearance_Permafrost_RowValue,
         danger: Boolean = false,
         onClick: (() -> Unit)? = null,
     ): View {
@@ -127,7 +137,14 @@ class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = nu
             text = title
             if (danger) setTextColor(context.getColor(R.color.danger))
         }
-        row.optional(R.id.row_value, value)
+        row.findViewById<ViewGroup>(R.id.row_ends).addView(
+            TextView(context, null, 0, valueStyle).apply {
+                id = R.id.row_value
+                text = value
+                visibility = if (value == null) GONE else VISIBLE
+            },
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+        )
         if (onClick != null) {
             row.findViewById<View>(R.id.row_chevron).visibility = View.VISIBLE
             row.setOnClickListener { onClick() }
@@ -135,18 +152,13 @@ class Card @JvmOverloads constructor(context: Context, attrs: AttributeSet? = nu
         addView(row)
         return row
     }
-
-    private fun View.optional(id: Int, text: CharSequence?) {
-        if (text == null) return
-        findViewById<TextView>(id).apply {
-            this.text = text
-            visibility = View.VISIBLE
-        }
-    }
 }
 
-/** The buttons of a dialog: each half as wide as it, or one over the other when a label needs more. */
-class ButtonRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
+/**
+ * Two buttons side by side, of a dialog or a page's footer: each half as wide as it, or one over the
+ * other when a label needs more.
+ */
+class ButtonRow @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
 
     init {
         gravity = Gravity.END
@@ -224,18 +236,18 @@ class SegmentedControl @JvmOverloads constructor(context: Context, attrs: Attrib
     init {
         orientation = HORIZONTAL
         setBackgroundResource(R.drawable.bg_segment_track)
-        val inset = resources.getDimensionPixelSize(R.dimen.stroke_focus)
-        setPadding(inset, inset, inset, inset)
+        // Over and under a segment the track shows as well, but can be touched (bg_segment)
+        val side = resources.getDimensionPixelSize(R.dimen.space_1)
+        setPadding(side, 0, side, 0)
     }
 
     fun setOptions(labels: List<CharSequence>) {
         removeAllViews()
-        val height = resources.getDimensionPixelSize(R.dimen.touch_min)
+        val height = resources.getDimensionPixelSize(R.dimen.segment_height)
         labels.forEachIndexed { index, label ->
-            val segment = TextView(context).apply {
+            val segment = TextView(context, null, 0, R.style.TextAppearance_Permafrost_BodyStrong).apply {
                 text = label
                 gravity = Gravity.CENTER
-                setTextAppearance(R.style.TextAppearance_Permafrost_BodyStrong)
                 setTextColor(context.getColorStateList(R.color.segment_text))
                 setBackgroundResource(R.drawable.bg_segment)
                 setOnClickListener {

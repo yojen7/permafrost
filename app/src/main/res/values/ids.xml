@@ -2,4 +2,6 @@
 <resources>
     <!-- The accessibility action of a secret field's reveal control -->
     <item name="action_reveal" type="id" />
+    <!-- The value of a card's row -->
+    <item name="row_value" type="id" />
 </resources>
