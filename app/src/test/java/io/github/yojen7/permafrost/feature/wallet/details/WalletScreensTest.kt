@@ -37,7 +37,7 @@ class WalletScreensTest {
         WalletDetailsScreen(wallet, dialogs, onOpen = {}, onClose = {}, onLock = {}),
         PaperBackupScreen(wallet, dialogs, onBack = {}),
         AddressesScreen(wallet, onBack = {}, onAddress = {}),
-        AddressDetailScreen(address, "m/84'/0'/0'", onBack = {}),
+        AddressDetailScreen(wallet, address, "m/84'/0'/0'", onBack = {}),
         ExportScreen(wallet, onBack = {}),
         AccountsScreen(wallet, dialogs, onBack = {}),
     ).associateBy { it.route }

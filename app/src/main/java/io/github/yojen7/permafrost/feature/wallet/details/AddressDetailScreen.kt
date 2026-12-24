@@ -12,6 +12,7 @@ import io.github.yojen7.permafrost.core.ui.views.AddressPlace
 import io.github.yojen7.permafrost.core.ui.views.AddressView
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
+import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
 
@@ -22,6 +23,7 @@ import io.github.yojen7.permafrost.navigation.Screen
  * @param accountPath the path of the account the address is in, such as `m/84'/0'/0'`
  */
 class AddressDetailScreen(
+    private val wallet: Wallet,
     private val address: BitcoinAddress,
     private val accountPath: String,
     private val onBack: () -> Unit,
@@ -35,18 +37,21 @@ class AddressDetailScreen(
         )
         val qr = QrFrame(context, context.getString(R.string.address_qr))
         val column = column(context)
-        column.add(qr, above = R.dimen.space_2, width = LinearLayout.LayoutParams.WRAP_CONTENT)
+        column.add(qr, above = null, width = LinearLayout.LayoutParams.WRAP_CONTENT)
         column.add(Card(context).apply {
             addView(AddressView(context, null, R.style.Widget_Permafrost_Paragraph).apply { showAddress(address.address, AddressPlace.PAGE) })
             addFact(
                 context.getString(R.string.wallet_path), "$accountPath/${if (address.isChange) 1 else 0}/${address.index}",
-                R.style.TextAppearance_Permafrost_Mono,
+                R.style.TextAppearance_Permafrost_MonoStrong,
             )
         }, above = R.dimen.space_4)
+        column.add(text(context, R.style.TextAppearance_Permafrost_Small, context.getString(R.string.address_compare)))
         scope = Scope(Dispatch.mainImmediate).also {
             it.launch { qr.show(withContext(Dispatch.background) { QRCodeGenerator.generateAddressQRCode(address.address) }) }
         }
-        return page(context, topBar(context, title, onBack), scrolling(column))
+        val bar = topBar(context, title, onBack)
+        bar.label = accountInUse(context, wallet)
+        return page(context, bar, scrolling(column))
     }
 
     override fun onRemoved() {

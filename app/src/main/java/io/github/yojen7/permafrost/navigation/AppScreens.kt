@@ -182,7 +182,7 @@ class AppScreens(
         wallet = wallet,
         onBack = ::back,
         onAddress = { address ->
-            wallet.getActiveDerivationPath()?.let { path -> stack.push(AddressDetailScreen(address, path, onBack = ::back)) }
+            wallet.getActiveDerivationPath()?.let { path -> stack.push(AddressDetailScreen(wallet, address, path, onBack = ::back)) }
         },
     )
 

@@ -30,6 +30,7 @@
     <string name="addresses_more">Show 20 more</string>
     <string name="address_receive_title">Receive address #%1$s</string>
     <string name="address_change_title">Change address #%1$s</string>
+    <string name="address_compare">Before you give it out, compare every character with Sparrow.</string>
     <string name="address_qr">Address QR code</string>
     <string name="qr_failed">The QR code can\'t be shown. Go back and open this screen again.</string>
     <!-- Export to Sparrow -->
