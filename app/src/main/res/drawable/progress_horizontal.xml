@@ -7,11 +7,12 @@
         </shape>
     </item>
     <item android:id="@android:id/progress">
-        <clip>
+        <!-- Not a clip, which would cut its end straight -->
+        <scale android:scaleWidth="100%">
             <shape android:shape="rectangle">
                 <corners android:radius="4dp" />
                 <solid android:color="@color/accent" />
             </shape>
-        </clip>
+        </scale>
     </item>
 </layer-list>

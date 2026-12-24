@@ -31,6 +31,8 @@
     <color name="chip_empty">#FF161C24</color>
     <color name="chip_empty_number">#FF75869A</color>
     <color name="chip_ghost">#FF8FA3B8</color>
+    <!-- Over the camera's picture, round the viewfinder -->
+    <color name="shade">#9E000000</color>
     <color name="qr_light">#FFFFFFFF</color>
     <color name="qr_dark">#FF000000</color>
 </resources>

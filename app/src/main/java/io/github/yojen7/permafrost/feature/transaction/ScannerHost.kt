@@ -1,10 +1,13 @@
 package io.github.yojen7.permafrost.feature.transaction
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
@@ -39,7 +42,7 @@ class ScannerHost(
     context: Context,
     onCameraUnavailable: () -> Unit,
     private val onScan: (ScannedPayload) -> Boolean,
-) : LinearLayout(context) {
+) : FrameLayout(context) {
 
     private val session = ScanSession()
     private var loop: Job? = null
@@ -63,33 +66,29 @@ class ScannerHost(
     }
 
     private val viewfinder: View
-    private val progress: View
-    private val progressBar: ProgressBar
-    private val progressText: TextView
+    private val heading: TextView
+    private val percent: TextView
+    private val progress: ProgressBar
     private val error: TextView
+    private val hint: TextView
 
     init {
-        orientation = VERTICAL
         LayoutInflater.from(context).inflate(R.layout.sign_scan, this)
         findViewById<FrameLayout>(R.id.scan_preview).addView(camera, 0)
         viewfinder = findViewById(R.id.scan_viewfinder)
+        heading = findViewById(R.id.scan_heading)
+        percent = findViewById(R.id.scan_percent)
         progress = findViewById(R.id.scan_progress)
-        progressBar = findViewById(R.id.scan_progress_bar)
-        progressText = findViewById(R.id.scan_progress_text)
         error = findViewById(R.id.scan_error)
+        hint = findViewById(R.id.scan_hint)
+        showProgress(0)
     }
 
     private val endFlash = Runnable { viewfinder.isActivated = false }
     private val stallReset = Runnable { expireStalledScan() }
 
-    // The error line says an animated scan stalled: the next part read takes that away
-    private var stallShown = false
-
     /** Says under the camera why the last scan wasn't taken; nothing for an empty [message]. */
-    fun showError(message: String) {
-        stallShown = false
-        error.showMessage(message)
-    }
+    fun showError(message: String) = error.showMessage(message)
 
     /** Starts the camera and a new scan, in [scope], which is on the main thread. */
     fun start(scope: Scope) {
@@ -107,7 +106,6 @@ class ScannerHost(
                 when (update) {
                     is ScanSession.Update.Ignored -> {}
                     is ScanSession.Update.Progress -> {
-                        if (stallShown) showError("")
                         flash()
                         showProgress(update.percent)
                         armStallTimeout()
@@ -147,9 +145,8 @@ class ScannerHost(
         currentGeneration = session.currentGeneration()
         Work.start { session.clearStale() }
         lastFrame = null
-        showProgress(0)
-        showError(context.getString(R.string.scan_stalled))
-        stallShown = true
+        showProgress(progress.progress, lost = true)
+        showError("")
     }
 
     private fun armStallTimeout() {
@@ -157,11 +154,21 @@ class ScannerHost(
         postDelayed(stallReset, ScanSession.DEFAULT_STALL_TIMEOUT_MS)
     }
 
-    /** The progress of an animated QR, under the camera; nothing before its first part counts. */
-    private fun showProgress(percent: Int) {
-        progress.visibility = if (percent > 0) VISIBLE else GONE
-        progressBar.progress = percent
-        progressText.text = String.format(Locale.US, context.getString(R.string.scan_progress_percent), percent)
+    /**
+     * How far an animated QR is read; ready for one at 0. One that is [lost], as no more of it was
+     * read, keeps its number, in grey, until the next part is.
+     */
+    private fun showProgress(read: Int, lost: Boolean = false) {
+        val title = context.getString(if (lost) R.string.scan_lost else if (read > 0) R.string.scan_reading else R.string.scan_ready)
+        // Announced by a screen reader each time it is set
+        if (heading.text != title) heading.text = title
+        heading.setTextColor(context.getColor(if (lost) R.color.danger else R.color.text_primary))
+        percent.text = if (read > 0) String.format(Locale.US, context.getString(R.string.scan_progress_percent), read) else ""
+        percent.setTextColor(context.getColor(if (lost) R.color.text_secondary else R.color.text_primary))
+        progress.visibility = if (read > 0) VISIBLE else GONE
+        progress.progress = read
+        progress.progressTintList = if (lost) context.getColorStateList(R.color.outline) else null
+        hint.setText(if (lost) R.string.scan_lost_hint else R.string.scan_hint)
     }
 
     /** The viewfinder takes the accent colour for a moment: a frame was taken. */
@@ -169,5 +176,45 @@ class ScannerHost(
         viewfinder.removeCallbacks(endFlash)
         viewfinder.isActivated = true
         viewfinder.postDelayed(endFlash, 200)
+    }
+}
+
+/**
+ * Over the camera's picture: all of it is darkened but a square to hold the code in, whose outline takes
+ * the accent colour while the view is activated.
+ */
+class Viewfinder(context: Context, attrs: AttributeSet?) : View(context, attrs) {
+
+    private val density = resources.displayMetrics.density
+    private val shade = Path().apply { fillType = Path.FillType.EVEN_ODD }
+    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.shade) }
+    private val outline = Path()
+    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = resources.getDimension(R.dimen.stroke_focus)
+    }
+
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        // The outline is outside the square, and all of it is in sight on a small screen too
+        val gap = 4.5f * density
+        val room = 2 * (gap + outlinePaint.strokeWidth)
+        val half = minOf(resources.getDimension(R.dimen.viewfinder), width - room, height - room) / 2
+        val x = width / 2f
+        // A little above the middle
+        val y = maxOf(height * 0.45f, (half + room / 2))
+        val radius = 28 * density
+        // Not rewind(), which forgets the fill type
+        shade.reset()
+        shade.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
+        shade.addRoundRect(x - half, y - half, x + half, y + half, radius, radius, Path.Direction.CW)
+        val far = half + gap
+        outline.reset()
+        outline.addRoundRect(x - far, y - far, x + far, y + far, radius + gap, radius + gap, Path.Direction.CW)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawPath(shade, shadePaint)
+        outlinePaint.color = context.getColor(if (isActivated) R.color.accent else R.color.text_primary)
+        canvas.drawPath(outline, outlinePaint)
     }
 }

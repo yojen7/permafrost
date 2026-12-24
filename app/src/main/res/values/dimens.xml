@@ -49,4 +49,6 @@
     <!-- As wide as the page on any phone; on a larger screen it has an end -->
     <dimen name="qr_max">400dp</dimen>
     <dimen name="viewfinder">300dp</dimen>
+    <!-- What the scanner says stands under its picture -->
+    <dimen name="scan_foot">176dp</dimen>
 </resources>

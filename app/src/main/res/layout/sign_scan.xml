@@ -1,110 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sign, scanning (the children of a ScannerHost): the camera preview, which is added first to
-     scan_preview, and the viewfinder; under them the progress of an animated code, why the last
-     scan wasn't taken, and the hint -->
+<!-- Sign, scanning (the children of a ScannerHost): the camera's picture, which is added first to
+     scan_preview, under the viewfinder; and the foot, which says how the scan goes. The foot is over
+     the picture: when it has to say more, it covers some of it, and the picture never moves -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <FrameLayout
         android:id="@+id/scan_preview"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="match_parent"
+        android:layout_marginBottom="@dimen/scan_foot">
 
-        <View
+        <io.github.yojen7.permafrost.feature.transaction.Viewfinder
             android:id="@+id/scan_viewfinder"
-            android:layout_width="@dimen/viewfinder"
-            android:layout_height="@dimen/viewfinder"
-            android:layout_gravity="center"
-            android:background="@drawable/viewfinder" />
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
     </FrameLayout>
 
-    <!-- As tall whatever it says, so that the picture over it never moves while a code is read -->
     <view
         class="io.github.yojen7.permafrost.feature.transaction.CappedScrollView"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@color/bg">
 
-        <FrameLayout
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="@dimen/scan_foot"
+            android:orientation="vertical"
             android:padding="@dimen/screen_margin">
 
-            <!-- Holds the room: the longest reason, over the hint -->
-            <LinearLayout
+            <io.github.yojen7.permafrost.core.ui.views.TwoEnds
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    android:id="@+id/scan_heading"
+                    style="@style/TextAppearance.Permafrost.Display"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:includeFontPadding="false" />
+
+                <TextView
+                    android:id="@+id/scan_percent"
+                    style="@style/TextAppearance.Permafrost.Display"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false" />
+            </io.github.yojen7.permafrost.core.ui.views.TwoEnds>
+
+            <ProgressBar
+                android:id="@+id/scan_progress"
+                style="@style/Widget.Permafrost.Progress.Horizontal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="invisible">
+                android:layout_marginTop="14dp" />
 
-                <TextView
-                    style="@style/Widget.Permafrost.Error"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/space_3"
-                    android:minLines="5"
-                    android:visibility="visible" />
-
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Small"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/scan_hint" />
-            </LinearLayout>
-
-            <LinearLayout
+            <TextView
+                android:id="@+id/scan_error"
+                style="@style/Widget.Permafrost.Error"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:orientation="vertical">
+                android:layout_marginTop="14dp" />
 
-                <LinearLayout
-                    android:id="@+id/scan_progress"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/space_3"
-                    android:background="@drawable/bg_card"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="@dimen/space_4"
-                    android:paddingVertical="@dimen/space_3"
-                    android:visibility="gone">
-
-                    <TextView
-                        style="@style/TextAppearance.Permafrost.BodyStrong"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/scan_progress_title" />
-
-                    <ProgressBar
-                        android:id="@+id/scan_progress_bar"
-                        style="@style/Widget.Permafrost.Progress.Horizontal"
-                        android:layout_width="200dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_2" />
-
-                    <TextView
-                        android:id="@+id/scan_progress_text"
-                        style="@style/TextAppearance.Permafrost.Small"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_1" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/scan_error"
-                    style="@style/Widget.Permafrost.Error"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/space_3" />
-
-                <TextView
-                    style="@style/TextAppearance.Permafrost.Small"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:breakStrategy="balanced"
-                    android:gravity="center"
-                    android:text="@string/scan_hint" />
-            </LinearLayout>
-        </FrameLayout>
+            <TextView
+                android:id="@+id/scan_hint"
+                style="@style/TextAppearance.Permafrost.Hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" />
+        </LinearLayout>
     </view>
 </merge>
