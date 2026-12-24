@@ -34,7 +34,7 @@ class WalletScreensTest {
 
     /** The six screens as AppScreens makes them, by the route each sits under. */
     private fun screens(): Map<Route, Screen> = listOf(
-        WalletDetailsScreen(wallet, dialogs, onOpen = {}, onClose = {}),
+        WalletDetailsScreen(wallet, dialogs, onOpen = {}, onClose = {}, onLock = {}),
         PaperBackupScreen(wallet, dialogs, onBack = {}),
         AddressesScreen(wallet, onBack = {}, onAddress = {}),
         AddressDetailScreen(address, "m/84'/0'/0'", onBack = {}),

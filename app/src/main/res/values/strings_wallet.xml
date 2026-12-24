@@ -3,6 +3,8 @@
      their dialogs -->
 <resources>
     <!-- Wallet details -->
+    <string name="wallet_network">Network</string>
+    <string name="wallet_network_mainnet">Bitcoin</string>
     <string name="wallet_address_type">Address type</string>
     <string name="wallet_type_mainnet">Native SegWit (bc1q…)</string>
     <string name="wallet_type_testnet">Native SegWit (tb1q…)</string>

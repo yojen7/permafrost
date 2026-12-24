@@ -84,20 +84,43 @@ class TopBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = 
         }
 
     /** Adds an icon button at the end; [label] is what accessibility tools say for it. */
-    fun addAction(icon: Int, label: CharSequence, onClick: () -> Unit): ImageButton {
+    fun addAction(icon: Int, label: CharSequence, onClick: () -> Unit) {
         val size = resources.getDimensionPixelSize(R.dimen.touch_min)
-        return ImageButton(context).also {
-            it.setImageResource(icon)
-            it.imageTintList = context.getColorStateList(R.color.text_primary)
-            it.setBackgroundResource(
-                TypedValue().also { value ->
-                    context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
-                }.resourceId
-            )
-            it.contentDescription = label
-            it.setOnClickListener { onClick() }
-            addView(it, LayoutParams(size, size))
-        }
+        addView(iconButton(icon, label, onClick), LayoutParams(size, size))
+    }
+
+    /** Adds the pencil right after the title, which keeps to one line from then on and ends in "…" when it is too long. */
+    fun addRename(label: CharSequence, onClick: () -> Unit) {
+        val size = resources.getDimensionPixelSize(R.dimen.touch_min)
+        val pencil = iconButton(R.drawable.ic_edit, label, onClick)
+        pencil.imageTintList = context.getColorStateList(R.color.outline)
+        // Smaller than the other icons, and close to the title; what can be touched is as large as theirs
+        val icon = (18 * resources.displayMetrics.density).roundToInt()
+        val gap = resources.getDimensionPixelSize(R.dimen.space_3)
+        pencil.setPadding(gap, (size - icon) / 2, size - icon - gap, (size - icon) / 2)
+
+        titleView.isSingleLine = true
+        titleView.ellipsize = TextUtils.TruncateAt.END
+        val ends = titleView.parent as ViewGroup
+        ends.removeView(titleView)
+        ends.addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            // However long, the title leaves the pencil's room free, and the pencil goes back into it
+            addView(titleView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = size })
+            addView(pencil, LayoutParams(size, size).apply { marginStart = -size })
+        }, 0)
+    }
+
+    private fun iconButton(icon: Int, label: CharSequence, onClick: () -> Unit) = ImageButton(context).apply {
+        setImageResource(icon)
+        imageTintList = context.getColorStateList(R.color.text_primary)
+        setBackgroundResource(
+            TypedValue().also { value ->
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
+            }.resourceId
+        )
+        contentDescription = label
+        setOnClickListener { onClick() }
     }
 
     /** Adds the padlock, at the end; [onLock] locks the app. */
