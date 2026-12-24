@@ -12,9 +12,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.AddressPlace
+import io.github.yojen7.permafrost.core.ui.views.AddressView
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.LabelledValue
-import io.github.yojen7.permafrost.core.ui.views.showAddress
 import io.github.yojen7.permafrost.core.ui.views.showMessage
 import io.github.yojen7.permafrost.signer.PsbtDetails
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
@@ -171,7 +172,7 @@ class ReviewView(
                     labelStyle = R.style.TextAppearance_Permafrost_Small,
                     badge = outputBadge(badge, refused),
                     address = output.output.address,
-                    addressStyle = if (badge == null) R.style.TextAppearance_Permafrost_MonoLarge else R.style.TextAppearance_Permafrost_Mono,
+                    place = if (badge == null) AddressPlace.PAYMENTS else AddressPlace.OWN,
                     notes = listOfNotNull(
                         CLAIM_MISMATCH_NOTE.takeIf { output.claimMismatch },
                         untrackedIndexNote().takeIf { output.untrackedIndex },
@@ -248,7 +249,7 @@ class ReviewView(
         btc: String? = null,
         badge: Pair<String, Int>? = null,
         address: String? = null,
-        addressStyle: Int = R.style.TextAppearance_Permafrost_Mono,
+        place: AddressPlace = AddressPlace.OWN,
         detail: String? = null,
         notes: List<String> = emptyList(),
         hint: String? = null,
@@ -269,11 +270,15 @@ class ReviewView(
                 marginEnd = resources.getDimensionPixelSize(R.dimen.space_2)
             })
         }
-        fun line(text: String, style: Int, color: Int? = null, above: Int = R.dimen.space_1) = TextView(context).also {
+        fun line(text: String, style: Int, color: Int? = null) = TextView(context).also {
             show(it, text, style, color)
-            row.addView(it, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = resources.getDimensionPixelSize(above) })
+            row.addView(it, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = resources.getDimensionPixelSize(R.dimen.space_1) })
         }
-        if (address != null) line("", addressStyle, above = R.dimen.space_2).showAddress(address)
+        if (address != null) {
+            row.addView(AddressView(context).apply { showAddress(address, place) }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = resources.getDimensionPixelSize(R.dimen.space_2)
+            })
+        }
         if (detail != null) line(detail, R.style.TextAppearance_Permafrost_Outpoint)
         notes.forEach { line(it, R.style.TextAppearance_Permafrost_Caption, R.color.danger) }
         if (hint != null) line(hint, R.style.TextAppearance_Permafrost_Small)

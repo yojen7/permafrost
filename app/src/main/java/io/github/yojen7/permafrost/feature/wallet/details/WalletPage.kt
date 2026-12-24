@@ -8,6 +8,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
+import io.github.yojen7.permafrost.core.ui.views.AddressView
 import io.github.yojen7.permafrost.core.ui.views.Card
 import io.github.yojen7.permafrost.core.ui.views.LabelledValue
 import io.github.yojen7.permafrost.core.ui.views.QrView
@@ -82,11 +83,14 @@ internal fun Card.addFact(label: CharSequence, value: CharSequence, style: Int =
     return fact.value.apply { text = value }
 }
 
-/** Adds a fact to the card, [value] under [label], where it has the whole width. Returns the value's view. */
-internal fun Card.addLongFact(label: CharSequence, value: CharSequence): TextView {
+/**
+ * Adds a fact to the card, [value] under [label], where it has the whole width. Returns the value's
+ * view, which can show an address or a hash as well.
+ */
+internal fun Card.addLongFact(label: CharSequence, value: CharSequence = ""): AddressView {
     val side = resources.getDimensionPixelSize(R.dimen.space_4)
     val ends = resources.getDimensionPixelSize(R.dimen.card_padding)
-    val shown = text(context, R.style.TextAppearance_Permafrost_Mono, value)
+    val shown = AddressView(context, null, R.style.TextAppearance_Permafrost_Mono).apply { text = value }
     addView(LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(side, ends, side, ends)

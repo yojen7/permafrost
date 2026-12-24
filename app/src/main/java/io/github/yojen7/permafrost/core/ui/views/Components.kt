@@ -6,12 +6,10 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.text.Editable
 import android.text.SpannableString
-import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.style.ReplacementSpan
-import android.text.style.ScaleXSpan
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -26,7 +24,6 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.yojen7.permafrost.R
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /*
@@ -278,27 +275,6 @@ internal fun EditText.afterTextChanged(changed: (Editable) -> Unit) = addTextCha
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
     override fun afterTextChanged(s: Editable) = changed(s)
 })
-
-/**
- * Shows the [address] in groups of four, six to a row, or four where six don't fit. The view needs
- * its text's appearance first, and a width that wraps its content.
- */
-internal fun TextView.showAddress(address: String) {
-    // "Unknown", or a script's bytes: not an address
-    if (address.length < 26 || ' ' in address) {
-        text = address
-        return
-    }
-    text = SpannableStringBuilder().also { shown ->
-        address.chunked(4).forEachIndexed { i, group ->
-            // Joined in pairs, so that a row never holds five
-            if (i > 0) shown.append(if (i % 2 == 0) " " else "\u00A0", ScaleXSpan(0.6f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            shown.append(group)
-        }
-    }
-    // Six groups take 27 letters' width, and eight take 36
-    maxWidth = ceil(paint.measureText("0") * 30).toInt() + paddingLeft + paddingRight
-}
 
 internal fun TextView.showMessage(message: CharSequence?) {
     text = message

@@ -3,14 +3,14 @@ package io.github.yojen7.permafrost.feature.wallet.details
 import android.content.Context
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.TextView
 import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.qr.QRCodeGenerator
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
+import io.github.yojen7.permafrost.core.ui.views.AddressPlace
+import io.github.yojen7.permafrost.core.ui.views.AddressView
 import io.github.yojen7.permafrost.core.ui.views.Card
-import io.github.yojen7.permafrost.core.ui.views.showAddress
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.navigation.Route
 import io.github.yojen7.permafrost.navigation.Screen
@@ -37,10 +37,7 @@ class AddressDetailScreen(
         val column = column(context)
         column.add(qr, above = R.dimen.space_2, width = LinearLayout.LayoutParams.WRAP_CONTENT)
         column.add(Card(context).apply {
-            addView(TextView(context, null, 0, R.style.Widget_Permafrost_Paragraph).apply {
-                setTextAppearance(R.style.TextAppearance_Permafrost_MonoLarge)
-                showAddress(address.address)
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(AddressView(context, null, R.style.Widget_Permafrost_Paragraph).apply { showAddress(address.address, AddressPlace.PAGE) })
             addFact(
                 context.getString(R.string.wallet_path), "$accountPath/${if (address.isChange) 1 else 0}/${address.index}",
                 R.style.TextAppearance_Permafrost_Mono,

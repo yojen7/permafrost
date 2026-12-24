@@ -19,8 +19,9 @@ import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Job
 import io.github.yojen7.permafrost.core.run.Scope
 import io.github.yojen7.permafrost.core.run.withContext
+import io.github.yojen7.permafrost.core.ui.views.AddressPlace
+import io.github.yojen7.permafrost.core.ui.views.AddressView
 import io.github.yojen7.permafrost.core.ui.views.SegmentedControl
-import io.github.yojen7.permafrost.core.ui.views.showAddress
 import io.github.yojen7.permafrost.data.model.BitcoinAddress
 import io.github.yojen7.permafrost.domain.Wallet
 import io.github.yojen7.permafrost.signer.SINGLE_SIG_ADDRESS_GAP
@@ -68,7 +69,7 @@ class AddressesScreen(
             val row = convertView as? LinearLayout ?: row(parent.context)
             val address = getItem(position)
             (row.getChildAt(0) as TextView).text = parent.context.getString(R.string.addresses_index, "%,d".format(java.util.Locale.US, address.index))
-            (row.getChildAt(1) as TextView).showAddress(address.address)
+            (row.getChildAt(1) as AddressView).showAddress(address.address, AddressPlace.LIST)
             row.outlineProvider = CardCorners(first = position == 0, last = position == count - 1)
             return row
         }
@@ -82,7 +83,7 @@ class AddressesScreen(
             setPadding(0, 0, resources.getDimensionPixelSize(R.dimen.space_2), 0)
         }
         addView(index)
-        addView(text(context, R.style.TextAppearance_Permafrost_Mono))
+        addView(AddressView(context))
     }
 
     override fun createView(context: Context): View {
