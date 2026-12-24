@@ -26,7 +26,6 @@
     <!-- Addresses, and one address -->
     <string name="addresses_receive">Receive</string>
     <string name="addresses_change">Change</string>
-    <string name="addresses_index">#%1$s</string>
     <string name="addresses_reuse_note">Tap an address for its QR code. Use a new one for each payment: Permafrost doesn\'t track which have been used.</string>
     <string name="addresses_more">Show 20 more</string>
     <string name="address_receive_title">Receive address #%1$s</string>

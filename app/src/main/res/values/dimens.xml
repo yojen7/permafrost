@@ -17,6 +17,8 @@
     <dimen name="card_padding">14dp</dimen>
     <!-- Between a label and what it names -->
     <dimen name="label_gap">6dp</dimen>
+    <!-- The least width of the numbers in the address list -->
+    <dimen name="address_index">28dp</dimen>
     <dimen name="segment_height">52dp</dimen>
     <dimen name="stepper_button">72dp</dimen>
     <dimen name="key_height">50dp</dimen>
@@ -37,6 +39,7 @@
     <dimen name="radius_button">16dp</dimen>
     <!-- A field, and the track of a segmented control -->
     <dimen name="radius_field">14dp</dimen>
+    <!-- A QR code's frame, and a row of the address list -->
     <dimen name="radius_qr">12dp</dimen>
     <dimen name="radius_segment">11dp</dimen>
     <dimen name="radius_suggestion">10dp</dimen>

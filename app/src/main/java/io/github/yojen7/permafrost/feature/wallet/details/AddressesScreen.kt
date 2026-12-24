@@ -2,12 +2,9 @@ package io.github.yojen7.permafrost.feature.wallet.details
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.drawable.ColorDrawable
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.FrameLayout
@@ -42,8 +39,8 @@ internal fun nextAddressCount(loaded: Int): Int =
 
 /**
  * The open account's addresses: its receive branch or its change branch, twenty at first and
- * twenty more for each "Show 20 more", as one card. Each row is the index and the whole address, in
- * monospace; tapping one opens it.
+ * twenty more for each "Show 20 more". Each row is the index and the whole address, in monospace,
+ * and every other one is shaded; tapping one opens it.
  *
  * The screen keeps its view while an address covers it, so the branch and the place in the list
  * are there on the way back.
@@ -68,18 +65,21 @@ class AddressesScreen(
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val row = convertView as? LinearLayout ?: row(parent.context)
             val address = getItem(position)
-            (row.getChildAt(0) as TextView).text = parent.context.getString(R.string.addresses_index, "%,d".format(java.util.Locale.US, address.index))
+            (row.getChildAt(0) as TextView).text = "%,d".format(java.util.Locale.US, address.index)
             (row.getChildAt(1) as AddressView).showAddress(address.address, AddressPlace.LIST)
-            row.outlineProvider = CardCorners(first = position == 0, last = position == count - 1)
+            // What bg_address_row shades
+            row.isActivated = position % 2 == 0
             return row
         }
     }
 
     private fun row(context: Context) = LinearLayout(context, null, 0, R.style.Widget_Permafrost_Row).apply {
-        clipToOutline = true
-        // Wider than its column when a large font and "#1,999" need it, never on two lines
+        setBackgroundResource(R.drawable.bg_address_row)
+        val side = resources.getDimensionPixelSize(R.dimen.space_3)
+        setPadding(side, side, side, side)
+        // Wider than its column when "1,999" or a large font needs it, never on two lines
         val index = text(context, R.style.TextAppearance_Permafrost_Caption).apply {
-            minWidth = resources.getDimensionPixelSize(R.dimen.touch_min)
+            minWidth = resources.getDimensionPixelSize(R.dimen.address_index)
             setPadding(0, 0, resources.getDimensionPixelSize(R.dimen.space_2), 0)
         }
         addView(index)
@@ -91,22 +91,22 @@ class AddressesScreen(
         val margin = context.resources.getDimensionPixelSize(R.dimen.screen_margin)
         val gap = context.resources.getDimensionPixelSize(R.dimen.space_2)
         val list = ListView(context).apply {
-            divider = context.getDrawable(R.drawable.divider)
-            dividerHeight = divider!!.intrinsicHeight
-            setFooterDividersEnabled(false)
+            divider = null
             // Each row shows its own pressed state
             selector = ColorDrawable(Color.TRANSPARENT)
-            setPadding(margin, gap, margin, margin)
+            setPadding(margin, 0, margin, resources.getDimensionPixelSize(R.dimen.space_4))
             clipToPadding = false
             scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
         }
-        more = Button(context, null, 0, R.style.Widget_Permafrost_Button_Text).apply {
+        more = Button(context).apply {
             setText(R.string.addresses_more)
             setOnClickListener { loadMore() }
         }
         // In a frame, so that the footer takes no room while the button is gone
         list.addFooterView(FrameLayout(context).apply {
-            addView(more, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
+            addView(more, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = resources.getDimensionPixelSize(R.dimen.space_3)
+            })
         }, null, false)
         list.adapter = adapter
         list.setOnItemClickListener { _, _, position, _ -> branches[branch].getOrNull(position)?.let(onAddress) }
@@ -127,7 +127,7 @@ class AddressesScreen(
             })
             // The list has no use history, so the screen says so
             addView(
-                text(context, R.style.TextAppearance_Permafrost_Small, context.getString(R.string.addresses_reuse_note)),
+                text(context, R.style.TextAppearance_Permafrost_Hint, context.getString(R.string.addresses_reuse_note)),
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     setMargins(margin, gap, margin, gap)
                 },
@@ -180,14 +180,5 @@ class AddressesScreen(
     override fun onRemoved() {
         scope?.cancel()
         scope = null
-    }
-}
-
-/** Rounds a list's [first] row at the top and its [last] one at the bottom, so that the rows are one card. */
-private class CardCorners(private val first: Boolean, private val last: Boolean) : ViewOutlineProvider() {
-    override fun getOutline(view: View, outline: Outline) {
-        val radius = view.resources.getDimensionPixelSize(R.dimen.radius_card)
-        // A corner that is not to show is beyond the row
-        outline.setRoundRect(0, if (first) 0 else -radius, view.width, view.height + if (last) 0 else radius, radius.toFloat())
     }
 }
