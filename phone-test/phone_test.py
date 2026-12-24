@@ -25,6 +25,7 @@ MAIN, DECOY, DURESS, WRONG = "test-main-pass-1", "test-decoy-pass-2", "test-dure
 TO_CAM = "Show the phone's SCREEN to the webcam (picture at the right)"
 TO_WINDOW = "Point the phone's BACK CAMERA at this code"
 REFUSED = "Permafrost won't sign this"
+WALLET = "Accounts (*"               # only the wallet's screen has it: "Sign a transaction" is also the camera's title
 
 data = json.load(open(os.path.join(HERE, "data", "cases.json"), encoding="utf-8"))
 A, B, C = (data["wallets"][k] for k in "ABC")
@@ -422,7 +423,7 @@ def transaction(name, before=""):
     if c["expect"] == "refuse-scan":
         scan(name, c["shows"][0][:40] + "*")
         check(c["title"] + ": refused at the scan", find(screen(), c["shows"][0][:40] + "*"))
-        back_to("Sign a transaction")
+        back_to(WALLET)
         return
     scan(name)
     seen, on = review()
@@ -453,7 +454,7 @@ def transaction(name, before=""):
         good = not missing and (on if c["expect"] == "warn" else not on and REFUSED in seen)
         check(c["title"] + (": warned about" if c["expect"] == "warn" else ": refused, with the reason"), good, str(missing) if missing else "")
         tap("Cancel")
-    back_to("Sign a transaction")
+    back_to(WALLET)
 
 
 # ---------------------------------------------------------------- the steps, in order
@@ -512,13 +513,13 @@ def codes():
     tap("Change")
     time.sleep(1.5)
     check("change address #0", A["change0"] in re.sub(r"\s", "", "".join(texts(screen()))))
-    back_to("Sign a transaction")
+    back_to(WALLET)
     tap("Export to Sparrow")
     s, _ = wait("wpkh(*")
     check("the export's descriptor", A["descriptor"] in re.sub(r"\s", "", "".join(texts(s))))
     t = read_code(lambda t: t.lower().startswith("ur:crypto-output/"))
     check("the export's QR code can be read", t.lower().startswith("ur:crypto-output/"), t[:30])
-    back_to("Sign a transaction")
+    back_to(WALLET)
 
 
 def first_payments():
@@ -534,7 +535,7 @@ def paper():
         press("Check")
         s, w = wait("Match.*", "No match.*", timeout=30)
         check("paper backup check: " + says, w == says + "*")
-        back_to("Sign a transaction")
+        back_to(WALLET)
 
 
 def rename():
@@ -594,7 +595,7 @@ def use_account(n):
 
 
 def add_account(n):
-    press("Accounts (*")
+    press(WALLET)
     tap("Add account")
     check("Add account offers the next number", any(m.field and m.text == str(n) for m in wait("Account number (0 to 99)")[0]))
     keyboard_away()
@@ -607,22 +608,22 @@ def shown_address():
     """Receive address #0, as the Addresses screen shows it."""
     tap("Addresses")
     s, _ = wait("#0")
-    back_to("Sign a transaction")
+    back_to(WALLET)
     return re.sub(r"\s", "", "".join(texts(s)))
 
 
 def accounts():
     add_account(1)
-    check("the wallet is on account 1", "m/84'/1'/1'" in texts(back_to("Sign a transaction")))
+    check("the wallet is on account 1", "m/84'/1'/1'" in texts(back_to(WALLET)))
     transaction("account-1")
     scan("version-1")
     seen, on = review()
     check("account 1 refuses account 0's coins", not on and REFUSED in seen)
     tap("Cancel")
-    back_to("Sign a transaction")
-    press("Accounts (*")
+    back_to(WALLET)
+    press(WALLET)
     use_account(0)
-    check("and back on account 0", "m/84'/1'/0'" in texts(back_to("Sign a transaction")))
+    check("and back on account 0", "m/84'/1'/0'" in texts(back_to(WALLET)))
 
 
 def passwords():
@@ -693,6 +694,10 @@ def run():
         say("Unlock the phone to start, and keep it plugged in")
         while "deviceLocked=0" not in sh("dumpsys trust | grep -oE 'deviceLocked=[01]' | head -1"):
             time.sleep(3)
+        if sh("settings get system accelerometer_rotation").strip() != "0":
+            say("Turn auto-rotate off on the phone, and keep it upright")     # sideways, less of a screen shows at once
+            while sh("settings get system accelerometer_rotation").strip() != "0":
+                time.sleep(2)
         view["say"] = ""
         first = [f.__name__ for f in STEPS].index(args.first)
         if first:
