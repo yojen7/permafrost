@@ -113,12 +113,12 @@ internal object SigningGate {
 
     const val TESTNET_PSBT =
         "An input lists this seed's fingerprint with testnet's coin type, but this wallet is on " +
-            "mainnet. Its addresses are shown in mainnet form and may not be the intended ones. " +
+            "mainnet. The transaction's addresses are shown in mainnet form and may not be the intended ones. " +
             "Check that Sparrow and Permafrost use the same network, then export the PSBT again."
 
     const val MAINNET_PSBT =
         "An input lists this seed's fingerprint with mainnet's coin type, but this wallet is on " +
-            "testnet. Its addresses are shown in testnet form and may not be the intended ones. " +
+            "testnet. The transaction's addresses are shown in testnet form and may not be the intended ones. " +
             "Check that Sparrow and Permafrost use the same network, then export the PSBT again."
 
     /**

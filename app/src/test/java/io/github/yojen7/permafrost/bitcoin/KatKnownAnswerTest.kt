@@ -28,7 +28,7 @@ class KatKnownAnswerTest {
     private val mainnet = "m/84'/0'/0'"
     // The refusal's text, as the user reads it (SigningGate.TESTNET_PSBT; the refusals corpus pins it too)
     private val testnetRefusal = "An input lists this seed's fingerprint with testnet's coin type, but this wallet is on mainnet. " +
-        "Its addresses are shown in mainnet form and may not be the intended ones. Check that " +
+        "The transaction's addresses are shown in mainnet form and may not be the intended ones. Check that " +
         "Sparrow and Permafrost use the same network, then export the PSBT again."
     private val testnet = "m/84'/1'/0'"
 
