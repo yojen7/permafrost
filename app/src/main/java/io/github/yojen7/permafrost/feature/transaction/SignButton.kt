@@ -4,9 +4,9 @@ import io.github.yojen7.permafrost.core.ui.views.SECOND_TAP_MS
 
 /**
  * What the button beside Cancel is on a review, and what a tap on it does. It signs only once the
- * end of the first card, the total, has been on the screen, and from then on for this transaction,
- * also when that is scrolled away again. Until then it scrolls on. Right after it turned into Sign it
- * ignores taps: a second quick one can't sign.
+ * end of what there is to check, the total and then the wallet's own outputs, has been on the screen,
+ * and from then on for this transaction, also when that is scrolled away again. Until then it scrolls
+ * on. For half a second after it turned into Sign it ignores taps: a second quick one can't sign.
  *
  * Times are SystemClock.uptimeMillis, as a touch's are.
  *
@@ -20,9 +20,8 @@ internal class SignButton(private val highFee: Boolean) {
 
     var isSigning = false
 
-    /** From when a press signs; null until the end of the first card has been on the screen. */
+    /** From when a press signs; null until the end has been on the screen. */
     private var signsFrom: Long? = null
-    private var saidMore = false
     private var pressedAt: Long? = null
 
     val state: State
@@ -33,11 +32,9 @@ internal class SignButton(private val highFee: Boolean) {
             else -> State.SIGN
         }
 
-    /** A frame is about to be drawn at [now], with the end of the first card in it or not. */
+    /** A frame is about to be drawn at [now], with the end of what there is to check in it or not. */
     fun onFrame(endInSight: Boolean, now: Long) {
-        if (signsFrom != null) return
-        if (endInSight) signsFrom = if (saidMore) now + SECOND_TAP_MS else now
-        else saidMore = true
+        if (endInSight && signsFrom == null) signsFrom = now + SECOND_TAP_MS
     }
 
     /** A finger went down on the button at [now]. */

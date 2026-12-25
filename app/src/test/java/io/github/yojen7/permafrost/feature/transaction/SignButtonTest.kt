@@ -8,7 +8,7 @@ import org.junit.Test
 /** When the review's button signs ([SignButton]): times are in ms, and the first frame is at 1,000. */
 class SignButtonTest {
 
-    /** The button of a review whose first card ends below the screen: the end comes into sight at 5,000. */
+    /** The button of a review that goes on below the screen: the end of what there is to check comes into sight at 5,000. */
     private fun reachedAt5000(highFee: Boolean = false) = SignButton(highFee).apply {
         onFrame(endInSight = false, now = 1_000)
         onFrame(endInSight = true, now = 5_000)
@@ -20,17 +20,19 @@ class SignButtonTest {
     }
 
     @Test
-    fun `a first card that fits the screen has Sign from its first frame`() {
+    fun `a review that fits the screen has Sign from its first frame, which no tap on the page before reaches`() {
         val button = SignButton(highFee = false)
         assertEquals("not before it is drawn", State.MORE, button.state)
 
         button.onFrame(endInSight = true, now = 1_000)
         assertEquals(State.SIGN, button.state)
-        assertEquals(Tap.SIGNS, button.pressAndTap(1_000, 1_050))
+        assertEquals(Tap.IS_IGNORED, button.pressAndTap(990, 1_010))
+        assertEquals(Tap.IS_IGNORED, button.pressAndTap(1_499, 1_550))
+        assertEquals(Tap.SIGNS, button.pressAndTap(1_500, 1_550))
     }
 
     @Test
-    fun `until the end of the first card has been in sight a tap only scrolls`() {
+    fun `until the end has been in sight a tap only scrolls`() {
         val button = SignButton(highFee = false)
         for (now in 1_000L..60_000L step 1_000) {
             button.onFrame(endInSight = false, now = now)
