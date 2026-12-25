@@ -73,10 +73,10 @@ signed.
 
 ## The review
 
-- The first card has all there is to check: what is sent, every address it goes to, the network fee
-  and the total. The button beside Cancel says "More to check", and only scrolls on, until the end of
-  that card has been on the screen. Then it turns into Sign, and takes no tap for half a second.
-- The wallet's own outputs follow, each with its address and CHANGE #n or RECEIVE #n.
+- The first card reads like a receipt: what is sent, every address it goes to, the network fee and
+  the total. The wallet's own outputs follow, each with its address and CHANGE #n or RECEIVE #n.
+- The button beside Cancel says "More to check", and only scrolls on, until the end of all these has
+  been on the screen. Then it turns into Sign, and takes no tap for half a second.
 - Every input, with non-default sequences and any BIP-68 relative lock; the version when it isn't 2;
   the size, the fee rate, and a locktime that isn't 0. The size and fee rate shown before signing are
   estimates. The locktime is marked "not in force" when every sequence is final.

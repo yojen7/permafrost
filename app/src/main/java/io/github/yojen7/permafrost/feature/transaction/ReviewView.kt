@@ -43,7 +43,7 @@ internal fun ReviewSummary.payments(outputs: List<OutputWithType>): List<OutputW
 /**
  * The review of a scanned transaction before signing. It only shows what the domain code decided:
  *
- * - the first card, which is all there is to check, read like a receipt: what is sent, to which
+ * - the first card, read like a receipt: what is sent, to which
  *   address or addresses, the network fee, on a red panel when it is over 10% of what is sent or over
  *   1,000 sats/vB, and the total;
  * - the outputs that come back to this wallet, change or receive, each with its address index;
@@ -64,14 +64,14 @@ class ReviewView(
 
     private val notice: View
     private val scroll: ScrollView
-    private val firstCard: Card
+    private val lastToSee: View
     private val sign: Button
     private val button: SignButton
     private var shown: SignButton.State? = null
 
     /** What a frame is about to show has been on the screen; the button is changed before it is drawn. */
     private val beforeFrame = OnPreDrawListener {
-        button.onFrame(endInSight = firstCard.bottom <= scroll.scrollY + scroll.height, SystemClock.uptimeMillis())
+        button.onFrame(endInSight = lastToSee.bottom <= scroll.scrollY + scroll.height, SystemClock.uptimeMillis())
         !showButton()
     }
 
@@ -84,12 +84,12 @@ class ReviewView(
 
         val summary = reviewSummary(review.details, review.outputs, refused = false)
         button = SignButton(highFee = summary.feeWarnings.isNotEmpty())
-        firstCard = Card(context)
+        val firstCard = Card(context)
         firstCard.fill(summary, review.details, summary.payments(review.outputs))
-        findViewById<LinearLayout>(R.id.review_cards).apply {
-            addView(firstCard)
-            addTheRest(summary, review.details, review.outputs)
-        }
+        val cards = findViewById<LinearLayout>(R.id.review_cards)
+        cards.addView(firstCard)
+        lastToSee = cards.addOwn(summary, review.outputs) ?: firstCard
+        cards.addTheRest(review.details)
 
         sign.setOnClickListener {
             when (button.onTap(SystemClock.uptimeMillis())) {
@@ -195,17 +195,20 @@ class ReviewView(
         }
     }
 
-    private fun LinearLayout.addTheRest(summary: ReviewSummary, details: PsbtDetails, outputs: List<OutputWithType>) {
+    /** The card of the outputs that come back to this wallet; null when there are none. */
+    private fun LinearLayout.addOwn(summary: ReviewSummary, outputs: List<OutputWithType>): Card? {
         val own = outputs.zip(summary.badges).filter { (_, badge) -> badge != null }
-        if (own.isNotEmpty()) {
-            add(Card(context).apply {
-                own.forEach { (output, badge) ->
-                    val isChange = (output.ownership as? PsbtOutputOwnership.Ours)?.isChange == true
-                    addOutput(if (isChange) context.string(R.string.review_back_to_you) else "", output, badge)
-                }
-            })
+        if (own.isEmpty()) return null
+        return Card(context).also { card ->
+            own.forEach { (output, badge) ->
+                val isChange = (output.ownership as? PsbtOutputOwnership.Ours)?.isChange == true
+                card.addOutput(if (isChange) context.string(R.string.review_back_to_you) else "", output, badge)
+            }
+            add(card)
         }
+    }
 
+    private fun LinearLayout.addTheRest(details: PsbtDetails) {
         addHeading(context.string(R.string.review_inputs, details.inputs.size))
         add(Card(context).apply {
             details.inputs.forEach { addInput(outpoint(it), R.style.TextAppearance_Permafrost_Outpoint, it, sequenceText(details.version, it.sequence)) }
