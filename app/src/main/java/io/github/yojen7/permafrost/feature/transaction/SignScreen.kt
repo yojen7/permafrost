@@ -16,6 +16,7 @@ import io.github.yojen7.permafrost.R
 import io.github.yojen7.permafrost.core.run.Dispatch
 import io.github.yojen7.permafrost.core.run.Job
 import io.github.yojen7.permafrost.core.run.Scope
+import io.github.yojen7.permafrost.core.ui.views.SECOND_TAP_MS
 import io.github.yojen7.permafrost.core.ui.views.TopBar
 import io.github.yojen7.permafrost.core.ui.views.padForSystemBars
 import io.github.yojen7.permafrost.domain.Wallet
@@ -139,7 +140,7 @@ class SignScreen(
         if (key == contentKey) return content as V
         clear()
         topBar.title = body.context.getString(title)
-        quietUntil = SystemClock.uptimeMillis() + SignButton.PAUSE_MS
+        quietUntil = SystemClock.uptimeMillis() + SECOND_TAP_MS
         return make().also {
             body.addView(it)
             content = it

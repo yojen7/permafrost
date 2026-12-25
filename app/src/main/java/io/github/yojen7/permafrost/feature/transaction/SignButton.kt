@@ -1,9 +1,12 @@
 package io.github.yojen7.permafrost.feature.transaction
 
+import io.github.yojen7.permafrost.core.ui.views.SECOND_TAP_MS
+
 /**
  * What the button beside Cancel is on a review, and what a tap on it does. It signs only once the
  * end of the first card, the total, has been on the screen, and from then on for this transaction,
- * also when that is scrolled away again. Until then it scrolls on.
+ * also when that is scrolled away again. Until then it scrolls on. Right after it turned into Sign it
+ * ignores taps: a second quick one can't sign.
  *
  * Times are SystemClock.uptimeMillis, as a touch's are.
  *
@@ -33,7 +36,7 @@ internal class SignButton(private val highFee: Boolean) {
     /** A frame is about to be drawn at [now], with the end of the first card in it or not. */
     fun onFrame(endInSight: Boolean, now: Long) {
         if (signsFrom != null) return
-        if (endInSight) signsFrom = if (saidMore) now + PAUSE_MS else now
+        if (endInSight) signsFrom = if (saidMore) now + SECOND_TAP_MS else now
         else saidMore = true
     }
 
@@ -57,10 +60,5 @@ internal class SignButton(private val highFee: Boolean) {
             pressed < from -> Tap.IS_IGNORED
             else -> Tap.SIGNS
         }
-    }
-
-    companion object {
-        /** For so long after it turned into Sign the button ignores taps: a second quick one can't sign. */
-        const val PAUSE_MS = 500L
     }
 }
