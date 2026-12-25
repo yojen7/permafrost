@@ -47,8 +47,9 @@ Under the Apache License, Version 2.0, whose text is in LICENSE-APACHE-2.0.txt:
 - hummingbird, by Sparrow Wallet (https://github.com/sparrowwallet/hummingbird),
   from which bcur-kotlin (below) ported UR code.
 - Material Symbols, by Google (https://github.com/google/material-design-icons):
-  the ic_*.xml icons in app/src/main/res/drawable/ other than ic_launcher_*,
-  ic_logo, ic_splash_icon and ic_bitcoin, which were drawn for Permafrost.
+  ic_arrow_back, ic_backspace, ic_delete, ic_lock, ic_pause, ic_play_arrow,
+  ic_settings, ic_visibility and ic_visibility_off in
+  app/src/main/res/drawable/. The other icons there were drawn for Permafrost.
 
 Under the MIT License:
 
