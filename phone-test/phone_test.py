@@ -26,6 +26,7 @@ TO_CAM = "Show the phone's SCREEN to the webcam (picture at the right)"
 TO_WINDOW = "Point the phone's BACK CAMERA at this code"
 REFUSED = "Permafrost won't sign this"
 WALLET = "Accounts (*"               # only the wallet's screen has it: "Sign a transaction" is also the camera's title
+NAMED = r"(Output|Input) #\d+(, not yours)?"      # an output or input that a refusal names
 
 data = json.load(open(os.path.join(HERE, "data", "cases.json"), encoding="utf-8"))
 A, B, C = (data["wallets"][k] for k in "ABC")
@@ -71,7 +72,7 @@ def sh(cmd):
 class Node:
     def __init__(self, e):
         self.text, self.desc, self.field = e.get("text") or "", e.get("content-desc") or "", e.get("class").endswith("EditText")
-        self.on, self.checked, self.checkable = (e.get(k) == "true" for k in ("enabled", "checked", "checkable"))
+        self.on, self.checked, self.checkable, self.taps = (e.get(k) == "true" for k in ("enabled", "checked", "checkable", "clickable"))
         self.b = tuple(map(int, re.findall(r"\d+", e.get("bounds"))))
         self.at = (self.b[0] + self.b[2]) // 2, (self.b[1] + self.b[3]) // 2
 
@@ -87,6 +88,11 @@ def screen():
 
 def texts(s):
     return [n.text for n in s if n.text]
+
+
+def flat(ts):
+    """Without the spaces between an address's groups."""
+    return re.sub(r"\s", "", "".join(ts))
 
 
 def find(s, want):
@@ -107,15 +113,19 @@ def wait(*wants, timeout=60):
     raise TimeoutError("waited %d s for %s; the app shows %s" % (timeout, wants, texts(screen())[:14]))
 
 
-def tap_at(p):
-    sh("input tap %d %d" % p)
+def touch(what):
+    """Every tap and swipe but the seed keyboard's: a page or a sheet that has just come up takes none for half a second."""
+    time.sleep(0.6)
+    sh("input " + what)
     time.sleep(0.7)
 
 
-def tap(want, timeout=30, lowest=False):
-    s, _ = wait(want, timeout=timeout)
-    ns = [n for n in s if find([n], want)]
-    tap_at((max(ns, key=lambda n: n.b[1]) if lowest else ns[0]).at)
+def tap_at(p):
+    touch("tap %d %d" % p)
+
+
+def tap(want, timeout=30):
+    tap_at(find(wait(want, timeout=timeout)[0], want).at)
 
 
 def keyboard_away():
@@ -125,9 +135,9 @@ def keyboard_away():
 
 
 def scroll():
+    """A third of the screen, from the middle: a swipe that begins on a page's footer moves nothing."""
     w, h = map(int, re.findall(r"\d+", sh("wm size").splitlines()[-1]))
-    sh("input swipe %d %d %d %d 350" % (w // 2, h * 7 // 10, w // 2, h * 37 // 100))
-    time.sleep(0.8)
+    touch("swipe %d %d %d %d 350" % (w // 2, h * 6 // 10, w // 2, h * 27 // 100))
 
 
 def reach(want):
@@ -141,25 +151,48 @@ def reach(want):
     raise TimeoutError("%s isn't on this screen; the app shows %s" % (want, texts(screen())[:14]))
 
 
-def press(want, **kw):
+def press(want):
     reach(want)
-    tap(want, **kw)
+    tap(want)
 
 
-def type_under(label, value):
-    """Types into the field below a label (the last with that text: a switch's title may repeat it)."""
-    s = reach(label)
-    y = max(n.b[3] for n in s if n.text == label)
-    tap_at(min((n for n in s if n.field and n.b[1] >= y - 5), key=lambda n: n.b[1]).at)
-    sh("input text '%s'" % value.replace(" ", "%s"))
+def read_down():
+    """Every text from here to the page's end, and the screen there."""
+    seen, was = [], None
+    for _ in range(40):
+        s = screen()
+        seen += [t for t in texts(s) if t not in seen]
+        now = [(n.text, n.b) for n in s]
+        if s and now == was:
+            return seen, s
+        was = now
+        scroll()
+    raise TimeoutError("this page doesn't end; the app shows %s" % texts(screen())[:14])
+
+
+def type_into(field, value):
+    """Types [value] in place of what the field holds."""
+    tap_at(field.at)
+    sh("input keyevent KEYCODE_MOVE_END; input keyevent %s; input text '%s'" % (" ".join(["67"] * 25), value.replace(" ", "%s")))
     time.sleep(0.5)
     keyboard_away()
 
 
-def type_in_dialog(value, first=""):
-    tap_at(next(n for n in screen() if n.field).at)
-    sh(first + "input text " + value.replace(" ", "%s"))
+def type_under(label, value):
+    """Types into the field below a label (the last with that text: a title or a switch may repeat it)."""
     keyboard_away()
+    for _ in range(8):
+        s = screen()
+        y = max((n.b[3] for n in s if n.text == label and not n.checkable), default=None)
+        below = [n for n in s if n.field and y and n.b[1] >= y - 5]
+        if below:
+            return type_into(min(below, key=lambda n: n.b[1]), value)
+        scroll()
+    raise TimeoutError("no field under %s; the app shows %s" % (label, texts(screen())[:14]))
+
+
+def type_in_sheet(value):
+    type_into(next(n for n in screen() if n.field), value)
 
 
 def switch_on(label):
@@ -214,13 +247,13 @@ def back_to(want):
 
 
 def lock():
-    """Closing an open wallet locks the app; on Home, Lock does."""
+    """Lock is on Home and on the open wallet; the app's arrow leads to one of them."""
     end = time.time() + 60
     while time.time() < end:
         s = screen()
         if find(s, "Enter your password"):
             return
-        n = find(s, "@Lock") or find(s, "Close") or find(s, "@Back")
+        n = find(s, "@Lock") or find(s, "@Back")
         if n:
             tap_at(n.at)
         time.sleep(1)
@@ -342,15 +375,14 @@ def read_code(want):
 # ---------------------------------------------------------------- what the steps share
 
 def type_words(words):
-    s = screen()
-    keys, add = {n.text: n.at for n in s if re.fullmatch("[A-Z]", n.text)}, find(s, "Add word").at
+    """Four letters are always enough: then the word is the first suggestion, whose place the hint has before the first letter."""
+    s, _ = wait("Type the first letters.*")
+    keys, hint = {n.text: n.at for n in s if re.fullmatch("[A-Z]", n.text)}, find(s, "Type the first letters.*")
+    first = hint.b[0] + (hint.b[2] - hint.b[0]) // 6, hint.at[1]
     for k, w in enumerate(words, 1):
-        sh("; ".join("input tap %d %d; sleep 0.08" % keys[c] for c in w.upper()) + "; sleep 0.35; input tap %d %d" % add)
+        sh("; ".join("input tap %d %d; sleep 0.08" % keys[c] for c in w[:4].upper()) + "; sleep 0.35; input tap %d %d" % first)
         end = time.time() + 20
-        while k < len(words):
-            s = screen()            # with 24 words the list scrolls, and the counter with it: then the next word's box
-            if find(s, "%d of %d" % (k, len(words))) or find(s, "@Word %d" % (k + 1)) and not any(re.fullmatch(r"\d+ of \d+", t) for t in texts(s)):
-                break
+        while not any(n.taps and n.desc == "Word %d" % k for n in screen()):    # a word that is in can be tapped, to change it
             if time.time() > end:
                 raise TimeoutError("word %d wasn't taken" % k)
             time.sleep(0.4)
@@ -362,58 +394,49 @@ def import_wallet(w, highest=0):
     wait("How many words?")
     if len(words) == 24:
         tap("24 words")
-    tap("More options")
     switch_on("Testnet")
-    if highest:
-        type_under("Highest account number", str(highest))
+    for _ in range(highest):
+        press("@Plus")
     press("Next")
     wait("Enter your seed words")
     type_words(words)
     press("Next")
-    wait("Passphrase (optional)")
+    wait("This seed has a passphrase")
     if w["passphrase"]:
         switch_on("This seed has a passphrase")
         type_under("Passphrase", w["passphrase"])
         type_under("Type it again", w["passphrase"])
-    press("Import wallet", lowest=True)
+    press("Import wallet")
     s, _ = wait("Imported wallet", timeout=120)
     check("import, %d words%s: the right fingerprint" % (len(words), " and a passphrase" if w["passphrase"] else ""),
           fingerprint(s) == w["fingerprint"], str(fingerprint(s)))
 
 
-def open_wallet(w, name="Imported wallet"):
-    tap(name)
-    if wait("Enter passphrase", "Sign a transaction")[1] == "Enter passphrase":
+def open_wallet(w):
+    if w["passphrase"]:
         type_under("Passphrase", w["passphrase"])
-        tap("Open")
-        wait("Sign a transaction", timeout=60)
+    press("Open wallet")
+    wait(WALLET, timeout=60)
 
 
 def scan(name, *ends):
-    """Shows the case's codes to the phone; which of "Review transaction" and [ends] came up."""
+    """Shows the case's codes to the phone; which of the review, a refusal and [ends] came up."""
     tap("Sign a transaction", timeout=40)
     d = os.path.join(HERE, "data", name)
     view["frames"] = [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".png")]
     say(TO_WINDOW)
     beep(600)
     try:
-        s, w = wait("Review transaction", *ends, timeout=540)
+        s, w = wait("Review", REFUSED, *ends, timeout=540)
     finally:
         view["frames"], view["say"] = [], ""
     beep(900, 1300)
     return s, w
 
 
-def review():
-    """Every text of the review, and whether Sign is on."""
-    seen = []
-    for _ in range(40):
-        s = screen()
-        seen += [t for t in texts(s) if t not in seen]
-        if find(s, "Cancel") and find(s, "Sign"):
-            return seen, find(s, "Sign").on
-        scroll()
-    raise TimeoutError("the review has no Sign and Cancel")
+def sign_button(s):
+    """What the button beside Cancel says; None where nothing can be signed."""
+    return next((n.text for n in s if n.on and n.text in ("Sign", "Sign with high fee", "More to check")), None)
 
 
 def transaction(name, before=""):
@@ -426,11 +449,14 @@ def transaction(name, before=""):
         back_to(WALLET)
         return
     scan(name)
-    seen, on = review()
-    missing = [x for x in c["shows"] if not any(re.sub(r"\s", "", x) in re.sub(r"\s", "", t) for t in seen)]
+    seen, s = read_down()
+    offers = sign_button(s)
+    missing = [x for x in c["shows"] if not any(flat([x]) in flat([t]) for t in seen)]
+    if offers in seen and "Total" not in seen[:seen.index(offers)]:
+        missing.append("the total, before " + offers)
     if c["expect"] == "sign":
         check(c["title"] + ", review: every address and amount", not missing, str(missing) if missing else "")
-        if on:
+        if offers == "Sign":
             tap("Sign")
             s, _ = wait("Signed", timeout=90)
             say(TO_CAM)
@@ -446,14 +472,22 @@ def transaction(name, before=""):
             view["say"] = ""
             want = open(os.path.join(HERE, "data", name, "signed.psbt"), "rb").read()
             check(c["title"] + ": signed, byte for byte as expected", got == want, "%d bytes, %s density" % (len(got), density))
-            press("Done")
-        else:
-            check(c["title"] + ": Sign is offered", False, " | ".join(t for t in seen if len(t) > 40)[:300])
-            tap("Cancel")
+            tap("Done")
+            wait(WALLET)
+            return
+        check(c["title"] + ": Sign is offered", False, " | ".join(t for t in seen if len(t) > 40)[:300])
+    elif c["expect"] == "warn":
+        check(c["title"] + ": warned about", not missing and offers == "Sign with high fee", str(missing) if missing else "")
     else:
-        good = not missing and (on if c["expect"] == "warn" else not on and REFUSED in seen)
-        check(c["title"] + (": warned about" if c["expect"] == "warn" else ": refused, with the reason"), good, str(missing) if missing else "")
-        tap("Cancel")
+        whole = []
+        if find(s, "Show the whole transaction"):
+            tap("Show the whole transaction")
+            whole, s = read_down()
+        named = {t for t in seen if re.fullmatch(NAMED, t)}
+        good = (not missing and REFUSED in seen and not offers and named == {x for x in c["shows"] if re.fullmatch(NAMED, x)}
+                and "Won't sign" in whole and not sign_button(s) and named <= set(whole))
+        check(c["title"] + ": refused, with the reason", good, str(missing or sorted(named)))
+    tap_at((find(s, "Cancel") or find(s, "Go back")).at)
     back_to(WALLET)
 
 
@@ -466,12 +500,14 @@ def set_up(others):
     """
     for _ in range(5):
         start()
-        tap("I have my paper seed*", timeout=60)
+        tap("I have my paper seed", timeout=60)
         say("If the phone asks for the camera, allow it while using the app")
         wait("App password", timeout=300)
         view["say"] = ""
         type_under("Password", MAIN)
         type_under("Confirm password", MAIN)
+        press("Next")
+        wait("Extra passwords")
         for title, password in others:
             switch_on(title)
             type_under(title, password)
@@ -481,7 +517,7 @@ def set_up(others):
         beep(1000, 1000, 1000)
         time.sleep(3)
         s = []
-        while not any(n.field and n.on for n in s):    # the passwords can be typed again: a prompt was missed
+        while not (find(s, "Set up") or find(s, "Next")):   # a page of the passwords again: a prompt was missed
             s = screen()
             if find(s, "No wallet yet"):
                 view["say"] = ""
@@ -505,20 +541,23 @@ def first_wallet():
 def codes():
     check("receive address #0", A["receive0"] in shown_address())
     tap("Addresses")
-    tap("#0")
+    tap("0")
     wait("Receive address #0")
     t = read_code(lambda t: A["receive0"] in t.lower())
     check("its QR code", A["receive0"] in t.lower(), t[:60])
     back_to("Change")
     tap("Change")
     time.sleep(1.5)
-    check("change address #0", A["change0"] in re.sub(r"\s", "", "".join(texts(screen()))))
+    check("change address #0", A["change0"] in flat(texts(screen())))
     back_to(WALLET)
     tap("Export to Sparrow")
-    s, _ = wait("wpkh(*")
-    check("the export's descriptor", A["descriptor"] in re.sub(r"\s", "", "".join(texts(s))))
+    wait("Show as text")
     t = read_code(lambda t: t.lower().startswith("ur:crypto-output/"))
     check("the export's QR code can be read", t.lower().startswith("ur:crypto-output/"), t[:30])
+    tap("Show as text")
+    shown = flat(read_down()[0])
+    check("the export's descriptor", A["descriptor"] in shown)
+    check("the address to compare under it", A["receive0"] in shown)
     back_to(WALLET)
 
 
@@ -528,41 +567,40 @@ def first_payments():
 
 
 def paper():
-    for words, says in ((A["words"], "Match."), ("zoo " * 11 + "wrong", "No match.")):
+    for words, says in ((A["words"], "Your paper matches"), ("zoo " * 11 + "wrong", "No match")):
         press("Check paper backup")
-        wait("How many words?")
         type_words(words.split())
         press("Check")
-        s, w = wait("Match.*", "No match.*", timeout=30)
-        check("paper backup check: " + says, w == says + "*")
-        back_to(WALLET)
+        s, w = wait("Your paper matches", "No match", timeout=30)
+        check("paper backup check: " + says, w == says)
+        tap("Done" if w == "Your paper matches" else "Close")
+        wait(WALLET)
 
 
 def rename():
-    press("Rename wallet")
+    tap("@Rename wallet")
     wait("Name")
-    type_in_dialog("Test one", "input keyevent KEYCODE_MOVE_END; input keyevent " + " ".join(["67"] * 25) + "; ")
+    type_in_sheet("Test one")
     tap("Save")
     wait("Test one", timeout=30)
 
 
 def delete():
     if not find(screen(), "@Settings"):
-        tap("@Back")
+        sh("input keyevent 4")
         wait("Close the wallet?")
         tap("Cancel")
-        check("Back asks before it closes the wallet", find(wait("Sign a transaction")[0], "@Back"))
-        lock()
-        check("closing the wallet locks the app", True)
+        check("Back asks before it closes the wallet", wait(WALLET))
+        sh("input keyevent 4")
+        tap("Close")
+        check("closing the wallet locks the app", wait("Enter your password"))
         unlock(MAIN)
     s, _ = wait("@Settings")
     check("the wallet keeps its new name", "Test one" in texts(s))
     tap("@Settings")
     press("Delete wallet")
     wait("Delete wallet?")
-    tap("Delete")
-    wait("Enter your password")
-    type_in_dialog(MAIN)
+    type_in_sheet(MAIN)
     tap("Delete")
     time.sleep(3)
     back_to("No wallet yet")
@@ -571,15 +609,14 @@ def delete():
 
 def passphrase_wallet():
     import_wallet(B)
-    tap("Imported wallet")
-    wait("Enter passphrase")
     type_under("Passphrase", "not-the-passphrase")
-    tap("Open")
-    check("a wrong passphrase is refused", wait("This passphrase*", "Sign a transaction")[1] == "This passphrase*")
+    tap("Open wallet")
+    check("a wrong passphrase is refused", wait("This passphrase*", WALLET)[1] == "This passphrase*")
     type_under("Passphrase", B["passphrase"])
-    tap("Open")
-    wait("Sign a transaction", timeout=60)
-    check("the right one opens the wallet", True)
+    check("the right one is ticked", wait("Gives this wallet's fingerprint"))
+    tap("Open wallet")
+    wait(WALLET, timeout=60)
+    check("and opens the wallet", True)
 
 
 def payments():
@@ -597,9 +634,9 @@ def use_account(n):
 def add_account(n):
     press(WALLET)
     tap("Add account")
-    check("Add account offers the next number", any(m.field and m.text == str(n) for m in wait("Account number (0 to 99)")[0]))
-    keyboard_away()
-    tap("Add")
+    s, _ = wait("Cancel")
+    check("Add account offers the next number", find(s, "Add account %d" % n) and any(m.field and m.text == str(n) for m in s))
+    tap("Add account %d" % n)
     wait("Account %d" % n, timeout=30)
     use_account(n)
 
@@ -607,9 +644,9 @@ def add_account(n):
 def shown_address():
     """Receive address #0, as the Addresses screen shows it."""
     tap("Addresses")
-    s, _ = wait("#0")
+    s, _ = wait("0")
     back_to(WALLET)
-    return re.sub(r"\s", "", "".join(texts(s)))
+    return flat(texts(s))
 
 
 def accounts():
@@ -617,10 +654,9 @@ def accounts():
     check("the wallet is on account 1", "m/84'/1'/1'" in texts(back_to(WALLET)))
     transaction("account-1")
     scan("version-1")
-    seen, on = review()
-    check("account 1 refuses account 0's coins", not on and REFUSED in seen)
-    tap("Cancel")
-    back_to(WALLET)
+    seen, s = read_down()
+    check("account 1 refuses account 0's coins", REFUSED in seen and not sign_button(s) and any("Switch to account 0" in t for t in seen))
+    tap("Go back")
     press(WALLET)
     use_account(0)
     check("and back on account 0", "m/84'/1'/0'" in texts(back_to(WALLET)))
@@ -680,9 +716,9 @@ def go_to(step):
     lock()
     if step in ("passwords", "duress", "restore"):
         return
-    s, _ = unlock(MAIN)
+    unlock(MAIN)
     if step in ("codes", "first_payments", "paper", "rename"):
-        open_wallet(A, next(t for t in texts(s) if t in ("Imported wallet", "Test one")))
+        open_wallet(A)
     elif step in ("payments", "accounts"):
         open_wallet(B)
 
@@ -694,10 +730,6 @@ def run():
         say("Unlock the phone to start, and keep it plugged in")
         while "deviceLocked=0" not in sh("dumpsys trust | grep -oE 'deviceLocked=[01]' | head -1"):
             time.sleep(3)
-        if sh("settings get system accelerometer_rotation").strip() != "0":
-            say("Turn auto-rotate off on the phone, and keep it upright")     # sideways, less of a screen shows at once
-            while sh("settings get system accelerometer_rotation").strip() != "0":
-                time.sleep(2)
         view["say"] = ""
         first = [f.__name__ for f in STEPS].index(args.first)
         if first:

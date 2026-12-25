@@ -56,7 +56,8 @@
    "account": 0,
    "expect": "refuse",
    "shows": [
-    "NOT YOURS"
+    "Output #1, not yours",
+    "The PSBT marks this output as this wallet's, but it doesn't pay this wallet: someone may be trying to pass off their address as your change. Don't use this transaction, and check the computer that made it."
    ]
   },
   {
@@ -174,7 +175,8 @@
    "account": 0,
    "expect": "refuse",
    "shows": [
-    "Output #0: This output carries data (OP_RETURN) and pays no address. Any coins sent to it are lost. Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check the address in Sparrow and make the transaction again."
+    "Output #0",
+    "This output carries data (OP_RETURN) and pays no address. Any coins sent to it are lost. Permafrost pays only standard addresses (P2PKH, P2SH, P2WPKH, P2WSH and P2TR). Check the address in Sparrow and make the transaction again."
    ]
   },
   {
@@ -184,6 +186,8 @@
    "account": 0,
    "expect": "refuse",
    "shows": [
+    "Input #0",
+    "Input #1",
     "Inputs #0 and #1: Previous transaction missing, so the fee cannot be verified. Re-export the PSBT with non-witness UTXOs included.\n\nPermafrost signs a transaction with more than one input only when the PSBT carries the previous transaction of every input. In Sparrow, import this wallet's keystore through the Jade pane (Airgapped Hardware Wallet, then Jade), so the PSBTs it exports include them, and export this PSBT again."
    ]
   },
@@ -194,7 +198,8 @@
    "account": 0,
    "expect": "refuse",
    "shows": [
-    "Input #1: This coin isn't this wallet's: the input names no key of this wallet's seed. Permafrost signs only when every input is a coin of this wallet. If the coin is yours, sign with the wallet that holds it."
+    "Input #1",
+    "This coin isn't this wallet's: the input names no key of this wallet's seed. Permafrost signs only when every input is a coin of this wallet. If the coin is yours, sign with the wallet that holds it."
    ]
   },
   {
@@ -227,7 +232,8 @@
    "account": 0,
    "expect": "refuse",
    "shows": [
-    "Input #0: This input asks for signature type 0x2. Permafrost signs only with SIGHASH_ALL, which covers the whole transaction. Make the transaction again with the default signature type."
+    "Input #0",
+    "This input asks for signature type 0x2. Permafrost signs only with SIGHASH_ALL, which covers the whole transaction. Make the transaction again with the default signature type."
    ]
   },
   {
@@ -237,7 +243,8 @@
    "account": 0,
    "expect": "refuse",
    "shows": [
-    "Output #1: This output pays this wallet's change address #1,000,005. Permafrost shows only the first 2,000 addresses of each branch (#0 to #1,999). Other wallets may not look further, so coins sent here could be missed. In Sparrow, send to an address below #2,000."
+    "Output #1",
+    "This output pays this wallet's change address #1,000,005. Permafrost shows only the first 2,000 addresses of each branch (#0 to #1,999). Other wallets may not look further, so coins sent here could be missed. In Sparrow, send to an address below #2,000."
    ]
   },
   {
@@ -247,7 +254,8 @@
    "account": 0,
    "expect": "refuse",
    "shows": [
-    "Output #1: This output pays this wallet's change address #2,000. Permafrost shows only the first 2,000 addresses of each branch (#0 to #1,999). Other wallets may not look further, so coins sent here could be missed. In Sparrow, send to an address below #2,000."
+    "Output #1",
+    "This output pays this wallet's change address #2,000. Permafrost shows only the first 2,000 addresses of each branch (#0 to #1,999). Other wallets may not look further, so coins sent here could be missed. In Sparrow, send to an address below #2,000."
    ]
   },
   {

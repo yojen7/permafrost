@@ -31,7 +31,7 @@ guide](../docs/USER-GUIDE.md#8-pair-with-sparrow)).
 ## What you need
 
 - The phone, with USB debugging on for the test, and `adb` on the computer. Turn it off again
-  afterwards. Auto-rotate off, and a screen timeout of a few minutes.
+  afterwards. A screen timeout of a few minutes.
 - A webcam. Close every other program that uses it, Sparrow included.
 - Python 3.10 or later with `pip install opencv-python pillow`, and Java 21.
 - ZXing, which reads the QR codes in the webcam's pictures:
