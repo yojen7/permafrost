@@ -431,9 +431,9 @@ class AuthViewModel internal constructor(
                     onEvent(AuthEvent.Unsupported(result.reason))
                     null
                 }
-                SetupResult.Cancelled -> "The screen lock was cancelled, so nothing was saved. Tap Set up to try again."
+                SetupResult.Cancelled -> "The screen lock was cancelled, so nothing was saved. Try again."
                 SetupResult.LockedOut -> "Too many wrong screen lock attempts. Nothing was saved: wait until the screen lock lets you try again."
-                SetupResult.Failed -> "Setup didn't finish, and nothing was saved. Tap Set up to try again."
+                SetupResult.Failed -> "Setup didn't finish, and nothing was saved. Try again."
             }
             _setupState.update { it.copy(isProcessing = false, error = message?.let { SetupError(it) }) }
         }

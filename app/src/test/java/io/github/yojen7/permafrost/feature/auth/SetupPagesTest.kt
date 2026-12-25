@@ -262,7 +262,7 @@ class SetupPagesTest {
         next()
         assertEquals(SetupStep.PASSWORD, state.step)
         assertEquals(
-            SetupError("The screen lock was cancelled, so nothing was saved. Tap Set up to try again."), state.error
+            SetupError("The screen lock was cancelled, so nothing was saved. Try again."), state.error
         )
         assertFalse(t.file.exists())
         assertEquals(emptyList<AuthEvent>(), events)

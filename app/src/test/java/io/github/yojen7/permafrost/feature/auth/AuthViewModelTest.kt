@@ -136,7 +136,7 @@ class AuthViewModelTest {
         val m = model { it.setupPassword(typed[0], typed[1], none, none, none, none) }
 
         assertTrue(typed.all { it.zeroed() })
-        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", m.setupState.value.error?.message)
+        assertEquals("The screen lock was cancelled, so nothing was saved. Try again.", m.setupState.value.error?.message)
         assertFalse(m.setupState.value.isProcessing)
         assertEquals(emptyList<AuthEvent>(), events)
         assertFalse("no vault file", t.file.exists())
@@ -157,7 +157,7 @@ class AuthViewModelTest {
             assertEquals("Use at least 8 characters for the app password.", it.setupState.value.error?.message)
             it.setupPassword(MAIN.toCharArray(), MAIN.toCharArray(), none, none, none, none)
         }
-        assertEquals("The screen lock was cancelled, so nothing was saved. Tap Set up to try again.", again.setupState.value.error?.message)
+        assertEquals("The screen lock was cancelled, so nothing was saved. Try again.", again.setupState.value.error?.message)
     }
 
     // ---- unlock -------------------------------------------------------------------------------
