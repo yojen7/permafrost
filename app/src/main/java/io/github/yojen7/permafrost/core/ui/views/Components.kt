@@ -343,27 +343,27 @@ internal fun TextView.showMessage(message: CharSequence?) {
     visibility = if (message.isNullOrEmpty()) View.GONE else View.VISIBLE
 }
 
-/** As [showMessage], for what is wrong: scrolled into sight as it appears. */
-internal fun TextView.showError(message: CharSequence?) {
+/** As [showMessage], for what is wrong: scrolled into sight as it appears, with the [above] px over it. */
+internal fun TextView.showError(message: CharSequence?, above: Int = 0) {
     val appears = !message.isNullOrEmpty() && !TextUtils.equals(message, text)
     showMessage(message)
-    if (appears) scrollIntoSight()
+    if (appears) scrollIntoSight(above)
 }
 
 /** As [showError], for what is wrong with [field] alone, right under it: the field is outlined in red as well. */
 internal fun TextView.showFieldError(field: View, message: CharSequence?) {
     field.isActivated = !message.isNullOrEmpty()
-    showError(message)
+    showError(message, above = field.height)
 }
 
-/** Scrolls the view into sight in the ScrollView that holds it, once the page has been laid out again. */
-internal fun View.scrollIntoSight() {
+/** Scrolls the view, and the [above] px over it, into sight in the ScrollView that holds it, once the page has been laid out again. */
+internal fun View.scrollIntoSight(above: Int = 0) {
     val observer = viewTreeObserver
     observer.addOnGlobalLayoutListener(object : OnGlobalLayoutListener {
         override fun onGlobalLayout() {
             // The observer of a view not yet in a window has given way to the window's own by now
             (if (observer.isAlive) observer else viewTreeObserver).removeOnGlobalLayoutListener(this)
-            requestRectangleOnScreen(Rect(0, 0, width, height))
+            requestRectangleOnScreen(Rect(0, -above, width, height))
         }
     })
 }
