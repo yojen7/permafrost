@@ -256,6 +256,10 @@ exists and where, without the secrets.
 - **You typed the duress password by mistake.** The main and decoy vaults are gone from this phone,
   but the coins stay on the chain. Clear Permafrost's storage in the system settings, set it up again
   and import from the paper.
+- **Coins seem to be missing in Sparrow,** after a restore or after a payment. Sparrow looks only so
+  many addresses past the last one used. On its **Settings** tab, open **Advanced**, raise the gap
+  limit to 2,000 and apply: loading takes longer. That covers every address your change can be at,
+  because Permafrost refuses to sign when yours would go to #2,000 or higher.
 - **The paper is lost.** Treat the seed as exposed. While this phone can still sign: make a new
   seed, set it up on a second signer, and send everything to the new wallet from this phone. Delete
   the old wallet only once those transactions have confirmed and every account you used is empty.
