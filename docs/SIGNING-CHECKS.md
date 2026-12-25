@@ -73,23 +73,25 @@ signed.
 
 ## The review
 
-- What is sent, the network fee and the total. One that can't be given because the amounts add up to
-  more than 21 million BTC shows "Out of range".
-- Every output, with its address when available; the wallet's own carry CHANGE #n or RECEIVE #n.
+- The first card has all there is to check: what is sent, every address it goes to, the network fee
+  and the total. The button beside Cancel says "More to check", and only scrolls on, until the end of
+  that card has been on the screen. Then it turns into Sign, and takes no tap for half a second.
+- The wallet's own outputs follow, each with its address and CHANGE #n or RECEIVE #n.
 - Every input, with non-default sequences and any BIP-68 relative lock; the version when it isn't 2;
   the size, the fee rate, and a locktime that isn't 0. The size and fee rate shown before signing are
   estimates. The locktime is marked "not in force" when every sequence is final.
-- With one input, the grey note under "Network fee" says that the signature covers its amount, and
-  that a PSBT which misstates it makes the signed transaction invalid. A refusal has no such note.
+- With one input, a grey note at the end says that the signature covers its amount, and that a PSBT
+  which misstates it makes the signed transaction invalid. A refusal has no such note.
 - When every output is an address of the account in use, the review says "Moving to your own
   addresses" with their total, and "Leaves this account" with the fee. One output to anyone else,
-  even of 0 sats, and it says "Sending" as always.
+  even of 0 sats, and it says "You send" as always.
 - A fee over 10% of what is sent (or of the outputs' total, when nothing leaves the wallet), or over
-  1,000 sats/vB, is shown in red. Sign stays allowed.
-- A known but unverified fee is labelled "(unverified)". An unknown fee shows red "Unknown", with
-  the reason.
-- A refusal is titled "Permafrost won't sign this". It gives the reason, names the inputs or outputs
-  when the reason is theirs, and leaves Sign off.
+  1,000 sats/vB, is shown in red. Signing stays allowed: the button says "Sign with high fee".
+- A refusal has a page of its own, "Permafrost won't sign this", and no Sign. It gives the reason, and
+  shows the inputs or outputs the reason is about, each with its address. "Show the whole transaction"
+  lists every input and output. There a known but unverified fee is labelled "(unverified)", an
+  unknown one shows red "Unknown" with the reason, and one that can't be given because the amounts add
+  up to more than 21 million BTC shows "Out of range".
 
 ## Signing
 

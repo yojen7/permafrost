@@ -126,10 +126,11 @@ sha256sum app/build/outputs/apk/release/Permafrost-*-release.apk
 ```
 
 1. Turn USB debugging on, `adb install` the APK, and turn USB debugging off again.
-2. Open **Settings** (the gear on the home screen), then **About Permafrost**. It shows the version,
-   the build type, the source commit, its date and tree, the bitcoin-kmp and secp256k1-kmp versions,
-   the libsecp256k1 commit, the signing certificate's SHA-256 and the installed APK's SHA-256. The
-   two hashes must match what `apksigner` and `sha256sum` printed.
+2. Tap **About** on the first screen, before you set anything up. It is on Unlock too, and in
+   **Settings** as **About Permafrost**. Under **Check this build** are the installed APK's SHA-256
+   and the signing certificate's, in groups of four: they must match what `sha256sum` and
+   `apksigner` printed. The rest is the version, the build type, the source commit, its date and
+   tree, the bitcoin-kmp and secp256k1-kmp versions and the libsecp256k1 commit.
 
 Every check above compares your build with files in your checkout, so it is only as good as the
 checkout you started from. The About screen shows whether you installed the APK you meant to. It

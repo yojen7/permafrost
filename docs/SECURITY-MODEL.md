@@ -97,9 +97,9 @@ session, the decoy and duress passwords and the screens sit outside it.
   and going back to Home after a wallet was opened ends the session. Everything else goes when the
   session ends.
 - **The check tag** is HKDF over the PBKDF2 output, with no StrongBox step. Inside an open session,
-  the password asked before Change password, Delete wallet and removing an account is checked
-  against it: no screen-lock prompt, and no count. Someone who reads an unlocked app's memory can
-  test password guesses against it offline.
+  the password asked before Change password and Delete wallet is checked against it: no screen-lock
+  prompt, and no count. Someone who reads an unlocked app's memory can test password guesses against
+  it offline. Removing an account, which deletes no key, asks twice but not for the password.
 - Passwords are `CharArray`s, zeroed by whoever receives them. Seed words are typed on the app's
   own keyboard and become indexes, entropy and the seed, all as arrays, never as `String`s.
 - The code zeroes the working arrays of PBKDF2 and HMAC (the app's own), every BIP-32
@@ -120,9 +120,9 @@ session, the decoy and duress passwords and the screens sit outside it.
 
 - **Leaving the app locks it:** anything that pauses it, such as Home, the app switcher, the screen
   turning off or a permission dialog. The screen-lock prompt doesn't pause it. The session ends, the
-  keys are wiped, and every screen that needed the session closes. The Lock button locks too, and so
-  does closing an open wallet to go back to the home screen, which asks first: its keys can't be used
-  again without a new unlock.
+  keys are wiped, and every screen that needed the session closes. The Lock button, on Home and on
+  the open wallet, locks too. So does Back from an open wallet to Home, which asks first: its keys
+  can't be used again without a new unlock.
 - **Keep screen on:** while unlocked, the screen stays on until 1 to 60 minutes pass without a touch
   (10 by default), so a signing isn't cut off.
 - **No screenshots:** `FLAG_SECURE` on the window and every dialog, so no screenshot, screen

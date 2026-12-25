@@ -26,13 +26,15 @@ Permafrost refuses it.
 
 Open the wallet and choose **Accounts**.
 
-- **Add account** offers the next number. Take them in order, so that your paper backup needs only
-  the highest one, and write that down each time.
-- **Tap an account** to put it in use and go back to the wallet. Addresses, Export to Sparrow and
-  signing all work on the account in use, and only on that one. Its number is at the top of the
-  wallet and of each of those screens.
-- **Remove** takes the number off the list. It deletes no key and moves no coins: add the same
-  number again, and the account is back with everything on it. The account in use can't be removed.
+- **Add account** offers the next number; minus and plus go to another, or tap the number to type
+  one. Take them in order, so that your paper backup needs only the highest one, and write that down
+  each time.
+- **Tap an account** to put it in use and go back to the wallet, which says "Account 1 is active".
+  Addresses, Export to Sparrow and signing all work on the account in use, and only on that one. Its
+  number is at the top of each of those screens.
+- **The bin** takes the number off the list, after two questions and without your password. It deletes
+  no key and moves no coins: add the same number again, and the account is back with everything on it.
+  The account in use can't be removed.
 
 Permafrost shows no balances: it has no network, so it can't know what an account holds. Look in
 Sparrow before you remove one.
@@ -42,7 +44,7 @@ Sparrow before you remove one.
 1. On the phone, put the account in use and choose **Export to Sparrow**.
 2. In Sparrow, make a new wallet from it ([section 8](USER-GUIDE.md#8-pair-with-sparrow) of the
    guide). Give it a name that says which account it is, such as "Savings, account 1".
-3. Compare receive address #0 on both.
+3. Compare receive address #0 on both: the phone shows it under the QR code.
 
 Each export shows Sparrow that one account's addresses, not the others'.
 
@@ -58,8 +60,8 @@ You choose the coins in Sparrow; the phone shows you what was chosen.
 2. Select the coins and click **Send Selected**. Fill in the address, the amount and the fee, and
    create the transaction.
 3. On the phone, put the same account in use, and scan.
-4. In the review, read the addresses and amounts under **Outputs** as always, then check that
-   **Inputs** lists the coins you chose and no others.
+4. In the review, read what you send, and to which addresses, as always. Then scroll down and check
+   that **Inputs** lists the coins you chose and no others.
 
 To leave no change, send the whole of the selected coins (**Max**).
 
@@ -71,8 +73,8 @@ To leave no change, send the whole of the selected coins (**Max**).
 3. Put the account that holds the coins in use again.
 4. Send as above, to that address.
 
-The review calls it PAYMENT, not RECEIVE: Permafrost recognises only the addresses of the account in
-use. That is why step 2 comes first.
+The review shows it as something you send, not as RECEIVE: Permafrost recognises only the addresses
+of the account in use. That is why step 2 comes first.
 
 Moving coins between accounts shows on the chain that they belong together.
 
@@ -81,8 +83,8 @@ Moving coins between accounts shows on the chain that they belong together.
 The words bring back every account, but not how many there were. Permafrost can't look for coins, so
 it can't tell which accounts you used: your paper has to.
 
-1. Import the seed with the same network and passphrase. Under **More options**, type the highest
-   account number you used. The wallet then has all of them, from 0 up.
+1. Import the seed with the same network and passphrase. As **Highest account number**, choose the
+   highest you used. The wallet then has all of them, from 0 up.
 2. Compare one address of each with your paper or with Sparrow.
 
 **Keep two records of your accounts:** the highest number on your paper backup, and a backup of your

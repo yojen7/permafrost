@@ -59,7 +59,8 @@ blank lines, at `v1.0.0-rc4`.
    nothing else.
 2. **Review.** `feature/transaction/ScanPSBTViewModel.kt` calls `Signer.review`. It parses the
    bytes, works out which outputs are yours by deriving them again from your key, and asks
-   `signer/internal/SigningGate.kt` whether to refuse. `ReviewView.kt` shows the answer.
+   `signer/internal/SigningGate.kt` whether to refuse. `ReviewView.kt` shows the transaction, or
+   `RefusalView.kt` why it won't be signed.
 3. **Sign.** `Signer.sign` starts over from the same bytes and asks `SigningGate` again. Then
    `signer/internal/PsbtSigner.kt` derives each key, signs, and verifies every signature before any
    leaves the module.
