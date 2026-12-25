@@ -45,6 +45,8 @@ Every part of a wallet is something you have to trust or check, so Permafrost ha
 - Claude Opus 5.6 checked their findings against the code, and the ones that held shaped
   `v1.0.0-rc3`.
 - Claude Opus 5.6, GPT-6.3 Astra and Claude Fable 5.2 then reviewed `v1.0.0-rc3` before its release.
+- `v1.0.0-rc4` has new screens. Claude Opus 5.6 built them and, in a separate session, reviewed the
+  ones that sign.
 
 No human auditor has reviewed it, and you still trust the phone, its system and the build tools.
 [Security model](docs/SECURITY-MODEL.md) lists the limits.
