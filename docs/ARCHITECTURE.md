@@ -36,7 +36,7 @@ themselves are out of its reach. Inside the app, the layers are a convention.
 ## The parts
 
 App paths are under `app/src/main/java/io/github/yojen7/permafrost/`. Lines include comments and
-blank lines, at `v1.0.0-rc4`.
+blank lines, at `v1.0.0`.
 
 | Part | Where | Files | Lines | What it does |
 |---|---|---:|---:|---|

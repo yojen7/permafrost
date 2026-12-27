@@ -1,6 +1,6 @@
 # Security
 
-Permafrost is pre-release software. Don't use it with real funds.
+No human auditor has reviewed Permafrost. Start with a small amount.
 
 ## Reporting a vulnerability
 

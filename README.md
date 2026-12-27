@@ -6,8 +6,8 @@ native SegWit (BIP-84) wallet, from a 12- or 24-word seed you made yourself. It 
 transactions (PSBTs) from QR codes, checks them, signs them, and shows the signed PSBT as QR codes.
 It has no network permission.
 
-**Pre-release: don't use it with real funds.** Report security problems privately, as
-[SECURITY.md](SECURITY.md) says.
+**Start with a small amount.** Restore the wallet once from your paper seed, and send more only when
+its first address is the same. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
 
 Sparrow, on another computer, keeps a watch-only copy of the wallet, builds the transactions and
 broadcasts them.
@@ -26,7 +26,7 @@ secure element and screen lock.
 Every part of a wallet is something you have to trust or check, so Permafrost has few.
 [Dependencies](docs/DEPENDENCIES.md#check-it-yourself) has the commands that repeat the counts.
 
-| | At `v1.0.0-rc4` |
+| | At `v1.0.0` |
 |---|---|
 | **Libraries in the app** | One, Kotlin's standard library. No AndroidX, Compose or Google Play services; no analytics, ads or crash reporting. |
 | **Permissions** | Three: the camera, the screen-lock prompt, and hiding other apps' overlays. No network permission. |
@@ -36,7 +36,7 @@ Every part of a wallet is something you have to trust or check, so Permafrost ha
 | **All the source** | 26,783 lines besides libsecp256k1, the QR reader and the Bitcoin code included. |
 | **The APK** | 1.9 MB. |
 | **Downloads** | The build fetches 362 files, and each is pinned by its SHA-256. One wrong byte stops it. |
-| **Tests** | 1,123 unit tests. On an emulator, against a private Bitcoin Core 32.1 network, the app signed 9 transactions exactly as Core signs them, byte for byte, and refused the 8 it should. |
+| **Tests** | 1,123 unit tests. On an emulator, against a private Bitcoin Core 32.1 network, the app signed 9 transactions exactly as Core signs them, byte for byte, and refused the 8 it should. On a phone, with Sparrow, `v1.0.0-rc4` made payments on testnet and mainnet, and a wallet with coins in it came back from its words after a duress wipe. |
 
 **Eight AI models reviewed it:**
 - Gemini 4 Neon, Kimi K3.1 Pro, GPT-6.3 Astra, Grok 4.7, DeepSeek V4.1 Flash (uncensored), Claude
