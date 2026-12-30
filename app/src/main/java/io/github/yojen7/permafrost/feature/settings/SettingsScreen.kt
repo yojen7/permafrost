@@ -40,6 +40,7 @@ class SettingsScreen(
 ) : Screen(Route.SETTINGS) {
 
     private var idleTime: TextView? = null
+    private var choosing: KeepScreenOnDialog? = null
     private var shown = 0L
 
     override fun createView(context: Context): View {
@@ -64,10 +65,14 @@ class SettingsScreen(
     }
 
     /** The time chosen is stored at once, and the row says it as the sheet closes. */
-    private fun keepScreenOn(context: Context) = KeepScreenOnDialog(context, dialogs, preferences.keepAwakeMinutes.value) { minutes ->
-        preferences.setKeepAwakeMinutes(minutes)
-        onShow()
-    }.show()
+    private fun keepScreenOn(context: Context) {
+        // A second quick tap on the row opens no second sheet
+        if (choosing?.isShowing == true) return
+        choosing = KeepScreenOnDialog(context, dialogs, preferences.keepAwakeMinutes.value) { minutes ->
+            preferences.setKeepAwakeMinutes(minutes)
+            onShow()
+        }.also { it.show() }
+    }
 
     override fun onShow() {
         shown = SystemClock.uptimeMillis()

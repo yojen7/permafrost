@@ -41,6 +41,7 @@ class WalletDetailsScreen(
     private lateinit var path: TextView
     private lateinit var accounts: View
     private var closing: ConfirmDialog? = null
+    private var renaming: RenameWalletDialog? = null
 
     override fun createView(context: Context): View {
         bar = TopBar(context)
@@ -107,11 +108,13 @@ class WalletDetailsScreen(
     }
 
     private fun rename(context: Context) {
+        // A second quick tap on the pencil opens no second sheet
+        if (renaming?.isShowing == true) return
         val id = wallet.getActiveWalletId() ?: return
-        RenameWalletDialog(
+        renaming = RenameWalletDialog(
             context, dialogs, wallet.getActiveWalletName(),
             rename = { name -> wallet.renameWallet(id, name) },
             onRenamed = ::refresh,
-        ).show()
+        ).also { it.show() }
     }
 }

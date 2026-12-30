@@ -88,6 +88,15 @@ open class SecureDialog(context: Context, private val registry: DialogRegistry) 
         view.visibility = if (text == null) View.GONE else View.VISIBLE
     }
 
+    /** While what the dialog asked for is saved: its buttons take no tap, and it can't be closed. */
+    protected var saving = false
+        set(value) {
+            field = value
+            positive.isEnabled = !value
+            negative.isEnabled = !value
+            setCancelable(!value)
+        }
+
     // Touches that began before it do nothing
     private var quietUntil = 0L
 

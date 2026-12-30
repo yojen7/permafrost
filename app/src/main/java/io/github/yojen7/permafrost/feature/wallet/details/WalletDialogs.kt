@@ -90,9 +90,6 @@ internal class RenameWalletDialog(
     private val onRenamed: () -> Unit,
 ) : FieldDialog(context, registry, context.getString(R.string.wallet_name), EditText(context)) {
 
-    // One save at a time, also when the name is edited during it: an earlier one could end last
-    private var saving = false
-
     init {
         setTitle(context.getString(R.string.wallet_rename))
         body.input.apply {
@@ -110,6 +107,7 @@ internal class RenameWalletDialog(
         enableSave()
     }
 
+    // One save at a time, also when the name is edited during it: an earlier one could end last
     private fun enableSave() {
         positive.isEnabled = !saving && body.input.text.isNotBlank()
     }
@@ -117,7 +115,6 @@ internal class RenameWalletDialog(
     private fun save() {
         val name = body.input.text.toString().trim()
         saving = true
-        enableSave()
         scope.launch {
             if (rename(name)) {
                 dismiss()
@@ -186,13 +183,13 @@ internal class AddAccountDialog(
             AccountNumberAnswer.OutOfRange -> error.showFieldError(stepper.input, context.getString(R.string.accounts_number_invalid))
             is AccountNumberAnswer.Exists -> error.showFieldError(stepper.input, context.getString(R.string.accounts_exists, answer.number))
             is AccountNumberAnswer.Add -> {
-                positive.isEnabled = false
+                saving = true
                 scope.launch {
                     if (add(answer.number)) {
                         dismiss()
                     } else {
                         error.showFieldError(stepper.input, context.getString(R.string.accounts_add_failed))
-                        positive.isEnabled = true
+                        saving = false
                     }
                 }
             }
@@ -203,7 +200,7 @@ internal class AddAccountDialog(
 /**
  * Removes the account [number] once two questions are answered, both in this one sheet. "Keep" is the
  * very button that "Remove" was, so that a second tap on it removes nothing. [remove] takes the account
- * off the wallet and says whether that worked; until then the sheet can't be closed.
+ * off the wallet and says whether that worked.
  */
 internal class RemoveAccountDialog(
     context: Context,
@@ -232,19 +229,13 @@ internal class RemoveAccountDialog(
     }
 
     private fun removeNow() {
-        busy(true)
+        saving = true
         scope.launch {
             if (remove()) return@launch dismiss()
-            busy(false)
+            saving = false
             setBody(TextView(getContext(), null, 0, R.style.Widget_Permafrost_Error).apply {
                 showError(context.getString(R.string.accounts_remove_failed))
             })
         }
-    }
-
-    private fun busy(busy: Boolean) {
-        positive.isEnabled = !busy
-        negative.isEnabled = !busy
-        setCancelable(!busy)
     }
 }
