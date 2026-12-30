@@ -20,12 +20,10 @@ import io.github.yojen7.permafrost.core.ui.views.onDone
 import io.github.yojen7.permafrost.core.ui.views.setLook
 import io.github.yojen7.permafrost.core.ui.views.showError
 import io.github.yojen7.permafrost.core.ui.views.showFieldError
+import io.github.yojen7.permafrost.signer.MAX_ACCOUNT_NUMBER
 
 /** The longest name a wallet takes. */
 internal const val MAX_WALLET_NAME_LENGTH = 25
-
-/** The account numbers a wallet takes: 0 to this. */
-internal const val MAX_ACCOUNT_NUMBER = 99
 
 /**
  * What "Add" does with what is typed for an account number: the number to add, or what is wrong

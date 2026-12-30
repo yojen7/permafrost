@@ -64,8 +64,8 @@ sealed interface PsbtOutputOwnership {
 /**
  * Why Permafrost won't sign a PSBT; nothing of it is signed. [inputs] and [outputs] name the ones that
  * stop it, and are empty for a reason of the whole transaction (silent payments, the other network,
- * a transaction that can never be valid). [otherAccount] is the account to switch to when that is all
- * that is wrong so far: every coin is that one's.
+ * a transaction that can never be valid). [otherAccount] is the account that every coin belongs to, when
+ * that is all that is wrong so far.
  */
 data class SigningRefusal(
     val message: String,
@@ -82,13 +82,18 @@ data class SigningRefusal(
             val account = inputs.map { (it as? InputSigningRefusal.OutsideWallet)?.otherAccount }.toSet().singleOrNull()
             if (account == null || inputs.size != inputCount) return of(inputs)
             val coins = if (inputCount == 1) "This coin belongs" else "These coins belong"
-            return SigningRefusal("$coins to account $account. Switch to account $account, then scan again.", inputs, otherAccount = account)
+            val next = if (account <= MAX_ACCOUNT_NUMBER) "Switch to account $account, then scan again."
+            else "Permafrost opens only accounts 0 to $MAX_ACCOUNT_NUMBER, so it can't sign this transaction."
+            return SigningRefusal("$coins to account $account. $next", inputs, otherAccount = account)
         }
 
         fun ofOutputs(outputs: List<OutputSigningRefusal>): SigningRefusal =
             SigningRefusal(OutputSigningRefusal.describe(outputs), outputs = outputs)
     }
 }
+
+/** The account numbers a wallet takes: 0 to this. */
+const val MAX_ACCOUNT_NUMBER = 99
 
 const val WALLET_CHECK_FAILED =
     "The wallet isn't loaded, so this transaction couldn't be checked and can't be signed. Open " +

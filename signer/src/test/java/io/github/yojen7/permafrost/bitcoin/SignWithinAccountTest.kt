@@ -193,6 +193,12 @@ class SignWithinAccountTest {
             "These coins belong to account 1. Switch to account 1, then scan again." to 1L,
             message(one, p2wpkhSpend("m/84'/0'/1'/1/7", salt = 2)),
         )
+        // The app opens 99 and no higher one
+        assertEquals("This coin belongs to account 99. Switch to account 99, then scan again." to 99L, message(p2wpkhSpend("m/84'/0'/99'/0/0")))
+        assertEquals(
+            "This coin belongs to account 100. Permafrost opens only accounts 0 to 99, so it can't sign this transaction." to 100L,
+            message(p2wpkhSpend("m/84'/0'/100'/0/0")),
+        )
         // Not when switching would not settle it: two accounts, a coin of this one, someone else's coin,
         // and keys that are no account's address
         for (other in listOf(p2wpkhSpend("m/84'/0'/2'/0/0", salt = 2), p2wpkhSpend("m/84'/0'/0'/0/0", salt = 2), foreignSpend(salt = 2))) {
