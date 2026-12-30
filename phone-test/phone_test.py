@@ -632,7 +632,7 @@ def use_account(n):
 
 
 def add_account(n):
-    press(WALLET)
+    """On the Accounts screen: adds the next one, and chooses it."""
     tap("Add account")
     s, _ = wait("Cancel")
     check("Add account offers the next number", find(s, "Add account %d" % n) and any(m.field and m.text == str(n) for m in s))
@@ -650,7 +650,12 @@ def shown_address():
 
 
 def accounts():
-    add_account(1)
+    press(WALLET)
+    s, _ = wait("Account 0")
+    if find(s, "Account 1"):                    # an earlier run added it
+        use_account(1)
+    else:
+        add_account(1)
     check("the wallet is on account 1", "m/84'/1'/1'" in texts(back_to(WALLET)))
     transaction("account-1")
     scan("version-1")
