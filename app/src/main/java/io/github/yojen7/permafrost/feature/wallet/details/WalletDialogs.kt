@@ -90,6 +90,9 @@ internal class RenameWalletDialog(
     private val onRenamed: () -> Unit,
 ) : FieldDialog(context, registry, context.getString(R.string.wallet_name), EditText(context)) {
 
+    // One save at a time, also when the name is edited during it: an earlier one could end last
+    private var saving = false
+
     init {
         setTitle(context.getString(R.string.wallet_rename))
         body.input.apply {
@@ -102,21 +105,27 @@ internal class RenameWalletDialog(
         setAction(context.getString(R.string.wallet_rename_save), ::save)
         body.onChange {
             body.error = null
-            positive.isEnabled = body.input.text.isNotBlank()
+            enableSave()
         }
-        positive.isEnabled = body.input.text.isNotBlank()
+        enableSave()
+    }
+
+    private fun enableSave() {
+        positive.isEnabled = !saving && body.input.text.isNotBlank()
     }
 
     private fun save() {
         val name = body.input.text.toString().trim()
-        positive.isEnabled = false
+        saving = true
+        enableSave()
         scope.launch {
             if (rename(name)) {
                 dismiss()
                 onRenamed()
             } else {
                 body.error = context.getString(R.string.wallet_rename_failed)
-                positive.isEnabled = true
+                saving = false
+                enableSave()
             }
         }
     }
