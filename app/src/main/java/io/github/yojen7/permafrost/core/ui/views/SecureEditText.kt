@@ -247,9 +247,14 @@ class SecureEditText @JvmOverloads constructor(context: Context, attrs: Attribut
         return fromEnd <= totalPaddingEnd
     }
 
+    // Whether the touch began on the eye. All of it is then the eye's, or else the text's: a drag over
+    // the text that ends on the eye shows nothing
+    private var eyeTouched = false
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!onEye(event)) return super.onTouchEvent(event)
-        if (event.action == MotionEvent.ACTION_UP) reveal(!revealed)
+        if (event.action == MotionEvent.ACTION_DOWN) eyeTouched = onEye(event)
+        if (!eyeTouched) return super.onTouchEvent(event)
+        if (event.action == MotionEvent.ACTION_UP && onEye(event)) reveal(!revealed)
         return true
     }
 
