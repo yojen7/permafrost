@@ -35,13 +35,13 @@ import java.util.Locale
  * The camera runs from [start] until a scan is accepted or [stop].
  *
  * @param onCameraUnavailable Called on the main thread when the camera can't be opened
- * @param onScan Called on the main thread with each finished scan. Return true to accept it, which
- *   stops the camera, or false to keep scanning (and say why with [showError])
+ * @param onScan Called on the main thread with each finished scan. Return null to accept it, which
+ *   stops the camera, or why not: that is shown, and the camera keeps scanning
  */
 class ScannerHost(
     context: Context,
     onCameraUnavailable: () -> Unit,
-    private val onScan: (ScannedPayload) -> Boolean,
+    private val onScan: (ScannedPayload) -> String?,
 ) : FrameLayout(context) {
 
     private val session = ScanSession()
@@ -114,11 +114,14 @@ class ScannerHost(
                         removeCallbacks(stallReset)
                         flash()
                         showProgress(0)
-                        if (onScan(update.payload)) {
+                        val refused = onScan(update.payload)
+                        if (refused == null) {
                             // Frames still queued belong to nothing
                             camera.stop()
                             break
                         }
+                        // It stays while the next code is read: an animated one goes round, and starts again at once
+                        showError(refused)
                     }
                 }
             }

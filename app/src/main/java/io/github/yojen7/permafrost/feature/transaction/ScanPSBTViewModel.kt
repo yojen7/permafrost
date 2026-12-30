@@ -90,7 +90,7 @@ class ScanPSBTViewModel internal constructor(
     private val scope by scope
 
     sealed interface Stage {
-        /** The camera is up; [error] says why the last scan wasn't taken. */
+        /** The camera is up; [error] says why the PSBT that was scanned couldn't be reviewed. */
         data class Scanning(val error: String = "") : Stage
 
         data object Parsing : Stage
@@ -131,17 +131,14 @@ class ScanPSBTViewModel internal constructor(
     /** Parsing, signing or drawing in progress; replaced by the next one, cancelled on scanning again. */
     private var work: Job? = null
 
-    /** Whether [payload] is a PSBT to review; otherwise says why not, and the camera keeps scanning. */
-    fun onScan(payload: ScannedPayload): Boolean = when (payload) {
+    /** Reviews [payload] if it is a PSBT; otherwise says why not, and the camera keeps scanning. */
+    fun onScan(payload: ScannedPayload): String? = when (payload) {
         is ScannedPayload.Psbt -> {
             // The flow's own copy: what is reviewed and signed is bytes no one else holds
             open(payload.bytes.copyOf())
-            true
+            null
         }
-        is ScannedPayload.Invalid -> {
-            setStage(Stage.Scanning(payload.reason))
-            false
-        }
+        is ScannedPayload.Invalid -> payload.reason
     }
 
     fun scanAgain() {

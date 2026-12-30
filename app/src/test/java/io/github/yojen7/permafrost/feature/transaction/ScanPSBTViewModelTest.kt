@@ -23,6 +23,7 @@ import io.github.yojen7.permafrost.feature.transaction.components.OutputWithType
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,16 +56,10 @@ class ScanPSBTViewModelTest {
     }
 
     @Test
-    fun aScanThatIsntAPsbtKeepsTheCameraAndSaysWhy() {
+    fun aScanThatIsntAPsbtKeepsTheCameraAndSaysWhyEachTime() {
         val viewModel = viewModel()
 
-        assertFalse(viewModel.onScan(text))
-        assertEquals(
-            Stage.Scanning(ScanPayloadClassifier.NOT_A_PSBT),
-            viewModel.uiState.value.stage
-        )
-
-        viewModel.scanAgain()
+        repeat(2) { assertEquals(ScanPayloadClassifier.NOT_A_PSBT, viewModel.onScan(text)) }
         assertEquals(Stage.Scanning(), viewModel.uiState.value.stage)
     }
 
@@ -99,7 +94,7 @@ class ScanPSBTViewModelTest {
     fun theBytesReviewedAndSignedAreTheFlowsOwn() {
         val scanned = kat06.copyOf()
         val viewModel = viewModel()
-        assertTrue(viewModel.onScan(ScannedPayload.Psbt(scanned)))
+        assertNull(viewModel.onScan(ScannedPayload.Psbt(scanned)))
         loop.runUntil { viewModel.uiState.value.stage is Stage.Reviewing }
 
         // Whoever handed them over writes them after the review
