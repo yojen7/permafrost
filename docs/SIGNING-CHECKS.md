@@ -84,7 +84,8 @@ signed.
   which misstates it makes the signed transaction invalid. A refusal has no such note.
 - When every output is an address of the account in use, the review says "Moving to your own
   addresses" with their total, and "Leaves this account" with the fee. One output to anyone else,
-  even of 0 sats, and it says "You send" as always.
+  even of 0 sats, and it says "You send" as always. So it does with a fee of 0: nothing leaves the
+  account then, and the review says "You send 0 sats".
 - A fee over 10% of what is sent (or of the outputs' total, when nothing leaves the wallet), or over
   1,000 sats/vB, is shown in red. Signing stays allowed: the button says "Sign with high fee".
 - A refusal has a page of its own, "Permafrost won't sign this", and no Sign. It gives the reason, and
