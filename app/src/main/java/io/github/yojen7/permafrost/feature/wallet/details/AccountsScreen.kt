@@ -45,6 +45,7 @@ class AccountsScreen(
     private val wallet: Wallet,
     private val dialogs: DialogRegistry,
     private val onBack: () -> Unit,
+    private val onLock: () -> Unit,
 ) : Screen(Route.DIFFERENT_ACCOUNTS) {
 
     private lateinit var rows: LinearLayout
@@ -144,7 +145,10 @@ class AccountsScreen(
         return card
     }
 
-    /** Makes [number] the account in use, or says it couldn't. One switch at a time; the rows wait for it. */
+    /**
+     * Makes [number] the account in use, or says it couldn't, and locks when that left none open.
+     * One switch at a time; the rows wait for it.
+     */
     private fun switchTo(number: Int) {
         val scope = scope ?: return
         val id = shown?.id ?: return
@@ -152,15 +156,19 @@ class AccountsScreen(
         switching = true
         show(shown)
         scope.launch {
-            val failure = when (wallet.switchActiveAccount(id, number)) {
-                AccountSwitch.SWITCHED -> null
-                AccountSwitch.UNCHANGED -> R.string.accounts_switch_failed
-                AccountSwitch.NOTHING_OPEN -> R.string.accounts_switch_closed
-            }
+            val switched = wallet.switchActiveAccount(id, number)
             switching = false
-            if (failure == null) return@launch onBack.invoke()
-            Toast.makeText(rows.context, failure, Toast.LENGTH_LONG).show()
-            show(wallet.wallets.value.find { it.id == id })
+            when (switched) {
+                AccountSwitch.SWITCHED -> onBack.invoke()
+                AccountSwitch.UNCHANGED -> {
+                    Toast.makeText(rows.context, R.string.accounts_switch_failed, Toast.LENGTH_LONG).show()
+                    show(wallet.wallets.value.find { it.id == id })
+                }
+                AccountSwitch.NOTHING_OPEN -> {
+                    Toast.makeText(rows.context, R.string.accounts_switch_closed, Toast.LENGTH_LONG).show()
+                    onLock()
+                }
+            }
         }
     }
 

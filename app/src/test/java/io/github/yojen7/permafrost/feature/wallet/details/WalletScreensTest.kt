@@ -46,7 +46,7 @@ class WalletScreensTest {
         AddressesScreen(wallet, onBack = {}, onAddress = {}),
         AddressDetailScreen(wallet, address, "m/84'/0'/0'", onBack = {}),
         ExportScreen(wallet, onBack = {}),
-        AccountsScreen(wallet, dialogs, onBack = {}),
+        AccountsScreen(wallet, dialogs, onBack = {}, onLock = {}),
     ).associateBy { it.route }
 
     // ==================== The stack ====================

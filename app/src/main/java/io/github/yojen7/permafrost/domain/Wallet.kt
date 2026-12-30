@@ -225,7 +225,7 @@ class Wallet(private val sessions: Sessions) : WalletPassphrases {
         }
     }
 
-    /** "No wallet" on Wallet details after an account switch that left none open. */
+    /** "No wallet" when none is open. */
     fun getActiveWalletName(): String = getActiveWalletState()?.name ?: "No wallet"
 
     /** The open account's multipath `wpkh()` descriptor, Permafrost's one export; null when it can't be made. */

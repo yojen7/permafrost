@@ -196,7 +196,7 @@ class AppScreens(
 
     private fun export(): Screen = ExportScreen(wallet = wallet, onBack = ::back)
 
-    private fun accounts(): Screen = AccountsScreen(wallet = wallet, dialogs = stack.dialogs, onBack = ::back)
+    private fun accounts(): Screen = AccountsScreen(wallet = wallet, dialogs = stack.dialogs, onBack = ::back, onLock = ::lock)
 
     private fun paperBackup(): Screen = PaperBackupScreen(wallet = wallet, dialogs = stack.dialogs, onBack = ::back)
 
