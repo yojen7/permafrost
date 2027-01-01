@@ -50,6 +50,10 @@ Every part of a wallet is something you have to trust or check, so Permafrost ha
 - GPT-6.3 Astra reviewed `v1.0.0`. It found one medium and eight low-priority issues, none of which
   changes what is signed. `v1.0.1` settles eight of them. The ninth needs a failure that happens for
   about 1 address in 2^127.
+- Claude Opus 5.6, GPT-6.3 Astra, Grok 4.7, Gemini 4 Neon and Kimi K3.1 Pro each reviewed `v1.0.1`;
+  Kimi's review was stopped before its end. Nothing they found changes what is signed. Three of them
+  found the same bug: if the phone's storage failed during a duress unlock, an error showed in place
+  of the throwaway wallet until the next try. `v1.0.2` fixes it.
 
 No human auditor has reviewed it, and you still trust the phone, its system and the build tools.
 [Security model](docs/SECURITY-MODEL.md) lists the limits.
