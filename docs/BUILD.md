@@ -39,13 +39,13 @@ key and nothing else. CI doesn't run it; the maintainer does, before a release:
 ```
 
 1. Clone the repository afresh, check who signed the release tag, and check it out. Tags are signed
-   from `v1.0.0-rc3` on: put the one you build in place of `v1.0.1`, here and below.
+   from `v1.0.0-rc3` on: put the one you build in place of `v1.0.2`, here and below.
 
    ```bash
    curl -fsSL https://github.com/yojen7.gpg | gpg --import
    git clone https://github.com/yojen7/permafrost && cd permafrost
-   git verify-tag v1.0.1
-   git checkout --detach v1.0.1
+   git verify-tag v1.0.2
+   git checkout --detach v1.0.2
    ```
 
    `git verify-tag` must say "Good signature" and show this fingerprint, or don't build:
@@ -73,7 +73,7 @@ key and nothing else. CI doesn't run it; the maintainer does, before a release:
 4. Build from a clean checkout:
 
    ```bash
-   ./gradlew assembleRelease -Ppermafrost.sourceCommit="$(git rev-parse 'v1.0.1^{commit}')"
+   ./gradlew assembleRelease -Ppermafrost.sourceCommit="$(git rev-parse 'v1.0.2^{commit}')"
    ```
 
    With `sourceCommit`, the build stops unless the checkout is at the tag's commit. If a build stops,
@@ -117,7 +117,7 @@ licence doesn't allow sharing an image with the SDK in it.
    ```bash
    podman run --rm --network=none -v permafrost-gradle:/root/.gradle -v "$PWD":/repo permafrost-build \
      ./gradlew --offline --no-build-cache assembleRelease \
-     -Ppermafrost.sourceCommit="$(git rev-parse 'v1.0.1^{commit}')"
+     -Ppermafrost.sourceCommit="$(git rev-parse 'v1.0.2^{commit}')"
    ```
 
 Each clone has its `.jks` and `keystore.properties` in its root (git ignores both), with `storeFile`

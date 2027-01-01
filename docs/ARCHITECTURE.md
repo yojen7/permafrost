@@ -36,7 +36,7 @@ themselves are out of its reach. Inside the app, the layers are a convention.
 ## The parts
 
 App paths are under `app/src/main/java/io/github/yojen7/permafrost/`. Lines include comments and
-blank lines, at `v1.0.1`.
+blank lines, at `v1.0.2`.
 
 | Part | Where | Files | Lines | What it does |
 |---|---|---:|---:|---|
@@ -44,7 +44,7 @@ blank lines, at `v1.0.1`.
 | **Bitcoin code** | `signer/src/bitcoin-kmp/` | 30 | 4,087 | PSBTs, transactions, scripts, BIP-32 keys, the BIP-39 words |
 | **Bridge to C** | `signer/src/secp256k1/java/`, `jni/` | 8 | 825 | The 13 native calls |
 | **libsecp256k1** | `signer/src/secp256k1/libsecp256k1/` | 59 | 33,131 | Bitcoin Core's signature library, unmodified |
-| Vault | `core/storage/`, `core/crypto/` | 18 | 1,985 | The encrypted file, passwords, the StrongBox key, decoy and duress |
+| Vault | `core/storage/`, `core/crypto/` | 18 | 1,986 | The encrypted file, passwords, the StrongBox key, decoy and duress |
 | Wallet | `domain/`, `data/` | 24 | 1,962 | The open wallet, its accounts, addresses and passphrase |
 | Screens | `app/`, `navigation/`, `feature/`, `core/ui/`, `core/util/` | 60 | 8,598 | Everything you see, and closing it when the app locks |
 | QR | `core/qr/` | 50 | 6,414 | The camera, animated codes, and ZXing's reader and writer (5,077) |

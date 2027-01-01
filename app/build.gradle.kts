@@ -74,9 +74,9 @@ android {
         applicationId = "io.github.yojen7.permafrost"
         minSdk = minSdkValue
         targetSdk = targetSdkValue
-        versionCode = 6
+        versionCode = 7
 
-        versionName = "1.0.1"
+        versionName = "1.0.2"
 
         // Shown on the About screen (core/util/BuildVerification.kt). The source commit, date and
         // tree are set on each build type: debug keeps the caller's flags, release uses git.

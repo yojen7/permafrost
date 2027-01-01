@@ -1,7 +1,7 @@
 # Dependencies
 
 What Permafrost is made of, where each part comes from, and how to check it. The counts are for
-`v1.0.1`; lines are lines of source, comments and blank lines included.
+`v1.0.2`; lines are lines of source, comments and blank lines included.
 
 ## In the app: one library
 
@@ -73,7 +73,7 @@ None of this goes into the app, but it makes the app, so you trust it:
 # The permissions, from the APK itself (aapt2 is in the SDK's build-tools)
 aapt2 dump permissions app/build/outputs/apk/release/Permafrost-*-release.apk
 
-# All the source that goes into the app but libsecp256k1: 26,816 lines
+# All the source that goes into the app but libsecp256k1: 26,817 lines
 git ls-files app/src/main/java signer/src/main signer/src/bitcoin-kmp/commonMain \
   signer/src/secp256k1/java signer/src/secp256k1/jni | xargs cat | wc -l
 
