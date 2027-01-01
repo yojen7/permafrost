@@ -31,7 +31,12 @@ SHA-256. A mismatch stops the build.
 
 The unit tests need only the first three items above: `./gradlew testDebugUnitTest`, which is what
 CI runs. One more test, `ReleaseDeviceKeyTest`, is about release builds only: they use the StrongBox
-key and nothing else. CI doesn't run it; the maintainer does, before a release.
+key and nothing else. CI doesn't run it; the maintainer does, before a release:
+
+```bash
+./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+  :app:testReleaseUnitTest --tests '*ReleaseDeviceKeyTest*'
+```
 
 1. Clone the repository afresh, check who signed the release tag, and check it out. Tags are signed
    from `v1.0.0-rc3` on: put the one you build in place of `v1.0.1`, here and below.

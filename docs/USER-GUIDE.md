@@ -182,15 +182,15 @@ Practise on testnet first, with a testnet wallet and Sparrow in testnet mode.
    **Show QR**.
 2. On the phone, open the wallet, choose **Sign a transaction**, and scan.
 3. Read the review on the phone, not on the computer: what you send, every address it goes to, the
-   fee, the total, and what comes back to you. The button says **More to check** until all of that has
-   been on the screen. Compare each address and amount with what the person you are paying gave you,
-   not with Sparrow: a hostile computer shows the same wrong address in both places. Your own outputs
-   come after the total, marked CHANGE or RECEIVE with their index: one far above the addresses you
-   have used is a reason to stop. When all outputs are yours, the review says "Moving to your own
-   addresses" instead of "You send" (with a fee of 0, "You send 0 sats"). The size and fee rate shown
-   before signing are estimates. A fee over 10% of what you send (of all the outputs, when nothing
-   leaves the wallet), or over 1,000 sats/vB, shows in red, and the button says **Sign with high
-   fee**.
+   fee, the total, and what comes back to you. The button says **More to check** until the end of
+   that has been on the screen; it can't tell what you have read. Compare each address and amount
+   with what the person you are paying gave you, not with Sparrow: a hostile computer shows the same
+   wrong address in both places. Your own outputs come after the total, marked CHANGE or RECEIVE
+   with their index: one far above the addresses you have used is a reason to stop. When all outputs
+   are yours, the review says "Moving to your own addresses" instead of "You send" (with a fee of 0,
+   "You send 0 sats"). The size and fee rate shown before signing are estimates. A fee over 10% of
+   what you send (of all the outputs, when nothing leaves the wallet), or over 1,000 sats/vB, shows
+   in red, and the button says **Sign with high fee**.
 4. Tap **Sign**. The app checks everything again, signs every input, verifies every signature, and
    shows the signed PSBT as QR codes. A signed PSBT that fits in one frame has no playback controls.
 5. In Sparrow, click **Scan QR** and scan the phone. Then click **Broadcast Transaction**.

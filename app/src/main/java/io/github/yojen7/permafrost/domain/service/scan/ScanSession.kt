@@ -27,7 +27,7 @@ class ScanSession internal constructor(
         /** The scan finished. Frames that can't be joined finish it too, as [ScannedPayload.Invalid]. */
         class Complete(val payload: ScannedPayload) : Update
 
-        /** Not part of this scan, or a part already counted. */
+        /** Not part of this scan. */
         data object Ignored : Update
     }
 

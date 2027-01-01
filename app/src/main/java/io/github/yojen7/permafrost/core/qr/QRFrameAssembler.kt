@@ -36,7 +36,7 @@ class QRFrameAssembler {
         /** The payload is complete. Later frames are ignored until [reset]. */
         class Complete(val payload: AssembledQR) : FrameResult
 
-        /** Not part of this scan, or a part already counted. */
+        /** Not part of this scan. */
         data object Ignored : FrameResult
 
         /** The frames cannot be joined. The caller should [reset] and scan again. */
