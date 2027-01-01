@@ -367,7 +367,7 @@ class Vault(
         (1..COUNT_WRITES).any { updateFailures(reserved, before) != null }
 
     private fun countLeft(file: VaultFile): UnlockResult =
-        if (file.failures >= MAX_FAILURES) UnlockResult.NextUnlockWipes else UnlockResult.Failed
+        if ((commits.current() ?: file).failures >= MAX_FAILURES) UnlockResult.NextUnlockWipes else UnlockResult.Failed
 
     private fun openSession(
         index: Int, role: Role, slotKey: ByteArray, checkTag: ByteArray, body: ByteArray, file: VaultFile, generation: Long
@@ -430,8 +430,9 @@ class Vault(
     }
 
     // A power cut after rename alone could restore the other slots after showing the duress session.
+    // So a try whose sync failed is made again, on the file it left: the count in that one is zero.
     private fun destroySiblings(expected: VaultFile, slot: Int): Boolean = synchronized(fileLock) {
-        val current = commits.current()?.takeIf { it.sameHeader(expected) } ?: return false
+        val current = commits.current()?.takeIf { it.sameHeader(expected) || it.sameHeader(expected.withFailures(0)) } ?: return false
         commits.replace(Duress.destroySiblings(current, slot, random)) == VaultStore.Commit.DURABLE
     }
 

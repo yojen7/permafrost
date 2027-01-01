@@ -197,6 +197,31 @@ class DuressTest {
     }
 
     @Test
+    fun `a duress unlock whose directory sync fails once writes again, and opens`() {
+        for (wrong in listOf(0, Vault.MAX_FAILURES - 1)) {
+            t = TestVault(tmp.newFolder())
+            threeVaults()
+            repeat(wrong) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+            t.key.onFinish = { t.failNextSync = true }
+            assertEquals("stand-in", opened(DURESS).metadata()!!.name)
+            assertFalse("the sync failed", t.failNextSync)
+            assertNull(t.slotOf(MAIN))
+            assertNull(t.slotOf(DECOY))
+            assertEquals(0, header().failures)
+        }
+    }
+
+    @Test
+    fun `a duress unlock that can't sync after nine wrong passwords doesn't say that the next one wipes`() {
+        threeVaults()
+        repeat(Vault.MAX_FAILURES - 1) { assertEquals(UnlockResult.Wrong, unlock(WRONG)) }
+        t.key.onFinish = { t.failSync = true }
+        assertEquals(UnlockResult.Failed, unlock(DURESS))
+        assertNull(t.sessions.current())
+        assertEquals(0, header().failures)
+    }
+
+    @Test
     fun `a lock during a duress unlock opens nothing, and the other slots are destroyed all the same`() {
         for (lockAt in listOf("prompt", "slot trial")) {
             t = TestVault(tmp.newFolder())

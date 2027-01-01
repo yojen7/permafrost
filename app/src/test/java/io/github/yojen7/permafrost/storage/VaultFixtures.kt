@@ -183,8 +183,12 @@ class TestVault(val dir: File, val iterations: Int = 1000) {
     @Volatile
     var failSync = false
 
+    /** Makes the next directory sync fail, and that one only. */
+    @Volatile
+    var failNextSync = false
+
     val store = VaultStore(file) { d ->
-        if (failSync) throw IOException("directory sync refused (test)")
+        if (failSync || failNextSync.also { failNextSync = false }) throw IOException("directory sync refused (test)")
         VaultStore.fsyncDirectory(d)
         syncedFailures += if (file.isFile) failures() else null
     }
