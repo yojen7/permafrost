@@ -95,6 +95,13 @@ def flat(ts):
     return re.sub(r"\s", "", "".join(ts))
 
 
+def shows(t, want):
+    """Whether text [t] has [want] in it: an amount whole ("546 sats" isn't in "1,546 sats"), an address in any grouping."""
+    if want.endswith(" sats"):
+        return re.search(r"(?<![\d,.])" + re.escape(want[:-5]) + r"\s+sats\b(?!/)", t) is not None
+    return flat([want]) in flat([t])
+
+
 def find(s, want):
     """A node by its text, the start of its text ("Abc*") or its description ("@Lock")."""
     for n in s:
@@ -451,7 +458,7 @@ def transaction(name, before=""):
     scan(name)
     seen, s = read_down()
     offers = sign_button(s)
-    missing = [x for x in c["shows"] if not any(flat([x]) in flat([t]) for t in seen)]
+    missing = [x for x in c["shows"] if not any(shows(t, x) for t in seen)]
     if offers in seen and "Total" not in seen[:seen.index(offers)]:
         missing.append("the total, before " + offers)
     if c["expect"] == "sign":
